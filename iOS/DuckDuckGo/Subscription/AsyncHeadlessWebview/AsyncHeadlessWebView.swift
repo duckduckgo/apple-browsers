@@ -22,6 +22,8 @@ import WebKit
 import UserScript
 import SwiftUI
 import DesignResourcesKit
+import Common
+import FoundationExtensions
 import Core
 import PrivacyConfig
 
@@ -34,22 +36,27 @@ struct AsyncHeadlessWebViewSettings {
     let bounces: Bool
     let javascriptEnabled: Bool
     let allowedDomains: [String]?
+    let reportsHTTPErrors: Bool
     let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies?
     let featureFlagger: FeatureFlagger
 
     init(bounces: Bool = true,
          javascriptEnabled: Bool = true,
          allowedDomains: [String]? = nil,
+         reportsHTTPErrors: Bool = false,
          userScriptsDependencies: DefaultScriptSourceProvider.Dependencies?,
          featureFlagger: FeatureFlagger) {
         self.bounces = bounces
         self.javascriptEnabled = javascriptEnabled
         self.allowedDomains = allowedDomains
+        self.reportsHTTPErrors = reportsHTTPErrors
         self.userScriptsDependencies = userScriptsDependencies
         self.featureFlagger = featureFlagger
     }
 
-    internal static func makeAllowedDomains(baseURL: URL, isInternalUser: Bool) -> [String] {
+    private static let maxAdditionalDomains = 20
+
+    internal static func makeAllowedDomains(baseURL: URL, isInternalUser: Bool, additionalDomains: [String]) -> [String] {
         let duoAuthenticationDomains = ["duckduckgo.com", "duosecurity.com", "login.microsoftonline.com"]
         var allowedDomains = Set<String>()
 
@@ -59,14 +66,29 @@ struct AsyncHeadlessWebViewSettings {
         // Allow Stripe (checkout and billing)
         allowedDomains.insert("checkout.stripe.com")
         allowedDomains.insert("billing.stripe.com")
+        allowedDomains.insert("js.stripe.com")
 
         // For internal user allow these domains as required for DUO based authentication flow
         if isInternalUser {
             allowedDomains.formUnion(duoAuthenticationDomains)
         }
 
+        allowedDomains.formUnion(validHostnames(from: additionalDomains))
+
         assert(!allowedDomains.isEmpty, "Allowed domains should not be empty.")
         return Array(allowedDomains)
+    }
+
+    private static func validHostnames(from domains: [String]) -> [String] {
+        let hostnames = domains
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { $0.isValidHostname && isRegistrable($0) }
+            .removingDuplicates(byKey: { $0 })
+        return Array(hostnames.prefix(maxAdditionalDomains))
+    }
+
+    private static func isRegistrable(_ host: String) -> Bool {
+        TLD().eTLDplus1(host) != nil
     }
 }
 

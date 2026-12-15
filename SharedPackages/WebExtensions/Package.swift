@@ -17,6 +17,12 @@
 //
 
 import PackageDescription
+import Foundation
+
+// Xcode maps the macOS app's CI configuration to release for Swift packages. Builds that set this flag
+// (CI workflows, verify-macos-browser) keep the DEBUG-only manual extension update testing tools, which the
+// app's CI configuration compiles in with WEB_EXTENSION_UPDATE_TESTING.
+let forceDebug = ProcessInfo.processInfo.environment["SPM_FORCE_DEBUG"] == "1"
 
 let package = Package(
     name: "WebExtensions",
@@ -36,6 +42,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../Common"),
+        .package(path: "../DDGError"),
         .package(path: "../Persistence"),
         .package(path: "../BrowserServicesKit"),
         .package(path: "../Networking"),
@@ -47,6 +54,7 @@ let package = Package(
             name: "WebExtensions",
             dependencies: [
                 .product(name: "Common", package: "Common"),
+                .product(name: "DDGError", package: "DDGError"),
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
@@ -57,14 +65,17 @@ let package = Package(
                 "ZIPFoundation",
             ],
             resources: [
-                .copy("BundledWebExtensions")
-            ]
+                .copy("BundledWebExtensions"),
+                .copy("Autoconsent/site-buckets.json"),
+            ],
+            swiftSettings: forceDebug ? [.define("DEBUG")] : []
         ),
         .target(
             name: "WebExtensionsTestSupport",
             dependencies: [
                 "WebExtensions",
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(
             name: "WebExtensionsTests",

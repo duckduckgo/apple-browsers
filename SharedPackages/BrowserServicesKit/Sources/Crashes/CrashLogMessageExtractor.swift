@@ -110,9 +110,9 @@ public struct CrashLogMessageExtractor {
         }
     }
 
-    fileprivate static var nextUncaughtExceptionHandler: NSUncaughtExceptionHandler?
+    internal static var nextUncaughtExceptionHandler: NSUncaughtExceptionHandler?
     internal static var nextCppTerminateHandler: (() -> Void)!
-    fileprivate static var diagnosticsDirectory: URL!
+    internal static var diagnosticsDirectory: URL!
     // Guards against re-entrant calls to the terminate handler (e.g. when `throw;`
     // inside `currentCxxException` triggers another `std::terminate` on Apple's libc++abi).
     internal static var isHandlingTermination = false
@@ -132,8 +132,9 @@ public struct CrashLogMessageExtractor {
     ///   in our custom `std::terminate` handler that we install using `std::set_terminate` and save
     ///   the exception message and the stack trace to the _Diagnostics_ directory.
     ///
-    ///   After the custom `std::terminate` or `NSUncaughtExceptionHandler` is done, we call the
-    ///   original exception handler, which causes the app termination.
+    ///   After the custom `NSUncaughtExceptionHandler` is done, we call the original uncaught exception
+    ///   handler; after the custom `std::terminate` handler is done, we call the original `std::terminate`
+    ///   handler, which causes the app termination.
     public static func setUp(swapCxaThrow: Bool = true) {
         prepareDiagnosticsDirectory()
 
@@ -255,20 +256,30 @@ extension CrashLogMessageExtractor {
         }
         isHandlingTermination = true
 
-        // convert C++ exception to NSException (with name, description and stack trace) and handle it
-        if let exception = NSException.currentCxxException() {
-            handleException(exception)
+        // Convert C++ exception to NSException (with name, description and the throw site stack trace
+        // if the `__cxa_throw` hook is installed) and save its diagnostics.
+        //
+        // The synthesized exception must not be passed to `nextUncaughtExceptionHandler`: it was never
+        // raised, so its `callStackReturnAddresses` is nil and AppKit‘s `NSApplicationUncaughtExceptionHandler`
+        // aborts on `Assertion failed: (callStackReturnAddresses)` in `-[NSException(HIServices) hashString]`,
+        // replacing the original C++ termination in the crash report.
+        if let exception: NSException = NSException.currentCxxException() {
+            recordException(exception)
         }
         // default handler
         nextCppTerminateHandler()
     }
 }
 
-// NSUncaughtExceptionHandler
-private func handleException(_ exception: NSException) {
+private func recordException(_ exception: NSException) {
     Logger.general.error("Trapped exception \(exception)")
 
     try? CrashLogMessageExtractor().writeDiagnostic(for: exception)
+}
+
+// NSUncaughtExceptionHandler
+private func handleException(_ exception: NSException) {
+    recordException(exception)
 
     // default handler
     CrashLogMessageExtractor.nextUncaughtExceptionHandler?(exception)

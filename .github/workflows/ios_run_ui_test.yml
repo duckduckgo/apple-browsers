@@ -1,0 +1,252 @@
+name: iOS - Run UI Test
+
+# Reusable helper that runs a single UITestCase class, on one simulator, in one user mode.
+# Called by ios_ui_tests.yml once per (device × test) matrix combination, per user-mode leg.
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: iOS
+
+on:
+  workflow_call:
+    inputs:
+      nightly-only:
+        description: "Run the methods assigned to the migration nightly"
+        type: boolean
+        default: false
+      test:
+        description: "The UITestCase class to run"
+        required: true
+        type: string
+      device:
+        description: "Stable device key: iphone or ipad"
+        required: true
+        type: string
+      device-name:
+        description: "Simulator name"
+        required: true
+        type: string
+      ios-version:
+        description: "Selected iOS simulator version"
+        required: true
+        type: string
+      user-mode:
+        description: "'production' = production behaviour (release-gating). 'internal' = isInternalUser=true (advance warning, non-gating)."
+        required: true
+        type: string
+      build-artifact-name:
+        description: "Immutable build artifact name"
+        required: true
+        type: string
+      diagnostics-mode:
+        description: "Xcode's additional test diagnostics collection mode"
+        required: false
+        default: never
+        type: string
+      branch:
+        description: "Branch name"
+        required: false
+        type: string
+
+jobs:
+  run-ui-test:
+    name: ${{ inputs.test }} (${{ inputs.device }}${{ inputs.user-mode == 'internal' && ', internal' || '' }})
+    runs-on: ['image:osx-27-edge', ui-tests]
+
+    # Internal-mode failures are advance warning for features still gated to internal users; they
+    # must not fail the overall workflow. Setting continue-on-error here (a normal job inside the
+    # reusable workflow) is what makes the calling leg pass on internal failures — a job that
+    # `uses:` a reusable workflow cannot set continue-on-error itself.
+    continue-on-error: ${{ inputs.user-mode == 'internal' }}
+
+    timeout-minutes: 45
+
+    env:
+      IOS_VERSION: ${{ inputs.ios-version }}
+      TEST_CLASS: ${{ inputs.test }}
+      NIGHTLY_ONLY: ${{ inputs.nightly-only }}
+      DEVICE: ${{ inputs.device }}
+      DEVICE_NAME: ${{ inputs.device-name }}
+      USER_MODE: ${{ inputs.user-mode }}
+      INTERNAL_USER_MODE: ${{ inputs.user-mode == 'internal' && 'true' || 'false' }}
+
+    steps:
+    - name: Check out the code
+      id: checkout
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ inputs.branch || github.sha }}
+
+    - name: Print macOS version
+      run: sw_vers
+
+    - name: Select Xcode
+      uses: ./.github/actions/select-xcode-version
+
+    - name: Select iOS Simulator
+      id: select-simulator
+      uses: ./.github/actions/select-ios-simulator
+      with:
+        preferred-versions: ${{ env.IOS_VERSION }}
+        device-name: ${{ inputs.device-name }}
+
+    - name: Validate simulator selection
+      env:
+        DESTINATION: ${{ steps.select-simulator.outputs.destination }}
+      run: |
+        expected_prefix="platform=iOS Simulator,name=$DEVICE_NAME,OS="
+        actual_os="${DESTINATION#"$expected_prefix"}"
+        if [[ "$DESTINATION" != "$expected_prefix"* || -z "$actual_os" || "$actual_os" == *,* ]]; then
+          echo "::error::Requested an iOS Simulator named '$DEVICE_NAME', but simulator selection returned '$DESTINATION'."
+          exit 1
+        fi
+
+    - name: Resolve and configure selected simulator logging
+      id: simulator-logging
+      env:
+        DESTINATION: ${{ steps.select-simulator.outputs.destination }}
+      run: |
+        set -euo pipefail
+        selected_os="${DESTINATION##*,OS=}"
+        runtime_key="com.apple.CoreSimulator.SimRuntime.iOS-${selected_os//./-}"
+        devices_json=$(xcrun simctl list devices available --json)
+        simulator_udid=$(jq -r --arg runtime "$runtime_key" --arg name "$DEVICE_NAME" \
+          '[.devices[$runtime][]? | select(.name == $name) | .udid] | if length == 1 then .[0] else empty end' \
+          <<< "$devices_json")
+        if [[ -z "$simulator_udid" ]]; then
+          echo "::error::Could not resolve exactly one available '$DEVICE_NAME' simulator for iOS $selected_os."
+          exit 1
+        fi
+        state=$(jq -r --arg udid "$simulator_udid" '[.devices[][] | select(.udid == $udid) | .state][0] // ""' <<< "$devices_json")
+        if [[ "$state" != "Booted" ]]; then
+          xcrun simctl boot "$simulator_udid"
+        fi
+        xcrun simctl bootstatus "$simulator_udid" -b
+        echo "simulator-udid=$simulator_udid" >> "$GITHUB_OUTPUT"
+        xcrun simctl spawn "$simulator_udid" log config --subsystem General --mode level:debug,persist:debug
+        xcrun simctl spawn "$simulator_udid" log config --status --subsystem General
+
+    - name: Record simulator runtime diagnostics
+      continue-on-error: true
+      run: |
+        xcode-select -p
+        for xcode_app in /Applications/Xcode*.app; do
+          [ -d "$xcode_app" ] || continue
+          echo "Installed Xcode: $xcode_app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$xcode_app/Contents/version.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :ProductBuildVersion' "$xcode_app/Contents/version.plist" || true
+        done
+        xcodebuild -version
+        xcrun --sdk iphonesimulator --show-sdk-build-version
+        xcrun simctl runtime list
+        xcrun simctl runtime match list
+
+    - name: Download build products
+      uses: actions/download-artifact@v7
+      with:
+        name: ${{ inputs.build-artifact-name }}
+        path: iOS/build-artifact
+
+    - name: Extract build products
+      run: |
+        mkdir -p DerivedData
+        tar -xzf build-artifact/build-products.tar.gz -C DerivedData
+        case "$DEVICE" in
+          iphone) test_plan='UI Tests' ;;
+          ipad) test_plan='iPad UI Tests' ;;
+          *)
+            echo "::error::Unsupported device key '$DEVICE'."
+            exit 1
+            ;;
+        esac
+        pattern="iOS UI Tests_${test_plan}_*.xctestrun"
+        count=$(find DerivedData/Build/Products -type f -name "$pattern" | wc -l | tr -d ' ')
+        if [[ "$count" != 1 ]]; then
+          echo "::error::Expected one '$pattern' file, found $count."
+          find DerivedData/Build/Products -type f -name '*.xctestrun' -print
+          exit 1
+        fi
+        find DerivedData/Build/Products -type f -name "$pattern" -print -quit > xctestrun-path
+        printf '%s\n' "$test_plan" > test-plan-name
+
+    - name: Run UI Tests
+      id: run-ui-tests
+      env:
+        SIMULATOR_UDID: ${{ steps.simulator-logging.outputs.simulator-udid }}
+        SIMULATOR_DESTINATION: ${{ steps.select-simulator.outputs.destination }}
+        DIAGNOSTICS_MODE: ${{ inputs.diagnostics-mode }}
+        CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
+      run: |
+        selection='DerivedData/Build/Products/ios-ui-test-selection.json'
+        if [[ "$NIGHTLY_ONLY" == true ]]; then
+          selectors=$(jq -er --arg class "$TEST_CLASS" --arg device "$DEVICE" '
+            .nightlyByDevice[$device][$class][] | $class + "/" + .
+            ' "$selection")
+        else
+          test_plan=$(<test-plan-name)
+          selectors=$(jq -er --arg class "$TEST_CLASS" --slurpfile plan "UITests/$test_plan.xctestplan" '
+            ($plan[0].testTargets[0].skippedTests // [] | map(rtrimstr("()"))) as $skipped
+            | .standard[$class][] | $class + "/" + .
+            | select(. as $test | ($skipped | index($test)) == null)
+            ' "$selection")
+        fi
+        selector_args=()
+        while IFS= read -r selector; do
+          selector_args+=(--selector "UI Tests/$selector")
+        done <<< "$selectors"
+        export IOS_VERSION="${SIMULATOR_DESTINATION##*,OS=}"
+        export TEST_RUNNER_INTERNAL_USER_MODE="$INTERNAL_USER_MODE"
+        python3 ../scripts/run-ios-ui-tests.py \
+          --xctestrun "$(<xctestrun-path)" \
+          --destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+          --test-class "$TEST_CLASS" \
+          --diagnostics-mode "$DIAGNOSTICS_MODE" \
+          "${selector_args[@]}"
+
+    - name: Restore simulator logging defaults
+      if: always() && steps.simulator-logging.outputs.simulator-udid != ''
+      env:
+        SIMULATOR_UDID: ${{ steps.simulator-logging.outputs.simulator-udid }}
+      run: |
+        xcrun simctl spawn "$SIMULATOR_UDID" log config --subsystem General --mode level:info,persist:default
+
+    - name: Record missing UI test report
+      if: always() && steps.checkout.outcome == 'success'
+      env:
+        CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
+      run: |
+        stem="reports/${TEST_CLASS}-${DEVICE}-${USER_MODE}"
+        if [[ ! -s "$stem.meta.json" ]]; then
+          # Replace any report from an earlier workflow attempt, even if the runner never started.
+          mkdir -p reports
+          touch "$stem.invalid"
+          jq -n --argjson workflow_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg run_id "$GITHUB_RUN_ID" --arg checkout_sha "$CHECKOUT_SHA" \
+            '{workflow_attempt: $workflow_attempt, run_id: $run_id, checkout_sha: $checkout_sha, complete: false}' \
+            > "$stem.meta.json"
+        fi
+
+    # Upload test report as artifact for the test-report job
+    # that publishes a combined report for all test cases
+    - name: Upload test report
+      if: always()
+      uses: ./.github/actions/upload-artifact-with-retry
+      with:
+        name: "ios-testreport-${{ inputs.test }}-${{ inputs.device }}-${{ inputs.user-mode }}"
+        path: "iOS/reports/*"
+        if-no-files-found: error
+        retention-days: 3
+
+    - name: Upload test logs
+      if: always()
+      uses: ./.github/actions/upload-artifact-with-retry
+      with:
+        name: "ios-uitest-logs-${{ inputs.test }}-${{ inputs.device }}-${{ inputs.user-mode }}-attempt${{ github.run_attempt }}"
+        path: |
+          iOS/ui-tests.log
+          iOS/ui-test-attempts
+        if-no-files-found: warn
+        retention-days: 7

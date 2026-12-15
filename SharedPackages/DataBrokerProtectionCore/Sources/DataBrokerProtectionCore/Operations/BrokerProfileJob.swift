@@ -174,8 +174,8 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
         Logger.dataBrokerProtection.log("filteredAndSortedOperationsData count: \(filteredAndSortedJobData.count, privacy: .public) for brokerID \(self.dataBrokerID, privacy: .public)")
 
         for jobData in filteredAndSortedJobData {
-            if isCancelled {
-                Logger.dataBrokerProtection.log("Cancelled operation, returning...")
+            if isCancelled || jobDependencies.isPausedForRevokedSigningKey {
+                Logger.dataBrokerProtection.log("Cancelled operation or PIR paused, returning...")
                 return
             }
 
@@ -218,7 +218,7 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
                             isManual: jobType == .manualScan,
                             shouldRunNextStep: { [weak self] in
                                 guard let self = self else { return false }
-                                return !self.isCancelled && !Task.isCancelled
+                                return !self.isCancelled && !Task.isCancelled && !self.jobDependencies.isPausedForRevokedSigningKey
                             })
                     }
                 } else if let optOutJobData = jobData as? OptOutJobData {
@@ -230,7 +230,7 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
                             showWebView: showWebView,
                             shouldRunNextStep: { [weak self] in
                                 guard let self = self else { return false }
-                                return !self.isCancelled && !Task.isCancelled
+                                return !self.isCancelled && !Task.isCancelled && !self.jobDependencies.isPausedForRevokedSigningKey
                             })
                     }
                 } else {
@@ -265,33 +265,18 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
     }
 
     private func makeFilteredAndSortedJobData(_ brokerProfileQueriesData: [BrokerProfileQueryData], isFreeScan: Bool) -> [BrokerJobData] {
-        var didFireFreemiumMaintenanceScanSkippedPixel = false
-        return Self.sortedEligibleJobs(brokerProfileQueriesData: brokerProfileQueriesData,
-                                       jobType: jobType,
-                                       priorityDate: priorityDate,
-                                       sortPredicate: jobDependencies.jobSortPredicate)
+        Self.sortedEligibleJobs(brokerProfileQueriesData: brokerProfileQueriesData,
+                                jobType: jobType,
+                                priorityDate: priorityDate,
+                                sortPredicate: jobDependencies.jobSortPredicate)
+            .excludingOptOutsLeftToUserAssistance(brokerProfileQueriesData: brokerProfileQueriesData)
             .filter { jobData in
                 guard isFreeScan, let scanJobData = jobData as? ScanJobData else {
                     return true
                 }
 
-                let scanType = scanJobData.scanType()
-                didFireFreemiumMaintenanceScanSkippedPixel = fireFreemiumMaintenanceScanSkippedPixelIfNeeded(
-                    for: scanType,
-                    didFirePixel: didFireFreemiumMaintenanceScanSkippedPixel
-                )
-
-                return scanType != .maintenance
+                return scanJobData.scanType() != .maintenance
             }
-    }
-
-    private func fireFreemiumMaintenanceScanSkippedPixelIfNeeded(for scanType: ScanJobData.ScanType, didFirePixel: Bool) -> Bool {
-        guard scanType == .maintenance, !didFirePixel else {
-            return didFirePixel
-        }
-
-        jobDependencies.pixelHandler.fire(.freemiumPIRMaintenanceScanSkipped)
-        return true
     }
 
     private func finish() {
@@ -332,7 +317,21 @@ private extension Array where Element == BrokerJobData {
 
     func excludingOptOutsWithEmailConfirmationBeingHalted() -> [BrokerJobData] {
         filter { jobData in
-            jobData.historyEvents.max(by: { $0.date < $1.date })?.type != .optOutSubmittedAndAwaitingEmailConfirmation
+            jobData.historyEvents
+                .filter { $0.type.canEndEmailConfirmationWait }
+                .max(by: { $0.date < $1.date })?.type != .optOutSubmittedAndAwaitingEmailConfirmation
+        }
+    }
+}
+
+extension Array where Element == BrokerJobData {
+    /// Drops opt-outs for brokers that need the user.
+    /// A scheduled run can't finish them, so they wait for the user even while user assistance is off.
+    func excludingOptOutsLeftToUserAssistance(brokerProfileQueriesData: [BrokerProfileQueryData]) -> [BrokerJobData] {
+        filter { jobData in
+            guard jobData is OptOutJobData,
+                  let broker = brokerProfileQueriesData.first(where: { $0.dataBroker.id == jobData.brokerId })?.dataBroker else { return true }
+            return !broker.requiresUserAssistance
         }
     }
 }

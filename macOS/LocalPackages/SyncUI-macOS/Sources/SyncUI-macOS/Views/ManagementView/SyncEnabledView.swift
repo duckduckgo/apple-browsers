@@ -30,8 +30,19 @@ import UIComponents
 
 struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
     @EnvironmentObject var model: ViewModel
+    @ObservedObject var notificationSettings: SyncNotificationSettingsViewModel
+    let openDeviceActivity: (Set<String>) -> Void
 
     var body: some View {
+        content
+            .task { await notificationSettings.refresh() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let pendingActivity = model.pendingDeviceActivity
+        let pendingActivityIDs = Set(pendingActivity.map(\.id))
+
         // Errors
         VStack(alignment: .leading, spacing: 16) {
             syncUnavailableView()
@@ -67,12 +78,71 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
         // Intro text
         SyncUIViews.LeadingSecondaryBody(text: model.isAIChatSyncEnabled ? UserText.syncEnabledFooter : UserText.syncEnabledFooterWithoutAIChat)
 
+        if let accountID = model.deviceActivityAccountID, !pendingActivity.isEmpty {
+            newDeviceCard(pendingActivity) {
+                openDeviceActivity(pendingActivityIDs)
+            } onDismiss: {
+                model.dismissPendingDeviceActivity(withIDs: pendingActivityIDs, for: accountID)
+            }
+        } else if notificationSettings.isAvailable, notificationSettings.showsPermissionCard {
+            syncNoticeCard(title: UserText.syncNotificationCardTitle,
+                           message: UserText.syncNotificationDescription,
+                           dismissLabel: UserText.dismissSyncNotificationCard,
+                           dismissIdentifier: "SyncSettings.dismissNotificationPermissionCard",
+                           onDismiss: notificationSettings.dismissPermissionCard) {
+                Button {
+                    Task { await notificationSettings.setEnabled(true) }
+                } label: {
+                    Label {
+                        Text(UserText.syncNotificationEnableButton)
+                    } icon: {
+                        Image(nsImage: DesignSystemImages.Glyphs.Size16.bellNotification)
+                    }
+                }
+                .disabled(notificationSettings.isRequestingPermission)
+                .accessibilityIdentifier("SyncSettings.enableNotifications")
+            }
+        }
+
         // My Devices
         PreferencePaneSection(UserText.myDevices) {
             SyncedDevicesView<ViewModel>()
                 .environmentObject(model)
 
             SyncUIViews.LeadingSecondaryBody(text: UserText.myDevicesFooter)
+
+            if notificationSettings.isAvailable {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(UserText.syncNotificationToggle, isOn: Binding(
+                        get: { notificationSettings.isToggleOn },
+                        set: { enabled in Task { await notificationSettings.setEnabled(enabled) } }
+                    ))
+                    .toggleStyle(.checkbox)
+                    .rebrandedControlTint()
+                    .disabled(!notificationSettings.canChangeToggle)
+                    .accessibilityIdentifier("SyncSettings.notifyOnNewConnections")
+
+                    if notificationSettings.isPermissionDenied {
+                        SyncUIViews.Caption(text: notificationDeniedDescription)
+                            .environment(\.openURL, OpenURLAction { url in
+                                guard url.absoluteString == "about:notification-settings" else { return .discarded }
+                                notificationSettings.openNotificationSettings()
+                                return .handled
+                            })
+                    } else {
+                        SyncUIViews.Caption(text: UserText.syncNotificationDescription)
+                    }
+                }
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+            }
+
+            if model.deviceActivityAccountID != nil {
+                Button(UserText.deviceActivityButtonTitle) {
+                    openDeviceActivity(pendingActivityIDs)
+                }
+                .accessibilityIdentifier("SyncSettings.deviceActivity")
+            }
         }
 
         // Bookmarks
@@ -98,10 +168,73 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
                     await model.presentDeleteAccount()
                 }
             } label: {
-                Text(model.isImprovedPairingFlowEnabled ? UserText.turnOffSyncButtonImproved : UserText.turnOffAndDeleteServerData)
+                Text(UserText.turnOffSyncButtonImproved)
                     .foregroundColor(Color(designSystemColor: .destructivePrimary))
             }
         }
+    }
+
+    private var notificationDeniedDescription: String {
+        if #available(macOS 13, *) {
+            UserText.syncNotificationDeniedDescription
+        } else {
+            UserText.syncNotificationDeniedDescriptionMonterey
+        }
+    }
+
+    private func newDeviceCard(
+        _ events: [PendingDeviceActivity],
+        onReview: @escaping () -> Void,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        let cardText = NewSyncedDeviceCardText(events: events)
+
+        return syncNoticeCard(title: cardText.title,
+                              message: cardText.message,
+                              dismissLabel: UserText.dismissNewSyncedDevices,
+                              dismissIdentifier: "SyncSettings.dismissNewSyncedDevices",
+                              onDismiss: onDismiss) {
+            Button(UserText.deviceActivityReviewButton, action: onReview)
+                .accessibilityIdentifier("SyncSettings.reviewDeviceActivity")
+        }
+    }
+
+    private func syncNoticeCard<Action: View>(
+        title: String,
+        message: String,
+        dismissLabel: String,
+        dismissIdentifier: String,
+        onDismiss: @escaping () -> Void,
+        @ViewBuilder action: () -> Action
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).fontWeight(.semibold)
+                    Text(message)
+                        .foregroundStyle(.secondary)
+                        .fixMultilineScrollableText()
+                }
+                action()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
+
+            CloseButton(icon: DesignSystemImages.Glyphs.Size12.close, size: 32, action: onDismiss)
+                .overlay {
+                    Circle()
+                        .strokeBorder(Color(designSystemColor: .surfaceDecorationPrimary))
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Circle())
+                .accessibilityLabel(Text(dismissLabel))
+                .accessibilityIdentifier(dismissIdentifier)
+        }
+        .padding(.top, 12)
+        .padding(.trailing, 12)
+        .padding(.bottom, 20)
+        .padding(.leading, 20)
+        .syncRoundedBorder(cornerRadius: 16)
     }
 
     private func bookmarkOption(title: String, caption: String, isOn: Binding<Bool>) -> some View {
@@ -307,14 +440,13 @@ struct SyncEnabledView_Previews: PreviewProvider {
             ScrollView {
                 PreferencePane {
                     StatusIndicatorView(status: .on, isLarge: true)
-                    SyncEnabledView<PreviewManagementViewModel>()
+                    SyncEnabledView<PreviewManagementViewModel>(notificationSettings: model.notificationSettings, openDeviceActivity: { _ in })
                         .environmentObject(model)
                 }
                 .padding()
             }
             .frame(width: 600, height: 900)
             .background(Color(nsColor: .windowBackgroundColor))
-            .applyRebranding()
         }
     )
 }

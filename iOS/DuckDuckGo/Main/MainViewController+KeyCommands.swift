@@ -18,11 +18,15 @@
 //
 
 import UIKit
-import FeatureFlags_iOS
 
 extension MainViewController {
     
     override var keyCommands: [UIKeyCommand]? {
+        let menuSpec = MainMenuSpec(isEnabled: true,
+                                    context: .init(voiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled,
+                                                   fireModeEnabled: fireModeCapability.isFireModeEnabled,
+                                                   aiChatEnabled: aiChatSettings.isAIChatEnabled,
+                                                   favorites: mainMenuBookmarks.favorites))
         let settingsCommand = UIKeyCommand(title: UserText.settingsTitle, action: #selector(keyboardSettings),
                                           input: ",", modifierFlags: .command)
         settingsCommand.wantsPriorityOverSystemBehavior = true
@@ -34,7 +38,7 @@ extension MainViewController {
         ]
         
         guard tabSwitcherController == nil else {
-            return alwaysAvailable
+            return menuSpec.remainingKeyCommands(from: alwaysAvailable) + MainMenuBuilder().keyCommandOnlyCommands(for: menuSpec)
         }
         
         var browsingCommands = [UIKeyCommand]()
@@ -74,7 +78,7 @@ extension MainViewController {
         }
         
         var findInPageCommands = [UIKeyCommand]()
-        if findInPageView?.findInPage != nil {
+        if findInPageView?.isHidden == false, currentTab?.customFindInPage != nil {
             findInPageCommands = [
                 UIKeyCommand(title: "", action: #selector(keyboardFindNext), input: "g", modifierFlags: .command,
                              discoverabilityTitle: UserText.keyCommandFindNext),
@@ -144,7 +148,27 @@ extension MainViewController {
         commands.forEach {
             $0.wantsPriorityOverSystemBehavior = true
         }
-        return commands
+        let builder = MainMenuBuilder()
+        return builder.keyCommands(for: menuSpec, from: commands, availability: menuCommandAvailability)
+            + builder.keyCommandOnlyCommands(for: menuSpec)
+    }
+
+    override func validate(_ command: UICommand) {
+        super.validate(command)
+        guard let menuCommand = MainMenuCommand(action: command.action) else { return }
+        let availability = menuCommandAvailability
+        command.applyMenuState(title: availability.title(for: menuCommand),
+                               isEnabled: availability.isEnabled(menuCommand) && isMenuTabSelectionAvailable(command)
+                                   && isMenuChatCommandAvailable(command),
+                               isHidden: availability.isHidden(menuCommand))
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        guard let command = MainMenuCommand(action: action) else {
+            return super.canPerformAction(action, withSender: sender)
+        }
+        let menuCommand = sender as? UICommand
+        return menuCommandAvailability.isEnabled(command) && isMenuTabSelectionAvailable(menuCommand) && isMenuChatCommandAvailable(menuCommand)
     }
 
     @objc func keyboardMoveSelectionUp() {
@@ -156,37 +180,62 @@ extension MainViewController {
     }
 
     @objc func keyboardReload() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.reload) else { return }
         guard isShortcutEnabled() else { return }
         self.currentTab?.refresh()
     }
 
     @objc func keyboardZoomIn() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.zoomIn) else { return }
         guard isShortcutEnabled() else { return }
         currentTab?.zoomIn()
     }
 
     @objc func keyboardZoomOut() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.zoomOut) else { return }
         guard isShortcutEnabled() else { return }
         currentTab?.zoomOut()
     }
 
     @objc func keyboardZoomReset() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.actualSize) else { return }
         guard isShortcutEnabled() else { return }
         currentTab?.resetTextZoom()
     }
 
     @objc func keyboardFindNext() {
-        self.findInPageView?.findInPage?.next()
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.findNext) else { return }
+        if #available(iOS 16, *), currentTab?.findInPageImplementation == .system,
+           currentTab?.webView.findInteraction?.isFindNavigatorVisible == true {
+            currentTab?.webView.findInteraction?.findNext()
+        } else {
+            currentTab?.customFindInPage?.next()
+        }
     }
 
     @objc func keyboardFindPrevious() {
-        self.findInPageView?.findInPage?.previous()
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.findPrevious) else { return }
+        if #available(iOS 16, *), currentTab?.findInPageImplementation == .system,
+           currentTab?.webView.findInteraction?.isFindNavigatorVisible == true {
+            currentTab?.webView.findInteraction?.findPrevious()
+        } else {
+            currentTab?.customFindInPage?.previous()
+        }
     }
 
     @objc func keyboardLocation() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.location) else { return }
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
 
+        findInPageView?.done()
         showBars()
         // A tap only counts when it starts editing; ⌘L on an already focused bar is the same.
         if !isInputFocused {
@@ -196,10 +245,17 @@ extension MainViewController {
     }
 
     @objc func keyboardFire() {
-        onQuickFirePressed()
+        if let tabSwitcherController {
+            tabSwitcherController.keyboardFire()
+            return
+        }
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isShortcutEnabled() else { return }
+        performFirePressed(prefersSheet: true)
     }
 
     @objc func keyboardSettings() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
         guard isShortcutEnabled() else { return }
         if let tabSwitcherController {
             guard tabSwitcherController.presentedViewController == nil else { return }
@@ -213,13 +269,15 @@ extension MainViewController {
     }
     
     @objc func keyboardFind() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.find) else { return }
         guard isShortcutEnabled() else { return }
         currentTab?.requestFindInPage()
     }
     
     @objc func keyboardEscape() {
         guard tabSwitcherController == nil else { return }
-        if #available(iOS 16.0, *) {
+        if #available(iOS 16.0, *), currentTab?.findInPageImplementation == .system {
             dismissSystemFindNavigator(for: currentTab)
         } else {
             findInPageView?.done()
@@ -229,39 +287,45 @@ extension MainViewController {
     }
     
     @objc func keyboardNewTab() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.newTab) else { return }
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
-        
-        // A New Tab Page often has no tab controller yet, and find-in-page then does nothing.
-        if currentTab != nil || featureFlagger.isFeatureOn(.alwaysShowKeyboardOnNewTabPage) {
-            recordUserOpenedTab()
-            newTab()
-        } else {
-            keyboardFind()
-        }
+
+        recordUserOpenedTab()
+        newTab()
     }
 
     @objc func keyboardNewFireTab() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.newFireTab) else { return }
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
         guard fireModeCapability.isFireModeEnabled else { return }
 
         recordDuckAISessionPendingExit(.fireTabOpened)
         recordUserOpenedTab()
-        tabManager.setBrowsingMode(.fire, source: .keyCommand)
-        performCancel()
-        newTab()
+        newTabTransitions.open {
+            tabManager.setBrowsingMode(.fire, source: .keyCommand)
+            performCancel()
+            newTab()
+        }
     }
     
     @objc func keyboardCloseTab() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.closeTab) else { return }
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
         
-        guard let tab = currentTab else { return }
-        closeTabOnUserRequest(tab.tabModel)
+        if let tab = tabManager.currentTabsModel.currentTab {
+            closeTabOnUserRequest(tab)
+        }
     }
     
     @objc func keyboardNextTab() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.nextTab) else { return }
         guard tabSwitcherController == nil else { return }
         
         guard let targetTab = tabManager.currentTabsModel.nextTab else { return }
@@ -269,15 +333,18 @@ extension MainViewController {
     }
 
     @objc func keyboardSelectTab(_ command: UIKeyCommand) {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
         guard tabSwitcherController == nil, presentedViewController == nil else { return }
         guard isShortcutEnabled() else { return }
-        guard let input = command.input, let number = Int(input), (1...9).contains(number),
-              let targetTab = tabManager.currentTabsModel.get(tabAt: number - 1) else { return }
-
+        guard let input = command.input, let number = Int(input), (1...9).contains(number) else { return }
+        guard let index = MainMenuSpec.tabIndex(number: number, count: tabManager.currentTabsModel.count),
+              let targetTab = tabManager.currentTabsModel.get(tabAt: index) else { return }
         selectTabFromKeyboard(targetTab)
     }
     
     @objc func keyboardPreviousTab() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.previousTab) else { return }
         guard tabSwitcherController == nil else { return }
         
         guard let targetTab = tabManager.currentTabsModel.previousTab else { return }
@@ -295,14 +362,19 @@ extension MainViewController {
     }
     
     @objc func keyboardShowAllTabs() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
-        
-        performCancel()
-        showTabSwitcher()
+        guard menuCommandAvailability.isEnabled(.showTabs) else { return }
+        dismissMenuPresentation { [weak self] in
+            self?.performCancel()
+            self?.showTabSwitcher()
+        }
     }
-    
+
     @objc func keyboardBrowserForward() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.forward) else { return }
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
         
@@ -310,6 +382,8 @@ extension MainViewController {
     }
     
     @objc func keyboardBrowserBack() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.back) else { return }
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
 
@@ -318,24 +392,34 @@ extension MainViewController {
     }
     
     @objc func keyboardPrint() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.printPage) else { return }
         guard isShortcutEnabled() else { return }
         currentTab?.print()
     }
 
     @objc func keyboardAddBookmark() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.addBookmark) else { return }
         guard isShortcutEnabled() else { return }
         saveBookmark(favorite: false)
     }
 
     @objc func keyboardAddFavorite() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.addFavorite) else { return }
         guard isShortcutEnabled() else { return }
         saveBookmark(favorite: true)
     }
     
     @objc func keyboardNoOperation() { }
 
-    private func isShortcutEnabled() -> Bool {
+    func isShortcutEnabled() -> Bool {
         !duckAIFireOnboardingFlow.controlsLocked
+    }
+
+    private func isMenuCommandAllowed(_ command: MainMenuCommand) -> Bool {
+        menuCommandAvailability.isEnabled(command)
     }
 
     private func saveBookmark(favorite: Bool) {

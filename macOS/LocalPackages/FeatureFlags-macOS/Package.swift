@@ -44,7 +44,15 @@ let package = Package(
             ],
             path: "Sources/FeatureFlags",
             swiftSettings: [
+                .enableExperimentalFeature("StrictConcurrency"),
                 .define("DEBUG", .when(configuration: .debug))
+            ]
+        ),
+        .testTarget(
+            name: "FeatureFlags-macOSTests",
+            dependencies: [
+                "FeatureFlags-macOS",
+                .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit")
             ]
         ),
     ]

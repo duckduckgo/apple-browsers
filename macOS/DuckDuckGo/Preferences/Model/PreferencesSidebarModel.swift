@@ -50,6 +50,7 @@ final class PreferencesSidebarModel: ObservableObject {
     @Published private(set) var scrollTarget: PreferencesScrollAnchor?
     @Published private(set) var websitePermissionTarget: WebsitePermissionCategory?
 
+    @Published var syncSource: SyncSettingsLaunch?
     @Published var selectedTabIndex: Int = 0
     @Published private(set) var selectedPane: PreferencePaneIdentifier = .defaultBrowser {
         didSet {
@@ -109,6 +110,7 @@ final class PreferencesSidebarModel: ObservableObject {
     private let featureFlagger: FeatureFlagger
     private let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private let partnershipsHubProvider: any PartnershipsHubProviding
+    private let webExtensionAvailability: WebExtensionAvailabilityProviding?
 
     var selectedTabContent: AnyPublisher<Tab.TabContent, Never> {
         $selectedTabIndex.map { [tabSwitcherTabs] in tabSwitcherTabs[$0] }.eraseToAnyPublisher()
@@ -140,9 +142,12 @@ final class PreferencesSidebarModel: ObservableObject {
         duckPlayerPreferences: DuckPlayerPreferences,
         youTubeAdBlockingPreferences: YouTubeAdBlockingPreferences,
         winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
-        partnershipsHubProvider: (any PartnershipsHubProviding)? = nil
+        partnershipsHubProvider: (any PartnershipsHubProviding)? = nil,
+        webExtensionAvailability: WebExtensionAvailabilityProviding? = nil,
+        subscriptionStateSimulator: SubscriptionStateSimulating? = nil
     ) {
         self.loadSections = loadSections
+        self.subscriptionStateSimulator = subscriptionStateSimulator
         self.tabSwitcherTabs = tabSwitcherTabs
         self.vpnTunnelIPCClient = vpnTunnelIPCClient
         self.subscriptionManager = subscriptionManager
@@ -163,6 +168,7 @@ final class PreferencesSidebarModel: ObservableObject {
         self.duckPlayerPreferences = duckPlayerPreferences
         self.youTubeAdBlockingPreferences = youTubeAdBlockingPreferences
         self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
+        self.webExtensionAvailability = webExtensionAvailability
         // Built here rather than taken from every call site: it composes dependencies this
         // initializer already has. Tests inject their own.
         self.partnershipsHubProvider = partnershipsHubProvider ?? DefaultPartnershipsHubProvider(
@@ -212,7 +218,9 @@ final class PreferencesSidebarModel: ObservableObject {
         duckPlayerPreferences: DuckPlayerPreferences,
         youTubeAdBlockingPreferences: YouTubeAdBlockingPreferences,
         winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
-        adBlockingAvailability: AdBlockingAvailabilityProviding
+        adBlockingAvailability: AdBlockingAvailabilityProviding,
+        webExtensionAvailability: WebExtensionAvailabilityProviding,
+        subscriptionStateSimulator: SubscriptionStateSimulating? = nil
     ) {
         let loadSections = { currentSubscriptionFeatures in
             return PreferencesSection.defaultSections(
@@ -220,7 +228,8 @@ final class PreferencesSidebarModel: ObservableObject {
                 includingSync: syncService.featureFlags.contains(.userInterface),
                 includingAIChat: includeAIChat,
                 includingYouTubeAdBlocking: adBlockingAvailability.isFeatureSupported,
-                includingWebsitePermissions: featureFlagger.isFeatureOn(.websitePermissionsSettings),
+                includingWebsitePermissions: true,
+                includingExtensions: webExtensionAvailability.isExtensionManagementAvailable,
                 subscriptionState: currentSubscriptionFeatures
             )
         }
@@ -244,7 +253,9 @@ final class PreferencesSidebarModel: ObservableObject {
                   accessibilityPreferences: accessibilityPreferences,
                   duckPlayerPreferences: duckPlayerPreferences,
                   youTubeAdBlockingPreferences: youTubeAdBlockingPreferences,
-                  winBackOfferVisibilityManager: winBackOfferVisibilityManager
+                  winBackOfferVisibilityManager: winBackOfferVisibilityManager,
+                  webExtensionAvailability: webExtensionAvailability,
+                  subscriptionStateSimulator: subscriptionStateSimulator
         )
     }
 
@@ -265,9 +276,9 @@ final class PreferencesSidebarModel: ObservableObject {
         let duckPlayerFeatureFlagDidChange = featureFlagDidChange(with: privacyConfigurationManager, on: .duckPlayer)
         let aiChatFeatureFlagDidChange = featureFlagDidChange(with: privacyConfigurationManager, on: .aiChat)
         let youTubeAdBlockingFeatureFlagDidChange = featureFlagDidChange(with: privacyConfigurationManager, on: .adBlockingExtension)
-        let websitePermissionsFeatureFlagDidChange = featureFlagger.updatesPublisher
-            .map { [weak featureFlagger] in featureFlagger?.isFeatureOn(.websitePermissionsSettings) == true }
-            .prepend(featureFlagger.isFeatureOn(.websitePermissionsSettings))
+        let extensionsFeatureFlagDidChange = featureFlagger.updatesPublisher
+            .map { [webExtensionAvailability] in webExtensionAvailability?.isExtensionManagementAvailable == true }
+            .prepend(webExtensionAvailability?.isExtensionManagementAvailable == true)
             .removeDuplicates()
             .dropFirst()
             .asVoid()
@@ -279,7 +290,7 @@ final class PreferencesSidebarModel: ObservableObject {
         Publishers.Merge(duckPlayerFeatureFlagDidChange, syncFeatureFlagsDidChange)
             .merge(with: aiChatFeatureFlagDidChange)
             .merge(with: youTubeAdBlockingFeatureFlagDidChange)
-            .merge(with: websitePermissionsFeatureFlagDidChange)
+            .merge(with: extensionsFeatureFlagDidChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 self?.refreshSections()
@@ -449,7 +460,8 @@ final class PreferencesSidebarModel: ObservableObject {
     }
 
     private func subscriptionEventsPublisher() -> AnyPublisher<Void, Never> {
-        return Publishers.Merge7(notificationCenter.publisher(for: .accountDidSignIn),
+        return Publishers.Merge8(notificationCenter.publisher(for: .simulatedSubscriptionStateDidChange),
+                                 notificationCenter.publisher(for: .accountDidSignIn),
                                  notificationCenter.publisher(for: .accountDidSignOut),
                                  notificationCenter.publisher(for: .availableAppStoreProductsDidChange),
                                  notificationCenter.publisher(for: .subscriptionDidChange),
@@ -463,12 +475,30 @@ final class PreferencesSidebarModel: ObservableObject {
 
     private var hasLoadedInitialSubscriptionState: Bool = false
 
+    /// The fake subscription state set from the debug menu, which replaces the real one in Settings.
+    private let subscriptionStateSimulator: SubscriptionStateSimulating?
+
     private func refreshSubscriptionStateAndSectionsIfNeeded() {
         Task { @MainActor in
             let shouldHideSubscriptionPurchase = subscriptionManager.currentEnvironment.purchasePlatform == .appStore && subscriptionManager.hasAppStoreProductsAvailable == false
 
             var updatedState: PreferencesSidebarSubscriptionState
-            if subscriptionManager.isUserAuthenticated {
+            if let simulatedState = subscriptionStateSimulator?.simulatedState {
+                let entitlements = simulatedState.entitlements
+                let features = simulatedState.subscriptionFeatures
+                updatedState = PreferencesSidebarSubscriptionState(
+                    hasSubscription: simulatedState.hasSubscription,
+                    shouldHideSubscriptionPurchase: shouldHideSubscriptionPurchase,
+                    isNetworkProtectionRemovalEnabled: entitlements.contains(.networkProtection),
+                    isPersonalInformationRemovalEnabled: entitlements.contains(.dataBrokerProtection),
+                    isIdentityTheftRestorationEnabled: entitlements.contains(.identityTheftRestoration),
+                    isPaidAIChatEnabled: entitlements.contains(.paidAIChat),
+                    isNetworkProtectionRemovalAvailable: features.contains(.networkProtection),
+                    isPersonalInformationRemovalAvailable: features.contains(.dataBrokerProtection),
+                    isIdentityTheftRestorationAvailable: features.contains(.identityTheftRestoration),
+                    isPaidAIChatAvailable: features.contains(.paidAIChat),
+                    isPartnershipsHubAvailable: simulatedState.isActive && partnershipsHubProvider.isEntryPointEnabled)
+            } else if subscriptionManager.isUserAuthenticated {
                 do {
                     let entitlementStatus = await subscriptionManager.getAllEntitlementStatus()
                     let subscriptionFeatures = try await subscriptionManager.currentSubscriptionFeatures(forceRefresh: true)
@@ -494,7 +524,7 @@ final class PreferencesSidebarModel: ObservableObject {
                             isNetworkProtectionRemovalAvailable: subscriptionFeatures.contains(.networkProtection),
                             isPersonalInformationRemovalAvailable: subscriptionFeatures.contains(.dataBrokerProtection),
                             isIdentityTheftRestorationAvailable: subscriptionFeatures.contains(.identityTheftRestoration) || subscriptionFeatures.contains(.identityTheftRestorationGlobal),
-                            isPaidAIChatAvailable: featureFlagger.isFeatureOn(.paidAIChat) && subscriptionFeatures.contains(.paidAIChat),
+                            isPaidAIChatAvailable: subscriptionFeatures.contains(.paidAIChat),
                             isPartnershipsHubAvailable: isSubscriptionActive && partnershipsHubProvider.isEntryPointEnabled)
                     } else {
                         updatedState = PreferencesSidebarSubscriptionState(shouldHideSubscriptionPurchase: shouldHideSubscriptionPurchase)
@@ -606,7 +636,8 @@ final class PreferencesSidebarModel: ObservableObject {
     }
 
     @MainActor
-    func selectPane(_ identifier: PreferencePaneIdentifier) {
+    func selectPane(_ identifier: PreferencePaneIdentifier, syncSource: SyncSettingsLaunch? = nil) {
+        self.syncSource = identifier == .sync ? syncSource : nil
         // Not a pane, so there is nothing to select: `openSubscriberOffers()` is the way in. A
         // `duck://settings/partnershipsHub` deep link therefore does nothing rather than selecting
         // an empty pane.
@@ -696,6 +727,16 @@ final class PreferencesSidebarModel: ObservableObject {
             true
         case .partnershipsHub:
             partnershipsHubProvider.showsNewBadge
+        default:
+            false
+        }
+    }
+
+    /// Determines which preference panes display "Beta" badges.
+    func isPaneBeta(pane: PreferencePaneIdentifier) -> Bool {
+        switch pane {
+        case .extensions:
+            true
         default:
             false
         }

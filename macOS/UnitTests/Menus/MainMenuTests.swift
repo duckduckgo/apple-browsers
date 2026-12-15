@@ -22,7 +22,7 @@ import FeatureFlags_macOS
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 
 @testable import Configuration
@@ -59,38 +59,32 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testOnboardingMenuAvailabilityForBlockingAndNonBlocking() throws {
+    func testOnboardingMenuAvailabilityBeforeAndAfterOnboarding() throws {
         let appDelegate = try XCTUnwrap(Application.appDelegate)
-        let featureFlagger = try XCTUnwrap(appDelegate.featureFlagger as? MockFeatureFlagger)
-        let originalCohort = featureFlagger.resolveCohortStub
-        let originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
+        let windowControllersManager = appDelegate.windowControllersManager
+        let originalLock = windowControllersManager.userInteractionLock
         defer {
-            featureFlagger.resolveCohortStub = originalCohort
-            OnboardingActionsManager.isOnboardingFinished = originalOnboardingFinished
+            windowControllersManager.setUserInteractionLock(originalLock)
         }
 
         let actions = [
             #selector(AppDelegate.newWindow(_:)),
             #selector(AppDelegate.newBurnerWindow(_:)),
-            #selector(AppDelegate.newAIChat(_:)),
             #selector(AppDelegate.openFile(_:)),
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),
             #selector(AppDelegate.showManageBookmarks(_:)),
             #selector(AppDelegate.openImportBrowserDataWindow(_:))
         ]
-        for isNonBlocking in [false, true] {
-            featureFlagger.resolveCohortStub = isNonBlocking ? FeatureFlag.OnboardingNonBlockingCohort.treatment : FeatureFlag.OnboardingNonBlockingCohort.control
-            for finished in [false, true] {
-                OnboardingActionsManager.isOnboardingFinished = finished
-                for action in actions {
-                    let menuItem = NSMenuItem()
-                    menuItem.action = action
-                    let canOpenFirstWindow = action == #selector(AppDelegate.newWindow(_:))
-                        && appDelegate.windowControllersManager.mainWindowControllers.isEmpty
-                    XCTAssertEqual(appDelegate.validateMenuItem(menuItem), finished || isNonBlocking || canOpenFirstWindow,
-                                   NSStringFromSelector(action))
-                }
+        for finished in [false, true] {
+            windowControllersManager.setUserInteractionLock(finished ? .unlocked : .locked())
+            for action in actions {
+                let menuItem = NSMenuItem()
+                menuItem.action = action
+                let canOpenFirstWindow = action == #selector(AppDelegate.newWindow(_:))
+                    && appDelegate.windowControllersManager.mainWindowControllers.isEmpty
+                XCTAssertEqual(appDelegate.validateMenuItem(menuItem), finished || canOpenFirstWindow,
+                               NSStringFromSelector(action))
             }
         }
     }
@@ -161,6 +155,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: dockCustomizer,
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -195,6 +190,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: dockCustomizer,
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -231,6 +227,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: dockCustomizer,
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -266,6 +263,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: dockCustomizer,
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -289,6 +287,76 @@ class MainMenuTests: XCTestCase {
         XCTAssertEqual(duckDuckGoMenu.items[3].title, UserText.addDuckDuckGoToDock)
     }
 
+    @MainActor
+    func testWhenAppStoreBuildCanShowVideoAndNotInDockThenMenuItemIsVisible() throws {
+        let dockCustomizer = DockCustomizerMock()
+        dockCustomizer.supportsAddingToDock = false
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.appStoreAddToDockOnlyCTA.rawValue: true])
+
+        let sut = makeMainMenu(dockCustomizer: dockCustomizer, featureFlagger: featureFlagger)
+        sut.update()
+
+        let duckDuckGoMenu = try XCTUnwrap(sut.items.first?.submenu)
+        XCTAssertEqual(duckDuckGoMenu.items[3].title, UserText.addDuckDuckGoToDock)
+        XCTAssertFalse(duckDuckGoMenu.items[3].isHidden)
+    }
+
+    @MainActor
+    func testWhenAppStoreBuildCanShowVideoAndInDockThenMenuItemIsHidden() throws {
+        let dockCustomizer = DockCustomizerMock()
+        dockCustomizer.supportsAddingToDock = false
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.appStoreAddToDockOnlyCTA.rawValue: true])
+        dockCustomizer.dockStatus = true
+
+        let sut = makeMainMenu(dockCustomizer: dockCustomizer, featureFlagger: featureFlagger)
+        sut.update()
+
+        let duckDuckGoMenu = try XCTUnwrap(sut.items.first?.submenu)
+        XCTAssertTrue(duckDuckGoMenu.items[3].isHidden)
+    }
+
+    @MainActor
+    func testWhenAppStoreVideoFlagTurnsOffThenMenuItemIsHiddenOnNextUpdate() throws {
+        let dockCustomizer = DockCustomizerMock()
+        dockCustomizer.supportsAddingToDock = false
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.appStoreAddToDockOnlyCTA.rawValue: true])
+
+        let sut = makeMainMenu(dockCustomizer: dockCustomizer, featureFlagger: featureFlagger)
+        sut.update()
+        let duckDuckGoMenu = try XCTUnwrap(sut.items.first?.submenu)
+        XCTAssertFalse(duckDuckGoMenu.items[3].isHidden)
+
+        featureFlagger.featuresStub[FeatureFlag.appStoreAddToDockOnlyCTA.rawValue] = false
+        sut.update()
+
+        XCTAssertTrue(duckDuckGoMenu.items[3].isHidden)
+    }
+
+    @MainActor private func makeMainMenu(dockCustomizer: DockCustomization, featureFlagger: MockFeatureFlagger = MockFeatureFlagger()) -> MainMenu {
+        MainMenu(
+            featureFlagger: featureFlagger,
+            bookmarkManager: MockBookmarkManager(),
+            historyCoordinator: HistoryCoordinatingMock(),
+            recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
+            faviconManager: FaviconManagerMock(),
+            dockCustomizer: dockCustomizer,
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
+            defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
+            aiChatMenuConfig: DummyAIChatConfig(),
+            aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
+            aiChatHistoryCleaner: DummyAIChatHistoryCleaner(),
+            internalUserDecider: MockInternalUserDecider(),
+            appearancePreferences: appearancePreferences,
+            privacyConfigurationManager: MockPrivacyConfigurationManager(),
+            isFireWindowDefault: false,
+            configurationURLProvider: MockCustomURLProvider(),
+            contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
+            quitSurveyPersistor: MockQuitSurveyPersistor(),
+            pinningManager: MockPinningManager(),
+            subscriptionManager: SubscriptionManagerMock()
+        )
+    }
+
     // MARK: - Default Browser Action
 
     @MainActor
@@ -303,6 +371,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: .init(defaultBrowserProvider: defaultBrowserProvider),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -338,6 +407,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: .init(defaultBrowserProvider: defaultBrowserProvider),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -373,6 +443,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -400,7 +471,7 @@ class MainMenuTests: XCTestCase {
     // MARK: - AI Chat
 
     @MainActor
-    func testDuckAIMenuIsHidden_whenShouldDisplayApplicationMenuShortcutIsFalse() throws {
+    func testDuckAIMenuIsHidden_whenShouldDisplayAnyAIChatFeatureIsFalse() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
@@ -421,6 +492,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: aiChatConfig,
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -438,10 +510,10 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testDuckAIMenuIsVisible_whenShouldDisplayApplicationMenuShortcutIsTrue() throws {
+    func testDuckAIMenuIsVisible_whenShouldDisplayAnyAIChatFeatureIsTrue() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
 
         // WHEN
@@ -453,10 +525,10 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testDuckAIMenuBecomesHidden_whenValuesChangedAndShouldDisplayApplicationMenuShortcutIsFalse() throws {
+    func testDuckAIMenuBecomesHidden_whenValuesChangedAndShouldDisplayAnyAIChatFeatureIsFalse() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
         let aiChatMenu = try XCTUnwrap(sut.item(withTitle: "Duck.ai"))
         XCTAssertFalse(aiChatMenu.isHidden)
@@ -468,7 +540,7 @@ class MainMenuTests: XCTestCase {
             .sink { expectation.fulfill() }
 
         // WHEN
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
+        aiChatConfig.shouldDisplayAnyAIChatFeature = false
         aiChatConfig.valuesChangedPublisher.send()
         waitForExpectations(timeout: 1)
         cancellable.cancel()
@@ -478,79 +550,28 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testDuckAIMenuBecomesVisible_whenValuesChangedAndShouldDisplayApplicationMenuShortcutIsTrue() throws {
-        // GIVEN
-        let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
-        let sut = makeMainMenu(aiChatConfig: aiChatConfig)
-        let aiChatMenu = try XCTUnwrap(sut.item(withTitle: "Duck.ai"))
-        XCTAssertTrue(aiChatMenu.isHidden)
-
-        // Subscribe on main queue so our assertion runs after MainMenu's setupAIChatMenu()
-        let expectation = expectation(description: "Duck.ai menu updated after config change")
-        let cancellable = aiChatConfig.valuesChangedPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { expectation.fulfill() }
-
-        // WHEN
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
-        aiChatConfig.valuesChangedPublisher.send()
-        waitForExpectations(timeout: 1)
-        cancellable.cancel()
-
-        // THEN
-        XCTAssertFalse(aiChatMenu.isHidden)
-    }
-
-    @MainActor
-    func testNewAIChatFileMenuItemIsHidden_whenDuckAIMenuIsVisible() throws {
-        // GIVEN
-        let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayAnyAIChatFeature = true
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
-        let sut = makeMainMenu(aiChatConfig: aiChatConfig)
-
-        // WHEN
-        let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile)?.submenu)
-        let item = fileMenu.item(withTitle: UserText.newAIChatMenuItem)
-
-        // THEN
-        XCTAssertNotNil(item)
-        XCTAssertTrue(item?.isHidden == true)
-    }
-
-    @MainActor
-    func testNewAIChatFileMenuItemIsVisible_whenDuckAIMenuIsHiddenAndAIChatIsEnabled() throws {
-        // GIVEN
-        let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayAnyAIChatFeature = true
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
-        let sut = makeMainMenu(aiChatConfig: aiChatConfig)
-
-        // WHEN
-        let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile)?.submenu)
-        let item = fileMenu.item(withTitle: UserText.newAIChatMenuItem)
-
-        // THEN
-        XCTAssertNotNil(item)
-        XCTAssertFalse(item?.isHidden ?? true)
-    }
-
-    @MainActor
-    func testNewAIChatFileMenuItemIsHidden_whenAIChatIsDisabled() throws {
+    func testDuckAIMenuBecomesVisible_whenValuesChangedAndShouldDisplayAnyAIChatFeatureIsTrue() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
         aiChatConfig.shouldDisplayAnyAIChatFeature = false
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
+        let aiChatMenu = try XCTUnwrap(sut.item(withTitle: "Duck.ai"))
+        XCTAssertTrue(aiChatMenu.isHidden)
+
+        // Subscribe on main queue so our assertion runs after MainMenu's setupAIChatMenu()
+        let expectation = expectation(description: "Duck.ai menu updated after config change")
+        let cancellable = aiChatConfig.valuesChangedPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { expectation.fulfill() }
 
         // WHEN
-        let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile)?.submenu)
-        let item = fileMenu.item(withTitle: UserText.newAIChatMenuItem)
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
+        aiChatConfig.valuesChangedPublisher.send()
+        waitForExpectations(timeout: 1)
+        cancellable.cancel()
 
         // THEN
-        XCTAssertNotNil(item)
-        XCTAssertTrue(item?.isHidden == true)
+        XCTAssertFalse(aiChatMenu.isHidden)
     }
 
     @MainActor
@@ -564,6 +585,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -594,6 +616,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -627,6 +650,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -657,6 +681,7 @@ class MainMenuTests: XCTestCase {
             recentlyClosedCoordinator: RecentlyClosedCoordinatorMock(),
             faviconManager: FaviconManagerMock(),
             dockCustomizer: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter(),
             defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
             aiChatMenuConfig: DummyAIChatConfig(),
             aiChatSuggestionsReader: DummyAIChatSuggestionsReader(),
@@ -794,8 +819,6 @@ private final class DummyAIChatHistoryCleaner: AIChatHistoryCleaning {
 
 class DummyAIChatConfig: AIChatMenuVisibilityConfigurable {
     var shouldDisplayNewTabPageShortcut = false
-    var shouldDisplayApplicationMenuShortcut = false
-    var shouldDisplayMoreOptionsMenuShortcut = false
     var shouldDisplayAddressBarShortcut = false
     var shouldDisplayAddressBarShortcutWhenTyping = false
     var shouldDisplayAnyAIChatFeature = false
@@ -803,6 +826,7 @@ class DummyAIChatConfig: AIChatMenuVisibilityConfigurable {
     var shouldDisplaySummarizationMenuItem = false
     var shouldDisplayTranslationMenuItem = false
     var shouldDisplaySelectionContextMenuItem = false
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool { false }
     var shouldAutomaticallySendPageContext = false
     var shouldAutomaticallySendPageContextTelemetryValue: Bool?
 

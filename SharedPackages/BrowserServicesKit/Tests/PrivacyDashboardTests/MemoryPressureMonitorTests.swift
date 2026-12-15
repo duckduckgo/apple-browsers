@@ -23,18 +23,9 @@ import Testing
 struct MemoryPressureMonitorTests {
 
     @available(iOS 16, macOS 13, *)
-    @Test("Disabled monitor returns no level", .timeLimit(.minutes(1)))
-    func disabledMonitorReturnsNil() {
-        let monitor = MemoryPressureMonitor(isEnabledProvider: { false })
-        monitor.handle(.critical)
-
-        #expect(monitor.currentLevel == nil)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("Level is unknown until the first event", .timeLimit(.minutes(1)))
     func levelIsUnknownInitially() {
-        let monitor = MemoryPressureMonitor(isEnabledProvider: { true })
+        let monitor = MemoryPressureMonitor()
 
         #expect(monitor.currentLevel == .unknown)
     }
@@ -42,7 +33,7 @@ struct MemoryPressureMonitorTests {
     @available(iOS 16, macOS 13, *)
     @Test("Level follows each event", .timeLimit(.minutes(1)))
     func levelFollowsEachEvent() {
-        let monitor = MemoryPressureMonitor(isEnabledProvider: { true })
+        let monitor = MemoryPressureMonitor()
 
         monitor.handle(.warning)
         #expect(monitor.currentLevel == .warning)
@@ -57,22 +48,10 @@ struct MemoryPressureMonitorTests {
     @available(iOS 16, macOS 13, *)
     @Test("Combined events resolve to the most severe level", .timeLimit(.minutes(1)))
     func combinedEventsResolveToMostSevereLevel() {
-        let monitor = MemoryPressureMonitor(isEnabledProvider: { true })
+        let monitor = MemoryPressureMonitor()
         monitor.handle([.normal, .warning, .critical])
 
         #expect(monitor.currentLevel == .critical)
     }
 
-    @available(iOS 16, macOS 13, *)
-    @Test("Level is kept while the flag toggles", .timeLimit(.minutes(1)))
-    func levelIsKeptWhileFlagToggles() {
-        var isEnabled = false
-        let monitor = MemoryPressureMonitor(isEnabledProvider: { isEnabled })
-        monitor.handle(.warning)
-
-        #expect(monitor.currentLevel == nil)
-
-        isEnabled = true
-        #expect(monitor.currentLevel == .warning)
-    }
 }

@@ -18,8 +18,7 @@
 
 import XCTest
 import BrowserServicesKit
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @_spi(Testing) import Networking
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -168,15 +167,11 @@ private class MockFeatureAvailability: SubscriptionFeatureAvailability {
     var mockSubscriptionPurchaseAllowed: Bool = false
 
     var isSubscriptionPurchaseAllowed: Bool { mockSubscriptionPurchaseAllowed }
-    var isPaidAIChatEnabled = false
-    var isProTierPurchaseEnabled = false
     var isSupportsAlternateStripePaymentFlowEnabled = false
 
     func reset() {
         mockFeatureAvailable = false
         mockSubscriptionPurchaseAllowed = false
-        isPaidAIChatEnabled = false
-        isProTierPurchaseEnabled = false
         isSupportsAlternateStripePaymentFlowEnabled = false
     }
 }

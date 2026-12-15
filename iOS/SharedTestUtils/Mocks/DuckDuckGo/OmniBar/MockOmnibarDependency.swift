@@ -35,6 +35,7 @@ struct MockOmnibarDependency: OmnibarDependencyProvider {
     var daxEasterEggPresenter: DaxEasterEggPresenting
     var mobileCustomization: DuckDuckGo.MobileCustomization
     var duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
+    var duckAiFireModeStorageHandler: DuckAiNativeStorageHandling?
 
     init(voiceSearchHelper: VoiceSearchHelperProtocol = MockVoiceSearchHelper(),
          featureFlagger: FeatureFlagger = MockFeatureFlagger(),
@@ -48,8 +49,7 @@ struct MockOmnibarDependency: OmnibarDependencyProvider {
         self.featureFlagger = featureFlagger
         self.aiChatSettings = aiChatSettings
         self.aiChatAddressBarExperience = aiChatAddressBarExperience
-            ?? AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                          aiChatSettings: aiChatSettings,
+            ?? AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                           userInterfaceIdiomProvider: userInterfaceIdiomProvider)
         self.appSettings = appSettings
         self.daxEasterEggPresenter = daxEasterEggPresenter

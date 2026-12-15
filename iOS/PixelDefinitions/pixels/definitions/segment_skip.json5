@@ -1,0 +1,60 @@
+{
+    "adBlocking_segmentSkip_settings_clicked": {
+        "description": "The user opened the Segment Skip picker in YouTube ad blocking settings. Fired on the first open per visit to that screen: later opens in the same visit are not reported.",
+        "owners": ["miasma13"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "adBlocking_segmentSkip_settings_updated": {
+        "description": "The user picked a Segment Skip mode different from the stored one, in YouTube ad blocking settings.",
+        "owners": ["miasma13"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "segment_skip_status",
+                "type": "string",
+                "description": "The Segment Skip mode the user picked",
+                "enum": ["ask", "skip", "off"]
+            }
+        ]
+    },
+    "adBlocking_segmentSkip_prefixes_fetch_error": {
+        "description": "A Segment Skip prefix list request failed or returned a response the app cannot use.",
+        "owners": ["miasma13"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "adBlocking_segmentSkip_prefixes_validation_error": {
+        "description": "A downloaded Segment Skip prefix list or diff failed validation. The stored list is kept.",
+        "owners": ["miasma13"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Why validation failed",
+                "enum": ["decode_error", "checksum_mismatch"]
+            }
+        ]
+    },
+    "adBlocking_segmentSkip_prefixes_updated": {
+        "description": "A new Segment Skip prefix list revision was validated and saved by the automatic update check.",
+        "owners": ["miasma13"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "adBlocking_segmentSkip_prefixes_update_error": {
+        "description": "A validated Segment Skip prefix list could not be saved.",
+        "owners": ["miasma13"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    }
+}

@@ -29,6 +29,7 @@ import DesignResourcesKitIcons
 import FeatureFlags_macOS
 import FoundationExtensions
 import History
+import Networking
 import OSLog
 import Persistence
 import PixelKit
@@ -84,6 +85,8 @@ final class LazyBookmarkFolderMenuDelegate: NSObject, NSMenuDelegate {
 
 final class MainMenu: NSMenu {
 
+    private var debugMenuFavorites: DebugMenuFavorites?
+
     enum Constants {
         static let maxTitleLength = 55
     }
@@ -110,7 +113,6 @@ final class MainMenu: NSMenu {
     let closeTabMenuItem = NSMenuItem(title: UserText.closeTab, action: #selector(MainViewController.closeTab), keyEquivalent: "w")
     let importBrowserDataMenuItem = NSMenuItem(title: UserText.mainMenuFileImportBookmarksandPasswords, action: #selector(AppDelegate.openImportBrowserDataWindow))
         .withImage(DesignSystemImages.Glyphs.Size12.import)
-    let newAIChatFileMenuItem = NSMenuItem(title: UserText.newAIChatMenuItem, action: #selector(AppDelegate.newAIChat), keyEquivalent: "")
 
     @MainActor
     lazy var sharingMenu = SharingMenu(title: UserText.shareMenuItem, location: .mainMenu, delegate: self)
@@ -167,6 +169,13 @@ final class MainMenu: NSMenu {
         keyEquivalent: [.option, .command, "l"]
     )
     private let toggleDuckAISidebarSeparatorMenuItem = NSMenuItem.separator()
+    private let toggleTabSidebarMenuItem = NSMenuItem(
+        title: UserText.collapseTabSidebar,
+        action: #selector(MainViewController.toggleTabSidebar(_:)),
+        keyEquivalent: [.command, .shift, "l"]
+    ).withAccessibilityIdentifier("MainMenu.toggleTabSidebar")
+    /// Hidden items don't match key equivalents, so ⌘⇧L follows the setting as it changes, not only when the menu opens.
+    private var tabSidebarMenuItemCancellable: AnyCancellable?
 
     var homeButtonMenuItem = NSMenuItem(title: "HomeButtonPlaceholder")
     var showTabsAndBookmarksBarOnFullScreenMenuItem = NSMenuItem(title: "ShowTabsAndBookmarksBarOnFullScreenMenuItem")
@@ -226,8 +235,7 @@ final class MainMenu: NSMenu {
         .withImage(DesignSystemImages.Glyphs.Size12.info)
 
     private let featureFlagger: FeatureFlagger
-    private let isLazyMenuRebuild: Bool
-    private let dockCustomizer: DockCustomization
+    private let addToDockMenuAction: AddToDockMenuAction
     private let defaultBrowserPreferences: DefaultBrowserPreferences
     private let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
     private let aiChatSuggestionsReader: AIChatSuggestionsReading
@@ -257,6 +265,7 @@ final class MainMenu: NSMenu {
          recentlyClosedCoordinator: RecentlyClosedCoordinating,
          faviconManager: FaviconManagement,
          dockCustomizer: DockCustomization,
+         addToDockVideoPresenter: AddToDockVideoPresenting,
          defaultBrowserPreferences: DefaultBrowserPreferences,
          aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
          aiChatSuggestionsReader: AIChatSuggestionsReading,
@@ -274,17 +283,18 @@ final class MainMenu: NSMenu {
          duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager()) {
 
         self.featureFlagger = featureFlagger
-        self.isLazyMenuRebuild = featureFlagger.isFeatureOn(.lazyMenuRebuild)
         self.internalUserDecider = internalUserDecider
         self.appearancePreferences = appearancePreferences
         self.privacyConfigurationManager = privacyConfigurationManager
         self.appVersion = appVersion
-        self.dockCustomizer = dockCustomizer
+        self.addToDockMenuAction = AddToDockMenuAction(dockCustomization: dockCustomizer,
+                                                       featureFlagger: featureFlagger,
+                                                       videoPresenter: addToDockVideoPresenter)
         self.defaultBrowserPreferences = defaultBrowserPreferences
         self.aiChatMenuConfig = aiChatMenuConfig
         self.aiChatSuggestionsReader = aiChatSuggestionsReader
         self.aiChatHistoryCleaner = aiChatHistoryCleaner
-        self.historyMenu = HistoryMenu(historyGroupingDataSource: historyCoordinator, recentlyClosedCoordinator: recentlyClosedCoordinator, featureFlagger: featureFlagger)
+        self.historyMenu = HistoryMenu(historyGroupingDataSource: historyCoordinator, recentlyClosedCoordinator: recentlyClosedCoordinator)
         self.configurationURLProvider = configurationURLProvider
         self.contentScopePreferences = contentScopePreferences
         self.quitSurveyPersistor = quitSurveyPersistor
@@ -308,11 +318,11 @@ final class MainMenu: NSMenu {
 
         subscribeToBookmarkList(bookmarkManager: bookmarkManager)
         subscribeToFavicons(faviconManager: faviconManager)
+        tabSidebarMenuItemCancellable = appearancePreferences.isTabSidebarEnabledPublisher
+            .sink { [weak self] isEnabled in self?.toggleTabSidebarMenuItem.isHidden = !isEnabled }
 
-        if isLazyMenuRebuild {
-            bookmarksMenu.delegate = self
-            favoritesMenu.delegate = self
-        }
+        bookmarksMenu.delegate = self
+        favoritesMenu.delegate = self
 
         setupAIChatMenu()
         subscribeToAIChatPreferences(aiChatMenuConfig: aiChatMenuConfig)
@@ -363,7 +373,6 @@ final class MainMenu: NSMenu {
                 newBurnerWindowMenuItem
             }
 
-            newAIChatFileMenuItem
             NSMenuItem.separator()
 
             openFileMenuItem
@@ -412,6 +421,10 @@ final class MainMenu: NSMenu {
             NSMenuItem(title: UserText.mainMenuEditSelectAll, action: #selector(NSText.selectAll), keyEquivalent: "a")
 
             NSMenuItem(title: "", action: #selector(MainViewController.summarize), keyEquivalent: [.command, .shift, "\r"])
+                .hidden()
+            NSMenuItem(title: "", action: #selector(MainViewController.askAboutSelection), keyEquivalent: [.option, .command, "k"])
+                .hidden()
+            NSMenuItem(title: "", action: #selector(MainViewController.translateSelection), keyEquivalent: [.option, .command, "t"])
                 .hidden()
             NSMenuItem.separator()
 
@@ -479,6 +492,7 @@ final class MainMenu: NSMenu {
             showTabsAndBookmarksBarOnFullScreenMenuItem
 
             toggleBookmarksBarMenuItem
+            toggleTabSidebarMenuItem
 
             NSMenuItem(title: UserText.openDownloads, action: #selector(MainViewController.toggleDownloads), keyEquivalent: "j")
                 .withImage(DesignSystemImages.Glyphs.Size12.download)
@@ -569,11 +583,15 @@ final class MainMenu: NSMenu {
                     .hidden()
                 NSMenuItem(title: "Show Previous Tab (Hidden)", action: #selector(MainViewController.showPreviousTab), keyEquivalent: [.option, .command, .left])
                     .hidden()
+                NSMenuItem(title: "Show Previous Tab (Hidden)", action: #selector(MainViewController.showPreviousTab), keyEquivalent: [.control, .pageUp])
+                    .hidden()
 
                 NSMenuItem(title: UserText.mainMenuWindowShowNextTab, action: #selector(MainViewController.showNextTab), keyEquivalent: [.control, .tab])
                 NSMenuItem(title: "Show Next Tab (Hidden)", action: #selector(MainViewController.showNextTab), keyEquivalent: [.command, .shift, "]"])
                     .hidden()
                 NSMenuItem(title: "Show Next Tab (Hidden)", action: #selector(MainViewController.showNextTab), keyEquivalent: [.option, .command, .right])
+                    .hidden()
+                NSMenuItem(title: "Show Next Tab (Hidden)", action: #selector(MainViewController.showNextTab), keyEquivalent: [.control, .pageDown])
                     .hidden()
 
                 NSMenuItem(title: "Show First Tab (Hidden)", action: #selector(MainViewController.showTab), keyEquivalent: "1")
@@ -636,7 +654,7 @@ final class MainMenu: NSMenu {
     override func update() {
         super.update()
 
-        addToDockMenuItem.isHidden = !dockCustomizer.supportsAddingToDock || dockCustomizer.isAddedToDock
+        addToDockMenuItem.isHidden = !addToDockMenuAction.canShowMenuItem
         setAsDefaultMenuItem.isHidden = defaultBrowserPreferences.isDefault
 
         // To be safe, hide the NetP shortcut menu item by default.
@@ -679,10 +697,7 @@ final class MainMenu: NSMenu {
                     webExtensionsMenuItem = NSMenuItem(title: "Web Extensions")
                         .submenu(WebExtensionsDebugMenu(
                             webExtensionManager: webExtensionManager,
-                            cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
-                            isBitwardenEnabled: { [featureFlagger] in
-                                featureFlagger.isFeatureOn(.webExtensionBitwarden)
-                            }
+                            cpmMessagingHealthMonitor: cpmMessagingHealthMonitor
                         ))
                 }
                 if let webExtensionsMenuItem, webExtensionsMenuItem.parent == nil {
@@ -758,18 +773,11 @@ final class MainMenu: NSMenu {
             }
             .sink { [weak self] favorites, topLevel in
                 guard let self else { return }
-                if self.isLazyMenuRebuild {
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        self.pendingFavoriteViewModels = favorites
-                        self.pendingTopLevelViewModels = topLevel
-                        self.bookmarksMenuNeedsRebuild = true
-                    }
-                } else {
-                    Task { @MainActor [weak self] in
-                        self?.updateBookmarksMenu(favoriteViewModels: favorites,
-                                                  topLevelBookmarkViewModels: topLevel)
-                    }
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.pendingFavoriteViewModels = favorites
+                    self.pendingTopLevelViewModels = topLevel
+                    self.bookmarksMenuNeedsRebuild = true
                 }
             }
     }
@@ -786,44 +794,23 @@ final class MainMenu: NSMenu {
     // Nested recursing functions cause body length
     @MainActor
     func updateBookmarksMenu(favoriteViewModels: [BookmarkViewModel], topLevelBookmarkViewModels: [BookmarkViewModel]) {
-        let isLazy = isLazyMenuRebuild
-        if isLazy {
-            folderDelegates.removeAll()
-        }
+        folderDelegates.removeAll()
 
-        func bookmarkMenuItems(from bookmarkViewModels: [BookmarkViewModel], topLevel: Bool = true, isLazy: Bool, folderDelegates: inout [LazyBookmarkFolderMenuDelegate]) -> [NSMenuItem] {
+        func bookmarkMenuItems(from bookmarkViewModels: [BookmarkViewModel], folderDelegates: inout [LazyBookmarkFolderMenuDelegate]) -> [NSMenuItem] {
             var menuItems = [NSMenuItem]()
-
-            if !topLevel {
-                let showOpenInTabsItem = bookmarkViewModels.compactMap { $0.entity as? Bookmark }.count > 1
-                if showOpenInTabsItem {
-                    menuItems.append(NSMenuItem(bookmarkViewModels: bookmarkViewModels))
-                    menuItems.append(.separator())
-                }
-            }
 
             for viewModel in bookmarkViewModels {
                 let menuItem = NSMenuItem(bookmarkViewModel: viewModel)
 
                 if let folder = viewModel.entity as? BookmarkFolder {
                     let childViewModels = folder.children.map(BookmarkViewModel.init)
-                    if isLazy {
-                        if !childViewModels.isEmpty {
-                            let subMenu = NSMenu(title: folder.title)
-                            subMenu.addItem(NSMenuItem()) // placeholder
-                            let delegate = LazyBookmarkFolderMenuDelegate(children: childViewModels)
-                            subMenu.delegate = delegate
-                            folderDelegates.append(delegate)
-                            menuItem.submenu = subMenu
-                        }
-                    } else {
+                    if !childViewModels.isEmpty {
                         let subMenu = NSMenu(title: folder.title)
-                        let childMenuItems = bookmarkMenuItems(from: childViewModels, topLevel: false, isLazy: false, folderDelegates: &folderDelegates)
-                        subMenu.items = childMenuItems
-
-                        if !subMenu.items.isEmpty {
-                            menuItem.submenu = subMenu
-                        }
+                        subMenu.addItem(NSMenuItem()) // placeholder
+                        let delegate = LazyBookmarkFolderMenuDelegate(children: childViewModels)
+                        subMenu.delegate = delegate
+                        folderDelegates.append(delegate)
+                        menuItem.submenu = subMenu
                     }
                 }
 
@@ -854,7 +841,7 @@ final class MainMenu: NSMenu {
         }
 
         let cleanedBookmarkItems = bookmarksMenu.items.dropLast(bookmarksMenu.items.count - (favoritesSeparatorIndex + 1))
-        let bookmarkItems = bookmarkMenuItems(from: topLevelBookmarkViewModels, isLazy: isLazy, folderDelegates: &folderDelegates)
+        let bookmarkItems = bookmarkMenuItems(from: topLevelBookmarkViewModels, folderDelegates: &folderDelegates)
         bookmarksMenu.items = Array(cleanedBookmarkItems) + bookmarkItems
 
         let cleanedFavoriteItems = favoritesMenu.items.dropLast(favoritesMenu.items.count - (favoriteThisPageSeparatorIndex + 1))
@@ -973,6 +960,7 @@ final class MainMenu: NSMenu {
                 NSMenuItem(title: "Shift New Tab daily impression", action: #selector(MainViewController.debugShiftNewTabOpeningDate))
                 shiftNextStepsDaysMenuItem
                     .withAccessibilityIdentifier(AccessibilityIdentifiers.NewTabPage.shiftMaxDaysMenuItem)
+                NSMenuItem(title: "Reset Duck.ai Suggested Prompts", action: #selector(AppDelegate.debugResetSuggestedPrompts))
             }.withAccessibilityIdentifier(AccessibilityIdentifiers.NewTabPage.newTabPageDebugMenu)
             NSMenuItem(title: "CPM") {
                 NSMenuItem(title: "Opt-in dialog") {
@@ -996,10 +984,19 @@ final class MainMenu: NSMenu {
             }
             NSMenuItem(title: "Content Scope Experiments")
                 .submenu(ContentScopeExperimentsMenu())
+            NSMenuItem(title: "Segment Skip") {
+                NSMenuItem(title: "Prefix List Status")
+                    .submenu(SegmentSkipPrefixListStatusMenu())
+                NSMenuItem(title: "Analytics Consent")
+                    .submenu(SegmentSkipConsentDebugMenu())
+                NSMenuItem(title: "Force Refresh Prefix List", action: #selector(AppDelegate.forceRefreshSegmentSkipPrefixList))
+                NSMenuItem(title: "Clear Stored Prefix List", action: #selector(AppDelegate.clearSegmentSkipPrefixList))
+            }
             NSMenuItem(title: "Reset Data") {
                 NSMenuItem(title: "Reset Default Grammar Checks", action: #selector(AppDelegate.resetDefaultGrammarChecks))
                 NSMenuItem(title: "Reset Autofill Data", action: #selector(AppDelegate.resetSecureVaultData)).withAccessibilityIdentifier("MainMenu.resetSecureVaultData")
                 NSMenuItem(title: "Reset Bookmarks", action: #selector(AppDelegate.resetBookmarks)).withAccessibilityIdentifier("MainMenu.resetBookmarks")
+                NSMenuItem(title: "Reset Favorites", action: #selector(AppDelegate.resetFavorites))
                 NSMenuItem(title: "Reset Fireproof Sites", action: #selector(AppDelegate.resetFireproofSites))
                 NSMenuItem(title: "Reset Pinned Tabs", action: #selector(AppDelegate.resetPinnedTabs))
                 NSMenuItem(title: "Reset New Tab Page Customizations", action: #selector(AppDelegate.resetNewTabPageCustomization))
@@ -1105,9 +1102,6 @@ final class MainMenu: NSMenu {
 
             NSMenuItem(title: "Reinstall Detection")
                 .submenu(ReinstallUserDetectionDebugMenu())
-
-            NSMenuItem(title: "AppStore Updates")
-                .submenu(AppStoreUpdatesDebugMenu())
 
             if #available(macOS 13.5, *) {
                 NSMenuItem(title: "Autofill") {
@@ -1217,7 +1211,26 @@ final class MainMenu: NSMenu {
                                   subscriptionManager: Application.appDelegate.subscriptionManager,
                                   subscriptionUserDefaults: subscriptionUserDefaults,
                                   wideEvent: Application.appDelegate.wideEvent,
-                                  subscriptionSelectionHandler: subscriptionSelectionHandler)
+                                  subscriptionSelectionHandler: subscriptionSelectionHandler,
+                                  makeTokensDebugModel: {
+                                      // The App Store VPN runs as an app extension and keeps its token in the data protection keychain, not the System keychain.
+                                      let vpnSystemExtensionBundleID = AppVersion.isAppStoreBuild ? nil : Bundle.main.object(forInfoDictionaryKey: "SYSEX_BUNDLE_ID") as? String
+                                      let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
+                                      let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
+                                                                            pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+                                      let subscriptionManager = Application.appDelegate.subscriptionManager
+                                      let invalidator = StagingTokenInvalidator(environment: currentEnvironment.authEnvironment,
+                                                                                apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: UserAgent.duckDuckGoUserAgent()))
+                                      return SubscriptionTokensDebugViewModel(keychainManager: keychainManager,
+                                                                              getTokenContainer: { policy in
+                                                                                  try await subscriptionManager.getTokenContainer(policy: policy)
+                                                                              },
+                                                                              invalidate: invalidator.map { invalidator in
+                                                                                  { refreshToken in try await invalidator.invalidate(refreshToken: refreshToken) }
+                                                                              },
+                                                                              vpnSystemExtensionBundleID: vpnSystemExtensionBundleID)
+                                  },
+                                  subscriptionStateSimulator: Application.appDelegate.subscriptionStateSimulator)
 
             NSMenuItem(title: "TipKit") {
                 NSMenuItem(title: "Reset", action: #selector(AppDelegate.resetTipKit))
@@ -1227,9 +1240,7 @@ final class MainMenu: NSMenu {
             NSMenuItem(title: "Logging").submenu(setupLoggingMenu())
             NSMenuItem(title: "AI Chat").submenu(AIChatDebugMenu())
             NSMenuItem(title: "Base URL Configuration").submenu(BaseURLDebugMenu())
-            if StandardApplicationBuildType().isSparkleBuild {
-                NSMenuItem(title: "Updates").submenu(UpdatesDebugMenu(keyValueStore: UserDefaults.standard, internalUserDecider: internalUserDecider))
-            }
+            NSMenuItem(title: "Updates").submenu(UpdatesDebugMenu(keyValueStore: UserDefaults.standard, internalUserDecider: internalUserDecider))
             if AppVersion.runType.requiresEnvironment {
                 NSMenuItem(title: "Promo Queue")
                     .submenu(PromoDebugMenu())
@@ -1280,6 +1291,7 @@ final class MainMenu: NSMenu {
         debugMenu.addItem(NSMenuItem(title: "Download DuckDuckGo Alpha Build", action: #selector(downloadAlphaBuild), target: self))
 
         debugMenu.autoenablesItems = false
+        debugMenuFavorites = DebugMenuFavorites(menu: debugMenu, onChange: searchDelegate.reapplyFilter)
         return debugMenu
     }
 
@@ -1363,9 +1375,7 @@ final class MainMenu: NSMenu {
     }
 
     private func setupAIChatMenu() {
-        let showTopLevelMenu = aiChatMenuConfig.shouldDisplayApplicationMenuShortcut
-        aiChatMenu.isHidden = !showTopLevelMenu
-        newAIChatFileMenuItem.isHidden = !aiChatMenuConfig.shouldDisplayAnyAIChatFeature || showTopLevelMenu
+        aiChatMenu.isHidden = !aiChatMenuConfig.shouldDisplayAnyAIChatFeature
     }
 
     private func updateInternalUserItem() {
@@ -1481,6 +1491,7 @@ final class MainMenu: NSMenu {
 
 private class DebugMenuSearchDelegate: NSObject, NSSearchFieldDelegate {
     weak var menu: NSMenu?
+    private var searchText = ""
 
     init(menu: NSMenu) {
         self.menu = menu
@@ -1488,16 +1499,23 @@ private class DebugMenuSearchDelegate: NSObject, NSSearchFieldDelegate {
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        guard let searchField = obj.object as? NSSearchField,
-              let menu = menu else { return }
+        guard let searchField = obj.object as? NSSearchField else { return }
+        searchText = searchField.stringValue.lowercased()
+        applyFilter()
+    }
 
-        let searchText = searchField.stringValue.lowercased()
-
+    func applyFilter() {
+        guard let menu else { return }
         if searchText.isEmpty {
             menu.showAllMenuItems()
         } else {
             menu.filterMenuItems(searchText: searchText)
         }
+    }
+
+    func reapplyFilter() {
+        guard !searchText.isEmpty else { return }
+        applyFilter()
     }
 }
 
@@ -1511,7 +1529,7 @@ extension NSMenu {
                 continue
             }
 
-            if !item.isSeparatorItem && item.view == nil {
+            if !item.isSeparatorItem && (item.view == nil || item.view is DebugMenuItemView) {
                 item.isHidden = false
                 item.submenu?.showAllMenuItems()
             }
@@ -1531,7 +1549,7 @@ extension NSMenu {
             }
 
             // Skip custom view items
-            if item.view != nil {
+            if item.view != nil && !(item.view is DebugMenuItemView) {
                 continue
             }
 
@@ -1606,7 +1624,6 @@ extension NSMenu {
 extension MainMenu: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu === bookmarksMenu || menu === favoritesMenu else { return }
-        guard isLazyMenuRebuild else { return }
 
         if bookmarksMenuNeedsRebuild {
             updateBookmarksMenu(

@@ -20,6 +20,9 @@
 import Foundation
 import Core
 import Persistence
+import FeatureFlags_iOS
+import PrivacyConfig
+import PixelKit
 
 @MainActor
 final class ScopedFireConfirmationViewModel: ObservableObject {
@@ -27,7 +30,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     // MARK: - Types
 
     struct FireConfirmationButton {
-        enum Style { case primary, secondary, secondaryNeutral }
+        enum Style { case primary, secondary, secondaryNeutral, slide }
 
         let title: String
         let style: Style
@@ -45,7 +48,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         /// New-tab-page escape hatch single-tab burn: one "Delete Tab" button scoped to the target tab.
         case singleTab
         /// Search Suggestions allow deleting History Entries
-        case custom(title: String, subtitle: String, action: String)
+        /// `subtitle` is optional: nil shows only the title and the action button.
+        case custom(title: String, subtitle: String?, action: String)
         /// Duck.ai chat-history delete confirmation (all chats or a selected subset). `count`
         /// drives the title; `onDelete` is caller-supplied, off the `burn(request:)` path.
         case deleteChats(count: Int, onDelete: () -> Void)
@@ -55,6 +59,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
     private enum Keys {
         static let signOutWarningShowCount = "com.duckduckgo.fire.signOutWarningShowCount"
+        static let chatsNotDeletedHintShowCount = "com.duckduckgo.fire.chatsNotDeletedHintShowCount"
     }
 
     private enum AccessibilityIdentifiers {
@@ -63,15 +68,23 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     }
 
     private static let maxSubtitleShowCount = 2
+    private static let maxChatsNotDeletedHintShowCount = 3
 
     // MARK: - Public Properties
 
     /// The subtitle text to display. Computed once during initialization.
     @Published private(set) var subtitle: String?
 
+    /// What VoiceOver reads for the subtitle when it differs from the text, such as when the text shows an inline icon.
+    var subtitleAccessibilityLabel: String? {
+        subtitle == UserText.scopedFireConfirmationChatsNotDeletedHint ? UserText.scopedFireConfirmationChatsNotDeletedHintAccessibilityLabel : nil
+    }
+
     let headerTitle: String
     let showAnimation: Bool
     let buttons: [FireConfirmationButton]
+    /// Opens Data Clearing settings from a Fire button's sheet; `nil` hides the settings button.
+    let onOpenSettings: (() -> Void)?
 
     // MARK: - Private Variables
 
@@ -88,11 +101,25 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          keyValueStore: KeyValueStoring = UserDefaults.standard,
          appSettings: AppSettings = AppDependencyProvider.shared.appSettings,
          dataClearingCapability: DataClearingCapable = DataClearingCapability.create(using: AppDependencyProvider.shared.featureFlagger),
+         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
+         pixelFiring: PixelFiring? = PixelKit.shared,
          browsingMode: BrowsingMode,
+         hasDuckAIChats: Bool = false,
          onConfirm: @escaping (FireRequest) -> Void,
-         onCancel: @escaping () -> Void) {
+         onCancel: @escaping () -> Void,
+         onOpenSettings: (() -> Void)? = nil,
+         onConfirmBeforeDismiss: ((FireRequest) -> Void)? = nil) {
         self.fireContext = fireContext
         self.onCancel = onCancel
+        if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source),
+           featureFlagger.isFeatureOn(.fireSheetSettingsButton), let onOpenSettings {
+            self.onOpenSettings = {
+                pixelFiring?.fire(DataClearingPixels.confirmationSettingsTapped(source: settingsPixelSource), frequency: .dailyAndCount)
+                onOpenSettings()
+            }
+        } else {
+            self.onOpenSettings = nil
+        }
 
         let isRefinementsEnabled = dataClearingCapability.isFireButtonRefinementsEnabled
         let isSingleChatConfirmation = Self.isSingleChatConfirmation(fireContext: fireContext,
@@ -109,18 +136,59 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                                    browsingMode: browsingMode,
                                                    appSettings: appSettings)
         self.showAnimation = !(isRefinementsEnabled && appSettings.currentFireButtonAnimation == .none)
-        self.buttons = Self.makeButtons(fireContext: fireContext,
+        let confirmationUI: FireRequest.ConfirmationUI?
+        let startsBeforeDismissal: Bool
+        switch fireContext {
+        case .default where isSingleChatConfirmation:
+            confirmationUI = nil
+            startsBeforeDismissal = true
+        case .default:
+            confirmationUI = featureFlagger.isFeatureOn(.slideToDelete) ? .slide : .legacy
+            startsBeforeDismissal = confirmationUI == .slide
+        default:
+            confirmationUI = nil
+            startsBeforeDismissal = false
+        }
+        let confirm = startsBeforeDismissal && appSettings.currentFireButtonAnimation != .none
+            ? onConfirmBeforeDismiss ?? onConfirm
+            : onConfirm
+        let onButtonConfirm: (FireRequest) -> Void = { request in
+            confirm(FireRequest(options: request.options,
+                                trigger: request.trigger,
+                                scope: request.scope,
+                                source: request.source,
+                                confirmationUI: confirmationUI))
+        }
+        let buttons = Self.makeButtons(fireContext: fireContext,
                                         tabViewModel: tabViewModel,
                                         browsingMode: browsingMode,
                                         source: source,
                                         isRefinementsEnabled: isRefinementsEnabled,
                                         isSingleChatConfirmation: isSingleChatConfirmation,
                                         showDeleteAllOnlyForSingleTab: showDeleteAllOnlyForSingleTab,
-                                        onConfirm: onConfirm,
+                                        onConfirm: onButtonConfirm,
                                         onCancel: onCancel)
+        if confirmationUI == .slide {
+            self.buttons = buttons.map { button in
+                guard button.accessibilityIdentifier == AccessibilityIdentifiers.deleteAll else { return button }
+                return FireConfirmationButton(title: UserText.scopedFireConfirmationSlideToDeleteAll,
+                                              style: .slide,
+                                              action: button.action,
+                                              accessibilityIdentifier: button.accessibilityIdentifier)
+            }
+        } else {
+            self.buttons = buttons
+        }
+        // The notice points to the settings button's icon, so it needs the button on the sheet.
+        let showsChatsNotDeletedNotice = hasDuckAIChats
+            && browsingMode == .normal
+            && !appSettings.autoClearAIChatHistory
+            && self.onOpenSettings != nil
         self.subtitle = Self.computeSubtitle(fireContext: fireContext,
                                              tabViewModel: tabViewModel,
+                                             source: source,
                                              browsingMode: browsingMode,
+                                             showsChatsNotDeletedNotice: showsChatsNotDeletedNotice,
                                              isSingleChatConfirmation: isSingleChatConfirmation,
                                              downloadManager: downloadManager,
                                              keyValueStore: keyValueStore,
@@ -134,6 +202,18 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     }
 
     // MARK: - Button Building
+
+    /// The settings button's pixel `source`, or `nil` for sheets that never show it (onboarding, single-tab and per-item confirmations).
+    private static func settingsPixelSource(fireContext: FireContext, source: FireRequest.Source) -> String? {
+        switch fireContext {
+        // Leaving onboarding for Settings would skip both onboarding outcome pixels.
+        case .default(let daxDialogsManager) where daxDialogsManager.isShowingFireDialog: return nil
+        case .default: return source.rawValue
+        case .deleteChats: return "chatHistory"
+        case .contextualChat: return "contextualChat"
+        case .duckAIOnboarding, .singleTab, .custom: return nil
+        }
+    }
 
     /// Returns `true` when the dialog should show only a single chat-delete button
     /// (contextual chat deletion, or AI tab with refinements enabled).
@@ -342,15 +422,17 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     /// The logic follows this priority:
     /// 1. If showing Dax fire dialog (onboarding) → return nil (skip all subtitles)
     /// 2. If there are ongoing downloads → show downloads warning
-    /// 3. If no tab view model → return nil (tab switcher/settings)
+    /// 3. If no tab view model → chats-not-deleted notice in the tab switcher (up to 3 times), otherwise nil
     /// 4. If tab doesn't support tab history → show new tabs info
     /// 4a. If in fire mode → return nil (skip explanatory subtitles)
     /// 5. For AI tabs → show AI-specific description (up to 2 times)
     /// 6. For normal web tabs → show sign out warning (up to 2 times)
-    /// 7. Otherwise → return nil
+    /// 7. Otherwise → chats-not-deleted notice (up to 3 times), or nil
     private static func computeSubtitle(fireContext: FireContext,
                                         tabViewModel: TabViewModel?,
+                                        source: FireRequest.Source,
                                         browsingMode: BrowsingMode,
+                                        showsChatsNotDeletedNotice: Bool,
                                         isSingleChatConfirmation: Bool,
                                         downloadManager: DownloadManaging,
                                         keyValueStore: KeyValueStoring,
@@ -374,9 +456,10 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
             return UserText.scopedFireConfirmationDownloadsWarning
         }
 
-        // No subtitle for tab switcher and settings
         guard let tabViewModel else {
-            return nil
+            // Data Clearing's own sheet needn't point back to Data Clearing.
+            guard source == .tabSwitcher, showsChatsNotDeletedNotice else { return nil }
+            return chatsNotDeletedSubtitle(keyValueStore: keyValueStore)
         }
 
         // If tab doesn't support burning, show new tabs info
@@ -392,9 +475,11 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         // Check tab type and show count
         if tabViewModel.tab.isAITab {
             return aiTabSubtitle(isSingleChatConfirmation: isSingleChatConfirmation, appSettings: appSettings)
-        } else {
-            return webTabSubtitle(keyValueStore: keyValueStore)
         }
+        if let signOutWarning = webTabSubtitle(keyValueStore: keyValueStore) {
+            return signOutWarning
+        }
+        return showsChatsNotDeletedNotice ? chatsNotDeletedSubtitle(keyValueStore: keyValueStore) : nil
     }
 
     private static func hasOngoingDownloads(downloadManager: DownloadManaging) -> Bool {
@@ -411,6 +496,17 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
         keyValueStore.set(showCount + 1, forKey: Keys.signOutWarningShowCount)
         return UserText.scopedFireConfirmationSignOutWarning
+    }
+
+    private static func chatsNotDeletedSubtitle(keyValueStore: KeyValueStoring) -> String? {
+        let showCount = keyValueStore.object(forKey: Keys.chatsNotDeletedHintShowCount) as? Int ?? 0
+
+        guard showCount < Self.maxChatsNotDeletedHintShowCount else {
+            return nil
+        }
+
+        keyValueStore.set(showCount + 1, forKey: Keys.chatsNotDeletedHintShowCount)
+        return UserText.scopedFireConfirmationChatsNotDeletedHint
     }
 
     private static func aiTabSubtitle(isSingleChatConfirmation: Bool, appSettings: AppSettings) -> String? {

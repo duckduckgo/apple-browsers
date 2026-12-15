@@ -16,7 +16,15 @@
 //  limitations under the License.
 //
 
+import WebExtensions
 import WebKit
+
+@available(macOS 15.4, *)
+@MainActor
+extension Tab: CPMMonitoredTab {
+    /// The identifier `PrivacyDashboardTabExtension` reports navigations to the health monitor with.
+    var cpmTabIdentifier: String { uuid }
+}
 
 @available(macOS 15.4, *)
 @MainActor
@@ -54,12 +62,17 @@ extension Tab: WKWebExtensionTab {
     }
 
     func setParentTab(_ parentTab: (any WKWebExtensionTab)?, for context: WKWebExtensionContext) async throws {
-        assertionFailure("not supported yet")
-        throw WebExtensionTabError.notSupported
+        throw WebExtensionAPICompatibilityLog.unsupportedAPI("tabs.update.openerTabId", in: context)
     }
 
+    /// WebKit injects scripts and styles through this web view. A tab showing an extension page gives it only to the
+    /// extension that owns the page, as Chrome and Safari do: another extension with access to all URLs could otherwise
+    /// run code in the page as that extension, read its storage and use its privileges.
     func webView(for context: WKWebExtensionContext) -> WKWebView? {
-        return webExtensionPageWebView ?? webView
+        guard let pageWebView = webExtensionPageWebView else { return webView }
+        guard let pageURL = pageWebView.url ?? content.urlForWebView,
+              context.webExtensionController?.extensionContext(for: pageURL) === context else { return nil }
+        return pageWebView
     }
 
     func title(for context: WKWebExtensionContext) -> String? {
@@ -72,14 +85,12 @@ extension Tab: WKWebExtensionTab {
 
     func setPinned(_ pinned: Bool, for context: WKWebExtensionContext) async throws {
         guard let tabIndex = tabCollectionViewModel?.indexInAllTabs(of: self) else {
-            assertionFailure("Tab not found")
             throw WebExtensionTabError.tabNotFound
         }
 
         if pinned {
             switch tabIndex {
             case .pinned:
-                assertionFailure("Tab is already pinned")
                 throw WebExtensionTabError.alreadyPinned
             case .unpinned(let index):
                 tabCollectionViewModel?.pinTab(at: index)
@@ -89,7 +100,6 @@ extension Tab: WKWebExtensionTab {
             case .pinned(let index):
                 tabCollectionViewModel?.unpinTab(at: index)
             case .unpinned:
-                assertionFailure("Tab is not pinned")
                 throw WebExtensionTabError.notPinned
             }
         }
@@ -104,8 +114,7 @@ extension Tab: WKWebExtensionTab {
     }
 
     func setReaderModeActive(_ active: Bool, for context: WKWebExtensionContext) async throws {
-        assertionFailure("not supported yet")
-        throw WebExtensionTabError.notSupported
+        throw WebExtensionAPICompatibilityLog.unsupportedAPI("tabs.toggleReaderMode", in: context)
     }
 
     func isPlayingAudio(for context: WKWebExtensionContext) -> Bool {
@@ -119,12 +128,10 @@ extension Tab: WKWebExtensionTab {
     func setMuted(_ muted: Bool, for context: WKWebExtensionContext) async throws {
         if muted {
             guard !audioState.isMuted else {
-                assertionFailure("Tab is not muted")
                 throw WebExtensionTabError.notMuted
             }
         } else {
             guard audioState.isMuted else {
-                assertionFailure("Tab is muted")
                 throw WebExtensionTabError.alreadyMuted
             }
         }
@@ -140,8 +147,7 @@ extension Tab: WKWebExtensionTab {
     }
 
     func setZoomFactor(_ zoomFactor: Double, for context: WKWebExtensionContext) async throws {
-        assertionFailure("not supported yet")
-        throw WebExtensionTabError.notSupported
+        throw WebExtensionAPICompatibilityLog.unsupportedAPI("tabs.setZoom", in: context)
     }
 
     func url(for context: WKWebExtensionContext) -> URL? {
@@ -161,12 +167,11 @@ extension Tab: WKWebExtensionTab {
     }
 
     func snapshot(using configuration: WKSnapshotConfiguration, for context: WKWebExtensionContext) async throws -> NSImage? {
-        assertionFailure("not supported yet")
-        throw WebExtensionTabError.notSupported
+        try await webView(for: context)?.takeSnapshot(configuration: configuration)
     }
 
     func loadURL(_ url: URL, for context: WKWebExtensionContext) async throws {
-        setContent(.url(url, credential: nil, source: .ui))
+        setContent(.contentFromURL(url, source: .ui))
     }
 
     func reload(fromOrigin: Bool, for context: WKWebExtensionContext) async throws {
@@ -193,14 +198,12 @@ extension Tab: WKWebExtensionTab {
         if selected {
             tabCollectionViewModel?.select(tab: self)
         } else {
-            assertionFailure("not supported yet")
-            throw WebExtensionTabError.notSupported
+            throw WebExtensionAPICompatibilityLog.unsupportedAPI("tabs.update.highlighted", in: context)
         }
     }
 
     func duplicate(using configuration: WKWebExtension.TabConfiguration, for context: WKWebExtensionContext) async throws -> (any WKWebExtensionTab)? {
-        assertionFailure("not supported yet")
-        throw WebExtensionTabError.notSupported
+        throw WebExtensionAPICompatibilityLog.unsupportedAPI("tabs.duplicate", in: context)
     }
 
     func close(for context: WKWebExtensionContext) async throws {

@@ -63,7 +63,8 @@ class ThemeManager: ThemeManaging {
         updateUserInterfaceStyle()
     }
 
-    func updateUserInterfaceStyle(window: UIWindow? = UIApplication.shared.firstKeyWindow) {
+    func updateUserInterfaceStyle(window: UIWindow?) {
+        let window = Self.themedWindow(for: window)
         switch appSettings.currentThemeStyle {
 
         case .dark:
@@ -79,7 +80,12 @@ class ThemeManager: ThemeManaging {
     }
 
     var currentInterfaceStyle: UIUserInterfaceStyle {
-        UIApplication.shared.firstKeyWindow?.traitCollection.userInterfaceStyle ?? .light
+        Self.themedWindow(for: UIApplication.shared.firstKeyWindow)?.traitCollection.userInterfaceStyle ?? .light
+    }
+
+    private static func themedWindow(for window: UIWindow?) -> UIWindow? {
+        guard let window, window.rootViewController is AuthenticationViewController else { return window }
+        return window.windowScene?.windows.first { $0.rootViewController is MainViewController }
     }
 }
 

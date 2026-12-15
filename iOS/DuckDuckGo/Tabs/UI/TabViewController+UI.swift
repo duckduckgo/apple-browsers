@@ -17,65 +17,52 @@
 //  limitations under the License.
 //
 
+import CoreText
 import DesignResourcesKit
-import DesignResourcesKitIcons
 import DuckUI
+import OfflineGames
 import UIKit
 
 extension TabViewController {
 
     func setupErrorActionButton() {
-        guard AppRebrand.isAppRebranded() == false else {
-            errorActionButton.applyPrimaryStyle()
-            return
-        }
-
-        var buttonConfiguration = UIButton.Configuration.filled()
-        buttonConfiguration.baseForegroundColor = UIColor(designSystemColor: .buttonsPrimaryText)
-        buttonConfiguration.baseBackgroundColor = UIColor(designSystemColor: .buttonsPrimaryDefault)
-        buttonConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24)
-        buttonConfiguration.background.cornerRadius = 8
-        buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var transformed = incoming
-            transformed.font = UIFont.daxButton()
-            transformed.kern = -0.23
-            return transformed
-        }
-        errorActionButton.configuration = buttonConfiguration
-        errorActionButton.configurationUpdateHandler = { button in
-            guard var configuration = button.configuration else { return }
-            if !button.isEnabled {
-                configuration.baseForegroundColor = UIColor(designSystemColor: .buttonsPrimaryTextDisabled)
-                configuration.baseBackgroundColor = UIColor(designSystemColor: .buttonsPrimaryDisabled)
-            } else if button.isHighlighted {
-                configuration.baseForegroundColor = UIColor(designSystemColor: .buttonsPrimaryText)
-                configuration.baseBackgroundColor = UIColor(designSystemColor: .buttonsPrimaryPressed)
-            } else {
-                configuration.baseForegroundColor = UIColor(designSystemColor: .buttonsPrimaryText)
-                configuration.baseBackgroundColor = UIColor(designSystemColor: .buttonsPrimaryDefault)
-            }
-            button.configuration = configuration
-        }
+        errorActionButton.applyPrimaryStyle()
     }
 
     func setupErrorReportBrokenSiteButton() {
         var buttonConfiguration = UIButton.Configuration.plain()
         buttonConfiguration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary)
         buttonConfiguration.contentInsets = .zero
-        buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var transformed = incoming
-            transformed.font = UIFont.daxBodyRegular()
-            return transformed
-        }
+        // The rounded corner clips the games' pixel font, whose first letter starts at the edge.
+        buttonConfiguration.cornerStyle = .fixed
+        buttonConfiguration.background.cornerRadius = 0
         errorReportBrokenSiteButton.configuration = buttonConfiguration
         errorReportBrokenSiteButton.contentHorizontalAlignment = .center
-        errorReportBrokenSiteButton.configurationUpdateHandler = { button in
+        errorReportBrokenSiteButton.configurationUpdateHandler = { [weak self] button in
             guard var configuration = button.configuration else { return }
             configuration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary).withAlphaComponent(button.isHighlighted ? 0.7 : 1)
             configuration.background.backgroundColor = .clear
+            let isOfferingOfflineGame = self?.isOfferingOfflineGame == true
+            configuration.image = isOfferingOfflineGame ? Self.offlineGamesDaxImage : nil
+            configuration.imagePadding = 10
+            configuration.contentInsets = isOfferingOfflineGame ? NSDirectionalEdgeInsets(top: 16, leading: 0, bottom: 0, trailing: 0) : .zero
+            let font = (isOfferingOfflineGame ? Self.offlineGamesButtonFont : nil) ?? UIFont.daxBodyRegular()
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var transformed = incoming
+                transformed.font = font
+                return transformed
+            }
             button.configuration = configuration
         }
     }
+
+    /// The games' pixel font, when it can draw the button's title.
+    private static let offlineGamesButtonFont = OfflineGamesFont.font(ofSize: 16, drawing: UserText.offlineGamesPlayButton).map { $0 as UIFont }
+
+    /// The games' pixel Dax at 32 points.
+    private static let offlineGamesDaxImage = OfflineGamesFont.daxImageURL
+        .flatMap { UIImage(contentsOfFile: $0.path)?.cgImage }
+        .map { UIImage(cgImage: $0, scale: CGFloat($0.width) / 32, orientation: .up).withRenderingMode(.alwaysOriginal) }
 
     func configureRootView() {
         class RootView: UIView { }
@@ -97,11 +84,13 @@ extension TabViewController {
         webViewContainer.translatesAutoresizingMaskIntoConstraints = false
 
         outerContainer.addSubview(webViewContainer)
+        let webViewContainerBottom = webViewContainer.bottomAnchor.constraint(equalTo: outerContainer.bottomAnchor)
+        webViewContainerBottomConstraint = webViewContainerBottom
         NSLayoutConstraint.activate([
             webViewContainer.topAnchor.constraint(equalTo: outerContainer.topAnchor),
             webViewContainer.leadingAnchor.constraint(equalTo: outerContainer.leadingAnchor),
             webViewContainer.trailingAnchor.constraint(equalTo: outerContainer.trailingAnchor),
-            webViewContainer.bottomAnchor.constraint(equalTo: outerContainer.bottomAnchor)
+            webViewContainerBottom
         ])
 
         containerStackView.addArrangedSubview(outerContainer)
@@ -181,7 +170,7 @@ extension TabViewController {
         errorContentStack.translatesAutoresizingMaskIntoConstraints = false
         error.addSubview(errorContentStack)
 
-        errorInfoImage = UIImageView(image: UIImage(rebrandable: "Dax-Accident"))
+        errorInfoImage = UIImageView(image: UIImage(resource: .daxAccident))
         errorInfoImage.contentMode = .scaleAspectFit
         errorInfoImage.translatesAutoresizingMaskIntoConstraints = false
         errorInfoImageWidthConstraint = errorInfoImage.widthAnchor.constraint(equalToConstant: 296)

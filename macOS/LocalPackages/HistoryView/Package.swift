@@ -33,6 +33,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
+        .package(path: "../../../SharedPackages/UserScript"),
         .package(path: "../../../SharedPackages/Infrastructure/SystemFrameworksExtensions"),
         .package(path: "../WebKitExtensions"),
         .package(path: "../UserScriptActionsManager"),
@@ -45,7 +46,7 @@ let package = Package(
             name: "HistoryView",
             dependencies: [
                 .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "UserScriptActionsManager", package: "UserScriptActionsManager"),
                 .product(name: "WebKitExtensions", package: "WebKitExtensions"),
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),

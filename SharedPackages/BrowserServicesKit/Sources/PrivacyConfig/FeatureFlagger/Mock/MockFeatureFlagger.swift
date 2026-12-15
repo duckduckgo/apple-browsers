@@ -46,6 +46,7 @@ public final class MockFeatureFlagger: FeatureFlagger {
 
     public private(set) var didCallResolveCohort: Bool = false
     public private(set) var didCallAssignedCohort: Bool = false
+    public private(set) var resolveCohortFlagRawValues: [String] = []
 
     public var internalUserDecider: InternalUserDecider = DefaultInternalUserDecider(store: MockInternalUserStoring())
     public var localOverrides: FeatureFlagLocalOverriding?
@@ -72,9 +73,10 @@ public final class MockFeatureFlagger: FeatureFlagger {
         featuresStub[featureFlag.rawValue] ?? false
     }
 
-    var resolveCohortStub: (any FeatureFlagCohortDescribing)?
+    public var resolveCohortStub: (any FeatureFlagCohortDescribing)?
     public func resolveCohort<Flag>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? where Flag: FeatureFlagDescribing {
         didCallResolveCohort = true
+        resolveCohortFlagRawValues.append(featureFlag.rawValue)
         return resolveCohortStub
     }
 

@@ -70,8 +70,8 @@ private extension WinBackOfferLaunchView {
                         .resizable()
                         .scaledToFit()
                         .frame(width: Metrics.Header.closeButtonSize, height: Metrics.Header.closeButtonSize)
-                        .foregroundStyle(Color.primary)
                 }
+                .buttonStyle(CloseButtonStyle())
             }
         }
     }
@@ -84,7 +84,7 @@ private extension WinBackOfferLaunchView {
             VStack(spacing: SheetMetrics.contentSpacing) {
                 let imageSize = Metrics.Content.imageSize.build(v: verticalSizeClass, h: horizontalSizeClass)
 
-                Image(rebrandable: "Subscription-Clock-128")
+                Image(.subscriptionClock128)
                     .resizable()
                     .scaledToFit()
                     .frame(width: imageSize.width, height: imageSize.height)

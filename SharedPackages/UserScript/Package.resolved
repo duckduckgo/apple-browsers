@@ -1,0 +1,15 @@
+{
+  "originHash" : "930bab53604d04f131d14b969c2530e173a6982a6ea5721f8af4af8e7a71c03f",
+  "pins" : [
+    {
+      "identity" : "punycodeswift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gumob/PunycodeSwift.git",
+      "state" : {
+        "revision" : "01d1465a1ab47d7ba43ae573ba277a13538f852f",
+        "version" : "4.0.4"
+      }
+    }
+  ],
+  "version" : 3
+}

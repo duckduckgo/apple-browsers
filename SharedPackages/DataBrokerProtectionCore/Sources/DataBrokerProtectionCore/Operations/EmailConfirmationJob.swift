@@ -99,6 +99,11 @@ public class EmailConfirmationJob: Operation, @unchecked Sendable {
     }
 
     private func runJob() async {
+        guard !jobDependencies.isPausedForRevokedSigningKey else {
+            Logger.dataBrokerProtection.log("✉️ Skipping email confirmation job: PIR is paused because a broker bundle signing key was revoked")
+            return
+        }
+
         Logger.dataBrokerProtection.log("✉️ Starting email confirmation job for broker: \(self.jobData.brokerId), profile: \(self.jobData.extractedProfileId)")
 
         // Fetch the broker data
@@ -216,10 +221,6 @@ public class EmailConfirmationJob: Operation, @unchecked Sendable {
             throw DataBrokerProtectionError.dataNotInDatabase
         }
 
-        let applicationNameForUserAgentProvider: () -> String? = jobDependencies.featureFlagger.isWebViewUserAgentOn
-            ? jobDependencies.applicationNameForUserAgentProvider
-            : { nil }
-
         let webRunner: BrokerProfileOptOutSubJobWebProtocol
         if let webRunnerForTesting = self.webRunnerForTesting {
             webRunner = webRunnerForTesting
@@ -231,7 +232,6 @@ public class EmailConfirmationJob: Operation, @unchecked Sendable {
                 emailConfirmationDataService: jobDependencies.emailConfirmationDataService,
                 captchaService: jobDependencies.captchaService,
                 featureFlagger: jobDependencies.featureFlagger,
-                applicationNameForUserAgentProvider: applicationNameForUserAgentProvider,
                 stageCalculator: stageDurationCalculator,
                 pixelHandler: jobDependencies.pixelHandler,
                 executionConfig: jobDependencies.executionConfig,
@@ -239,7 +239,7 @@ public class EmailConfirmationJob: Operation, @unchecked Sendable {
                 contentBlocking: jobDependencies.contentBlocking,
                 shouldRunNextStep: { [weak self] in
                     guard let self = self else { return false }
-                    return !self.isCancelled && !Task.isCancelled
+                    return !self.isCancelled && !Task.isCancelled && !self.jobDependencies.isPausedForRevokedSigningKey
                 }
             )
         }
@@ -254,13 +254,13 @@ public class EmailConfirmationJob: Operation, @unchecked Sendable {
                 delegate: webRunner,
                 isFakeBroker: broker.isFakeBroker,
                 executionConfig: jobDependencies.executionConfig,
-                challengePixelDataBroker: broker.url,
-                challengePixelBrokerVersion: broker.version,
+                dataBroker: broker,
+                isChallengeSolverEnabled: jobDependencies.featureFlagger.isChallengeSolverOn,
                 shouldContinueActionHandler: { [weak self] in
                     guard let self = self else { return false }
-                    return !self.isCancelled && !Task.isCancelled
+                    return !self.isCancelled && !Task.isCancelled && !self.jobDependencies.isPausedForRevokedSigningKey
                 },
-                applicationNameForUserAgentProvider: applicationNameForUserAgentProvider,
+                customUserAgent: jobDependencies.featureFlagger.isCustomWebViewUserAgentOn ? broker.customUserAgent : nil,
                 contentBlocking: jobDependencies.contentBlocking,
                 pixelHandler: jobDependencies.pixelHandler
             )

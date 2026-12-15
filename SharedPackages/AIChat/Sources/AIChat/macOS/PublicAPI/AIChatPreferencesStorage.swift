@@ -20,7 +20,7 @@
 import Combine
 import Foundation
 
-public protocol AIChatPreferencesStorage {
+public protocol AIChatPreferencesStorage: AIChatPageSummariesModelStoring {
     var isAIFeaturesEnabled: Bool { get set }
     var isAIFeaturesEnabledPublisher: AnyPublisher<Bool, Never> { get }
 
@@ -44,6 +44,12 @@ public protocol AIChatPreferencesStorage {
 
     var showSearchAndDuckAIToggle: Bool { get set }
     var showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> { get }
+
+    var showSelectionTools: Bool { get set }
+    var showSelectionToolsPublisher: AnyPublisher<Bool, Never> { get }
+
+    var showSelectionToolsExpanded: Bool { get set }
+    var showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> { get }
 
     var userDidSeeToggleOnboarding: Bool { get set }
 
@@ -88,6 +94,18 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
 
     public var showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> {
         userDefaults.showSearchAndDuckAITogglePublisher
+    }
+
+    public var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
+        userDefaults.pageSummariesModelPublisher
+    }
+
+    public var showSelectionToolsPublisher: AnyPublisher<Bool, Never> {
+        userDefaults.showAIChatSelectionToolsPublisher
+    }
+
+    public var showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> {
+        userDefaults.showAIChatSelectionToolsExpandedPublisher
     }
 
     public init(userDefaults: UserDefaults = .standard,
@@ -136,6 +154,16 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
         set { userDefaults.showSearchAndDuckAIToggle = newValue }
     }
 
+    public var showSelectionTools: Bool {
+        get { userDefaults.showAIChatSelectionTools }
+        set { userDefaults.showAIChatSelectionTools = newValue }
+    }
+
+    public var showSelectionToolsExpanded: Bool {
+        get { userDefaults.showAIChatSelectionToolsExpanded }
+        set { userDefaults.showAIChatSelectionToolsExpanded = newValue }
+    }
+
     public var userDidSeeToggleOnboarding: Bool {
         get { userDefaults.userDidSeeToggleOnboarding }
         set { userDefaults.userDidSeeToggleOnboarding = newValue }
@@ -151,6 +179,11 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
         set { userDefaults.hasAcceptedTermsAndConditions = newValue }
     }
 
+    public var pageSummariesModel: AIChatPageSummariesModel {
+        get { AIChatPageSummariesModel(rawValue: userDefaults.pageSummariesModel) ?? .duckAI }
+        set { userDefaults.pageSummariesModel = newValue.rawValue }
+    }
+
     public func reset() {
         userDefaults.isAIFeaturesEnabled = UserDefaults.isAIFeaturesEnabledDefaultValue
         userDefaults.showAIChatShortcutOnNewTabPage = UserDefaults.showAIChatShortcutOnNewTabPageDefaultValue
@@ -160,9 +193,12 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
         userDefaults.openAIChatInSidebar = UserDefaults.openAIChatInSidebarDefaultValue
         userDefaults.shouldAutomaticallySendPageContext = UserDefaults.shouldAutomaticallySendPageContextDefaultValue
         userDefaults.showSearchAndDuckAIToggle = UserDefaults.showSearchAndDuckAIToggleDefaultValue
+        userDefaults.showAIChatSelectionTools = UserDefaults.showAIChatSelectionToolsDefaultValue
+        userDefaults.showAIChatSelectionToolsExpanded = UserDefaults.showAIChatSelectionToolsExpandedDefaultValue
         userDefaults.userDidSeeToggleOnboarding = false
         userDefaults.lastUsedSidebarWidth = nil
         userDefaults.hasAcceptedTermsAndConditions = false
+        userDefaults.pageSummariesModel = AIChatPageSummariesModel.duckAI.rawValue
     }
 }
 
@@ -179,6 +215,9 @@ private extension UserDefaults {
         static let userDidSeeToggleOnboarding = "aichat.userDidSeeToggleOnboarding"
         static let lastUsedSidebarWidth = "aichat.sidebar.lastUsedWidth"
         static let hasAcceptedTermsAndConditions = "aichat.hasAcceptedTermsAndConditions"
+        static let pageSummariesModel = "aichat.pageSummariesModel"
+        static let showAIChatSelectionTools = "aichat.showSelectionTools"
+        static let showAIChatSelectionToolsExpanded = "aichat.showSelectionToolsExpanded"
     }
 
     static let isAIFeaturesEnabledDefaultValue = true
@@ -189,6 +228,8 @@ private extension UserDefaults {
     static let openAIChatInSidebarDefaultValue = true
     static let shouldAutomaticallySendPageContextDefaultValue = false
     static let showSearchAndDuckAIToggleDefaultValue = true
+    static let showAIChatSelectionToolsDefaultValue = true
+    static let showAIChatSelectionToolsExpandedDefaultValue = true
 
     @objc dynamic var isAIFeaturesEnabled: Bool {
         get {
@@ -313,6 +354,53 @@ private extension UserDefaults {
 
     var showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> {
         publisher(for: \.showSearchAndDuckAIToggle).eraseToAnyPublisher()
+    }
+
+    @objc dynamic var pageSummariesModel: String {
+        get {
+            value(forKey: Keys.pageSummariesModel) as? String ?? AIChatPageSummariesModel.duckAI.rawValue
+        }
+
+        set {
+            guard newValue != pageSummariesModel else { return }
+            set(newValue, forKey: Keys.pageSummariesModel)
+        }
+    }
+
+    var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
+        publisher(for: \.pageSummariesModel)
+            .map { AIChatPageSummariesModel(rawValue: $0) ?? .duckAI }
+            .eraseToAnyPublisher()
+    }
+
+    @objc dynamic var showAIChatSelectionTools: Bool {
+        get {
+            value(forKey: Keys.showAIChatSelectionTools) as? Bool ?? Self.showAIChatSelectionToolsDefaultValue
+        }
+
+        set {
+            guard newValue != showAIChatSelectionTools else { return }
+            set(newValue, forKey: Keys.showAIChatSelectionTools)
+        }
+    }
+
+    var showAIChatSelectionToolsPublisher: AnyPublisher<Bool, Never> {
+        publisher(for: \.showAIChatSelectionTools).eraseToAnyPublisher()
+    }
+
+    @objc dynamic var showAIChatSelectionToolsExpanded: Bool {
+        get {
+            value(forKey: Keys.showAIChatSelectionToolsExpanded) as? Bool ?? Self.showAIChatSelectionToolsExpandedDefaultValue
+        }
+
+        set {
+            guard newValue != showAIChatSelectionToolsExpanded else { return }
+            set(newValue, forKey: Keys.showAIChatSelectionToolsExpanded)
+        }
+    }
+
+    var showAIChatSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> {
+        publisher(for: \.showAIChatSelectionToolsExpanded).eraseToAnyPublisher()
     }
 
     var userDidSeeToggleOnboarding: Bool {

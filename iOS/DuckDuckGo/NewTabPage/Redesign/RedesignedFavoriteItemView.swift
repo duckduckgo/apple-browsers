@@ -27,14 +27,18 @@ struct RedesignedFavoriteItemView: View {
     let faviconLoading: FavoritesFaviconLoading?
     let isEditable: Bool
     let onMenuAction: ((MenuAction) -> Void)?
+    @Environment(\.favoriteTileSize) private var tileSize
 
     var body: some View {
         RedesignedFavoriteTileView(title: favorite.title) {
-            RedesignedFavoriteIconView(favorite: favorite, faviconLoading: faviconLoading)
+            RedesignedFavoriteIconView(favorite: favorite, faviconLoading: faviconLoading, tileSize: tileSize)
                 .if(isEditable) {
-                    $0.contextMenu {
-                        // This context menu can be moved up in the hierarchy to `FavoritesView` once support for iOS 15 is removed. contextMenu with preview modifier can be used then.
+                    $0.contextMenuWithPreviewIfAvailable {
                         contextMenuItems()
+                    } preview: {
+                        RedesignedFavoriteIconView(favorite: favorite, faviconLoading: faviconLoading, tileSize: tileSize)
+                            .background(Color(designSystemColor: .background))
+                            .clipShape(RedesignedFavoriteTileMetrics.tileShape)
                     }
                 }
         }
@@ -75,25 +79,31 @@ extension RedesignedFavoriteItemView {
     }
 }
 
-/// Keeps the favicon inside a circular tile without cropping the site's artwork.
+/// Keeps the favicon inside a rounded rectangle tile without cropping the site's artwork.
 struct RedesignedFavoriteIconView: View {
     let favorite: Favorite
     let faviconLoading: FavoritesFaviconLoading?
+    let tileSize: CGFloat
+
+    private var faviconSize: CGFloat { tileSize - 2 * Metrics.faviconInset }
+
+    /// Scaled into the source icon's space, so the favicon corner stays concentric with the tile after scaling.
+    private var sourceCornerRadius: CGFloat { Metrics.faviconCornerRadius * Metrics.sourceIconSize / faviconSize }
 
     var body: some View {
-        FavoriteIconView(favorite: favorite, faviconLoading: faviconLoading, showsFaviconSurface: false)
+        FavoriteIconView(favorite: favorite, faviconLoading: faviconLoading, showsFaviconSurface: false, cornerRadius: sourceCornerRadius)
             .frame(width: Metrics.sourceIconSize, height: Metrics.sourceIconSize)
-            .scaleEffect(Metrics.faviconSize / Metrics.sourceIconSize)
-            .frame(width: Metrics.faviconSize, height: Metrics.faviconSize)
-            .frame(width: Metrics.tileSize, height: Metrics.tileSize)
-            .background(Circle().fill(Color(designSystemColor: .controlsFillPrimary)))
-            .contentShape(Circle())
-            .contentShape([.contextMenuPreview, .dragPreview], Circle())
+            .scaleEffect(faviconSize / Metrics.sourceIconSize)
+            .frame(width: faviconSize, height: faviconSize)
+            .frame(width: tileSize, height: tileSize)
+            .background(RedesignedFavoriteTileMetrics.tileShape.fill(Color(designSystemColor: .controlsFillPrimary)))
+            .contentShape(RedesignedFavoriteTileMetrics.tileShape)
+            .contentShape([.contextMenuPreview, .dragPreview], RedesignedFavoriteTileMetrics.tileShape)
     }
 }
 
 private enum Metrics {
     static let sourceIconSize: CGFloat = 64
-    static let faviconSize: CGFloat = 32
-    static let tileSize: CGFloat = 48
+    static let faviconInset: CGFloat = 4
+    static let faviconCornerRadius = RedesignedFavoriteTileMetrics.cornerRadius - faviconInset
 }

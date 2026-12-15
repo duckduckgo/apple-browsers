@@ -37,6 +37,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-http-structured-headers.git", from: "1.7.0"),
         .package(path: "../DuckUI"),
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
+        .package(path: "../../../SharedPackages/UserScript"),
         .package(path: "../../../SharedPackages/Infrastructure/DesignResourcesKit"),
         .package(path: "../../../SharedPackages/Infrastructure/DesignResourcesKitIcons"),
         .package(path: "../../../SharedPackages/Infrastructure/MetricBuilder"),
@@ -50,7 +51,7 @@ let package = Package(
             dependencies: [
                 .product(name: "RawStructuredFieldValues", package: "swift-http-structured-headers"),
                 .product(name: "DuckUI", package: "DuckUI"),
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
                 "DesignResourcesKit",
                 .product(name: "DesignResourcesKitIcons", package: "DesignResourcesKitIcons"),
@@ -59,7 +60,6 @@ let package = Package(
                 .product(name: "UIComponents", package: "UIComponents")
             ],
             resources: [
-                .process("jsSources"),
                 .copy("PrivacyInfo.xcprivacy")
             ]
         ),
@@ -67,7 +67,10 @@ let package = Package(
             name: "SitePermissionsTests",
             dependencies: [
                 "SitePermissions",
+                .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
+                .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
+                .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "Persistence", package: "Persistence")
             ]
         )

@@ -18,14 +18,14 @@
 
 import AIChat
 import AppKit
+import Combine
 import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 /// The band the host reserves for the card and the card itself must agree from the first open: the
 /// Terms of Service disclaimer is required before anything else ever resolves the card.
@@ -54,7 +54,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     // MARK: - Send button
 
     func testWhenTheDisclaimerShowsOnAnEmptyInputThenSendIsADisabledAskUntilTyping() throws {
-        let container = loadContainer(requiresTermsOfService: true, voiceChatAccess: true)
+        let container = loadContainer(requiresTermsOfService: true)
         let sendButton = try XCTUnwrap(submitButton(in: container.view))
 
         XCTAssertEqual(sendButton.title, UserText.aiChatAskButtonTitle, "Ask stands in for the voice button")
@@ -68,7 +68,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     }
 
     func testWhenNoDisclaimerShowsOnAnEmptyInputThenSendIsTheVoiceButton() throws {
-        let container = loadContainer(requiresTermsOfService: false, voiceChatAccess: true)
+        let container = loadContainer(requiresTermsOfService: false)
         let sendButton = try XCTUnwrap(submitButton(in: container.view))
 
         XCTAssertEqual(sendButton.title, "")
@@ -76,25 +76,381 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(sendButton.isEnabled)
     }
 
+    // MARK: - Prompt limit
+
+    func testWhenPastedTextTurnsOffWithATypedPromptOverTheLimitThenTheErrorGoesAndSendIsEnabled() throws {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let sendButton = try XCTUnwrap(submitButton(in: container.view))
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        drainMainQueue()
+        XCTAssertFalse(sendButton.isEnabled)
+        XCTAssertFalse(card.isHidden)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = false
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(sendButton.isEnabled)
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenThePanelIsTornDownOverTheLimitThenTheClearedTextDoesNotShowTheLauncherPromoAgain() throws {
+        var shownCount = 0
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatLauncherPromo.rawValue: true,
+                                                               FeatureFlag.aiChatPasteText.rawValue: true])
+        let aiChatConfig = MockAIChatConfig()
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
+        let promo = DuckAiLauncherPromo(
+            featureFlagger: featureFlagger,
+            preferences: PromptBarPreferences(persistor: PromptBarPreferencesUserDefaultsPersistor(keyValueStore: MockKeyValueFileStore()),
+                                              aiChatMenuConfiguration: aiChatConfig),
+            chatCountPublisher: Just(5).eraseToAnyPublisher(),
+            keyValueStore: MockKeyValueFileStore(),
+            firePixel: { if case .promoShown = $0 { shownCount += 1 } })
+        drainMainQueue()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger, launcherPromo: promo)
+        container.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        drainMainQueue()
+        let shownBeforeTeardown = shownCount
+
+        container.cleanup()
+        drainMainQueue()
+
+        XCTAssertEqual(shownCount, shownBeforeTeardown)
+    }
+
+    // MARK: - Attachment errors
+
+    func testWhenPasteTextIsOnThenARejectionShowsInTheNoticeAreaNotTheLabelAndClearsAfterItsLifetime() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), ["Too big"])
+        XCTAssertFalse(card.isHidden)
+        XCTAssertTrue(attachmentsErrorLabel(in: container.view)?.isHidden ?? true)
+
+        let expired = expectation(description: "lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { expired.fulfill() }
+        wait(for: [expired], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenPasteTextIsOnThenARejectionNeverReplacesTheTermsOfService() throws {
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenPasteTextIsOnThenAnOverCapCountReplacesTheTermsOfServiceUntilFixed() throws {
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let tabs = (0...AIChatOmnibarController.maxTabAttachments).map { _ in AIChatTabAttachment(id: UUID().uuidString, title: "Tab", url: URL(string: "https://example.com")!, favicon: nil) }
+        container.omnibarController.persistTabAttachmentsToActiveTab(tabs)
+        drainMainQueue()
+
+        XCTAssertFalse(card.isShowingTermsOfService)
+        XCTAssertEqual(visibleTexts(in: card), [UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)])
+        XCTAssertTrue(attachmentsErrorLabel(in: container.view)?.isHidden ?? true)
+
+        container.omnibarController.persistTabAttachmentsToActiveTab(Array(tabs.dropLast()))
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenAPickedPageIsTooLargeThenTheFileTooLargeErrorStaysUntilAPickReadsFineAndSendStaysEnabled() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let sendButton = try XCTUnwrap(submitButton(in: container.view))
+        container.omnibarController.updateText("summarize")
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
+        wait(for: [pastTemporaryLifetime], timeout: 5)
+
+        XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30MB."])
+        XCTAssertFalse(card.isHidden)
+        XCTAssertTrue(sendButton.isEnabled)
+
+        container.omnibarController.onTabReadFinished?(nil)
+        drainMainQueue()
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAPickedPageIsTooLargeThenAnOverCapCountStillShows() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let tabs = (0...AIChatOmnibarController.maxTabAttachments).map { _ in AIChatTabAttachment(id: UUID().uuidString, title: "Tab", url: URL(string: "https://example.com")!, favicon: nil) }
+        container.omnibarController.persistTabAttachmentsToActiveTab(tabs)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), [UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)])
+    }
+
+    func testWhenTheTermsOfServiceAreRequiredThenTheFileTooLargeErrorDoesNotReplaceThem() throws {
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenPageContextErrorsTurnOffThenTheFileTooLargeErrorClears() throws {
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = false
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAPickedPageCannotBeReadThenTheUnreadableErrorShows() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), ["This page can't be read. Try adding it again."])
+    }
+
+    func testWhenPasteTextIsOffThenARejectionKeepsShowingInTheLabelAboveTheChips() throws {
+        let container = loadContainer(requiresTermsOfService: false)
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.stringValue, "Too big")
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenPasteTextTurnsOnWithARejectionShownThenItMovesFromTheLabelToTheNoticeArea() throws {
+        let featureFlagger = MockFeatureFlagger()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(attachmentsErrorLabel(in: container.view)?.isHidden ?? true)
+        XCTAssertEqual(visibleTexts(in: card), ["Too big"])
+    }
+
+    func testWhenThePromptIsOverTheLimitThenARejectionCoversItUntilItExpiresAndNeverCoversTheTermsOfService() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        drainMainQueue()
+        let overLimitTexts = visibleTexts(in: card)
+        XCTAssertFalse(overLimitTexts.isEmpty)
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+        XCTAssertEqual(visibleTexts(in: card), ["Too big"])
+
+        let expired = expectation(description: "lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { expired.fulfill() }
+        wait(for: [expired], timeout: 5)
+        XCTAssertEqual(visibleTexts(in: card), overLimitTexts)
+
+        let tosContainer = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let tosCard = try XCTUnwrap(usageWarningCard(in: tosContainer.view))
+        tosContainer.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        tosContainer.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+        XCTAssertNotEqual(visibleTexts(in: tosCard), ["Too big"])
+    }
+
+    private func pasteTextFlagger() -> MockFeatureFlagger {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        return featureFlagger
+    }
+
+    private func visibleTexts(in card: AIChatUsageWarningCardView) -> [String] {
+        card.subviews.filter { !$0.isHidden }.compactMap { ($0 as? NSTextField)?.stringValue }
+    }
+
+    /// The label above the chips: the only text field outside the card showing the message.
+    private func attachmentsErrorLabel(in view: NSView) -> NSTextField? {
+        var found: NSTextField?
+        func walk(_ v: NSView) {
+            if v is AIChatUsageWarningCardView { return }
+            if let field = v as? NSTextField, field.textColor == .systemRed { found = field }
+            v.subviews.forEach(walk)
+        }
+        walk(view)
+        return found
+    }
+
     // MARK: - Assembly
 
-    private func loadContainer(requiresTermsOfService: Bool, voiceChatAccess: Bool = false) -> AIChatOmnibarContainerViewController {
-        let featureFlagger = MockFeatureFlagger()
+    // MARK: - Page error pixel
+
+    func testWhenAPageErrorIsVisibleThenItIsReportedOnceWithTheFailedTabCounted() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+        container.omnibarController.persistTabAttachmentsToActiveTab([Self.attachedTab])
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+        container.omnibarController.onPendingTabPicksChanged?()
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 2)])
+    }
+
+    func testWhenAPageErrorRepeatsWhileItsLineIsUpThenEachFailureIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
+        container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
+
+        XCTAssertEqual(pixels.events.count, 2)
+    }
+
+    func testWhenFilesBecomeHiddenThenEachNewOneIsReportedOnce() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+        let tab = AIChatPanelAttachment.tab(Self.attachedTab)
+        let file = AIChatPanelAttachment.file(AIChatFileAttachment(data: Data(), fileName: "a.pdf", mimeType: "application/pdf"))
+        let image = AIChatPanelAttachment.image(AIChatImageAttachment(image: NSImage(), fileName: "i.png"))
+
+        container.reportNewlyHiddenFiles([tab, file, image], previouslyHidden: [], tabCount: 1)
+        container.reportNewlyHiddenFiles([tab, file], previouslyHidden: [tab.attachmentId, file.attachmentId], tabCount: 1)
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .unsupportedType, reason: nil, tabCount: 1), .fileValidationFailed(reason: "unsupported_type")])
+    }
+
+    func testWhenARejectedPdfErrorIsVisibleThenNoPageErrorIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.invalidFile(.init(reason: .encrypted, message: "Encrypted")))
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
+    func testWhenAPdfIsTooLargeThenTheFileTooLargeErrorIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 1)])
+    }
+
+    func testWhenAPersistentAndATemporaryPageErrorAreStagedThenBothAreReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 1),
+                                       .pageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 1)])
+    }
+
+    func testWhenPasteTextIsOffThenAPageErrorShownInTheLabelIsReported() throws {
+        let pixels = RecordingPromptPixelHandler()
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = false
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger, pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
+
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .cantReadPage, reason: "empty_content", tabCount: 1)])
+    }
+
+    func testWhenTheTermsOfServiceCoverTheCardThenNoPageErrorIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
+    func testWhenTheReadSucceedsAfterAHiddenErrorThenNothingIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+
+        container.omnibarController.onTabReadFinished?(nil)
+        container.omnibarController.onPendingTabPicksChanged?()
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
+    func testWhenThePageErrorShowsInTheLauncherPopupThenNothingIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), surface: .promptBar, pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
+    private static let attachedTab = AIChatTabAttachment(id: "tab-1", title: "One", url: URL(string: "https://one.example")!, favicon: nil)
+
+    private func loadContainer(requiresTermsOfService: Bool,
+                               featureFlagger: MockFeatureFlagger = MockFeatureFlagger(),
+                               launcherPromo: DuckAiLauncherPromo? = nil,
+                               surface: DuckAIPromptSurface = .addressBar,
+                               pixelHandler: DuckAIPromptPixelFiring = AddressBarPromptPixelHandler()) -> AIChatOmnibarContainerViewController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNativeTermsOfService.rawValue] = requiresTermsOfService
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarVoiceChatAccess.rawValue] = voiceChatAccess
         let appearancePreferences = AppearancePreferences(
             persistor: AppearancePreferencesPersistorMock(),
             privacyConfigurationManager: MockPrivacyConfigurationManager(),
             featureFlagger: featureFlagger,
             aiChatMenuConfig: MockAIChatConfig()
         )
-        let themeManager = ThemeManager(appearancePreferences: appearancePreferences, featureFlagger: featureFlagger)
+        let themeManager = ThemeManager(appearancePreferences: appearancePreferences)
         let omnibarController = AIChatOmnibarController(
             aiChatTabOpener: MockAIChatTabOpener(),
-            surface: .addressBar,
+            surface: surface,
             draftSource: StaticPromptDraftSource(store: EphemeralPromptDraftStore()),
             origin: nil,
-            pixelHandler: AddressBarPromptPixelHandler(),
+            pixelHandler: pixelHandler,
             featureFlagger: featureFlagger,
             modelsService: StubAIChatModelsService(),
             subscriptionManager: SubscriptionManagerMock(),
@@ -104,7 +460,8 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         let container = AIChatOmnibarContainerViewController(themeManager: themeManager,
                                                              omnibarController: omnibarController,
                                                              duckAiNativeStorageHandler: nil,
-                                                             burnerMode: .regular)
+                                                             burnerMode: .regular,
+                                                             launcherPromo: launcherPromo)
         container.view.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
 
         // The panel subscribes on the main queue, so its first resolve lands after `viewDidLoad`.
@@ -153,4 +510,12 @@ private struct StubSubscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselli
                              userTier: AIChatUserTier,
                              origin: SubscriptionFunnelOrigin) -> Bool { false }
     func presentSubscriptionActivation() {}
+}
+
+private final class RecordingPromptPixelHandler: DuckAIPromptPixelFiring {
+    private(set) var events: [DuckAIPromptPixelEvent] = []
+
+    func fire(_ event: DuckAIPromptPixelEvent) {
+        events.append(event)
+    }
 }

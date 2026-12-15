@@ -22,14 +22,14 @@ import Combine
 final class MockAIChatConfig: AIChatMenuVisibilityConfigurable {
 
     var shouldDisplayNewTabPageShortcut = false
-    var shouldDisplayApplicationMenuShortcut = false
-    var shouldDisplayMoreOptionsMenuShortcut = false
     var shouldDisplayAddressBarShortcut = false
     var shouldDisplayAnyAIChatFeature = false
     var shouldOpenAIChatInSidebar = false
     var shouldDisplaySummarizationMenuItem = false
     var shouldDisplayTranslationMenuItem = false
     var shouldDisplaySelectionContextMenuItem = false
+    var shouldDisplayAskAboutSERPLinkMenuItem = false
+    var shouldDisplayAskAboutOtherLinkMenuItem = false
     var shouldAutomaticallySendPageContext = false
     var shouldDisplayAddressBarShortcutWhenTyping: Bool = false
     var shouldAutomaticallySendPageContextTelemetryValue: Bool?
@@ -37,5 +37,9 @@ final class MockAIChatConfig: AIChatMenuVisibilityConfigurable {
     let valuesChangedPublisher = PassthroughSubject<Void, Never>()
 
     func markToolbarOnboardingPopoverAsShown() { }
+
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool {
+        onSERP ? shouldDisplayAskAboutSERPLinkMenuItem : shouldDisplayAskAboutOtherLinkMenuItem
+    }
 }
 #endif

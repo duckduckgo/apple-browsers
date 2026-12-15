@@ -23,7 +23,7 @@ import Combine
 @testable import DDGSync
 
 class MockDDGSyncing: DDGSyncing {
-    func createConnectionController(deviceName: String, deviceType: String, delegate: any SyncConnectionControllerDelegate) -> any SyncConnectionControlling {
+    func createConnectionController(deviceName: String, deviceType: String, delegate: any SyncConnectionControllerDelegate, attemptTracker: SyncSetupAttemptTracker?) -> any SyncConnectionControlling {
         MockSyncConnectionControlling()
     }
 
@@ -178,6 +178,52 @@ class MockDDGSyncing: DDGSyncing {
         return registeredDevices
     }
 
+    var auditLogAccountIdentifierError: Error?
+
+    func auditLogAccountIdentifier() throws -> String? {
+        if let auditLogAccountIdentifierError { throw auditLogAccountIdentifierError }
+        return account?.userId
+    }
+
+    func pollAuditLog() async throws -> Bool { false }
+    var auditLogPollingAvailable = false
+
+    func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool {
+        auditLogPollingAvailable && (accountID == nil || account?.userId == accountID)
+    }
+
+    var makeAuditLogReaderError: Error?
+
+    @MainActor
+    func makeAuditLogReader() throws -> any SyncAuditLogReading {
+        if let makeAuditLogReaderError { throw makeAuditLogReaderError }
+        return MockAuditLogReader()
+    }
+
+    private var auditLogReviewStates = [String: SyncAuditLogReviewState]()
+
+    @Published var pendingLoginActivity: [SyncLoginEvent] = []
+    private(set) var dismissedPendingLoginEventIDs: [Set<String>] = []
+    var auditLogReviewStateError: Error?
+
+    var pendingLoginEventsPublisher: AnyPublisher<[SyncLoginEvent], Never> { $pendingLoginActivity.eraseToAnyPublisher() }
+
+    func pendingLoginEvents() throws -> [SyncLoginEvent] { pendingLoginActivity }
+
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) throws {
+        dismissedPendingLoginEventIDs.append(ids)
+        pendingLoginActivity.removeAll { ids.contains($0.id) }
+    }
+
+    func auditLogReviewState(for accountID: String) throws -> SyncAuditLogReviewState? {
+        if let auditLogReviewStateError { throw auditLogReviewStateError }
+        return auditLogReviewStates[accountID]
+    }
+
+    func setAuditLogReviewState(_ reviewState: SyncAuditLogReviewState, for accountID: String) throws {
+        auditLogReviewStates[accountID] = reviewState
+    }
+
     var updateDeviceNameCallback: ((String) -> Void)?
     var updateDeviceNameError: Error?
     func updateDeviceName(_ name: String) async throws -> [RegisteredDevice] {
@@ -253,7 +299,12 @@ final class MockSyncConnectionControlling: SyncConnectionControlling {
     var spyStartConnectModeShouldGenerateURLBasedCode: Bool?
     var startConnectModeStub: PairingInfo = .init(base64Code: "", deviceName: "")
     var startConnectModeError: Error?
+    var startConnectModeWillFinish: (() async -> Void)?
     func startConnectMode() async throws -> PairingInfo {
+        if let willFinish = startConnectModeWillFinish {
+            startConnectModeWillFinish = nil
+            await willFinish()
+        }
         if let error = startConnectModeError {
             throw error
         }
@@ -309,4 +360,9 @@ extension SyncAccount {
             state: .active
         )
     }
+}
+
+@MainActor
+private final class MockAuditLogReader: SyncAuditLogReading {
+    func nextPage() async throws -> SyncAuditLogPage { SyncAuditLogPage(events: [], hasMore: false) }
 }

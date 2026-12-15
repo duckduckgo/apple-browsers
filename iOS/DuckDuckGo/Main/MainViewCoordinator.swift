@@ -20,12 +20,43 @@
 import DesignResourcesKit
 import UIKit
 
+/// Which edge the navigation bar container's bottom follows.
+enum NavigationBarContainerBottomAnchor: Equatable {
+    case toolbar
+    case keyboard
+    case screenBottom
+    /// A fixed distance above the screen bottom while the input travels, owned by one transition.
+    case transition(BottomInputTransition)
+
+    /// Keyboard layout keeps the container at the input's own height: on the keyboard, or held in its place.
+    var fixesContainerAtInputHeight: Bool {
+        switch self {
+        case .keyboard, .transition: return true
+        case .toolbar, .screenBottom: return false
+        }
+    }
+}
+
+/// The transition that holds the bottom input in place.
+enum BottomInputTransition: Equatable {
+    case focus
+    case dismiss
+}
+
 class MainViewCoordinator {
 
     enum Constants {
         static let tabBarContainerHeight: CGFloat = 40
         // Aligns top chrome with window controls.
         static let windowControlsRowTopSpacing: CGFloat = 4
+        static let contextualSidebarWidthFraction: CGFloat = 0.32
+        /// The narrowest iPhone, which is what the contextual surface's content is laid out for.
+        static let contextualSidebarMinWidth: CGFloat = 375
+        static let contextualSidebarMaxWidth: CGFloat = 400
+        /// Below this the page beside the sidebar would be narrower than a phone, so the surface is a sheet instead.
+        static let contextualSidebarMinPageWidth: CGFloat = 400
+        /// How much wider than that the window must be for a sheet to move back into the sidebar mid-drag.
+        static let contextualSidebarResizeHysteresis: CGFloat = 40
     }
 
     enum StatusBackgroundPresentation: Equatable {
@@ -48,6 +79,8 @@ class MainViewCoordinator {
     let superview: UIView
 
     var contentContainer: UIView!
+    /// iPad only: the column beside the page that hosts the contextual Duck.ai surface.
+    var contextualSidebarContainer: UIView?
     var logo: UIImageView!
     var logoContainer: UIView!
     var topSlideContainer: UIView!
@@ -65,6 +98,8 @@ class MainViewCoordinator {
     var aiChatTabChatHeaderContainer: UIView!
     weak var aiChatTabChatHeaderView: AIChatTabChatHeaderView?
     var unifiedToggleInputContainer: UIView!
+    /// The input inside `unifiedToggleInputContainer`, nested into the display corners while it rests collapsed.
+    weak var unifiedToggleInputViewController: UnifiedToggleInputViewController?
     var aiTabCollapsedTopSeparator: UIView!
     private var aiTabCollapsedTopSeparatorLogicallyVisible = false
     var unifiedInputContentContainer: UIView!
@@ -75,7 +110,13 @@ class MainViewCoordinator {
     private var omnibarDismissContentSnapshot: UIView?
     /// Extra cleanup when dismiss is stopped mid-flight (e.g. NTP chrome restore); cleared on re-focus.
     private var omnibarDismissInterruptCleanup: (() -> Void)?
-    var toolbar: BrowserToolbarView!
+    var toolbar: BrowserToolbarView! {
+        didSet {
+            toolbar?.onFloatingBottomOffsetChange = { [weak self] in
+                self?.applyAITabCollapsedBarFloatingOffset()
+            }
+        }
+    }
     var toolbarSpacer: UIView!
     var toolbarBackButton: BrowserChromeButton { toolbarHandler.backButton }
     var toolbarFireButton: BrowserChromeButton { toolbarHandler.fireButton }
@@ -92,21 +133,47 @@ class MainViewCoordinator {
     private var statusBackgroundPresentationBeforeOmnibarEditing: StatusBackgroundPresentation?
     private var voiceModeBackgroundColor: UIColor?
     private(set) var isNavigationChromeHidden = false
-    private var isNavBarContainerBottomKeyboardBased = false
+    private(set) var navigationBarContainerBottomAnchor: NavigationBarContainerBottomAnchor = .toolbar
     private(set) var isOmnibarInToolbar = false
     private var isFloatingUIEnabled = false
+    private var isDuckAIAndInputLiquidGlassEnabled = false
+    var isAITabCollapsedBarFloatingOffsetEnabled: () -> Bool = { false }
+    /// Views pinned to the input that must drop with the collapsed bar's floating offset, which moves the input by transform.
+    var viewsFollowingAITabCollapsedBar: [UIView] = [] {
+        didSet { applyAITabCollapsedBarFloatingOffset() }
+    }
+    private(set) var isWebInputEditing = false
     private(set) var isInMinimalChromeLayout = false
 
     var isNavigationBarContainerBottomKeyboardBased: Bool {
-        isNavBarContainerBottomKeyboardBased
+        navigationBarContainerBottomAnchor == .keyboard
     }
 
     var isUnifiedToggleInputVisible: Bool {
         !(unifiedToggleInputContainer?.isHidden ?? true) && (unifiedToggleInputContainer?.alpha ?? 0) > 0.01
     }
 
-    func setFloatingUIEnabled(_ enabled: Bool) {
+    func setFloatingUIEnabled(_ enabled: Bool, duckAIAndInputLiquidGlassEnabled: Bool = false) {
         isFloatingUIEnabled = enabled
+        isDuckAIAndInputLiquidGlassEnabled = enabled && duckAIAndInputLiquidGlassEnabled
+        if let bottomToToolbar = constraints.unifiedInputContentBottomToToolbar,
+           let bottomToSuperview = constraints.unifiedInputContentBottomToSuperview,
+           bottomToSuperview.isActive != isDuckAIAndInputLiquidGlassEnabled {
+            NSLayoutConstraint.deactivate([bottomToToolbar, bottomToSuperview])
+            (isDuckAIAndInputLiquidGlassEnabled ? bottomToSuperview : bottomToToolbar).isActive = true
+        }
+        if !enabled {
+            setWebInputEditing(false)
+        }
+    }
+
+    @discardableResult
+    func setWebInputEditing(_ editing: Bool) -> Bool {
+        let editing = editing && isFloatingUIEnabled
+        guard isWebInputEditing != editing else { return false }
+        isWebInputEditing = editing
+        applyNavigationBarContainerVisibility(updatesInteraction: false)
+        return true
     }
 
     func setMinimalChromeLayout(_ enabled: Bool) {
@@ -138,8 +205,14 @@ class MainViewCoordinator {
         }
         applyNavigationBarContainerVisibility(updatesInteraction: true)
         applyContentContainerTopAnchorForCurrentState()
+        applyContentContainerBottomAnchorForRestingNewTabPage()
         updateStatusBackgroundAnchors()
         applyResolvedStatusBackgroundColor()
+    }
+
+    private func applyContentContainerBottomAnchorForRestingNewTabPage() {
+        guard let restingAnchorMode = restingNewTabPageBottomAnchorMode else { return }
+        setContentContainerBottomAnchorMode(requesting: restingAnchorMode)
     }
 
     private func setNavigationBarContainerHidden(_ hidden: Bool, updatesAlpha: Bool = true) {
@@ -153,7 +226,9 @@ class MainViewCoordinator {
     }
 
     private func applyNavigationBarContainerVisibility(updatesInteraction: Bool) {
-        navigationBarContainer.isHidden = isNavigationBarContainerHiddenByLayout || newTabPageInputPresentation.hidesNavigationContainer
+        navigationBarContainer.isHidden = isNavigationBarContainerHiddenByLayout
+            || newTabPageInputPresentation.hidesNavigationContainer
+            || (isWebInputEditing && addressBarPosition.isBottom)
         if newTabPageInputPresentation.hidesNavigationContainer {
             navigationBarContainer.isUserInteractionEnabled = false
         } else if updatesInteraction {
@@ -169,10 +244,28 @@ class MainViewCoordinator {
     }
 
     // The default after creating the hiearchy is top
-    var addressBarPosition: AddressBarPosition = .top
+    var addressBarPosition: AddressBarPosition = .top {
+        didSet {
+            if navigationBarContainer != nil {
+                applyNavigationBarContainerVisibility(updatesInteraction: false)
+            }
+        }
+    }
 
     var standardNavigationBarContainerHeight: CGFloat {
         omniBar.barView.expectedHeight
+    }
+
+    /// Height of the toolbar while it doesn't host the omnibar.
+    var standaloneToolbarHeight: CGFloat {
+        BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: isFloatingUIEnabled, isCompact: toolbar.usesCompactStandaloneHeight)
+    }
+
+    func setCompactStandaloneToolbar(_ enabled: Bool) {
+        guard toolbar.usesCompactStandaloneHeight != enabled else { return }
+        toolbar.setCompactStandaloneHeight(enabled)
+        guard !isOmnibarInToolbar else { return }
+        constraints.toolbarHeight.constant = standaloneToolbarHeight
     }
 
     init(parentController: UIViewController) {
@@ -207,6 +300,8 @@ class MainViewCoordinator {
         var statusBackgroundBottomToSafeAreaTop: NSLayoutConstraint!
         var contentContainerBottomToToolbarTop: NSLayoutConstraint!
         var contentContainerBottomToSafeArea: NSLayoutConstraint!
+        var unifiedInputContentBottomToToolbar: NSLayoutConstraint!
+        var unifiedInputContentBottomToSuperview: NSLayoutConstraint!
         var topSlideContainerBottomToNavigationBarBottom: NSLayoutConstraint!
         var topSlideContainerBottomToStatusBackgroundBottom: NSLayoutConstraint!
         var topSlideContainerTopToNavigationBar: NSLayoutConstraint!
@@ -217,6 +312,8 @@ class MainViewCoordinator {
         var contentContainerTopToSafeArea: NSLayoutConstraint!
         var contentContainerTopToSuperview: NSLayoutConstraint!
         var contentContainerTopToAIChatHeader: NSLayoutConstraint!
+        var contextualSidebarShown: NSLayoutConstraint?
+        var contextualSidebarHidden: NSLayoutConstraint?
 
     }
 
@@ -276,7 +373,7 @@ class MainViewCoordinator {
         isOmnibarInToolbar = false
         guard isFloatingUIEnabled else {
             toolbar.setOmnibarView(nil, height: 0)
-            constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: isFloatingUIEnabled)
+            constraints.toolbarHeight.constant = standaloneToolbarHeight
             applyOmnibarHostedInNavigationContainerPose()
             setContentContainerBottomAnchorMode(requesting: .toolbar)
             return
@@ -287,7 +384,7 @@ class MainViewCoordinator {
         switch position {
         case .top:
             toolbar.setOmnibarView(nil, height: 0)
-            constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: isFloatingUIEnabled)
+            constraints.toolbarHeight.constant = standaloneToolbarHeight
             omniBar.barView.makeGlass()
             applyOmnibarHostedInNavigationContainerPose()
             bringFloatingNavigationBarToFrontIfNeeded()
@@ -302,7 +399,7 @@ class MainViewCoordinator {
                 isMinimalChromeLayout: isInMinimalChromeLayout
             ) else {
                 toolbar.setOmnibarView(nil, height: 0)
-                constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: isFloatingUIEnabled)
+                constraints.toolbarHeight.constant = standaloneToolbarHeight
                 applyOmnibarHostedInNavigationContainerPose()
                 return
             }
@@ -342,7 +439,7 @@ class MainViewCoordinator {
     private func attachOmnibarToToolbar() -> Bool {
         guard toolbar.setOmnibarView(omniBar.barView, height: omniBar.barView.expectedHeight) else {
             // The toolbar has already applied its detachment pose; only the height constraint is ours.
-            constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: isFloatingUIEnabled)
+            constraints.toolbarHeight.constant = standaloneToolbarHeight
             applyOmnibarHostedInNavigationContainerPose()
             isOmnibarInToolbar = false
             return false
@@ -474,7 +571,7 @@ class MainViewCoordinator {
     }
 
     func applyDetachedToolbarHeight() {
-        constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: isFloatingUIEnabled)
+        constraints.toolbarHeight.constant = standaloneToolbarHeight
         toolbar.applyOmnibarDetachmentPose()
     }
 
@@ -529,6 +626,8 @@ class MainViewCoordinator {
             setAddressBarBottomActive(false)
             setNavBarContainerBottomToToolbar(active: false)
             setAddressBarTopActive(true)
+            // The switch above unpins the status background from the safe area, which a page without a reserved bar still needs.
+            updateStatusBackgroundAnchors()
         }
         constraints.navigationBarContainerHeight.constant = expandedHeight
         superview.layoutIfNeeded()
@@ -575,6 +674,7 @@ class MainViewCoordinator {
         if addressBarPosition == .top {
             setAddressBarBottomActive(false)
             setAddressBarTopActive(true)
+            updateStatusBackgroundAnchors()
         }
         constraints.navigationBarContainerHeight.constant = standardNavigationBarContainerHeight
         restoreContentContainerBottomAnchorAfterUnifiedToggleInput()
@@ -583,13 +683,42 @@ class MainViewCoordinator {
     func setAITabCollapsedTopSeparatorVisible(_ visible: Bool) {
         aiTabCollapsedTopSeparatorLogicallyVisible = visible
         applyAITabCollapsedTopSeparatorVisibility()
+        applyAITabCollapsedBarFloatingOffset()
+    }
+
+    /// The collapsed Duck.ai bar's pill sits as low as the buttons-only floating toolbar's glass, but never above its
+    /// safe area slot, which the toolbar's glass rises to in landscape to match the wide side insets. The pill sits
+    /// `restingCardBottomMargin` above the container's bottom, so the container moves that much further.
+    var aiTabCollapsedBarFloatingOffset: CGFloat {
+        guard #available(iOS 26.0, *), let host = aiTabCollapsedBarConcentricHost else { return 0 }
+        return max(0, BrowserToolbarView.standaloneFloatingBottomOffset(in: host) + UnifiedToggleInputView.restingCardBottomMargin)
+    }
+
+    /// The view whose display corners the collapsed Duck.ai row nests into; nil while that pose is off.
+    var aiTabCollapsedBarConcentricHost: UIView? {
+        guard isFloatingUIEnabled, isAITabCollapsedBarFloatingOffsetEnabled(), #available(iOS 26.0, *) else { return nil }
+        return superview
+    }
+
+    /// Applied even with the flag off, so a flag turned off mid-session drops the offset and margins it left behind.
+    func applyAITabCollapsedBarFloatingOffset() {
+        let isResting = aiTabCollapsedTopSeparatorLogicallyVisible
+        let offset = isResting ? aiTabCollapsedBarFloatingOffset : 0
+        // Only the vertical part, so a swipe's horizontal shift of the same views survives.
+        unifiedToggleInputContainer?.transform.ty = offset
+        aiTabCollapsedTopSeparator?.transform.ty = offset
+        viewsFollowingAITabCollapsedBar.forEach { $0.transform.ty = offset }
+        unifiedToggleInputViewController?.concentricHost = isResting ? aiTabCollapsedBarConcentricHost : nil
     }
 
     /// Enforces the invariant: the separator can only be visible above a visible chrome. The
     /// separator is anchored to the safe area, not to `navigationBarContainer`, so hiding the
     /// chrome doesn't hide the separator transitively — we have to re-apply on either change.
     private func applyAITabCollapsedTopSeparatorVisibility() {
-        let visible = aiTabCollapsedTopSeparatorLogicallyVisible && !navigationBarContainer.isHidden
+        var visible = aiTabCollapsedTopSeparatorLogicallyVisible && !navigationBarContainer.isHidden
+        if #available(iOS 26, *), isDuckAIAndInputLiquidGlassEnabled {
+            visible = false
+        }
         guard aiTabCollapsedTopSeparator.isHidden == visible else { return }
         aiTabCollapsedTopSeparator.isHidden = !visible
         if visible {
@@ -604,6 +733,7 @@ class MainViewCoordinator {
     /// earlier hands the container to the keyboard's animation, which lands it short of the pill.
     func hideUnifiedToggleInputOmnibar(reattachingOmnibar: Bool = true,
                                        transition: NewTabPageInputPresentation.Transition = .omnibar,
+                                       omnibarPlaceholderWindowX: CGFloat? = nil,
                                        contentSnapshot: UIView? = nil,
                                        additionalAnimations: (() -> Void)? = nil,
                                        inlineInputHandoffAnimations: (() -> Void)? = nil,
@@ -625,30 +755,49 @@ class MainViewCoordinator {
         }
 
         let animator = UIViewPropertyAnimator(duration: MainViewController.Constants.omnibarTransitionDuration(isBottom: addressBarPosition.isBottom, isFloatingUIEnabled: isFloatingUIEnabled), curve: .easeInOut) { [weak self] in
+            var placeholderWindowX = omnibarPlaceholderWindowX
             switch transition {
             case .omnibar:
-                self?.animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: reattachingOmnibar)
+                if let self {
+                    animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: reattachingOmnibar)
+                    let target = embeddedOmnibarDismissTarget(reattachingOmnibar: reattachingOmnibar)
+                    placeholderWindowX = target?.placeholderWindowX ?? placeholderWindowX
+                    unifiedToggleInputViewController?.applyOmnibarEditingDismissPose(matchingPill: target?.insets)
+                }
             case .inlineInput:
-                self?.unifiedToggleInputContainer.alpha = 0
                 if self?.isFloatingUIEnabled == true {
                     self?.focusedStateBackground.alpha = 0
                 }
                 inlineInputHandoffAnimations?()
             }
             additionalAnimations?()
+            if let placeholderWindowX {
+                self?.unifiedToggleInputViewController?.alignVisibleTextLeadingEdge(toWindowX: placeholderWindowX)
+            }
         }
-        animator.addCompletion { [weak self] position in
+        let input = unifiedToggleInputViewController
+        if transition == .omnibar, reattachingOmnibar, !isNavigationChromeHidden,
+           shouldHostOmnibarInFloatingToolbarAfterUTIExit,
+           let color = (omniBar?.barView as? DefaultOmniBarView)?.embeddedFieldBackgroundColor {
+            // Keep the input glass until the card overlaps the toolbar.
+            animator.addAnimations({ [weak input] in
+                input?.transitionGlassToEmbeddedOmnibar(backgroundColor: color)
+            }, delayFactor: 0.6)
+        }
+        animator.addCompletion { [weak self, weak input] position in
             guard let self else { return }
             self.omnibarDismissAnimator = nil
             self.isInlineInputDismissInProgress = false
             // Interrupted / superseded: still drop transient dismiss chrome, but skip finish so a concurrent show wins.
             guard position == .end else {
+                input?.restoreGlassAfterOmnibarTransition()
                 self.performOmnibarDismissInterruptCleanup()
                 return
             }
             self.omnibarDismissInterruptCleanup = nil
             self.removeOmnibarDismissContentSnapshot()
             self.finishUnifiedToggleInputOmnibarDismiss(reattachingOmnibar: reattachingOmnibar)
+            input?.restoreGlassAfterOmnibarTransition()
             completion?()
         }
         omnibarDismissAnimator = animator
@@ -723,6 +872,19 @@ class MainViewCoordinator {
         }
         constraints.navigationBarContainerHeight.constant = standardNavigationBarContainerHeight
         superview.layoutIfNeeded()
+    }
+
+    private func embeddedOmnibarDismissTarget(reattachingOmnibar: Bool) -> (insets: UnifiedToggleInputView.OmnibarMatchedInsets, placeholderWindowX: CGFloat)? {
+        guard reattachingOmnibar, !isNavigationChromeHidden, shouldHostOmnibarInFloatingToolbarAfterUTIExit,
+              let barView = omniBar.barView as? DefaultOmniBarView,
+              let pillFrame = barView.embeddedFieldFrame(in: toolbar.omnibarAttachmentWindowFrame),
+              !pillFrame.isEmpty else { return nil }
+        let safeArea = unifiedToggleInputContainer.safeAreaInsets
+        // The input subview may still be at its previous position during layout.
+        let hostFrame = navigationBarContainer.convert(navigationBarContainer.bounds, to: nil)
+            .inset(by: UIEdgeInsets(top: 0, left: safeArea.left, bottom: 0, right: safeArea.right))
+        let insets = UnifiedToggleInputView.OmnibarMatchedInsets(pillFrame: pillFrame, hostBounds: hostFrame)
+        return (insets, pillFrame.minX + barView.placeholderLeadingOffsetInField)
     }
 
     func finishUnifiedToggleInputOmnibarDismiss(reattachingOmnibar: Bool = true) {
@@ -833,8 +995,11 @@ class MainViewCoordinator {
         contentContainer.layer.removeAllAnimations()
         navigationBarContainer.layer.removeAllAnimations()
         statusBackground.layer.removeAllAnimations()
-        superview.layer.removeAllAnimations()
+        // The superview also carries the new-tab transition (transform, corners, fade), so only its layout stops.
+        Self.layoutAnimationKeys.forEach(superview.layer.removeAnimation(forKey:))
     }
+
+    private static let layoutAnimationKeys = ["position", "bounds.origin", "bounds.size"]
 
     func hideAITabChrome() {
         cancelInFlightLayoutAnimations()
@@ -845,8 +1010,9 @@ class MainViewCoordinator {
     /// Hides the bottom `navigationBarContainer` (the flanked UTI on AI tabs) and re-anchors the
     /// content container to the safe area, giving voice mode the full height between the AI
     /// header and the home indicator. Idempotent.
-    func setAITabBottomChromeHidden(_ hidden: Bool) {
-        guard navigationBarContainer.isHidden != hidden else { return }
+    @discardableResult
+    func setAITabBottomChromeHidden(_ hidden: Bool) -> Bool {
+        guard navigationBarContainer.isHidden != hidden else { return false }
         setNavigationBarContainerHidden(hidden, updatesAlpha: false)
         applyAITabCollapsedTopSeparatorVisibility()
         if hidden {
@@ -856,13 +1022,18 @@ class MainViewCoordinator {
         } else {
             setContentContainerBottomAnchorMode(requesting: .toolbar)
         }
+        return true
     }
 
     func showAIChatTabChatHeader() {
         aiChatTabChatHeaderContainer.isHidden = false
         aiChatTabChatHeaderView?.setContainerVisible(true)
         guard isNavigationChromeHidden else { return }
-        setContentContainerTopAnchorMode(.aiChatHeader)
+        if #available(iOS 26, *), isDuckAIAndInputLiquidGlassEnabled {
+            setContentContainerTopAnchorMode(.floatingBehindBar)
+        } else {
+            setContentContainerTopAnchorMode(.aiChatHeader)
+        }
     }
 
     func hideAIChatTabChatHeader() {
@@ -880,7 +1051,9 @@ class MainViewCoordinator {
             isNavigationChromeHidden = true
             navigationBarCollectionView.alpha = 0
             navigationBarCollectionView.isUserInteractionEnabled = false
-            if constraints.contentContainerTopToAIChatHeader != nil, !aiChatTabChatHeaderContainer.isHidden {
+            if #available(iOS 26, *), isDuckAIAndInputLiquidGlassEnabled {
+                setContentContainerTopAnchorMode(.floatingBehindBar)
+            } else if constraints.contentContainerTopToAIChatHeader != nil, !aiChatTabChatHeaderContainer.isHidden {
                 setContentContainerTopAnchorMode(.aiChatHeader)
             } else {
                 setContentContainerTopAnchorMode(.safeArea)
@@ -967,7 +1140,11 @@ class MainViewCoordinator {
     /// Voice sessions paint the top strip with the FE-provided voice colour; regular chat chrome-hidden
     /// keeps the standard canvas tone.
     private func chatChromeHiddenStatusBackgroundColor() -> UIColor {
-        voiceModeBackgroundColor ?? UIColor(designSystemColor: .surfaceCanvas)
+        if let voiceModeBackgroundColor { return voiceModeBackgroundColor }
+        if #available(iOS 26, *), isDuckAIAndInputLiquidGlassEnabled {
+            return .clear
+        }
+        return UIColor(designSystemColor: .surfaceCanvas)
     }
 
     private func showFocusedStateBackground() {
@@ -999,7 +1176,18 @@ class MainViewCoordinator {
         safeAreaFloor.isActive = true
         constraints.navigationBarContainerBottomSafeAreaFloor = safeAreaFloor
 
-        isNavBarContainerBottomKeyboardBased = true
+        navigationBarContainerBottomAnchor = .keyboard
+    }
+
+    /// Holds the navigation bar container a fixed distance above the screen bottom, so a keyboard animation cannot move it.
+    func holdNavBarContainerBottom(distanceFromScreenBottom distance: CGFloat, for transition: BottomInputTransition) {
+        constraints.navigationBarContainerBottom.isActive = false
+        constraints.navigationBarContainerBottomSafeAreaFloor?.isActive = false
+        constraints.navigationBarContainerBottomSafeAreaFloor = nil
+        constraints.navigationBarContainerBottom = navigationBarContainer.bottomAnchor
+            .constraint(equalTo: superview.bottomAnchor, constant: -distance)
+        constraints.navigationBarContainerBottom.isActive = true
+        navigationBarContainerBottomAnchor = .transition(transition)
     }
 
     // MARK: - Private Helpers
@@ -1015,10 +1203,7 @@ class MainViewCoordinator {
         setContentContainerBottomAnchorMode(requesting: preferredBottomContentAnchorModeForVisibleChrome())
     }
 
-    /// Anchors the contentContainer to the UTI's top — except when the bottom chrome is hidden
-    /// (voice / FE-hidden chat input), in which case the UTI's frame still sits at the bottom of
-    /// the screen and anchoring there would leave a gap below the webview. Falls through to
-    /// `.safeArea` then, matching what `setAITabBottomChromeHidden(true)` would set.
+    /// Floating Duck.ai content runs under the input. Other visible UTI layouts reserve its height.
     func anchorContentContainerToInputTop() {
         if navigationBarContainer.isHidden {
             setContentContainerBottomAnchorMode(requesting: .safeArea)
@@ -1033,8 +1218,29 @@ class MainViewCoordinator {
             && !constraints.navigationBarContainerTop.isActive
     }
 
+    private var restingNewTabPageBottomAnchorMode: ContentContainerBottomAnchorMode? {
+        guard newTabPageInputPresentation.hidesNavigationContainer, !isNavigationChromeHidden else { return nil }
+        return preferredBottomContentAnchorModeForVisibleChrome()
+    }
+
+    /// With classic chrome the focused page keeps extending behind its input, so a layout refresh doesn't cut it off at the input's top.
+    private var focusedNewTabPageBottomAnchorMode: ContentContainerBottomAnchorMode? {
+        guard !isFloatingUIEnabled, newTabPageInputPresentation == .editing(usesUnifiedInput: true), !isNavigationChromeHidden else { return nil }
+        return preferredBottomContentAnchorModeForVisibleChrome()
+    }
+
+    private func resolvedContentContainerBottomAnchorMode(requesting requestedMode: ContentContainerBottomAnchorMode) -> ContentContainerBottomAnchorMode {
+        if #available(iOS 26, *), isDuckAIAndInputLiquidGlassEnabled, isNavigationChromeHidden {
+            return .safeArea
+        }
+        if let restingMode = restingNewTabPageBottomAnchorMode ?? focusedNewTabPageBottomAnchorMode {
+            return restingMode
+        }
+        return shouldUnifiedToggleInputOwnBottomAnchor ? .unifiedToggleInput : requestedMode
+    }
+
     private func setContentContainerBottomAnchorMode(requesting requestedMode: ContentContainerBottomAnchorMode) {
-        let resolvedMode: ContentContainerBottomAnchorMode = shouldUnifiedToggleInputOwnBottomAnchor ? .unifiedToggleInput : requestedMode
+        let resolvedMode = resolvedContentContainerBottomAnchorMode(requesting: requestedMode)
         constraints.contentContainerBottomToToolbarTop.isActive = resolvedMode == .toolbar
         constraints.contentContainerBottomToUnifiedToggleInputTop.isActive = resolvedMode == .unifiedToggleInput
         constraints.contentContainerBottomToSafeArea.isActive = resolvedMode == .safeArea
@@ -1100,7 +1306,7 @@ class MainViewCoordinator {
             .constraint(equalTo: toolbar.topAnchor)
         constraints.navigationBarContainerBottom.constant = 0
         constraints.navigationBarContainerBottom.isActive = active
-        isNavBarContainerBottomKeyboardBased = false
+        navigationBarContainerBottomAnchor = .toolbar
     }
 
     /// Minimal chrome bottom bar setup. Expandable height. Pin to screen bottom or to keyboard.
@@ -1129,14 +1335,14 @@ class MainViewCoordinator {
             constraints.navigationBarContainerBottom = navigationBarContainer.bottomAnchor
                 .constraint(equalTo: superview.bottomAnchor)
             constraints.navigationBarContainerBottom.isActive = true
-            isNavBarContainerBottomKeyboardBased = false
+            navigationBarContainerBottomAnchor = .screenBottom
         } else {
             // Ride on top of keyboard for omnibar editing.
             constraints.navigationBarContainerBottom = navigationBarContainer.bottomAnchor
                 .constraint(equalTo: superview.keyboardLayoutGuide.topAnchor)
             constraints.navigationBarContainerBottom.priority = .defaultHigh
             constraints.navigationBarContainerBottom.isActive = true
-            isNavBarContainerBottomKeyboardBased = true
+            navigationBarContainerBottomAnchor = .keyboard
 
             // Do not go past screen edge.
             let limit = navigationBarContainer.bottomAnchor
@@ -1148,10 +1354,7 @@ class MainViewCoordinator {
 
     /// Resets nav bar from minimal chrome to default layout.
     func resetMinimalChromeLayout() {
-        // Height: fixed
-        constraints.navigationBarContainerHeight.isActive = true
-        constraints.navigationBarContainerMinHeight.isActive = false
-        constraints.navigationBarCollectionViewSafeAreaBottom.isActive = false
+        releaseMinimalChromeHeightBeforeFixingIt()
 
         // Bottom: toolbar-based, active only for bottom address bar
         constraints.navigationBarContainerBottom.isActive = false
@@ -1160,7 +1363,16 @@ class MainViewCoordinator {
         constraints.navigationBarContainerBottom = navigationBarContainer.bottomAnchor
             .constraint(equalTo: toolbar.topAnchor)
         constraints.navigationBarContainerBottom.isActive = addressBarPosition.isBottom
-        isNavBarContainerBottomKeyboardBased = false
+        navigationBarContainerBottomAnchor = .toolbar
+
+        constraints.navigationBarContainerHeight.isActive = true
+    }
+
+    private func releaseMinimalChromeHeightBeforeFixingIt() {
+        NSLayoutConstraint.deactivate([
+            constraints.navigationBarContainerMinHeight,
+            constraints.navigationBarCollectionViewSafeAreaBottom,
+        ])
     }
 
     /// Switches to expandable height so the container can grow past the safe area

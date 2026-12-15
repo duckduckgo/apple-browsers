@@ -40,16 +40,12 @@ final class NewTabPageControllerStore {
 
     func page(for tab: Tab,
               isNewTab: Bool,
-              openedAfterIdle: Bool,
               daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         if !isNewTab, builder.usesRedesignedPage(for: tab), let page = pages.object(forKey: tab) {
-            // A retained page keeps its layout, but Last Used may have changed in another tab.
-            page.refreshSearchInputSettings()
             return page
         }
 
         let page = builder.makeNewTabPage(tab: tab,
-                                          openedAfterIdle: openedAfterIdle,
                                           daxDialogFactory: daxDialogFactory)
         pages.setObject(page as? RedesignedNewTabPageViewController, forKey: tab)
         return page

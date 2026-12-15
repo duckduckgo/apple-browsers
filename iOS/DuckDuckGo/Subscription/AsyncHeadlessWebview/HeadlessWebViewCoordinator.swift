@@ -17,6 +17,8 @@
 //  limitations under the License.
 //
 
+import DDGError
+import DDGNavigation
 import Foundation
 import WebKit
 
@@ -155,7 +157,24 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
             }
         }
     }
-    
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if let error = Self.httpError(for: navigationResponse.response,
+                                      isForMainFrame: navigationResponse.isForMainFrame,
+                                      reportsHTTPErrors: settings.reportsHTTPErrors) {
+            onNavigationError?(error)
+        }
+        return .allow
+    }
+
+    static func httpError(for response: URLResponse, isForMainFrame: Bool, reportsHTTPErrors: Bool) -> HeadlessWebViewHTTPError? {
+        guard reportsHTTPErrors,
+              isForMainFrame,
+              let statusCode = (response as? HTTPURLResponse)?.statusCode,
+              statusCode >= 400 else { return nil }
+        return HeadlessWebViewHTTPError(statusCode: statusCode)
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url, let scheme = url.scheme else {
             Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) Missing URL or scheme")
@@ -216,9 +235,10 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
             return
         }
 
+        let jsAlert = WebJSAlert(domain: frame.safeRequest?.url?.host ?? "", message: message, alertType: .confirm(handler: completionHandler))
         let alertController = UIAlertController(title: UserText.subscriptionConfirmTitle, message: message, preferredStyle: .alert)
-        alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in completionHandler(true) }))
-        alertController.addAction(UIAlertAction(title: UserText.actionCancel, style: .cancel, handler: { _ in completionHandler(false) }))
+        alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in jsAlert.complete(with: true, text: nil) }))
+        alertController.addAction(UIAlertAction(title: UserText.actionCancel, style: .cancel, handler: { _ in jsAlert.complete(with: false, text: nil) }))
         presenter.present(alertController, animated: true, completion: nil)
     }
     
@@ -229,9 +249,17 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
                 return
             }
 
+        let jsAlert = WebJSAlert(domain: frame.safeRequest?.url?.host ?? "", message: message, alertType: .alert(handler: completionHandler))
         let alertController = UIAlertController(title: "", message: message, preferredStyle: .alert)
-            alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in completionHandler() }))
+            alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in jsAlert.complete(with: true, text: nil) }))
             presenter.present(alertController, animated: true, completion: nil)
         }
     
+}
+
+struct HeadlessWebViewHTTPError: DDGError {
+    static let errorDomain = "com.duckduckgo.headlessWebView"
+    let statusCode: Int
+    var errorCode: Int { statusCode }
+    var description: String { "HTTP error status \(statusCode)" }
 }

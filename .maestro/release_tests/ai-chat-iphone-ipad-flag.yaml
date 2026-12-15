@@ -17,6 +17,7 @@ tags:
         isRunningUITests: true
         isInternalUser: ${INTERNAL_USER_MODE}
         ff.iPadAIToggle: "true"
+- runFlow: ../shared/dismiss_launch_keyboard.yaml
 
 # iPhone address bar shows Duck.ai button; iPad ModeToggle controls never appear on iPhone
 - assertVisible:
@@ -52,12 +53,17 @@ tags:
     id: "Settings.AIFeatures.Picker.SearchAndDuckAI"
 - tapOn: "Settings"
 - tapOn: "Done"
+# The address bar shows the switcher while editing on either New Tab Page
+- tapOn:
+    id: "searchEntry"
 - assertVisible:
-    id: "Browser.OmniBar.Button.AIChat"
+    id: "AddressBar.Button.DuckAI"
 - assertNotVisible:
     id: "Browser.OmniBar.Button.ModeToggle.Search"
 - assertNotVisible:
     id: "Browser.OmniBar.Button.ModeToggle.AIChat"
+- tapOn:
+    id: "UnifiedToggleInput.Button.Dismiss"
 
 # Select Search Only — iPhone remains unaffected by iPad-only feature behavior
 - tapOn: "Browsing Menu"

@@ -23,6 +23,7 @@ import Combine
 import ConcurrencyExtensions
 import Foundation
 import PixelKit
+import WebExtensions
 
 final class AutofillPreferencesModel: ObservableObject {
 
@@ -96,14 +97,11 @@ final class AutofillPreferencesModel: ObservableObject {
 
     @Published private(set) var showSyncPromo: Bool = false
 
-    /// The password manager extension that has taken autofill over from DuckDuckGo, if any.
-    @Published private(set) var managingExtension: AutofillManagingExtension?
+    /// The password manager extension offer to show at the top of the pane, if any.
+    @Published private(set) var extensionsPromoOffer: PasswordManagerPromoOffer?
 
-    /// Gives autofill back to DuckDuckGo from the extension that took it over.
-    @MainActor
-    func useDuckDuckGoInstead() {
-        autofillTakeover.giveBackToDuckDuckGo()
-    }
+    /// Whether a password manager extension has taken autofill over from DuckDuckGo. Read-only here.
+    @Published private(set) var isManagedByExtension: Bool = false
 
     func authorizeAutoLockSettingsChange(
         isEnabled isAutoLockEnabledNewValue: Bool? = nil,
@@ -136,9 +134,15 @@ final class AutofillPreferencesModel: ObservableObject {
         }
     }
 
+    /// Where web extensions are supported, only users who still have the native Bitwarden integration get a choice.
     @MainActor
-    func passwordManagerSettingsChange(passwordManager: PasswordManager) {
-        self.passwordManager = passwordManager
+    var isPasswordManagerChoiceVisible: Bool {
+        !isSandboxed && (passwordManager == .bitwarden || !areWebExtensionsSupported)
+    }
+
+    @MainActor
+    func passwordManagerSettingsChange(passwordManager requested: PasswordManager) {
+        passwordManager = passwordManager.transitioned(to: requested, webExtensionsSupported: areWebExtensionsSupported)
     }
 
     func openImportPasswordsWindow() {
@@ -168,14 +172,21 @@ final class AutofillPreferencesModel: ObservableObject {
         bitwardenManager: BWManagement? = Application.appDelegate.bitwardenManager,
         neverPromptWebsitesManager: AutofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager.shared,
         syncPromoManager: SyncPromoManaging = Application.appDelegate.syncSetupAutofillPromoManager,
-        autofillTakeover: WebExtensionAutofillTakeoverManaging = Application.appDelegate.webExtensionAutofillTakeover
+        extensionsPromo: ExtensionsPromoDelegate? = nil,
+        windowControllersManager: WindowControllersManagerProtocol = Application.appDelegate.windowControllersManager,
+        notificationCenter: NotificationCenter = .default,
+        areWebExtensionsSupported: Bool = PasswordManager.areWebExtensionsSupported,
+        isSandboxed: Bool = NSApp.isSandboxed
     ) {
         self.persistor = persistor
-        self.autofillTakeover = autofillTakeover
+        self.areWebExtensionsSupported = areWebExtensionsSupported
+        self.isSandboxed = isSandboxed
         self.userAuthenticator = userAuthenticator
         self.bitwardenManager = bitwardenManager
         self.neverPromptWebsitesManager = neverPromptWebsitesManager
         self.syncPromoManager = syncPromoManager
+        self.extensionsPromo = extensionsPromo ?? Application.appDelegate.extensionsPasswordSettingsPromoDelegate
+        self.windowControllersManager = windowControllersManager
 
         isAutoLockEnabled = persistor.isAutoLockEnabled
         autoLockThreshold = persistor.autoLockThreshold
@@ -187,6 +198,7 @@ final class AutofillPreferencesModel: ObservableObject {
         showInMenuBar = persistor.showInMenuBar
         passwordManager = persistor.passwordManager
         hasNeverPromptWebsites = !neverPromptWebsitesManager.neverPromptWebsites.isEmpty
+        isManagedByExtension = persistor.isManagedByExtension
         syncPromoCancellable = syncPromoManager.isPromoActivePublisher
             .sink { [weak self] _ in
                 MainActor.assumeMainThread {
@@ -194,24 +206,18 @@ final class AutofillPreferencesModel: ObservableObject {
                 }
             }
 
-        updateManagingExtension()
-        autofillTakeoverCancellable = NotificationCenter.default.publisher(for: .autofillUserSettingsDidChange)
+        self.extensionsPromo.visibleOfferPublisher
+            .assign(to: &$extensionsPromoOffer)
+
+        userSettingsCancellable = notificationCenter.publisher(for: .autofillUserSettingsDidChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 MainActor.assumeMainThread {
-                    self?.updateManagingExtension()
+                    self?.refreshFromPersistor()
                 }
             }
 
         PixelKit.fire(AutofillPixelKitEvent.autofillSettingsOpened)
-    }
-
-    @MainActor
-    private func updateManagingExtension() {
-        let updated = autofillTakeover.managingExtension
-        if updated != managingExtension {
-            managingExtension = updated
-        }
     }
 
     private var persistor: AutofillPreferencesPersistor
@@ -220,18 +226,36 @@ final class AutofillPreferencesModel: ObservableObject {
     private let neverPromptWebsitesManager: AutofillNeverPromptWebsitesManager
     private let syncPromoManager: SyncPromoManaging
     private var syncPromoCancellable: AnyCancellable?
-    private let autofillTakeover: WebExtensionAutofillTakeoverManaging
-    private var autofillTakeoverCancellable: AnyCancellable?
+    private let extensionsPromo: ExtensionsPromoDelegate
+    private let windowControllersManager: WindowControllersManagerProtocol
+    private var userSettingsCancellable: AnyCancellable?
+    let areWebExtensionsSupported: Bool
+    private let isSandboxed: Bool
     lazy var syncPromoViewModel: SyncPromoViewModel = SyncPromoViewModel(touchpointType: .autofill,
                                                                          primaryButtonAction: { [weak self] in
-        self?.syncPromoManager.goToSyncSettings(for: .autofill)
+        self?.syncPromoManager.goToSyncSettings(for: .autofillSettings)
     },
                                                                          dismissButtonAction: { [weak self] in
         self?.syncPromoManager.promoDismissed()
     })
 
+    @MainActor
     func viewDidAppear() {
+        // Before the trigger, so the promo queue sees the current offer.
+        extensionsPromo.refreshOffer()
         NotificationCenter.default.post(name: .autofillSettingsOpened, object: nil)
+    }
+
+    // MARK: - Extensions Promo
+
+    @MainActor
+    func addPromotedExtension(_ listing: ChromeWebStoreListing) {
+        windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor
+    func dismissExtensionsPromo() {
+        extensionsPromo.dismiss()
     }
 
     // MARK: - Password Manager
@@ -242,7 +266,9 @@ final class AutofillPreferencesModel: ObservableObject {
         let connectBitwardenWindowController = connectBitwardenViewController.wrappedInWindowController()
 
         connectBitwardenViewController.setupFlowCancellationHandler = { [weak self] in
-            self?.passwordManager = .duckduckgo
+            // Where the integration can't be turned back on, cancelling setup must not take it away.
+            guard let self, !areWebExtensionsSupported else { return }
+            passwordManager = .duckduckgo
         }
 
         guard let connectBitwardenWindow = connectBitwardenWindowController.window,
@@ -264,6 +290,15 @@ final class AutofillPreferencesModel: ObservableObject {
 
     func openSettings() {
         NSWorkspace.shared.open(.fullDiskAccess)
+    }
+
+    @MainActor
+    private func refreshFromPersistor() {
+        let isManagedByExtension = persistor.isManagedByExtension
+        if isManagedByExtension != self.isManagedByExtension {
+            self.isManagedByExtension = isManagedByExtension
+        }
+        passwordManager = persistor.passwordManager
     }
 
     @MainActor

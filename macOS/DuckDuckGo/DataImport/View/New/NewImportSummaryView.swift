@@ -20,18 +20,28 @@ import SwiftUI
 import BrowserServicesKit
 import DesignResourcesKitIcons
 import DesignResourcesKit
+import WebExtensions
 
 struct NewImportSummaryView: View {
 
     @StateObject private var viewModel: NewImportSummaryViewModel
     @Binding var reportModel: DataImportReportModel
     private let sourceImage: NSImage
+    let onAddExtension: (ChromeWebStoreListing) -> Void
     let onShowDetail: ((DataImport.DataType) -> Void)?
 
-    init(summary: DataImportSummary, sourceImage: NSImage, reportModel: Binding<DataImportReportModel>, pinningManager: PinningManager, onShowDetail: ((DataImport.DataType) -> Void)? = nil) {
+    init(
+        summary: DataImportSummary,
+        sourceImage: NSImage,
+        reportModel: Binding<DataImportReportModel>,
+        pinningManager: PinningManager,
+        onAddExtension: @escaping (ChromeWebStoreListing) -> Void,
+        onShowDetail: ((DataImport.DataType) -> Void)? = nil
+    ) {
         _viewModel = .init(wrappedValue: .init(summary: summary, pinningManager: pinningManager))
         _reportModel = reportModel
         self.sourceImage = sourceImage
+        self.onAddExtension = onAddExtension
         self.onShowDetail = onShowDetail
     }
 
@@ -56,12 +66,16 @@ struct NewImportSummaryView: View {
                 }
                 .borderedBackground()
             }
+            if case .install(let listing, let browser) = viewModel.extensionsPromoOffer {
+                ExtensionsImportFlowPromoView(listing: listing, browser: browser) { onAddExtension(listing) }
+            }
             if viewModel.shouldShowFeedbackView {
                 NewReportFeedbackView(model: $reportModel)
             }
         }
         .padding(.vertical, 40)
         .padding(.horizontal, 20)
+        .animation(.default, value: viewModel.extensionsPromoOffer)
     }
 
     @ViewBuilder
@@ -86,9 +100,7 @@ struct NewImportSummaryView: View {
                 .padding(.trailing, 14)
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading) {
-                    Text(item.primaryText)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.primary)
+                    primaryText(for: item)
                     if let duplicateText = item.duplicateText {
                         Text(duplicateText)
                             .font(.system(size: 11))
@@ -114,6 +126,16 @@ struct NewImportSummaryView: View {
         .padding(.bottom, 10)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 41)
+    }
+
+    private func primaryText(for item: NewImportSummaryViewModel.SuccessItem) -> Text {
+        let primaryText = Text(item.primaryText)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundColor(.primary)
+        guard let secondaryText = item.secondaryText else { return primaryText }
+        return primaryText + Text(" " + secondaryText)
+            .font(.system(size: 13))
+            .foregroundColor(Color(designSystemColor: .textSecondary))
     }
 
     private func importSuccessShortcutsRow(title: String, isOn: Binding<Bool>) -> some View {

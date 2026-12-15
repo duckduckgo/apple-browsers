@@ -52,6 +52,7 @@ struct SettingsAIFeaturesView: View {
                 viewModel.onRequestDismissSettings?()
             }.foregroundColor(Color(designSystemColor: .textPrimary))) : AnyView(EmptyView()))
         .onAppear {
+            viewModel.localModelAccessSettingsViewModel?.refresh()
             PixelKit.fire(Pixel.Event.aiChatSettingsDisplayed,
                           frequency: .dailyAndCount,
                           options: .parameters(viewModel.featureDiscovery.addToParams([:], forFeature: .aiChat)))
@@ -60,7 +61,7 @@ struct SettingsAIFeaturesView: View {
 
     private var header: some View {
         VStack(alignment: .center) {
-            Image(rebrandable: "SettingAIFeaturesHero")
+            Image(.settingAIFeaturesHero)
                 .padding(.top, -20)
 
             Text(UserText.settingsAiFeatures)
@@ -122,12 +123,24 @@ private struct SettingsAINativeFeaturesView: AIFeaturesSettingsRowProviding {
             Section {
                 duckAISearchInputRows
                 autoSendContentRow
+                keyboardAnimationRow
                 manageShortcutsRow
+                if let service = viewModel.browserToolsService, !service.catalog.enabledTools.isEmpty {
+                    NavigationLink(destination: SettingsBrowserAccessView(service: service, aiChatSettings: viewModel.aiChatSettings)) {
+                        SettingsCellView(label: UserText.settingsBrowserAccessTitle)
+                    }
+                    .accessibilityIdentifier("Settings.AIFeatures.BrowserAccess")
+                }
                 duckAISettingsRow
             } header: {
                 Text(UserText.settingsDuckAiSectionHeader)
             }
             .listRowBackground(Color(designSystemColor: .surfaceTertiary))
+
+            if let localModelAccess = viewModel.localModelAccessSettingsViewModel {
+                LocalModelAccessSettingsSection(model: localModelAccess,
+                                                isPad: UIDevice.current.userInterfaceIdiom == .pad)
+            }
         }
 
         // Always shown: the button disables all AI while any is on, then greys out
@@ -203,6 +216,16 @@ private extension AIFeaturesSettingsRowProviding {
             SettingsCellView(label: UserText.settingsAutomaticPageContextTitle,
                              subtitle: UserText.settingsAutomaticPageContextSubtitle,
                              accessory: .toggle(isOn: viewModel.isAutomaticContextAttachmentEnabled))
+        }
+    }
+
+    @ViewBuilder
+    var keyboardAnimationRow: some View {
+        if viewModel.isKeyboardAnimationSettingVisible {
+            SettingsCellView(label: UserText.settingsKeyboardAnimationTitle,
+                             subtitle: UserText.settingsKeyboardAnimationSubtitle,
+                             accessory: .toggle(isOn: viewModel.isKeyboardAnimationEnabledBinding),
+                             accessoryAccessibilityIdentifier: "Settings.AIFeatures.KeyboardAnimationToggle")
         }
     }
 

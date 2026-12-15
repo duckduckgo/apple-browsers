@@ -21,14 +21,12 @@ import Combine
 import SwiftUI
 import PixelKit
 import Subscription
-import PrivacyConfig
 
 protocol UnifiedFeedbackFormViewModelDelegate: AnyObject {
     func feedbackViewModelDismissedView(_ viewModel: UnifiedFeedbackFormViewModel)
 }
 
 final class UnifiedFeedbackFormViewModel: ObservableObject {
-    private let featureFlagger: FeatureFlagger
 
     enum ViewState {
         case feedbackPending
@@ -127,14 +125,11 @@ final class UnifiedFeedbackFormViewModel: ObservableObject {
     private let feedbackSender: any UnifiedFeedbackSender
 
     let source: UnifiedFeedbackSource
-    private(set) var availableCategories: [UnifiedFeedbackCategory] = [.selectFeature, .subscription]
+    private static let defaultCategories: [UnifiedFeedbackCategory] = [.selectFeature, .subscription]
+    @Published @MainActor private(set) var availableCategories = defaultCategories
 
     var availableSubscriptionSubcategories: [SubscriptionFeedbackSubcategory] {
-        var subcategories: [SubscriptionFeedbackSubcategory] = SubscriptionFeedbackSubcategory.allCases
-        if !featureFlagger.isFeatureOn(.allowProTierPurchase) {
-            subcategories = subcategories.filter { $0 != .unableToAccessFeatures }
-        }
-        return subcategories
+        SubscriptionFeedbackSubcategory.allCases
     }
 
     init(subscriptionManager: any SubscriptionManager,
@@ -142,7 +137,6 @@ final class UnifiedFeedbackFormViewModel: ObservableObject {
          dbpMetadataCollector: any UnifiedMetadataCollector,
          defaultMetadataCollector: any UnifiedMetadataCollector = EmptyMetadataCollector(),
          feedbackSender: any UnifiedFeedbackSender = DefaultFeedbackSender(),
-         featureFlagger: FeatureFlagger,
          source: UnifiedFeedbackSource = .default) {
         self.viewState = .feedbackPending
 
@@ -151,27 +145,30 @@ final class UnifiedFeedbackFormViewModel: ObservableObject {
         self.dbpMetadataCollector = dbpMetadataCollector
         self.defaultMetadataCollector = defaultMetadataCollector
         self.feedbackSender = feedbackSender
-        self.featureFlagger = featureFlagger
         self.source = source
+    }
 
-        Task {
-            // This requires follow-up work:
-            // https://app.asana.com/1/137249556945/task/1210799126744217
-            let features = (try? await subscriptionManager.currentSubscriptionFeatures(forceRefresh: false)) ?? []
+    @MainActor
+    private func loadAvailableCategories() async {
+        // This requires follow-up work:
+        // https://app.asana.com/1/137249556945/task/1210799126744217
+        let features = (try? await subscriptionManager.currentSubscriptionFeatures(forceRefresh: false)) ?? []
+        guard !Task.isCancelled else { return }
 
-            if features.contains(.networkProtection) {
-                availableCategories.append(.vpn)
-            }
-            if features.contains(.dataBrokerProtection) {
-                availableCategories.append(.pir)
-            }
-            if features.contains(.paidAIChat) && featureFlagger.isFeatureOn(.paidAIChat) {
-                availableCategories.append(.duckAi)
-            }
-            if features.contains(.identityTheftRestoration) || features.contains(.identityTheftRestorationGlobal) {
-                availableCategories.append(.itr)
-            }
+        var categories = Self.defaultCategories
+        if features.contains(.networkProtection) {
+            categories.append(.vpn)
         }
+        if features.contains(.dataBrokerProtection) {
+            categories.append(.pir)
+        }
+        if features.contains(.paidAIChat) {
+            categories.append(.duckAi)
+        }
+        if features.contains(.identityTheftRestoration) || features.contains(.identityTheftRestorationGlobal) {
+            categories.append(.itr)
+        }
+        availableCategories = categories
     }
 
     @MainActor
@@ -192,6 +189,7 @@ final class UnifiedFeedbackFormViewModel: ObservableObject {
             await openFAQ()
         case .reportShow:
             feedbackSender.sendFormShowPixel()
+            await loadAvailableCategories()
         case .reportSubmitShow:
             feedbackSender.sendSubmitScreenShowPixel(source: source,
                                                      reportType: selectedReportType,

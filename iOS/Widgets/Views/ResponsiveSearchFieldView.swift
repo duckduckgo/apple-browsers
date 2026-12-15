@@ -20,6 +20,7 @@
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
+import WidgetKit
 
 struct ResponsiveSearchFieldView: View {
 
@@ -54,7 +55,7 @@ struct ResponsiveSearchFieldView: View {
                     HStack(spacing: 0) {
 
                         if showLogo {
-                            ResizableTintableImage(fullColor: UIImage(rebrandable: "WidgetDaxLogo") ?? UIImage(resource: .widgetDaxLogo),
+                            ResizableTintableImage(fullColor: UIImage(resource: .widgetDaxLogo),
                                           tintable: UIImage(resource: .widgetDaxLogoTinted))
                                           .frame(width: 24, height: 24, alignment: .leading)
                                           .padding(.leading, 12)
@@ -62,6 +63,8 @@ struct ResponsiveSearchFieldView: View {
 
                         Text(prompt)
                             .daxBodyRegular()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .foregroundStyle(Color(designSystemColor: .textSecondary))
                             .padding(.leading, showLogo ? 8 : 12)
                             .makeAccentable()

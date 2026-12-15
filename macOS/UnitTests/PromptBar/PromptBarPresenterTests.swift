@@ -28,7 +28,6 @@ final class PromptBarPresenterTests: XCTestCase {
     private var windows: [StubPromptBarWindow] = []
     private var dimWindows: [StubPromptBarWindow] = []
     private var presentationEffectsEnabled = false
-    private var isDragEnabled = false
     private var storedRelativePosition: CGPoint?
     private var firedPixels: [PromptBarPixel] = []
 
@@ -50,7 +49,6 @@ final class PromptBarPresenterTests: XCTestCase {
             },
             presentationEffectsEnabled: { [weak self] in self?.presentationEffectsEnabled ?? false },
             animatesPresentationEffects: false,
-            isDragEnabled: { [weak self] in self?.isDragEnabled ?? false },
             loadRelativePosition: { [weak self] in self?.storedRelativePosition },
             saveRelativePosition: { [weak self] in self?.storedRelativePosition = $0 },
             firePixel: { [weak self] pixel in
@@ -63,7 +61,6 @@ final class PromptBarPresenterTests: XCTestCase {
         windows = []
         dimWindows = []
         presentationEffectsEnabled = false
-        isDragEnabled = false
         storedRelativePosition = nil
         firedPixels = []
         presenter = nil
@@ -104,18 +101,7 @@ final class PromptBarPresenterTests: XCTestCase {
         XCTAssertEqual(content.resetCount, 0)
     }
 
-    func testWhenDragIsDisabledThenTheBarIsNotMovableAndIgnoresTheStoredPosition() {
-        storedRelativePosition = CGPoint(x: 0.1, y: 0.5)
-
-        presenter.show(source: .keyboardShortcut)
-
-        let screen = StubScreenProvider().targetVisibleFrame
-        XCTAssertEqual(windows.first?.isMovableByWindowBackground, false)
-        XCTAssertEqual(windows.first?.frame, PromptBarPlacement.frame(forContentHeight: 80, in: screen))
-    }
-
-    func testWhenDragIsEnabledThenTheBarIsMovableAndOpensAtTheStoredPosition() {
-        isDragEnabled = true
+    func testWhenShownThenTheBarIsMovableAndOpensAtTheStoredPosition() {
         storedRelativePosition = CGPoint(x: 0.1, y: 0.5)
 
         presenter.show(source: .keyboardShortcut)
@@ -125,9 +111,7 @@ final class PromptBarPresenterTests: XCTestCase {
         XCTAssertEqual(windows.first?.frame.maxY, 450)
     }
 
-    func testWhenDragIsEnabledWithoutAStoredPositionThenTheBarOpensAtTheDefaultPosition() {
-        isDragEnabled = true
-
+    func testWhenShownWithoutAStoredPositionThenTheBarOpensAtTheDefaultPosition() {
         presenter.show(source: .keyboardShortcut)
 
         let screen = StubScreenProvider().targetVisibleFrame
@@ -226,6 +210,17 @@ final class PromptBarPresenterTests: XCTestCase {
         presenter.toggle(source: .menuBarIcon)
 
         XCTAssertEqual(firedPixels.first?.parameters?["reason"], PromptBarCancellationReason.menuBarIcon.rawValue)
+    }
+
+    /// A screenshot capture keeps going after the bar hides, and would attach to a reset draft.
+    func testWhenToggledWhilePresentingAuxiliaryUIThenTheBarStaysAndIsNotReset() {
+        presenter.show(source: .keyboardShortcut)
+        content.isPresentingAuxiliaryUI = true
+
+        presenter.toggle(source: .keyboardShortcut)
+
+        XCTAssertTrue(presenter.isVisible)
+        XCTAssertEqual(content.resetCount, 0)
     }
 }
 

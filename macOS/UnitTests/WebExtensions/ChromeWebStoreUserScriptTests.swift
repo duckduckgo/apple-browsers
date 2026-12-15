@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import PrivacyConfig
 import WebExtensions
 import WebKit
 import XCTest
@@ -38,7 +39,7 @@ final class ChromeWebStoreUserScriptTests: XCTestCase {
     }
 
     func testContractAndUnknownMethods() {
-        let subfeature = ChromeWebStoreUserScript(serviceProvider: { self.service }, buildType: makeBuildType())
+        let subfeature = makeSubfeature(serviceProvider: { self.service })
         XCTAssertEqual(subfeature.featureName, "chromeWebstorePatching")
         for method in ["initialSetup", "getCatalogExtensionIds", "getExtensionStatus", "installExtension", "removeExtension"] {
             XCTAssertNotNil(subfeature.handler(forMethodNamed: method))
@@ -46,37 +47,18 @@ final class ChromeWebStoreUserScriptTests: XCTestCase {
         XCTAssertNil(subfeature.handler(forMethodNamed: "unknown"))
     }
 
-    func testInitialSetupReportsBuildAvailabilityWithoutAnExtensionIDOrService() async throws {
-        for isAppStore in [false, true] {
-            let subfeature = ChromeWebStoreUserScript(serviceProvider: {
-                XCTFail("Setup must not resolve the extension service")
-                return nil
-            }, buildType: makeBuildType(isAppStore: isAppStore))
-            let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "initialSetup"))
-            let response = try dictionary(await handler([String: String](), message()))
-            XCTAssertEqual(response["enabled"] as? Bool, !isAppStore)
-        }
-    }
-
-    func testAppStoreOperationsCannotReachService() async throws {
-        let subfeature = ChromeWebStoreUserScript(serviceProvider: {
-            XCTFail("App Store operations must not resolve the extension service")
-            return self.service
-        }, buildType: makeBuildType(isAppStore: true))
-        for method in ["getCatalogExtensionIds", "getExtensionStatus", "installExtension", "removeExtension"] {
-            let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: method))
-            do {
-                _ = try await handler([
-                    "extensionId": identifier,
-                    "crxUrl": ChromeWebStoreURL.downloadURL(for: identifier).absoluteString
-                ], message())
-                XCTFail("App Store operation accepted")
-            } catch ChromeWebStoreError.unavailable {}
-        }
+    func testInitialSetupReportsAvailabilityWithoutAnExtensionIDOrService() async throws {
+        let subfeature = makeSubfeature(serviceProvider: {
+            XCTFail("Setup must not resolve the extension service")
+            return nil
+        })
+        let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "initialSetup"))
+        let response = try dictionary(await handler([String: String](), message()))
+        XCTAssertEqual(response["enabled"] as? Bool, true)
     }
 
     func testInitialSetupRejectsUntrustedOriginsSubframesAndStalePages() async throws {
-        let subfeature = ChromeWebStoreUserScript(serviceProvider: { nil }, buildType: makeBuildType())
+        let subfeature = makeSubfeature(serviceProvider: { nil })
         let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "initialSetup"))
         for message in [
             message(origin: "http://chromewebstore.google.com/"),
@@ -92,11 +74,27 @@ final class ChromeWebStoreUserScriptTests: XCTestCase {
         }
     }
 
-    private func makeBuildType(isAppStore: Bool = false) -> ApplicationBuildTypeMock {
-        let buildType = ApplicationBuildTypeMock()
-        buildType.isAppStoreBuild = isAppStore
-        buildType.isSparkleBuild = !isAppStore
-        return buildType
+    func testDisabledSetupLeavesThePageUntouched() async throws {
+        let subfeature = ChromeWebStoreUserScript(serviceProvider: { self.service })
+        let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "initialSetup"))
+        let response = try dictionary(await handler([String: String](), message()))
+        XCTAssertEqual(response["enabled"] as? Bool, false)
+    }
+
+    func testDisabledSubfeatureCannotReachService() async throws {
+        service.catalogExtensionIDs = [identifier]
+        let subfeature = ChromeWebStoreUserScript(serviceProvider: { self.service })
+        let crxUrl = try ChromeWebStoreURL.downloadURL(for: identifier).absoluteString
+        for method in ["getCatalogExtensionIds", "getExtensionStatus", "installExtension", "removeExtension"] {
+            let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: method))
+            do {
+                _ = try await handler(["extensionId": identifier, "crxUrl": crxUrl], message())
+                XCTFail("\(method) accepted while disabled")
+            } catch ChromeWebStoreError.unavailable {}
+        }
+        XCTAssertEqual(service.statusRequests, 0)
+        XCTAssertNil(service.installedIdentifier)
+        XCTAssertNil(service.removedIdentifier)
     }
 
     func testStatusResponseAndUnavailableService() async throws {
@@ -105,7 +103,7 @@ final class ChromeWebStoreUserScriptTests: XCTestCase {
             let response = try await request("getExtensionStatus")
             XCTAssertEqual(response["status"] as? String, status.rawValue)
         }
-        let subfeature = ChromeWebStoreUserScript(serviceProvider: { nil }, buildType: makeBuildType())
+        let subfeature = makeSubfeature(serviceProvider: { nil })
         let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "getExtensionStatus"))
         let result = try await handler(["extensionId": identifier], message())
         let response = try dictionary(result)
@@ -116,13 +114,13 @@ final class ChromeWebStoreUserScriptTests: XCTestCase {
         let otherIdentifier = String(repeating: "b", count: 32)
         for catalog in [[identifier, otherIdentifier], []] {
             service.catalogExtensionIDs = catalog
-            let subfeature = ChromeWebStoreUserScript(serviceProvider: { self.service }, buildType: makeBuildType())
+            let subfeature = makeSubfeature(serviceProvider: { self.service })
             let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "getCatalogExtensionIds"))
             let response = try dictionary(await handler([String: String](), message()))
             XCTAssertEqual(response["extensionIds"] as? [String], catalog)
         }
 
-        let subfeature = ChromeWebStoreUserScript(serviceProvider: { nil }, buildType: makeBuildType())
+        let subfeature = makeSubfeature(serviceProvider: { nil })
         let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "getCatalogExtensionIds"))
         let response = try dictionary(await handler([String: String](), message()))
         XCTAssertEqual(response["extensionIds"] as? [String], [])
@@ -183,11 +181,17 @@ final class ChromeWebStoreUserScriptTests: XCTestCase {
     }
 
     private func request(_ method: String, extra: [String: String] = [:], message: WKScriptMessage? = nil) async throws -> [String: Any] {
-        let subfeature = ChromeWebStoreUserScript(serviceProvider: { self.service }, buildType: makeBuildType())
+        let subfeature = makeSubfeature(serviceProvider: { self.service })
         let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: method))
         var params = ["extensionId": identifier]
         params.merge(extra) { _, new in new }
         return try dictionary(await handler(params, message ?? self.message()))
+    }
+
+    private func makeSubfeature(serviceProvider: @escaping @MainActor () -> ChromeWebStoreManaging?) -> ChromeWebStoreUserScript {
+        let subfeature = ChromeWebStoreUserScript(serviceProvider: serviceProvider)
+        subfeature.isEnabled = { true }
+        return subfeature
     }
 
     private func dictionary(_ response: Encodable?) throws -> [String: Any] {
@@ -229,6 +233,10 @@ private final class ChromeWebStoreServiceMock: ChromeWebStoreManaging {
         removedIdentifier = identifier
         return success
     }
+    func checkForUpdatesNow() async {
+        XCTFail("Manual update checks are not part of the store user-script contract")
+    }
+    func listing(of subfeature: ExtensionsCatalogSubfeature) -> ChromeWebStoreListing? { nil }
 }
 
 private final class StoreURLWebView: WKWebView {

@@ -37,11 +37,6 @@ protocol UserScriptWithAutoconsent: UserScript {
 
 final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, UserScriptWithAutoconsent {
 
-    private struct Constants {
-        static let maximumCPMErrorsLength = 255
-        static let multipleCMPsError = "multiple_cmps"
-    }
-
     static let newSitePopupHiddenNotification = Notification.Name("newSitePopupHidden")
 
     var injectionTime: WKUserScriptInjectionTime { .atDocumentStart }
@@ -50,7 +45,11 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
     private weak var selfTestWebView: WKWebView?
     private var selfTestFrameInfo: WKFrameInfo?
 
-    private var topUrl: URL?
+    private var topUrl: URL? {
+        didSet { siteRank = siteRankLookup.siteRank(for: topUrl) }
+    }
+    private let siteRankLookup = CPMSiteRankLookup()
+    private lazy var siteRank = siteRankLookup.siteRank(for: topUrl)
     private let preferences: CookiePopupProtectionPreferences
     private let management: AutoconsentManagement
     private let featureFlagger: FeatureFlagger
@@ -67,7 +66,6 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
     private var consentHeuristicEnabled: Bool?
     private var consentHeuristicMode: String?
     private var cpmStage: CookieConsentCPMStage = .notStarted
-    private var cpmErrors: [String] = []
     private var lastConsentStatus: CookieConsentInfo?
 
     init(config: PrivacyConfiguration,
@@ -107,12 +105,8 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
             consentReloadLoop: consentReloadLoop,
             consentRule: consentRule,
             consentHeuristicEnabled: consentHeuristicEnabled,
-            cpmExtensionDroppedCallbacks: 0,
             cpmExtensionLoaded: webExtensionAvailability?.isAutoconsentExtensionAvailable == true,
-            cpmDashboardState: .applied,
             cpmStage: cpmStage,
-            cpmErrors: serializedCPMErrors,
-            cpmQueueSize: 0,
             cpmConfigVersion: config.version ?? ""
         )
         lastConsentStatus = consentStatus
@@ -290,14 +284,19 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    func isHeuristicActionEnabled() -> Bool? {
-        if let cohort = featureFlagger.resolveCohort(for: FeatureFlag.heuristicAction) as? FeatureFlag.HeuristicActionCohort {
-            Logger.autoconsent.debug("heuristic action cohort: \(String(describing: cohort))")
-            return cohort == .treatment
-        } else {
-            Logger.autoconsent.debug("heuristic action not enrolled")
-            return nil
+    func isHeuristicActionEnabled() -> Bool {
+        let isEnabled = featureFlagger.isFeatureOn(.heuristicAction)
+        Logger.autoconsent.debug("heuristic action enabled: \(isEnabled)")
+        return isEnabled
+    }
+
+    static let defaultHeuristicPopupSearchTimeout = 100
+
+    static func heuristicPopupSearchTimeout(from settings: PrivacyConfigurationData.PrivacyFeature.FeatureSettings) -> Int {
+        guard let timeout = settings["heuristicPopupSearchTimeout"] as? Int, timeout > 0 else {
+            return defaultHeuristicPopupSearchTimeout
         }
+        return timeout
     }
 
     @MainActor
@@ -398,7 +397,9 @@ extension AutoconsentUserScript {
         let autoconsentConfig = [
             "type": "initResp",
             "rules": [
-                "compact": remoteConfig["compactRuleList"] ?? nil
+                "compact": AutoconsentCompactRuleFilter.ruleList(remoteConfig["compactRuleList"],
+                                                                 frameURL: messageData.url,
+                                                                 isMainFrame: message.frameInfo.isMainFrame)
             ],
             "config": [
                 "enabled": true,
@@ -409,7 +410,10 @@ extension AutoconsentUserScript {
                 "detectRetries": 20,
                 "isMainWorld": false,
                 "enableHeuristicDetection": true,
-                "heuristicMode": consentHeuristicMode ?? "off"
+                "heuristicMode": consentHeuristicMode ?? "off",
+                "enableHeuristicHitTest": featureFlagger.isFeatureOn(.heuristicHitTest),
+                "enablePopupMutationObserver": featureFlagger.isFeatureOn(.popupMutationObserver),
+                "heuristicPopupSearchTimeout": Self.heuristicPopupSearchTimeout(from: remoteConfig)
             ] as [String: Any?]
         ] as [String: Any?]
 
@@ -467,16 +471,6 @@ extension AutoconsentUserScript {
         Logger.autoconsent.debug("Cookie popup found: \(String(describing: messageData))")
         firePixel(pixel: .popupFound)
         cpmStage = .popupFound
-
-        // measure: at least one popup handled within X days
-        PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "popupHandled", conversionWindowDays: 0...1, value: "true")
-        PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "popupHandled", conversionWindowDays: 0...5, value: "true")
-        PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "popupHandled", conversionWindowDays: 0...10, value: "true")
-        // measure: at least N popups handled within 10 days
-        PixelKit.fireExperimentPixelIfThresholdReached(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "popupHandledMilestone", conversionWindowDays: 0...10, threshold: 10)
-        PixelKit.fireExperimentPixelIfThresholdReached(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "popupHandledMilestone", conversionWindowDays: 0...10, threshold: 5)
-        PixelKit.fireExperimentPixelIfThresholdReached(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "popupHandledMilestone", conversionWindowDays: 0...5, threshold: 10)
-        PixelKit.fireExperimentPixelIfThresholdReached(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "popupHandledMilestone", conversionWindowDays: 0...5, threshold: 5)
 
         // Check for reload loop
         detectReloadLoop(cmpName: messageData.cmp)
@@ -625,8 +619,6 @@ extension AutoconsentUserScript {
     private func handleAutoconsentError(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         Logger.autoconsent.error("Autoconsent error: \(String(describing: message.body))")
         // Currently the only type of error that can be sent here is due to multiple popups on the page.
-        recordCPMError(Constants.multipleCMPsError)
-        refreshCPMDiagnostics()
         firePixel(pixel: .errorMultiplePopups)
         replyHandler([ "type": "ok" ], nil)
     }
@@ -669,33 +661,22 @@ extension AutoconsentUserScript {
         }
 
         if management.pixelCounter.isEmpty {
-            // Fire a summary pixel, containing counters of all other pixels, 2 minutes after
-            // the first event is received.
+            // Fire summary pixels, one per site rank bucket, containing counters of all other pixels,
+            // 2 minutes after the first event is received.
             DispatchQueue.main.asyncAfter(deadline: .now() + 60*2) { [additionalParams] in
-                PixelKit.fire(AutoconsentPixel.summary(events: self.management.pixelCounter), frequency: .standard, withAdditionalParameters: additionalParams)
-                self.management.pixelCounter = [:]
-                self.management.detectedByPatternsCache.removeAll()
-                self.management.detectedByBothCache.removeAll()
-                self.management.detectedOnlyRulesCache.removeAll()
+                self.management.fireSummaryPixels(additionalParameters: additionalParams)
             }
         }
         // increment counter
-        management.pixelCounter[pixel.key, default: 0] += 1
+        management.pixelCounter[siteRank, default: [:]][pixel.key, default: 0] += 1
 
         // fire daily pixel if needed
         PixelKit.fire(pixel, frequency: .daily, withAdditionalParameters: additionalParams)
     }
 
-    private var serializedCPMErrors: String? {
-        let errors = cpmErrors.joined(separator: ",")
-        guard !errors.isEmpty else { return nil }
-        return String(errors.prefix(Constants.maximumCPMErrorsLength))
-    }
-
     @MainActor
     private func resetCPMDiagnostics() {
         cpmStage = .notStarted
-        cpmErrors.removeAll()
         consentHeuristicEnabled = nil
         consentHeuristicMode = nil
         lastConsentStatus = nil
@@ -713,11 +694,6 @@ extension AutoconsentUserScript {
             consentRule: lastConsentStatus?.consentRule ?? lastHandledCMPName,
             consentHeuristicEnabled: lastConsentStatus?.consentHeuristicEnabled ?? consentHeuristicEnabled
         )
-    }
-
-    private func recordCPMError(_ error: String) {
-        guard !cpmErrors.contains(error) else { return }
-        cpmErrors.append(error)
     }
 
     // MARK: - Reload Loop Detection

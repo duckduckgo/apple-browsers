@@ -21,6 +21,7 @@ import Foundation
 import BrowserServicesKit
 import Combine
 import Common
+import Configuration
 import FoundationExtensions
 import ContentBlocking
 import PrivacyConfig
@@ -47,10 +48,12 @@ public final class ContentBlocking {
 
     private init(privacyConfigurationManager: PrivacyConfigurationManaging? = nil) {
         let internalUserDecider = DefaultInternalUserDecider(store: InternalUserStore())
+        Self.discardStoredPrivacyConfigurationFromEarlierOverride(isInternalUser: internalUserDecider.isInternalUser)
         let statisticsStore = StatisticsUserDefaults()
+        let ignoresStoredConfig = AppPrivacyConfigurationDataProvider.overridesFeatureStates
         let privacyConfigurationManager = privacyConfigurationManager
-            ?? PrivacyConfigurationManager(fetchedETag: UserDefaultsETagStorage().loadEtag(for: .privacyConfiguration),
-                                           fetchedData: FileStore().loadAsData(for: .privacyConfiguration),
+            ?? PrivacyConfigurationManager(fetchedETag: ignoresStoredConfig ? nil : UserDefaultsETagStorage().loadEtag(for: .privacyConfiguration),
+                                           fetchedData: ignoresStoredConfig ? nil : FileStore().loadAsData(for: .privacyConfiguration),
                                            embeddedDataProvider: AppPrivacyConfigurationDataProvider(),
                                            localProtection: DomainsProtectionUserDefaultsStore(),
                                            errorReporting: Self.debugEvents,
@@ -72,7 +75,8 @@ public final class ContentBlocking {
 
         contentBlockingManager = ContentBlockerRulesManager(rulesSource: contentBlockerRulesSource,
                                                             exceptionsSource: exceptionsSource,
-                                                            lastCompiledRulesStore: lastCompiledRulesStore,
+                                                            // Rules compiled from set feature states must not become a later launch's fallback.
+                                                            lastCompiledRulesStore: ignoresStoredConfig ? nil : lastCompiledRulesStore,
                                                             errorReporting: Self.debugEvents)
 
         adClickAttributionRulesProvider = AdClickAttributionRulesProvider(config: adClickAttribution,
@@ -80,6 +84,25 @@ public final class ContentBlocking {
                                                                           exceptionsSource: exceptionsSource,
                                                                           errorReporting: attributionDebugEvents,
                                                                           compilationErrorReporting: Self.debugEvents)
+    }
+
+    /// Clear stale config before the manager reads it, then allow an immediate fetch.
+    @discardableResult
+    static func discardStoredPrivacyConfigurationFromEarlierOverride(
+        isInternalUser: Bool,
+        markerDefaults: UserDefaults = UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults(),
+        argumentDefaults: UserDefaults = .app,
+        appDefaults: UserDefaults = .app,
+        removeStoredConfiguration: () -> Void = {
+            _ = FileStore().removeData(forFile: Configuration.privacyConfiguration.storeKey)
+            UserDefaultsETagStorage().removeEtag(for: .privacyConfiguration)
+        }
+    ) -> Bool {
+        let marker = PrivacyConfigurationOverrideMarker(defaults: markerDefaults)
+        return marker.resetIfNeeded(userDefaults: argumentDefaults, isInternalUser: isInternalUser) {
+            removeStoredConfiguration()
+            appDefaults.removeObject(forKey: UserDefaultsWrapper<Date>.Key.lastConfigurationRefreshDate.rawValue)
+        }
     }
 
     private static let debugEvents = EventMapping<ContentBlockerDebugEvents> { event, error, parameters, onComplete in

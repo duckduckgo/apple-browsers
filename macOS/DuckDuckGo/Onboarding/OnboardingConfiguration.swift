@@ -21,11 +21,33 @@ import Foundation
 /// Configuration needed to set up the FE onboarding
 struct OnboardingConfiguration: Codable, Equatable {
     var stepDefinitions: StepDefinitions
-    var exclude: [String]
+    var steps: [String]
     var order: String
     var env: String
     var locale: String
+    /// The OS region as an ISO 3166-1 alpha-2 code; the top sites picker uses it for regional site URLs
+    var region: String?
     var platform: OnboardingPlatform
+    /// The steps of each option of a branching step; sent to the segmented onboarding treatment only
+    var paths: OnboardingPaths?
+    /// Where the segmented onboarding left off, sent after a relaunch
+    var resume: OnboardingResume?
+}
+
+/// Keyed by the step that branches, then by the option picked there
+struct OnboardingPaths: Codable, Equatable {
+    var downloadReason: [String: OnboardingPath]
+}
+
+struct OnboardingPath: Codable, Equatable {
+    var steps: [String]
+}
+
+/// The step that branched, the path picked there and the step to open in that path
+struct OnboardingResume: Codable, Equatable {
+    var step: String
+    var path: String
+    var substep: String
 }
 
 /// Defines the onboarding steps desired
@@ -48,4 +70,9 @@ struct OnboardingPlatform: Codable, Equatable {
 
 struct OnboardingImportResponse: Codable, Equatable {
     var enabled: Bool
+}
+
+/// Answer to the page's `shouldShowTopSitesPicker` request, sent right before the user would reach the step
+struct TopSitesPickerAnswer: Encodable, Equatable {
+    let show: Bool
 }

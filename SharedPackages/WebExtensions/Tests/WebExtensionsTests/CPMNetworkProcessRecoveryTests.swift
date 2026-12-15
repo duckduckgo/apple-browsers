@@ -24,6 +24,26 @@ import XCTest
 @available(macOS 15.4, iOS 18.4, *)
 @MainActor
 final class CPMNetworkProcessRecoveryTests: XCTestCase {
+    func testReadingIdentifierDoesNotCreateNetworkProcess() throws {
+        let store = WKWebsiteDataStore.nonPersistent()
+        let existsKey = "_networkProcessExists"
+        try XCTSkipUnless(store.responds(to: NSSelectorFromString(existsKey)))
+        XCTAssertEqual(store.value(forKey: existsKey) as? Bool, false)
+
+        XCTAssertNil(CPMNetworkProcessRecovery.networkProcessIdentifier(store))
+
+        XCTAssertEqual(store.value(forKey: existsKey) as? Bool, false)
+    }
+
+    func testReadingIdentifierReturnsExistingProcessIdentifier() throws {
+        let store = WKWebsiteDataStore.nonPersistent()
+        let identifierKey = "_networkProcessIdentifier"
+        try XCTSkipUnless(store.responds(to: NSSelectorFromString(identifierKey)))
+        let identifier = try XCTUnwrap(store.value(forKey: identifierKey) as? NSNumber).int32Value
+
+        XCTAssertEqual(CPMNetworkProcessRecovery.networkProcessIdentifier(store), identifier)
+    }
+
     private let flagUpdates = PassthroughSubject<Void, Never>()
     private var flagReads = 0
     private var processReads = 0
@@ -33,13 +53,12 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
     private var current = true
     private var canRestart = true
     private var restarted: [WKWebView] = []
-    private let pixels = RecoveryPixelFiringSpy()
 
     private func makeRecovery(interval: TimeInterval = 60) -> CPMNetworkProcessRecovery {
         CPMNetworkProcessRecovery(isEnabled: { [unowned self] in
             self.flagReads += 1
             return self.enabled
-        }, featureFlagUpdates: flagUpdates.eraseToAnyPublisher(), pixelFiring: pixels, checkInterval: interval,
+        }, featureFlagUpdates: flagUpdates.eraseToAnyPublisher(), checkInterval: interval,
                                   processIdentifier: { [unowned self] _ in
             self.processReads += 1
             return self.process
@@ -64,7 +83,6 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         watch(view, in: recovery)
         XCTAssertFalse(recovery.recoverIfNeeded())
         XCTAssertTrue(restarted.isEmpty)
-        XCTAssertEqual(pixels.recoveryCount, 0)
     }
 
     func testRecoveryReadsTheWatchedDataStoreWithoutCopyingConfigurationAgain() {
@@ -102,7 +120,6 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         XCTAssertTrue(recovery.recoverIfNeeded())
         XCTAssertFalse(recovery.recoverIfNeeded())
         XCTAssertEqual(restarted, [view])
-        XCTAssertEqual(pixels.recoveryCount, 1)
     }
 
     func testUnknownOriginalProcessIsRecordedBeforeDetectingReplacement() {
@@ -150,7 +167,6 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         enabled = false
         XCTAssertFalse(recovery.recoverIfNeeded())
         XCTAssertTrue(restarted.isEmpty)
-        XCTAssertEqual(pixels.recoveryCount, 0)
     }
 
     func testInitiallyDisabledFlagDoesNotStartPolling() async throws {
@@ -215,7 +231,7 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
 
     func testActivePollingAndFlagSubscriptionDoNotRetainOwner() async throws {
         var recovery: CPMNetworkProcessRecovery? = makeRecovery(interval: 0.01)
-        weak var released = recovery
+        weak let released = recovery
         let view = WKWebView()
         watch(view, in: try XCTUnwrap(recovery))
         let deadline = Date().addingTimeInterval(2)
@@ -238,7 +254,6 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         current = true
         XCTAssertFalse(recovery.recoverIfNeeded(), "A discarded watch must stay discarded")
         XCTAssertTrue(restarted.isEmpty)
-        XCTAssertEqual(pixels.recoveryCount, 0)
     }
 
     func testUnloadingOldIdentifierDoesNotStopReplacementWatch() {
@@ -283,7 +298,6 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         XCTAssertTrue(recovery.recoverIfNeeded())
         XCTAssertEqual(restarted, [old, replacement])
         XCTAssertFalse(recovery.recoverIfNeeded())
-        XCTAssertEqual(pixels.recoveryCount, 2)
     }
 
     func testDiscardingStaleContextDoesNotDiscardAnotherContextWatch() {
@@ -329,18 +343,10 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         process = 200
         canRestart = false
         XCTAssertFalse(recovery.recoverIfNeeded())
-        XCTAssertEqual(pixels.recoveryCount, 0)
+        XCTAssertTrue(restarted.isEmpty)
         canRestart = true
         XCTAssertTrue(recovery.recoverIfNeeded())
         XCTAssertEqual(restarted, [view])
-        XCTAssertEqual(pixels.recoveryCount, 1)
-    }
-
-    func testRecoveryPixelHasNoCustomParametersAndUsesDailyAndCount() throws {
-        let metadata = try XCTUnwrap(CPMWebExtensionPixelMetadata(event: .cpmNetworkProcessRecoveryApplied))
-        XCTAssertEqual(metadata.name, "web_extension_cpm_network_process_recovery_applied")
-        XCTAssertEqual(metadata.frequency, .dailyAndCount)
-        XCTAssertTrue(metadata.parameters.isEmpty)
     }
 
     func testSynchronousReplacementDuringRestartKeepsItsNewWatch() throws {
@@ -383,7 +389,7 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
 
     func testPeriodicCheckRecoversWithoutNavigationAndDoesNotRetainOwner() async throws {
         var recovery: CPMNetworkProcessRecovery? = makeRecovery(interval: 0.01)
-        weak var released = recovery
+        weak let released = recovery
         let view = WKWebView()
         watch(view, in: try XCTUnwrap(recovery))
         process = 200
@@ -403,18 +409,5 @@ private final class ConfigurationCountingWebView: WKWebView {
     override var configuration: WKWebViewConfiguration {
         configurationReads += 1
         return super.configuration
-    }
-}
-
-@available(macOS 15.4, iOS 18.4, *)
-private final class RecoveryPixelFiringSpy: WebExtensionPixelFiring {
-    private(set) var recoveryCount = 0
-
-    func fire(_ event: WebExtensionPixelEvent) {
-        guard case .cpmNetworkProcessRecoveryApplied = event else {
-            XCTFail("Network process recovery must only emit its application event")
-            return
-        }
-        recoveryCount += 1
     }
 }

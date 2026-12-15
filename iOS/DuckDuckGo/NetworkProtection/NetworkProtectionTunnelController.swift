@@ -44,6 +44,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
     private var internalManager: NETunnelProviderManager?
     private let debugFeatures = NetworkProtectionDebugFeatures()
     private let tokenHandler: any SubscriptionTokenHandling
+    private let localTokenState: () -> LocalSubscriptionTokenState
     private let errorStore = NetworkProtectionTunnelErrorStore()
     private let snoozeTimingStore = NetworkProtectionSnoozeTimingStore(userDefaults: .networkProtectionGroupDefaults)
     private let notificationCenter: NotificationCenter = .default
@@ -53,11 +54,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
     private lazy var startupMonitor = VPNStartupMonitor()
     private var cancellables = Set<AnyCancellable>()
 
-    /// Carries user-facing messages for controller-side (pre-session) start failures.
-    ///
-    /// The status view surfaces connection errors through the tunnel session, but failures that abort
-    /// before the session is created (e.g. a missing auth token) never reach that observer. This subject
-    /// gives those pre-session failures a channel to the UI; `nil` means "no error to show".
+    /// Publishes pre-session failures and disconnect reasons observed during startup.
     private let controllerErrorSubject = CurrentValueSubject<String?, Never>(nil)
     var controllerErrorPublisher: AnyPublisher<String?, Never> {
         controllerErrorSubject.eraseToAnyPublisher()
@@ -182,6 +179,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
     // MARK: - Initializers
 
     init(tokenHandler: any SubscriptionTokenHandling,
+         localTokenState: @escaping () -> LocalSubscriptionTokenState,
          featureFlagger: FeatureFlagger,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          settings: VPNSettings,
@@ -193,6 +191,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         self.pixelFiring = pixelFiring
         self.settings = settings
         self.tokenHandler = tokenHandler
+        self.localTokenState = localTokenState
         self.wideEvent = wideEvent
         self.freeTrialConversionService = freeTrialConversionService
 
@@ -208,17 +207,19 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         await start(with: nil)
     }
 
-    func start(entryContext: VPNConnectionWideEventData.EntryContext) async {
-        await start(with: entryContext)
+    func start(source: VPNConnectionWideEventData.ScreenSource) async {
+        await start(with: source)
     }
 
-    /// Starts the VPN without the extension's notification-permission request for this start.
-    func start(suppressNotificationAuthorizationRequest: Bool) async {
-        await start(with: nil, suppressNotificationAuthorizationRequest: suppressNotificationAuthorizationRequest)
+    /// Starts the VPN, optionally without the extension's notification-permission request for this start.
+    func start(source: VPNConnectionWideEventData.ScreenSource,
+               suppressNotificationAuthorizationRequest: Bool) async {
+        await start(with: source, suppressNotificationAuthorizationRequest: suppressNotificationAuthorizationRequest)
     }
 
-    private func start(with entryContext: VPNConnectionWideEventData.EntryContext?,
+    private func start(with source: VPNConnectionWideEventData.ScreenSource?,
                        suppressNotificationAuthorizationRequest: Bool = false) async {
+        let entryContext = source.map { VPNConnectionWideEventData.EntryContext(source: $0, tokenState: .init(localTokenState())) }
         setupAndStartConnectionWideEvent(entryContext: entryContext)
         controllerErrorSubject.send(nil)
         pixelFiring?.fire(Pixel.Event.networkProtectionControllerStartAttempt, options: .withRetry)
@@ -229,7 +230,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
 
             pixelFiring?.fire(Pixel.Event.networkProtectionControllerStartSuccess, options: .withRetry)
         } catch {
-            if let message = userFacingControllerErrorMessage(for: error) {
+            if let message = Self.userFacingControllerErrorMessage(for: error) {
                 controllerErrorSubject.send(message)
             }
 
@@ -247,12 +248,8 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         }
     }
 
-    /// Maps a start failure to the user-facing message the status view should show, reusing the existing
-    /// `VPNConnectionError` copy. Returns `nil` for failures the user should not see a banner for:
-    /// `configSystemPermissionsDenied` (the user deliberately declined the system prompt) and
-    /// `startVPNFailed` (which happens after the tunnel session exists, so the session-based error
-    /// observer already surfaces it).
-    private func userFacingControllerErrorMessage(for error: Error) -> String? {
+    /// Returns the controller's banner message. A nil result leaves presentation to the session observer.
+    static func userFacingControllerErrorMessage(for error: Error) -> String? {
         guard let startError = error as? StartError else {
             return nil
         }
@@ -263,7 +260,18 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
             connectionError = .authenticationFailed
         case .loadFromPreferencesFailed, .saveToPreferencesFailed, .simulateControllerFailureError:
             connectionError = .connectionFailed
-        case .configSystemPermissionsDenied, .startVPNFailed:
+        case .startVPNFailed(let error):
+            guard let startupError = error as? VPNStartupMonitor.StartupError,
+                  case .startTunnelDisconnectedSilently(let cause?) = startupError,
+                  let connectionError = VPNConnectionError(nsError: cause as NSError),
+                  let reason = startupError.disconnectReason else { return nil }
+            switch connectionError {
+            case .connectionFailed, .unknown:
+                return "\(connectionError.localizedMessage) (\(reason.domain): \(reason.code))"
+            case .authenticationFailed, .subscriptionExpired:
+                return nil
+            }
+        case .configSystemPermissionsDenied:
             return nil
         }
 
@@ -346,6 +354,16 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
             default:
                 return false
             }
+        }
+    }
+
+    /// Whether the VPN tunnel is up. Unlike `isConnected`, `false` while it's still connecting or reasserting.
+    var isTunnelUp: Bool {
+        get async {
+            guard let tunnelManager = await self.tunnelManager else {
+                return false
+            }
+            return tunnelManager.connection.status == .connected
         }
     }
 
@@ -480,8 +498,6 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         settings.resetEnforceRoutesIfUnavailable(
             strictRoutingAvailable: featureFlagger.isFeatureOn(.vpnStrictRoutingToggle))
 
-        settings.sessionHealthTelemetryEnabled = featureFlagger.isFeatureOn(.vpnSessionHealthTelemetry)
-
         tunnelManager.applyDuckDuckGoConfiguration(from: settings)
     }
 
@@ -550,7 +566,6 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
                 .setSelectedLocation,
                 .setDNSSettings,
                 .setShowInMenuBar,
-                .setSessionHealthTelemetryEnabled,
                 .setDisableRekeying:
             // Intentional no-op as this is handled by the extension or applied on the next connect
             break
@@ -698,5 +713,19 @@ private extension NetworkProtectionTunnelController {
 private extension Error {
     func contextualizedDescription() -> String? {
         return (self as? NetworkProtectionTunnelController.StartError)?.caseDescription
+    }
+}
+
+private extension VPNConnectionWideEventData.TokenState {
+
+    init(_ localTokenState: LocalSubscriptionTokenState) {
+        switch localTokenState {
+        case .present:
+            self = .present
+        case .missing:
+            self = .missing
+        case .readError:
+            self = .readError
+        }
     }
 }

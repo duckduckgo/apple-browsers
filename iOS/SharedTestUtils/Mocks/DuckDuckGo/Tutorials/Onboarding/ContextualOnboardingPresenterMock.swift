@@ -39,6 +39,10 @@ final class ContextualOnboardingPresenterMock: ContextualOnboardingPresenting {
 }
 
 final class ContextualOnboardingLogicMock: ContextualOnboardingLogic, SubscriptionPromotionCoordinating, ContextualDaxDialogDisabling {
+
+    var endedByTimeLimit: Bool = false
+
+    func checkTimeLimit() -> Bool { endedByTimeLimit }
     
     var expectation: XCTestExpectation?
     private(set) var didCallSetTryAnonymousSearchMessageSeen = false
@@ -164,6 +168,9 @@ final class ContextualOnboardingLogicMock: ContextualOnboardingLogic, Subscripti
 }
 
 class MockDaxDialogsManager: DaxDialogsManaging {
+
+    func checkTimeLimit() -> Bool { false }
+
     var hasSeenOnboarding: Bool = false
 
     var isShowingContextualOnboardingDialog: Bool = false
@@ -213,7 +220,7 @@ class MockDaxDialogsManager: DaxDialogsManaging {
     func setChatPathVisitSiteSeen() {}
     func setAsChatFirstPath() {}
 
-    var tryAnonymousSearchMessageSeen: Bool { false }
+    var tryAnonymousSearchMessageSeen: Bool = false
     var chatPathPhase: DaxDialogs.ChatPathPhase { .none }
     var isChatFirstPath: Bool { false }
     var isAIChatEnabled: Bool { true }

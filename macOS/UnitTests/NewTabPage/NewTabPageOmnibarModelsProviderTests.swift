@@ -23,8 +23,7 @@ import FeatureFlags_macOS
 import PrivacyConfig
 import SharedTestUtilities
 import NewTabPage
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
@@ -39,9 +38,7 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
         super.setUp()
         mockModelsService = MockModelsService()
         mockSubscriptionManager = SubscriptionManagerMock()
-        // The tab-attachment limit defaults on, so enable it here; the off case has its own test.
         mockFeatureFlagger = MockFeatureFlagger()
-        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
         provider = NewTabPageOmnibarModelsProvider(
             modelsService: mockModelsService,
             subscriptionManager: mockSubscriptionManager,
@@ -128,6 +125,47 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
         XCTAssertEqual(proOnlyItem?.upsell, "upgrade")
     }
 
+    /// Where the storefront sells nothing, the purchase page would only fail.
+    func testWhenFreeUserHasNoAppStoreProductsThenGatedModelsAndEffortsAreHidden() async {
+        mockFeatureFlagger.enabledFeatureFlags.append(.aiChatOmnibarSubscriptionUpsell)
+        mockSubscriptionManager.hasAppStoreProductsAvailable = false
+        mockModelsService.modelsToReturn = [
+            makeRemoteModel(
+                id: "reasoning-model",
+                supportedReasoningEffort: [.none, .low],
+                accessTier: ["free"],
+                reasoningEffortAccess: [
+                    AIChatReasoningEffortAccess(effort: .none, accessTier: ["free"], entityHasAccess: true),
+                    AIChatReasoningEffortAccess(effort: .low, accessTier: ["plus", "pro"], entityHasAccess: false)
+                ]
+            ),
+            makeRemoteModel(id: "pro-only", accessTier: ["pro"]),
+        ]
+
+        let sections = await provider.fetchAIModelSections()
+        let items = sections.flatMap(\.items)
+
+        XCTAssertEqual(items.map(\.id), ["reasoning-model"])
+        XCTAssertEqual(items.first?.reasoningEfforts.map(\.isAvailable), [true])
+        XCTAssertFalse(provider.allowsSubscriptionUpsell)
+    }
+
+    /// A subscriber may have bought on Stripe, so an empty storefront doesn't stop the upgrade.
+    func testWhenPlusUserHasNoAppStoreProductsThenGatedModelStillOffersUpgrade() async {
+        mockFeatureFlagger.enabledFeatureFlags.append(.aiChatOmnibarSubscriptionUpsell)
+        mockSubscriptionManager.hasAppStoreProductsAvailable = false
+        mockSubscriptionManager.resultSubscription = .success(makeSubscription(tier: .plus))
+        mockModelsService.modelsToReturn = [
+            makeRemoteModel(id: "plus-model", accessTier: ["plus", "pro"]),
+            makeRemoteModel(id: "pro-only", accessTier: ["pro"]),
+        ]
+
+        let sections = await provider.fetchAIModelSections()
+
+        XCTAssertEqual(sections.flatMap(\.items).first(where: { $0.id == "pro-only" })?.upsell, "upgrade")
+        XCTAssertTrue(provider.allowsSubscriptionUpsell)
+    }
+
     // MARK: - Attachment Limits Tests
 
     func testWhenResponseHasNoAttachmentLimitsThenFileAndImageLimitsAreNilButTabLimitIsPresent() async {
@@ -143,17 +181,6 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
             tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments)
         )
         XCTAssertEqual(provider.attachmentLimits, expected)
-    }
-
-    func testWhenTabAttachmentLimitFlagOffThenTabsLimitIsOmitted() async {
-        mockFeatureFlagger.enabledFeatureFlags = []
-        mockModelsService.modelsToReturn = [makeRemoteModel(id: "free-model", accessTier: ["free"])]
-        mockModelsService.attachmentLimitsToReturn = makeAttachmentLimits()
-
-        _ = await provider.fetchAIModelSections()
-
-        // Kill switch off: files/images still mapped, but no tab cap is forwarded to the web.
-        XCTAssertEqual(provider.attachmentLimits, expectedAttachmentLimits(base: freeBase, tabsMaxAttached: nil))
     }
 
     func testWhenResponseHasAttachmentLimitsThenTheyAreMappedForFreeTier() async {
@@ -412,6 +439,19 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
         XCTAssertTrue(sections.isEmpty)
     }
 
+    func testWhenNothingFetchedYetThenNewChatDefaultIsUnknown() {
+        XCTAssertNil(provider.newChatDefaults.selectionOrLocalDefaultBeforeModelsLoad)
+    }
+
+    func testWhenPaidUserFetchFailsThenNewChatDefaultIsPaidLocalDefault() async {
+        mockSubscriptionManager.resultSubscription = .success(makeSubscription(tier: .plus))
+        mockModelsService.errorToThrow = NSError(domain: "test", code: -1)
+
+        _ = await provider.fetchAIModelSections()
+
+        XCTAssertEqual(provider.newChatDefaults.selectionOrLocalDefaultBeforeModelsLoad?.modelId, "gpt-5.6-terra")
+    }
+
     /// A transient failure after a prior success must not pair a fresh-empty model list with the
     /// stale `isEligibleForFreeTrial`/`attachmentLimits` left over from that success.
     func testWhenFetchFailsAfterPriorSuccessThenLastKnownGoodSectionsAreReturned() async {
@@ -498,6 +538,19 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
             await fulfillment(of: [expectation], timeout: 1)
             cancellable.cancel()
         }
+    }
+
+    /// On a fresh install purchase eligibility is false until App Store products load, so an open
+    /// NTP tab must refetch once they arrive or it keeps hiding the paid models.
+    func testWhenAppStoreProductsBecomeAvailableThenModelsDidChangePublisherEmits() async {
+        mockSubscriptionManager.hasAppStoreProductsAvailable = false
+        let expectation = expectation(description: "modelsDidChangeEmitted")
+        let cancellable = provider.modelsDidChangePublisher.sink { expectation.fulfill() }
+
+        mockSubscriptionManager.hasAppStoreProductsAvailable = true
+
+        await fulfillment(of: [expectation], timeout: 1)
+        cancellable.cancel()
     }
 
     // MARK: - Concurrency
@@ -744,7 +797,7 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
         )
     }
 
-    private func expectedAttachmentLimits(base: Int, tabsMaxAttached: Int? = AIChatOmnibarController.maxTabAttachments) -> NewTabPageDataModel.AttachmentLimits {
+    private func expectedAttachmentLimits(base: Int) -> NewTabPageDataModel.AttachmentLimits {
         NewTabPageDataModel.AttachmentLimits(
             files: .init(
                 maxPerConversation: base + 1,
@@ -757,7 +810,7 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
                 maxPerConversation: base + 6,
                 maxInputCharsWithAttachments: base + 7
             ),
-            tabs: tabsMaxAttached.map { .init(maxAttached: $0) }
+            tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments)
         )
     }
 
@@ -773,7 +826,8 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
             activeOffers: [],
             tier: tier,
             availableChanges: nil,
-            pendingPlans: nil
+            pendingPlans: nil,
+            planCountry: nil
         )
     }
 }

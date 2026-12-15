@@ -28,11 +28,11 @@ import PreferencesUI_macOS
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 @_spi(Testing) import SharedTestUtilities
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import SubscriptionUI
+import WebExtensions
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 @MainActor
 final class PreferencesSidebarModelTests: XCTestCase {
@@ -74,7 +74,8 @@ final class PreferencesSidebarModelTests: XCTestCase {
             activeOffers: [],
             tier: nil,
             availableChanges: nil,
-            pendingPlans: nil
+            pendingPlans: nil,
+            planCountry: nil
         )
         mockSubscriptionManager.resultSubscription = .success(subscription)
         mockSubscriptionManager.resultFeatures = [.networkProtection, .dataBrokerProtection, .identityTheftRestoration, .paidAIChat] // All enabled
@@ -113,6 +114,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
                     includingAIChat: false,
                     includingYouTubeAdBlocking: false,
                     includingWebsitePermissions: false,
+                    includingExtensions: false,
                     subscriptionState: PreferencesSidebarSubscriptionState()
                 )
             },
@@ -153,7 +155,8 @@ final class PreferencesSidebarModelTests: XCTestCase {
         )
     }
 
-    private func PreferencesSidebarModel(loadSections: @escaping (PreferencesSidebarSubscriptionState) -> [PreferencesSection]) -> DuckDuckGo_Privacy_Browser.PreferencesSidebarModel {
+    private func PreferencesSidebarModel(loadSections: @escaping (PreferencesSidebarSubscriptionState) -> [PreferencesSection],
+                                         webExtensionAvailability: WebExtensionAvailabilityProviding? = nil) -> DuckDuckGo_Privacy_Browser.PreferencesSidebarModel {
         let windowControllersManager = WindowControllersManagerMock()
         return DuckDuckGo_Privacy_Browser.PreferencesSidebarModel(
             loadSections: loadSections,
@@ -191,7 +194,8 @@ final class PreferencesSidebarModelTests: XCTestCase {
                 )
                 return YouTubeAdBlockingPreferences(duckPlayerPreferences: prefs)
             }(),
-            winBackOfferVisibilityManager: mockWinBackOfferVisibilityManager
+            winBackOfferVisibilityManager: mockWinBackOfferVisibilityManager,
+            webExtensionAvailability: webExtensionAvailability
         )
     }
 
@@ -204,6 +208,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
                 includingAIChat: includeAIChat,
                 includingYouTubeAdBlocking: false,
                 includingWebsitePermissions: false,
+                includingExtensions: false,
                 subscriptionState: currentSubscriptionFeatures
             )
         }
@@ -434,7 +439,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
 
     func testCurrentSubscriptionStateForAvailableSubscriptionFeatures() async throws {
         // Given
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         XCTAssertTrue(mockSubscriptionManager.isUserAuthenticated)
 
@@ -455,7 +459,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
         XCTAssertTrue(model.currentSubscriptionState.isPaidAIChatAvailable)
     }
 
-    func testCurrentSubscriptionStateIsPaidAIChatEnabledIsFalseWhenFeatureFlagIsOff() async throws {
+    func testCurrentSubscriptionStateIsPaidAIChatEnabledIsFalseWithoutPaidAIChatFeature() async throws {
 
         mockSubscriptionManager.resultFeatures = [.networkProtection, .dataBrokerProtection, .identityTheftRestoration]
 
@@ -554,7 +558,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     // MARK: Tests for subscribed refresh notification triggers
 
     func testWhenNavigatingBetweenPanesThenPermissionRequestsAreUpdatedAndCleared() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = true
         let model = makeWebsitePermissionsSidebarModel()
         model.navigate(to: .websitePermission(.camera))
         model.resetWebsitePermissionRequest()
@@ -576,49 +579,49 @@ final class PreferencesSidebarModelTests: XCTestCase {
         XCTAssertNil(model.websitePermissionTarget)
     }
 
-    func testWhenWebsitePermissionsFlagChangesThenAvailabilityAndNavigationUpdateWithoutReopeningSettings() async {
-        mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = false
-        let model = makeWebsitePermissionsSidebarModel()
-        XCTAssertFalse(model.sections.flatMap(\.panes).contains(.websitePermissions))
-        model.selectPane(.general)
+    func testWhenExtensionManagementAvailabilityChangesThenExtensionsPaneVisibilityUpdates() async {
+        let webExtensionAvailability = MockWebExtensionAvailability(isExtensionManagementAvailable: false)
+        let model = makeExtensionsSidebarModel(webExtensionAvailability: webExtensionAvailability)
+        XCTAssertFalse(model.sections.flatMap(\.panes).contains(.extensions))
 
-        model.navigate(to: .websitePermission(.autoplay))
-
-        XCTAssertEqual(model.selectedPane, .general)
-        XCTAssertNil(model.websitePermissionTarget)
-
-        for isEnabled in [true, false, true] {
-            let updated = expectation(description: "Website Permissions availability becomes \(isEnabled)")
+        for isAvailable in [true, false] {
+            let updated = expectation(description: "Extensions availability becomes \(isAvailable)")
             let cancellable = model.$sections
                 .dropFirst()
-                .filter { $0.flatMap(\.panes).contains(.websitePermissions) == isEnabled }
+                .filter { $0.flatMap(\.panes).contains(.extensions) == isAvailable }
                 .prefix(1)
                 .sink { _ in updated.fulfill() }
 
-            mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = isEnabled
+            webExtensionAvailability.isExtensionManagementAvailable = isAvailable
             mockFeatureFlagger.triggerUpdate()
             await fulfillment(of: [updated], timeout: 1)
             withExtendedLifetime(cancellable) {}
-
-            if isEnabled {
-                model.navigate(to: .websitePermission(.autoplay))
-                XCTAssertEqual(model.selectedPane, .websitePermissions)
-                XCTAssertEqual(model.websitePermissionTarget, .autoplay)
-            } else {
-                XCTAssertNotEqual(model.selectedPane, .websitePermissions)
-            }
         }
     }
 
-    private func makeWebsitePermissionsSidebarModel() -> DuckDuckGo_Privacy_Browser.PreferencesSidebarModel {
-        let featureFlagger: MockFeatureFlagger = mockFeatureFlagger
-        return PreferencesSidebarModel(loadSections: { state in
+    private func makeExtensionsSidebarModel(webExtensionAvailability: WebExtensionAvailabilityProviding) -> DuckDuckGo_Privacy_Browser.PreferencesSidebarModel {
+        PreferencesSidebarModel(loadSections: { state in
             PreferencesSection.defaultSections(
                 includingDuckPlayer: false,
                 includingSync: false,
                 includingAIChat: false,
                 includingYouTubeAdBlocking: false,
-                includingWebsitePermissions: featureFlagger.isFeatureOn(.websitePermissionsSettings),
+                includingWebsitePermissions: false,
+                includingExtensions: webExtensionAvailability.isExtensionManagementAvailable,
+                subscriptionState: state
+            )
+        }, webExtensionAvailability: webExtensionAvailability)
+    }
+
+    private func makeWebsitePermissionsSidebarModel() -> DuckDuckGo_Privacy_Browser.PreferencesSidebarModel {
+        PreferencesSidebarModel(loadSections: { state in
+            PreferencesSection.defaultSections(
+                includingDuckPlayer: false,
+                includingSync: false,
+                includingAIChat: false,
+                includingYouTubeAdBlocking: false,
+                includingWebsitePermissions: true,
+                includingExtensions: false,
                 subscriptionState: state
             )
         })
@@ -732,6 +735,19 @@ final class PreferencesSidebarModelTests: XCTestCase {
         pixelFiringMock.verifyExpectations()
     }
 
+    func testWhenExtensionsPaneIsSelectedThenPixelIsSent() throws {
+        let sections: [PreferencesSection] = [.init(id: .regularPreferencePanes, panes: [.appearance, .extensions])]
+        let model = PreferencesSidebarModel(loadSections: sections)
+
+        model.selectPane(.extensions)
+        pixelFiringMock.expectedFireCalls = [
+            .init(pixel: SettingsPixel.settingsPaneOpened(.appearance), frequency: .daily),
+            .init(pixel: SettingsPixel.settingsPaneOpened(.extensions), frequency: .daily)
+        ]
+
+        pixelFiringMock.verifyExpectations()
+    }
+
     func testWhenSelectedPaneIsUpdatedWithTheSameValueThenPixelIsNotSent() throws {
         let sections: [PreferencesSection] = [.init(id: .regularPreferencePanes, panes: [.appearance, .autofill, .duckPlayer, .general, .accessibility])]
         let model = PreferencesSidebarModel(loadSections: sections)
@@ -803,6 +819,22 @@ final class PreferencesSidebarModelTests: XCTestCase {
         XCTAssertFalse(model.isPaneNew(pane: .paidAIChat))
     }
 
+    // MARK: - isPaneBeta tests
+
+    func testIsPaneBetaReturnsTrueForExtensions() throws {
+        let model = PreferencesSidebarModel(loadSections: [.init(id: .regularPreferencePanes, panes: [.extensions, .autofill])])
+
+        XCTAssertTrue(model.isPaneBeta(pane: .extensions))
+    }
+
+    func testIsPaneBetaReturnsFalseForOtherPanes() throws {
+        let model = PreferencesSidebarModel(loadSections: [.init(id: .regularPreferencePanes, panes: [.appearance, .autofill])])
+
+        XCTAssertFalse(model.isPaneBeta(pane: .appearance))
+        XCTAssertFalse(model.isPaneBeta(pane: .autofill))
+        XCTAssertFalse(model.isPaneBeta(pane: .youTubeAdBlocking))
+    }
+
     // MARK: - shouldShowWinBackCampaignBadge tests
 
     func testDoesPaneShowWinBackCampaignBadge() throws {
@@ -839,7 +871,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     func testPaidAIChatStatusWhenBothSubscriptionAndAIFeaturesEnabled() async throws {
         // Given
         mockAIChatPreferences.isAIFeaturesEnabled = true
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
 //        mockSubscriptionManager.enabledFeatures = [.paidAIChat]
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
@@ -857,7 +888,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     func testPaidAIChatStatusWhenSubscriptionEnabledButAIFeaturesDisabled() async throws {
         // Given
         mockAIChatPreferences.isAIFeaturesEnabled = false
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
 //        mockSubscriptionManager.enabledFeatures = [.paidAIChat]
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
@@ -875,7 +905,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     func testPaidAIChatStatusWhenAIFeaturesEnabledButSubscriptionDisabled() async throws {
         // Given
         mockAIChatPreferences.isAIFeaturesEnabled = true
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
 //        mockSubscriptionManager.enabledFeatures = [] // No paidAIChat
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         mockSubscriptionManager.resultFeatures = []
@@ -893,7 +922,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     func testPaidAIChatStatusUpdatesWhenAIFeaturesDisabled() async throws {
         // Given - start with AI features enabled
         mockAIChatPreferences.isAIFeaturesEnabled = true
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
 //        mockSubscriptionManager.enabledFeatures = [.paidAIChat]
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
@@ -926,7 +954,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     func testPaidAIChatStatusUpdatesWhenAIFeaturesEnabled() async throws {
         // Given - start with AI features disabled
         mockAIChatPreferences.isAIFeaturesEnabled = false
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
 //        mockSubscriptionManager.enabledFeatures = [.paidAIChat]
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
@@ -959,7 +986,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     func testPaidAIChatSidebarItemEnabledWhenBothConditionsMet() async throws {
         // Given
         mockAIChatPreferences.isAIFeaturesEnabled = true
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
 //        mockSubscriptionManager.enabledFeatures = [.paidAIChat]
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
@@ -979,7 +1005,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     func testPaidAIChatSidebarItemStaysEnabledWhenAIFeaturesOff() async throws {
         // Given
         mockAIChatPreferences.isAIFeaturesEnabled = false
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
 //        mockSubscriptionManager.enabledFeatures = [.paidAIChat]
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
@@ -994,5 +1019,16 @@ final class PreferencesSidebarModelTests: XCTestCase {
         XCTAssertTrue(model.isSidebarItemEnabled(for: .paidAIChat))
         let protectionStatus = model.protectionStatus(for: .paidAIChat)
         XCTAssertEqual(protectionStatus?.status, .off)
+    }
+}
+
+private final class MockWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    var isAvailable = false
+    var isAutoconsentExtensionAvailable = false
+    var isExtensionManagementAvailable: Bool
+    var isAppleSurrogateRedirectionEnabled = false
+
+    init(isExtensionManagementAvailable: Bool) {
+        self.isExtensionManagementAvailable = isExtensionManagementAvailable
     }
 }

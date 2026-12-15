@@ -58,6 +58,12 @@ class DownloadsTabExtensionMock: NSObject, DownloadsTabExtensionProtocol {
         return nil
     }
 
+    private(set) var enqueuedDownloads: [WebKitDownload] = []
+
+    func enqueueDownload(_ download: WebKitDownload) {
+        enqueuedDownloads.append(download)
+    }
+
     func chooseDestination(suggestedFilename: String?, fileTypes: [UTType], callback: @escaping @MainActor (URL?, UTType?) -> Void) {}
 
     func fileIconFlyAnimationOriginalRect(for downloadTask: DuckDuckGo_Privacy_Browser.WebKitDownloadTask) -> NSRect? { .zero }

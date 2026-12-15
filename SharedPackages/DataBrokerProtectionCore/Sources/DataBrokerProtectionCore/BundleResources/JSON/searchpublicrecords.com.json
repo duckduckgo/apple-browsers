@@ -1,8 +1,8 @@
 {
   "name": "Search Public Records",
   "url": "searchpublicrecords.com",
-  "version": "0.2.0.1",
-  "parent": "spyfly.com",
+  "version": "0.5.0",
+  "parent": "kidslivesafe.com",
   "addedDatetime": 1778777242134,
   "optOutUrl": "https://www.searchpublicrecords.com/help-center/privacy-requests",
   "steps": [
@@ -47,15 +47,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "6fe0aba6-b3d5-4b01-b7a1-26c44766a665"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "ec3baa6e-418c-499c-92f1-612b8c6ffac1"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "6ccc1f8a-082e-4c9c-8939-0a20fffe3f03"
         },
         {
           "actionType": "expectation",
@@ -178,6 +186,10 @@
           "actionType": "expectation",
           "expectations": [
             {
+              "type": "element",
+              "selector": ".section__head h1"
+            },
+            {
               "type": "text",
               "selector": ".section__head h1",
               "expect": "Select Data for Removal"
@@ -224,10 +236,11 @@
         },
         {
           "actionType": "expectation",
+          "_comment": "Opt-outs are off on purpose: the correct selector is `.main`. Set it back to re-enable opt-outs, see https://app.asana.com/1/137249556945/project/1206873150423133/task/1220296008414083",
           "expectations": [
             {
               "type": "element",
-              "selector": ".main"
+              "selector": "#pir-opt-out-off-on-purpose"
             }
           ],
           "id": "377a1f93-df7e-4808-8945-3db938c7ac08"
@@ -254,15 +267,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "a1618a70-6600-4688-a9ab-d7fa11919b92"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "51d286b2-1fd7-44e1-bf3e-5c3b53ea2d1d"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "bc801979-7ef0-4c35-8817-a93805cc3edb"
         },
         {
           "actionType": "expectation",
@@ -456,5 +477,5 @@
     "maintenanceScan": 120,
     "maxAttempts": -1
   },
-  "removedAt": 1785369600000
+  "removedAt": null
 }

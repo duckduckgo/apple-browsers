@@ -19,15 +19,17 @@
 import Combine
 import DataBrokerProtection_macOS
 import DataBrokerProtectionCore
+import FeatureFlags_macOS
 import NetworkProtectionUI
 import Persistence
 import PrivacyConfig
 import SharedTestUtilities
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import VPN
+import WebExtensions
 import XCTest
 @_spi(Testing) import Networking
+@_spi(Testing) import PixelKit
 
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -41,6 +43,8 @@ final class MoreOptionsMenuTests: XCTestCase {
     var internalUserDecider: MockInternalUserDecider!
     var defaultBrowserProvider: DefaultBrowserProviderMock!
     var dockCustomizer: DockCustomizerMock!
+    var videoPresenter: CapturingAddToDockVideoPresenter!
+    var addToDockPixelFiring: PixelKitMock!
     var mockSubscriptionManager: SubscriptionManagerMock!
 
     private var mockFreemiumDBPPresenter: MockFreemiumDBPPresenter! = .init()
@@ -65,6 +69,8 @@ final class MoreOptionsMenuTests: XCTestCase {
         defaultBrowserProvider = DefaultBrowserProviderMock()
         dockCustomizer = DockCustomizerMock()
         dockCustomizer.addToDock()
+        videoPresenter = CapturingAddToDockVideoPresenter()
+        addToDockPixelFiring = PixelKitMock()
         defaultBrowserProvider.isDefault = true
         mockFeatureFlagger = MockFeatureFlagger()
         mockSubscriptionManager = SubscriptionManagerMock()
@@ -85,6 +91,8 @@ final class MoreOptionsMenuTests: XCTestCase {
         moreOptionsMenu = nil
         defaultBrowserProvider = nil
         dockCustomizer = nil
+        videoPresenter = nil
+        addToDockPixelFiring = nil
         fireproofDomains = nil
         internalUserDecider = nil
         mockFeatureFlagger = nil
@@ -99,13 +107,18 @@ final class MoreOptionsMenuTests: XCTestCase {
 
     @MainActor
     private func setupMoreOptionsMenu(isFireWindowDefault: Bool = false,
-                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard)) {
-        setupMoreOptionsMenu(isFireWindowDefault: isFireWindowDefault, dockCustomizer: self.dockCustomizer, freeTrialBadgePersistor: freeTrialBadgePersistor)
+                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
+                                      isExtensionManagementAvailable: Bool = false) {
+        setupMoreOptionsMenu(isFireWindowDefault: isFireWindowDefault,
+                             dockCustomizer: self.dockCustomizer,
+                             freeTrialBadgePersistor: freeTrialBadgePersistor,
+                             isExtensionManagementAvailable: isExtensionManagementAvailable)
     }
     @MainActor
     private func setupMoreOptionsMenu(isFireWindowDefault: Bool = false,
                                       dockCustomizer: DockCustomization,
-                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard)) {
+                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
+                                      isExtensionManagementAvailable: Bool = false) {
         let aiChatPreferencesStorage = MockAIChatPreferencesStorage()
         aiChatPreferencesStorage.showShortcutInApplicationMenu = true
 
@@ -135,7 +148,12 @@ final class MoreOptionsMenuTests: XCTestCase {
                                           ),
                                           isFireWindowDefault: isFireWindowDefault,
                                           freeTrialBadgePersistor: freeTrialBadgePersistor,
-                                          winBackOfferVisibilityManager: mockWinBackOfferVisibilityManager)
+                                          winBackOfferVisibilityManager: mockWinBackOfferVisibilityManager,
+                                          webExtensionAvailability: MockWebExtensionAvailability(isExtensionManagementAvailable: isExtensionManagementAvailable),
+                                          addToDockMenuAction: AddToDockMenuAction(dockCustomization: dockCustomizer,
+                                                                                   featureFlagger: mockFeatureFlagger,
+                                                                                   videoPresenter: videoPresenter,
+                                                                                   pixelFiring: addToDockPixelFiring))
 
         moreOptionsMenu.actionDelegate = capturingActionDelegate
     }
@@ -211,10 +229,10 @@ final class MoreOptionsMenuTests: XCTestCase {
         XCTAssertEqual(moreOptionsMenu.items[2].title, UserText.plusButtonNewTabMenuItem)
         XCTAssertEqual(moreOptionsMenu.items[3].title, UserText.newWindowMenuItem)
         XCTAssertEqual(moreOptionsMenu.items[4].title, UserText.newBurnerWindowMenuItem)
-        XCTAssertEqual(moreOptionsMenu.items[5].title, UserText.newAIChatMenuItem)
-        XCTAssertTrue(moreOptionsMenu.items[6].isSeparatorItem)
-        XCTAssertEqual(moreOptionsMenu.items[7].title, UserText.zoom)
-        XCTAssertTrue(moreOptionsMenu.items[8].isSeparatorItem)
+        XCTAssertTrue(moreOptionsMenu.items[5].isSeparatorItem)
+        XCTAssertEqual(moreOptionsMenu.items[6].title, UserText.zoom)
+        XCTAssertTrue(moreOptionsMenu.items[7].isSeparatorItem)
+        XCTAssertEqual(moreOptionsMenu.items[8].title, "Duck.ai")
         XCTAssertEqual(moreOptionsMenu.items[9].title, UserText.bookmarks)
         XCTAssertEqual(moreOptionsMenu.items[10].title, UserText.downloads)
         XCTAssertEqual(moreOptionsMenu.items[11].title, UserText.mainMenuHistory)
@@ -252,10 +270,10 @@ final class MoreOptionsMenuTests: XCTestCase {
         XCTAssertEqual(moreOptionsMenu.items[2].title, UserText.plusButtonNewTabMenuItem)
         XCTAssertEqual(moreOptionsMenu.items[3].title, UserText.newWindowMenuItem)
         XCTAssertEqual(moreOptionsMenu.items[4].title, UserText.newBurnerWindowMenuItem)
-        XCTAssertEqual(moreOptionsMenu.items[5].title, UserText.newAIChatMenuItem)
-        XCTAssertTrue(moreOptionsMenu.items[6].isSeparatorItem)
-        XCTAssertEqual(moreOptionsMenu.items[7].title, UserText.zoom)
-        XCTAssertTrue(moreOptionsMenu.items[8].isSeparatorItem)
+        XCTAssertTrue(moreOptionsMenu.items[5].isSeparatorItem)
+        XCTAssertEqual(moreOptionsMenu.items[6].title, UserText.zoom)
+        XCTAssertTrue(moreOptionsMenu.items[7].isSeparatorItem)
+        XCTAssertEqual(moreOptionsMenu.items[8].title, "Duck.ai")
         XCTAssertEqual(moreOptionsMenu.items[9].title, UserText.bookmarks)
         XCTAssertEqual(moreOptionsMenu.items[10].title, UserText.downloads)
         XCTAssertEqual(moreOptionsMenu.items[11].title, UserText.mainMenuHistory)
@@ -389,27 +407,7 @@ final class MoreOptionsMenuTests: XCTestCase {
     // MARK: - Paid AI Chat
 
     @MainActor
-    func testWhenUserIsAuthenticatedWithPaidAIChatFeatureAndFeatureFlagEnabledThenPaidAIChatItemAppearsInSubscriptionSubmenu() async throws {
-        // Given
-        mockAuthentication()
-        mockSubscriptionManager.resultFeatures = [.paidAIChat]
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
-        setupMoreOptionsMenu()
-
-        // When
-        let subscriptionItem = try XCTUnwrap(moreOptionsMenu.items.first { $0.title == UserText.subscriptionOptionsMenuItem })
-        XCTAssertTrue(subscriptionItem.hasSubmenu, "Subscription item should have submenu when user is authenticated")
-
-        await waitForSubscriptionSubmenuBuilding()
-        let subscriptionSubmenu = try XCTUnwrap(subscriptionItem.submenu)
-
-        // Then
-        let paidAIChatItem = subscriptionSubmenu.items.first { $0.title == UserText.paidAIChat }
-        XCTAssertNotNil(paidAIChatItem, "Paid AI Chat item should appear in subscription submenu when user has entitlement and feature flag is enabled")
-    }
-
-    @MainActor
-    func testWhenUserIsAuthenticatedWithPaidAIChatFeatureButFeatureFlagDisabledThenPaidAIChatItemDoesNotAppear() async throws {
+    func testWhenUserIsAuthenticatedWithPaidAIChatFeatureThenPaidAIChatItemAppearsInSubscriptionSubmenu() async throws {
         // Given
         mockAuthentication()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
@@ -424,7 +422,7 @@ final class MoreOptionsMenuTests: XCTestCase {
 
         // Then
         let paidAIChatItem = subscriptionSubmenu.items.first { $0.title == UserText.paidAIChat }
-        XCTAssertNil(paidAIChatItem, "Paid AI Chat item should not appear when feature flag is disabled")
+        XCTAssertNotNil(paidAIChatItem, "Paid AI Chat item should appear in subscription submenu when user has entitlement")
     }
 
     @MainActor
@@ -432,7 +430,6 @@ final class MoreOptionsMenuTests: XCTestCase {
         // Given
         mockAuthentication()
         mockSubscriptionManager.resultFeatures = []
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
         setupMoreOptionsMenu()
 
         // When
@@ -452,7 +449,6 @@ final class MoreOptionsMenuTests: XCTestCase {
         // Given
         mockAuthentication()
         mockSubscriptionManager.resultFeatures = [.paidAIChat]
-        mockFeatureFlagger.enabledFeatureFlags = [.paidAIChat]
         setupMoreOptionsMenu()
         moreOptionsMenu.actionDelegate = capturingActionDelegate
         let subscriptionItem = try XCTUnwrap(moreOptionsMenu.items.first { $0.title == UserText.subscriptionOptionsMenuItem })
@@ -480,11 +476,38 @@ final class MoreOptionsMenuTests: XCTestCase {
             XCTFail("No zoom submenu available")
             return
         }
+        zoomSubmenu.delegate?.menuNeedsUpdate?(zoomSubmenu)
         let defaultZoomItemIndex = zoomSubmenu.indexOfItem(withTitle: UserText.defaultZoomPageMoreOptionsItem)
 
         zoomSubmenu.performActionForItem(at: defaultZoomItemIndex)
 
         XCTAssertTrue(capturingActionDelegate.optionsButtonMenuRequestedAccessibilityPreferencesCalled)
+    }
+
+    // MARK: Password Manager Extensions
+
+    @MainActor
+    func testWhenExtensionManagementIsAvailableThenExtensionsItemIsShownBelowPasswords() {
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        let passwordsIndex = moreOptionsMenu.indexOfItem(withTitle: UserText.passwordManagementTitle)
+        XCTAssertEqual(moreOptionsMenu.items[passwordsIndex + 1].title, UserText.extensionsSettingsTitle)
+    }
+
+    @MainActor
+    func testWhenExtensionManagementIsUnavailableThenExtensionsItemIsHidden() {
+        setupMoreOptionsMenu(isExtensionManagementAvailable: false)
+
+        XCTAssertEqual(moreOptionsMenu.indexOfItem(withTitle: UserText.extensionsSettingsTitle), -1)
+    }
+
+    @MainActor
+    func testWhenClickingExtensionsItemThenTheActionDelegateIsAlerted() {
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        moreOptionsMenu.performActionForItem(at: moreOptionsMenu.indexOfItem(withTitle: UserText.extensionsSettingsTitle))
+
+        XCTAssertTrue(capturingActionDelegate.optionsButtonMenuRequestedExtensionsPreferencesCalled)
     }
 
     // MARK: Preferences
@@ -504,6 +527,7 @@ final class MoreOptionsMenuTests: XCTestCase {
 
         // GIVEN
         let bookmarksMenu = try XCTUnwrap(moreOptionsMenu.item(at: 9)?.submenu)
+        bookmarksMenu.delegate?.menuNeedsUpdate?(bookmarksMenu)
         let bookmarkAllTabsIndex = try XCTUnwrap(bookmarksMenu.indexOfItem(withTitle: UserText.bookmarkAllTabs))
         let bookmarkAllTabsMenuItem = try XCTUnwrap(bookmarksMenu.items[bookmarkAllTabsIndex])
         bookmarkAllTabsMenuItem.isEnabled = true
@@ -550,6 +574,84 @@ final class MoreOptionsMenuTests: XCTestCase {
 
         XCTAssertNotEqual(moreOptionsMenu.items[1].title, UserText.addDuckDuckGoToDock)
         XCTAssertEqual(moreOptionsMenu.items[1].title, UserText.setAsDefaultBrowser)
+    }
+
+    @MainActor
+    func testWhenAppStoreBuildCanShowVideoAndNotInDockThenMenuItemIsVisible() {
+        dockCustomizer.supportsAddingToDock = false
+        mockFeatureFlagger.featuresStub[FeatureFlag.appStoreAddToDockOnlyCTA.rawValue] = true
+        dockCustomizer.dockStatus = false
+
+        setupMoreOptionsMenu()
+        moreOptionsMenu.update()
+
+        XCTAssertEqual(moreOptionsMenu.items[1].title, UserText.addDuckDuckGoToDock)
+    }
+
+    @MainActor
+    func testWhenAppStoreBuildCanShowVideoAndNotificationIsShownThenMenuItemWithIndicatorIsVisible() {
+        dockCustomizer.supportsAddingToDock = false
+        mockFeatureFlagger.featuresStub[FeatureFlag.appStoreAddToDockOnlyCTA.rawValue] = true
+        dockCustomizer.dockStatus = false
+        dockCustomizer.shouldShowNotification = true
+
+        setupMoreOptionsMenu()
+        moreOptionsMenu.update()
+
+        XCTAssertEqual(moreOptionsMenu.items[1].action, #selector(MoreOptionsMenu.addToDock(_:)))
+        XCTAssertNotNil(moreOptionsMenu.items[1].view)
+    }
+
+    @MainActor
+    func testWhenAppStoreBuildCannotShowVideoThenMenuItemIsNotVisible() {
+        defaultBrowserProvider.isDefault = false
+        dockCustomizer.supportsAddingToDock = false
+        mockFeatureFlagger.featuresStub[FeatureFlag.appStoreAddToDockOnlyCTA.rawValue] = false
+        dockCustomizer.dockStatus = false
+
+        setupMoreOptionsMenu()
+        moreOptionsMenu.update()
+
+        XCTAssertEqual(moreOptionsMenu.items[1].title, UserText.setAsDefaultBrowser)
+    }
+
+    @MainActor
+    func testWhenAppStoreBuildCanShowVideoAndInDockThenMenuItemIsNotVisible() {
+        dockCustomizer.supportsAddingToDock = false
+        mockFeatureFlagger.featuresStub[FeatureFlag.appStoreAddToDockOnlyCTA.rawValue] = true
+        dockCustomizer.dockStatus = true
+
+        setupMoreOptionsMenu()
+        moreOptionsMenu.update()
+
+        XCTAssertNotEqual(moreOptionsMenu.items[1].title, UserText.addDuckDuckGoToDock)
+    }
+
+    @MainActor
+    func testWhenAppStoreAddToDockItemIsClickedThenVideoIsPresented() {
+        dockCustomizer.supportsAddingToDock = false
+        mockFeatureFlagger.featuresStub[FeatureFlag.appStoreAddToDockOnlyCTA.rawValue] = true
+        dockCustomizer.dockStatus = false
+
+        setupMoreOptionsMenu()
+        moreOptionsMenu.update()
+        moreOptionsMenu.addToDock(moreOptionsMenu.items[1])
+
+        XCTAssertEqual(videoPresenter.presentations, [.init(entryPoint: .moreOptionsMenu, primaryAction: .done)])
+        XCTAssertEqual(addToDockPixelFiring.actualFireCalls,
+                       [ExpectedFireCall(pixel: GeneralPixel.userAddedToDockFromMoreOptionsMenu, frequency: .dailyAndStandard)])
+    }
+
+    @MainActor
+    func testWhenDMGAddToDockItemIsClickedThenAppIsAddedToDock() {
+        dockCustomizer.dockStatus = false
+
+        setupMoreOptionsMenu()
+        moreOptionsMenu.update()
+        moreOptionsMenu.addToDock(moreOptionsMenu.items[1])
+
+        XCTAssertTrue(dockCustomizer.isAddedToDock)
+        XCTAssertTrue(videoPresenter.presentations.isEmpty)
     }
 
     @MainActor
@@ -785,6 +887,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                   internalUserDecider: MockInternalUserDecider(),
                                   moreOptionsMenuIconsProvider: CurrentMoreOptionsMenuIcons(),
                                   featureFlagger: MockFeatureFlagger())
+        sut.menuNeedsUpdate(sut)
 
         XCTAssertTrue(sut.items.count == 4)
         XCTAssertEqual(sut.item(at: 0)?.title, UserText.reportBrokenSite)
@@ -799,6 +902,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                   internalUserDecider: MockInternalUserDecider(),
                                   moreOptionsMenuIconsProvider: CurrentMoreOptionsMenuIcons(),
                                   featureFlagger: MockFeatureFlagger())
+        sut.menuNeedsUpdate(sut)
 
         XCTAssertTrue(sut.items.count == 6)
         XCTAssertEqual(sut.item(at: 0)?.title, UserText.reportBrokenSite)
@@ -815,6 +919,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                   internalUserDecider: MockInternalUserDecider(isInternalUser: true),
                                   moreOptionsMenuIconsProvider: CurrentMoreOptionsMenuIcons(),
                                   featureFlagger: MockFeatureFlagger())
+        sut.menuNeedsUpdate(sut)
 
         XCTAssertTrue(sut.items.count == 6)
         XCTAssertEqual(sut.item(at: 0)?.title, UserText.reportBrokenSite)
@@ -831,6 +936,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                   internalUserDecider: MockInternalUserDecider(isInternalUser: true),
                                   moreOptionsMenuIconsProvider: CurrentMoreOptionsMenuIcons(),
                                   featureFlagger: MockFeatureFlagger())
+        sut.menuNeedsUpdate(sut)
 
         XCTAssertTrue(sut.items.count == 8)
         XCTAssertEqual(sut.item(at: 0)?.title, UserText.reportBrokenSite)
@@ -850,6 +956,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                   internalUserDecider: MockInternalUserDecider(isInternalUser: true),
                                   moreOptionsMenuIconsProvider: CurrentMoreOptionsMenuIcons(),
                                   featureFlagger: featureFlagger)
+        sut.menuNeedsUpdate(sut)
 
         XCTAssertTrue(sut.items.count == 8)
         XCTAssertEqual(sut.item(at: 0)?.title, UserText.reportBrokenSite)
@@ -1067,119 +1174,81 @@ final class LazyMoreOptionsMenuSubMenuTests: XCTestCase {
 
     // MARK: FeedbackSubMenu
 
-    func testFeedbackSubMenuHasPlaceholderBeforeOpenWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
+    func testFeedbackSubMenuHasPlaceholderBeforeOpen() {
         let submenu = FeedbackSubMenu(targetting: NSObject(),
                                      authenticationStateProvider: MockSubscriptionAuthenticationStateProvider(),
                                      internalUserDecider: MockInternalUserDecider(),
                                      moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                     featureFlagger: featureFlagger)
+                                     featureFlagger: MockFeatureFlagger())
         XCTAssertEqual(submenu.items.count, 1)
     }
 
-    func testFeedbackSubMenuIsPopulatedAfterMenuNeedsUpdateWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
+    func testFeedbackSubMenuIsPopulatedAfterMenuNeedsUpdate() {
         let submenu = FeedbackSubMenu(targetting: self,
                                      authenticationStateProvider: MockSubscriptionAuthenticationStateProvider(),
                                      internalUserDecider: MockInternalUserDecider(),
                                      moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                     featureFlagger: featureFlagger)
+                                     featureFlagger: MockFeatureFlagger())
         submenu.menuNeedsUpdate(submenu)
-        XCTAssertGreaterThan(submenu.items.count, 1)
-    }
-
-    func testFeedbackSubMenuIsBuiltEagerlyWhenFlagIsOff() {
-        let featureFlagger = MockFeatureFlagger()
-        let submenu = FeedbackSubMenu(targetting: NSObject(),
-                                     authenticationStateProvider: MockSubscriptionAuthenticationStateProvider(),
-                                     internalUserDecider: MockInternalUserDecider(),
-                                     moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                     featureFlagger: featureFlagger)
         XCTAssertGreaterThan(submenu.items.count, 1)
     }
 
     // MARK: ZoomSubMenu
 
-    func testZoomSubMenuHasPlaceholderBeforeOpenWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
+    func testZoomSubMenuHasPlaceholderBeforeOpen() {
         let submenu = ZoomSubMenu(targetting: NSObject(),
                                   tabCollectionViewModel: TabCollectionViewModel(isPopup: false),
-                                  moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                  featureFlagger: featureFlagger)
+                                  moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider())
         XCTAssertEqual(submenu.items.count, 1)
     }
 
-    func testZoomSubMenuIsPopulatedAfterMenuNeedsUpdateWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
+    func testZoomSubMenuIsPopulatedAfterMenuNeedsUpdate() {
         let tabCollectionViewModel = TabCollectionViewModel(isPopup: false)
         let submenu = ZoomSubMenu(targetting: self,
                                   tabCollectionViewModel: tabCollectionViewModel,
-                                  moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                  featureFlagger: featureFlagger)
+                                  moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider())
         submenu.menuNeedsUpdate(submenu)
-        XCTAssertGreaterThan(submenu.items.count, 1)
-    }
-
-    func testZoomSubMenuIsBuiltEagerlyWhenFlagIsOff() {
-        let featureFlagger = MockFeatureFlagger()
-        let submenu = ZoomSubMenu(targetting: NSObject(),
-                                  tabCollectionViewModel: TabCollectionViewModel(isPopup: false),
-                                  moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                  featureFlagger: featureFlagger)
         XCTAssertGreaterThan(submenu.items.count, 1)
     }
 
     // MARK: LoginsSubMenu
 
-    func testLoginsSubMenuHasPlaceholderBeforeOpenWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
+    func testLoginsSubMenuHasPlaceholderBeforeOpen() {
         let submenu = LoginsSubMenu(targetting: NSObject(),
                                     passwordManagerCoordinator: PasswordManagerCoordinator(bitwardenManagement: nil),
-                                    moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                    featureFlagger: featureFlagger)
+                                    moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider())
         XCTAssertEqual(submenu.items.count, 1)
     }
 
-    func testLoginsSubMenuIsPopulatedAfterMenuNeedsUpdateWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
+    func testLoginsSubMenuIsPopulatedAfterMenuNeedsUpdate() {
         let submenu = LoginsSubMenu(targetting: self,
                                     passwordManagerCoordinator: PasswordManagerCoordinator(bitwardenManagement: nil),
-                                    moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                    featureFlagger: featureFlagger)
+                                    moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider())
         submenu.menuNeedsUpdate(submenu)
-        XCTAssertGreaterThan(submenu.items.count, 1)
-    }
-
-    func testLoginsSubMenuIsBuiltEagerlyWhenFlagIsOff() {
-        let featureFlagger = MockFeatureFlagger()
-        let submenu = LoginsSubMenu(targetting: NSObject(),
-                                    passwordManagerCoordinator: PasswordManagerCoordinator(bitwardenManagement: nil),
-                                    moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(),
-                                    featureFlagger: featureFlagger)
         XCTAssertGreaterThan(submenu.items.count, 1)
     }
 
     // MARK: HelpSubMenu
 
-    func testHelpSubMenuHasPlaceholderBeforeOpenWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
-        let submenu = HelpSubMenu(targetting: NSObject(),
-                                  featureFlagger: featureFlagger)
+    func testHelpSubMenuHasPlaceholderBeforeOpen() {
+        let submenu = HelpSubMenu(targetting: NSObject())
         XCTAssertEqual(submenu.items.count, 1)
     }
 
-    func testHelpSubMenuIsPopulatedAfterMenuNeedsUpdateWhenFlagIsOn() {
-        let featureFlagger = MockFeatureFlagger(featuresStub: ["lazyMenuRebuild": true])
-        let submenu = HelpSubMenu(targetting: self,
-                                  featureFlagger: featureFlagger)
+    func testHelpSubMenuIsPopulatedAfterMenuNeedsUpdate() {
+        let submenu = HelpSubMenu(targetting: self)
         submenu.menuNeedsUpdate(submenu)
         XCTAssertGreaterThan(submenu.items.count, 1)
     }
+}
 
-    func testHelpSubMenuIsBuiltEagerlyWhenFlagIsOff() {
-        let featureFlagger = MockFeatureFlagger()
-        let submenu = HelpSubMenu(targetting: NSObject(),
-                                  featureFlagger: featureFlagger)
-        XCTAssertGreaterThan(submenu.items.count, 1)
+private final class MockWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    var isAvailable = false
+    var isAutoconsentExtensionAvailable = false
+    var isExtensionManagementAvailable: Bool
+    var isAppleSurrogateRedirectionEnabled = false
+
+    init(isExtensionManagementAvailable: Bool) {
+        self.isExtensionManagementAvailable = isExtensionManagementAvailable
     }
 }

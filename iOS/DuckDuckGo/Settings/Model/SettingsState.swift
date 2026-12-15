@@ -53,6 +53,8 @@ struct SettingsState {
         var isEligibleForTrialOffer: Bool
         /// Whether the user is eligible to re-subscribe using the win-back offer
         var isWinBackEligible: Bool
+        /// The fake state set from the debug menu that replaced the real one, or nil when the state is real
+        var simulatedState: SimulatedSubscriptionState?
     }
 
     struct SyncSettings {
@@ -100,6 +102,7 @@ struct SettingsState {
     var speechRecognitionAvailable: Bool // Returns if the device has speech recognition available
     var loginsEnabled: Bool
     var sitePermissionsEnabled: Bool
+    var translationsEnabled: Bool
     
     // Network Protection properties
     var networkProtectionConnected: Bool
@@ -160,6 +163,7 @@ struct SettingsState {
             speechRecognitionAvailable: false,
             loginsEnabled: false,
             sitePermissionsEnabled: false,
+            translationsEnabled: false,
             networkProtectionConnected: false,
             subscription: Subscription(hasAppStoreProductsAvailable: false,
                                        isSignedIn: false,

@@ -33,12 +33,16 @@ public final class SubscriptionDebugMenu: NSMenuItem {
 
     private var purchasePlatformItem: NSMenuItem?
     private var regionOverrideItem: NSMenuItem?
+    private var simulateSubscriptionStateMenu: NSMenu?
+    private let subscriptionStateSimulator: SubscriptionStateSimulating?
 
     var currentViewController: () -> NSViewController?
     let subscriptionManager: any SubscriptionManager
     let subscriptionUserDefaults: UserDefaults
     let wideEvent: WideEventManaging
     let subscriptionSelectionHandler: SubscriptionSelectionHandler?
+    let makeTokensDebugModel: (@MainActor () -> SubscriptionTokensDebugViewModel)?
+    private var tokensWindow: NSWindow?
 
     required init(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -52,7 +56,10 @@ public final class SubscriptionDebugMenu: NSMenuItem {
                 subscriptionManager: any SubscriptionManager,
                 subscriptionUserDefaults: UserDefaults,
                 wideEvent: WideEventManaging,
-                subscriptionSelectionHandler: SubscriptionSelectionHandler? = nil) {
+                subscriptionSelectionHandler: SubscriptionSelectionHandler? = nil,
+                makeTokensDebugModel: (@MainActor () -> SubscriptionTokensDebugViewModel)? = nil,
+                subscriptionStateSimulator: SubscriptionStateSimulating? = nil) {
+        self.subscriptionStateSimulator = subscriptionStateSimulator
         self.currentEnvironment = currentEnvironment
         self.updateServiceEnvironment = updateServiceEnvironment
         self.updatePurchasingPlatform = updatePurchasingPlatform
@@ -63,6 +70,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         self.subscriptionUserDefaults = subscriptionUserDefaults
         self.wideEvent = wideEvent
         self.subscriptionSelectionHandler = subscriptionSelectionHandler
+        self.makeTokensDebugModel = makeTokensDebugModel
         super.init(title: "Subscription", action: nil, keyEquivalent: "")
         self.submenu = makeSubmenu()
     }
@@ -73,8 +81,20 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         menu.addItem(NSMenuItem(title: "I Have a Subscription", action: #selector(activateSubscription), target: self))
         menu.addItem(NSMenuItem(title: "Remove Subscription From This Device", action: #selector(signOut), target: self))
         menu.addItem(NSMenuItem(title: "Show Account Details", action: #selector(showAccountDetails), target: self))
+        if subscriptionStateSimulator != nil {
+            let simulateSubscriptionStateItem = NSMenuItem(title: "Simulate Subscription State", action: nil, target: nil)
+            let simulateSubscriptionStateMenu = NSMenu(title: "Simulate Subscription State")
+            populateSimulateSubscriptionStateMenu(simulateSubscriptionStateMenu)
+            simulateSubscriptionStateMenu.delegate = self
+            self.simulateSubscriptionStateMenu = simulateSubscriptionStateMenu
+            simulateSubscriptionStateItem.submenu = simulateSubscriptionStateMenu
+            menu.addItem(simulateSubscriptionStateItem)
+        }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Validate Token", action: #selector(validateToken), target: self))
+        if makeTokensDebugModel != nil {
+            menu.addItem(NSMenuItem(title: "Manage Tokens…", action: #selector(showTokenManagement), target: self))
+        }
         menu.addItem(NSMenuItem(title: "Check Entitlements", action: #selector(checkEntitlements), target: self))
         menu.addItem(NSMenuItem(title: "Get Subscription Details", action: #selector(getSubscriptionDetails), target: self))
         menu.addItem(.separator())
@@ -214,7 +234,45 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         let clearItem = NSMenuItem(title: "Clear storefront region override", action: #selector(clearRegionOverride), target: self)
         menu.addItem(clearItem)
 
+        menu.addItem(.separator())
+
+        let noProductsItem = NSMenuItem(title: "Load no products (relaunch)", action: #selector(toggleNoProductsOverride), target: self)
+        noProductsItem.state = subscriptionUserDefaults.noSubscriptionProductsOverride ? .on : .off
+        menu.addItem(noProductsItem)
+
         return menu
+    }
+
+    private func populateSimulateSubscriptionStateMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let currentState = subscriptionStateSimulator?.simulatedState
+
+        for state in SimulatedSubscriptionState.allCases {
+            let item = NSMenuItem(title: state.title, action: #selector(simulateSubscriptionState(_:)), target: self)
+            item.representedObject = state.rawValue
+            item.state = currentState == state ? .on : .off
+            menu.addItem(item)
+        }
+
+        menu.addItem(.separator())
+        let removeItem = NSMenuItem(title: "Remove All Simulated States",
+                                    action: currentState == nil ? nil : #selector(removeSimulatedSubscriptionStates),
+                                    target: self)
+        menu.addItem(removeItem)
+
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "⚠️ Replaces the subscription state shown in Settings only", action: nil, target: nil))
+    }
+
+    @objc
+    func simulateSubscriptionState(_ sender: NSMenuItem) {
+        guard let rawValue = sender.representedObject as? String else { return }
+        subscriptionStateSimulator?.simulatedState = SimulatedSubscriptionState(rawValue: rawValue)
+    }
+
+    @objc
+    func removeSimulatedSubscriptionStates() {
+        subscriptionStateSimulator?.simulatedState = nil
     }
 
     private func refreshSubmenu() {
@@ -256,6 +314,23 @@ public final class SubscriptionDebugMenu: NSMenuItem {
                 showAlert(title: "Validate token", message: "\(error)")
             }
         }
+    }
+
+    @MainActor
+    @objc
+    func showTokenManagement() {
+        if let tokensWindow {
+            tokensWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard let makeTokensDebugModel else { return }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: SubscriptionTokensDebugView(model: makeTokensDebugModel())))
+        window.title = "Subscription Tokens"
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        tokensWindow = window
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc
@@ -334,15 +409,19 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     private func askAndUpdateServiceEnvironment(to newServiceEnvironment: SubscriptionEnvironment.ServiceEnvironment) {
         let alert = makeAlert(title: "Are you sure you want to change the environment to \(newServiceEnvironment.description.capitalized)",
                               message: """
-                              Please make sure you have manually removed your current active Subscription and reset all related features.
-                              You may also need to change environment of related features.
+                              You will be signed out of your subscription. The VPN uses the same environment as the subscription.
                               This setting IS persisted between app runs. This action will close the app, do you want to proceed?
                               """,
                               buttonNames: ["Yes", "No"])
         let response = alert.runModal()
         guard case .alertFirstButtonReturn = response else { return }
-        updateServiceEnvironment(newServiceEnvironment)
-        closeTheApp()
+        Task { @MainActor in
+            if newServiceEnvironment != currentEnvironment.serviceEnvironment {
+                await subscriptionManager.signOut(notifyUI: true)
+            }
+            updateServiceEnvironment(newServiceEnvironment)
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: self, afterDelay: 0)
+        }
     }
 
     // MARK: - Custom base subscription URL
@@ -417,6 +496,14 @@ public final class SubscriptionDebugMenu: NSMenuItem {
 
     @IBAction func setRegionOverrideToROW(_ sender: Any?) {
         updateRegionOverride(to: .restOfWorld)
+    }
+
+    @IBAction func toggleNoProductsOverride(_ sender: Any?) {
+        subscriptionUserDefaults.noSubscriptionProductsOverride.toggle()
+
+        Task {
+            await subscriptionManager.storePurchaseManager().updateAvailableProducts()
+        }
     }
 
     private func updateRegionOverride(to region: SubscriptionRegion?) {
@@ -502,5 +589,18 @@ extension SubscriptionDebugMenu: NSMenuDelegate {
     public func menuWillOpen(_ menu: NSMenu) {
         purchasePlatformItem?.submenu = makePurchasePlatformSubmenu()
         regionOverrideItem?.submenu = makeRegionOverrideItemSubmenu()
+    }
+
+    public func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === simulateSubscriptionStateMenu else { return }
+        populateSimulateSubscriptionStateMenu(menu)
+    }
+}
+
+extension SubscriptionDebugMenu: NSWindowDelegate {
+
+    public func windowWillClose(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === tokensWindow else { return }
+        tokensWindow = nil
     }
 }

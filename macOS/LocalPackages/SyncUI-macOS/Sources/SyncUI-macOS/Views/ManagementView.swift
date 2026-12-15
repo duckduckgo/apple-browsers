@@ -23,7 +23,6 @@ import SwiftUIExtensions
 
 #if DEBUG
 import PreviewSnapshots
-import UIComponents
 #endif
 
 enum Const {
@@ -37,6 +36,7 @@ enum Const {
 
 public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewModel {
     @ObservedObject public var model: ViewModel
+    @State private var deviceActivityViewModel: DeviceActivityViewModel?
 
     private var syncStatus: StatusIndicator {
         model.isSyncEnabled ? .on : .off
@@ -53,6 +53,15 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
 
             syncContent
         }
+        .sheet(item: $deviceActivityViewModel) { viewModel in
+            DeviceActivityView(model: viewModel, isSingleDevice: model.isOnlyCurrentDevice)
+        }
+        .onChange(of: model.deviceActivityAccountID) { _ in deviceActivityViewModel = nil }
+        .onChange(of: model.deviceActivityNavigationRequest) { request in
+            guard request != nil, deviceActivityViewModel == nil else { return }
+            let eventIDs = Set(model.pendingDeviceActivity.map(\.id))
+            deviceActivityViewModel = model.makeDeviceActivityViewModel(dismissing: eventIDs)
+        }
         .onAppear {
             model.settingsScreenDidAppear()
         }
@@ -63,8 +72,10 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
         StatusIndicatorView(status: syncStatus, isLarge: true)
 
         if model.isSyncEnabled {
-            SyncEnabledView<ViewModel>()
-                .environmentObject(model)
+            SyncEnabledView<ViewModel>(notificationSettings: model.notificationSettings) { displayedEventIDs in
+                deviceActivityViewModel = model.makeDeviceActivityViewModel(dismissing: displayedEventIDs)
+            }
+            .environmentObject(model)
         } else {
             SyncSetupView<ViewModel>()
                 .environmentObject(model)
@@ -92,7 +103,6 @@ struct ManagementView_Previews: PreviewProvider {
             }
             .frame(width: 600, height: 900)
             .background(Color(nsColor: .windowBackgroundColor))
-            .applyRebranding()
         }
     )
 }

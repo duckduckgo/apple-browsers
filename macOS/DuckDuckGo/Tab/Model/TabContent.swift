@@ -38,7 +38,7 @@ extension Tab {
     enum Content: Equatable {
         case newtab
         case url(URL, credential: URLCredential? = nil, source: URLSource)
-        case settings(pane: PreferencePaneIdentifier?)
+        case settings(pane: PreferencePaneIdentifier?, syncSource: SyncSettingsLaunch? = nil)
         case bookmarks
         case history(pane: HistoryPaneIdentifier?)
         case onboarding
@@ -332,9 +332,9 @@ extension TabContent {
             return url
         case .newtab:
             return .newtab
-        case .settings(pane: .some(let pane)):
+        case .settings(pane: .some(let pane), syncSource: _):
             return .settingsPane(pane)
-        case .settings(pane: .none):
+        case .settings(pane: .none, syncSource: _):
             return .settings
         case .bookmarks:
             return .bookmarks

@@ -184,7 +184,20 @@ public final class InternalUserDeciderStoreMock: InternalUserStoring {
     public var isInternalUser: Bool = false
 }
 
+public extension PrivacyConfigurationManagingMock {
+    static let builtInBundleSigningKeyIDs = (BrokerBundleSigningKeys.builtIn.production + BrokerBundleSigningKeys.builtIn.staging)
+        .compactMap { BrokerBundleSigningKey(base64SPKI: $0)?.id }
+
+    func setRevokedBundleSigningKeyIDs(_ keyIDs: [String]) {
+        (privacyConfig as? PrivacyConfigurationMock)?.featureSettings[.dbp] = ["revokedBundleSigningKeys": keyIDs]
+    }
+}
+
 public final class PrivacyConfigurationManagingMock: PrivacyConfigurationManaging {
+    public var userUnprotectedDomainsPublisher: AnyPublisher<Void, Never> {
+        Empty(completeImmediately: false).eraseToAnyPublisher()
+    }
+
     public var currentConfig: Data = Data()
 
     public var updatesPublisher: AnyPublisher<Void, Never> = .init(Just(()))
@@ -201,7 +214,9 @@ public final class PrivacyConfigurationManagingMock: PrivacyConfigurationManagin
 }
 
 public final class PrivacyConfigurationMock: PrivacyConfiguration {
+    public init() {}
 
+    public var subfeatureSettings: String?
     public var identifier: String = "mock"
     public var version: String? = "123456789"
 
@@ -212,6 +227,7 @@ public final class PrivacyConfigurationMock: PrivacyConfiguration {
     public var trackerAllowlist = PrivacyConfigurationData.TrackerAllowlist(entries: [String: [PrivacyConfigurationData.TrackerAllowlist.Entry]](), state: "mock")
 
     public var isSubfeatureEnabledCheck: ((any PrivacySubfeature) -> Bool)?
+    public var featureSettings: [PrivacyFeature: PrivacyConfigurationData.PrivacyFeature.FeatureSettings] = [:]
 
     public func isSubfeatureEnabled(_ subfeature: any PrivacySubfeature, versionProvider: AppVersionProvider, randomizer: (Range<Double>) -> Double, defaultValue: Bool) -> Bool {
         return isSubfeatureEnabledCheck?(subfeature) ?? false
@@ -254,11 +270,11 @@ public final class PrivacyConfigurationMock: PrivacyConfiguration {
     }
 
     public func settings(for feature: PrivacyFeature) -> PrivacyConfigurationData.PrivacyFeature.FeatureSettings {
-        [String: Any]()
+        featureSettings[feature] ?? [:]
     }
 
     public func settings(for subfeature: any PrivacySubfeature) -> PrivacyConfigurationData.PrivacyFeature.SubfeatureSettings? {
-        return nil
+        return subfeatureSettings
     }
 
     public func allSubfeatureSettings(for feature: PrivacyFeature) -> [SubfeatureID: PrivacyConfigurationData.PrivacyFeature.SubfeatureSettings] {
@@ -786,11 +802,27 @@ public final class DataBrokerProtectionSecureVaultMock: DataBrokerProtectionSecu
                          removedAt: nil)
         }
 
-        return nil
+        return brokers.first { $0.url == name }
     }
 
     public func fetchAllBrokers() throws -> [DataBroker] {
         return brokers
+    }
+
+    public func resetBrokerVersionsAndETags() throws {
+        brokers = brokers.map {
+            DataBroker(id: $0.id,
+                       name: $0.name,
+                       url: $0.url,
+                       steps: $0.steps,
+                       version: "0",
+                       schedulingConfig: $0.schedulingConfig,
+                       parent: $0.parent,
+                       mirrorSites: $0.mirrorSites,
+                       optOutUrl: $0.optOutUrl,
+                       eTag: "",
+                       removedAt: $0.removedAt)
+        }
     }
 
     public func fetchAllBrokerResources() throws -> [BrokerResource] {
@@ -1127,6 +1159,7 @@ public final class MockDatabase: DataBrokerProtectionRepository {
     public var attemptCount: Int64 = 0
     public var scanEvents = [HistoryEvent]()
     public var optOutEvents = [HistoryEvent]()
+    public var fetchOptOutHistoryEventsError: Error?
     public var optOutToReturn: OptOutJobData?
 
     public var brokerToReturn: DataBroker?
@@ -1259,7 +1292,12 @@ public final class MockDatabase: DataBrokerProtectionRepository {
         return brokerProfileQueryDataToReturn.excludingIneligibleBrokers(isAuthenticatedUser: isAuthenticatedUser)
     }
 
+    public var scopedProfileFetchCount = 0
+    public var scopedProfileFetchHandler: ((Int64) throws -> [BrokerProfileQueryData])?
+
     public func fetchBrokerProfileQueryData(forBrokerId brokerId: Int64) throws -> [BrokerProfileQueryData] {
+        scopedProfileFetchCount += 1
+        if let scopedProfileFetchHandler { return try scopedProfileFetchHandler(brokerId) }
         if let fetchAllBrokerProfileQueryDataError {
             throw fetchAllBrokerProfileQueryDataError
         }
@@ -1274,6 +1312,10 @@ public final class MockDatabase: DataBrokerProtectionRepository {
 
     public func fetchBroker(with id: Int64) throws -> DataBroker? {
         brokerToReturn ?? dataBrokersToReturn.first { $0.id == id }
+    }
+
+    public func fetchBroker(withURL url: String) throws -> DataBroker? {
+        dataBrokersToReturn.first { $0.url == url }
     }
 
     public func fetchProfileQuery(with id: Int64) throws -> ProfileQuery? {
@@ -1427,6 +1469,9 @@ public final class MockDatabase: DataBrokerProtectionRepository {
     }
 
     public func fetchOptOutHistoryEvents(brokerId: Int64, profileQueryId: Int64, extractedProfileId: Int64) throws -> [HistoryEvent] {
+        if let fetchOptOutHistoryEventsError {
+            throw fetchOptOutHistoryEventsError
+        }
         return optOutEvents
     }
 
@@ -1528,6 +1573,7 @@ public final class MockDatabase: DataBrokerProtectionRepository {
         attemptInformation = nil
         scanEvents.removeAll()
         optOutEvents.removeAll()
+        fetchOptOutHistoryEventsError = nil
         backgroundTaskEventsToReturn.removeAll()
         addHistoryEventError = nil
     }
@@ -2209,23 +2255,32 @@ public final class MockBrokerProfileJobStatusReportingDelegate: BrokerProfileJob
 public final class MockDBPFeatureFlagger: DBPFeatureFlagging, FreemiumPIRFeatureFlagging {
     public let isForegroundRunningOnAppActiveFeatureOn: Bool
     public let isContinuedProcessingFeatureOn: Bool
-    public let isWebViewUserAgentOn: Bool
+    public let isCustomWebViewUserAgentOn: Bool
     public let isOptOutRetryErrorFrequencyExperimentOn: Bool
     public let isFreemiumPIREnabled: Bool
     public let isExtractedProfileRefreshOn: Bool
+    public var isUserAssistanceOn: Bool
+    public let isChallengeSolverOn: Bool
+    public var isEmailOptOutEnabled: Bool
 
     public init(isForegroundRunningOnAppActiveFeatureOn: Bool = true,
                 isContinuedProcessingFeatureOn: Bool = true,
-                isWebViewUserAgentOn: Bool = false,
+                isCustomWebViewUserAgentOn: Bool = false,
                 isOptOutRetryErrorFrequencyExperimentOn: Bool = false,
                 isFreemiumPIREnabled: Bool = false,
-                isExtractedProfileRefreshOn: Bool = true) {
+                isExtractedProfileRefreshOn: Bool = true,
+                isChallengeSolverOn: Bool = false,
+                isUserAssistanceOn: Bool = false,
+                isEmailOptOutEnabled: Bool = false) {
         self.isForegroundRunningOnAppActiveFeatureOn = isForegroundRunningOnAppActiveFeatureOn
         self.isContinuedProcessingFeatureOn = isContinuedProcessingFeatureOn
-        self.isWebViewUserAgentOn = isWebViewUserAgentOn
+        self.isCustomWebViewUserAgentOn = isCustomWebViewUserAgentOn
         self.isOptOutRetryErrorFrequencyExperimentOn = isOptOutRetryErrorFrequencyExperimentOn
         self.isFreemiumPIREnabled = isFreemiumPIREnabled
         self.isExtractedProfileRefreshOn = isExtractedProfileRefreshOn
+        self.isChallengeSolverOn = isChallengeSolverOn
+        self.isUserAssistanceOn = isUserAssistanceOn
+        self.isEmailOptOutEnabled = isEmailOptOutEnabled
     }
 }
 
@@ -2288,9 +2343,10 @@ public final class MockBrokerProfileJobDependencies: BrokerProfileJobDependencyP
     public var vpnBypassService: (any VPNBypassFeatureProvider)?
     public var jobSortPredicate: BrokerJobDataComparators.Predicate = BrokerJobDataComparators.default
     public var featureFlagger: DBPFeatureFlagging
-    public var applicationNameForUserAgentProvider: () -> String? = { nil }
     public var wideEvent: WideEventManaging?
     public var contentBlocking: DBPWebViewContentBlocking?
+    public var assistedRunnerObserver: OptOutAssistanceObserving?
+    public var mockAssistedOptOutRunner = MockOptOutSubJobWebRunner()
     public var isAuthenticatedUserProvider: () async -> Bool = { true }
 
     public var mockScanRunner = MockScanSubJobWebRunner()
@@ -2320,6 +2376,14 @@ public final class MockBrokerProfileJobDependencies: BrokerProfileJobDependencyP
                                    stageDurationCalculator: any StageDurationCalculator,
                                    shouldRunNextStep: @escaping () -> Bool) -> any BrokerProfileOptOutSubJobWebRunning {
         return mockOptOutRunner
+    }
+
+    public func createAssistedOptOutRunner(profileQuery: SubJobContextProviding,
+                                           stageDurationCalculator: StageDurationCalculator,
+                                           observer: OptOutAssistanceObserving,
+                                           shouldRunNextStep: @escaping () -> Bool) -> BrokerProfileOptOutSubJobWebRunning {
+        assistedRunnerObserver = observer
+        return mockAssistedOptOutRunner
     }
 
     public func isAuthenticatedUser() async -> Bool {
@@ -2442,6 +2506,12 @@ public final class MockFileManager: FileManager, @unchecked Sendable {
 
     public override func removeItem(at URL: URL) throws {
         hasUnzippedContent = false
+    }
+
+    public override func createDirectory(at url: URL, withIntermediateDirectories createIntermediates: Bool, attributes: [FileAttributeKey: Any]? = nil) throws {
+    }
+
+    public override func moveItem(at srcURL: URL, to dstURL: URL) throws {
     }
 
     public override func unzipArchive(at sourceURL: URL, to destinationURL: URL) throws {
@@ -2598,8 +2668,9 @@ extension SecureStorageError: @retroactive Equatable {
             return status1 == status2
         case (.secError(let status1), .secError(let status2)):
             return status1 == status2
-        case (.keystoreReadError(let status1), .keystoreReadError(let status2)):
-            return status1 == status2
+        case (.keystoreReadError(let lhsField, let lhsServiceName, let lhsStatus),
+              .keystoreReadError(let rhsField, let rhsServiceName, let rhsStatus)):
+            return lhsField == rhsField && lhsServiceName == rhsServiceName && lhsStatus == rhsStatus
         case (.keystoreUpdateError(let status1), .keystoreUpdateError(let status2)):
             return status1 == status2
         case (.authRequired, .authRequired), (.invalidPassword, .invalidPassword),
@@ -2738,9 +2809,13 @@ public final class MockDataBrokerProtectionCustomOptOutStatsProvider: DataBroker
 
     var customStatsWasCalled = false
     var customStatsToReturn = CustomOptOutStats(customIndividualDataBrokerStat: [], customAggregateBrokersStat: CustomAggregateBrokersStat(optoutSubmitSuccessRate: 0))
+    public private(set) var requestedWindows: [(startDate: Date?, endDate: Date)] = []
+
+    public init() {}
 
     public func customOptOutStats(startDate: Date?, endDate: Date, andQueryData queryData: [BrokerProfileQueryData]) -> CustomOptOutStats {
         customStatsWasCalled = true
+        requestedWindows.append((startDate: startDate, endDate: endDate))
         return customStatsToReturn
     }
 }

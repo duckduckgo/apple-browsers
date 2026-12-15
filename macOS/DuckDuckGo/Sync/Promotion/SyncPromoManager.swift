@@ -20,7 +20,6 @@ import AppKit
 import Combine
 import ConcurrencyExtensions
 import DDGSync
-import FeatureFlags_macOS
 import Foundation
 import Persistence
 import PrivacyConfig
@@ -43,13 +42,6 @@ enum SyncPromoContent {
         }
     }
 
-    var promoFlag: FeatureFlag {
-        switch self {
-        case .bookmarks: .promoQueueSyncSetupBookmarksPromo
-        case .autofill: .promoQueueSyncSetupAutofillPromo
-        }
-    }
-
     var promotionSubfeature: SyncPromotionSubfeature {
         switch self {
         case .bookmarks: .bookmarks
@@ -61,7 +53,7 @@ enum SyncPromoContent {
         switch touchpoint {
         case .bookmarks:
             self == .bookmarks
-        case .autofill, .passwords, .creditCards, .identities:
+        case .autofill, .autofillSettings, .passwords, .creditCards, .identities:
             self == .autofill
         }
     }
@@ -78,6 +70,7 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     enum Touchpoint: String {
         case bookmarks
         case autofill
+        case autofillSettings
         case passwords
         case creditCards
         case identities
@@ -89,6 +82,7 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
 
     public struct Constants {
         public static let syncPromoSourceKey = "source"
+        public static let syncSetupEntryPointKey = "syncSetupEntryPoint"
         public static let syncPromoBookmarksSource = "promotion_bookmarks"
         public static let syncPromoPasswordsSource = "promotion_passwords"
         public static let syncPromoAutofillSource = "promotion_autofill"
@@ -97,7 +91,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     }
 
     private let content: SyncPromoContent
-    private let featureFlagger: FeatureFlagger
     private let syncService: DDGSyncing?
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let contentCountProvider: () -> Int
@@ -122,7 +115,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     ///
     /// Eligibility isn't computed until `refreshEligibility()` is first called, which `PromoService` does before reading it.
     init(content: SyncPromoContent,
-         featureFlagger: FeatureFlagger,
          privacyConfigurationManager: PrivacyConfigurationManaging,
          syncService: DDGSyncing?,
          contentCountProvider: @escaping () -> Int,
@@ -131,7 +123,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
          openSyncSettings: @escaping @MainActor () -> Void,
          recordResult: @escaping @MainActor (_ promoID: String, PromoResult) -> Void) {
         self.content = content
-        self.featureFlagger = featureFlagger
         self.privacyConfigurationManager = privacyConfigurationManager
         self.syncService = syncService
         self.contentCountProvider = contentCountProvider
@@ -180,8 +171,7 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
             }
             .store(in: &cancellables)
 
-        featureFlagger.updatesPublisher
-            .merge(with: privacyConfigurationManager.updatesPublisher)
+        privacyConfigurationManager.updatesPublisher
             .receive(on: eligibilityQueue)
             .sink { [weak self] in
                 self?.refreshEligibility()
@@ -202,8 +192,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     }
 
     private func computeEligibility(authState: SyncAuthState?) -> Bool {
-        guard featureFlagger.isFeatureOn(content.promoFlag) else { return false }
-
         let privacyConfig = privacyConfigurationManager.privacyConfig
         guard authState == .inactive,
               privacyConfig.isSubfeatureEnabled(content.promotionSubfeature),
@@ -285,24 +273,29 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
 
         openSyncSettings()
 
-        var source: String
+        let userInfo = Self.didGoToSyncUserInfo(for: touchpoint)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+            NotificationCenter.default.post(name: SyncPromoManagerNotifications.didGoToSync, object: self, userInfo: userInfo)
+        }
+    }
+
+    static func didGoToSyncUserInfo(for touchpoint: Touchpoint) -> [String: Any] {
+        let source: String
         switch touchpoint {
         case .bookmarks:
             source = Constants.syncPromoBookmarksSource
         case .passwords:
             source = Constants.syncPromoPasswordsSource
-        case .autofill:
+        case .autofill, .autofillSettings:
             source = Constants.syncPromoAutofillSource
         case .creditCards:
             source = Constants.syncPromoCreditCardsSource
         case .identities:
             source = Constants.syncPromoIdentitiesSource
         }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
-            NotificationCenter.default.post(name: SyncPromoManagerNotifications.didGoToSync, object: self, userInfo: [
-                Constants.syncPromoSourceKey: source
-            ])
-        }
+        return [
+            Constants.syncPromoSourceKey: source,
+            Constants.syncSetupEntryPointKey: SyncSetupEntryPoint(touchpoint)
+        ]
     }
 }

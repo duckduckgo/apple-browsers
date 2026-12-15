@@ -33,7 +33,7 @@ struct SyncPromoViewModel {
             UserText.syncPromoBookmarksTitle
         case .passwords:
             UserText.syncPromoPasswordsTitle
-        case .dataImport, .aiChat:
+        case .dataImport, .aiChat, .bookmarksAnotherDevice, .passwordsAnotherDevice:
             ""
         }
     }
@@ -41,10 +41,10 @@ struct SyncPromoViewModel {
     var subtitle: String {
         switch touchpointType {
         case .bookmarks:
-            UserText.syncPromoBookmarksMessage
+            UserText.syncPromoBookmarksRedesignMessage
         case .passwords:
-            UserText.syncPromoPasswordsMessage
-        case .dataImport, .aiChat:
+            UserText.syncPromoPasswordsRedesignMessage
+        case .dataImport, .aiChat, .bookmarksAnotherDevice, .passwordsAnotherDevice:
             ""
         }
     }
@@ -54,10 +54,6 @@ struct SyncPromoViewModel {
     }
 
     var primaryButtonTitle: String {
-        UserText.syncPromoConfirmAction
-    }
-
-    var secondaryButtonTitle: String {
-        UserText.syncPromoDismissAction
+        UserText.syncPromoRedesignConfirmAction
     }
 }

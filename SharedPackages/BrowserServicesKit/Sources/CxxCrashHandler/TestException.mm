@@ -120,6 +120,14 @@ extern "C" NSException * _Nullable _currentCxxExceptionInsideCatchBlock(void) {
     }
 }
 
+extern "C" void _performInsideCxxCatchBlock(void (NS_NOESCAPE ^ _Nonnull block)(void)) {
+    try {
+        throw std::runtime_error("test cxx exception");
+    } catch (...) {
+        block();
+    }
+}
+
 // ── Recursion-depth probe ─────────────────────────────────────────────────────
 //
 // Reproduces the exact runtime conditions of the crash:

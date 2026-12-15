@@ -25,11 +25,16 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
 
     func authenticateUser() async throws
     var isUserAuthenticationPromptNeeded: Bool { get }
+    func syncSetupDeviceAuthWillAppear()
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool)
+    func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func showAutoRestoreReady(for continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func isPreservedAccountPromptNeeded() -> Bool
     func continueAfterPreservedAccountRemoval(_ continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func showRecoveringDataAutoRestore()
     func showRecoveryCodeEntry()
+    func recoverSyncedDataSheetClosed()
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination)
     func showSyncWithAnotherDevice()
     func shareRecoveryPDF()
     func confirmAndDeleteAllData() async -> Bool
@@ -38,6 +43,8 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
     func removeDevice(_ device: SyncSettingsViewModel.Device)
     func updateDeviceName(_ name: String)
     func refreshDevices(clearDevices: Bool)
+    func dismissPendingLoginEventsOnActivityOpen()
+    func dismissPendingLoginEvents(withIDs ids: Set<String>)
     func updateOptions()
     func launchBookmarksViewController()
     func launchAutofillViewController()
@@ -48,7 +55,7 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
     func fireSyncSetupPixel(event: SyncSettingsViewModel.SyncSetupPixelEvent)
     func fireDeviceDetailsPixel(event: SyncSettingsViewModel.DeviceDetailsPixelEvent)
     func fireTurnOffSyncSheetPixel(event: SyncSettingsViewModel.TurnOffSyncSheetPixelEvent)
-    func shareLink(for url: URL, with message: String, from rect: CGRect)
+    func shareLink(for url: URL, with message: String, from sourceView: UIView)
 
     // Simplified sync setup experiment
     func simplifiedCreateAccountAndStartSyncing(optionsViewModel: SyncSettingsViewModel)
@@ -70,6 +77,16 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
 }
 
 public class SyncSettingsViewModel: ObservableObject {
+
+    public struct LoginEvent: Equatable, Identifiable {
+        public let id: String
+        public let deviceName: String
+
+        public init(id: String, deviceName: String) {
+            self.id = id
+            self.deviceName = deviceName
+        }
+    }
 
     public enum UserAuthenticationError: Error {
         case authFailed
@@ -141,11 +158,11 @@ public class SyncSettingsViewModel: ObservableObject {
     public enum SyncSetupPixelEvent: Equatable {
         case backUpThisDeviceTapped
         case signupConfirmedTapped
-        case signupAbandoned
         case recoverSyncedDataTapped
         case recoveryConfirmedTapped
         case anotherDevicePromptShown
         case anotherDevicePromptOptionTapped(SyncAnotherDeviceOption)
+        case anotherDevicePromptOptionAccepted(SyncAnotherDeviceOption)
         case anotherDevicePromptDismissed
         case authenticationResult(SetupAuthenticationResult, source: SetupAuthenticationSource)
     }
@@ -227,6 +244,8 @@ public class SyncSettingsViewModel: ObservableObject {
     @Published public var isAccountCreationAvailable: Bool = true
     @Published public var isAccountRecoveryAvailable: Bool = true
     @Published public var isAIChatSyncEnabled: Bool = false
+    @Published public var isDeviceActivityAvailable: Bool = false
+    @Published public var areSyncNotificationsAvailable: Bool = false
     @Published public var isAppVersionNotSupported: Bool = false
     @Published public var isRecoverSyncedDataSheetVisible: Bool = false
 
@@ -262,6 +281,54 @@ public class SyncSettingsViewModel: ObservableObject {
     @Published var isThisDeviceTurnOffConfirmationVisible: Bool = false
     @Published var isTurnOffSyncSheetVisible: Bool = false
 
+    @Published public var isDeviceActivityPresented = false
+    public let deviceActivityViewModel: DeviceActivityViewModel?
+    public let notificationSettingsViewModel: SyncNotificationSettingsViewModel?
+    @Published public var pendingLoginEvents: [LoginEvent] = []
+
+    var isNewDevicesCardVisible: Bool {
+        canShowDeviceActivity && !pendingLoginEvents.isEmpty
+    }
+
+    public var canShowDeviceActivity: Bool {
+        isSyncEnabled && isDeviceActivityAvailable && deviceActivityViewModel != nil
+    }
+
+    private var newDevicesCardNames: [String] {
+        var names = Set<String>()
+        return pendingLoginEvents.map(\.deviceName).filter { names.insert($0).inserted }
+    }
+
+    var newDevicesCardTitle: String {
+        newDevicesCardNames.count == 1 ? UserText.newDevicesCardTitle : UserText.newDevicesCardPluralTitle
+    }
+
+    var newDevicesCardMessage: String {
+        let uniqueNames = newDevicesCardNames
+        let nameLimit = 8
+        var names = Array(uniqueNames.prefix(nameLimit))
+        if uniqueNames.count > nameLimit {
+            names.append(String(format: UserText.newDevicesCardMore, uniqueNames.count - nameLimit))
+        }
+        let format = uniqueNames.count == 1 ? UserText.newDevicesCardMessage : UserText.newDevicesCardPluralMessage
+        return String(format: format, ListFormatter.localizedString(byJoining: names))
+    }
+
+    func showDeviceActivity() {
+        guard canShowDeviceActivity else { return }
+        isDeviceActivityPresented = true
+    }
+
+    func deviceActivityDidOpen() {
+        // Opening dismisses the card; the review timer separately marks activity as reviewed.
+        delegate?.dismissPendingLoginEventsOnActivityOpen()
+    }
+
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        delegate?.dismissPendingLoginEvents(withIDs: ids)
+    }
+
     public let isAutoRestoreFeatureAvailable: Bool
     @Published public var isAutoRestoreEnabled: Bool = false
     @Published var isAutoRestoreUpdating: Bool = false
@@ -276,6 +343,7 @@ public class SyncSettingsViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var pendingPreservedAccountContinuation: PreservedAccountContinuation?
     private var isFlowAuthenticationDeferred = false
+    private var isLeavingRecoverSyncedDataSheetForCodeEntry = false
     private var postConnectingSheetDismissAction: (() -> Void)?
     private var postTurnOffSyncSheetDismissAction: (() -> Void)?
 
@@ -286,11 +354,15 @@ public class SyncSettingsViewModel: ObservableObject {
         isOnDevEnvironment: @escaping () -> Bool,
         switchToProdEnvironment: @escaping () -> Void,
         autoRestoreProvider: SyncAutoRestoreProviding,
-        isImprovedPairingFlowEnabled: Bool = false
+        isImprovedPairingFlowEnabled: Bool = false,
+        deviceActivityViewModel: DeviceActivityViewModel? = nil,
+        notificationSettingsViewModel: SyncNotificationSettingsViewModel? = nil
     ) {
         self.isOnDevEnvironment = isOnDevEnvironment()
         self.autoRestoreProvider = autoRestoreProvider
         self.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
+        self.deviceActivityViewModel = deviceActivityViewModel
+        self.notificationSettingsViewModel = notificationSettingsViewModel
         self.isAutoRestoreFeatureAvailable = autoRestoreProvider.isAutoRestoreFeatureEnabled
         if isAutoRestoreFeatureAvailable {
             self.isAutoRestoreEnabled = autoRestoreProvider.existingDecision() ?? false
@@ -304,8 +376,14 @@ public class SyncSettingsViewModel: ObservableObject {
     @MainActor
     func commonAuthenticate(setupSource: SetupAuthenticationSource? = nil) async -> Bool {
         let isPromptNeeded = delegate?.isUserAuthenticationPromptNeeded == true
+        if setupSource != nil, isPromptNeeded {
+            delegate?.syncSetupDeviceAuthWillAppear()
+        }
         do {
             try await delegate?.authenticateUser()
+            if setupSource != nil {
+                delegate?.syncSetupDeviceAuthPassed(withinGracePeriod: !isPromptNeeded)
+            }
             fireSetupAuthenticationPixel(.succeeded, source: setupSource, isPromptNeeded: isPromptNeeded)
             return true
         } catch {
@@ -471,6 +549,7 @@ public class SyncSettingsViewModel: ObservableObject {
 
     @MainActor
     private func beginFlow(for continuation: PreservedAccountContinuation) async {
+        delegate?.startSyncSetupAttempt(for: continuation)
         isFlowAuthenticationDeferred = shouldDeferAuthentication(for: continuation)
         if !isFlowAuthenticationDeferred {
             guard await commonAuthenticate(setupSource: setupAuthenticationSource(for: continuation)) else {
@@ -610,6 +689,10 @@ public class SyncSettingsViewModel: ObservableObject {
         devices.first(where: { $0.isThisDevice })?.name
     }
 
+    var isOnlyThisDeviceSynced: Bool {
+        devices.count == 1 && devices.first?.isThisDevice == true
+    }
+
     var isDeleteServerDataSelectedByDefault: Bool {
         devices.count == 1
     }
@@ -622,6 +705,7 @@ public class SyncSettingsViewModel: ObservableObject {
     public func syncAnotherDeviceFromConnectingSheet() async {
         delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionTapped(.syncAnotherDevice))
         guard !isBusy else { return }
+        delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionAccepted(.syncAnotherDevice))
         isBusy = true
         let isAuthenticated = await authenticateDeferredFlowIfNeeded(setupSource: .settingsNotSynced)
         isBusy = false
@@ -639,6 +723,7 @@ public class SyncSettingsViewModel: ObservableObject {
     public func syncThisDeviceOnlyFromConnectingSheet() async {
         delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionTapped(.thisDeviceOnly))
         guard !isBusy else { return }
+        delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionAccepted(.thisDeviceOnly))
         isBusy = true
         guard await authenticateDeferredFlowIfNeeded(setupSource: .thisDevice) else {
             isBusy = false
@@ -655,13 +740,18 @@ public class SyncSettingsViewModel: ObservableObject {
         case .connecting, .waitingForOtherDevice:
             connectingSheetPhase = .connecting(isRecovery: isRecovery, successDestination: destination)
         default:
-            connectingSheetPhase = .success(destination)
+            showSuccessScreen(destination)
         }
     }
 
     public func connectingAnimationDidFinish() {
         guard case .connecting(_, let successDestination?) = connectingSheetPhase else { return }
-        connectingSheetPhase = .success(successDestination)
+        showSuccessScreen(successDestination)
+    }
+
+    private func showSuccessScreen(_ destination: SuccessDestination) {
+        connectingSheetPhase = .success(destination)
+        delegate?.syncSetupSuccessScreenShown(destination)
     }
 
     public func doneFromConnectingSheet() {
@@ -712,8 +802,8 @@ public class SyncSettingsViewModel: ObservableObject {
         delegate?.launchAutofillCreditCardsViewController()
     }
 
-    public func shareLinkPressed(for url: URL, with message: String, from rect: CGRect) {
-        delegate?.shareLink(for: url, with: message, from: rect)
+    public func shareLinkPressed(for url: URL, with message: String, from sourceView: UIView) {
+        delegate?.shareLink(for: url, with: message, from: sourceView)
     }
 
     public func showOtherPlatformsPressed() {
@@ -734,7 +824,14 @@ public class SyncSettingsViewModel: ObservableObject {
     @MainActor
     public func continueRecoverFlow() async {
         guard await authenticateDeferredFlowIfNeeded(setupSource: .recover) else { return }
+        isLeavingRecoverSyncedDataSheetForCodeEntry = true
         delegate?.showRecoveryCodeEntry()
+    }
+
+    public func recoverSyncedDataSheetDidDismiss() {
+        defer { isLeavingRecoverSyncedDataSheetForCodeEntry = false }
+        guard !isLeavingRecoverSyncedDataSheetForCodeEntry else { return }
+        delegate?.recoverSyncedDataSheetClosed()
     }
 
     @MainActor
@@ -763,7 +860,7 @@ public class SyncSettingsViewModel: ObservableObject {
     @MainActor
     private func authenticateAutoRestore() async -> Bool {
         guard isFlowAuthenticationDeferred else {
-            return await commonAuthenticate()
+            return await commonAuthenticate(setupSource: .sessionRestore)
         }
         return await authenticateDeferredFlowIfNeeded(setupSource: .sessionRestore)
     }

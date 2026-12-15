@@ -34,6 +34,11 @@ void _throwTestCppException(NSString *message);
 /// without re-triggering `std::terminate`.
 NSException * _Nullable _currentCxxExceptionInsideCatchBlock(void);
 
+/// Run `block` from inside a C++ catch block that has an active `std::runtime_error`
+/// ("test cxx exception"), so code that inspects the current C++ exception (such as the
+/// `std::terminate` handler body) can be driven without terminating the process.
+void _performInsideCxxCatchBlock(void (NS_NOESCAPE ^ _Nonnull block)(void));
+
 /// Simulate the full `__cxa_throw` hook → terminate-handler flow without actually crashing:
 ///
 ///  1. Calls `captureStackTrace` with the real `std::type_info` of the exception **before**

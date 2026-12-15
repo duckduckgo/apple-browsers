@@ -54,7 +54,7 @@ jobs:
   atb-ui-tests:
     name: ATB UI Tests${{ matrix.user-mode == 'internal' && ' (internal)' || '' }}
     needs: setup-user-modes
-    runs-on: [image:osx-tahoe-27, ui-tests]
+    runs-on: [image:osx-27-edge, ui-tests]
     timeout-minutes: 75
 
     strategy:
@@ -216,25 +216,22 @@ jobs:
         if echo "$artifacts" | grep -E '^failure-marker-atb-internal' >/dev/null; then
           has_internal=true
         fi
-        echo "has_production=$has_production" >> "$GITHUB_OUTPUT"
-        echo "has_internal=$has_internal" >> "$GITHUB_OUTPUT"
+        case "$has_production:$has_internal" in
+          true:true)  failed_modes='production + internal' ;;
+          true:false) failed_modes='production only' ;;
+          false:true) failed_modes='internal only' ;;
+          *)          failed_modes='' ;;
+        esac
+        echo "failed_modes=$failed_modes" >> "$GITHUB_OUTPUT"
 
-    - name: Create Asana task for production-mode failure
-      if: steps.detect.outputs.has_production == 'true'
+    - name: Create Asana task
+      if: steps.detect.outputs.failed_modes != ''
       uses: duckduckgo/native-github-asana-sync@v2.5.1
       with:
         action: create-asana-task
         asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
         asana-project: ${{ vars.GH_ASANA_IOS_APP_PROJECT_ID }}
-        asana-task-name: GH Workflow Failure - iOS Nightly Tests
-        asana-task-description: The iOS Nightly Tests workflow has failed in production user mode. See https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-    - name: Create Asana task for internal-mode failure
-      if: steps.detect.outputs.has_internal == 'true'
-      uses: duckduckgo/native-github-asana-sync@v2.5.1
-      with:
-        action: create-asana-task
-        asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
-        asana-project: ${{ vars.GH_ASANA_IOS_APP_PROJECT_ID }}
-        asana-task-name: GH Workflow Failure - iOS Nightly Tests (internal mode, advance warning)
-        asana-task-description: The internal-mode iOS Nightly leg has failed. Advance warning for a feature still gated to internal users. See https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        asana-task-name: GH Workflow Failure - iOS Nightly Tests (${{ steps.detect.outputs.failed_modes }})
+        asana-task-description: >-
+          The iOS Nightly Tests workflow failed. See https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}.
+          ${{ contains(steps.detect.outputs.failed_modes, 'internal') && 'Internal-mode failures can warn of issues before a feature reaches production.' || '' }}

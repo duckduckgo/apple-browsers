@@ -19,9 +19,8 @@
 import XCTest
 import Common
 import GRDB
-import SecureStorage
-import SecureStorageTestsUtils
 @testable import BrowserServicesKit
+@_spi(Testing) import SecureStorage
 
 final class MockEventMapper: EventMapping<CredentialsCleanupError> {
     static var errors: [Error] = []
@@ -131,7 +130,7 @@ final class CredentialsDatabaseCleanerTests: XCTestCase {
         databaseCleaner.isSyncActive = { true }
 
         databaseCleaner.removeSyncableCredentialsMetadataPendingDeletion()
-        waitForExpectations(timeout: 1)
+        wait(for: [expectation], timeout: 1)
         XCTAssertEqual(MockEventMapper.errors.count, 1)
         let error = try XCTUnwrap(MockEventMapper.errors.first)
         XCTAssertTrue(error is CredentialsCleanupCancelledError)

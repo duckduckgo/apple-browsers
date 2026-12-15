@@ -46,6 +46,7 @@ protocol UnifiedToggleInputViewControllerDelegate: AnyObject {
     func unifiedToggleInputVCDidTapReturnKey(_ vc: UnifiedToggleInputViewController)
     func unifiedToggleInputVCDidShowModelPicker(_ vc: UnifiedToggleInputViewController)
     func unifiedToggleInputVCDidShowReasoningPicker(_ vc: UnifiedToggleInputViewController)
+    func unifiedToggleInputVCDidShowAttachMenu(_ vc: UnifiedToggleInputViewController)
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didTapFooterPrimaryAction id: UTIFooterItem.ID)
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didDismissFooter id: UTIFooterItem.ID)
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeFooterVisibility ids: [UTIFooterItem.ID])
@@ -67,7 +68,8 @@ final class UnifiedToggleInputViewController: UIViewController {
     private lazy var inputBarView = UnifiedToggleInputView(handler: handler,
                                                           isToggleEnabled: isToggleEnabled,
                                                           placesAttachmentsAboveInput: placesAttachmentsAboveInput,
-                                                          usesCompactAttachmentLayout: usesCompactAttachmentLayout)
+                                                          usesCompactAttachmentLayout: usesCompactAttachmentLayout,
+                                                          usesFloatingUI: usesFloatingUI)
 
     /// Edges of the visible input card, for aligning content sitting around the bar.
     func inputCardFrame(in view: UIView) -> CGRect {
@@ -88,6 +90,7 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     /// The collapsed AI-tab fire button. Exposed for onboarding highlight and enable/disable targeting.
     var aiTabFireButton: UIButton { inputBarView.aiTabFireButton }
+    var aiTabChatsButton: UIButton { inputBarView.aiTabChatsButton }
 
     /// Dims the input bar for the fire-education onboarding step without affecting the fire button.
     func setOnboardingDimmed(_ dimmed: Bool) {
@@ -102,14 +105,17 @@ final class UnifiedToggleInputViewController: UIViewController {
     private let placesAttachmentsAboveInput: Bool
 
     private let usesCompactAttachmentLayout: Bool
+    private let usesFloatingUI: Bool
 
     init(isToggleEnabled: Bool,
          isFireTab: Bool = false,
          placesAttachmentsAboveInput: Bool = false,
-         usesCompactAttachmentLayout: Bool = false) {
+         usesCompactAttachmentLayout: Bool = false,
+         usesFloatingUI: Bool = false) {
         self.isToggleEnabled = isToggleEnabled
         self.placesAttachmentsAboveInput = placesAttachmentsAboveInput
         self.usesCompactAttachmentLayout = usesCompactAttachmentLayout
+        self.usesFloatingUI = usesFloatingUI
         self.handler = UnifiedToggleInputHandler(isVoiceSearchEnabled: false,
                                                  isToggleEnabled: isToggleEnabled,
                                                  isFireTab: isFireTab)
@@ -131,6 +137,43 @@ final class UnifiedToggleInputViewController: UIViewController {
         super.viewWillDisappear(animated)
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateConcentricInsets()
+    }
+
+    // MARK: - Concentric Resting Pose
+
+    /// The full-screen view whose display corners the resting row nests into, at the floating browser toolbar's
+    /// gaps. nil keeps the fixed 16pt sides. Re-measured on every layout pass, so rotation follows.
+    weak var concentricHost: UIView? {
+        didSet { updateConcentricInsets() }
+    }
+
+    /// The host's `view.bottom <= host.bottom - k` pin, whose `k` this keeps: at rest, so the card's bottom gap
+    /// matches its side gaps; expanded, at the safe area's bottom, where the input sat before.
+    var concentricBottomConstraint: NSLayoutConstraint? {
+        didSet { updateConcentricInsets() }
+    }
+
+    /// The one place the toolbar's gaps from the host's physical edges become margins from the input bar's own
+    /// edges. Measured inside this controller's view, which spans the host's width in every host, so a swipe's
+    /// transform on an ancestor can't skew it.
+    private func updateConcentricInsets() {
+        guard #available(iOS 26, *), isViewLoaded, let host = concentricHost, host.bounds.width > 0 else {
+            inputBarView.restingSideMargin = nil
+            return
+        }
+        let outerInsets = BrowserToolbarView.floatingStandaloneOuterInsets(in: host)
+        let barFrame = inputBarView.frame
+        // One margin for both sides keeps leading and trailing symmetric, in either layout direction.
+        inputBarView.restingSideMargin = max(0,
+                                             outerInsets.left - barFrame.minX,
+                                             outerInsets.right - (view.bounds.width - barFrame.maxX))
+        let restingBottomInset = BrowserToolbarView.floatingPhysicalInset(in: host) - UnifiedToggleInputView.restingCardBottomMargin
+        concentricBottomConstraint?.constant = -(inputBarView.isExpanded ? host.safeAreaInsets.bottom : restingBottomInset)
+    }
+
     var text: String {
         get { inputBarView.text }
         set { inputBarView.text = newValue }
@@ -142,6 +185,15 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     func refreshPlaceholderForCurrentMode() {
         inputBarView.refreshPlaceholderForCurrentMode()
+    }
+
+    var placeholderState: AIChatPlaceholderState {
+        AIChatPlaceholderState(hasSubmittedPrompt: handler.hasSubmittedPrompt,
+                               isImageGenerationSelected: handler.isImageGenerationSelected)
+    }
+
+    func crossfadePlaceholder(to state: AIChatPlaceholderState) {
+        inputBarView.crossfadePlaceholder(to: state)
     }
 
     var isInputExpanded: Bool {
@@ -172,6 +224,16 @@ final class UnifiedToggleInputViewController: UIViewController {
         }
     }
 
+    var aiChatShortcutEmptyInputMenu: UIMenu? {
+        get { inputBarView.aiChatShortcutEmptyInputMenu }
+        set { inputBarView.aiChatShortcutEmptyInputMenu = newValue }
+    }
+
+    var shouldBeginTextInput: (() -> Bool)? {
+        get { inputBarView.shouldBeginTextInput }
+        set { inputBarView.shouldBeginTextInput = newValue }
+    }
+
     var cardPosition: UnifiedToggleInputCardPosition {
         get { inputBarView.cardPosition }
         set {
@@ -190,9 +252,9 @@ final class UnifiedToggleInputViewController: UIViewController {
         set { inputBarView.handlerIsTopBarPosition = newValue }
     }
 
-    var isToolbarAIVoiceChatActive: Bool {
-        get { inputBarView.isToolbarAIVoiceChatActive }
-        set { inputBarView.isToolbarAIVoiceChatActive = newValue }
+    var toolbarVoiceButton: UnifiedToggleInputVoiceButton {
+        get { inputBarView.toolbarVoiceButton }
+        set { inputBarView.toolbarVoiceButton = newValue }
     }
 
     var isSubmitBlockedByRecoveryCard: Bool {
@@ -213,6 +275,17 @@ final class UnifiedToggleInputViewController: UIViewController {
     var isInputFrozenForInitialPromptPreparation: Bool {
         get { inputBarView.isInputFrozenForInitialPromptPreparation }
         set { inputBarView.isInputFrozenForInitialPromptPreparation = newValue }
+    }
+
+    /// Greys out Send and marks the pasted-text chips in one go.
+    var isPromptOverLimit: Bool {
+        get { inputBarView.isPromptOverLimit }
+        set { inputBarView.isPromptOverLimit = newValue }
+    }
+
+    var onAttachmentTapped: ((UUID) -> Void)? {
+        get { inputBarView.onAttachmentTapped }
+        set { inputBarView.onAttachmentTapped = newValue }
     }
 
     /// The handler's copy closes the keyboard's own routes into a prompt; the view's greys out the
@@ -303,6 +376,11 @@ final class UnifiedToggleInputViewController: UIViewController {
         set { inputBarView.selectedReasoningMode = newValue }
     }
 
+    var usesSimplifiedPromptBox: Bool {
+        get { inputBarView.usesSimplifiedPromptBox }
+        set { inputBarView.usesSimplifiedPromptBox = newValue }
+    }
+
     var isToolsButtonHidden: Bool {
         get { inputBarView.isToolsButtonHidden }
         set { inputBarView.isToolsButtonHidden = newValue }
@@ -386,6 +464,10 @@ final class UnifiedToggleInputViewController: UIViewController {
         setInputMode(config.inputMode, animated: animated)
         setInactiveCardAppearance(config.inactiveAppearance)
         applyCardLayout(config.cardLayout, animated: animated)
+        // Duck.ai tabs reveal their accessories with the chrome transition (`MainViewController`).
+        if !config.isAITab {
+            setFlankingAccessoriesVisible(config.cardLayout.flankingAccessories)
+        }
     }
 
     func applyToolsPresentation(
@@ -400,10 +482,15 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     func applyCardLayout(_ layout: UnifiedToggleInputCardLayout, animated: Bool) {
         inputBarView.applyCardLayout(layout, animated: animated)
+        updateConcentricInsets()
     }
 
-    func setAITabCollapsedFooterPoseActive(_ active: Bool) {
-        inputBarView.setAITabCollapsedFooterPoseActive(active)
+    func recommitCardCornerRadius() {
+        inputBarView.recommitCardCornerRadius()
+    }
+
+    func setFlankingAccessoriesVisible(_ accessories: UnifiedToggleInputFlankingAccessories) {
+        inputBarView.setFlankingAccessoriesVisible(accessories)
     }
 
     func prepareForOmnibarEditingShow() {
@@ -418,12 +505,20 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingShowPose()
     }
 
-    func applyOmnibarEditingDismissPose() {
-        inputBarView.applyOmnibarEditingDismissPose()
+    func applyOmnibarEditingDismissPose(matchingPill: UnifiedToggleInputView.OmnibarMatchedInsets?) {
+        inputBarView.applyOmnibarEditingDismissPose(matchingPill: matchingPill)
     }
 
-    func finalizeOmnibarEditingDismiss() {
-        inputBarView.finalizeOmnibarEditingDismiss()
+    func transitionGlassToEmbeddedOmnibar(backgroundColor: UIColor) {
+        inputBarView.transitionGlassToEmbeddedOmnibar(backgroundColor: backgroundColor)
+    }
+
+    func restoreGlassAfterOmnibarTransition() {
+        inputBarView.restoreGlassAfterOmnibarTransition()
+    }
+
+    func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
+        inputBarView.finalizeOmnibarEditingDismiss(restingOnNewTabPage: restingOnNewTabPage)
     }
 
     var omnibarPillWindowFrame: CGRect? {
@@ -437,6 +532,15 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     func setInputMode(_ mode: TextEntryMode, animated: Bool) {
         inputBarView.setInputMode(mode, animated: animated)
+    }
+
+    func performInputModeChanges(_ changes: () -> Void) {
+        inputBarView.performInputModeChanges(changes)
+        notifyHeightDidChange()
+    }
+
+    func setSelectedInputMode(_ mode: TextEntryMode, animated: Bool) {
+        inputBarView.setSelectedInputMode(mode, animated: animated)
     }
 
     func selectAllText() {
@@ -484,6 +588,10 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     func refreshFireMode(fireMode: Bool) {
         inputBarView.refreshFireMode(fireMode: fireMode)
+    }
+
+    func setUsesNewTabPageCardBackground(_ usesNewTabPageCardBackground: Bool) {
+        inputBarView.usesNewTabPageCardBackground = usesNewTabPageCardBackground
     }
 
     // MARK: - Page-Context Chip
@@ -546,6 +654,7 @@ final class UnifiedToggleInputViewController: UIViewController {
     }
 
     private func notifyHeightDidChange() {
+        guard !inputBarView.isApplyingInputMode else { return }
         delegate?.unifiedToggleInputVCDidChangeHeight(self)
     }
 }
@@ -557,8 +666,10 @@ extension UnifiedToggleInputViewController: UTIFooterPresenting {
     func applyFooterMessages(_ messages: [UTIFooterItem]) {
         guard inputBarView.setFooterMessages(messages) else { return }
         Logger.duckAIUsageWarnings.debug("[UsageWarnings] pushing new bar height to host")
-        delegate?.unifiedToggleInputVCDidChangeHeight(self)
-        view.superview?.layoutIfNeeded()
+        notifyHeightDidChange()
+        if !inputBarView.isApplyingInputMode {
+            view.superview?.layoutIfNeeded()
+        }
     }
 
     func clearPendingFooterMessage() {
@@ -620,6 +731,10 @@ extension UnifiedToggleInputViewController: UnifiedToggleInputViewDelegate {
 
     func unifiedToggleInputViewDidShowReasoningPicker(_ view: UnifiedToggleInputView) {
         delegate?.unifiedToggleInputVCDidShowReasoningPicker(self)
+    }
+
+    func unifiedToggleInputViewDidShowAttachMenu(_ view: UnifiedToggleInputView) {
+        delegate?.unifiedToggleInputVCDidShowAttachMenu(self)
     }
 }
 

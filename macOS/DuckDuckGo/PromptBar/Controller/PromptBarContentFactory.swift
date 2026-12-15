@@ -28,7 +28,8 @@ enum PromptBarContentFactory {
                             themeManager: ThemeManaging,
                             aiChatTabOpener: AIChatTabOpening,
                             duckAiNativeStorageHandler: DuckAiNativeStorageHandling?,
-                            preferences: AIChatPreferencesPersisting) -> PromptBarOmnibarContentViewController {
+                            preferences: AIChatPreferencesPersisting,
+                            promptSuggestionsProvider: AIChatPromptSuggestionsProvider?) -> PromptBarOmnibarContentViewController {
         let draftStore = EphemeralPromptDraftStore()
 
         let omnibarController = AIChatOmnibarController(
@@ -40,7 +41,8 @@ enum PromptBarContentFactory {
             pixelHandler: PromptBarPixelHandler(),
             suggestionsReader: nil,
             preferences: preferences,
-            usageLimitsStore: DuckAiUsageLimitsStore(storageHandler: duckAiNativeStorageHandler)
+            usageLimitsStore: DuckAiUsageLimitsStore(storageHandler: duckAiNativeStorageHandler),
+            userDefaultModelStorage: duckAiNativeStorageHandler
         )
 
         let containerViewController = AIChatOmnibarContainerViewController(
@@ -48,7 +50,8 @@ enum PromptBarContentFactory {
             omnibarController: omnibarController,
             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
             // No window to inherit burner mode from.
-            burnerMode: .regular
+            burnerMode: .regular,
+            promptSuggestionsProvider: promptSuggestionsProvider
         )
         let textViewController = AIChatOmnibarTextContainerViewController(
             omnibarController: omnibarController,

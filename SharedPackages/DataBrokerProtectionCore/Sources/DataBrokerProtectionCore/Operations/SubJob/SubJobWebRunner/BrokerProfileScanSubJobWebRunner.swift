@@ -54,7 +54,6 @@ public final class BrokerProfileScanSubJobWebRunner: SubJobWebRunning, BrokerPro
     public var postLoadingSiteStartTime: Date?
     public let executionConfig: BrokerJobExecutionConfig
     public let featureFlagger: DBPFeatureFlagging
-    public let applicationNameForUserAgentProvider: () -> String?
     public let contentBlocking: DBPWebViewContentBlocking?
     public var fetchedEmail: String?
     public var emailData: ExtractedEmailData = [:]
@@ -65,7 +64,6 @@ public final class BrokerProfileScanSubJobWebRunner: SubJobWebRunning, BrokerPro
                 emailConfirmationDataService: EmailConfirmationDataServiceProvider,
                 captchaService: CaptchaServiceProtocol,
                 featureFlagger: DBPFeatureFlagging,
-                applicationNameForUserAgentProvider: @escaping () -> String?,
                 cookieHandler: CookieHandler = BrokerCookieHandler(),
                 operationAwaitTime: TimeInterval = 3,
                 stageDurationCalculator: StageDurationCalculator,
@@ -86,7 +84,6 @@ public final class BrokerProfileScanSubJobWebRunner: SubJobWebRunning, BrokerPro
         self.pixelHandler = pixelHandler
         self.executionConfig = executionConfig
         self.featureFlagger = featureFlagger
-        self.applicationNameForUserAgentProvider = applicationNameForUserAgentProvider
         self.contentBlocking = contentBlocking
     }
 
@@ -152,6 +149,11 @@ public final class BrokerProfileScanSubJobWebRunner: SubJobWebRunning, BrokerPro
         recordDebugEvent(kind: .actionResponse,
                          actionType: .extract,
                          details: DebugHelper.prettyPrintedJSON(from: profiles, meta: meta))
+#if DEBUG
+        if capturesDebugSnapshots {
+            await captureDebugSnapshot(.result, action: actionsHandler?.currentAction())
+        }
+#endif
         complete(profiles)
         await executeNextStep()
     }

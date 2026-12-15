@@ -39,12 +39,15 @@ struct AppConfiguration {
     let onboardingConfiguration = OnboardingConfiguration()
     private let appKeyValueStore: ThrowingKeyValueStoring
     private let featureFlagger: FeatureFlagger
-    private let aiChatBonusService: AIChatBonusService
+    private let onboardingSharedPixelsStorage: any KeyedStoring<OnboardingSharedPixelsKeys>
 
-    init(appKeyValueStore: ThrowingKeyValueStoring, featureFlagger: FeatureFlagger, aiChatBonusService: AIChatBonusService) {
+    init(appKeyValueStore: ThrowingKeyValueStoring,
+         featureFlagger: FeatureFlagger,
+         onboardingSharedPixelsStorage: any KeyedStoring<OnboardingSharedPixelsKeys> = UserDefaults.app.keyedStoring()
+    ) {
         self.appKeyValueStore = appKeyValueStore
         self.featureFlagger = featureFlagger
-        self.aiChatBonusService = aiChatBonusService
+        self.onboardingSharedPixelsStorage = onboardingSharedPixelsStorage
     }
 
     func start(isBookmarksDBFilePresent: Bool?) throws {
@@ -58,10 +61,10 @@ struct AppConfiguration {
         APIRequest.Headers.setUserAgent(DefaultUserAgentManager.duckDuckGoUserAgent)
 
         onboardingConfiguration.migrateToNewOnboarding()
+        OnboardingSharedPixelsVariantMigration.migrateLegacyVariantIfNeeded(in: onboardingSharedPixelsStorage)
         clearTemporaryDirectory()
         try persistentStoresConfiguration.configure(syncKeyValueStore: appKeyValueStore, isBookmarksDBFilePresent: isBookmarksDBFilePresent)
         migrateAIChatSettings()
-        deleteAIChatBonusRecordIfNewInstall()
         setDefaultOmnibarModeIfNeeded()
         migratePromptCooldown()
 
@@ -80,17 +83,6 @@ struct AppConfiguration {
             }
             return sharedUserDefaults ?? UserDefaults()
         })
-    }
-
-    /// Deletes the Duck.ai bonus record a previous install left in the Keychain, which outlives the app.
-    ///
-    /// No install date means a new install: the first ATB request saves it, and deleting the app removes it.
-    /// Must run before that request and before anything reads the record. Until then it deletes on every launch,
-    /// which is harmless: no offer can be claimed without an install date.
-    private func deleteAIChatBonusRecordIfNewInstall() {
-        guard StatisticsUserDefaults().installDate == nil else { return }
-        // The service reports a failed delete and retries it on the next access.
-        try? aiChatBonusService.permanentlyDeleteRecord()
     }
 
     /// Set the default omnibar mode for new users on first launch.
@@ -163,10 +155,11 @@ struct AppConfiguration {
 
     @MainActor
     func finalize(reportingService: ReportingService,
+                  daxDialogs: DaxDialogs,
                   mainViewController: MainViewController,
                   launchTaskManager: LaunchTaskManager) -> AutomationServer? {
         atbAndVariantConfiguration.cleanUpATBAndAssignVariant {
-            onVariantAssigned(reportingService: reportingService)
+            onVariantAssigned(reportingService: reportingService, daxDialogs: daxDialogs)
         }
         CrashHandlersConfiguration.handleCrashDuringCrashHandlersSetup()
         let automationServer = startAutomationServerIfNeeded(mainViewController: mainViewController)
@@ -192,8 +185,8 @@ struct AppConfiguration {
 
     // MARK: - Handle ATB and variant assigned logic here
 
-    private func onVariantAssigned(reportingService: ReportingService) {
-        onboardingConfiguration.adjustDialogsForUITesting()
+    private func onVariantAssigned(reportingService: ReportingService, daxDialogs: DaxDialogs) {
+        onboardingConfiguration.adjustDialogsForUITesting(daxDialogs: daxDialogs)
         reportingService.setupStorageForMarketPlacePostback()
     }
 

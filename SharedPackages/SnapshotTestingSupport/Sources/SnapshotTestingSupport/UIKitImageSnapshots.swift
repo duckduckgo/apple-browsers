@@ -22,6 +22,7 @@ import SwiftUI
 import UIKit
 import XCTest
 
+@MainActor
 public func assertImageSnapshot(
     matching view: UIView,
     strategy: SnapshotImageStrategy = .allAppearances,
@@ -66,6 +67,7 @@ public func assertImageSnapshot(
     }
 }
 
+@MainActor
 public func assertImageSnapshot(
     matching viewController: UIViewController,
     strategy: SnapshotImageStrategy = .allAppearances,
@@ -110,6 +112,7 @@ public func assertImageSnapshot(
     }
 }
 
+@MainActor
 public func assertImageSnapshot<Value: SwiftUI.View>(
     matching view: Value,
     strategy: SnapshotImageStrategy = .allAppearances,
@@ -133,6 +136,8 @@ public func assertImageSnapshot<Value: SwiftUI.View>(
 
     for configuration in configurations {
         let rootView = view.environment(\.colorScheme, configuration.appearance.colorScheme)
+        let dedicatedKeyWindow = drawHierarchyInKeyWindow ? DedicatedSnapshotKeyWindow() : nil
+        defer { dedicatedKeyWindow?.tearDown() }
         assertSwiftUIImageSnapshot(
             of: rootView,
             configuration: configuration,
@@ -150,6 +155,7 @@ public func assertImageSnapshot<Value: SwiftUI.View>(
     }
 }
 
+@MainActor
 private func resolvedSize(
     for view: UIView,
     configuration: SnapshotImageConfiguration,
@@ -165,6 +171,7 @@ private func resolvedSize(
     ) ?? intrinsicSize(for: view)
 }
 
+@MainActor
 private func resolvedSize(
     for viewController: UIViewController,
     configuration: SnapshotImageConfiguration,
@@ -182,6 +189,7 @@ private func resolvedSize(
     ) ?? intrinsicSize(for: viewController.view)
 }
 
+@MainActor
 private func intrinsicSize(for view: UIView) -> CGSize? {
     view.setNeedsLayout()
     view.layoutIfNeeded()
@@ -202,6 +210,7 @@ private func intrinsicSize(for view: UIView) -> CGSize? {
     return nil
 }
 
+@MainActor
 private func constrainedSize(for view: UIView, width: CGFloat) -> CGSize? {
     view.setNeedsLayout()
     view.layoutIfNeeded()
@@ -223,6 +232,7 @@ private func constrainedSize(for view: UIView, width: CGFloat) -> CGSize? {
     return nil
 }
 
+@MainActor
 private func assertSwiftUIImageSnapshot<Value: SwiftUI.View>(
     of view: Value,
     configuration: SnapshotImageConfiguration,
@@ -307,7 +317,7 @@ private func assertSwiftUIImageSnapshot<Value: SwiftUI.View>(
             column: column
         )
 
-    case .screen, .fixed:
+    case .screen, .tallScreen, .fixed:
         let snapshotSize = size.resolvedSize(
             for: configuration,
             defaultSize: SnapshotDevice.iPhoneDefault.size
@@ -430,6 +440,7 @@ private extension SnapshotDevice {
     }
 }
 
+@MainActor
 private func assertKeyWindowAvailable(
     if drawHierarchyInKeyWindow: Bool,
     fileID: StaticString,
@@ -449,17 +460,43 @@ private func assertKeyWindowAvailable(
     return false
 }
 
-private var hasKeyWindow: Bool {
+@MainActor
+private var sharedApplication: UIApplication? {
     let sharedApplication = NSSelectorFromString("sharedApplication")
-    guard UIApplication.responds(to: sharedApplication),
-          let application = UIApplication.perform(sharedApplication)?.takeUnretainedValue() as? UIApplication else {
-        return false
-    }
+    guard UIApplication.responds(to: sharedApplication) else { return nil }
+    return UIApplication.perform(sharedApplication)?.takeUnretainedValue() as? UIApplication
+}
+
+@MainActor
+private var hasKeyWindow: Bool {
+    guard let application = sharedApplication else { return false }
 
     return application.connectedScenes
         .compactMap { $0 as? UIWindowScene }
         .flatMap(\.windows)
         .contains(where: \.isKeyWindow)
+}
+
+/// An empty key window for one `drawHierarchyInKeyWindow` snapshot.
+///
+/// SnapshotTesting draws into whatever window is key. In an app-hosted test run, that can be a window that an earlier
+/// test left behind, with its view controllers and views, and the snapshot then renders that state. A new window
+/// gives every snapshot the same empty starting point.
+@MainActor
+private final class DedicatedSnapshotKeyWindow {
+    private let window: UIWindow
+
+    init?() {
+        guard let scene = sharedApplication?.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return nil }
+        window = UIWindow(windowScene: scene)
+        window.makeKeyAndVisible()
+    }
+
+    func tearDown() {
+        window.rootViewController = nil
+        window.isHidden = true
+        window.windowScene = nil
+    }
 }
 
 private extension SnapshotAppearance {

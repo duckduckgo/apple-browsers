@@ -210,7 +210,10 @@ final class FireTests: XCTestCase {
                         pinnedTabsManagerProvider: pinnedTabsManagerProvider,
                         tld: Application.appDelegate.tld,
                         isAppActiveProvider: { true }, // App is active - should manage windows
-                        aIChatHistoryCleaner: MockAIChatHistoryCleaner())
+                        aIChatHistoryCleaner: MockAIChatHistoryCleaner(),
+                        replacementPinnedTabFactory: { [schemeHandler] content in
+                            Tab(content: content, webViewConfiguration: schemeHandler!.webViewConfiguration(), shouldLoadInBackground: true)
+                        })
         let tabCollectionViewModel = TabCollectionViewModel.makeTabCollectionViewModel(with: pinnedTabsManagerProvider)
         var window: NSWindow! = WindowsManager.openNewWindow(with: tabCollectionViewModel, lazyLoadTabs: true)
         Logger.tests.info("\(self.name) opened \(window.windowController ??? "<nil>")")
@@ -303,23 +306,26 @@ final class FireTests: XCTestCase {
         _ = TabCollectionViewModel.makeTabCollectionViewModel(with: pinnedTabsManagerProvider)
 
         let isBurningExpectation = expectation(description: "Burning")
-        let finishedBurningExpectation = expectation(description: "Finished burning")
+        let burningFlagReset = expectation(description: "Burning flag reset")
+        let burnCompleted = expectation(description: "Burn completed")
 
         fire.$burningData.dropFirst().sink { burningData in
             if burningData != nil {
                 isBurningExpectation.fulfill()
             } else {
-                finishedBurningExpectation.fulfill()
+                burningFlagReset.fulfill()
             }
         } .store(in: &cancellables)
 
-        fire.burnAll(completion: {})
+        fire.burnAll(includeChatHistory: false) {
+            burnCompleted.fulfill()
+        }
 
-        await fulfillment(of: [isBurningExpectation, finishedBurningExpectation], timeout: 5)
+        await fulfillment(of: [isBurningExpectation, burningFlagReset, burnCompleted], timeout: 5, enforceOrder: true)
     }
 
     @MainActor
-    func testWhenBurnAllIsCalledThenLastSessionStateIsCleared() {
+    func testWhenBurnAllIsCalledThenLastSessionStateIsCleared() async {
         let fileName = "testStateFileForBurningAllData"
         let fileStore = preparePersistedState(withFileName: fileName)
         let service = StatePersistenceService(fileStore: fileStore, fileName: fileName)
@@ -345,15 +351,20 @@ final class FireTests: XCTestCase {
                         faviconManagement: faviconManager,
                         stateRestorationManager: appStateRestorationManager,
                         pinnedTabsManagerProvider: pinnedTabsManagerProvider,
-                        tld: Application.appDelegate.tld)
+                        tld: Application.appDelegate.tld,
+                        isAppActiveProvider: { false })
 
+        let burnCompleted = expectation(description: "Burn completed")
         XCTAssertTrue(appStateRestorationManager.canRestoreLastSessionState)
-        fire.burnAll()
+        fire.burnAll(includeChatHistory: false) {
+            burnCompleted.fulfill()
+        }
         XCTAssertFalse(appStateRestorationManager.canRestoreLastSessionState)
+        await fulfillment(of: [burnCompleted], timeout: 5)
     }
 
     @MainActor
-    func testWhenBurnDomainsIsCalledThenLastSessionStateIsCleared() {
+    func testWhenBurnDomainsIsCalledThenLastSessionStateIsCleared() async {
         let fileName = "testStateFileForBurningAllData"
         let fileStore = preparePersistedState(withFileName: fileName)
         let service = StatePersistenceService(fileStore: fileStore, fileName: fileName)
@@ -379,11 +390,16 @@ final class FireTests: XCTestCase {
                         faviconManagement: faviconManager,
                         stateRestorationManager: appStateRestorationManager,
                         pinnedTabsManagerProvider: pinnedTabsManagerProvider,
-                        tld: Application.appDelegate.tld)
+                        tld: Application.appDelegate.tld,
+                        isAppActiveProvider: { false })
 
+        let burnCompleted = expectation(description: "Burn completed")
         XCTAssertTrue(appStateRestorationManager.canRestoreLastSessionState)
-        fire.burnEntity(.none(selectedDomains: Set()))
+        fire.burnEntity(.none(selectedDomains: Set())) {
+            burnCompleted.fulfill()
+        }
         XCTAssertFalse(appStateRestorationManager.canRestoreLastSessionState)
+        await fulfillment(of: [burnCompleted], timeout: 5)
     }
 
     @MainActor

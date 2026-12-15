@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Core
 import SwiftUI
 import DesignResourcesKit
@@ -38,7 +39,7 @@ struct SettingsYouTubeAdBlockingView: View {
         SettingsDescription(imageName: "SettingsAdBlockingHero",
                             title: UserText.youTubeAdBlockingTitle,
                             status: .alwaysOn,
-                            explanation: UserText.adBlockingDescription)
+                            explanation: "\(UserText.adBlockingDescription) [\(UserText.learnMore)](\(Self.adBlockingHelpURLString))")
     }
 
     var body: some View {
@@ -66,8 +67,7 @@ struct SettingsYouTubeAdBlockingView: View {
                             .listRowBackground(Color(designSystemColor: .surfaceTertiary))
                     }
                 } else if viewModel.isYouTubeAdBlockingDisclosureHidden {
-                    Section(header: Text(UserText.adBlockingYouTubeSectionHeader),
-                            footer: Text(UserText.youTubeAdBlockingExplanation)) {
+                    Section(header: Text(UserText.adBlockingYouTubeSectionHeader)) {
                         adBlockingToggleCell
                     }
                 } else {
@@ -75,6 +75,15 @@ struct SettingsYouTubeAdBlockingView: View {
                             footer: Text(footerAttributedString)) {
                         adBlockingToggleCell
                     }
+                }
+            }
+
+            if viewModel.isSegmentSkipAvailable {
+                Section(footer: Text(segmentSkipFooter)) {
+                    SettingsPickerCellView(label: UserText.segmentSkipTitle,
+                                           options: SegmentSkipSetting.allCases,
+                                           selectedOption: viewModel.segmentSkipSetting,
+                                           onOpen: viewModel.segmentSkipPickerOpened)
                 }
             }
 
@@ -130,18 +139,39 @@ struct SettingsYouTubeAdBlockingView: View {
         .padding(.vertical, 4)
     }
 
-    private static let learnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously")
+    private static let adBlockingHelpURLString = "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/ad-blocking"
+    private static let youTubeAdBlockingLearnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously")
+    private static let segmentSkipLearnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously#sponsored-content")
+
+    /// The analytics disclaimer and its Learn More link show only while turning the feature on would grant consent.
+    private var segmentSkipFooter: AttributedString {
+        guard viewModel.isSegmentSkipDisclaimerVisible else { return AttributedString(UserText.segmentSkipDescription) }
+        return Self.appendingLearnMoreLink(to: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)",
+                                           url: Self.segmentSkipLearnMoreURL)
+    }
 
     private var footerAttributedString: AttributedString {
-        var base = AttributedString(UserText.youTubeAdBlockingExplanation)
-        base.append(AttributedString("\n\n"))
-        base.append(AttributedString(UserText.youTubeAdBlockingToggleFooter))
+        Self.appendingLearnMoreLink(to: UserText.youTubeAdBlockingToggleFooter, url: Self.youTubeAdBlockingLearnMoreURL)
+    }
+
+    private static func appendingLearnMoreLink(to text: String, url: URL?) -> AttributedString {
+        var base = AttributedString(text)
         base.append(AttributedString(" "))
         var link = AttributedString(UserText.youTubeAdBlockingLearnMoreButton)
         link.foregroundColor = Color(designSystemColor: .accentPrimary)
-        link.link = Self.learnMoreURL
+        link.link = url
         base.append(link)
         return base
+    }
+}
+
+extension SegmentSkipSetting: @retroactive CustomStringConvertible {
+    public var description: String {
+        switch self {
+        case .always: UserText.segmentSkipOptionAlways
+        case .askToSkip: UserText.segmentSkipOptionAskToSkip
+        case .off: UserText.segmentSkipOptionNever
+        }
     }
 }
 

@@ -54,8 +54,42 @@ public struct UserText {
     // Synced Devices
     static let syncedDevicesThisDeviceLabel = NSLocalizedString("synced.devices.this.device.label", bundle: Bundle.module, value: "This Device", comment: "Synced Devices - This Device Label")
 
+    // New devices card
+    static let newDevicesCardTitle = NSLocalizedString("sync.new-devices-card.title", bundle: Bundle.module, value: "New synced device", comment: "Title of the Sync settings card for one new device")
+    static let newDevicesCardPluralTitle = NSLocalizedString("sync.new-devices-card.plural-title", bundle: Bundle.module, value: "New synced devices", comment: "Title of the Sync settings card for multiple new devices")
+    static let newDevicesCardMessage = NSLocalizedString("sync.new-devices-card.message", bundle: Bundle.module, value: "%@ has been added to Sync & Backup.", comment: "Card message; placeholder is the new device's name")
+    static let newDevicesCardPluralMessage = NSLocalizedString("sync.new-devices-card.plural-message", bundle: Bundle.module, value: "%@ have been added to Sync & Backup.", comment: "Card message; placeholder is a formatted list of new device names")
+    static let newDevicesCardReview = NSLocalizedString("sync.new-devices-card.review", bundle: Bundle.module, value: "Review Activity", comment: "Button to open Device Activity from the new-device card")
+
+    static let newDevicesCardMore = NSLocalizedString("sync.new-devices-card.more", bundle: Bundle.module, value: "%d more", comment: "Last item in the device names list; placeholder is the number of additional devices")
+
     // Recovery Section
     static let recoverySectionHeader = NSLocalizedString("sync.settings.recovery.section.header", bundle: Bundle.module, value: "Recovery", comment: "Sync Settings - Recovery section header")
+
+    // Sync notification settings
+    static let syncNotificationsTitle = NSLocalizedString("sync.notifications.title", bundle: Bundle.module, value: "Notify on New Connections", comment: "Sync notification permission card title")
+    static let syncNotificationsSettingLabel = NSLocalizedString("sync.notifications.setting.label", bundle: Bundle.module, value: "Notify on New Connections", comment: "Sync notification setting label")
+    static let syncNotificationsDescription = NSLocalizedString("sync.notifications.description", bundle: Bundle.module, value: "Get notified whenever a new device is added to Sync & Backup.", comment: "Explains Sync notifications")
+    static let syncNotificationsEnable = NSLocalizedString("sync.notifications.enable", bundle: Bundle.module, value: "Enable Notifications", comment: "Button requesting notification permission")
+    static let syncNotificationsSettingsTitle = NSLocalizedString("sync.notifications.settings.title", bundle: Bundle.module, value: "Requires notification permission for DuckDuckGo", comment: "Title shown when notification permission was denied")
+    static let syncNotificationsSettingsMessage = NSLocalizedString("sync.notifications.settings.message", bundle: Bundle.module, value: "Enable notifications for DuckDuckGo in system Settings to turn on New Device Notifications.", comment: "Explains how to enable Sync notifications after permission was denied")
+    static let syncNotificationsOpenSettings = NSLocalizedString("sync.notifications.settings.open", bundle: Bundle.module, value: "Go to Settings…", comment: "Opens app notification settings")
+
+    // Device Activity
+    static let deviceActivityNotYetReviewed = NSLocalizedString("sync.device.activity.not.yet.reviewed", bundle: Bundle.module, value: "Not yet reviewed", comment: "Accessibility value for an unreviewed device activity row")
+    static let deviceActivityTitle = NSLocalizedString("sync.device.activity.title", bundle: Bundle.module, value: "Device Activity", comment: "Sync device activity screen and settings row title")
+    static let deviceActivityIntro = NSLocalizedString("sync.device.activity.intro", bundle: Bundle.module, value: "Recently synced or removed devices:", comment: "Description shown above device activity history")
+    static let deviceActivityOnlyThisDevice = NSLocalizedString("sync.device.activity.only.this.device", bundle: Bundle.module, value: "Only this device is synced", comment: "Empty activity state when only the current device is synced")
+    static let deviceActivityEmpty = NSLocalizedString("sync.device.activity.empty", bundle: Bundle.module, value: "You have no recent activity", comment: "Empty state shown when there is no device activity")
+    static let deviceActivityJustNow = NSLocalizedString("sync.device.activity.just.now", bundle: Bundle.module, value: "Just now", comment: "Activity timestamp for events less than a minute old")
+    static let deviceActivitySynced = NSLocalizedString("sync.device.activity.synced", bundle: Bundle.module, value: "Synced", comment: "Activity label for a device that synced")
+    static let deviceActivityRemoved = NSLocalizedString("sync.device.activity.removed", bundle: Bundle.module, value: "Removed", comment: "Activity label for a removed device")
+    static func deviceActivityRowTitle(action: String, deviceName: String) -> String {
+        let format = NSLocalizedString("sync.device.activity.row.title", bundle: Bundle.module,
+                                       value: "%1$@ - %2$@", comment: "Device Activity row title. First placeholder is the action and second is the device name.")
+        return String.localizedStringWithFormat(format, action, deviceName)
+    }
+    static let deviceActivityLoadError = NSLocalizedString("sync.device.activity.load.error", bundle: Bundle.module, value: "Device activity is temporarily unavailable", comment: "Error shown when device activity could not be loaded")
 
     // Auto-Restore
     static let autoRestoreSettingsRowLabel = NSLocalizedString("auto.restore.settings.row.label", bundle: Bundle.module, value: "Restore on App Reinstall", comment: "Auto-Restore Settings Row - Label")
@@ -191,6 +225,17 @@ public struct UserText {
     static let simplifiedScanQRHeading = NSLocalizedString("sync.simplified.scan.v2.qr.heading", bundle: Bundle.module, value: "Scan QR code to sync.", comment: "Heading overlaid on the camera on the scan-QR tab")
     static let simplifiedScanQROpenInstruction = NSLocalizedString("sync.simplified.scan.v2.qr.open.app", bundle: Bundle.module, value: "Open %@", comment: "First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it.")
     static let simplifiedScanQRAppName = NSLocalizedString("sync.simplified.scan.v2.qr.app.name", bundle: Bundle.module, value: "DuckDuckGo for Desktop", comment: "Name of the DuckDuckGo desktop app, inserted into the first scan-QR instruction (Open %@)")
+    static let pairingURLScanInstruction = NSLocalizedString("sync.pairing-url.scan.instruction", bundle: Bundle.module, value: "go to %@ to get the QR Code.", comment: "Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder.")
+    static let pairingURLEnterCodeInstruction = NSLocalizedString("sync.pairing-url.enter-code.instruction", bundle: Bundle.module, value: "go to %@ and Copy Text Code.", comment: "Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder.")
+    static let pairingURLShowCodeInstruction = NSLocalizedString("sync.pairing-url.show-code.instruction", bundle: Bundle.module, value: "go to %@ and scan this code:", comment: "QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder.")
+    static let pairingURLScanHeading = NSLocalizedString("sync.pairing-url.scan.heading", bundle: Bundle.module, value: "Scan QR Code to Sync", comment: "Heading on the scan-QR tab and intro when pairing URL instructions are enabled")
+    static let pairingURLScanOpenInstruction = NSLocalizedString("sync.pairing-url.scan.open-app", bundle: Bundle.module, value: "Open %@,", comment: "First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma.")
+    static let pairingURLEnterCodeTitle = NSLocalizedString("sync.pairing-url.enter-code.title", bundle: Bundle.module, value: "Enter the Sync code", comment: "Heading on the enter-code tab when pairing URL instructions are enabled")
+    static let pairingURLOpenAnotherAppInstruction = NSLocalizedString("sync.pairing-url.open-another-app", bundle: Bundle.module, value: "Open another %@", comment: "First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder.")
+    static let pairingURLShowCodeTitle = NSLocalizedString("sync.pairing-url.show-code.title", bundle: Bundle.module, value: "QR code", comment: "Navigation title of the QR-sharing sheet when pairing URL instructions are enabled")
+    static let pairingURLShowCodeHeading = NSLocalizedString("sync.pairing-url.show-code.heading", bundle: Bundle.module, value: "Scan from another device", comment: "Heading above this device's QR code when pairing URL instructions are enabled")
+    static let pairingURLShowCodeAppName = NSLocalizedString("sync.pairing-url.show-code.app-name", bundle: Bundle.module, value: "DuckDuckGo", comment: "App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon")
+
     static let simplifiedScanQRStepsInstruction = NSLocalizedString("sync.simplified.scan.v2.qr.steps", bundle: Bundle.module, value: "and go to **Sync & Backup** › **Sync With Another Device**", comment: "Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color.")
     static let simplifiedScanQRReadyButton = NSLocalizedString("sync.simplified.scan.v2.qr.ready.button", bundle: Bundle.module, value: "I’m Ready to Scan", comment: "Button on the scan-QR intro animation that dismisses the animation and reveals the camera")
     static let simplifiedScanQRInstruction = NSLocalizedString("sync.simplified.scan.v2.qr.instruction", bundle: Bundle.module, value: "On %@,\ngo to **Sync & Backup** › **Sync With Another Device**", comment: "Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break.")

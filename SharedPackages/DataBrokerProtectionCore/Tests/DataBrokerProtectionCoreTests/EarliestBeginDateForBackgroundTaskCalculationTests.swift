@@ -20,9 +20,8 @@ import XCTest
 import GRDB
 @testable import DataBrokerProtectionCore
 import DataBrokerProtectionCoreTestsUtils
-import SecureStorage
 import BrowserServicesKit
-import SecureStorageTestsUtils
+@_spi(Testing) import SecureStorage
 
 final class EarliestBeginDateForBackgroundTaskCalculationTests: XCTestCase {
 

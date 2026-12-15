@@ -22,7 +22,6 @@ import Common
 import FoundationExtensions
 import DataBrokerProtectionCore
 import DataBrokerProtection_iOS
-import DebugServer
 import Core
 import Subscription
 import PixelKit
@@ -40,6 +39,9 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         case database
         case debugActions
         case freemiumPIR
+#if DEBUG
+        case emailOptOut
+#endif
         case environment
         case dbpMetadata
 
@@ -53,6 +55,10 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
                 return "Debug Actions"
             case .freemiumPIR:
                 return "Freemium PIR"
+#if DEBUG
+            case .emailOptOut:
+                return "Email Opt-Out"
+#endif
             case .environment:
                 return "Environment"
             case .dbpMetadata:
@@ -70,6 +76,10 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
                 return .rightDetail
             case .freemiumPIR:
                 return .rightDetail
+#if DEBUG
+            case .emailOptOut:
+                return .rightDetail
+#endif
             case .environment:
                 return .subtitle
             case .dbpMetadata:
@@ -150,6 +160,22 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         }
     }
 
+#if DEBUG
+    enum EmailOptOutRows: Int, CaseIterable {
+        case forceCanSendEmail
+        case seedTestRecords
+
+        var title: String {
+            switch self {
+            case .forceCanSendEmail:
+                return "Force canSendEmail"
+            case .seedTestRecords:
+                return "Seed Email Opt-Out Test Records"
+            }
+        }
+    }
+#endif
+
     enum EnvironmentRows: Int, CaseIterable {
         case subscriptionEnvironment
         case dbpAPI
@@ -177,6 +203,9 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
     private weak var runPrerequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?
     private let freemiumPIRDebugSettings: FreemiumPIRDebugSettings
     private let freemiumDBPUserStateManager: FreemiumDBPUserStateManaging
+#if DEBUG
+    private let emailOptOutDebugSettings = DBPEmailOptOutDebugSettings()
+#endif
     private let settings = DataBrokerProtectionSettings(defaults: .dbp)
     private let webUISettings = DataBrokerProtectionWebUIURLSettings(.dbp)
     private let healthOverviewPresenter: HealthOverviewSectionPresenter
@@ -233,12 +262,11 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
 
     // MARK: Lifecycle
 
-    required init?(coder: NSCoder,
-                   databaseDelegate: DBPIOSInterface.DatabaseDelegate?,
-                   debuggingDelegate: DBPIOSInterface.DebuggingDelegate?,
-                   runPrequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?,
-                   freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
-                   freemiumDBPUserStateManager: FreemiumDBPUserStateManaging) {
+    init(databaseDelegate: DBPIOSInterface.DatabaseDelegate?,
+         debuggingDelegate: DBPIOSInterface.DebuggingDelegate?,
+         runPrequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?,
+         freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
+         freemiumDBPUserStateManager: FreemiumDBPUserStateManaging) {
         self.databaseDelegate = databaseDelegate
         self.debuggingDelegate = debuggingDelegate
         self.runPrerequisitesDelegate = runPrequisitesDelegate
@@ -248,9 +276,12 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
                                                                       debuggingDelegate: debuggingDelegate,
                                                                       databaseDelegate: databaseDelegate)
 
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
+        title = "PIR"
+        navigationItem.title = "DBP"
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -350,12 +381,23 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
     }
     
     private func calculatePendingJobCounts() async -> PendingJobCounts {
-        guard let allData = try? databaseDelegate?.getAllBrokerProfileQueryData() else {
-            assertionFailure("Failed to fetch broker profile query data")
-            return PendingJobCounts(pendingScans: 0,
-                                    pendingScansDetails: nil,
-                                    pendingOptOuts: 0,
-                                    pendingOptOutsDetails: nil)
+        let emptyCounts = PendingJobCounts(pendingScans: 0,
+                                           pendingScansDetails: nil,
+                                           pendingOptOuts: 0,
+                                           pendingOptOutsDetails: nil)
+        let allData: [BrokerProfileQueryData]
+        do {
+            guard let data = try databaseDelegate?.getAllBrokerProfileQueryData() else {
+                assertionFailure("Failed to fetch broker profile query data")
+                return emptyCounts
+            }
+            allData = data
+        } catch DataBrokerProtectionError.secureVaultNotInitialized {
+            // The vault is skipped at launch when no profile is saved
+            return emptyCounts
+        } catch {
+            assertionFailure("Failed to fetch broker profile query data: \(error)")
+            return emptyCounts
         }
 
         let currentDate = Date()
@@ -436,7 +478,9 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         }
 
         func dequeueCell(identifier: String, style: CellType) -> UITableViewCell {
-            let cell = tableView.dequeueReusableCell(withIdentifier: identifier, for: indexPath)
+            let cellStyle: UITableViewCell.CellStyle = style == .rightDetail ? .value1 : .subtitle
+            let cell = tableView.dequeueReusableCell(withIdentifier: identifier)
+                ?? UITableViewCell(style: cellStyle, reuseIdentifier: identifier)
             cell.textLabel?.font = .daxBodyRegular()
             cell.textLabel?.textColor = nil
             cell.textLabel?.numberOfLines = 1
@@ -515,8 +559,7 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
                 if let port = debuggingDelegate?.debugServerPort {
                     toggle.isOn = true
                     cell.detailTextLabel?.numberOfLines = 0
-                    let host = DebugServerNetworkInterface.wiFiAddress() ?? "127.0.0.1"
-                    cell.detailTextLabel?.text = "http://\(host):\(port)/api"
+                    cell.detailTextLabel?.text = "http://127.0.0.1:\(port)/api\nOn a device, run `iproxy \(port):\(port)` on your Mac first."
                 } else {
                     toggle.isOn = false
                     cell.detailTextLabel?.text = nil
@@ -581,6 +624,26 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
             cell.accessoryView = nil
             return cell
 
+#if DEBUG
+        case .emailOptOut:
+            let cell = dequeueCell(identifier: identifier, style: section.cellType(for: indexPath.row))
+
+            let row = EmailOptOutRows(rawValue: indexPath.row)
+            cell.textLabel?.text = row?.title
+
+            switch row {
+            case .forceCanSendEmail:
+                cell.detailTextLabel?.text = emailOptOutDebugSettings.isCanSendEmailForced ? "On" : "Off"
+            case .seedTestRecords:
+                cell.detailTextLabel?.text = nil
+            case nil:
+                break
+            }
+
+            cell.accessoryView = nil
+            return cell
+#endif
+
         case .environment:
             let cell = dequeueCell(identifier: identifier, style: section.cellType(for: indexPath.row))
 
@@ -637,6 +700,9 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         case .database: return DatabaseRows.allCases.count
         case .debugActions: return DebugActionRows.allCases.count
         case .freemiumPIR: return FreemiumPIRRows.allCases.count
+#if DEBUG
+        case .emailOptOut: return EmailOptOutRows.allCases.count
+#endif
         case .environment: return EnvironmentRows.allCases.count
         case .dbpMetadata: return DBPMetadataRows.allCases.count
         case .none: return 0
@@ -664,6 +730,11 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         case .freemiumPIR:
             guard let row = FreemiumPIRRows(rawValue: indexPath.row) else { return }
             handleFreemiumPIRAction(for: row)
+#if DEBUG
+        case .emailOptOut:
+            guard let row = EmailOptOutRows(rawValue: indexPath.row) else { return }
+            handleEmailOptOutAction(for: row)
+#endif
         case .environment:
             guard let row = EnvironmentRows(rawValue: indexPath.row) else { return }
             handleEnvironmentAction(for: row)
@@ -688,10 +759,13 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
     private func handleDebugAction(for row: DebugActionRows) {
         switch row {
         case .runPIRDebugMode:
-            let debugModeViewController = RunDBPDebugModeViewController(
-                freemiumPIRDebugSettings: freemiumPIRDebugSettings
-            )
-            self.navigationController?.pushViewController(debugModeViewController, animated: true)
+            do {
+                guard let runner = try debuggingDelegate?.makeDebugModeRunner(contentBlocking: makeContentBlocking()) else { return }
+                let debugModeViewController = RunDBPDebugModeViewController(runner: runner)
+                self.navigationController?.pushViewController(debugModeViewController, animated: true)
+            } catch {
+                presentAlert(title: "PIR Debug Mode", message: "Failed to open the PIR database: \(error.localizedDescription)")
+            }
         case .forceBrokerJSONRefresh:
             Task { @MainActor in
                 try await debuggingDelegate?.refreshRemoteBrokerJSON()
@@ -718,10 +792,14 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         }
     }
 
+    private func makeContentBlocking() -> DBPWebViewContentBlocking {
+        DBPIOSContentBlocking(contentBlockingManager: ContentBlocking.shared.contentBlockingManager)
+    }
+
     @objc private func debugServerToggled(_ sender: UISwitch) {
         if sender.isOn {
             Task { @MainActor in
-                guard await debuggingDelegate?.startDebugServer() == true else {
+                guard await debuggingDelegate?.startDebugServer(contentBlocking: makeContentBlocking()) == true else {
                     sender.setOn(false, animated: true)
                     presentAlert(title: "Debug Server", message: "Failed to start the debug server.")
                     return
@@ -750,6 +828,28 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         }
     }
     
+#if DEBUG
+    private func handleEmailOptOutAction(for row: EmailOptOutRows) {
+        switch row {
+        case .forceCanSendEmail:
+            emailOptOutDebugSettings.isCanSendEmailForced.toggle()
+            tableView.reloadSections(IndexSet(integer: Sections.emailOptOut.rawValue), with: .none)
+        case .seedTestRecords:
+            seedEmailOptOutTestRecords()
+        }
+    }
+
+    private func seedEmailOptOutTestRecords() {
+        do {
+            let seededBrokerURLs = try debuggingDelegate?.seedEmailOptOutTestRecords() ?? []
+            let seeded = seededBrokerURLs.isEmpty ? "none, the records already exist" : seededBrokerURLs.joined(separator: ", ")
+            presentAlert(title: "Email Opt-Out Test Records", message: "Seeded: \(seeded). Scans for these brokers are deferred.")
+        } catch {
+            presentAlert(title: "Seeding Failed", message: error.localizedDescription)
+        }
+    }
+#endif
+
     private func runEmailConfirmationOperations() {
         guard jobExecutionState == .idle else {
             presentAlert(title: "Jobs Already Running", message: "Please wait for the current jobs to complete before starting new ones.")

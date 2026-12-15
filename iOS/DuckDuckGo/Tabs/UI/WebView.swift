@@ -51,6 +51,101 @@ final class WebView: WKWebView {
 
     private var findInPageQueryObserver: NSObjectProtocol?
 
+    struct FloatingChromeInsets {
+        let minimum: UIEdgeInsets
+        let maximum: UIEdgeInsets
+        let current: UIEdgeInsets
+    }
+
+    private struct LayoutParameters: Equatable {
+        let layoutSize: CGSize
+        let minimumUnobscuredSize: CGSize
+        let maximumUnobscuredSize: CGSize
+    }
+
+    enum LayoutParametersSelector {
+        static let override = NSSelectorFromString("_overrideLayoutParametersWithMinimumLayoutSize:minimumUnobscuredSizeOverride:maximumUnobscuredSizeOverride:")
+        static let clear = NSSelectorFromString("_clearOverrideLayoutParameters")
+        static let overrideTypeEncoding = "v@:{CGSize=dd}{CGSize=dd}{CGSize=dd}"
+    }
+
+    var floatingChromeInsets: FloatingChromeInsets? {
+        didSet {
+            if floatingChromeInsets == nil {
+                panTouchTypesObservation = nil
+            } else if panTouchTypesObservation == nil {
+                panTouchTypesObservation = scrollView.panGestureRecognizer.observe(\.allowedTouchTypes, options: [.old, .new]) { [weak self] _, change in
+                    guard change.oldValue?.isEmpty != change.newValue?.isEmpty else { return }
+                    self?.updateLayoutParametersOverride()
+                }
+            }
+            updateLayoutParametersOverride()
+        }
+    }
+
+    private var panTouchTypesObservation: NSKeyValueObservation?
+    private var appliedLayoutParameters: LayoutParameters?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateLayoutParametersOverride()
+    }
+
+    /// WebKit sizes `vh` to the full bounds unless the layout parameters are overridden, and
+    /// `setMinimumViewportInset` only sizes `svh` and `lvh`. Once overridden, WebKit stops deriving the layout
+    /// size, so it must be supplied as the bounds minus the current obscured insets.
+    private func updateLayoutParametersOverride() {
+        guard let floatingChromeInsets, !bounds.isEmpty else {
+            clearLayoutParametersOverride()
+            return
+        }
+        let layoutSize = bounds.inset(by: floatingChromeInsets.current).size
+        let minimumSize = bounds.inset(by: floatingChromeInsets.maximum).size
+        var maximumSize = bounds.inset(by: floatingChromeInsets.minimum).size
+        // WebKit clears the pan's touch types when the main frame cannot scroll.
+        if scrollView.panGestureRecognizer.allowedTouchTypes.isEmpty {
+            maximumSize.height = layoutSize.height.clamped(to: minimumSize.height...maximumSize.height)
+        }
+        let parameters = LayoutParameters(layoutSize: layoutSize,
+                                          minimumUnobscuredSize: minimumSize,
+                                          maximumUnobscuredSize: maximumSize)
+        guard parameters != appliedLayoutParameters, send(parameters) else { return }
+        appliedLayoutParameters = parameters
+        // While a geometry update is pending (an obscured inset change, a rotation), WebKit only stores the override
+        // and the page can keep the previous sizes. Sending it again once that update has gone through applies it.
+        DispatchQueue.main.async { [weak self] in
+            self?.resendLayoutParametersOverride()
+        }
+    }
+
+    /// Sends the current override again, for after a transition that may have held it back.
+    func resendLayoutParametersOverride() {
+        guard let appliedLayoutParameters else { return }
+        send(appliedLayoutParameters)
+    }
+
+    @discardableResult
+    private func send(_ parameters: LayoutParameters) -> Bool {
+        guard let method = class_getInstanceMethod(object_getClass(self), LayoutParametersSelector.override),
+              let typeEncoding = method_getTypeEncoding(method),
+              String(cString: typeEncoding).filter({ !$0.isNumber }) == LayoutParametersSelector.overrideTypeEncoding else { return false }
+        typealias Override = @convention(c) (WKWebView, Selector, CGSize, CGSize, CGSize) -> Void
+        unsafeBitCast(method_getImplementation(method), to: Override.self)(self, LayoutParametersSelector.override,
+                                                                           parameters.layoutSize,
+                                                                           parameters.minimumUnobscuredSize,
+                                                                           parameters.maximumUnobscuredSize)
+        return true
+    }
+
+    private func clearLayoutParametersOverride() {
+        guard appliedLayoutParameters != nil else { return }
+        appliedLayoutParameters = nil
+        if responds(to: LayoutParametersSelector.clear) {
+            perform(LayoutParametersSelector.clear)
+        }
+        setNeedsLayout()
+    }
+
     /// Tracks the system find navigator's query so the last term is remembered per tab, even when dismissed via the
     /// system Done button (which bypasses our own dismissal path). The navigator's search field posts
     /// `textDidChangeNotification` as the user types, so we snapshot the query while the navigator is visible.
@@ -157,7 +252,11 @@ final class WebView: WKWebView {
         return trimmed
     }
 
-    /// Reads in the isolated content world so page-world overrides cannot replace the selection reader.
+    /// Reads in the page content world, where content-scope-scripts installs the reader before page scripts run.
+    ///
+    /// The reader cannot be redefined and captures the selection APIs it uses at load, so page-world overrides
+    /// cannot change what it reports. A page can post its own frame claim, so it can choose which of its frames
+    /// is read; that is a known residual.
     ///
     /// Returns the stored snapshot rather than reading live, so text-node mutation that fires no
     /// selectionchange cannot change what is read. A page that replaces the selection outright does fire
@@ -182,7 +281,7 @@ final class WebView: WKWebView {
 
         frame.evaluateJavaScript(SelectionFrameUserScript.readSelectionScript,
                                  in: self,
-                                 contentWorld: .defaultClient,
+                                 contentWorld: .page,
                                  completionHandler: handler)
     }
 

@@ -75,14 +75,17 @@ struct TabSwitcherMultiSelectMenuActions {
     var onCloseOther: () -> Void
     var onCloseSelected: () -> Void
     var onBookmarkAll: () -> Void
+    var makeAskDuckAIAction: () -> (() -> Void)? = { nil }
 }
 
 struct TabSwitcherLongPressMenuActions {
     var onShare: () -> Void
     var onBookmark: () -> Void
+    var makeMultiSelectionAskDuckAIAction: () -> (() -> Void)? = { nil }
     var onSelect: () -> Void
     var onClose: () -> Void
     var onCloseOther: () -> Void
+    var onAskDuckAI: (() -> Void)?
 }
 
 struct TabSwitcherEditMenuActions {
@@ -106,10 +109,9 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func multiSelectionMenu(state: TabSwitcherMultiSelectMenuState,
                             actions: TabSwitcherMultiSelectMenuActions) -> UIMenu {
-        let items = multiSelectionMenuItems(state: state, actions: actions)
-        let deferredElement = UIDeferredMenuElement.uncached { completion in
+        let deferredElement = UIDeferredMenuElement.uncached { [self] completion in
             PixelKit.fire(Pixel.Event.tabSwitcherSelectModeMenuClicked)
-            completion(items)
+            completion(multiSelectionMenuItems(state: state, actions: actions))
         }
         return UIMenu(title: "", children: [deferredElement])
     }
@@ -132,7 +134,7 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func multiSelectionMenuItems(state: TabSwitcherMultiSelectMenuState,
                                  actions: TabSwitcherMultiSelectMenuActions) -> [UIMenuElement] {
-        return [
+        var items: [UIMenuElement] = [
             UIMenu(title: "", options: .displayInline, children: [
                 state.canShowDeselectAll ? action(UserText.deselectAllTabs,
                                                   DesignSystemImages.Glyphs.Size16.checkCircle,
@@ -161,15 +163,23 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
             UIMenu(title: "", options: .displayInline, children: [
                 state.canClose ? destructive(UserText.closeTabs(withCount: state.selectedCount),
                                              imageForCloseTabs(state.selectedCount),
-                                             actions.onCloseSelected) : nil,
+                                             actions.onCloseSelected,
+                                             accessibilityIdentifier: "TabSwitcher.Menu.CloseSelected") : nil,
             ].compactMap { $0 }),
 
             UIMenu(title: "", options: .displayInline, children: [
                 state.canBookmarkAll ? action(UserText.tabSwitcherBookmarkAllTabs,
                                               DesignSystemImages.Glyphs.Size16.bookmarkAll,
-                                              actions.onBookmarkAll) : nil,
+                                              actions.onBookmarkAll,
+                                              accessibilityIdentifier: "TabSwitcher.Menu.BookmarkAll") : nil,
             ].compactMap { $0 }),
         ]
+        if let onAskDuckAI = actions.makeAskDuckAIAction() {
+            let item = action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, onAskDuckAI,
+                              accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
+            items.insert(UIMenu(title: "", options: .displayInline, children: [item]), at: 0)
+        }
+        return items
     }
 
     func editMenuItems(actions: TabSwitcherEditMenuActions) -> [UIMenuElement] {
@@ -177,7 +187,8 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
             // Force plural version - this really means "switch to select tabs mode"
             action(UserText.tabSwitcherSelectTabs(withCount: 2),
                    DesignSystemImages.Glyphs.Size16.checkCircle,
-                   actions.onEnterSelectMode),
+                   actions.onEnterSelectMode,
+                   accessibilityIdentifier: "TabSwitcher.Menu.SelectTabs"),
 
             UIMenu(title: "", options: [.displayInline], children: [
                 destructive(UserText.closeAllTabs,
@@ -189,8 +200,13 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func longPressMenuItems(state: TabSwitcherLongPressMenuState,
                             actions: TabSwitcherLongPressMenuActions) -> [UIMenuElement] {
+        let onAskDuckAI = state.isEditing ? actions.makeMultiSelectionAskDuckAIAction() : nil
         return [
             UIMenu(title: "", options: .displayInline, children: [
+                onAskDuckAI.map {
+                    action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, $0,
+                           accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
+                },
                 state.canShare ? action(UserText.shareLinks(withCount: state.pressedCount),
                                         DesignSystemImages.Glyphs.Size16.shareApple,
                                         actions.onShare) : nil,
@@ -199,7 +215,12 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
                                                actions.onBookmark) : nil,
                 state.canSelect ? action(UserText.tabSwitcherSelectTabs(withCount: 1),
                                          DesignSystemImages.Glyphs.Size16.checkCircle,
-                                         actions.onSelect) : nil,
+                                         actions.onSelect,
+                                         accessibilityIdentifier: "TabSwitcher.Menu.SelectTab") : nil,
+                actions.onAskDuckAI.map {
+                    action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, $0,
+                           accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
+                },
             ].compactMap { $0 }),
 
             UIMenu(title: "", options: .displayInline, children: [
@@ -223,11 +244,22 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
             DesignSystemImages.Glyphs.Size16.tabCloseAlt
     }
 
-    private func action(_ title: String, _ image: UIImage? = nil, _ handler: @escaping () -> Void) -> UIAction {
-        return UIAction(title: title, image: image) { _ in handler() }
+    private func action(_ title: String,
+                        _ image: UIImage? = nil,
+                        _ handler: @escaping () -> Void,
+                        accessibilityIdentifier: String? = nil) -> UIAction {
+        let action = UIAction(title: title, image: image) { _ in handler() }
+        if let accessibilityIdentifier {
+            action.accessibilityIdentifier = accessibilityIdentifier
+        }
+        return action
     }
 
-    private func destructive(_ title: String, _ image: UIImage, _ handler: @escaping () -> Void) -> UIAction {
-        return UIAction(title: title, image: image, attributes: .destructive) { _ in handler() }
+    private func destructive(_ title: String, _ image: UIImage, _ handler: @escaping () -> Void, accessibilityIdentifier: String? = nil) -> UIAction {
+        let action = UIAction(title: title, image: image, attributes: .destructive) { _ in handler() }
+        if let accessibilityIdentifier {
+            action.accessibilityIdentifier = accessibilityIdentifier
+        }
+        return action
     }
 }

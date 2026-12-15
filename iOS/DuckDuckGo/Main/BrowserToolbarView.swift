@@ -145,8 +145,6 @@ final class BrowserToolbarView: UIView {
     static let floatingButtonsHeight: CGFloat = 62
     /// Button row height when the address field is hosted in the bottom floating chrome.
     static let floatingEmbeddedButtonsHeight: CGFloat = 44
-    static let buttonRowCollapseScaleAmount: CGFloat = 0.2
-    static let buttonRowCollapseTranslationY: CGFloat = 8
 
     /// Non-floating (legacy) buttons-only bar height, matching the original `UIToolbar` on `main`.
     /// The floating style uses the taller `buttonsHeight`.
@@ -161,21 +159,50 @@ final class BrowserToolbarView: UIView {
     /// Mirrors `DefaultOmniBarView`'s text-area padding.
     private static let embeddedAddressBarTextAreaPadding: CGFloat = 16
 
+    /// Killswitch for the compact bottom chrome spacing (`FeatureFlag.compactBottomAddressBarSpacing`).
+    /// Set once at launch so the layout can't change mid-session.
+    static var usesCompactBottomSpacing = true
+
     /// Distance from the glass edge to the centre of the outermost icon in either row of the
-    /// combined bottom chrome.
-    static let floatingEmbeddedAddressBarIconInset =
+    /// combined bottom chrome: the address field's padding plus its leading icon's centre.
+    static var floatingEmbeddedAddressBarIconInset: CGFloat {
+        guard usesCompactBottomSpacing else { return floatingStandaloneButtonIconInset }
+        return embeddedAddressBarTextAreaPadding + OmniBarMetrics.leadingItemCenterFromFieldEdge
+    }
+
+    /// Inset for the combined (bottom) floating button row, so its outer buttons' centres line up
+    /// with the address field's outer icons. Fire stays centred: the row is symmetric and its
+    /// buttons are spaced by their centres.
+    static var floatingEmbeddedButtonRowHorizontalPadding: CGFloat {
+        floatingEmbeddedAddressBarIconInset - horizontalEdgePadding - BrowserChromeButton.toolbarButtonSize / 2
+    }
+
+    /// Distance from the glass edge to the centre of the outer buttons of the buttons-only pill.
+    static let floatingStandaloneButtonIconInset =
         embeddedAddressBarTextAreaPadding + BrowserChromeButton.toolbarButtonSize / 2
 
-    /// Inset for the combined (bottom) floating button row, so its outer buttons' centres land on
-    /// `floatingEmbeddedAddressBarIconInset` alongside the embedded omnibar's icons.
-    static let floatingEmbeddedButtonRowHorizontalPadding =
-        floatingEmbeddedAddressBarIconInset - horizontalEdgePadding - BrowserChromeButton.toolbarButtonSize / 2
+    /// Inset for the buttons-only pill's row on iOS 26+, putting its outer buttons on
+    /// `floatingStandaloneButtonIconInset`.
+    static let floatingStandaloneConcentricButtonRowHorizontalPadding =
+        floatingStandaloneButtonIconInset - horizontalEdgePadding - BrowserChromeButton.toolbarButtonSize / 2
     /// Inner side inset of the standalone (top address bar) floating toolbar.
     static let floatingStandaloneButtonRowHorizontalPadding: CGFloat = 16
     // This is only used in floating UI
-    private static let floatingUICornerRadius: CGFloat = 40
+    static let floatingUICornerRadius: CGFloat = 40
+    /// Layer shadow under the floating glass. None on iOS 26+: Liquid Glass draws its own, and
+    /// compositing another dynamic shadow on top of it doubles it up.
+    static var floatingShadowOpacity: CGFloat {
+        if #available(iOS 26.0, *) { return 0 }
+        return 0.12
+    }
+    static let floatingShadowRadius: CGFloat = 10
+    static let floatingShadowOffset = CGSize(width: 0, height: 4)
 
     static let floatingEmbeddedHorizontalInset: CGFloat = 16
+    /// Outer inset of the combined bottom chrome on displays with square corners (home-button
+    /// devices). There is no rounded display corner to stay concentric with, so the glass can sit
+    /// closer to the edges and give the page more room.
+    static let floatingEmbeddedSquareCornerInset: CGFloat = 8
     /// Fallback inset before the concentric safe-area guide resolves.
     static let floatingEmbeddedConcentricInset: CGFloat = 20
     /// Extra inset on top of the concentric guide, so the pill isn't flush with the display corner.
@@ -184,7 +211,6 @@ final class BrowserToolbarView: UIView {
     static let floatingStandaloneHorizontalInset: CGFloat = 24
     /// Legacy inset kept for pre-iOS-26 callers; superseded by `floatingEmbeddedConcentricInset`.
     static let floatingConcentricGlassInset: CGFloat = 20
-    private static let floatingEmbeddedBarOuterInsets = UIEdgeInsets(top: 0, left: floatingEmbeddedHorizontalInset, bottom: 0, right: floatingEmbeddedHorizontalInset)
     private static let floatingStandaloneBarOuterInsets = UIEdgeInsets(top: 0, left: floatingStandaloneHorizontalInset, bottom: 0, right: floatingStandaloneHorizontalInset)
     private static let legacyBarOuterInsets = UIEdgeInsets.zero
 
@@ -208,6 +234,12 @@ final class BrowserToolbarView: UIView {
         return max(resolved + floatingConcentricTuck, floatingEmbeddedConcentricInset)
     }
 
+    /// Physical inset of a buttons-only floating toolbar from each edge of `host`.
+    @available(iOS 26.0, *)
+    static func floatingPhysicalInset(in host: UIView) -> CGFloat {
+        floatingPhysicalInset(guideInsets: horizontalGuideInsets(in: host))
+    }
+
     /// Extra inset needed inside the guide to reach `physicalInset`; zero once the guide covers it.
     static func embeddedRestStateInnerInset(guideInset: CGFloat, physicalInset: CGFloat = floatingEmbeddedConcentricInset) -> CGFloat {
         max(0, physicalInset - max(0, guideInset))
@@ -223,8 +255,8 @@ final class BrowserToolbarView: UIView {
     /// Inner padding of the combined bottom floating chrome (address field + buttons). The standalone
     /// floating toolbar used in top-address-bar mode keeps the original 2pt padding.
     static let floatingEmbeddedTopContentPadding: CGFloat = 14
-    static let floatingEmbeddedBottomContentPadding: CGFloat = 16
-    private static let floatingEmbeddedOmnibarToButtonsSpacing: CGFloat = 12
+    static var floatingEmbeddedBottomContentPadding: CGFloat { usesCompactBottomSpacing ? 12 : 16 }
+    private static var floatingEmbeddedOmnibarToButtonsSpacing: CGFloat { usesCompactBottomSpacing ? 6 : 12 }
     private static let defaultVerticalContentPadding: CGFloat = 2
     private static let defaultOmnibarToButtonsSpacing: CGFloat = 2
     private static let expandedContentToOmnibarSpacing: CGFloat = 8
@@ -336,12 +368,14 @@ final class BrowserToolbarView: UIView {
     /// floats near the device bottom (see `floatingBottomMargin`). Kept in sync with the host's
     /// safe-area inset in `layoutSubviews`; also widens the hit-test region.
     private var floatingBottomOffset: CGFloat = 0
+    var onFloatingBottomOffsetChange: (() -> Void)?
     /// Extra translation applied while the split (top address bar) pill hides. The layout slot stays
     /// put so we can slide a plain container instead of moving `UIVisualEffectView` via Auto Layout.
     private var standaloneHideProgress: CGFloat = 0
-    /// 0 = button row fully in layout, 1 = button row and field-to-buttons gap collapsed out of layout
-    /// so the address field keeps its height while the chrome shrinks around it.
-    private var buttonRowCollapseProgress: CGFloat = 0
+    /// Maps the resting panel onto the domain pill's pose while the two hand over.
+    private var morphTransform: CGAffineTransform = .identity
+    /// True while the domain pill draws the glass and this bar only contributes its content.
+    private var isGlassHandedOff = false
     private enum CornerStyle {
         case square, concentric, capsule
     }
@@ -350,7 +384,14 @@ final class BrowserToolbarView: UIView {
     /// paints its own backdrop — so in the non-floating style its own background must stay clear.
     private var isLegacyBackgroundTransparent = false
     private var toolbarButtonViews: [UIView] = []
-    
+    private var horizontalOuterInsetsOverride: (left: CGFloat, right: CGFloat)?
+    private(set) var usesCompactStandaloneHeight = false
+    /// Resolves the safe area and corner guides from this view instead of the superview, for copies laid out away from where they'll show.
+    weak var layoutReferenceView: UIView? {
+        didSet { setNeedsLayout() }
+    }
+    private var layoutHost: UIView? { layoutReferenceView ?? superview }
+
     private var hasEmbeddedOmnibar: Bool {
         omnibarHeightConstraint.constant > 0
     }
@@ -368,7 +409,8 @@ final class BrowserToolbarView: UIView {
         if #available(iOS 26.0, *) {
             return floatingRestStateOuterInsets
         }
-        return usesEmbeddedBottomChromeMetrics ? Self.floatingEmbeddedBarOuterInsets : Self.floatingStandaloneBarOuterInsets
+        guard usesEmbeddedBottomChromeMetrics else { return Self.floatingStandaloneBarOuterInsets }
+        return UIEdgeInsets(top: 0, left: embeddedOuterInset, bottom: 0, right: embeddedOuterInset)
     }
 
     /// Adds only the inset not already provided by the guide.
@@ -376,19 +418,25 @@ final class BrowserToolbarView: UIView {
     private var floatingRestStateOuterInsets: UIEdgeInsets {
         if usesEmbeddedBottomChromeMetrics {
             return UIEdgeInsets(top: 0,
-                                left: Self.floatingEmbeddedHorizontalInset,
+                                left: embeddedOuterInset,
                                 bottom: 0,
-                                right: Self.floatingEmbeddedHorizontalInset)
+                                right: embeddedOuterInset)
         }
-        guard let host = superview, host.bounds.width > 0 else {
+        guard let host = layoutHost, host.bounds.width > 0 else {
             return UIEdgeInsets(
                 top: 0,
                 left: Self.floatingEmbeddedConcentricInset,
                 bottom: 0,
                 right: Self.floatingEmbeddedConcentricInset)
         }
-        let guideInsets = Self.horizontalGuideInsets(in: host)
-        let physicalInset = Self.floatingPhysicalInset(guideInsets: guideInsets)
+        return Self.floatingStandaloneOuterInsets(in: host)
+    }
+
+    /// Resting outer insets of a buttons-only floating toolbar laid out in `host`.
+    @available(iOS 26.0, *)
+    static func floatingStandaloneOuterInsets(in host: UIView) -> UIEdgeInsets {
+        let guideInsets = horizontalGuideInsets(in: host)
+        let physicalInset = floatingPhysicalInset(guideInsets: guideInsets)
         return UIEdgeInsets(
             top: 0,
             left: max(guideInsets.left, physicalInset),
@@ -404,6 +452,13 @@ final class BrowserToolbarView: UIView {
         return max(0, view.bounds.maxY - layoutFrame.maxY)
     }
 
+    /// Floating offset of a buttons-only toolbar in `host`, whatever this toolbar currently hosts.
+    @available(iOS 26.0, *)
+    static func standaloneFloatingBottomOffset(in host: UIView) -> CGFloat {
+        embeddedRestStateBottomOffset(guideBottomGap: verticalGuideBottomInset(in: host),
+                                      physicalInset: floatingPhysicalInset(in: host))
+    }
+
     /// Shift that puts the bottom `physicalInset` from the physical edge, matching the sides.
     static func embeddedRestStateBottomOffset(guideBottomGap: CGFloat, physicalInset: CGFloat = floatingEmbeddedConcentricInset) -> CGFloat {
         guideBottomGap - physicalInset
@@ -413,10 +468,38 @@ final class BrowserToolbarView: UIView {
     @available(iOS 26.0, *)
     private var floatingHorizontalInset: CGFloat {
         if usesEmbeddedBottomChromeMetrics {
-            return Self.floatingEmbeddedHorizontalInset
+            return embeddedOuterInset
         }
-        guard let host = superview, host.bounds.width > 0 else { return Self.floatingEmbeddedConcentricInset }
-        return Self.floatingPhysicalInset(guideInsets: Self.horizontalGuideInsets(in: host))
+        guard let host = layoutHost, host.bounds.width > 0 else { return Self.floatingEmbeddedConcentricInset }
+        return Self.floatingPhysicalInset(in: host)
+    }
+
+    /// Outer inset (sides and bottom) of the combined bottom chrome in `host`.
+    /// Reads the window's safe area, which reserves the home indicator only on displays with rounded
+    /// corners. A host laid out off-window uses its own safe area or the key window's, whichever is
+    /// larger, so copies match the live bar.
+    static func floatingEmbeddedOuterInset(in host: UIView?) -> CGFloat {
+        if let window = host?.window {
+            return floatingEmbeddedOuterInset(windowSafeAreaBottom: window.safeAreaInsets.bottom)
+        }
+        let keyWindowBottom = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+            .first?.safeAreaInsets.bottom
+        let hostBottom = host?.safeAreaInsets.bottom ?? 0
+        guard keyWindowBottom != nil || hostBottom > 0 else {
+            return floatingEmbeddedOuterInset(windowSafeAreaBottom: nil)
+        }
+        return floatingEmbeddedOuterInset(windowSafeAreaBottom: max(hostBottom, keyWindowBottom ?? 0))
+    }
+
+    /// Square corners leave no home-indicator inset; nil (no window yet) assumes rounded corners.
+    static func floatingEmbeddedOuterInset(windowSafeAreaBottom: CGFloat?) -> CGFloat {
+        guard usesCompactBottomSpacing, let windowSafeAreaBottom, windowSafeAreaBottom <= 0 else { return floatingEmbeddedHorizontalInset }
+        return floatingEmbeddedSquareCornerInset
+    }
+
+    private var embeddedOuterInset: CGFloat {
+        Self.floatingEmbeddedOuterInset(in: layoutHost)
     }
 
     /// Distance from each physical edge to the corner-adapted safe area guide; zero if unresolved.
@@ -431,8 +514,9 @@ final class BrowserToolbarView: UIView {
     private var currentButtonRowHorizontalPadding: CGFloat {
         guard isFloatingStyleEnabled else { return Self.legacyButtonRowHorizontalPadding }
         if #available(iOS 26.0, *) {
-            // Standalone and combined pills share one button row geometry.
-            return Self.floatingEmbeddedButtonRowHorizontalPadding
+            return usesEmbeddedBottomChromeMetrics
+                ? Self.floatingEmbeddedButtonRowHorizontalPadding
+                : Self.floatingStandaloneConcentricButtonRowHorizontalPadding
         }
         return usesEmbeddedBottomChromeMetrics
             ? Self.floatingEmbeddedButtonRowHorizontalPadding
@@ -449,7 +533,7 @@ final class BrowserToolbarView: UIView {
     /// Buttons-only bar height for the current style. Floating standalone (top address bar) keeps the
     /// original 62pt row; the non-floating style matches the original `UIToolbar` height.
     private var buttonsOnlyHeight: CGFloat {
-        isFloatingStyleEnabled ? Self.floatingButtonsHeight : Self.legacyButtonsHeight
+        Self.buttonsOnlyHeight(isFloating: isFloatingStyleEnabled, isCompact: usesCompactStandaloneHeight)
     }
 
     private var usesEmbeddedBottomChromeMetrics: Bool {
@@ -457,20 +541,30 @@ final class BrowserToolbarView: UIView {
     }
 
     private var currentTopContentPadding: CGFloat {
-        usesEmbeddedBottomChromeMetrics ? Self.floatingEmbeddedTopContentPadding : Self.defaultVerticalContentPadding
+        usesEmbeddedBottomChromeMetrics ? Self.floatingEmbeddedTopContentPadding : standaloneVerticalContentPadding
     }
 
     private var currentBottomContentPadding: CGFloat {
-        usesEmbeddedBottomChromeMetrics ? Self.floatingEmbeddedBottomContentPadding : Self.defaultVerticalContentPadding
+        usesEmbeddedBottomChromeMetrics ? Self.floatingEmbeddedBottomContentPadding : standaloneVerticalContentPadding
+    }
+
+    private var standaloneVerticalContentPadding: CGFloat {
+        usesCompactStandaloneHeight && isFloatingStyleEnabled ? 0 : Self.defaultVerticalContentPadding
+    }
+
+    private static func buttonsOnlyHeight(isFloating: Bool, isCompact: Bool) -> CGFloat {
+        guard isFloating else { return legacyButtonsHeight }
+        return isCompact ? floatingEmbeddedButtonsHeight : floatingButtonsHeight
     }
 
     private var currentOmnibarToButtonsSpacing: CGFloat {
         usesEmbeddedBottomChromeMetrics ? Self.floatingEmbeddedOmnibarToButtonsSpacing : Self.defaultOmnibarToButtonsSpacing
     }
 
-    static func totalHeight(withOmnibarHeight omnibarHeight: CGFloat, isFloating: Bool) -> CGFloat {
+    /// - Parameter isCompact: Whether a buttons-only floating bar uses the one-button-tall row.
+    static func totalHeight(withOmnibarHeight omnibarHeight: CGFloat, isFloating: Bool, isCompact: Bool = false) -> CGFloat {
         guard omnibarHeight > 0 else {
-            return isFloating ? floatingButtonsHeight : legacyButtonsHeight
+            return buttonsOnlyHeight(isFloating: isFloating, isCompact: isCompact)
         }
         if isFloating {
             return floatingEmbeddedTopContentPadding
@@ -480,10 +574,6 @@ final class BrowserToolbarView: UIView {
                 + floatingEmbeddedOmnibarToButtonsSpacing
         }
         return (defaultVerticalContentPadding * 2) + legacyButtonsHeight + omnibarHeight + defaultOmnibarToButtonsSpacing
-    }
-
-    static func singleRowHeight(withOmnibarHeight omnibarHeight: CGFloat) -> CGFloat {
-        floatingEmbeddedTopContentPadding + floatingEmbeddedBottomContentPadding + omnibarHeight
     }
 
     override init(frame: CGRect) {
@@ -506,9 +596,9 @@ final class BrowserToolbarView: UIView {
 
         materialBackgroundView.contentView.clipsToBounds = true
         materialBackgroundView.layer.shadowColor = UIColor.black.cgColor
-        materialBackgroundView.layer.shadowOpacity = 0.12
-        materialBackgroundView.layer.shadowRadius = 10
-        materialBackgroundView.layer.shadowOffset = CGSize(width: 0, height: 4)
+        materialBackgroundView.layer.shadowOpacity = Float(Self.floatingShadowOpacity)
+        materialBackgroundView.layer.shadowRadius = Self.floatingShadowRadius
+        materialBackgroundView.layer.shadowOffset = Self.floatingShadowOffset
 
         materialBackgroundLeadingConstraint = chromeContainer.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.legacyBarOuterInsets.left)
         materialBackgroundTrailingConstraint = chromeContainer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.legacyBarOuterInsets.right)
@@ -579,6 +669,10 @@ final class BrowserToolbarView: UIView {
         toolbarButtonViews.forEach { view in
             view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
             buttonStack.addArrangedSubview(view)
+            (view as? BrowserChromeButton)?.menuPreviewContainer = { [weak self, weak view] in
+                guard let self, let view, isFloatingStyleEnabled, view.isDescendant(of: self) else { return nil }
+                return self
+            }
         }
     }
 
@@ -587,13 +681,12 @@ final class BrowserToolbarView: UIView {
         if !hasExpandedContent {
             contentStackBottomConstraint.constant = -currentBottomContentPadding
         }
-        let collapse = usesEmbeddedBottomChromeMetrics ? buttonRowCollapseProgress.clamped(to: 0...1) : 0
-        let spacing = currentOmnibarToButtonsSpacing * (1 - collapse)
+        let spacing = currentOmnibarToButtonsSpacing
         if contentStack.spacing != spacing {
             contentStack.spacing = spacing
         }
         if usesEmbeddedBottomChromeMetrics {
-            buttonRowHeightConstraint.constant = Self.floatingEmbeddedButtonsHeight * (1 - collapse)
+            buttonRowHeightConstraint.constant = Self.floatingEmbeddedButtonsHeight
             buttonRowHeightConstraint.isActive = true
         } else {
             buttonRowHeightConstraint.isActive = false
@@ -602,7 +695,11 @@ final class BrowserToolbarView: UIView {
     }
 
     private func applyHorizontalChromeMetrics() {
-        let insets = currentBarOuterInsets
+        var insets = currentBarOuterInsets
+        if let horizontalOuterInsetsOverride {
+            insets.left = horizontalOuterInsetsOverride.left
+            insets.right = horizontalOuterInsetsOverride.right
+        }
         // `insets` are physical (left/right); these constraints are directional, so mirror in RTL.
         let isRightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
         materialBackgroundLeadingConstraint.constant = isRightToLeft ? insets.right : insets.left
@@ -626,7 +723,6 @@ final class BrowserToolbarView: UIView {
     func setOmnibarView(_ view: UIView?, height: CGFloat) -> Bool {
         endOmnibarSwipe()
         isOmnibarMorphing = false
-        buttonRowCollapseProgress = 0
 
         guard let view else {
             hostedOmnibarView?.removeFromSuperview()
@@ -675,7 +771,6 @@ final class BrowserToolbarView: UIView {
     }
 
     func applyOmnibarDetachmentPose() {
-        buttonRowCollapseProgress = 0
         omnibarHeightConstraint.constant = 0
         buttonsHeightConstraint.constant = buttonsOnlyHeight
         // Settled into the buttons-only pose now, so drop the embedded (bottom omnibar) metrics.
@@ -687,11 +782,14 @@ final class BrowserToolbarView: UIView {
     func prepareForOmnibarAttachment(height: CGFloat) {
         guard isFloatingStyleEnabled, hostedOmnibarView == nil else { return }
         isOmnibarMorphing = true
-        buttonRowCollapseProgress = 0
         omnibarHeightConstraint.constant = height
         buttonsHeightConstraint.constant = Self.totalHeight(withOmnibarHeight: height, isFloating: true)
         applyContentStackMetrics()
         updateCornerStyle()
+    }
+
+    var omnibarAttachmentWindowFrame: CGRect {
+        omnibarContainer.convert(omnibarContainer.bounds.insetBy(dx: Self.omnibarHorizontalInset, dy: 0), to: nil)
     }
 
     func refreshMaterialAppearance(interfaceStyle: UIUserInterfaceStyle) {
@@ -714,7 +812,7 @@ final class BrowserToolbarView: UIView {
                 chromeContentHost.overrideUserInterfaceStyle = interfaceStyle
             }
             materialBackgroundView.effect = nil
-            materialBackgroundView.effect = materialEffect()
+            materialBackgroundView.effect = visibleMaterialEffect
             materialBackgroundView.setNeedsLayout()
         }
     }
@@ -974,15 +1072,22 @@ final class BrowserToolbarView: UIView {
     }
 
     var floatingBottomMargin: CGFloat {
-        if usesRedesignedNewTabPageLayout, let host = superview, host.bounds.width > host.bounds.height {
+        if usesCompactStandaloneHeight, isFloatingStyleEnabled, let host = layoutHost {
+            return host.safeAreaInsets.bottom + DefaultOmniBarView.bottomPositionFieldBottomPadding
+        }
+        if usesRedesignedNewTabPageLayout, let host = layoutHost, host.bounds.width > host.bounds.height {
             // The cutout widens the horizontal guide in landscape; it should not lift the toolbar.
-            return Self.floatingEmbeddedBottomMargin
+            // Only the combined chrome uses the tighter square-corner inset.
+            return usesEmbeddedBottomChromeMetrics ? embeddedOuterInset : Self.floatingEmbeddedBottomMargin
         }
         if #available(iOS 26.0, *) {
-            return usesEmbeddedBottomChromeMetrics ? Self.floatingEmbeddedBottomMargin : floatingHorizontalInset
+            return usesEmbeddedBottomChromeMetrics ? embeddedOuterInset : floatingHorizontalInset
         }
-        return hasEmbeddedOmnibar ? Self.floatingEmbeddedBottomMargin : Self.floatingStandaloneBottomMargin
+        return hasEmbeddedOmnibar ? embeddedOuterInset : Self.floatingStandaloneBottomMargin
     }
+
+    /// The floating glass, the embedded address bar included. The chrome morph transforms it.
+    var capsuleView: UIView { chromeContainer }
 
     var visibleCapsuleRect: CGRect {
         guard isFloatingStyleEnabled else { return bounds }
@@ -994,18 +1099,17 @@ final class BrowserToolbarView: UIView {
     func restingCapsuleFrame(in view: UIView) -> CGRect {
         guard isFloatingStyleEnabled else { return .zero }
         let bounds = view.bounds
-        let height = hasEmbeddedOmnibar
-            ? Self.singleRowHeight(withOmnibarHeight: omnibarHeightConstraint.constant)
-            : buttonsHeightConstraint.constant
+        let height = hasEmbeddedOmnibar ? panelHeight : buttonsHeightConstraint.constant
 
         let left: CGFloat
         let right: CGFloat
         let bottom: CGFloat
         if #available(iOS 26.0, *) {
             if usesEmbeddedBottomChromeMetrics {
-                left = Self.floatingEmbeddedHorizontalInset
-                right = Self.floatingEmbeddedHorizontalInset
-                bottom = bounds.maxY - Self.floatingEmbeddedBottomMargin
+                let inset = Self.floatingEmbeddedOuterInset(in: view)
+                left = inset
+                right = inset
+                bottom = bounds.maxY - inset
             } else {
                 let guideInsets = Self.horizontalGuideInsets(in: view)
                 let horizontalInset = Self.floatingPhysicalInset(guideInsets: guideInsets)
@@ -1018,7 +1122,11 @@ final class BrowserToolbarView: UIView {
             left = insets.left
             right = insets.right
             let safeBottom = view.safeAreaInsets.bottom
-            let offset = max(0, safeBottom - floatingBottomMargin)
+            // The combined bottom chrome mirrors `updateFloatingBottomOffset`, which lifts the glass
+            // above a zero safe area.
+            let offset = usesEmbeddedBottomChromeMetrics
+                ? safeBottom - floatingBottomMargin
+                : max(0, safeBottom - floatingBottomMargin)
             bottom = bounds.maxY - safeBottom + offset
         }
 
@@ -1026,37 +1134,30 @@ final class BrowserToolbarView: UIView {
         return CGRect(x: bounds.minX + left, y: bottom - height, width: width, height: height)
     }
 
-    @discardableResult
-    func setButtonRowCollapseProgress(_ collapseProgress: CGFloat, reduceMotion: Bool) -> CGFloat {
-        let fullHeight = Self.totalHeight(withOmnibarHeight: omnibarHeightConstraint.constant, isFloating: isFloatingStyleEnabled)
+    /// The glass panel's height at rest.
+    var panelHeight: CGFloat {
+        Self.totalHeight(withOmnibarHeight: omnibarHeightConstraint.constant,
+                         isFloating: isFloatingStyleEnabled,
+                         isCompact: usesCompactStandaloneHeight)
+    }
 
-        guard isFloatingStyleEnabled, hasEmbeddedOmnibar, !hasExpandedContent, !reduceMotion else {
-            guard buttonRowCollapseProgress != 0 || buttonsHeightConstraint.constant != fullHeight
-                    || buttonStack.alpha != 1 || buttonStack.transform != .identity else { return fullHeight }
-            buttonRowCollapseProgress = 0
-            buttonStack.alpha = 1
-            buttonStack.transform = .identity
-            buttonsHeightConstraint.constant = fullHeight
-            applyContentStackMetrics()
-            return fullHeight
-        }
+    /// Scales and moves the panel, content included, without touching its layout.
+    func setMorphTransform(_ transform: CGAffineTransform) {
+        guard morphTransform != transform else { return }
+        morphTransform = transform
+        applyMaterialBackgroundTransform()
+    }
 
-        let progress = collapseProgress.clamped(to: 0...1)
-        let singleRowHeight = Self.singleRowHeight(withOmnibarHeight: omnibarHeightConstraint.constant)
-        let height = fullHeight - (fullHeight - singleRowHeight) * progress
-        let scale = 1 - Self.buttonRowCollapseScaleAmount * progress
-        let transform = CGAffineTransform(scaleX: scale, y: scale)
-            .concatenating(CGAffineTransform(translationX: 0, y: Self.buttonRowCollapseTranslationY * progress))
-        guard buttonRowCollapseProgress != progress || buttonsHeightConstraint.constant != height
-                || buttonStack.alpha != 1 - progress || buttonStack.transform != transform else { return height }
-        buttonRowCollapseProgress = progress
+    /// Shrinks the buttons-only floating bar to a single button row, the height of the minimal chrome bar.
+    /// Has no effect on the bar while it hosts an omnibar.
+    func setCompactStandaloneHeight(_ enabled: Bool) {
+        guard usesCompactStandaloneHeight != enabled else { return }
+        usesCompactStandaloneHeight = enabled
+        setNeedsLayout()
+        guard isFloatingStyleEnabled, !hasEmbeddedOmnibar else { return }
+        buttonsHeightConstraint.constant = buttonsOnlyHeight
         applyContentStackMetrics()
-        buttonStack.alpha = 1 - progress
-        buttonStack.transform = transform
-
-        buttonsHeightConstraint.constant = height
         updateCornerStyle()
-        return height
     }
 
     func setStandaloneCollapseProgress(_ progress: CGFloat, reduceMotion: Bool) {
@@ -1065,12 +1166,13 @@ final class BrowserToolbarView: UIView {
     }
 
     private var standaloneHideTranslation: CGFloat {
-        let slideDistance = bounds.height + (superview?.safeAreaInsets.bottom ?? 0)
+        let slideDistance = bounds.height + (layoutHost?.safeAreaInsets.bottom ?? 0)
         return slideDistance * standaloneHideProgress
     }
 
     private func applyMaterialBackgroundTransform() {
-        chromeContainer.transform = CGAffineTransform(translationX: 0, y: floatingBottomOffset + standaloneHideTranslation)
+        chromeContainer.transform = morphTransform
+            .concatenating(CGAffineTransform(translationX: 0, y: floatingBottomOffset + standaloneHideTranslation))
     }
 
     /// Shifts the glass so it keeps the same physical inset as the sides (iOS 26), or leaves
@@ -1078,19 +1180,20 @@ final class BrowserToolbarView: UIView {
     private func updateFloatingBottomOffset() {
         let target: CGFloat
         if #available(iOS 26.0, *), isFloatingStyleEnabled {
-            if let host = superview, host.bounds.height > 0 {
+            if let host = layoutHost, host.bounds.height > 0 {
                 let guideBottomGap = Self.verticalGuideBottomInset(in: host)
                 target = Self.embeddedRestStateBottomOffset(guideBottomGap: guideBottomGap, physicalInset: floatingBottomMargin)
             } else {
                 target = 0
             }
         } else {
-            let hostBottomInset = superview?.safeAreaInsets.bottom ?? 0
+            let hostBottomInset = layoutHost?.safeAreaInsets.bottom ?? 0
             target = isFloatingStyleEnabled ? hostBottomInset - floatingBottomMargin : 0
         }
         guard target != floatingBottomOffset else { return }
         floatingBottomOffset = target
         applyMaterialBackgroundTransform()
+        onFloatingBottomOffsetChange?()
     }
 
     private func updateCornerStyle() {
@@ -1132,13 +1235,8 @@ final class BrowserToolbarView: UIView {
         appliedMaterialInterfaceStyle = nil
         let legacyBackgroundColor: UIColor = isLegacyBackgroundTransparent ? .clear : ThemeManager.shared.currentTheme.barBackgroundColor
         let updates = {
-            if #available(iOS 26.0, *) {
-                // Liquid Glass already provides a shadow; avoid compositing another dynamic shadow.
-                self.materialBackgroundView.layer.shadowOpacity = 0
-            } else {
-                self.materialBackgroundView.layer.shadowOpacity = self.isFloatingStyleEnabled ? 0.12 : 0
-            }
-            self.materialBackgroundView.effect = self.isFloatingStyleEnabled ? self.materialEffect() : nil
+            self.materialBackgroundView.layer.shadowOpacity = self.visibleShadowOpacity
+            self.materialBackgroundView.effect = self.visibleMaterialEffect
             self.materialBackgroundView.backgroundColor = self.isFloatingStyleEnabled ? .clear : legacyBackgroundColor
             self.materialBackgroundView.contentView.backgroundColor = self.isFloatingStyleEnabled ? .clear : legacyBackgroundColor
             self.applyContentStackMetrics()
@@ -1165,8 +1263,26 @@ final class BrowserToolbarView: UIView {
         guard isFloatingStyleEnabled else { return }
         UIView.performWithoutAnimation {
             materialBackgroundView.effect = nil
-            materialBackgroundView.effect = materialEffect()
+            materialBackgroundView.effect = visibleMaterialEffect
             materialBackgroundView.layoutIfNeeded()
+        }
+    }
+
+    private var visibleMaterialEffect: UIVisualEffect? {
+        isFloatingStyleEnabled && !isGlassHandedOff ? materialEffect() : nil
+    }
+
+    private var visibleShadowOpacity: Float {
+        isFloatingStyleEnabled && !isGlassHandedOff ? Float(Self.floatingShadowOpacity) : 0
+    }
+
+    /// Hands the glass and its shadow to the domain pill (or takes them back), leaving the content.
+    func setGlassHandedOff(_ handedOff: Bool) {
+        guard isGlassHandedOff != handedOff else { return }
+        isGlassHandedOff = handedOff
+        UIView.performWithoutAnimation {
+            materialBackgroundView.effect = visibleMaterialEffect
+            materialBackgroundView.layer.shadowOpacity = visibleShadowOpacity
         }
     }
 
@@ -1232,5 +1348,44 @@ final class BrowserToolbarView: UIView {
             }
         }
         return super.hitTest(point, with: event)
+    }
+}
+
+// MARK: - Swipe copies
+
+/// Adjustments for frame-positioned toolbar copies drawn while swiping between tabs.
+extension BrowserToolbarView {
+
+    /// Distance between the glass and the toolbar's side edges in its own resting layout.
+    var restingHorizontalOuterInset: CGFloat {
+        currentBarOuterInsets.left
+    }
+
+    /// Overrides the glass's physical left and right insets. Pass nil to return to the resting layout.
+    func setHorizontalOuterInsetsOverride(_ insets: (left: CGFloat, right: CGFloat)?) {
+        horizontalOuterInsetsOverride = insets
+        applyHorizontalChromeMetrics()
+        layoutIfNeeded()
+    }
+
+    /// Shortens a frame-positioned copy of the toolbar from the top, so the embedded omnibar row slides
+    /// down behind the button row. 1 shows the omnibar fully, 0 hides it. No-op without an embedded omnibar.
+    func setEmbeddedOmnibarExpansion(_ expansion: CGFloat) {
+        guard hasEmbeddedOmnibar else { return }
+        let expansion = expansion.clamped(to: 0...1)
+        let fullHeight = Self.totalHeight(withOmnibarHeight: omnibarHeightConstraint.constant, isFloating: isFloatingStyleEnabled)
+        let height = buttonsOnlyHeight + (fullHeight - buttonsOnlyHeight) * expansion
+        let collapsedDistance = fullHeight - height
+        let centeredBottomPadding = (buttonsOnlyHeight - Self.floatingEmbeddedButtonsHeight) / 2
+        let bottomPadding = centeredBottomPadding + (Self.floatingEmbeddedBottomContentPadding - centeredBottomPadding) * expansion
+
+        let isOmnibarFullyShown = expansion >= 1
+        contentStackTopConstraint.isActive = isOmnibarFullyShown
+        contentStackBottomConstraint.constant = -bottomPadding
+        buttonsHeightConstraint.constant = height
+        frame = CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+        omnibarContainer.transform = CGAffineTransform(translationX: 0, y: collapsedDistance)
+        omnibarContainer.alpha = expansion
+        layoutIfNeeded()
     }
 }

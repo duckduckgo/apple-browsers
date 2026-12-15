@@ -18,9 +18,11 @@
 
 import XCTest
 import BrowserServicesKit
+import Combine
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
+import WebExtensions
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
@@ -29,6 +31,9 @@ final class NewImportSummaryViewModelTests: XCTestCase {
     var mockPreferences: AppearancePreferences!
     var mockPinningManager: MockPinningManager!
     var mockPersistor: MockAppearancePreferencesPersistor!
+    private var decider: MockPasswordManagerPromoOfferDecider!
+    private var extensionsPromo: ExtensionsPromoDelegate!
+    private var cancellables: Set<AnyCancellable> = []
 
     override func setUp() {
         super.setUp()
@@ -40,9 +45,14 @@ final class NewImportSummaryViewModelTests: XCTestCase {
             aiChatMenuConfig: MockAIChatConfig()
         )
         mockPinningManager = MockPinningManager()
+        decider = MockPasswordManagerPromoOfferDecider()
+        extensionsPromo = ExtensionsPromoDelegate(decider: decider, offersDiscovery: false, offerChanges: Empty().eraseToAnyPublisher())
     }
 
     override func tearDown() {
+        cancellables = []
+        extensionsPromo = nil
+        decider = nil
         mockPreferences = nil
         mockPinningManager = nil
         mockPersistor = nil
@@ -58,7 +68,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -80,7 +90,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -105,7 +115,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -129,7 +139,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -149,7 +159,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 3)
@@ -164,7 +174,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 2)
@@ -191,7 +201,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -212,7 +222,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -234,7 +244,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -252,7 +262,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -270,7 +280,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         XCTAssertEqual(viewModel.items.count, 1)
@@ -281,12 +291,78 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         XCTAssertFalse(title.isEmpty)
     }
 
+    func testInitWithHistoryImportShowsVisitCountWithoutShortcut() {
+        let summary: DataImportSummary = [
+            .history: .success(DataImport.DataTypeSummary(successful: 120, duplicate: 0, failed: 0))
+        ]
+
+        let viewModel = makeViewModel(summary: summary)
+
+        guard case .success(let item) = viewModel.items.first else {
+            return XCTFail("Expected success item")
+        }
+        XCTAssertEqual(item.primaryText, "History: 120 visits")
+        XCTAssertEqual(item.secondaryText, "(last 30 days)")
+        XCTAssertNil(item.shortcut)
+    }
+
+    func testInitWithHistoryAlreadyInHistoryShowsOnlyNewVisits() {
+        let summary: DataImportSummary = [
+            .history: .success(DataImport.DataTypeSummary(successful: 60, duplicate: 740, failed: 0))
+        ]
+
+        let viewModel = makeViewModel(summary: summary)
+
+        guard case .success(let item) = viewModel.items.first else {
+            return XCTFail("Expected success item")
+        }
+        XCTAssertEqual(item.primaryText, "History: 60 visits")
+        XCTAssertEqual(item.secondaryText, "(last 30 days)")
+        XCTAssertNil(item.duplicateText)
+    }
+
+    func testInitLeavesImportedOutOfTheRows() {
+        let summary: DataImportSummary = [
+            .bookmarks: .success(DataImport.DataTypeSummary(successful: 32, duplicate: 0, failed: 0)),
+            .passwords: .success(DataImport.DataTypeSummary(successful: 23, duplicateItems: [duplicatePassword()])),
+            .history: .success(DataImport.DataTypeSummary(successful: 1, duplicate: 0, failed: 0))
+        ]
+
+        let viewModel = makeViewModel(summary: summary)
+
+        XCTAssertEqual(primaryTexts(of: viewModel), ["Bookmarks: 32", "Passwords: 23 / 24", "History: 1 visit"])
+    }
+
+    func testInitWithHistoryFailureShowsHistoryFailureTitle() {
+        let summary: DataImportSummary = [
+            .history: .failure(MockDataImportError())
+        ]
+
+        let viewModel = makeViewModel(summary: summary)
+
+        XCTAssertEqual(viewModel.items, [.failure(title: UserText.importCouldNotImportHistory)])
+    }
+
+    func testInitListsHistoryAfterOtherDataTypes() {
+        let imported = DataImport.DataTypeSummary(successful: 1, duplicate: 0, failed: 0)
+        let summary: DataImportSummary = [
+            .history: .success(imported),
+            .creditCards: .success(imported),
+            .passwords: .success(imported),
+            .bookmarks: .success(imported)
+        ]
+
+        let viewModel = makeViewModel(summary: summary)
+
+        XCTAssertEqual(viewModel.items.map(\.id), ["bookmarks", "passwords", "creditCards", "history"])
+    }
+
     func testDidTriggerShortcutOnFailureItemDoesNothing() {
         // Given
         let summary: DataImportSummary = [
             .bookmarks: .failure(MockDataImportError())
         ]
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
         let initialPrefsState = mockPreferences.showBookmarksBar
         let initialPinningState = mockPinningManager.pinnedViews
 
@@ -305,7 +381,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         let summary: DataImportSummary = [
             .bookmarks: .success(DataImport.DataTypeSummary(successful: 100, duplicate: 0, failed: 0))
         ]
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
         mockPreferences.showBookmarksBar = false
 
         // When
@@ -321,7 +397,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
             .bookmarks: .success(DataImport.DataTypeSummary(successful: 100, duplicate: 0, failed: 0))
         ]
         mockPreferences.showBookmarksBar = false
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // When
         viewModel.didTriggerShortcut(on: viewModel.items[0], isOn: true)
@@ -339,7 +415,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         let summary: DataImportSummary = [
             .passwords: .success(DataImport.DataTypeSummary(successful: 50, duplicate: 0, failed: 0))
         ]
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
         mockPinningManager.pinnedViews = []
 
         // When
@@ -355,7 +431,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
             .passwords: .success(DataImport.DataTypeSummary(successful: 50, duplicate: 0, failed: 0))
         ]
         mockPinningManager.pinnedViews = [.autofill]
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // When
         viewModel.didTriggerShortcut(on: viewModel.items[0], isOn: false)
@@ -370,7 +446,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
             .passwords: .success(DataImport.DataTypeSummary(successful: 50, duplicate: 0, failed: 0))
         ]
         mockPinningManager.pinnedViews = []
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // When
         viewModel.didTriggerShortcut(on: viewModel.items[0], isOn: true)
@@ -388,7 +464,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         let summary: DataImportSummary = [
             .creditCards: .success(DataImport.DataTypeSummary(successful: 5, duplicate: 0, failed: 0))
         ]
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
         let initialPrefsState = mockPreferences.showBookmarksBar
         let initialPinningState = mockPinningManager.pinnedViews
 
@@ -412,7 +488,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         ]
 
         // When
-        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, pinningManager: mockPinningManager)
+        let viewModel = NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
 
         // Then
         let bookmarksItem = viewModel.items.first { $0.id == DataImport.DataType.bookmarks.rawValue }
@@ -428,6 +504,52 @@ final class NewImportSummaryViewModelTests: XCTestCase {
             XCTAssertTrue(item.shortcut?.isOn ?? false)
         } else {
             XCTFail("Expected success item for passwords")
+        }
+    }
+
+    // MARK: - Extensions Promo Tests
+
+    func testWhenTheExtensionsPromoShowsAnInstallOffer_ThenItIsPublished() async throws {
+        let offer = try PasswordManagerPromoOffer.install(listing(), detectedIn: .chrome)
+        decider.offer = offer
+        extensionsPromo.refreshOffer()
+        let viewModel = makeViewModel(summary: [:])
+        let offerExpectation = expectation(description: "an offer is published")
+        viewModel.$extensionsPromoOffer
+            .first(where: { $0 != nil })
+            .sink { _ in offerExpectation.fulfill() }
+            .store(in: &cancellables)
+        XCTAssertNil(viewModel.extensionsPromoOffer)
+
+        let task = Task { await extensionsPromo.show(history: PromoHistoryRecord(id: PromoServiceFactory.extensionsImportFlowPromoID), force: false) }
+        await fulfillment(of: [offerExpectation], timeout: 1)
+
+        XCTAssertEqual(viewModel.extensionsPromoOffer, offer)
+        extensionsPromo.hide()
+        _ = await task.value
+    }
+
+    private func listing() throws -> ChromeWebStoreListing {
+        let settings = ["id": "id", "name": "1Password", "cwsUri": "https://chromewebstore.google.com/detail/1password"]
+        let configuration = MockPrivacyConfiguration()
+        configuration.subfeatureSettings = String(data: try JSONEncoder().encode(settings), encoding: .utf8)
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: configuration),
+                                            isExtensionsEnabled: { true })
+        return try XCTUnwrap(catalog.listing(of: .onePassword))
+    }
+
+    private func makeViewModel(summary: DataImportSummary) -> NewImportSummaryViewModel {
+        NewImportSummaryViewModel(summary: summary, prefs: mockPreferences, extensionsPromo: extensionsPromo, pinningManager: mockPinningManager)
+    }
+
+    private func duplicatePassword() -> DataImport.DataImportItem {
+        .password(title: nil, domain: "example.com", username: "dax")
+    }
+
+    private func primaryTexts(of viewModel: NewImportSummaryViewModel) -> [String] {
+        viewModel.items.compactMap { item in
+            guard case .success(let successItem) = item else { return nil }
+            return successItem.primaryText
         }
     }
 }

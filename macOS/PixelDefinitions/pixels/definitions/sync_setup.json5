@@ -155,6 +155,7 @@
             "appVersion",
             "pixelSource",
             "channel",
+            "syncSetupLaunchSource",
             {
                 "key": "source",
                 "type": "string",
@@ -188,6 +189,7 @@
             "appVersion",
             "pixelSource",
             "channel",
+            "syncSetupLaunchSource",
             {
                 "key": "source",
                 "type": "string",
@@ -304,6 +306,7 @@
             "appVersion",
             "pixelSource",
             "channel",
+            "syncSetupLaunchSource",
             {
                 "key": "source",
                 "type": "string",
@@ -446,6 +449,12 @@
                 "type": "string",
                 "description": "Whether Sync is enabled when the pane is shown.",
                 "enum": ["0", "1"]
+            },
+            {
+                "key": "source",
+                "type": "string",
+                "description": "The typed pairing URL entry point. Other Settings entry points are reported as other. No URL, query, fragment or pairing code is sent.",
+                "enum": ["typed_url_duck_com", "typed_url_duck_ai", "other"]
             }
         ]
     },
@@ -643,5 +652,23 @@
                 "description": "The negotiated Exchange protocol version."
             }
         ]
+    },
+    "m_mac_sync_signup_direct": {
+        "description": "Fired when the app creates a Sync account for this device.",
+        "owners": ["amddg44"],
+        "triggers": ["other"],
+        "parameters": ["appVersion", "pixelSource", "syncSignupSource"]
+    },
+    "m_mac_sync_signup_connect": {
+        "description": "Fired when the app creates a Sync account while connecting devices.",
+        "owners": ["amddg44"],
+        "triggers": ["other"],
+        "parameters": ["appVersion", "pixelSource", "syncSignupSource"]
+    },
+    "m_mac_sync_login": {
+        "description": "Fired when the app logs in to an existing Sync account.",
+        "owners": ["amddg44"],
+        "triggers": ["other"],
+        "parameters": ["appVersion", "pixelSource", "syncSignupSource"]
     }
 }

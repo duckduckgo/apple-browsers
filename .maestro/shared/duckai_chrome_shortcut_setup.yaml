@@ -20,10 +20,10 @@ appId: com.duckduckgo.mobile.ios
         currentAppVariant: ${APP_VARIANT}
         isRunningUITests: true
         ff.browsingMenuSheetEnabledByDefault: "true"
-        "ff.aiChatChromeShortcutIPad": "true"
         "ff.aiChatChromeMenuButtonIPad": "true"
         "ff.contextualDuckAIMode": "true"
         "ff.aiChatAddressBarRecentChats": "true"
+- runFlow: dismiss_launch_keyboard.yaml
 
 # Dismiss the Dax onboarding tips if they appear over the New Tab Page.
 - runFlow: ./hide_daxdialogs.yaml

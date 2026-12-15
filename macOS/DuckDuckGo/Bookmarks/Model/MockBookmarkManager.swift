@@ -73,8 +73,9 @@ final class MockBookmarkManager: BookmarkManager, URLFavoriteStatusProviding, Re
         return nil
     }
 
+    var bookmarkForVariantUrl: Bookmark?
     func getBookmark(forVariantUrl url: URL) -> Bookmark? {
-        return nil
+        return bookmarkForVariantUrl
     }
 
     func getBookmarkFolder(withId id: String) -> BookmarkFolder? {
@@ -86,6 +87,8 @@ final class MockBookmarkManager: BookmarkManager, URLFavoriteStatusProviding, Re
     }
 
     func makeBookmarks(for websitesInfo: [WebsiteInfo], inNewFolderNamed folderName: String?, withinParentFolder parent: ParentFolderType) {}
+
+    func makeBookmarks(for websitesInfo: [WebsiteInfo], isFavorite: Bool, index: Int?, parent: BookmarkFolder?) {}
 
     func makeFolder(named title: String, parent: BookmarkFolder?, completion: @escaping (Result<BookmarkFolder, Error>) -> Void) {}
 

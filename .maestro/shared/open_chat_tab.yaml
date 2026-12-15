@@ -14,6 +14,8 @@ appId: com.duckduckgo.mobile.ios
         currentAppVariant: ${APP_VARIANT}
         isRunningUITests: true
         ff.browsingMenuSheetEnabledByDefault: "true"
+        ff.aiChatTabHandoffImprovements: "true"
+- runFlow: dismiss_launch_keyboard.yaml
 
 - tapOn:
     id: "Browser.OmniBar.Button.AIChat"
@@ -27,4 +29,4 @@ appId: com.duckduckgo.mobile.ios
 - runFlow:
     file: dismiss_chat_open_modals.yaml
 
-- assertVisible: "Close tab"
+- assertVisible: "Recent chats"

@@ -255,10 +255,7 @@ final class SitePermissionsCoordinatorTests: XCTestCase {
             Scenario(stored: .allow, global: .deny, system: .authorized,
                      queryState: .granted, expectsPrompt: false, resolution: .grant),
             Scenario(stored: .allow, global: .ask, system: .notDetermined,
-                     queryState: .denied, expectsPrompt: false,
-                     resolution: .deny(systemBlocks: [.init(permissionType: .location,
-                                                              state: .notDetermined,
-                                                              timing: .preexisting)])),
+                     queryState: .prompt, expectsPrompt: true, resolution: .grant),
             Scenario(stored: .allow, global: .ask, system: .denied,
                      queryState: .denied, expectsPrompt: false,
                      resolution: .deny(systemBlocks: [.init(permissionType: .location,
@@ -358,6 +355,8 @@ final class SitePermissionsCoordinatorTests: XCTestCase {
                 switch sourceState {
                 case .storedDeny, .globalNever, .denyOnce:
                     expectedState = .denied
+                case .storedAllow where systemState == .notDetermined:
+                    expectedState = .prompt
                 case .storedAllow, .allowOnce:
                     expectedState = systemState == .authorized ? .granted : .denied
                 case .noDecision, .storedAsk:
@@ -1119,70 +1118,6 @@ final class SitePermissionsCoordinatorTests: XCTestCase {
         XCTAssertTrue(second.store.storedSites.isEmpty)
     }
 
-    func testWhenMediaPermissionsResetThenMediaDismissesBeforeQueuedLocationPrompts() throws {
-        let mediaRequests: [Set<SitePermissionType>] = [[.camera], [.microphone], [.camera, .microphone]]
-        for permissionTypes in mediaRequests {
-            let harness = try Harness()
-            var events = [String]()
-            var respondToMedia: ((SitePermissionPromptDecision) -> Void)?
-            harness.coordinator.request(harness.request(permissionTypes), promptHandler: { _, respond in
-                events.append("media prompt")
-                respondToMedia = respond
-            }, completion: { _ in
-                XCTFail("The caller resolves canceled media bridge replies")
-            })
-            harness.coordinator.request(harness.request([.location]), promptHandler: { _, respond in
-                events.append("location prompt")
-                respond(.denyOnce)
-            }, completion: { resolution in
-                XCTAssertEqual(resolution, .deny(systemBlocks: []))
-                events.append("location completion")
-            })
-
-            harness.coordinator.resetMediaPermissions {
-                events.append("media dismissal")
-            }
-
-            XCTAssertEqual(events, ["media prompt", "media dismissal", "location prompt", "location completion"])
-            try XCTUnwrap(respondToMedia)(.neverAllow)
-            XCTAssertTrue(harness.store.storedSites.isEmpty)
-        }
-    }
-
-    func testWhenMediaPermissionsResetThenActiveLocationAndItsSessionGrantSurvive() async throws {
-        let harness = try Harness()
-        var respondToLocation: ((SitePermissionPromptDecision) -> Void)?
-        let locationCompleted = expectation(description: "Location completes after media rollback")
-        harness.coordinator.request(harness.request([.location]), promptHandler: { _, respond in
-            respondToLocation = respond
-        }, completion: { resolution in
-            XCTAssertEqual(resolution, .grant)
-            locationCompleted.fulfill()
-        })
-        harness.coordinator.request(harness.request([.camera, .microphone]), promptHandler: { _, _ in
-            XCTFail("Queued media requests must be discarded")
-        }, completion: { _ in
-            XCTFail("The caller resolves canceled media bridge replies")
-        })
-
-        harness.coordinator.resetMediaPermissions {
-            XCTFail("The active location prompt must remain visible")
-        }
-        try XCTUnwrap(respondToLocation)(.allowOnce)
-        await fulfillment(of: [locationCompleted], timeout: 1)
-
-        harness.coordinator.resetMediaPermissions {
-            XCTFail("No media presentation remains")
-        }
-        XCTAssertEqual(harness.coordinator.queryState(for: .location, context: harness.context), .granted)
-        var nextLocationResolution: SitePermissionResolution?
-        harness.coordinator.request(harness.request([.location]), promptHandler: { _, _ in
-            XCTFail("The location session grant must survive media rollback")
-        }, completion: { nextLocationResolution = $0 })
-        XCTAssertEqual(nextLocationResolution, .grant)
-        XCTAssertNil(harness.store.decision(for: .location, at: harness.site))
-    }
-
     func testWhenFirstQueuedRequestChoosesNeverAllowThenSecondIsSilentlyDenied() throws {
         let harness = try Harness()
         var responders = [(SitePermissionPromptDecision) -> Void]()
@@ -1476,27 +1411,51 @@ final class SitePermissionsCoordinatorTests: XCTestCase {
         XCTAssertEqual(recovery, .reminder(permissionTypes: [.camera, .microphone]))
     }
 
-    func testWhenStoredAllowHasUndeterminedSystemStateThenItDoesNotRequestAuthorization() throws {
+    func testWhenStoredAllowHasUndeterminedSystemStateThenSitePromptPrecedesAuthorizationRequest() async throws {
         let harness = try Harness()
-        harness.store.setPersistentDecision(.allow, for: .camera, at: harness.site)
-        harness.systemStates[.camera] = .notDetermined
-        harness.authorizationRequester = { _ in
-            XCTFail("Automatic Allow must not trigger the OS prompt")
+        harness.store.setPersistentDecision(.allow, for: .location, at: harness.site)
+        harness.systemStates[.location] = .notDetermined
+        var promptCount = 0
+        var requestedTypes = [SitePermissionType]()
+        harness.authorizationRequester = { permissionType in
+            XCTAssertEqual(promptCount, 1, "Automatic Allow must not trigger the OS prompt before the site prompt")
+            requestedTypes.append(permissionType)
             return .authorized
         }
-        harness.recoveryHandler = { _, completion in
-            XCTFail("A preexisting notDetermined state has no recovery UI")
-            completion()
+        let completion = expectation(description: "Request completes")
+
+        harness.coordinator.request(harness.request([.location]), promptHandler: { _, respond in
+            promptCount += 1
+            respond(.allowWhileUsingSite)
+        }, completion: { resolution in
+            XCTAssertEqual(resolution, .grant)
+            completion.fulfill()
+        })
+
+        await fulfillment(of: [completion], timeout: 1)
+        XCTAssertEqual(promptCount, 1)
+        XCTAssertEqual(requestedTypes, [.location])
+        XCTAssertEqual(harness.store.decision(for: .location, at: harness.site), .allow)
+    }
+
+    func testWhenSitePromptForStoredAllowIsDismissedThenItIsNotShownAgainOnThePage() throws {
+        let harness = try Harness()
+        harness.store.setPersistentDecision(.allow, for: .camera, at: harness.site)
+        harness.store.setPersistentDecision(.allow, for: .microphone, at: harness.site)
+        harness.systemStates[.microphone] = .notDetermined
+        var promptCount = 0
+
+        for _ in 0..<2 {
+            var resolution: SitePermissionResolution?
+            harness.coordinator.request(harness.request([.camera, .microphone]), promptHandler: { _, respond in
+                promptCount += 1
+                respond(.denyOnce)
+            }, completion: { resolution = $0 })
+            XCTAssertEqual(resolution, .deny(systemBlocks: []))
         }
-        var resolution: SitePermissionResolution?
 
-        harness.coordinator.request(harness.request([.camera]), promptHandler: { _, _ in
-            XCTFail("Stored Allow must not show another site prompt")
-        }, completion: { resolution = $0 })
-
-        XCTAssertEqual(resolution, .deny(systemBlocks: [
-            SitePermissionSystemBlock(permissionType: .camera, state: .notDetermined, timing: .preexisting)
-        ]))
+        XCTAssertEqual(promptCount, 1)
+        XCTAssertEqual(harness.coordinator.queryState(for: .microphone, context: harness.context), .denied)
     }
 
     func testWhenFreshSystemRequestIsDeniedThenRecoveryMarksItAsAfterRequest() async throws {
@@ -1603,6 +1562,13 @@ final class SitePermissionsCoordinatorTests: XCTestCase {
         XCTAssertEqual(recovery, .reminder(permissionTypes: [.camera]))
         XCTAssertEqual(harness.store.decision(for: .camera, at: harness.site), .allow)
         XCTAssertEqual(harness.store.decision(for: .microphone, at: harness.site), .allow)
+
+        // The undetermined microphone must not bring back the site prompt while iOS still blocks the camera.
+        recovery = nil
+        harness.coordinator.request(harness.request([.camera, .microphone]), promptHandler: { _, _ in
+            XCTFail("A combined request that iOS already blocks must go straight to the reminder")
+        }, completion: { _ in })
+        XCTAssertEqual(recovery, .reminder(permissionTypes: [.camera]))
     }
 
     func testWhenFreshCombinedSystemRequestsBothFailThenOneCombinedToastIsShown() async throws {

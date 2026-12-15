@@ -51,6 +51,22 @@ final class UTIFooterCardView: UIView {
         didSet { contentTopConstraint?.constant = Self.overlap + (isBelowAnotherCard ? 0 : Constants.contentTopGap) }
     }
 
+    enum Surface {
+        case standard
+        case glass
+        case contrasting
+    }
+
+    var surface: Surface = .standard {
+        didSet {
+            guard oldValue != surface else { return }
+            glassSurfaceView.isHidden = surface != .glass
+            applyColors()
+        }
+    }
+
+    private let glassSurfaceView = UIVisualEffectView(effect: nil)
+
     private let usageRing = UTIFooterUsageRingView()
     private let alertIcon = UIImageView(image: DesignSystemImages.Glyphs.Size16.alertRecolorable)
     private let infoIcon = UIImageView(image: DesignSystemImages.Glyphs.Size16.info)
@@ -71,6 +87,7 @@ final class UTIFooterCardView: UIView {
     private var iconSlotWidthConstraint: NSLayoutConstraint?
     private var iconTextGapConstraint: NSLayoutConstraint?
     private var formattedTitleMessage: UTIFooterMessage?
+    private var titleStyle: UTIFooterMessage.TitleStyle = .standard
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -115,10 +132,12 @@ final class UTIFooterCardView: UIView {
                 titleLabel.accessibilityLabel = nil
                 formattedTitleMessage = nil
             }
-            // A title above a reset line is a headline; a standalone one is body copy.
-            let isStandaloneCopy = message.subtitle == nil
-            titleLabel.font = isStandaloneCopy ? .daxFootnoteRegular() : .daxFootnoteSemibold()
+            titleLabel.font = Self.titleFont(for: message)
             titleLabel.text = message.title
+        }
+        if titleStyle != message.titleStyle {
+            titleStyle = message.titleStyle
+            applyColors()
         }
         // A label can't take a tap on part of its text, so copy carrying a link renders in the text view.
         titleLabel.isHidden = message.link != nil
@@ -164,6 +183,16 @@ final class UTIFooterCardView: UIView {
         onDismissTap?()
     }
 
+    private static func titleFont(for message: UTIFooterMessage) -> UIFont {
+        switch message.titleStyle {
+        case .error:
+            return .daxCaption1()
+        case .standard:
+            // A title above a reset line is a headline; a standalone one is body copy.
+            return message.subtitle == nil ? .daxFootnoteRegular() : .daxFootnoteSemibold()
+        }
+    }
+
     private var allIcons: [UIView] {
         [usageRing, alertIcon, infoIcon, modelSwitchIcon, shieldIcon, giftIcon]
     }
@@ -204,6 +233,20 @@ private extension UTIFooterCardView {
         layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
         clipsToBounds = true
         accessibilityIdentifier = "AIChat.Footer.Card"
+
+        if #available(iOS 26, *) {
+            glassSurfaceView.effect = UIGlassEffect(style: .regular)
+        }
+        glassSurfaceView.translatesAutoresizingMaskIntoConstraints = false
+        glassSurfaceView.isHidden = true
+        glassSurfaceView.isUserInteractionEnabled = false
+        addSubview(glassSurfaceView)
+        NSLayoutConstraint.activate([
+            glassSurfaceView.topAnchor.constraint(equalTo: topAnchor),
+            glassSurfaceView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glassSurfaceView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            glassSurfaceView.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
 
         contentView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(contentView)
@@ -348,8 +391,18 @@ private extension UTIFooterCardView {
     }
 
     func applyColors() {
-        backgroundColor = UIColor(designSystemColor: .surfaceSecondary)
-        titleLabel.textColor = UIColor(designSystemColor: .textPrimary)
+        switch surface {
+        case .glass:
+            backgroundColor = .clear
+        case .contrasting:
+            backgroundColor = UIColor { traits in
+                let fill: DesignSystemColor = traits.userInterfaceStyle == .dark ? .surfaceSecondary : .containerFillTertiary
+                return UIColor(designSystemColor: fill).resolvedColor(with: traits)
+            }
+        case .standard:
+            backgroundColor = UIColor(designSystemColor: .surfaceSecondary)
+        }
+        titleLabel.textColor = UIColor(designSystemColor: titleStyle == .error ? .destructivePrimary : .textPrimary)
         subtitleLabel.textColor = UIColor(designSystemColor: .textSecondary)
         alertIcon.tintColor = UIColor(designSystemColor: .icons)
         infoIcon.tintColor = UIColor(designSystemColor: .iconsSecondary)

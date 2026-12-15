@@ -40,6 +40,12 @@ final class MockCustomURLProvider: CustomConfigurationURLProviding {
         capturedURL = url
     }
 
+    func setSessionURL(_ url: URL, for configuration: Configuration) {
+        capturedConfiguration = configuration
+        capturedConfigurations.append(configuration)
+        capturedURL = url
+    }
+
     func isURLOverridden(for configuration: Configuration) -> Bool {
         return capturedConfigurations.contains(configuration)
     }
@@ -51,11 +57,15 @@ final class MockConfigurationURLProvider: ConfigurationURLProviding {
     var urlsByConfiguration = [Configuration: URL]()
     var capturedConfiguration: Configuration?
     var capturedConfigurations: [Configuration] = []
+    private let lock = NSLock()
 
+    // ConfigurationFetcher.fetch(all:) calls this from concurrent child tasks.
     func url(for configuration: Configuration) -> URL {
-        capturedConfiguration = configuration
-        capturedConfigurations.append(configuration)
-        return urlsByConfiguration[configuration] ?? url
+        lock.withLock {
+            capturedConfiguration = configuration
+            capturedConfigurations.append(configuration)
+            return urlsByConfiguration[configuration] ?? url
+        }
     }
 }
 #endif

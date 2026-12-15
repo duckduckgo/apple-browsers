@@ -67,7 +67,8 @@ final class PreferencesViewController: NSViewController {
         subscriptionManager: any SubscriptionManager,
         winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
         pinningManager: PinningManager,
-        adBlockingAvailability: AdBlockingAvailabilityProviding
+        adBlockingAvailability: AdBlockingAvailabilityProviding,
+        webExtensionAvailability: WebExtensionAvailabilityProviding
     ) {
         self.tabCollectionViewModel = tabCollectionViewModel
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -95,7 +96,9 @@ final class PreferencesViewController: NSViewController {
                                         duckPlayerPreferences: duckPlayerPreferences,
                                         youTubeAdBlockingPreferences: youTubeAdBlockingPreferences,
                                         winBackOfferVisibilityManager: winBackOfferVisibilityManager,
-                                        adBlockingAvailability: adBlockingAvailability)
+                                        adBlockingAvailability: adBlockingAvailability,
+                                        webExtensionAvailability: webExtensionAvailability,
+                                        subscriptionStateSimulator: Application.appDelegate.subscriptionStateSimulator)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -116,7 +119,10 @@ final class PreferencesViewController: NSViewController {
                                                   aiChatURLSettings: aiChatRemoteSettings,
                                                   wideEvent: Application.appDelegate.wideEvent,
                                                   pinningManager: pinningManager,
-                                                  permissionManager: permissionManager)
+                                                  permissionManager: permissionManager,
+                                                  privacyConfigurationManager: privacyConfigurationManager,
+                                                  webExtensionManager: Application.appDelegate.webExtensionManager,
+                                                  windowControllersManager: Application.appDelegate.windowControllersManager)
         let host = NSHostingView(rootView: prefRootView)
         view.addAndLayout(host)
     }

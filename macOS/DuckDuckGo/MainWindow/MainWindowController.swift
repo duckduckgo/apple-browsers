@@ -20,10 +20,12 @@ import Cocoa
 import Combine
 import Common
 import ConcurrencyExtensions
+import FeatureFlags_macOS
 import FoundationExtensions
 import os.log
 import PixelKit
 import PrivacyConfig
+import UIComponents
 import WebKit
 
 @MainActor
@@ -36,11 +38,13 @@ final class MainWindowController: NSWindowController {
     let fireWindowOpenTrigger: FireWindowOpenTrigger?
     private let appearancePreferences: AppearancePreferences = NSApp.delegateTyped.appearancePreferences
     let fullscreenController = FullscreenController()
+    /// The tab sidebar replaces the tab bar and the navigation bar becomes the top row; the toolbar grows to its height so the traffic lights center on it.
+    private var isTabSidebarMode = false
+    private var isInFullScreen = false
 
     let themeManager: ThemeManaging
     var themeUpdateCancellable: AnyCancellable?
 
-    private let featureFlagger: FeatureFlagger?
     private weak var windowControllersManager: WindowControllersManager?
 
     private(set) var lastWindowDidBecomeKeyTimestamp: TimeInterval = 0
@@ -58,8 +62,8 @@ final class MainWindowController: NSWindowController {
          fireWindowOpenTrigger: FireWindowOpenTrigger? = nil,
          fireViewModel: FireViewModel,
          themeManager: ThemeManaging,
-         featureFlagger: FeatureFlagger? = nil,
-         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager) {
+         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager,
+         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger) {
 
         // Compute initial window frame
         let frame = InitialWindowFrameProvider.initialFrame()
@@ -80,8 +84,8 @@ final class MainWindowController: NSWindowController {
         fireWindowSession?.addWindow(window)
 
         self.themeManager = themeManager
-        self.featureFlagger = featureFlagger
         self.windowControllersManager = windowControllersManager
+        self.featureFlagger = featureFlagger
 
         super.init(window: window)
 
@@ -91,6 +95,7 @@ final class MainWindowController: NSWindowController {
         subscribeToBurningData()
         subscribeToResolutionChange()
         subscribeToFullScreenToolbarChanges()
+        subscribeToTabSidebarSetting()
         subscribeToKeyWindow()
         subscribeToThemeChanges()
         subscribeToEffectiveAppearance()
@@ -168,41 +173,14 @@ final class MainWindowController: NSWindowController {
         startOnboardingIfNeeded()
     }
 
-    /// Automation runs and overridden onboarding would enrol without being real first runs.
-    private var isEligibleForNonBlockingExperiment: Bool {
-        let launchOptions = LaunchOptionsHandler()
-        guard !launchOptions.isAutomationSession,
-              case .notOverridden = launchOptions.onboardingStatus else { return false }
-        return true
-    }
-
     private func startOnboardingIfNeeded() {
         guard shouldShowOnboarding, let selectedTab = mainViewController.tabCollectionViewModel.selectedTabViewModel?.tab else {
             return
         }
 
-        let experiment = featureFlagger.map(OnboardingNonBlockingExperiment.init)
-        if isEligibleForNonBlockingExperiment {
-            experiment?.enroll()
-        }
-        let isNonBlocking = experiment?.isNonBlocking == true
-        if isNonBlocking, windowControllersManager?.hasOnboardingTab == true {
-            return
-        }
-
         selectedTab.startOnboarding()
-        configureOnboardingInteraction(for: selectedTab, isNonBlocking: isNonBlocking)
-    }
-
-    private func configureOnboardingInteraction(for tab: Tab, isNonBlocking: Bool) {
-        if isNonBlocking {
-            // Track the source before selection can change or the page can be closed.
-            windowControllersManager?.setOnboardingTab(tab)
-            tab.onboardingActionsManager?.installNonBlockingHandlers()
-        } else {
-            // Lock immediately to avoid flicker while the onboarding script loads.
-            userInteraction(prevented: true)
-        }
+        // Lock immediately to avoid flicker while the onboarding script loads.
+        windowControllersManager?.setUserInteractionLock(.locked())
     }
 
     private func subscribeToResolutionChange() {
@@ -244,6 +222,7 @@ final class MainWindowController: NSWindowController {
             .compactMap { $0.userInfo?[AppearancePreferences.Constants.showTabsAndBookmarksBarOnFullScreenParameter] as? Bool }
             .sink { [weak self] showTabsAndBookmarksBarOnFullScreen in
                 if self?.window?.isFullScreen == true {
+                    self?.mainViewController.tabSidebarViewController?.handle(.fullScreen(!showTabsAndBookmarksBarOnFullScreen))
                     if showTabsAndBookmarksBarOnFullScreen {
                         self?.showTabBarAndBookmarksBar()
                     } else {
@@ -252,6 +231,40 @@ final class MainWindowController: NSWindowController {
                 }
             }
             .store(in: &cancellables)
+    }
+
+    private func subscribeToTabSidebarSetting() {
+        guard !mainViewController.isInPopUpWindow else { return }
+        appearancePreferences.isTabSidebarEnabledPublisher
+            .sink { [weak self] isEnabled in
+                self?.setTabSidebarMode(isEnabled)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setTabSidebarMode(_ isEnabled: Bool) {
+        guard isEnabled != isTabSidebarMode else { return }
+        isTabSidebarMode = isEnabled
+        mainViewController.setTabSidebarEnabled(isEnabled)
+        // In full screen the toolbar is gone only when the full-screen setting hides the tab bar; otherwise rebuild it for the new layout.
+        if !isInFullScreen || appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
+            setupToolbar()
+        }
+        applyThemeStyle()
+    }
+
+    /// Leaves as much room right of the zoom button as left of the close button, and pads the open list so its favicons
+    /// sit under the close button's centre; kept while full screen hides the buttons.
+    private func updateTabSidebarTrafficLightMetrics() {
+        guard isTabSidebarMode, !isInFullScreen,
+              let close = window?.standardWindowButton(.closeButton),
+              let zoom = window?.standardWindowButton(.zoomButton) else { return }
+        zoom.superview?.layoutSubtreeIfNeeded()
+        let closeFrame = close.convert(close.bounds, to: nil)
+        let zoomFrame = zoom.convert(zoom.bounds, to: nil)
+        let faviconInset = TabSidebarMetrics.rowHorizontalPadding + TabSidebarMetrics.faviconSize / 2
+        mainViewController.tabSidebarViewController?.setTrafficLightMetrics(railWidth: zoomFrame.maxX + closeFrame.minX,
+                                                                            expandedListPadding: max(0, closeFrame.midX - faviconInset))
     }
 
     private func subscribeToKeyWindow() {
@@ -283,16 +296,31 @@ final class MainWindowController: NSWindowController {
         // animation retains the toolbar in tests
         if [.unitTests, .integrationTests].contains(AppVersion.runType) { return }
 #endif
+        // The navigation bar is the top row with the tab sidebar; in full screen a toolbar would cover it.
+        if isTabSidebarMode && isInFullScreen {
+            window?.toolbar = nil
+            return
+        }
         // Empty toolbar ensures that window buttons are centered vertically
         window?.toolbar = NSToolbar()
-        window?.toolbar?.showsBaselineSeparator = true
-        window?.toolbarStyle = .unifiedCompact
+        window?.toolbar?.showsBaselineSeparator = !isTabSidebarMode
+        // `.unified` is as tall as the navigation bar, so the traffic lights center on it.
+        window?.toolbarStyle = isTabSidebarMode ? .unified : .unifiedCompact
+        window?.titlebarSeparatorStyle = isTabSidebarMode ? .none : .automatic
         moveTabBarView(toTitlebarView: true)
+        updateTabSidebarTrafficLightMetrics()
     }
 
+    private let featureFlagger: FeatureFlagger
+    private var trafficLightAlphaObserver: TrafficLightAlphaObserver?
     private var trafficLightsAlphaCancellables = [AnyCancellable]()
     private func subscribeToTrafficLightsAlpha() {
         guard let window else {
+            return
+        }
+
+        if featureFlagger.isFeatureOn(.trafficLightObserver) {
+            trafficLightAlphaObserver = TrafficLightAlphaObserver(window: window)
             return
         }
 
@@ -336,24 +364,22 @@ final class MainWindowController: NSWindowController {
                     didMoveTabBarForFireAnimation = true
                 } else if burningData == nil, didMoveTabBarForFireAnimation {
                     moveTabBarView(toTitlebarView: true)
-                    setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
                     didMoveTabBarForFireAnimation = false
                 }
             }
     }
 
-    func userInteraction(prevented: Bool, forBurning: Bool = false) {
-        mainViewController.userInteraction(prevented: prevented)
+    func userInteraction(lock: UserInteractionLock) {
+        mainViewController.userInteraction(lock: lock)
 
-        NSApplication.shared.mainMenuTyped.menuItemsForUserPrevention.forEach { $0.isEnabled = !prevented }
+        NSApplication.shared.mainMenuTyped.menuItemsForUserPrevention.forEach { $0.isEnabled = !lock.isLocked }
+    }
 
-        guard forBurning else { return }
-        if prevented {
-            window?.styleMask.remove(.closable)
-            mainViewController.view.makeMeFirstResponder()
-        } else {
-            window?.styleMask.update(with: .closable)
-            mainViewController.adjustFirstResponder()
+    /// Replaces the window's tabs even while it's locked, then locks the new tab too.
+    func replaceTabs(with tab: Tab) {
+        mainViewController.tabCollectionViewModel.removeAllTabs(andAppend: tab, forceChange: true)
+        if let lock = windowControllersManager?.userInteractionLock {
+            userInteraction(lock: lock)
         }
     }
 
@@ -370,6 +396,9 @@ final class MainWindowController: NSWindowController {
             // https://app.asana.com/1/137249556945/project/1201048563534612/task/1209999815083499?focus=true
             newParentView.layer?.masksToBounds = true
             newParentView.addSubview(tabBarViewController.view)
+            // The toolbar may have been rebuilt (e.g. when the tab bar is shown again in or after full screen),
+            // so restore the titlebar's opaque background whenever the tab bar is placed back into it.
+            setTitlebarBackgroundColor(titlebarBackgroundColor(theme: theme))
         } else {
             newParentView.addSubview(tabBarViewController.view, positioned: .below, relativeTo: mainViewController.fireViewController.view)
         }
@@ -446,14 +475,22 @@ final class MainWindowController: NSWindowController {
 extension MainWindowController: ThemeUpdateListening {
 
     func applyThemeStyle(theme: ThemeStyleProviding) {
-        // Prevent a 2px white line from appearing above the tab bar on macOS 26
-        window?.backgroundColor = theme.colorsProvider.baseBackgroundColor
+        // Prevent a 2px white line from appearing above the tab bar on macOS 26.
+        // With the tab sidebar the window is see-through, so the sidebar's material blurs what's behind it;
+        // the sidebar, navigation bar and page cover every point of it.
+        window?.backgroundColor = isTabSidebarMode ? .clear : theme.colorsProvider.baseBackgroundColor
+        window?.isOpaque = !isTabSidebarMode
 
         // The tab bar is added to the titlebarView with a 2pt top padding on Liquid Glass,
         // leaving a thin strip above it that shows through to whatever is behind the titlebarView.
         // In fullscreen the titlebarView lives in an auxiliary window whose contentView is opaque
         // white, so coloring the titlebarView's layer itself is the only way to fill that strip.
-        setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
+        setTitlebarBackgroundColor(titlebarBackgroundColor(theme: theme))
+    }
+
+    /// With the tab sidebar, the navigation bar draws under the titlebar itself.
+    private func titlebarBackgroundColor(theme: ThemeStyleProviding) -> NSColor {
+        isTabSidebarMode ? .clear : theme.colorsProvider.baseBackgroundColor
     }
 }
 
@@ -486,19 +523,31 @@ extension MainWindowController: NSWindowDelegate {
     }
 
     func windowWillEnterFullScreen(_ notification: Notification) {
+        isInFullScreen = true
         mainViewController.tabBarViewController.draggingSpace.isHidden = true
         mainViewController.windowWillEnterFullScreen()
+        mainViewController.tabSidebarViewController?.handle(.fullScreen(!appearancePreferences.showTabsAndBookmarksBarOnFullScreen))
 
         if !appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             hideTabBarAndBookmarksBar()
+        } else if isTabSidebarMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.setupToolbar()
+            }
         }
     }
 
     func windowWillExitFullScreen(_ notification: Notification) {
+        isInFullScreen = false
         mainViewController.tabBarViewController.draggingSpace.isHidden = false
+        mainViewController.tabSidebarViewController?.handle(.fullScreen(false))
 
         if !appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             showTabBarAndBookmarksBar()
+        } else if isTabSidebarMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.setupToolbar()
+            }
         }
 
         fullscreenController.resetFullscreenExitFlag()
@@ -645,7 +694,6 @@ extension MainWindowController: NSWindowDelegate {
             !windowControllersManager.mainWindowControllers.contains(where: { $0 === self })
         }
         guard isWindowClosing,
-              (featureFlagger ?? Application.appDelegate.featureFlagger).isFeatureOn(.webExtensionSharedPinnedTabWindowClose),
               !context.openWindows.contains(where: { $0 === self }) else { return nil }
 
         return webExtensionTabsClosing(with: windowControllersManager)

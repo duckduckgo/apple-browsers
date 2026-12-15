@@ -45,6 +45,13 @@ protocol Promo {
     /// Default: empty (no coexistence exceptions).
     var coexistingPromoIDs: Set<String> { get }
 
+    /// IDs of promos that can't be visible at the same time as this one, whatever their severity.
+    ///
+    /// For promos the global rules never block, such as two low-severity promos that share a spot.
+    /// One promo declaring it is enough.
+    /// Default: empty (no additional conflicts).
+    var conflictingPromoIDs: Set<String> { get }
+
     /// When false, this promo can show even if the global cooldown for its PromoInitiated type hasn't elapsed.
     /// Default: true for internal promos; false for external promos.
     var respectsGlobalCooldown: Bool { get }
@@ -56,6 +63,12 @@ protocol Promo {
     /// When true, triggers can show this promo before onboarding is completed.
     /// Default: false.
     var canShowDuringOnboarding: Bool { get }
+
+    /// When true, this promo can show over visible promos, which stay visible underneath it.
+    /// It isn't retracted when an external promo becomes visible.
+    /// This should be used only in very rare cases that are pre-validated (e.g. with a PFR).
+    /// Default: false.
+    var showsOverVisiblePromos: Bool { get }
 
     /// Provides dynamic promo behavior (eligibility, show, hide).
     /// Delegate should be set by feature module when their dependencies are ready.
@@ -72,9 +85,11 @@ struct InternalPromo: Promo {
     let promoType: PromoType
     let context: PromoContext
     let coexistingPromoIDs: Set<String>
+    let conflictingPromoIDs: Set<String>
     let respectsGlobalCooldown: Bool
     let setsGlobalCooldown: Bool
     let canShowDuringOnboarding: Bool
+    let showsOverVisiblePromos: Bool
 
     var delegate: (any PromoDelegate)?
 
@@ -84,9 +99,11 @@ struct InternalPromo: Promo {
          promoType: PromoType,
          context: PromoContext,
          coexistingPromoIDs: Set<String> = [],
+         conflictingPromoIDs: Set<String> = [],
          respectsGlobalCooldown: Bool = true,
          setsGlobalCooldown: Bool = true,
          canShowDuringOnboarding: Bool = false,
+         showsOverVisiblePromos: Bool = false,
          delegate: InternalPromoDelegate? = nil) {
         self.id = id
         self.triggers = triggers
@@ -94,9 +111,11 @@ struct InternalPromo: Promo {
         self.promoType = promoType
         self.context = context
         self.coexistingPromoIDs = coexistingPromoIDs
+        self.conflictingPromoIDs = conflictingPromoIDs
         self.respectsGlobalCooldown = respectsGlobalCooldown
         self.setsGlobalCooldown = setsGlobalCooldown
         self.canShowDuringOnboarding = canShowDuringOnboarding
+        self.showsOverVisiblePromos = showsOverVisiblePromos
         self.delegate = delegate
     }
 }
@@ -114,6 +133,9 @@ struct ExternalPromo: Promo {
     let coexistingPromoIDs: Set<String>
     let setsGlobalCooldown: Bool
 
+    /// External promos show themselves; an internal promo declares the conflict to be kept from showing with one
+    let conflictingPromoIDs: Set<String> = []
+
     /// External promos show themselves without PromoService triggers
     let triggers: Set<PromoTrigger> = []
 
@@ -122,6 +144,9 @@ struct ExternalPromo: Promo {
 
     /// The onboarding gate applies to triggers, which external promos don't have
     let canShowDuringOnboarding: Bool = false
+
+    /// External promos aren't shown by PromoService; they show themselves, and PromoService retracts visible promos that conflict with them
+    let showsOverVisiblePromos: Bool = false
 
     var delegate: (any PromoDelegate)?
 

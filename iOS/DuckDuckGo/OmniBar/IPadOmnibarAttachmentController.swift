@@ -27,12 +27,15 @@ import PixelKit
 final class IPadOmnibarDraft {
     var text = ""
     var attachments: [UnifiedToggleInputAttachment] = []
+    /// The unsent model pick on this tab; `nil` means the new-chat default.
+    var modelSelection = UTIModelSelection()
     private(set) var generation = UUID()
     private(set) var isValid = true
 
     func clear() {
         text = ""
         attachments = []
+        modelSelection = UTIModelSelection()
         generation = UUID()
     }
 
@@ -47,6 +50,7 @@ final class IPadOmnibarAttachmentController {
 
     private let store: UTIModelStore
     private let keepsUnavailableAttachmentButtonVisible: Bool
+    private let pixelFiring: PixelFiring?
     private let presenter = UnifiedToggleInputAttachmentPresenter()
     private let fallbackDraft = IPadOmnibarDraft()
     private weak var boundDraft: IPadOmnibarDraft?
@@ -56,9 +60,16 @@ final class IPadOmnibarAttachmentController {
 
     weak var attachmentsStripView: UnifiedToggleInputAttachmentsStripView? {
         didSet {
-            attachmentsStripView?.onAttachmentRemoved = { _, attachment, isUserInitiated in
+            attachmentsStripView?.onAttachmentRemoved = { [weak self] _, attachment, isUserInitiated in
                 guard isUserInitiated else { return }
-                UnifiedToggleInputCoordinatorPixelHelper.fireAttachmentRemovedPixel(for: attachment, surface: .addressBar)
+                if attachment.pastedText != nil {
+                    self?.firePastedTextPixel(.removed)
+                } else {
+                    UnifiedToggleInputCoordinatorPixelHelper.fireAttachmentRemovedPixel(for: attachment, surface: .addressBar)
+                }
+            }
+            attachmentsStripView?.onAttachmentTapped = { [weak self] id in
+                self?.presentPastedTextSheet(id: id)
             }
         }
     }
@@ -69,9 +80,18 @@ final class IPadOmnibarAttachmentController {
     /// Requested after a picker completes, so the omnibar can ensure it stays expanded.
     var onExpandRequested: (() -> Void)?
 
-    init(store: UTIModelStore, keepsUnavailableAttachmentButtonVisible: Bool = false) {
+    /// The prompt limit and the rest of the draft the sheet counts with the paste; the omnibar's length gate answers.
+    var pastedTextSheetMode: ((AIChatPastedText) -> PastedTextSheetMode)?
+
+    /// Runs once per sheet however it closed, so the omnibar can bring the input back.
+    var onPastedTextSheetDismissed: (() -> Void)?
+
+    private(set) var isPresentingPastedTextSheet = false
+
+    init(store: UTIModelStore, keepsUnavailableAttachmentButtonVisible: Bool = false, pixelFiring: PixelFiring? = PixelKit.shared) {
         self.store = store
         self.keepsUnavailableAttachmentButtonVisible = keepsUnavailableAttachmentButtonVisible
+        self.pixelFiring = pixelFiring
 
         presenter.pickerCallbacksProvider = { [weak self] in
             self?.makePickerCallbacks() ?? .init()
@@ -144,6 +164,52 @@ final class IPadOmnibarAttachmentController {
         attachmentsStripView?.addAttachment(attachment)
     }
 
+    // MARK: - Pasted text
+
+    /// A long paste the text view declined becomes a chip in the current draft.
+    func addPastedText(_ text: String) {
+        addAttachment(.pastedText(AIChatPastedText(content: text)), to: currentDraft)
+        firePastedTextPixel(.attached)
+        onExpandRequested?()
+    }
+
+    /// Opens the shared sheet above whatever the omnibar's presenter already shows.
+    func presentPastedTextSheet(id: UUID) {
+        guard let pastedText = currentAttachments.first(where: { $0.id == id })?.pastedText,
+              let host = presenterProvider?() else { return }
+        let draft = currentDraft
+        let mode = pastedTextSheetMode?(pastedText) ?? .editable(limit: 0)
+        firePastedTextPixel(.sheetOpened)
+        isPresentingPastedTextSheet = true
+        PastedTextSheetPresenter.present(pastedText, mode: mode, from: host) { [weak self] outcome in
+            guard let self else { return }
+            isPresentingPastedTextSheet = false
+            if case .saved(let edited) = outcome {
+                replacePastedText(id: id, with: edited, in: draft)
+            }
+            onPastedTextSheetDismissed?()
+        }
+    }
+
+    private func replacePastedText(id: UUID, with pastedText: AIChatPastedText, in draft: IPadOmnibarDraft) {
+        guard draft.isValid, let index = draft.attachments.firstIndex(where: { $0.id == id }) else { return }
+        let attachment = UnifiedToggleInputAttachment.pastedText(pastedText)
+        draft.attachments[index] = attachment
+        firePastedTextPixel(.edited)
+        guard currentDraft === draft else { return }
+        isRenderingDraft = true
+        defer { isRenderingDraft = false }
+        attachmentsStripView?.replaceAttachment(id: id, with: attachment)
+    }
+
+    func reportMenuShown() {
+        pixelFiring?.fire(UnifiedToggleInputAttachMenuPixel.shown(surface: .addressBar, simplifiedPromptBox: false), frequency: .dailyAndCount)
+    }
+
+    private func firePastedTextPixel(_ action: UnifiedToggleInputPastedTextPixel.Action) {
+        pixelFiring?.fire(UnifiedToggleInputPastedTextPixel(action: action, surface: .addressBar), frequency: .dailyAndCount)
+    }
+
     // MARK: - Availability
 
     /// Whether the selected model accepts any attachment kind (so the button should be shown at all).
@@ -164,6 +230,10 @@ final class IPadOmnibarAttachmentController {
         guard isAttachButtonAvailable, canAttachMore else { return nil }
         return presenter.makeAttachmentMenu(
             presenterProvider: { [weak self] in self?.presenterProvider?() },
+            onItemSelected: { [weak self] in
+                self?.pixelFiring?.fire(UnifiedToggleInputAttachMenuPixel.itemSelected($0, surface: .addressBar,
+                                                                                         simplifiedPromptBox: false), frequency: .dailyAndCount)
+            },
             photoSelectionLimit: attachmentPolicy.canAttachImages ? attachmentPolicy.remainingImagesForPicker : 0,
             canAttachFile: canPresentFilePicker,
             allowedFileTypes: allowedFileUTTypes
@@ -256,7 +326,11 @@ final class IPadOmnibarAttachmentController {
             return
         }
 
-        PixelKit.fire(Pixel.Event.unifiedToggleInputFileAttached, frequency: .dailyAndCount, options: .parameters(["surface": UnifiedToggleInputPixelSurface.addressBar.rawValue, "source": "file_picker"]))
+        PixelKit.fire(Pixel.Event.unifiedToggleInputFileAttached, frequency: .dailyAndCount, options: .parameters([
+            "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue,
+            "source": "file_picker",
+            UnifiedToggleInputCoordinatorPixelHelper.simplifiedPromptBoxKey: UnifiedToggleInputCoordinatorPixelHelper.simplifiedPromptBoxValue(false)
+        ]))
         addAttachment(.file(fileAttachment), to: draft)
     }
 

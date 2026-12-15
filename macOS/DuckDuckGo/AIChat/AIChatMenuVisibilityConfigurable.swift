@@ -49,18 +49,6 @@ protocol AIChatMenuVisibilityConfigurable {
     /// - Returns: `true` if the address bar shortcut when typing should be displayed; otherwise, `false`.
     var shouldDisplayAddressBarShortcutWhenTyping: Bool { get }
 
-    /// This property validates user settings to determine if the shortcut
-    /// should be presented to the user.
-    ///
-    /// - Returns: `true` if the application menu shortcut should be displayed; otherwise, `false`.
-    var shouldDisplayApplicationMenuShortcut: Bool { get }
-
-    /// This property validates user settings to determine if the Duck.ai submenu
-    /// should be presented in the more options (hamburger) menu.
-    ///
-    /// - Returns: `true` if the more options menu shortcut should be displayed; otherwise, `false`.
-    var shouldDisplayMoreOptionsMenuShortcut: Bool { get }
-
     /// This property determines whether AI Chat should open in the sidebar.
     ///
     /// - Returns: `true` if AI Chat should open in the sidebar; otherwise, `false`.
@@ -94,7 +82,9 @@ protocol AIChatMenuVisibilityConfigurable {
     /// - Returns: `true` if the attach-selection menu action should be displayed; otherwise, `false`.
     var shouldDisplaySelectionContextMenuItem: Bool { get }
 
-    /// A publisher that emits a value when either the `shouldDisplayApplicationMenuShortcut`  settings, backed by storage, are changed.
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool
+
+    /// A publisher that emits a value when the Duck.ai menu visibility settings, backed by storage, are changed.
     ///
     /// This allows subscribers to react to changes in the visibility settings of the application menu
     /// and toolbar shortcuts.
@@ -140,12 +130,10 @@ final class AIChatMenuConfiguration: AIChatMenuVisibilityConfigurable {
         shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatSelectionContext)
     }
 
-    var shouldDisplayApplicationMenuShortcut: Bool {
-        return shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatMainMenuShortcut)
-    }
-
-    var shouldDisplayMoreOptionsMenuShortcut: Bool {
-        return shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatMoreOptionsMenuShortcut)
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool {
+        shouldDisplayAnyAIChatFeature
+            && featureFlagger.isFeatureOn(.aiChatPageContext)
+            && featureFlagger.isFeatureOn(onSERP ? .aiChatAskAboutSerpPage : .aiChatAskAboutLinkedPage)
     }
 
     var shouldDisplayAddressBarShortcut: Bool {
@@ -161,7 +149,10 @@ final class AIChatMenuConfiguration: AIChatMenuVisibilityConfigurable {
     }
 
     var shouldAutomaticallySendPageContext: Bool {
-        shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatPageContext) && storage.shouldAutomaticallySendPageContext
+        guard shouldDisplayAnyAIChatFeature, featureFlagger.isFeatureOn(.aiChatPageContext) else {
+            return false
+        }
+        return featureFlagger.isFeatureOn(.aiChatPageContextAutoAttach) || storage.shouldAutomaticallySendPageContext
     }
 
     var shouldAutomaticallySendPageContextTelemetryValue: Bool? {
@@ -191,22 +182,8 @@ final class AIChatMenuConfiguration: AIChatMenuVisibilityConfigurable {
             storage.showSearchAndDuckAITogglePublisher.removeDuplicates().eraseToAnyPublisher(),
         ]
 
-        let mainMenuShortcutFlagPublisher = featureFlagger.updatesPublisher
-            .map { [weak self] in self?.featureFlagger.isFeatureOn(.aiChatMainMenuShortcut) ?? false }
-            .removeDuplicates()
-            .map { _ in () }
-            .eraseToAnyPublisher()
-
-        let moreOptionsMenuShortcutFlagPublisher = featureFlagger.updatesPublisher
-            .map { [weak self] in self?.featureFlagger.isFeatureOn(.aiChatMoreOptionsMenuShortcut) ?? false }
-            .removeDuplicates()
-            .map { _ in () }
-            .eraseToAnyPublisher()
-
         Publishers.MergeMany(storagePublishers)
             .map { _ in () }
-            .merge(with: mainMenuShortcutFlagPublisher)
-            .merge(with: moreOptionsMenuShortcutFlagPublisher)
             .sink { [weak self] in
                 self?.valuesChangedPublisher.send()
             }.store(in: &cancellables)

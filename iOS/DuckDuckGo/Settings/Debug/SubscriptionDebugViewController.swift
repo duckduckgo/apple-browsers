@@ -24,6 +24,7 @@ import BrowserServicesKit
 import FoundationExtensions
 import Subscription
 import Core
+import Common
 import VPN
 import StoreKit
 import PrivacyConfig
@@ -33,6 +34,7 @@ import UIComponents
 import Lottie
 import FeatureFlags_iOS
 import Persistence
+import PixelKit
 
 protocol SubscriptionDebugSettingsPersisting {
     var isDebugOverlayEnabled: Bool { get set }
@@ -63,7 +65,11 @@ final class SubscriptionDebugViewController: UITableViewController {
     private let reporter: SubscriptionDataReporting
     private var debugSettings: any SubscriptionDebugSettingsPersisting
 
-    var keyValueStore: ThrowingKeyValueStoring?
+    let keyValueStore: ThrowingKeyValueStoring
+
+    private var subscriptionStateSimulator: SubscriptionStateSimulating {
+        SubscriptionStateSimulator(keyValueStore: keyValueStore, isAllowed: { true })
+    }
 
     private var subscriptionManager: SubscriptionManager {
         AppDependencyProvider.shared.subscriptionManager
@@ -75,20 +81,23 @@ final class SubscriptionDebugViewController: UITableViewController {
         AppDependencyProvider.shared.subscriptionManager.currentEnvironment
     }
 
-    init?(coder: NSCoder,
-          subscriptionDataReporter: SubscriptionDataReporting,
-          debugSettings: any SubscriptionDebugSettingsPersisting) {
+    init(subscriptionDataReporter: SubscriptionDataReporting,
+         debugSettings: any SubscriptionDebugSettingsPersisting,
+         keyValueStore: ThrowingKeyValueStoring) {
+        self.keyValueStore = keyValueStore
         self.reporter = subscriptionDataReporter
         self.debugSettings = debugSettings
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
     }
     
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError("Use init(coder:subscriptionDataReporter:debugSettings:) instead")
+        fatalError("init(coder:) has not been implemented")
     }
 
     private let titles = [
         Sections.authorization: "Authentication",
+        Sections.backgroundTokenRefresh: "Background Token Refresh",
         Sections.api: "Make API Call",
         Sections.appstore: "App Store",
         Sections.environment: "Environment",
@@ -106,6 +115,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     enum Sections: Int, CaseIterable {
         case authorization
+        case backgroundTokenRefresh
         case api
         case appstore
         case environment
@@ -125,12 +135,18 @@ final class SubscriptionDebugViewController: UITableViewController {
         case restoreSubscription
         case clearAuthData
         case showAccountDetails
+        case simulateSubscriptionState
+    }
+
+    enum BackgroundTokenRefreshRows: Int, CaseIterable {
+        case configure
     }
 
     enum SubscriptionRows: Int, CaseIterable {
         case validateToken
         case checkEntitlements
         case getSubscription
+        case manageTokens
     }
 
     enum AppStoreRows: Int, CaseIterable {
@@ -209,6 +225,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         loadExpirationReminderStatus()
+        tableView.reloadData()
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
@@ -221,7 +238,8 @@ final class SubscriptionDebugViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .value1, reuseIdentifier: "Cell")
 
         cell.textLabel?.textColor = UIColor.label
         cell.detailTextLabel?.text = nil
@@ -238,6 +256,20 @@ final class SubscriptionDebugViewController: UITableViewController {
                 cell.textLabel?.text = "Remove Subscription From This Device"
             case .showAccountDetails:
                 cell.textLabel?.text = "Show Account Details"
+            case .simulateSubscriptionState:
+                cell.textLabel?.text = "Simulate Subscription State"
+                cell.detailTextLabel?.text = subscriptionStateSimulator.simulatedState?.title ?? "Off"
+                cell.accessoryType = .disclosureIndicator
+            case .none:
+                break
+            }
+
+
+        case .backgroundTokenRefresh:
+            switch BackgroundTokenRefreshRows(rawValue: indexPath.row) {
+            case .configure:
+                cell.textLabel?.text = "Intervals and Status"
+                cell.accessoryType = .disclosureIndicator
             case .none:
                 break
             }
@@ -250,6 +282,9 @@ final class SubscriptionDebugViewController: UITableViewController {
                 cell.textLabel?.text = "Check Entitlements"
             case .getSubscription:
                 cell.textLabel?.text = "Get Subscription Details"
+            case .manageTokens:
+                cell.textLabel?.text = "Manage Tokens"
+                cell.accessoryType = .disclosureIndicator
 
             case .none:
                 break
@@ -418,6 +453,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Sections(rawValue: section) {
         case .authorization: return AuthorizationRows.allCases.count
+        case .backgroundTokenRefresh: return BackgroundTokenRefreshRows.allCases.count
         case .api: return SubscriptionRows.allCases.count
         case .appstore: return AppStoreRows.allCases.count
         case .environment: return EnvironmentRows.allCases.count
@@ -442,6 +478,12 @@ final class SubscriptionDebugViewController: UITableViewController {
             case .restoreSubscription: openSubscriptionRestoreFlow()
             case .clearAuthData: clearAuthData()
             case .showAccountDetails: showAccountDetails()
+            case .simulateSubscriptionState: showSimulateSubscriptionState()
+            default: break
+            }
+        case .backgroundTokenRefresh:
+            switch BackgroundTokenRefreshRows(rawValue: indexPath.row) {
+            case .configure: showBackgroundTokenRefreshDebug()
             default: break
             }
         case .appstore:
@@ -455,6 +497,7 @@ final class SubscriptionDebugViewController: UITableViewController {
             case .validateToken: validateToken()
             case .checkEntitlements: checkEntitlements()
             case .getSubscription: getSubscriptionDetails()
+            case .manageTokens: showTokenManagement()
             default: break
             }
         case .environment:
@@ -493,6 +536,24 @@ final class SubscriptionDebugViewController: UITableViewController {
             break
         }
         tableView.deselectRow(at: indexPath, animated: true)
+    }
+
+    // MARK: Simulate Subscription State
+
+    private func showSimulateSubscriptionState() {
+        let view = SimulateSubscriptionStateView(simulator: subscriptionStateSimulator)
+        navigationController?.pushViewController(UIHostingController(rootView: view), animated: true)
+    }
+
+    private func showBackgroundTokenRefreshDebug() {
+        let featureFlagger = featureFlagger
+        let viewModel = SubscriptionTokenRefreshDebugViewModel(
+            settings: SubscriptionTokenRefreshDebugSettings(keyValueStore: keyValueStore),
+            isFeatureEnabled: { featureFlagger.isFeatureOn(.authBackgroundTokenRefresh) },
+            isInternalUser: { featureFlagger.internalUserDecider.isInternalUser }
+        )
+        let controller = UIHostingController(rootView: SubscriptionTokenRefreshDebugView(viewModel: viewModel))
+        navigationController?.pushViewController(controller, animated: true)
     }
 
     @objc private func debugOverlayToggled(_ sender: UISwitch) {
@@ -654,6 +715,23 @@ final class SubscriptionDebugViewController: UITableViewController {
                 showAlert(title: "Subscription info", message: "\(error)")
             }
         }
+    }
+
+    private func showTokenManagement() {
+        let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
+        let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
+                                              pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+        let subscriptionManager = subscriptionManager
+        let invalidator = StagingTokenInvalidator(environment: currentEnvironment.authEnvironment,
+                                                  apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: DefaultUserAgentManager.duckDuckGoUserAgent))
+        let model = SubscriptionTokensDebugViewModel(keychainManager: keychainManager,
+                                                     getTokenContainer: { policy in
+                                                         try await subscriptionManager.getTokenContainer(policy: policy)
+                                                     },
+                                                     invalidate: invalidator.map { invalidator in
+                                                         { refreshToken in try await invalidator.invalidate(refreshToken: refreshToken) }
+                                                     })
+        navigationController?.pushViewController(UIHostingController(rootView: SubscriptionTokensDebugView(model: model)), animated: true)
     }
 
     private func checkEntitlements() {
@@ -952,5 +1030,53 @@ final class SubscriptionDebugViewController: UITableViewController {
 extension Bool {
     fileprivate var toString: String {
         String(self)
+    }
+}
+
+/// Lets internal users pick a fake subscription state for Settings, or remove it.
+private struct SimulateSubscriptionStateView: View {
+
+    let simulator: SubscriptionStateSimulating
+    @State private var selectedState: SimulatedSubscriptionState?
+
+    init(simulator: SubscriptionStateSimulating) {
+        self.simulator = simulator
+        _selectedState = State(initialValue: simulator.simulatedState)
+    }
+
+    var body: some View {
+        List {
+            Section(footer: Text(verbatim: "Replaces the subscription state shown in Settings. The account, tokens and features keep their real state.")) {
+                ForEach(SimulatedSubscriptionState.allCases, id: \.self) { state in
+                    Button {
+                        select(state)
+                    } label: {
+                        HStack {
+                            Text(verbatim: state.title)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            if selectedState == state {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section {
+                Button(role: .destructive) {
+                    select(nil)
+                } label: {
+                    Text(verbatim: "Remove All Simulated States")
+                }
+                .disabled(selectedState == nil)
+            }
+        }
+        .navigationTitle(Text(verbatim: "Simulate Subscription State"))
+    }
+
+    private func select(_ state: SimulatedSubscriptionState?) {
+        simulator.simulatedState = state
+        selectedState = state
     }
 }

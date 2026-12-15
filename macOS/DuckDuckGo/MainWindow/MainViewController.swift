@@ -38,6 +38,8 @@ final class MainViewController: NSViewController {
     private(set) lazy var mainView = MainView(frame: NSRect(x: 0, y: 0, width: 600, height: 660))
 
     let tabBarViewController: TabBarViewController
+    /// Replaces the tab bar while "Show tabs vertically" is on.
+    var tabSidebarViewController: TabSidebarViewController?
     let navigationBarViewController: NavigationBarViewController
     let browserTabViewController: BrowserTabViewController
     let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
@@ -45,6 +47,15 @@ final class MainViewController: NSViewController {
     let aiChatSummarizer: AIChatSummarizer
     let aiChatTranslator: AIChatTranslator
     let aiChatSelectionContextAttacher: AIChatSelectionContextAttaching
+    let selectionSkillExecutor: SelectionSkillExecutor
+    private(set) lazy var aiChatLinkContextAttacher: AIChatLinkContextAttaching = AIChatLinkContextAttacher(
+        aiChatMenuConfig: aiChatMenuConfig,
+        aiChatCoordinator: aiChatCoordinator,
+        pixelFiring: PixelKit.shared,
+        currentPageContextProvider: { [weak tabCollectionViewModel] in
+            tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+        }
+    )
 
     private(set) lazy var findInPageViewController: FindInPageViewController = {
         let vc = FindInPageViewController.create()
@@ -78,6 +89,7 @@ final class MainViewController: NSViewController {
 
     private var addressBarBookmarkIconVisibilityCancellable: AnyCancellable?
     private var selectedTabViewModelCancellable: AnyCancellable?
+    private weak var newTabAwaitingAddressBarFocus: TabViewModel?
     private var viewEventsCancellables = Set<AnyCancellable>()
     private var tabViewModelCancellables = Set<AnyCancellable>()
     private var bookmarksBarVisibilityChangedCancellable: AnyCancellable?
@@ -283,6 +295,12 @@ final class MainViewController: NSViewController {
             pixelFiring: pixelFiring,
             currentPageContextProvider: { [weak tabCollectionViewModel] in
                 tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+            },
+            currentTabProvider: { [weak tabCollectionViewModel] in
+                tabCollectionViewModel?.selectedTabViewModel?.tab
+            },
+            pageContentExtractor: { tab in
+                await AIChatUserScriptHandler.extractPageContext(from: tab)
             }
         )
 
@@ -294,6 +312,22 @@ final class MainViewController: NSViewController {
                 tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
             }
         )
+
+        selectionSkillExecutor = SelectionSkillExecutor(
+            summarizer: aiChatSummarizer,
+            translator: aiChatTranslator,
+            selectionContextAttacher: aiChatSelectionContextAttacher,
+            skillRunner: AIChatSelectionSkillRunner(
+                aiChatMenuConfig: aiChatMenuConfig,
+                aiChatCoordinator: aiChatCoordinator,
+                pixelFiring: pixelFiring,
+                currentPageContextProvider: { [weak tabCollectionViewModel] in
+                    tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+                }
+            ),
+            tld: Application.appDelegate.tld
+        )
+        browserTabViewController.selectionSkillExecutor = selectionSkillExecutor
 
         navigationBarViewController = NavigationBarViewController.create(tabCollectionViewModel: tabCollectionViewModel,
                                                                          downloadListCoordinator: downloadListCoordinator,
@@ -352,7 +386,8 @@ final class MainViewController: NSViewController {
             // from the regular session can't be opened here, so suppress them.
             isBurner: tabCollectionViewModel.isBurner,
             preferences: NSApp.delegateTyped.aiChatPreferencesPersistor,
-            usageLimitsStore: DuckAiUsageLimitsStore(storageHandler: duckAiNativeStorageHandler)
+            usageLimitsStore: DuckAiUsageLimitsStore(storageHandler: duckAiNativeStorageHandler),
+            userDefaultModelStorage: duckAiNativeStorageHandler
         )
 
         aiChatOmnibarContainerViewController = AIChatOmnibarContainerViewController(
@@ -360,7 +395,8 @@ final class MainViewController: NSViewController {
             omnibarController: aiChatOmnibarController,
             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
             burnerMode: tabCollectionViewModel.burnerMode,
-            launcherPromo: NSApp.delegateTyped.duckAiLauncherPromo
+            launcherPromo: NSApp.delegateTyped.duckAiLauncherPromo,
+            promptSuggestionsProvider: NSApp.delegateTyped.aiChatPromptSuggestionsProvider
         )
         aiChatOmnibarTextContainerViewController = AIChatOmnibarTextContainerViewController(
             omnibarController: aiChatOmnibarController,
@@ -531,6 +567,7 @@ final class MainViewController: NSViewController {
         if visible {
             // Re-expanding from unfocused-in-duck.ai keeps the container on screen; fully reactivate suggestions.
             aiChatOmnibarContainerViewController.setSuggestionsCollapsedByUnfocus(false)
+            aiChatOmnibarContainerViewController.refreshPromptSuggestions()
 
             let desiredHeight = aiChatOmnibarTextContainerViewController.calculateDesiredPanelHeight()
             let suggestionsHeight = aiChatOmnibarContainerViewController.suggestionsHeight
@@ -550,6 +587,11 @@ final class MainViewController: NSViewController {
         }
 
         mainView.isAIChatOmnibarContainerShown = visible
+
+        if visible {
+            // The row only counts as shown once the panel is on screen.
+            aiChatOmnibarContainerViewController.refreshPromptSuggestions()
+        }
 
         navigationBarViewController.addressBarViewController?.setAIChatOmnibarVisible(visible, shouldKeepSelection: shouldKeepSelection)
 
@@ -583,10 +625,10 @@ final class MainViewController: NSViewController {
 
         aiChatOmnibarContainerViewController.setShadowVisible(false)
         aiChatOmnibarContainerViewController.omnibarController.suggestionsViewModel.clearSelection()
-        // Esc, a click outside and a switch to another Duck.ai tab close the input without `cleanup()`.
-        aiChatOmnibarContainerViewController.omnibarController.inputOutcomeMeasurement.inputClosed()
+        aiChatOmnibarContainerViewController.inputHidden()
         mainView.updateAIChatOmnibarContainerHeight(0, animated: true)
         mainView.isAIChatOmnibarContainerShown = false
+        aiChatOmnibarContainerViewController.promptSuggestionsPanelDidHide()
         aiChatOmnibarTextContainerViewController.stopEventMonitoring()
     }
 
@@ -1071,6 +1113,13 @@ final class MainViewController: NSViewController {
         }
 
         if case .newtab = tabContent {
+            // Combine reports a tab switch to us and to `browserTabViewController` in no fixed order. Focusing the
+            // address bar while the old tab's web view is still in the window makes it resign, and WebKit then
+            // clears that page's selection. So wait until the new tab is shown.
+            guard browserTabViewController.tabViewModel === selectedTabViewModel else {
+                newTabAwaitingAddressBarFocus = selectedTabViewModel
+                return
+            }
             navigationBarViewController.addressBarViewController?.addressBarTextField.makeMeFirstResponder()
         } else {
             // ignore published tab switch: BrowserTabViewController
@@ -1104,6 +1153,39 @@ extension MainViewController: NSDraggingDestination {
 
 // MARK: - Mouse & Keyboard Events
 
+/// The key a Command shortcut matches on any keyboard layout, the way AppKit matches menu key equivalents.
+///
+/// The Command layer gives "t" for Cmd+T on Russian, Greek or Hebrew, where `charactersIgnoringModifiers`
+/// returns the base-layer letter. On French or Czech the number row types `&é"'(` or `+ěšč`: AppKit
+/// moves Cmd+1…9 to the key whose Shift layer types the digit, so the Shift digit is used; HIToolbox
+/// falls back to the same key with Control, which covers layouts like Skolt Sámi.
+enum ShortcutKey {
+
+    static func key(for event: NSEvent) -> String {
+        key(characters: event.characters(byApplyingModifiers:))
+    }
+
+    /// Reads the Command layer, then the Shift and Control layers only until one gives a digit.
+    static func key(characters: (NSEvent.ModifierFlags) -> String?) -> String {
+        let key = characters(.command)?.lowercased() ?? ""
+        if isDigit(key) {
+            return key
+        }
+        if let digit = characters([.command, .shift]), isDigit(digit) {
+            return digit
+        }
+        if let digit = characters([.command, .control]), isDigit(digit) {
+            return digit
+        }
+        return key
+    }
+
+    private static func isDigit(_ characters: String) -> Bool {
+        characters.count == 1 && "0123456789".contains(characters)
+    }
+
+}
+
 // This needs to be handled here or else there will be a "beep" even if handled in a different view controller. This now
 //  matches Safari behaviour.
 extension MainViewController {
@@ -1124,8 +1206,6 @@ extension MainViewController {
               NSApplication.shared.keyWindow === locWindow else { return false }
 
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
-        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        let isWebViewFocused = view.window?.firstResponder is WebView
 
         if handleReturnKey(event: event, flags: flags) {
             return true
@@ -1135,11 +1215,17 @@ extension MainViewController {
             return true
         }
 
-        if handleTabSwitching(event: event, flags: flags, key: key, isWebViewFocused: isWebViewFocused) {
+        if handleControlTab(event: event, flags: flags) {
             return true
         }
 
-        if handleControlTab(event: event, flags: flags) {
+        // Only Command shortcuts below need the event's characters.
+        guard flags.contains(.command) else { return false }
+
+        let key = ShortcutKey.key(for: event)
+        let isWebViewFocused = view.window?.firstResponder is WebView
+
+        if handleTabSwitching(flags: flags, key: key) {
             return true
         }
 
@@ -1157,8 +1243,7 @@ extension MainViewController {
             return false
         }
 
-        if featureFlagger.isFeatureOn(.addressBarIMEConfirmFix),
-           addressBarTextField.editor?.hasMarkedText() == true {
+        if addressBarTextField.editor?.hasMarkedText() == true {
             return false
         }
 
@@ -1196,16 +1281,19 @@ extension MainViewController {
         return isHandled
     }
 
-    private func handleTabSwitching(event: NSEvent, flags: NSEvent.ModifierFlags, key: String, isWebViewFocused: Bool) -> Bool {
-        guard [.command, [.command, .numericPad]].contains(flags), "123456789".contains(key) else {
+    /// Runs the hidden "Show Tab N" menu action directly, whatever has focus: on French or Czech the event
+    /// types `&` or `+`, which the hidden menu items' "1"…"9" key equivalents don't match.
+    private func handleTabSwitching(flags: NSEvent.ModifierFlags, key: String) -> Bool {
+        guard [.command, [.command, .numericPad]].contains(flags),
+              key.count == 1, "123456789".contains(key) else {
             return false
         }
 
-        if isWebViewFocused {
-            NSApp.menu?.performKeyEquivalent(with: event)
-            return true
+        let menuItem = NSMenuItem(title: "", action: #selector(showTab), keyEquivalent: key)
+        if validateMenuItem(menuItem) {
+            showTab(menuItem)
         }
-        return false
+        return true
     }
 
     private func handleControlTab(event: NSEvent, flags: NSEvent.ModifierFlags) -> Bool {
@@ -1241,11 +1329,11 @@ extension MainViewController {
 
         switch event.button {
         case .back:
-            guard selectedTabViewModel.canGoBack else { return nil }
+            guard allowsUserInteraction, selectedTabViewModel.canGoBack else { return nil }
             selectedTabViewModel.tab.goBack()
             return nil
         case .forward:
-            guard selectedTabViewModel.canGoForward else { return nil }
+            guard allowsUserInteraction, selectedTabViewModel.canGoForward else { return nil }
             selectedTabViewModel.tab.goForward()
             return nil
         default:
@@ -1266,12 +1354,14 @@ extension MainViewController {
 
 extension MainViewController {
 
-    func userInteraction(prevented: Bool) {
+    func userInteraction(lock: UserInteractionLock) {
+        let prevented = lock.isLocked
         allowsUserInteraction = !prevented
         tabCollectionViewModel.changesEnabled = !prevented
         tabCollectionViewModel.selectedTabViewModel?.tab.contentChangeEnabled = !prevented
+        tabCollectionViewModel.selectedTabViewModel?.tab.webView.allowsBackForwardNavigationGestures = !prevented
 
-        tabBarViewController.fireButton.isEnabled = !prevented
+        tabBarViewController.fireButton.isEnabled = lock.allows(.fire)
         tabBarViewController.isInteractionPrevented = prevented
 
         navigationBarViewController.userInteraction(prevented: prevented)
@@ -1354,6 +1444,12 @@ extension MainViewController: BrowserTabViewControllerDelegate {
         navigationBarViewController.addressBarViewController?.addressBarButtonsViewController?.highlightPrivacyShield()
     }
 
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?) {
+        guard let tabViewModel, tabViewModel === newTabAwaitingAddressBarFocus else { return }
+        newTabAwaitingAddressBarFocus = nil
+        adjustFirstResponder(selectedTabViewModel: tabViewModel)
+    }
+
     /// Closes the window if it has no more regular tabs and its pinned tabs are available in other windows
     func closeWindowIfNeeded() -> Bool {
         guard let window = view.window,
@@ -1402,6 +1498,7 @@ extension MainViewController: AIChatOmnibarControllerDelegate {
         /// Explicit exit: prompt classified as URL and user is navigating. Clear the current tab's duck.ai flag.
         tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.setDuckAIMode(false)
         updateAIChatOmnibarContainerVisibility(visible: false, shouldKeepSelection: false)
+        guard !DeviceSyncCoordinator.openPairingFromAddressBarIfNeeded(for: url.absoluteString, isSuggestionSelected: false) else { return }
         browserTabViewController.loadURLInCurrentTab(url)
     }
 

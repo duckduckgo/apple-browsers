@@ -113,16 +113,16 @@ extension TabViewController: AIChatContextualSheetCoordinatorDelegate {
         delegate?.tab(self, didRequestNewTabForUrl: url, openedByPage: false, inheritingAttribution: nil)
     }
 
+    func aiChatContextualSheetCoordinator(_ coordinator: AIChatContextualSheetCoordinator, didRequestToLoadClosingSheet url: URL) -> Bool {
+        delegate?.tab(self, didRequestNewTabClosingPresentedScreenForUrl: url) ?? false
+    }
+
     /// The sheet opens Duck.ai in a tab through no other entry point, so the entry pixel fires here.
     func aiChatContextualSheetCoordinator(_ coordinator: AIChatContextualSheetCoordinator,
                                           didRequestExpandWithURL url: URL,
                                           entrySource: AIChatEntryPointSource) {
-        AIChatEntryPointPixel.fire(source: entrySource,
-                                   duckAIEnabled: aiChatSettings.isAIChatEnabled,
-                                   toggleEnabled: aiChatSettings.isAIChatSearchInputUserSettingsEnabled,
-                                   opensNewTab: true,
-                                   hasPrompt: false)
-        delegate?.tab(self, didRequestNewDuckAITabForUrl: url, entrySource: entrySource)
+        delegate?.tab(self, didReportDuckAIEntry: entrySource, opensNewTab: true, hasPrompt: false)
+        delegate?.tab(self, didRequestNewDuckAITabForUrl: url, entrySource: entrySource, newChatInputRequest: nil)
     }
 
     func aiChatContextualSheetCoordinatorDidRequestViewAllChats(_ coordinator: AIChatContextualSheetCoordinator) {
@@ -135,6 +135,10 @@ extension TabViewController: AIChatContextualSheetCoordinatorDelegate {
 
     func aiChatContextualSheetCoordinatorDidRequestOpenSyncSettings(_ coordinator: AIChatContextualSheetCoordinator) {
         delegate?.tabDidRequestSettingsToSync(self)
+    }
+
+    func aiChatContextualSheetCoordinatorDidRequestOpenDataClearingSettings(_ coordinator: AIChatContextualSheetCoordinator) {
+        delegate?.tabDidRequestSettingsToDataClearing(self)
     }
 
     func aiChatContextualSheetCoordinator(_ coordinator: AIChatContextualSheetCoordinator, didUpdateContextualChatURL url: URL?) {
@@ -151,11 +155,19 @@ extension TabViewController: AIChatContextualSheetCoordinatorDelegate {
     }
 
     func aiChatContextualSheetCoordinatorDidRequestNewVoiceChat(_ coordinator: AIChatContextualSheetCoordinator) {
-        delegate?.tabDidRequestNewVoiceChat(self)
+        delegate?.tabDidRequestNewVoiceChat(self, source: .contextualChat)
     }
 
     func aiChatContextualSheetCoordinator(_ coordinator: AIChatContextualSheetCoordinator,
                                           didSubmitDuckAIPromptWithOrigin origin: AIChatEntryPointSource?) {
         delegate?.tab(self, didSubmitDuckAIPromptWithOrigin: origin)
+    }
+
+    func aiChatContextualSheetCoordinatorDidCloseSurface(_ coordinator: AIChatContextualSheetCoordinator, chatDeleted: Bool) {
+        delegate?.tabDidCloseContextualDuckAI(self, chatDeleted: chatDeleted)
+    }
+
+    func aiChatContextualSheetCoordinatorDidStartNewChat(_ coordinator: AIChatContextualSheetCoordinator) {
+        delegate?.tab(self, didReportDuckAIEntry: .contextualChat, opensNewTab: false, hasPrompt: false)
     }
 }

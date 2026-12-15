@@ -22,10 +22,9 @@ import DDGSync
 import Foundation
 import GRDB
 @_spi(Testing) import Persistence
-import SecureStorage
-import SecureStorageTestsUtils
 @testable import BrowserServicesKit
 @testable import SyncDataProviders
+@_spi(Testing) import SecureStorage
 
 internal class CreditCardsProviderTestsBase: XCTestCase {
 

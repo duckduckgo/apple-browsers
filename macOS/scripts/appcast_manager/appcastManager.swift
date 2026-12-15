@@ -21,6 +21,11 @@ let appcastFilePath = specificDir.appendingPathComponent("appcast2.xml")
 let backupAppcastFilePath = "\(tmpDir)/appcast.xml.backup"
 let backupFileURL = URL(fileURLWithPath: backupAppcastFilePath)
 let lastBigSurBuildVersion = "736" // 1.193.1 – last build shipped with minimumSystemVersion 11.4 (Big Sur)
+let internalChannel = "internal-channel"
+let sparkleNamespace = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+// Same options that generate_appcast uses, so that rewriting the appcast keeps its formatting
+let appcastReadOptions: XMLNode.Options = [.nodeLoadExternalEntitiesNever, .nodePreserveCDATA, .nodePreserveWhitespace]
+let appcastWriteOptions: XMLNode.Options = [.nodeCompactEmptyElement, .nodePrettyPrint]
 
 // MARK: - Arguments
 
@@ -159,7 +164,7 @@ case .releaseToInternalChannel, .releaseHotfixToPublicChannel:
 
     // Differentiate between the two actions
     if arguments.action == .releaseToInternalChannel {
-        runGenerateAppcast(with: versionNumber, channel: "internal-channel", keyFile: keyFile)
+        runGenerateAppcast(with: versionNumber, channel: internalChannel, keyFile: keyFile)
     } else {
         runGenerateAppcast(with: versionNumber, keyFile: keyFile)
     }
@@ -794,7 +799,6 @@ func removeVersionFromAppcast(_ version: String, appcastContent: String) -> Stri
         return nil
     }
 
-    let sparkleNS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
     guard let items = try? xmlDoc.nodes(forXPath: "//item") else {
         print("❌ Failed to query items in appcast XML.")
         return nil
@@ -803,7 +807,7 @@ func removeVersionFromAppcast(_ version: String, appcastContent: String) -> Stri
     var found = false
     for item in items {
         guard let itemElement = item as? XMLElement else { continue }
-        let versionElements = itemElement.elements(forLocalName: "version", uri: sparkleNS)
+        let versionElements = itemElement.elements(forLocalName: "version", uri: sparkleNamespace)
         if let versionElement = versionElements.first, versionElement.stringValue == version {
             itemElement.detach()
             found = true
@@ -873,6 +877,12 @@ func runGenerateAppcast(with versionNumber: String, channel: String? = nil, roll
 
     print("✅ generate_appcast command executed successfully.")
 
+    guard restoreUnreleasedVersions(originalAppcastURL: backupFileURL, appcastURL: appcastFilePath),
+          restoreSignaturesOfExistingArchives(originalAppcastURL: backupFileURL, appcastURL: appcastFilePath),
+          verifyAllEnclosuresAreSigned(in: appcastFilePath) else {
+        exit(1)
+    }
+
     // Verify presense of old builds
     if !verifyAppcastContainsBuild(lastBigSurBuildVersion, in: appcastFilePath) {
         print("❌ Error: Appcast does not contain the build (\(lastBigSurBuildVersion)).")
@@ -928,6 +938,198 @@ func moveFiles(from sourceDir: URL, to destinationDir: URL) {
 
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     return String(data: data, encoding: .utf8) ?? ""
+}
+
+// MARK: - Keeping unreleased versions in the appcast
+
+/// `generate_appcast` keeps only the newest builds of each channel (`--maximum-versions`).
+/// Internal releases of the next version can therefore push out the build of a version that still waits
+/// for its public release, and `--release-to-public-channel` needs that build to be in the appcast.
+/// A version is unreleased while it is newer than every version on the public channel.
+/// For each unreleased version that `generate_appcast` removed entirely, put its newest build back,
+/// unchanged from the original appcast. The item goes away with the first run after a public release
+/// of that version or of a newer one.
+func restoreUnreleasedVersions(originalAppcastURL: URL, appcastURL: URL) -> Bool {
+    guard let originalDoc = try? XMLDocument(contentsOf: originalAppcastURL, options: appcastReadOptions),
+          let doc = try? XMLDocument(contentsOf: appcastURL, options: appcastReadOptions),
+          let channel = doc.rootElement()?.elements(forName: "channel").first else {
+        print("❌ Failed to parse appcast XML.")
+        return false
+    }
+
+    let versionsInAppcast = Set(items(in: doc).compactMap(\.marketingVersion))
+    let latestPublicVersion = items(in: doc).filter { $0.sparkleChannel == nil }.compactMap(\.marketingVersion).max(by: isVersion(_:olderThan:))
+
+    // Marketing version -> build number and item of the newest build that generate_appcast removed
+    var removedBuilds: [String: (build: String, item: XMLElement)] = [:]
+    for item in items(in: originalDoc) {
+        guard item.sparkleChannel == internalChannel, let version = item.marketingVersion, let build = item.buildNumber,
+              !versionsInAppcast.contains(version) else {
+            continue
+        }
+        if let latestPublicVersion, !isVersion(latestPublicVersion, olderThan: version) {
+            continue
+        }
+        if let newestBuild = removedBuilds[version]?.build, !isVersion(newestBuild, olderThan: build) {
+            continue
+        }
+        removedBuilds[version] = (build, item)
+    }
+
+    guard !removedBuilds.isEmpty else {
+        return true
+    }
+
+    let keptBuilds = removedBuilds.sorted(by: { isVersion($0.key, olderThan: $1.key) })
+    for (version, removed) in keptBuilds {
+        guard let item = removed.item.copy() as? XMLElement else {
+            print("❌ Failed to copy the appcast item of \(version) (\(removed.build)).")
+            return false
+        }
+        insert(item, build: removed.build, into: channel, of: doc)
+    }
+    guard rewriteAppcast(doc, at: appcastURL) else {
+        return false
+    }
+    for (version, removed) in keptBuilds {
+        print("♻️  Kept \(version) (\(removed.build)) in the appcast, because \(version) is not released to the public channel yet.")
+    }
+    return true
+}
+
+/// Inserts the item the same way `generate_appcast` places a new item: above the first item with an older build.
+func insert(_ item: XMLElement, build: String, into channel: XMLElement, of doc: XMLDocument) {
+    let olderItem = items(in: doc).first { existingItem in
+        existingItem.buildNumber.map { isVersion($0, olderThan: build) } ?? false
+    }
+    if let olderItem {
+        channel.insertChild(item, at: olderItem.index)
+    } else {
+        channel.addChild(item)
+    }
+}
+
+func items(in doc: XMLDocument) -> [XMLElement] {
+    ((try? doc.nodes(forXPath: "//item")) ?? []).compactMap { $0 as? XMLElement }
+}
+
+/// Compares marketing versions (1.70.0) or build numbers (104).
+func isVersion(_ version: String, olderThan otherVersion: String) -> Bool {
+    version.compare(otherVersion, options: .numeric) == .orderedAscending
+}
+
+// MARK: - Preserving signatures of existing archives
+
+/// `generate_appcast` signs again every archive and delta that it keeps in the feed, using the current private key.
+/// After a signing key rotation, archives built with the previous public key lose their signature,
+/// and their deltas get a signature that their apps reject.
+/// Existing archives don't change, so their original signatures stay valid: copy them back from the original appcast.
+/// Ed25519 signatures are deterministic, so without a key rotation this changes nothing.
+func restoreSignaturesOfExistingArchives(originalAppcastURL: URL, appcastURL: URL) -> Bool {
+    guard let originalDoc = try? XMLDocument(contentsOf: originalAppcastURL, options: appcastReadOptions),
+          let doc = try? XMLDocument(contentsOf: appcastURL, options: appcastReadOptions) else {
+        print("❌ Failed to parse appcast XML.")
+        return false
+    }
+
+    var originalEnclosures: [String: (length: String?, signature: String)] = [:]
+    for enclosure in enclosures(in: originalDoc) {
+        guard let url = enclosure.attribute(forName: "url")?.stringValue, let signature = enclosure.edSignature else {
+            continue
+        }
+        originalEnclosures[url] = (enclosure.attribute(forName: "length")?.stringValue, signature)
+    }
+
+    var restoredURLs: [String] = []
+    for enclosure in enclosures(in: doc) {
+        guard let url = enclosure.attribute(forName: "url")?.stringValue,
+              let original = originalEnclosures[url],
+              original.length == enclosure.attribute(forName: "length")?.stringValue,
+              original.signature != enclosure.edSignature else {
+            continue
+        }
+        enclosure.edSignature = original.signature
+        restoredURLs.append(url)
+    }
+
+    guard !restoredURLs.isEmpty else {
+        return true
+    }
+    guard rewriteAppcast(doc, at: appcastURL) else {
+        return false
+    }
+    for url in restoredURLs {
+        print("♻️  Restored original signature for \(url)")
+    }
+    return true
+}
+
+/// Writes an appcast that this tool changed after `generate_appcast` wrote it.
+func rewriteAppcast(_ doc: XMLDocument, at appcastURL: URL) -> Bool {
+    // A signed appcast would need signing again after the change, which this tool doesn't support
+    if let content = readAppcastContent(from: appcastURL), content.contains("sparkle-signatures:") {
+        print("❌ The appcast needs changes after generate_appcast, but it is signed.")
+        return false
+    }
+
+    do {
+        try doc.xmlData(options: appcastWriteOptions).write(to: appcastURL)
+    } catch {
+        print("❌ Failed to write the changed appcast: \(error)")
+        return false
+    }
+    return true
+}
+
+func verifyAllEnclosuresAreSigned(in appcastURL: URL) -> Bool {
+    guard let doc = try? XMLDocument(contentsOf: appcastURL, options: appcastReadOptions) else {
+        print("❌ Failed to parse appcast XML.")
+        return false
+    }
+
+    let unsignedURLs = enclosures(in: doc)
+        .filter { ($0.edSignature ?? "").isEmpty }
+        .map { $0.attribute(forName: "url")?.stringValue ?? "<missing url>" }
+
+    for url in unsignedURLs {
+        print("❌ Missing EdDSA signature for \(url)")
+    }
+    return unsignedURLs.isEmpty
+}
+
+/// Update enclosures and delta update enclosures.
+func enclosures(in doc: XMLDocument) -> [XMLElement] {
+    ((try? doc.nodes(forXPath: "//enclosure")) ?? []).compactMap { $0 as? XMLElement }
+}
+
+extension XMLElement {
+    /// Build number of an appcast item, e.g. 104
+    var buildNumber: String? {
+        elements(forLocalName: "version", uri: sparkleNamespace).first?.stringValue
+    }
+
+    /// Marketing version of an appcast item, e.g. 1.70.0
+    var marketingVersion: String? {
+        elements(forLocalName: "shortVersionString", uri: sparkleNamespace).first?.stringValue
+    }
+
+    /// Sparkle channel of an appcast item, `nil` for the public channel
+    var sparkleChannel: String? {
+        elements(forLocalName: "channel", uri: sparkleNamespace).first?.stringValue
+    }
+
+    var edSignature: String? {
+        get {
+            attribute(forLocalName: "edSignature", uri: sparkleNamespace)?.stringValue
+        }
+        set {
+            if let attribute = attribute(forLocalName: "edSignature", uri: sparkleNamespace) {
+                attribute.stringValue = newValue
+            } else if let newValue, let attribute = XMLNode.attribute(withName: "sparkle:edSignature", uri: sparkleNamespace, stringValue: newValue) as? XMLNode {
+                addAttribute(attribute)
+            }
+        }
+    }
 }
 
 // - MARK: - Ensuring old builds remain in the appcast

@@ -56,6 +56,7 @@ final class AIChatMessageHandler: AIChatMessageHandling {
     private let installDateProvider: () -> Date?
     private let installTypeProvider: () -> AIChatInstallType
     private let homepageAiChatsProvider: HomepageAiChatsProvider?
+    private let isSparkleBuild: Bool
 
     init(featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger,
          promptHandler: any AIChatConsumableDataHandling = AIChatPromptHandler.shared,
@@ -72,8 +73,10 @@ final class AIChatMessageHandler: AIChatMessageHandling {
                 keyValueStore: Application.appDelegate.keyValueStore).isReinstallingUser
              return isReturning ? .returning : .new
          },
-         homepageAiChatsProvider: HomepageAiChatsProvider? = nil) {
+         homepageAiChatsProvider: HomepageAiChatsProvider? = nil,
+         isSparkleBuild: Bool = StandardApplicationBuildType().isSparkleBuild) {
         self.featureFlagger = featureFlagger
+        self.isSparkleBuild = isSparkleBuild
         self.promptHandler = promptHandler
         self.payloadHandler = payloadHandler
         self.chatRestorationDataHandler = chatRestorationDataHandler
@@ -129,7 +132,7 @@ extension AIChatMessageHandler {
     func getNativeConfigValues(isFireWindow: Bool) -> AIChatNativeConfigValues {
         let appVersion = AppVersion.shared.versionAndBuildNumber
         let defaults = AIChatNativeConfigValues.defaultValues
-        return AIChatNativeConfigValues(
+        var config = AIChatNativeConfigValues(
             isAIChatHandoffEnabled: true,
             supportsClosingAIChat: true,
             supportsOpeningSettings: true,
@@ -148,20 +151,23 @@ extension AIChatMessageHandler {
             supportsMultipleContexts: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.aiChatMultiplePageContexts),
             supportsTabPicker: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.aiChatSidebarAttachMoreTabs),
             supportsNativeStorage: featureFlagger.isFeatureOn(.aiChatNativeStorage) && isNativeStorageBridgeAvailable,
-            supportsSuggestions: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.sidebarSuggestedPrompts),
-            supportsNativeVoicePermissionHandler: featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow),
+            supportsSuggestions: featureFlagger.isFeatureOn(.aiChatPageContext),
+            supportsNativeVoicePermissionHandler: true,
             supportsNativeDictationPermissionHandler: true,
             supportsBlobSafeDataClearing: true,
             installType: installTypeProvider(),
             installAge: AIChatNativeConfigValues.installAgeBucket(installDate: installDateProvider()),
-            attachmentLimits: featureFlagger.isFeatureOn(.aiChatTabAttachmentLimit)
-                ? AIChatNativeAttachmentLimits(tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments))
-                : nil,
-            supportsBrowserTools: featureFlagger.isFeatureOn(.aiChatBrowserTools),
-            supportsAttachmentPrivacyDisplay: featureFlagger.isFeatureOn(.aiChatAttachmentPrivacyDisclosure),
+            attachmentLimits: AIChatNativeAttachmentLimits(tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments)),
+            // Prevent older Duck.ai clients from starting the removed MCP handshake; new clients use clientTools.
+            supportsBrowserTools: false,
+            supportsAttachmentPrivacyDisplay: true,
             supportsHomePageChatSuggestions: homepageAiChatsProvider?.isSupported == true,
+            // Only Sparkle builds can tell a new install from a reinstall, which the offer's eligibility needs.
+            supportsBonusOffer: isSparkleBuild && featureFlagger.isFeatureOn(.aiChatLimitExtensionPromo),
             supportsCanonicalChatFormat: true
         )
+        config.supportsDefaultModelSetting = featureFlagger.isFeatureOn(.aiChatNewChatDefaultModel)
+        return config
     }
 
     private func getNativeHandoffData() -> Encodable? {

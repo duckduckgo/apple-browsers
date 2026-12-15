@@ -34,6 +34,7 @@ final class MockScanOrPasteCodeViewModelDelegate: ScanOrPasteCodeViewModelDelega
     private(set) var didCallCodeEntryScreenShown = false
     private(set) var didCallBarcodeScreenShown = false
     private(set) var didCallScanQRCodeScreenShown = false
+    private(set) var didCallSyncCodeSheetDismissed = false
     private(set) var codeCopiedCalls: [(code: String, source: CodeCollectionSource)] = []
 
     func endConnectMode() {
@@ -71,6 +72,10 @@ final class MockScanOrPasteCodeViewModelDelegate: ScanOrPasteCodeViewModelDelega
 
     func scanQRCodeScreenShown() {
         didCallScanQRCodeScreenShown = true
+    }
+
+    func syncCodeSheetDismissed() {
+        didCallSyncCodeSheetDismissed = true
     }
 
     func codeCopied(_ code: String, source: CodeCollectionSource) {

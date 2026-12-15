@@ -92,18 +92,22 @@ final class SuggestionContainerViewModel {
     }
 
     var numberOfRows: Int {
-        numberOfSuggestions
-        + (shouldShowFooterDivider ? 1 : 0)
-        + numberOfFooterRows
+        rowContents.count
+    }
+
+    private var rowContents: [SuggestionRowContent] {
+        if let cachedRowContents {
+            return cachedRowContents
+        }
+
+        let built = buildRowContents()
+        cachedRowContents = built
+        return built
     }
 
     /// Returns the type of content to display for the given row index.
     func rowContent(at row: Int) -> SuggestionRowContent? {
-        let contents = cachedRowContents ?? {
-            let built = buildRowContents()
-            cachedRowContents = built
-            return built
-        }()
+        let contents = rowContents
         guard row >= 0, row < contents.count else { return nil }
         return contents[row]
     }
@@ -122,13 +126,13 @@ final class SuggestionContainerViewModel {
     }
 
     func selectionIndex(forRow row: Int) -> Int? {
-        guard row >= 0, row < numberOfSuggestions else { return nil }
-        return row
+        guard case .suggestion(let index) = rowContent(at: row) else { return nil }
+        return index
     }
 
     func tableRow(forSelectionIndex index: Int?) -> Int? {
-        guard let index, index >= 0, index < numberOfSuggestions else { return nil }
-        return index
+        guard let index else { return nil }
+        return rowContents.firstIndex(of: .suggestion(index: index))
     }
 
     func isDividerRow(_ row: Int) -> Bool {

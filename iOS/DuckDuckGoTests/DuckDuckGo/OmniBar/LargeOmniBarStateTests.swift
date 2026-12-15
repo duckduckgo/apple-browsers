@@ -794,7 +794,7 @@ class LargeOmniBarStateTests: XCTestCase {
     }
 
     /// On iPad the address bar button shows only below large width with the Tab Bar shortcut on.
-    private func narrowIPadExperience(_ aiChatSettings: AIChatSettingsProvider) -> AIChatAddressBarExperience {
+    private func narrowIPadExperience(_ aiChatSettings: MockAIChatSettingsProvider) -> AIChatAddressBarExperience {
         AIChatAddressBarExperience(aiChatSettings: aiChatSettings, largeWidthProvider: NarrowWidthProvider())
     }
 }

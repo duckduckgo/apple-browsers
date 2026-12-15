@@ -487,7 +487,7 @@ private struct BrowsingMenuHeaderView: View {
         Button(action: onDismiss) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(GlassCloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityLabel(UserText.keyCommandClose)
     }
 

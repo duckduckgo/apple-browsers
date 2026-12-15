@@ -9796,7 +9796,7 @@ extension MainViewController: TabSwitcherDelegate {
         return closedIDs
     }
 
-    func replaceCurrentTabWithNewTabPage() {
+    func closeCurrentTabAndOpenNewTabPage() {
         guard let tab = currentTab?.tabModel else { return }
         closeTab(tab, behavior: .createEmptyTabAtSamePosition)
     }
@@ -11152,7 +11152,7 @@ extension MainViewController {
 
         switch button {
         case .home:
-            self.replaceCurrentTabWithNewTabPage()
+            self.closeCurrentTabAndOpenNewTabPage()
 
         case .newTab:
             self.recordUserOpenedTab()
@@ -11265,7 +11265,7 @@ extension MainViewController {
             showTextZoomEditorIfPossible()
 
         case .home:
-            replaceCurrentTabWithNewTabPage()
+            closeCurrentTabAndOpenNewTabPage()
 
         case .newTab:
             recordUserOpenedTab()

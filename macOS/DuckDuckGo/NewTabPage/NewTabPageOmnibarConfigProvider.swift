@@ -363,7 +363,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     var isReasoningEffortEnabled: Bool {
         // Reasoning effort depends on the model picker being available — if tools aren't
         // enabled, there's no model picker and reasoning has nothing to attach to.
-        isAIChatToolsEnabled && featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
+        isAIChatToolsEnabled
     }
 
     var selectedReasoningEffort: String? {
@@ -451,8 +451,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     var isCustomizeResponsesEnabled: Bool {
-        // Gated by the dedicated Customize Responses flag, matching the native omnibar entry point.
-        featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
+        true
     }
 
     @MainActor
@@ -678,22 +677,8 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         customizeResponsesChangedSubject.send(())
     }
 
-    /// The kill switch needs its own leg: every other config publisher dedupes on its own flag,
-    /// so a flip of this one alone would never reach an open NTP.
     var attachmentPrivacyDisclaimerPublisher: AnyPublisher<Void, Never> {
-        Publishers.Merge(
-            attachmentPrivacyChangedSubject,
-            featureFlagger.updatesPublisher
-                .compactMap { [weak self] in self?.isAttachmentPrivacyDisclosureEnabled }
-                .prepend(isAttachmentPrivacyDisclosureEnabled)
-                .removeDuplicates()
-                .dropFirst()
-                .map { _ in () }
-        ).eraseToAnyPublisher()
-    }
-
-    private var isAttachmentPrivacyDisclosureEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatAttachmentPrivacyDisclosure)
+        attachmentPrivacyChangedSubject.eraseToAnyPublisher()
     }
 
     @MainActor
@@ -758,8 +743,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         guard let attachmentPrivacyDisclosureStore else { return nil }
 
         return AttachmentPrivacyDisclosure(store: attachmentPrivacyDisclosureStore,
-                                           webKeySource: duckAiStorageHandlerProvider(.regular),
-                                           featureFlagger: featureFlagger)
+                                           webKeySource: duckAiStorageHandlerProvider(.regular))
     }
 
     var isAttachTabsEnabled: Bool {

@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Je kunt pagina's ook vertalen via het browsermenu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo vertaalt pagina's op je apparaat in een paar talen, met behoud van je privacy.";
+"settings.translations.description.accuracy" = "DuckDuckGo vertaalt pagina's op je apparaat in een paar talen, met behoud van je privacy. Vertalingen zijn mogelijk niet altijd nauwkeurig.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Taalpakketten";
@@ -6070,9 +6070,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Wil je bladwijzers ook synchroniseren met je desktop-app?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Geen account nodig. End-to-end versleuteling betekent dat niemand anders dan jij je bladwijzers kan zien, zelfs wij niet.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "End-to-end versleuteld. Niemand kan je bladwijzers zien, zelfs wij niet.";
 
@@ -6081,9 +6078,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Sync-promotie sluiten";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Synchronisatie instellen";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Synchroniseer en back-up je creditcards";
@@ -6096,9 +6090,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Ook wachtwoorden synchroniseren met je desktop-app?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Geen account nodig. Dankzij end-to-end versleuteling kan niemand behalve jij je wachtwoorden zien, zelfs wij niet.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "End-to-end versleuteld. Niemand kan je wachtwoorden zien, zelfs wij niet.";
@@ -6357,6 +6348,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Bezig met vertalen …";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Pagina vertalen";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

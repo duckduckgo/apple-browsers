@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Stránky si můžeš nechat překládat taky z nabídky prohlížeče.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo na tvém zařízení soukromě překládá stránky v několika jazycích.";
+"settings.translations.description.accuracy" = "DuckDuckGo na tvém zařízení soukromě překládá stránky v několika jazycích. Překlady nemusí být vždy přesné.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Jazykové balíčky";
@@ -6070,9 +6070,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Synchronizovat záložky taky s aplikací pro počítač?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Není potřeba žádný účet. Šifrování end-to-end znamená, že tvoje záložky neuvidí nikdo jiný než ty – dokonce ani my.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "End-to-end šifrované. Nikdo kromě tebe tvoje záložky neuvidí, dokonce ani my.";
 
@@ -6081,9 +6078,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Zavřít propagační akci synchronizace";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Nastavit synchronizaci";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Synchronizace a zálohování platebních karet";
@@ -6096,9 +6090,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Synchronizovat hesla taky s aplikací pro počítač?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Není potřeba žádný účet. End-to-end šifrování znamená, že tvoje hesla neuvidí nikdo jiný než ty – dokonce ani my.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "End-to-end šifrované. Nikdo kromě tebe tvoje hesla neuvidí, dokonce ani my.";
@@ -6357,6 +6348,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Překládání…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Přeložit stránku";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

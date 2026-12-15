@@ -8,7 +8,7 @@ export: writes the English source of each of the platform's catalogs to <out-dir
 import: merges each locale's translated entries from the catalogs Smartling returns back into the repo's
         catalogs. Entries Smartling has not translated come back as English with state "needs_review"; they
         are skipped, so they never overwrite a translation. So are entries whose English has changed since the
-        job was submitted, translations that lack a plural form the catalog's translation has, and files that
+        job was submitted, translations that lack a plural form the catalog's translation has and the English still uses, and files that
         don't name a catalog in the repo.
 check-extraction: fails when a build extracted a string from code that the platform's catalogs don't have, or
         have marked stale, so a string is never left out of an export because its catalog wasn't synced.
@@ -133,6 +133,13 @@ def variation_cases(localization: Dict, prefix: tuple = ()) -> set:
     return cases
 
 
+def required_cases(existing: Dict, source: Dict) -> set:
+    """The variation cases of an existing translation that the English still varies by, so a new translation must
+    keep them. A case whose variation the English no longer has may be dropped."""
+    source_variations = {case[:-1] for case in variation_cases(source)}
+    return {case for case in variation_cases(existing) if case[:-1] in source_variations}
+
+
 def sequential_positions(value: str) -> bool:
     numbers = [int(n) for n in POSITIONAL.findall(value)]
     return numbers == list(range(1, len(numbers) + 1))
@@ -224,7 +231,7 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         existing = localizations.get(locale)
         if existing is not None and same_format(existing, localization):
             continue
-        if existing is not None and not variation_cases(existing) <= variation_cases(localization):
+        if existing is not None and not required_cases(existing, current) <= variation_cases(localization):
             stats['incomplete'] += 1
             continue
         localizations[locale] = sorted_keys(localization)

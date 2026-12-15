@@ -224,6 +224,17 @@ class ImportTests(RepoTestCase):
         self.assertEqual(self.read(self.PATH)['strings']['chats']['localizations']['pl'], existing)
         self.assertEqual((stats['imported'], stats['incomplete']), (0, 1))
 
+    def test_takes_a_plain_translation_once_the_english_is_no_longer_plural(self):
+        self.write(self.PATH, catalog({'chats': {'localizations': {
+            'en': unit('Chats'),
+            'pl': plural({'one': '%d czat', 'few': '%d czaty', 'many': '%d czatów', 'other': '%d czatu'})}}}))
+        folder = self.downloaded('pl-PL', {'chats': {'localizations': {'pl-PL': unit('Czaty')}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['chats']['localizations']['pl'], unit('Czaty'))
+        self.assertEqual((stats['imported'], stats['incomplete']), (1, 0))
+
     def test_takes_a_reordered_translation(self):
         self.write(self.PATH, catalog({'x': {'localizations': {'en': unit('%1$@ of %2$@'), 'pl': unit('%1$@ z %2$@')}}}))
         folder = self.downloaded('pl-PL', {'x': {'localizations': {'pl-PL': unit('%2$@: %1$@')}}})

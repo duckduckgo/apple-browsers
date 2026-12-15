@@ -44,17 +44,24 @@ final class BackgroundingUITests: UITestCase {
             let privacyDashboard = app.otherElements
                 .matching(NSPredicate(format: "label == %@", "DuckDuckGo"))
                 .firstMatch
-            let protectionsStatus = privacyDashboard.textFields
+            let initialProtectionsStatus = privacyDashboard.textFields
                 .matching(NSPredicate(format: "value == %@ OR value == %@", protectionsEnabledStatus, protectionsDisabledStatus))
                 .firstMatch
             XCTAssertTrue(
-                protectionsStatus.waitForExistence(timeout: timeout),
+                initialProtectionsStatus.waitForExistence(timeout: timeout),
                 "Privacy protection status was not shown for the page.")
-            if (protectionsStatus.value as? String) == protectionsDisabledStatus {
+            if (initialProtectionsStatus.value as? String) == protectionsDisabledStatus {
                 privacyDashboard.switches["Enable Protections"].tapWhenHittable(in: app)
+                privacyShield.tapWhenHittable(in: app)
             }
+            let enabledPrivacyDashboard = app.otherElements
+                .matching(NSPredicate(format: "label == %@", "DuckDuckGo"))
+                .firstMatch
+            let enabledProtectionsStatus = enabledPrivacyDashboard.textFields
+                .matching(NSPredicate(format: "value == %@", protectionsEnabledStatus))
+                .firstMatch
             XCTAssertTrue(
-                protectionsStatus.wait(for: NSPredicate(format: "value == %@", protectionsEnabledStatus), timeout: timeout),
+                enabledProtectionsStatus.waitForExistence(timeout: timeout),
                 "Privacy protections could not be enabled for the page.")
             app.buttons["Done"].tapWhenHittable(in: app)
             backgroundAndResumeApp()

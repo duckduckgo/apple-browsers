@@ -330,7 +330,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onPendingTabPicksChanged?()
         drainMainQueue()
 
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: "cant_read_page", reason: "timeout", tabCount: 2)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 2)])
     }
 
     func testWhenAPageErrorRepeatsWhileItsLineIsUpThenEachFailureIsReported() {
@@ -353,7 +353,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.reportNewlyHiddenFiles([tab, file, image], previouslyHidden: [], tabCount: 1)
         container.reportNewlyHiddenFiles([tab, file], previouslyHidden: [tab.attachmentId, file.attachmentId], tabCount: 1)
 
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: "unsupported_type", reason: nil, tabCount: 1), .fileValidationFailed(reason: "unsupported_type")])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .unsupportedType, reason: nil, tabCount: 1), .fileValidationFailed(reason: "unsupported_type")])
     }
 
     func testWhenARejectedPdfErrorIsVisibleThenNoPageErrorIsReported() {
@@ -372,7 +372,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
 
         container.omnibarController.onTabReadFinished?(.tooLarge)
 
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: "file_too_large", reason: "document_too_large", tabCount: 1)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 1)])
     }
 
     func testWhenAPersistentAndATemporaryPageErrorAreStagedThenBothAreReported() {
@@ -382,8 +382,8 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onTabReadFinished?(.tooLarge)
         container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
 
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: "file_too_large", reason: "document_too_large", tabCount: 1),
-                                       .pageContextErrorShown(error: "cant_read_page", reason: "timeout", tabCount: 1)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 1),
+                                       .pageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 1)])
     }
 
     func testWhenPasteTextIsOffThenAPageErrorShownInTheLabelIsReported() throws {
@@ -395,7 +395,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
 
         XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: "cant_read_page", reason: "empty_content", tabCount: 1)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .cantReadPage, reason: "empty_content", tabCount: 1)])
     }
 
     func testWhenTheTermsOfServiceCoverTheCardThenNoPageErrorIsReported() {

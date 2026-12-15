@@ -94,7 +94,7 @@ enum DuckAIPromptPixelEvent: Equatable {
     /// An attach-time tab read failed; `reason` is what the read reported.
     case tabReadFailed(reason: PageContextExtractionOutcome.FailureReason, isDocument: Bool)
     /// A page error is visible. `reason` is what a failed read reported, and nil when no read failed. `tabCount` includes the affected tab.
-    case pageContextErrorShown(error: String, reason: String?, tabCount: Int)
+    case pageContextErrorShown(error: AIChatPageErrorPixelValue, reason: String?, tabCount: Int)
 }
 
 protocol DuckAIPromptPixelFiring {

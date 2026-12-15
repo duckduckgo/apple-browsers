@@ -334,7 +334,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     private struct PageErrorReport {
         let failure: AIChatTabReadFailure
-        let error: String
+        let error: AIChatPageErrorPixelValue
         let reason: String
         let tabCount: Int
 
@@ -1637,7 +1637,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             switch entry {
             case .tab:
                 omnibarController.pixelHandler.fire(.pageContextErrorShown(
-                    error: AIChatAttachmentValidator.FileValidationFailureReason.unsupportedType.rawValue, reason: nil, tabCount: tabCount))
+                    error: .unsupportedType, reason: nil, tabCount: tabCount))
             case .file: omnibarController.pixelHandler.fire(.fileValidationFailed(reason: AIChatAttachmentValidator.FileValidationFailureReason.unsupportedType.rawValue))
             case .image, .pastedText: break
             }

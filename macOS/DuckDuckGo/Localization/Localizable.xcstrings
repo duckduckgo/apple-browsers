@@ -17720,7 +17720,7 @@
     },
     "autofill.content-stored-securely.identities" : {
       "comment" : "Explanatory text about the secure storage of autofill information",
-      "extractionState" : "extracted_with_value",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20474,6 +20474,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настройки"
+          }
+        }
+      }
+    },
+    "autofill.settings.section.identities-and-credit-cards" : {
+      "comment" : "Identities and Credit Cards section title in the Autofill Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Identities and Credit Cards"
+          }
+        }
+      }
+    },
+    "autofill.settings.section.passwords" : {
+      "comment" : "Passwords section title in the Autofill Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Passwords"
+          }
+        }
+      }
+    },
+    "autofill.settings.subtitle" : {
+      "comment" : "Subtitle below the Passwords & Autofill title in Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Passwords, identities, and credit cards are stored securely on your device."
           }
         }
       }

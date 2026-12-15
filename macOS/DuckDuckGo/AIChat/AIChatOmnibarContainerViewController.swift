@@ -321,6 +321,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
     private var isPageTooLargeErrorShown = false
+    /// Set when the selected model hides a file; shows only while one is still hidden, and the panel closing ends it.
+    private var isHiddenFileErrorShown = false
+
+    private var hiddenFileErrorText: String? {
+        isHiddenFileErrorShown ? omnibarController.hiddenFileError : nil
+    }
     /// Page errors waiting to be seen, by the text that shows them: a temporary and a persistent one can be staged at once.
     private var pendingPageErrorReports: [String: PageErrorReport] = [:]
 
@@ -525,7 +531,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var attachmentErrorText: String? {
         lastAttachmentError ?? persistentAttachmentError ?? (isPageTooLargeErrorShown
             ? UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
-            : nil) ?? omnibarController.hiddenFileError
+            : nil) ?? hiddenFileErrorText
     }
 
     /// What the notice area shows for attachments; nil with the flag off, where the label above the chips does.
@@ -666,6 +672,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             .sink { [weak self] in
                 guard let self else { return }
                 self.applyChipRedesignFlag()
+                // Which files the model hides depends on the flag, and Send follows it at once.
+                self.refreshCarouselForCurrentModelSupport()
                 if self.isPageTooLargeErrorShown, !self.omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
                     self.isPageTooLargeErrorShown = false
                     self.updateAttachmentsLayout()
@@ -1631,8 +1639,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var termsOfServiceStackedLine: AIChatUsageWarningCardView.StackedLine? {
         .underTermsOfService(
             pageContextErrorsEnabled: omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) && omnibarController.isPasteTextEnabled,
-            // A hidden file's error stays as long as the file is hidden, so under the ToS it is the only sign the file went.
-            temporaryError: lastAttachmentError ?? omnibarController.hiddenFileError,
+            temporaryError: lastAttachmentError,
+            // Under the ToS it is the only sign a file went; after the privacy disclosure, which a sent image still needs.
+            persistentError: isPageTooLargeErrorShown ? nil : hiddenFileErrorText,
             showsAttachmentPrivacy: { shouldShowAttachmentPrivacyDisclosure })
     }
 
@@ -1954,6 +1963,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // letting it resurface when the panel is reopened.
         lastAttachmentError = nil
         isPageTooLargeErrorShown = false
+        isHiddenFileErrorShown = false
         // Teardown renders nothing, so a later update must not re-render the closed panel for it.
         renderedAttachmentNotice = attachmentNotice
         createImageModelSwitchNotice = nil
@@ -2790,11 +2800,15 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 self.isPageTooLargeErrorShown = true
             case nil:
                 self.isPageTooLargeErrorShown = false
-                // A tab PDF the selected model can't take attaches hidden, and its error is now the newest.
-                if self.omnibarController.hiddenFileError != nil {
-                    self.lastAttachmentError = nil
-                }
             }
+            self.updateAttachmentsLayout()
+        }
+        omnibarController.onTabAttachedHidden = { [weak self] in
+            guard let self else { return }
+            // The newest news, so older errors give way.
+            self.lastAttachmentError = nil
+            self.isPageTooLargeErrorShown = false
+            self.isHiddenFileErrorShown = true
             self.updateAttachmentsLayout()
         }
         // Block submit until in-flight resize tasks finish so the prompt carries the resized
@@ -3196,7 +3210,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         // A model switch changes what's acceptable, so a stale pick-time error no longer applies.
         lastAttachmentError = nil
-        if omnibarController.hiddenFileError != nil {
+        isHiddenFileErrorShown = omnibarController.hiddenFileError != nil
+        if isHiddenFileErrorShown {
             isPageTooLargeErrorShown = false
         }
 

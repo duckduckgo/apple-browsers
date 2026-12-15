@@ -268,6 +268,9 @@ final class AIChatOmnibarController {
     /// A picked tab's page read finished in the active draft: the failure, or `nil` on success.
     var onTabReadFinished: ((AIChatTabReadFailure?) -> Void)?
 
+    /// A picked tab PDF attached in the active draft, hidden because the selected model can't take it.
+    var onTabAttachedHidden: (() -> Void)?
+
     /// A pick started, finished or was cancelled, which can change whether Send has anything to send.
     var onPendingTabPicksChanged: (() -> Void)?
 
@@ -855,8 +858,9 @@ final class AIChatOmnibarController {
         activeTabAttachments.count >= Self.maxTabAttachments
     }
 
+    /// A tab PDF the selected model hides is neither shown nor sent, so it doesn't count here.
     var hasExcessTabAttachments: Bool {
-        activeTabAttachments.count > Self.maxTabAttachments
+        activeTabAttachments.filter { !isHiddenByModel(.tab($0)) }.count > Self.maxTabAttachments
     }
 
     /// Whether the currently selected model supports file (PDF etc.) upload.
@@ -893,9 +897,10 @@ final class AIChatOmnibarController {
         }
     }
 
-    /// Shown while the selected model hides a file; nil with page context errors off, where the file is dropped silently.
+    /// Shown while the selected model hides a file, in the address bar only; nil with page context errors off, where the file is dropped silently.
     var hiddenFileError: String? {
-        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors), activePanelAttachments.contains(where: isHiddenByModel) else { return nil }
+        guard surface == .addressBar, featureFlagger.isFeatureOn(.aiChatPageContextErrors),
+              activePanelAttachments.contains(where: isHiddenByModel) else { return nil }
         return UserText.aiChatAttachmentFileTypeNotSupportedByModel
     }
 
@@ -1432,6 +1437,10 @@ final class AIChatOmnibarController {
             pixelHandler.fire(.fileValidationFailed(reason: error.reason.rawValue))
         }
         if isFlagOn { reportTabRead(outcome, in: store) }
+        if isFlagOn, store === draftStore, !isInputHidden, case .success = outcome,
+           let tab = store.aiChatTabAttachments.first(where: { $0.pageRead === read }), isHiddenByModel(.tab(tab)) {
+            onTabAttachedHidden?()
+        }
         return outcome
     }
 
@@ -1440,7 +1449,8 @@ final class AIChatOmnibarController {
                                      tabId: String,
                                      isPick: Bool,
                                      in store: any DuckAIPromptDraftStoring) -> AIChatAttachmentValidator.FileValidationError? {
-        guard let file = read.file, let model = selectedModel(for: store), model.supportsFileUpload else { return nil }
+        // A model that can't take the PDF hides it instead, so a switch back can bring it.
+        guard let file = read.file, let model = selectedModel(for: store), model.supportedFileTypes.contains(file.mimeType) else { return nil }
         let others = fileDescriptors(in: store, excludingTab: tabId)
         if attachmentLimits != nil,
            let error = makeAttachmentValidator(pendingImageCount: store.aiChatAttachments.count, pendingFiles: others, model: model)
@@ -1563,9 +1573,12 @@ final class AIChatOmnibarController {
         draftStore?.aiChatFileAttachments ?? []
     }
 
-    /// Everything on the active tab that counts as a file: picked files and, with page context errors on, tab PDFs.
+    /// Everything on the active tab that counts as a file and would be sent: picked files and, with page context errors on, tab PDFs.
     var activeFileDescriptors: [AIChatAttachmentValidator.FileDescriptor] {
-        draftStore.map { fileDescriptors(in: $0) } ?? []
+        guard let draftStore else { return [] }
+        let files = draftStore.aiChatFileAttachments.filter { !isHiddenByModel(.file($0)) }.map(AIChatAttachmentValidator.FileDescriptor.init)
+        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors) else { return files }
+        return files + draftStore.aiChatTabAttachments.filter { !isHiddenByModel(.tab($0)) }.compactMap { $0.pageRead?.file }
     }
 
     private func fileDescriptors(in store: any DuckAIPromptDraftStoring,

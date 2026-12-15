@@ -802,13 +802,66 @@ struct AIChatOmnibarTabReadTests {
         controller.updateText("summarize")
         controller.submit()
         await waitUntil { tabOpener.openAIChatTabCalled }
-        #expect(sentFiles == nil)
+        let sent = try #require(AIChatPromptHandler.shared.consumeData())
+        #expect(Self.files(in: sent) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF picked under a model that takes other files but not PDFs attaches hidden, and doesn't block Send",
+          .timeLimit(.minutes(1)))
+    func tabPDFUnderModelWithoutPDFs() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textFileModelId)
+        var hiddenAttaches = 0
+        controller.onTabAttachedHidden = { hiddenAttaches += 1 }
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(reports.values == [nil])
+        #expect(hiddenAttaches == 1)
+        #expect(visibleTabIds.isEmpty)
+        #expect(controller.hiddenFileError == UserText.aiChatAttachmentFileTypeNotSupportedByModel)
+
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A shown tab PDF reports no hidden attach", .timeLimit(.minutes(1)))
+    func shownTabPDFIsNotReportedHidden() async throws {
+        await loadPDFModel()
+        var hiddenAttaches = 0
+        controller.onTabAttachedHidden = { hiddenAttaches += 1 }
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(visibleTabIds == ["tab-A"])
+        #expect(hiddenAttaches == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A hidden tab PDF doesn't count toward the tab limit", .timeLimit(.minutes(1)))
+    func hiddenTabPDFDoesNotCountTowardTabLimit() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textModelId)
+        try await pickTabPDF(Self.pdf(pages: 1))
+        for id in ["tab-B", "tab-C", "tab-D"] {
+            controller.attachPickedTab(AIChatTabAttachment(id: id, title: id, url: URL(string: "https://\(id).example")!, favicon: nil))
+            await reader.finish(id, with: .read(Self.context()))
+        }
+        await waitUntil { chipIds.count == 4 }
+
+        #expect(visibleTabIds == ["tab-B", "tab-C", "tab-D"])
+        #expect(!controller.hasExcessTabAttachments)
     }
 
     // MARK: - Helpers
 
     private static let pdfModelId = "pdf-model"
     private static let textModelId = "text-model"
+    private static let textFileModelId = "text-file-model"
 
     /// What the carousel shows: everything the selected model doesn't hide.
     private var visibleAttachments: [AIChatPanelAttachment] {
@@ -845,6 +898,9 @@ struct AIChatOmnibarTabReadTests {
                                        supportedTools: [], accessTier: ["free"]),
                      AIChatRemoteModel(id: Self.textModelId, name: Self.textModelId, provider: "openai", entityHasAccess: true,
                                        supportsImageUpload: false, supportedFileTypes: [],
+                                       supportedTools: [], accessTier: ["free"]),
+                     AIChatRemoteModel(id: Self.textFileModelId, name: Self.textFileModelId, provider: "openai", entityHasAccess: true,
+                                       supportsImageUpload: false, supportedFileTypes: ["text/plain"],
                                        supportedTools: [], accessTier: ["free"])],
             attachmentLimits: AIChatAttachmentLimits(free: tier, plus: tier, pro: tier)
         )

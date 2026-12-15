@@ -93,7 +93,7 @@ final class FaviconNetworkLoaderTests {
         _ = await load(preferredURL: pageFavicon)
         fetcher.resetRequests()
 
-        currentDate += RecentFaviconFailures.retryInterval
+        currentDate += FaviconNetworkLoader.noImageRetryInterval
         _ = await load(preferredURL: pageFavicon)
 
         #expect(fetcher.linkPresentationRequests == [domain])
@@ -156,15 +156,19 @@ final class FaviconNetworkLoaderTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Sources that could not be reached are requested again on the next load", .timeLimit(.minutes(1)))
-    func unreachableSourcesAreRetried() async {
+    @Test("Sources that could not be reached are requested again after a short wait", .timeLimit(.minutes(1)))
+    func unreachableSourcesAreRetriedSoon() async {
         fetcher.linkPresentationResult = .unreachable
         fetcher.unreachableURLs = [pageFavicon]
         _ = await load(preferredURL: pageFavicon)
         fetcher.resetRequests()
 
         _ = await load(preferredURL: pageFavicon)
+        #expect(fetcher.linkPresentationRequests.isEmpty)
+        #expect(fetcher.imageRequests.isEmpty)
 
+        currentDate += FaviconNetworkLoader.unreachableRetryInterval
+        _ = await load(preferredURL: pageFavicon)
         #expect(fetcher.linkPresentationRequests == [domain])
         #expect(fetcher.imageRequests == [pageFavicon])
     }

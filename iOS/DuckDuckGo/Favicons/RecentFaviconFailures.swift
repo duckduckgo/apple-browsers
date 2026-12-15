@@ -27,11 +27,9 @@ enum FaviconSource: Hashable {
 /// Favicon sources that recently gave no image, kept in memory only so nothing outlives Fire.
 final class RecentFaviconFailures {
 
-    static let retryInterval: TimeInterval = 10 * 60
-
     private struct Failure {
         let domain: String
-        let date: Date
+        let retryDate: Date
     }
 
     private let lock = NSLock()
@@ -42,17 +40,17 @@ final class RecentFaviconFailures {
         self.now = now
     }
 
-    func record(_ source: FaviconSource, forDomain domain: String) {
+    func record(_ source: FaviconSource, forDomain domain: String, retryAfter interval: TimeInterval) {
         lock.lock()
         defer { lock.unlock() }
-        failures[source] = Failure(domain: domain, date: now())
+        failures[source] = Failure(domain: domain, retryDate: now().addingTimeInterval(interval))
     }
 
     func contains(_ source: FaviconSource) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard let failure = failures[source] else { return false }
-        guard now().timeIntervalSince(failure.date) < Self.retryInterval else {
+        guard now() < failure.retryDate else {
             failures[source] = nil
             return false
         }

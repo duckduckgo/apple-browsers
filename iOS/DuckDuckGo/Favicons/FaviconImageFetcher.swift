@@ -69,7 +69,7 @@ final class DefaultFaviconImageFetcher: FaviconImageFetching {
         }
     }
 
-    private static func isUnreachable(_ metadataError: Error) -> Bool {
+    static func isUnreachable(_ metadataError: Error) -> Bool {
         switch (metadataError as? LPError)?.code {
         case .metadataFetchTimedOut, .metadataFetchCancelled:
             return true

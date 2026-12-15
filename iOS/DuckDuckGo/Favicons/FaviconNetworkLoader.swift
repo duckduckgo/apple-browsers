@@ -21,9 +21,12 @@ import UIKit
 
 /// Loads favicons from the network so that repeated requests for a site don't turn into bursts of requests to it.
 ///
-/// Loads with the same domain and favicon link share one network load, and a source that gave no
-/// image is skipped until `RecentFaviconFailures.retryInterval` passes or its failure is forgotten.
+/// Loads with the same domain and favicon link share one network load. A source that gave no image is
+/// skipped for a while, or until its failure is forgotten; one that could not be reached only briefly.
 final class FaviconNetworkLoader {
+
+    static let noImageRetryInterval: TimeInterval = 10 * 60
+    static let unreachableRetryInterval: TimeInterval = 30
 
     private struct LoadKey: Hashable {
         let domain: String
@@ -92,9 +95,10 @@ final class FaviconNetworkLoader {
             case .image(let image) where image.size.width >= self.minimumLinkPresentationWidth:
                 completion(image)
             case .image, .noImage:
-                self.failures.record(source, forDomain: domain)
+                self.failures.record(source, forDomain: domain, retryAfter: Self.noImageRetryInterval)
                 completion(nil)
             case .unreachable:
+                self.failures.record(source, forDomain: domain, retryAfter: Self.unreachableRetryInterval)
                 completion(nil)
             }
         }
@@ -136,9 +140,10 @@ final class FaviconNetworkLoader {
         case .image(let image):
             return image
         case .noImage:
-            failures.record(.image(url), forDomain: domain)
+            failures.record(.image(url), forDomain: domain, retryAfter: Self.noImageRetryInterval)
             return nil
         case .unreachable:
+            failures.record(.image(url), forDomain: domain, retryAfter: Self.unreachableRetryInterval)
             return nil
         }
     }

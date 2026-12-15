@@ -433,9 +433,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Enables the web search tool in the Duck.ai omnibar
     case aiChatOmnibarWebSearch
 
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case aiChatOmnibarReasoningEffort
-
     /// Gates the "Try for free"/"Upgrade" subscription-upsell tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar — a kill switch independent of the
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.
@@ -1053,8 +1050,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.updatedCreateImage), category: .duckAI)
         case .aiChatOmnibarWebSearch:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarWebSearch), category: .duckAI)
-        case .aiChatOmnibarReasoningEffort:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarReasoningEffort), category: .duckAI)
         case .aiChatOmnibarSubscriptionUpsell:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarSubscriptionUpsell), category: .duckAI)
         case .aiChatOmnibarVoiceChatAccess:

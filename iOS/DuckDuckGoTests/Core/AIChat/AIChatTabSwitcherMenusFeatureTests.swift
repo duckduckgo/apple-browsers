@@ -52,4 +52,12 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         XCTAssertNil(ImageLongPressMenu.decode(Data("<svg xmlns='http://www.w3.org/2000/svg'/>".utf8)))
         XCTAssertNil(ImageLongPressMenu.decode(Data(repeating: 0, count: 5 * 1024 * 1024 + 1)))
     }
+
+    @MainActor
+    func testLongPressImageDecodesBMP() throws {
+        let bmp = try XCTUnwrap(Data(base64Encoded: "Qk1GAAAAAAAAADYAAAAoAAAAAgAAAAIAAAABABgAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AP8AAAD/AAAA//8AAA=="))
+        let image = try XCTUnwrap(ImageLongPressMenu.decode(bmp))
+        XCTAssertEqual(image.size.width, 2)
+        XCTAssertEqual(image.size.height, 2)
+    }
 }

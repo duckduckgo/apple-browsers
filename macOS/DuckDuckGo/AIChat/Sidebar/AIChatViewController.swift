@@ -133,6 +133,11 @@ final class AIChatViewController: NSViewController {
         aiTab.aiChat?.submitAIChatPageContext(.collectionFailed(error))
     }
 
+    /// Tells the user's read that a linked page still loading answers it later.
+    func setLinkedPageLoadingProvider(_ provider: @escaping () -> Bool) {
+        aiTab.aiChat?.aiChatUserScript?.handler.isLinkedPageLoadingProvider = provider
+    }
+
     public func submitSelectionContext(_ selection: AIChatSelectionContextData) {
         aiTab.aiChat?.submitAIChatSelectionContext(selection)
     }

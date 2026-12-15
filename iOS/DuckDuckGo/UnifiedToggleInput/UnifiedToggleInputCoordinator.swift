@@ -306,10 +306,22 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
     private var transferredTabAttachmentIDs = Set<UUID>()
     private var tabsPreparingInitialPrompt = Set<TabUID>()
-    private var tabsLoadingLongPressImage = Set<TabUID>()
+    private enum LongPressImageInput: Hashable {
+        case tab(TabUID)
+        case contextualChat
+    }
+    private var longPressImagePreparations: [LongPressImageInput: UUID] = [:]
+
+    private var currentLongPressImageInput: LongPressImageInput? {
+        if host == .contextualChat {
+            return isContextualInputPresented ? .contextualChat : nil
+        }
+        return currentTabUID.map(LongPressImageInput.tab)
+    }
 
     private var isLoadingLongPressImage: Bool {
-        currentTabUID.map(tabsLoadingLongPressImage.contains) == true
+        guard let input = currentLongPressImageInput else { return false }
+        return longPressImagePreparations[input] != nil
     }
     private var isSynchronizingTabAttachments = false
     var browserTabAttachmentSourceProvider: ((TabUID) -> MultiTabAttachmentSource?)?
@@ -1057,7 +1069,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// A committed navigation replaces the tab's FE document: FE-asserted visibility/voice state
     /// resets (unless natively pre-asserted for it), and a chat change discards the draft.
-    func handleNavigationCommit(tabUID: TabUID, didChangeChat: Bool, startsWithHiddenInput: Bool = false) {
+    func handleNavigationCommit(tabUID: TabUID,
+                                didChangeChat: Bool,
+                                isExistingChat: Bool = false,
+                                startsWithHiddenInput: Bool = false) {
         Logger.unifiedInputState.debug("handleNavigationCommit [\(tabUID, privacy: .public)] didChangeChat=\(didChangeChat, privacy: .public) startsHidden=\(startsWithHiddenInput, privacy: .public) — live tab [\(self.currentTabUID ?? "nil", privacy: .public)]")
         let visibility: AIChatInputBoxVisibility = startsWithHiddenInput ? .hidden : .unknown
         if tabUID == currentTabUID {
@@ -1083,6 +1098,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             updated.clearDraft()
             updated.chatOnlyModelID = nil
             let isCurrentTab = tabUID == currentTabUID
+            if isExistingChat, longPressImagePreparations.removeValue(forKey: .tab(tabUID)) != nil, isCurrentTab {
+                updateInitialPromptPreparationState()
+            }
             if let pick = modelStore.pickForNewChat(openedWithModelId: isCurrentTab ? openingChatModelId : nil) {
                 updated.startNewChat(on: pick)
             }
@@ -2422,13 +2440,17 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func startNewChat() {
-        footerController?.clearLongPressAttachmentFailure()
         Logger.unifiedInputState.debug("startNewChat [tab=\(self.currentTabUID ?? "nil", privacy: .public)]")
         // The chat this replaces is over, even when both are blank, so the new one counts and reports fresh.
         if let currentTabUID {
             newChatHintsUsage.leftNewChat(tab: currentTabUID)
         }
+        footerController?.clearLongPressAttachmentFailure()
         attachmentController.resetPasteConversation()
+        if host == .contextualChat {
+            longPressImagePreparations.removeValue(forKey: .contextualChat)
+            updateInitialPromptPreparationState()
+        }
         isNewChatPending = true
         multiTabPromotionSource?.startNewChat()
         footerController?.defaultModelNudgeLeftChat()
@@ -2619,6 +2641,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         multiTabPromotionSource?.beginPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = true
+        updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
     }
 
@@ -2626,6 +2649,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         multiTabPromotionSource?.endPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = false
+        updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
     }
 
@@ -2827,34 +2851,70 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         footerController?.showLongPressAttachmentFailure(UserText.linkMenuAttachmentFailed)
     }
 
-    func prepareLongPressImage(for uid: TabUID, load: @escaping @MainActor () async -> UIImage?) {
-        guard currentTabUID == uid, tabsLoadingLongPressImage.insert(uid).inserted else { return }
+    var activeConversationSupportsImageUpload: Bool {
+        guard let model = selectedModel, model.id == currentModelId else { return false }
+        return model.supportsImageUpload
+    }
+
+    func prepareLongPressImage(for uid: TabUID, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        prepareLongPressImage(in: .tab(uid), load: load)
+    }
+
+    func prepareLongPressImage(load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        prepareLongPressImage(in: .contextualChat, load: load)
+    }
+
+    private func prepareLongPressImage(in input: LongPressImageInput, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        guard currentLongPressImageInput == input, longPressImagePreparations[input] == nil else { return }
+        let preparation = UUID()
+        longPressImagePreparations[input] = preparation
         updateInitialPromptPreparationState()
         if modelStore.models.isEmpty { fetchModels() }
 
         Task { [weak self] in
-            let image = await load()
-            guard let self else { return }
             defer {
-                tabsLoadingLongPressImage.remove(uid)
-                updateInitialPromptPreparationState()
+                if let self, longPressImagePreparations[input] == preparation {
+                    longPressImagePreparations.removeValue(forKey: input)
+                    updateInitialPromptPreparationState()
+                }
             }
-            guard currentTabUID == uid else { return }
+            for _ in 0..<20 where self?.modelStore.models.isEmpty == true {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard self?.currentLongPressImageInput == input, self?.longPressImagePreparations[input] == preparation else { return }
+            }
+            guard self?.currentLongPressImageInput == input, self?.longPressImagePreparations[input] == preparation else { return }
+            let image = await load(self?.modelStore.attachmentLimits?.files)
+            guard let self, currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
             guard let image else {
-                footerController?.showLongPressAttachmentFailure(UserText.imageMenuLoadFailed)
+                footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
                 return
             }
-            for _ in 0..<20 where modelStore.models.isEmpty {
-                try? await Task.sleep(nanoseconds: 100_000_000)
-                guard currentTabUID == uid else { return }
+            attachLoadedLongPressImage(image, preservingModel: input == .contextualChat && contextualChatHasActiveConversation())
+        }
+    }
+
+    private func attachLoadedLongPressImage(_ image: UIImage, preservingModel: Bool) {
+        if preservingModel {
+            guard activeConversationSupportsImageUpload else {
+                footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+                return
             }
+        } else {
             guard let model = capableModel(for: .photo) else {
-                footerController?.showLongPressAttachmentFailure(UserText.imageMenuLoadFailed)
+                footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
                 return
             }
             switchModel(to: model)
-            addImageAttachment(image: image, fileName: "Image")
         }
+        if let message = attachmentPolicy.imageCapacityValidationMessage() {
+            attachmentController.presentValidationError(message)
+            return
+        }
+        guard attachmentPolicy.canAttachImages else {
+            footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+            return
+        }
+        addImageAttachment(image: image, fileName: "Image")
     }
 
     func addImageAttachment(image: UIImage, fileName: String) {
@@ -3161,7 +3221,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         let isPreparing = inputMode == .aiChat
             && currentTabUID.map(tabsPreparingInitialPrompt.contains) == true
         let isLoadingImage = inputMode == .aiChat && isLoadingLongPressImage
-        viewController.isPreparingInitialPrompt = isPreparing || isLoadingImage
+        viewController.isPreparingInitialPrompt = isPreparing
         viewController.setLongPressImageLoading(isLoadingImage)
         viewController.isInputFrozenForInitialPromptPreparation = isPreparing
     }

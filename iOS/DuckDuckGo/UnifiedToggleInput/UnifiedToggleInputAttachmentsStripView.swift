@@ -39,25 +39,24 @@ final class UnifiedToggleInputAttachmentsStripView: UIView {
     var onPageContextTap: (() -> Void)?
     var onSelectionContextRemove: ((String) -> Void)?
 
-    private var longPressImageSpinner: UIActivityIndicatorView?
+    private var longPressImageLoadingChip: AIChatContextChipView?
 
-    var showsLongPressImageLoading: Bool { longPressImageSpinner != nil }
+    var showsLongPressImageLoading: Bool { longPressImageLoadingChip != nil }
 
     func setLongPressImageLoading(_ isLoading: Bool) {
         guard isLoading != showsLongPressImageLoading else { return }
         if isLoading {
-            let spinner = UIActivityIndicatorView(style: .medium)
-            spinner.isAccessibilityElement = true
-            spinner.accessibilityLabel = UserText.imageMenuLoading
-            spinner.accessibilityIdentifier = "AIChat.LongPressImage.Loading"
-            stackView.insertArrangedSubview(spinner, at: 0)
-            spinner.widthAnchor.constraint(equalToConstant: UnifiedToggleInputAttachmentThumbnailView.Constants.chipHeight).isActive = true
-            spinner.startAnimating()
-            longPressImageSpinner = spinner
+            let chip = AIChatContextChipView(style: contextChipStyle)
+            chip.configure(state: .loading)
+            chip.accessibilityLabel = UserText.imageMenuLoading
+            chip.accessibilityIdentifier = "AIChat.LongPressImage.Loading"
+            stackView.insertArrangedSubview(chip, at: 0)
+            longPressImageLoadingChip = chip
         } else {
-            longPressImageSpinner?.removeFromSuperview()
-            longPressImageSpinner = nil
+            longPressImageLoadingChip?.removeFromSuperview()
+            longPressImageLoadingChip = nil
         }
+        setNeedsLayout()
         onAttachmentsChanged?()
     }
 

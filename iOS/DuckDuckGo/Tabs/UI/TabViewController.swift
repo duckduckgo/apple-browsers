@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import OfflineGames
 import WebKit
 import Core
 import Combine
@@ -235,8 +236,15 @@ class TabViewController: UIViewController {
     private enum ActionableErrorPage {
         case safariRedirectLoop(URL)
         case tabTermination
+        case offlineGame
     }
-    private var actionableErrorPage: ActionableErrorPage?
+    private var actionableErrorPage: ActionableErrorPage? {
+        didSet { errorReportBrokenSiteButton.setNeedsUpdateConfiguration() }
+    }
+    var isOfferingOfflineGame: Bool {
+        guard case .offlineGame = actionableErrorPage else { return false }
+        return true
+    }
     private var isAfterTabTermination: Bool {
         guard case .tabTermination = actionableErrorPage else { return false }
         return true
@@ -1197,7 +1205,7 @@ class TabViewController: UIViewController {
         setupErrorActionButton()
         setupErrorReportBrokenSiteButton()
         addTextZoomObserver()
-        if !isLinkPreview && !tabModel.fireTab {
+        if !isLinkPreview {
             featureFlagger.updatesPublisher
                 .merge(with: NotificationCenter.default.publisher(for: .aiChatSettingsChanged).map { _ in () })
                 .receive(on: DispatchQueue.main)
@@ -2540,6 +2548,13 @@ class TabViewController: UIViewController {
         actionableErrorPage = nil
     }
 
+    private func showOfflineGameButton() {
+        actionableErrorPage = .offlineGame
+        errorReportBrokenSiteButton.setTitle(UserText.offlineGamesPlayButton, for: .normal)
+        errorReportBrokenSiteButton.isHidden = false
+        error.layoutIfNeeded()
+    }
+
     private func showSafariRedirectLoopError(for url: URL) {
         actionableErrorPage = .safariRedirectLoop(url)
         setNativeErrorPageVisible(true)
@@ -3598,6 +3613,11 @@ extension TabViewController: WKNavigationDelegate {
     /// `nil` unless the last observed main-frame response was for this URL.
     private func lastMainFramePageContextMIMEType(for url: URL) -> String? {
         lastMainFramePageContextResponse.flatMap { $0.url == url ? $0.mimeType : nil }
+    }
+
+    func isTopLevelImageDocument(at url: URL) -> Bool {
+        !pageContextNavigationInProgress && webView?.url == url
+            && lastMainFramePageContextMIMEType(for: url)?.lowercased().hasPrefix("image/") == true
     }
 
     private func handleNavigationResponse(_ navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
@@ -4957,9 +4977,7 @@ extension TabViewController: WKNavigationDelegate {
             performBlobNavigation(navigationAction, completion: completion)
         
         case .duck:
-            if navigationAction.isTargetingMainFrame {
-                duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
-            }
+            handleDuckNavigation(navigationAction, to: url)
             completion(.cancel)
 
         case .unknown:
@@ -5109,6 +5127,9 @@ extension TabViewController: WKNavigationDelegate {
         if !(error.failedUrl?.isCustomURLScheme() ?? false) {
             url = error.failedUrl
             showError(message: error.localizedDescription)
+            if OfflineGame.isOffline(error), isOfflineGamesEnabled {
+                showOfflineGameButton()
+            }
             PixelKit.fire(Pixel.Event.webViewErrorPageShown)
         }
 
@@ -5866,6 +5887,18 @@ extension TabViewController: UIGestureRecognizerDelegate {
     }
 
     func refresh() {
+        requeryLogic.onRefresh()
+        let url = reloadPage()
+
+        refreshCountSinceLoad += 1
+        if let url {
+            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
+        }
+    }
+
+    /// Reloads the page, or retries the failed one, without counting it as a user refresh.
+    @discardableResult
+    private func reloadPage() -> URL? {
         userDidRequestNavigation()
         let url: URL?
         if isError || webView.url == nil {
@@ -5873,19 +5906,14 @@ extension TabViewController: UIGestureRecognizerDelegate {
         } else {
             url = webView.url
         }
-        
-        requeryLogic.onRefresh()
+
         if isError || webView.url == nil, let url = url {
             let retriesInitialPrompt = initialAIChatPromptSession.willRetryFailedNavigation()
             load(url: url, shouldCancelPendingAIChatTabAttachmentPrompt: webView.url != nil && !retriesInitialPrompt)
         } else {
             reload()
         }
-
-        refreshCountSinceLoad += 1
-        if let url {
-            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
-        }
+        return url
     }
 
     func zoomIn() {
@@ -6040,9 +6068,42 @@ extension TabViewController: UserContentControllerDelegate {
         case .tabTermination:
             tabTerminationErrorPageInstrumentation.reloadSelected()
             refresh()
+        case .offlineGame:
+            presentOfflineGames { [weak self] in self?.reloadPage() }
         case nil:
             return
         }
+    }
+
+    private func handleDuckNavigation(_ navigationAction: WKNavigationAction, to url: URL) {
+        guard navigationAction.isTargetingMainFrame else { return }
+        guard url.host == OfflineGame.indexURL.host, isOfflineGamesEnabled else {
+            duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
+            return
+        }
+        // Only a load the app started (address bar, bookmark) opens the games, never a page navigating here.
+        guard pendingNativeLoadURL?.scheme == url.scheme, pendingNativeLoadURL?.host == url.host else { return }
+        pendingNativeLoadURL = nil
+        // Like a URL tabURLInterceptor cancels: keep the tab's page, or close a tab that has none.
+        self.url = webView.url
+        presentOfflineGames { [weak self] in
+            guard let self, self.currentlyLoadedURL == nil else { return }
+            self.delegate?.tabDidRequestClose(self)
+        }
+    }
+
+    // The games need BroadcastChannel, missing before iOS 15.4, and the app drops iOS 15 soon.
+    private var isOfflineGamesEnabled: Bool {
+        guard #available(iOS 16, *) else { return false }
+        return featureFlagger.isFeatureOn(.offlineGames)
+    }
+
+    private func presentOfflineGames(onClose: (() -> Void)? = nil) {
+        let games = OfflineGameViewController(dataStore: webView.configuration.websiteDataStore)
+        games.onClose = onClose
+        let navigation = UINavigationController(rootViewController: games)
+        navigation.modalPresentationStyle = .fullScreen
+        present(navigation, animated: true)
     }
 
     @objc
@@ -6055,6 +6116,9 @@ extension TabViewController: UserContentControllerDelegate {
         case .safariRedirectLoop:
             SafariRedirectPixel.reportBrokenSiteFromErrorPage.fireDailyAndCount()
             entryPoint = .errorPage
+        case .offlineGame:
+            presentOfflineGames { [weak self] in self?.reloadPage() }
+            return
         case nil:
             return
         }

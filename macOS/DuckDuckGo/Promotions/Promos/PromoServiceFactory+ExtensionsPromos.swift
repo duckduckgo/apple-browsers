@@ -58,7 +58,7 @@ extension PromoServiceFactory {
             id: extensionsPasswordsEmptyStatePromoID,
             triggers: [.passwordsPanelOpened, .passwordsPanelEmptyStateShown, .extensionsPromoBecameEligible],
             initiated: .app,
-            promoType: PromoType(.inlineTip),
+            promoType: PromoType(.emptyStateMessage),
             context: .global,
             delegate: dependencies.extensionsPasswordsEmptyStatePromoDelegate
         )

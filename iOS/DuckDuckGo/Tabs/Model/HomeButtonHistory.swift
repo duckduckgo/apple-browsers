@@ -72,18 +72,14 @@ struct HomeButtonHistory {
         currentPageLastItem = nil
     }
 
+    @discardableResult
     mutating func goBack(leaving entry: Entry) -> Entry? {
-        guard let previous = backEntries.popLast() else { return nil }
-        forwardEntries.append(entry)
-        currentPageLastItem = previous.page?.lastItem
-        return previous
+        Self.step(from: &backEntries, to: &forwardEntries, leaving: entry, currentPageLastItem: &currentPageLastItem)
     }
 
+    @discardableResult
     mutating func goForward(leaving entry: Entry) -> Entry? {
-        guard let next = forwardEntries.popLast() else { return nil }
-        backEntries.append(entry)
-        currentPageLastItem = next.page?.lastItem
-        return next
+        Self.step(from: &forwardEntries, to: &backEntries, leaving: entry, currentPageLastItem: &currentPageLastItem)
     }
 
     /// Drops the forward entries once the current page has navigated past the point they followed.
@@ -91,6 +87,23 @@ struct HomeButtonHistory {
         guard currentPageLastItem != lastItem else { return }
         forwardEntries.removeAll()
         currentPageLastItem = nil
+    }
+
+    private static func step(from source: inout [Entry],
+                             to destination: inout [Entry],
+                             leaving entry: Entry,
+                             currentPageLastItem: inout ItemPosition?) -> Entry? {
+        guard let next = source.last else { return nil }
+        destination.append(entry)
+        // A page load that skipped recording the New Tab Page it left leaves two pages next to each other;
+        // the New Tab Page between them is implied, so step onto it instead of skipping a page.
+        if entry.page != nil, next.page != nil {
+            currentPageLastItem = nil
+            return .newTabPage
+        }
+        source.removeLast()
+        currentPageLastItem = next.page?.lastItem
+        return next
     }
 }
 

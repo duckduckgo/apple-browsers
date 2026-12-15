@@ -3338,9 +3338,9 @@ class MainViewController: UIViewController {
         tab.homeButtonHistory.dropForwardEntries(unlessPageEndsAt: controller.webView.backForwardList.lastItemPosition)
         guard let page = tabManager.replacePageWithNewTabPage(in: tab) else { return }
         if goingBack {
-            _ = tab.homeButtonHistory.goBack(leaving: .page(page))
+            tab.homeButtonHistory.goBack(leaving: .page(page))
         } else {
-            _ = tab.homeButtonHistory.goForward(leaving: .page(page))
+            tab.homeButtonHistory.goForward(leaving: .page(page))
         }
         showNewTabPageInCurrentTab()
     }

@@ -108,4 +108,18 @@ struct HomeButtonHistoryTests {
         history.dropForwardEntries(unlessPageEndsAt: navigatedEnd)
         #expect(!history.canGoForward)
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A page loaded without recording the New Tab Page it left goes back through that New Tab Page", .timeLimit(.minutes(1)))
+    func skippedNewTabPageIsImplied() {
+        var history = HomeButtonHistory()
+        let firstPage = page("first")
+        let secondPage = page("second")
+        history.navigate(leaving: .page(firstPage))
+
+        #expect(history.goBack(leaving: .page(secondPage))?.page == nil)
+        #expect(history.goBack(leaving: .newTabPage)?.page?.link.url == firstPage.link.url)
+        #expect(history.goForward(leaving: .page(firstPage))?.page == nil)
+        #expect(history.goForward(leaving: .newTabPage)?.page?.link.url == secondPage.link.url)
+    }
 }

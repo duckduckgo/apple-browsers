@@ -209,6 +209,84 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         XCTAssertTrue(sut.hasAttachments)
     }
 
+    // MARK: - Footer errors
+
+    func testWhenFooterErrorsAreOnAndModelDropsImageSupportThenImageIsHiddenButKeptInTheDraft() {
+        let sut = makeFooterErrorsController()
+        let draft = IPadOmnibarDraft()
+        sut.bindDraft(draft)
+        store.models = [makeModel(id: "vision", supportsImageUpload: true)]
+        strip.addAttachment(.image(AIChatImageAttachment(image: makeImage(), fileName: "photo.jpg")))
+        sut.handleAttachmentsChanged()
+
+        store.models = [makeModel(id: "text-only", supportsImageUpload: false)]
+        sut.handleModelChanged()
+
+        XCTAssertTrue(strip.attachments.isEmpty)
+        XCTAssertFalse(sut.hasAttachments)
+        XCTAssertEqual(sut.encodedAttachments, .none)
+        XCTAssertEqual(draft.hiddenAttachments.map(\.fileName), ["photo.jpg"])
+        XCTAssertEqual(sut.attachmentErrors.message, UserText.aiChatAttachmentUnsupportedForSelectedModel)
+    }
+
+    func testWhenFooterErrorsAreOnAndModelRegainsImageSupportThenHiddenImageReturnsAndErrorClears() {
+        let sut = makeFooterErrorsController()
+        sut.bindDraft(IPadOmnibarDraft())
+        store.models = [makeModel(id: "vision", supportsImageUpload: true)]
+        strip.addAttachment(.image(AIChatImageAttachment(image: makeImage(), fileName: "photo.jpg")))
+        sut.handleAttachmentsChanged()
+        store.models = [makeModel(id: "text-only", supportsImageUpload: false)]
+        sut.handleModelChanged()
+
+        store.models = [makeModel(id: "vision", supportsImageUpload: true)]
+        sut.handleModelChanged()
+
+        XCTAssertEqual(strip.attachments.map(\.fileName), ["photo.jpg"])
+        XCTAssertTrue(sut.hasValidAttachment)
+        XCTAssertNil(sut.attachmentErrors.message)
+    }
+
+    func testWhenFooterErrorsAreOnAndPickedFileIsInvalidThenFooterShowsItsMessage() {
+        let sut = makeFooterErrorsController()
+        sut.bindDraft(IPadOmnibarDraft())
+        store.models = [makeModel(id: "files", supportsImageUpload: false, supportedFileTypes: ["application/pdf"])]
+        let metadata = UnifiedToggleInputAttachmentPresenter.FileMetadata(fileName: "big.pdf", mimeType: "application/pdf",
+                                                                          fileSizeBytes: 10_000_000, url: URL(fileURLWithPath: "/tmp/big.pdf"))
+
+        sut.makePickerCallbacks().onFileValidationFailed?("Too big", metadata)
+
+        XCTAssertTrue(sut.hasInvalidAttachment)
+        XCTAssertEqual(sut.attachmentErrors.persistentMessage, "Too big")
+    }
+
+    func testWhenFooterErrorsAreOnAndLimitsAreNotLoadedThenPickAddsNoChipAndShowsTemporaryError() {
+        let sut = makeFooterErrorsController()
+        sut.bindDraft(IPadOmnibarDraft())
+        store.models = [makeModel(id: "files", supportsImageUpload: false, supportedFileTypes: ["application/pdf"])]
+        store.attachmentLimits = nil
+
+        sut.makePickerCallbacks().onFilePicked?(makeFileAttachment(), .init(fileName: "doc.pdf", mimeType: "application/pdf",
+                                                                            fileSizeBytes: 4, url: URL(fileURLWithPath: "/tmp/doc.pdf")))
+
+        XCTAssertTrue(strip.attachments.isEmpty)
+        XCTAssertEqual(sut.attachmentErrors.temporaryMessage, UserText.aiChatAttachmentUnavailable)
+    }
+
+    func testWhenFooterErrorsAreOffAndModelDropsImageSupportThenImageIsRemovedAndNoErrorIsSet() {
+        let draft = IPadOmnibarDraft()
+        sut.bindDraft(draft)
+        store.models = [makeModel(id: "vision", supportsImageUpload: true)]
+        strip.addAttachment(.image(AIChatImageAttachment(image: makeImage(), fileName: "photo.jpg")))
+        sut.handleAttachmentsChanged()
+
+        store.models = [makeModel(id: "text-only", supportsImageUpload: false)]
+        sut.handleModelChanged()
+
+        XCTAssertTrue(draft.attachments.isEmpty)
+        XCTAssertTrue(draft.hiddenAttachments.isEmpty)
+        XCTAssertNil(sut.attachmentErrors.message)
+    }
+
     func testPickerCompletionUpdatesOriginDraftWithoutChangingActiveDraft() {
         store.models = [makeModel(id: "vision", supportsImageUpload: true)]
         let origin = IPadOmnibarDraft()
@@ -282,6 +360,13 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private func makeFooterErrorsController() -> IPadOmnibarAttachmentController {
+        let controller = IPadOmnibarAttachmentController(store: store, attachmentErrors: UTIAttachmentErrorSlot(schedule: { _, _ in }),
+                                                         isErrorFooterEnabled: { true })
+        controller.attachmentsStripView = strip
+        return controller
+    }
 
     private func makeLimits() -> AIChatAttachmentTierLimits {
         AIChatAttachmentTierLimits(

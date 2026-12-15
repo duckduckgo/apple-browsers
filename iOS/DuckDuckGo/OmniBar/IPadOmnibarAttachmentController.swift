@@ -27,6 +27,8 @@ import PixelKit
 final class IPadOmnibarDraft {
     var text = ""
     var attachments: [UnifiedToggleInputAttachment] = []
+    /// Off the bar while the selected model can't take them; never sent or counted.
+    var hiddenAttachments: [UnifiedToggleInputAttachment] = []
     /// The unsent model pick on this tab; `nil` means the new-chat default.
     var modelSelection = UTIModelSelection()
     private(set) var generation = UUID()
@@ -35,6 +37,7 @@ final class IPadOmnibarDraft {
     func clear() {
         text = ""
         attachments = []
+        hiddenAttachments = []
         modelSelection = UTIModelSelection()
         generation = UUID()
     }
@@ -51,6 +54,9 @@ final class IPadOmnibarAttachmentController {
     private let store: UTIModelStore
     private let keepsUnavailableAttachmentButtonVisible: Bool
     private let pixelFiring: PixelFiring?
+    private let isErrorFooterEnabled: () -> Bool
+    /// The footer's attachment error for this input.
+    let attachmentErrors: UTIAttachmentErrorSlot
     private let presenter = UnifiedToggleInputAttachmentPresenter()
     private let fallbackDraft = IPadOmnibarDraft()
     private weak var boundDraft: IPadOmnibarDraft?
@@ -88,10 +94,16 @@ final class IPadOmnibarAttachmentController {
 
     private(set) var isPresentingPastedTextSheet = false
 
-    init(store: UTIModelStore, keepsUnavailableAttachmentButtonVisible: Bool = false, pixelFiring: PixelFiring? = PixelKit.shared) {
+    init(store: UTIModelStore,
+         keepsUnavailableAttachmentButtonVisible: Bool = false,
+         pixelFiring: PixelFiring? = PixelKit.shared,
+         attachmentErrors: UTIAttachmentErrorSlot? = nil,
+         isErrorFooterEnabled: @escaping () -> Bool = { false }) {
         self.store = store
         self.keepsUnavailableAttachmentButtonVisible = keepsUnavailableAttachmentButtonVisible
         self.pixelFiring = pixelFiring
+        self.attachmentErrors = attachmentErrors ?? UTIAttachmentErrorSlot()
+        self.isErrorFooterEnabled = isErrorFooterEnabled
 
         presenter.pickerCallbacksProvider = { [weak self] in
             self?.makePickerCallbacks() ?? .init()
@@ -101,15 +113,29 @@ final class IPadOmnibarAttachmentController {
     func bindDraft(_ draft: IPadOmnibarDraft) {
         boundDraft = draft
         if store.selectedModel != nil {
-            let policy = attachmentPolicy
-            draft.attachments.removeAll { !policy.isAttachmentSupported($0) }
+            if isErrorFooterEnabled() {
+                partitionHiddenAttachments(in: draft)
+            } else {
+                let policy = attachmentPolicy
+                draft.attachments.removeAll { !policy.isAttachmentSupported($0) }
+            }
         }
         renderDraft()
+        attachmentErrors.clearTemporary()
+        refreshPersistentError()
     }
 
     func handleAttachmentsChanged() {
         guard !isRenderingDraft, currentDraft.isValid else { return }
         currentDraft.attachments = attachmentsStripView?.attachments ?? []
+        refreshPersistentError()
+    }
+
+    /// First match wins: an invalid chip, then attachments the selected model can't take.
+    func refreshPersistentError() {
+        guard isErrorFooterEnabled() else { return attachmentErrors.reset() }
+        let hiddenMessage = currentDraft.hiddenAttachments.isEmpty ? nil : UserText.aiChatAttachmentUnsupportedForSelectedModel
+        attachmentErrors.setPersistent(currentAttachments.compactMap(\.validationMessage).first ?? hiddenMessage)
     }
 
     func makePickerCallbacks() -> UnifiedToggleInputAttachmentPresenter.PickerCallbacks {
@@ -162,6 +188,14 @@ final class IPadOmnibarAttachmentController {
         isRenderingDraft = true
         defer { isRenderingDraft = false }
         attachmentsStripView?.addAttachment(attachment)
+        refreshPersistentError()
+    }
+
+    /// Limits not loaded yet: nothing to validate the file against, so it's not added and the footer says so briefly.
+    private func showsUnavailableInsteadOfChip(_ message: String, for draft: IPadOmnibarDraft) -> Bool {
+        guard isErrorFooterEnabled(), message == UserText.aiChatAttachmentUnavailable else { return false }
+        if currentDraft === draft { attachmentErrors.showTemporary(message) }
+        return true
     }
 
     // MARK: - Pasted text
@@ -278,6 +312,8 @@ final class IPadOmnibarAttachmentController {
     func resetSelection() {
         currentDraft.clear()
         renderDraft()
+        attachmentErrors.clearTemporary()
+        refreshPersistentError()
     }
 
     // MARK: - Private
@@ -313,6 +349,7 @@ final class IPadOmnibarAttachmentController {
             PixelKit.fire(Pixel.Event.unifiedToggleInputFileValidationFailed,
                           frequency: .dailyAndCount,
                           options: .parameters(["reason": validationError.reason.rawValue, "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue, "source": "file_picker"]))
+            if showsUnavailableInsteadOfChip(validationError.message, for: draft) { return }
             addAttachment(.invalidFile(
                 UnifiedToggleInputInvalidFileAttachment(
                     id: fileAttachment.id,
@@ -354,6 +391,7 @@ final class IPadOmnibarAttachmentController {
         PixelKit.fire(Pixel.Event.unifiedToggleInputFileValidationFailed,
                       frequency: .dailyAndCount,
                       options: .parameters(["reason": reason.rawValue, "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue, "source": "file_picker"]))
+        if showsUnavailableInsteadOfChip(validationMessage, for: draft) { return }
         addAttachment(.invalidFile(
             UnifiedToggleInputInvalidFileAttachment(
                 fileName: metadata.fileName,
@@ -367,11 +405,33 @@ final class IPadOmnibarAttachmentController {
 
     private func removeUnsupportedAttachmentsForSelectedModel() {
         guard store.selectedModel != nil else { return }
+        if isErrorFooterEnabled() {
+            if partitionHiddenAttachments(in: currentDraft) { renderDraft() }
+            refreshPersistentError()
+            return
+        }
+        if !currentDraft.hiddenAttachments.isEmpty {
+            currentDraft.attachments += currentDraft.hiddenAttachments
+            currentDraft.hiddenAttachments = []
+            renderDraft()
+        }
         let policy = attachmentPolicy
         let unsupported = currentAttachments.filter { policy.isAttachmentSupported($0) == false }
         currentDraft.attachments.removeAll { attachment in unsupported.contains { $0.id == attachment.id } }
         isRenderingDraft = true
         defer { isRenderingDraft = false }
         unsupported.forEach { attachmentsStripView?.removeAttachment(id: $0.id) }
+    }
+
+    /// Keeps unsupported attachments in the draft but off the bar, and brings back the ones the model now takes.
+    @discardableResult
+    private func partitionHiddenAttachments(in draft: IPadOmnibarDraft) -> Bool {
+        let policy = attachmentPolicy
+        let all = draft.attachments + draft.hiddenAttachments
+        let visible = all.filter { policy.isAttachmentSupported($0) }
+        guard visible.map(\.id) != draft.attachments.map(\.id) else { return false }
+        draft.attachments = visible
+        draft.hiddenAttachments = all.filter { !policy.isAttachmentSupported($0) }
+        return true
     }
 }

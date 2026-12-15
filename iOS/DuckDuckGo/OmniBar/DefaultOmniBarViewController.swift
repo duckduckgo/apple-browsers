@@ -833,8 +833,12 @@ extension DefaultOmniBarViewController {
         // model. The strip view owns the pending attachments; the controller reads and mutates it.
         let attachmentControllerInstance = IPadOmnibarAttachmentController(
             store: controller.modelStore,
-            keepsUnavailableAttachmentButtonVisible: isUpdatedCreateImageEnabled
+            keepsUnavailableAttachmentButtonVisible: isUpdatedCreateImageEnabled,
+            isErrorFooterEnabled: { [weak self] in self?.isAttachmentErrorFooterEnabled ?? false }
         )
+        attachmentControllerInstance.attachmentErrors.onChange = { [weak self] in
+            self?.refreshFooterMessage(animated: true)
+        }
         attachmentController = attachmentControllerInstance
         attachmentControllerInstance.attachmentsStripView = omniBarView.attachmentsStripView
         attachmentControllerInstance.bindDraft(iPadDraft)
@@ -1007,9 +1011,16 @@ extension DefaultOmniBarViewController {
         if let promptOverLimit {
             messages.append(.init(id: .promptTooLong, message: UTIFooterMessageMapper().promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
+        if isAttachmentErrorFooterEnabled, let attachmentError = attachmentController?.attachmentErrors.footerItem(stackingWith: messages) {
+            messages.append(attachmentError)
+        }
         omniBarView.setFooterMessages(UTIFooterItem.visible(from: messages, isEditing: false), animated: animated)
         omniBarView.termsOfServiceSendButton = isTermsOfServiceInEffect ? sendButton : nil
         omniBarView.updateAIChatSendButton(hasText: hasSubmittableAIChatText)
+    }
+
+    private var isAttachmentErrorFooterEnabled: Bool {
+        dependencies.featureFlagger.isFeatureOn(.aiChatPageContextErrors)
     }
 
     private var hasSubmittableAIChatText: Bool {

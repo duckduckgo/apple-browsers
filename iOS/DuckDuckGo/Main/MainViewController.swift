@@ -366,12 +366,15 @@ class MainViewController: UIViewController {
     private var newTabPageReturnTimeAwayMs: Int?
     private var hasNotedNewTabPageReturn = false
     private var isAfterIdlePresentationPending = false
-    private lazy var newTabPagePresentation = NewTabPagePresentationCoordinator { [weak self] in
+    private lazy var newTabPagePresentation = NewTabPagePresentationCoordinator(isVisible: { [weak self] in
         guard let self else { return false }
         return isAppOpenKeyboardWindowVisible && isNewTabPageVisible
             && presentedViewController == nil
             && (!isAfterIdlePresentationPending || hasNotedNewTabPageReturn)
-    }
+    }, isVisitOnHold: { [weak self] in
+        // Onboarding is presented after the page first appears and would otherwise count as inactivity.
+        self?.isStartupOnboardingPending ?? false
+    })
     /// VPN connection state as the user left the New Tab Page for the VPN screen, so a toggle made
     /// there can be told apart from a reconnect that happened on its own.
     var vpnConnectedWhenLeavingNewTabPage: Bool?
@@ -10572,6 +10575,7 @@ extension MainViewController: OnboardingDelegate {
         controller.modalTransitionStyle = .crossDissolve
         controller.dismiss(animated: true) { [weak self] in
             self?.newTabPageViewController?.onboardingCompleted()
+            self?.startNewTabPageSessionAfterStartupOnboarding()
         }
     }
 

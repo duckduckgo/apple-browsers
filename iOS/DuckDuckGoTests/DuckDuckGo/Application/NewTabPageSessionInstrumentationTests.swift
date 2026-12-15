@@ -1168,4 +1168,59 @@ struct NewTabPageSessionInstrumentationTests {
         coordinator.endCovering(second)
         #expect(visits == 1)
     }
+
+    @MainActor
+    @available(iOS 16, macOS 13, *)
+    @Test("Startup onboarding holds the visit but not the shown report or keyboard request", .timeLimit(.minutes(1)))
+    func onboardingHoldsOnlyTheVisit() {
+        let (instrumentation, wideEvent, clock) = makeSUT()
+        var isOnboardingPending = true
+        let coordinator = NewTabPagePresentationCoordinator(notificationCenter: NotificationCenter(),
+                                                            isVisible: { true },
+                                                            isVisitOnHold: { isOnboardingPending })
+        let page = NSObject()
+        var shown = false
+        var focusRequests = 0
+
+        coordinator.schedule(for: page, visit: {
+            instrumentation.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: true)
+        }, shown: { shown = true }, focus: { focusRequests += 1 })
+
+        #expect(wideEvent.started.isEmpty)
+        #expect(shown)
+        #expect(focusRequests == 1)
+
+        // Longer than the inactivity timeout, as a user reading through onboarding takes.
+        clock.advance(by: NewTabPageSessionWideEventData.noActionTimeout + 30)
+        isOnboardingPending = false
+        coordinator.recordIfVisible()
+        #expect(wideEvent.started.count == 1)
+        #expect(focusRequests == 1)
+
+        clock.advance(by: 5)
+        instrumentation.record(.typeInInput)
+        instrumentation.visitEnded(terminalAction: .loadSerp)
+        #expect(lastCompletion(wideEvent)?.0.terminalAction == .loadSerp)
+    }
+
+    @MainActor
+    @available(iOS 16, macOS 13, *)
+    @Test("A visit scheduled after onboarding starts even when leaving the app dropped the held one", .timeLimit(.minutes(1)))
+    func visitScheduledAfterOnboardingStartsAfterBackgrounding() {
+        var isOnboardingPending = true
+        let coordinator = NewTabPagePresentationCoordinator(notificationCenter: NotificationCenter(),
+                                                            isVisible: { true },
+                                                            isVisitOnHold: { isOnboardingPending })
+        let page = NSObject()
+        var visits = 0
+
+        coordinator.schedule(for: page, visit: { visits += 1 })
+        coordinator.backgrounded()
+        isOnboardingPending = false
+        coordinator.recordIfVisible()
+        #expect(visits == 0)
+
+        coordinator.schedule(for: page, visit: { visits += 1 })
+        #expect(visits == 1)
+    }
 }

@@ -76,6 +76,15 @@ extension MainViewController {
                                                object: nil)
     }
 
+    /// Opens a visit for the New Tab Page the user lands on once startup onboarding is dismissed.
+    ///
+    /// The visit is held while onboarding is pending, so its time is not read as inactivity. Scheduled afresh rather
+    /// than released, because leaving the app during onboarding drops the held visit.
+    func startNewTabPageSessionAfterStartupOnboarding() {
+        guard let page = newTabPageViewController else { return }
+        scheduleNewTabPageForegroundVisit(for: page)
+    }
+
     @objc
     private func onForegroundWithNewTabPageOnScreen() {
         // A screen the app left presented, such as Bookmarks or Settings, is what the user comes
@@ -253,6 +262,7 @@ extension MainViewController {
 final class NewTabPagePresentationCoordinator {
     private let notificationCenter: NotificationCenter
     private let isVisible: () -> Bool
+    private let isVisitOnHold: () -> Bool
     private var observers: [NSObjectProtocol] = []
     private weak var page: AnyObject?
     private var pendingVisit: (() -> Void)?
@@ -265,9 +275,14 @@ final class NewTabPagePresentationCoordinator {
     private var covers: Set<UUID> = []
     private var isCovered: Bool { !covers.isEmpty }
 
-    init(notificationCenter: NotificationCenter = .default, isVisible: @escaping () -> Bool) {
+    /// `isVisitOnHold` keeps only the visit queued, such as while startup onboarding is about to cover the page;
+    /// the shown report and the keyboard request still run.
+    init(notificationCenter: NotificationCenter = .default,
+         isVisible: @escaping () -> Bool,
+         isVisitOnHold: @escaping () -> Bool = { false }) {
         self.notificationCenter = notificationCenter
         self.isVisible = isVisible
+        self.isVisitOnHold = isVisitOnHold
         // Settings can clear data and attach a page behind itself, so its dismissal must start that page's visit.
         for notification in [UIWindow.didBecomeKeyNotification, UIWindow.didBecomeHiddenNotification, UIApplication.didBecomeActiveNotification,
                              .settingsDidDisappear] {
@@ -329,10 +344,10 @@ final class NewTabPagePresentationCoordinator {
             return
         }
         guard !isCovered, isVisible() else { return }
-        let visit = pendingVisit
+        let visit = isVisitOnHold() ? nil : pendingVisit
         let shown = pendingShown
         let focus = pendingFocus
-        pendingVisit = nil
+        if visit != nil { pendingVisit = nil }
         pendingShown = nil
         pendingFocus = nil
         hasPresentedPage = true

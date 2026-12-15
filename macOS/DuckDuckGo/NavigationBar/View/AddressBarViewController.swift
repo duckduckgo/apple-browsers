@@ -303,10 +303,8 @@ final class AddressBarViewController: NSViewController {
             searchPreferences: searchPreferences,
             themeManager: themeManager,
             featureFlagger: featureFlagger,
-            passwordManagerPromo: burnerMode.isBurner ? nil : PasswordManagerPromoSuggestionViewModel(
-                extensionsPromo: extensionsPromo ?? NSApp.delegateTyped.extensionsAddressBarPromoDelegate,
-                matcher: PasswordManagerSuggestionMatcher(webExtensionManager: { NSApp.delegateTyped.webExtensionManager })
-            )
+            extensionsPromo: burnerMode.isBurner ? nil : extensionsPromo ?? NSApp.delegateTyped.extensionsAddressBarPromoDelegate,
+            passwordManagerMatcher: PasswordManagerSuggestionMatcher(webExtensionManager: { NSApp.delegateTyped.webExtensionManager })
         )
         self.isBurner = burnerMode.isBurner
         self.onboardingPixelReporter = onboardingPixelReporter

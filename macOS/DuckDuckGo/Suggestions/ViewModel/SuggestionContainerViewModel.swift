@@ -17,6 +17,7 @@
 //
 
 import AIChat
+import BrowserServicesKit
 import Combine
 import Common
 import FoundationExtensions
@@ -24,12 +25,20 @@ import Foundation
 import os.log
 import PrivacyConfig
 import Suggestions
+import WebExtensions
 
 /// Represents the sections in the suggestion list
 enum SuggestionListSection: Int, CaseIterable {
     case header = 0
     case suggestions = 1
     case footer = 2
+}
+
+/// A password manager to promote above the address bar suggestions.
+struct PasswordManagerAddressBarOffer: Equatable {
+    let listing: ChromeWebStoreListing
+    /// The imported browser it was detected in, if any.
+    let detectedIn: DataImport.Source?
 }
 
 /// Represents the type of content to display in a suggestion row
@@ -53,9 +62,12 @@ final class SuggestionContainerViewModel {
     private let themeManager: ThemeManaging
     private let featureFlagger: FeatureFlagger
     private let aiChatPreferencesStorage: AIChatPreferencesStorage
-    private let passwordManagerPromo: PasswordManagerPromoSuggestionViewModel?
+    private let extensionsPromo: ExtensionsPromoDelegate?
+    private let passwordManagerMatcher: PasswordManagerSuggestionMatcher?
+    /// The extensions promo's offer while the promo queue is showing it.
+    private var visibleExtensionsPromoOffer: PasswordManagerPromoOffer?
     private var suggestionResultCancellable: AnyCancellable?
-    private var passwordManagerPromoCancellable: AnyCancellable?
+    private var extensionsPromoCancellable: AnyCancellable?
     private var cachedRowContents: [SuggestionRowContent]?
 
     init(isHomePage: Bool,
@@ -65,7 +77,8 @@ final class SuggestionContainerViewModel {
          themeManager: ThemeManaging,
          featureFlagger: FeatureFlagger,
          aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
-         passwordManagerPromo: PasswordManagerPromoSuggestionViewModel? = nil) {
+         extensionsPromo: ExtensionsPromoDelegate? = nil,
+         passwordManagerMatcher: PasswordManagerSuggestionMatcher? = nil) {
         self.isHomePage = isHomePage
         self.isBurner = isBurner
         self.suggestionContainer = suggestionContainer
@@ -73,9 +86,10 @@ final class SuggestionContainerViewModel {
         self.themeManager = themeManager
         self.featureFlagger = featureFlagger
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
-        self.passwordManagerPromo = passwordManagerPromo
+        self.extensionsPromo = extensionsPromo
+        self.passwordManagerMatcher = passwordManagerMatcher
         subscribeToSuggestionResult()
-        subscribeToPasswordManagerPromo()
+        subscribeToExtensionsPromo()
     }
 
     // MARK: - Section-based API (for TableView)
@@ -162,14 +176,33 @@ final class SuggestionContainerViewModel {
 
     @MainActor
     func dismissPasswordManagerPromo() {
-        passwordManagerPromo?.dismiss()
+        extensionsPromo?.dismiss()
     }
 
-    private func subscribeToPasswordManagerPromo() {
-        passwordManagerPromoCancellable = passwordManagerPromo?.offerPublisher
+    private func subscribeToExtensionsPromo() {
+        extensionsPromoCancellable = extensionsPromo?.visibleOfferPublisher
             .sink { [weak self] offer in
-                self?.showPasswordManagerPromo(offer)
+                self?.visibleExtensionsPromoOffer = offer
+                self?.updatePasswordManagerPromoOffer()
             }
+    }
+
+    private func updatePasswordManagerPromoOffer() {
+        MainActor.assumeMainThread {
+            showPasswordManagerPromo(matchedPasswordManagerPromoOffer())
+        }
+    }
+
+    /// Nil, without matching, unless the extensions promo is showing.
+    @MainActor
+    private func matchedPasswordManagerPromoOffer() -> PasswordManagerAddressBarOffer? {
+        guard let visibleExtensionsPromoOffer, let userStringValue, let result = suggestionContainer.result,
+              let listing = passwordManagerMatcher?.match(query: userStringValue, in: result) else { return nil }
+
+        if case .install(listing, let browser) = visibleExtensionsPromoOffer {
+            return PasswordManagerAddressBarOffer(listing: listing, detectedIn: browser)
+        }
+        return PasswordManagerAddressBarOffer(listing: listing, detectedIn: nil)
     }
 
     private func showPasswordManagerPromo(_ offer: PasswordManagerAddressBarOffer?) {
@@ -277,7 +310,7 @@ final class SuggestionContainerViewModel {
             .sink { [weak self] result in
                 guard let self else { return }
                 self.invalidateRowContentsCache()
-                self.passwordManagerPromo?.update(query: self.userStringValue, result: result)
+                self.updatePasswordManagerPromoOffer()
                 do {
                     try validateShouldSelectTopSuggestion(from: result)
                 } catch {

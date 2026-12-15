@@ -658,9 +658,8 @@ extension SuggestionContainerViewModelTests {
             themeManager: MockThemeManager(),
             featureFlagger: featureFlagger,
             aiChatPreferencesStorage: aiChatStorage,
-            passwordManagerPromo: extensionsPromo.map {
-                PasswordManagerPromoSuggestionViewModel(extensionsPromo: $0, matcher: PasswordManagerSuggestionMatcher(webExtensionManager: { catalog }))
-            }
+            extensionsPromo: extensionsPromo,
+            passwordManagerMatcher: PasswordManagerSuggestionMatcher(webExtensionManager: { catalog })
         )
         return onePassword
     }

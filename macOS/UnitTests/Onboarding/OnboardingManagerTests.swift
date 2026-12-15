@@ -1064,7 +1064,7 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     private var savedAIModel: String? {
-        resumeStore.object(forKey: UserDefaultsKeys.onboardingAIModel.rawValue) as? String
+        personalizationManager.selectedAIChatModelID
     }
 
     @MainActor

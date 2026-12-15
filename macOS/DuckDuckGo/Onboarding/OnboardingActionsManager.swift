@@ -59,8 +59,6 @@ struct OnboardingResumeSettings: StoringKeys {
     let downloadReason = StorageKey<String>(.onboardingDownloadReason)
     /// The step the page showed last once a reason was picked, as the page names it
     let step = StorageKey<String>(.onboardingResumeStep)
-    /// The model id picked on the AI model step, for the onboarding chat only
-    let aiModel = StorageKey<String>(.onboardingAIModel)
 }
 
 enum OnboardingRow: String, Decodable {
@@ -282,7 +280,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private func clearResumeStep() {
         resumeStorage.step = nil
-        resumeStorage.aiModel = nil
+        onMainThreadIfNeeded { [self] in
+            MainActor.assumeIsolated { personalizationManager.clearAIChatModel() }
+        }
     }
 
     /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
@@ -506,7 +506,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .duckAi:
             // Read before leaving onboarding, which clears it. Dropped only once a finished fetch shows Duck.ai no longer offers it.
             let offered = aiModelsPrefetcher().fetchedModel?.models.map(\.id)
-            let modelId = resumeStorage.aiModel.flatMap { offered?.contains($0) == false ? nil : $0 }
+            let modelId = personalizationManager.selectedAIChatModelID.flatMap { offered?.contains($0) == false ? nil : $0 }
             if let modelId {
                 // The URL keeps onboarding mode; the native prompt makes the picked model answer it.
                 setNativePrompt(.queryPrompt(text, autoSubmit: true, modelId: modelId))
@@ -647,7 +647,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @MainActor
     func setAIModel(_ id: String) {
         let provider = OnboardingAIProvider.allCases.first { OnboardingUserScript.AIModel($0).id == id }
-        resumeStorage.aiModel = aiModelsPrefetcher().resolvedModel.models.first { $0.provider == provider }?.id
+        if let option = aiModelsPrefetcher().resolvedModel.models.first(where: { $0.provider == provider }) {
+            personalizationManager.setAIChatModel(OnboardingAIModel(option))
+        } else {
+            personalizationManager.clearAIChatModel()
+        }
     }
 
     @MainActor
@@ -898,7 +902,7 @@ private struct OnboardingAIChatModelsFetcher: OnboardingAIModelsFetching {
     }
 }
 
-private extension OnboardingUserScript.AIModel {
+extension OnboardingUserScript.AIModel {
     /// How the page names each provider's models.
     init(_ provider: OnboardingAIProvider) {
         switch provider {

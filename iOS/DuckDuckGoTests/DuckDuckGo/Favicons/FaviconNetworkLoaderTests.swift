@@ -50,7 +50,7 @@ final class FaviconNetworkLoaderTests {
         fetcher.images[faviconIco] = image
 
         let results = await load(times: 3, preferredURL: pageFavicon) {
-            self.fetcher.releaseLinkPresentation(with: nil)
+            self.fetcher.releaseLinkPresentation(with: .noImage)
         }
 
         #expect(results.count == 3)
@@ -132,7 +132,7 @@ final class FaviconNetworkLoaderTests {
     @Test("A large enough Link Presentation icon is used without requesting other sources", .timeLimit(.minutes(1)))
     func linkPresentationIconIsUsed() async {
         let image = Self.image(width: 64)
-        fetcher.linkPresentationImage = image
+        fetcher.linkPresentationResult = .image(image)
 
         let result = await load(preferredURL: pageFavicon)
 
@@ -153,6 +153,20 @@ final class FaviconNetworkLoaderTests {
 
         #expect(result === large)
         #expect(fetcher.imageRequests == [pageFavicon, appleTouchIcon])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Sources that could not be reached are requested again on the next load", .timeLimit(.minutes(1)))
+    func unreachableSourcesAreRetried() async {
+        fetcher.linkPresentationResult = .unreachable
+        fetcher.unreachableURLs = [pageFavicon]
+        _ = await load(preferredURL: pageFavicon)
+        fetcher.resetRequests()
+
+        _ = await load(preferredURL: pageFavicon)
+
+        #expect(fetcher.linkPresentationRequests == [domain])
+        #expect(fetcher.imageRequests == [pageFavicon])
     }
 
     // MARK: - Helpers
@@ -206,13 +220,14 @@ private final class LockedResults: @unchecked Sendable {
 
 private final class MockFaviconImageFetcher: FaviconImageFetching, @unchecked Sendable {
     private let lock = NSLock()
-    private var heldLinkPresentationCompletions: [(UIImage?) -> Void] = []
+    private var heldLinkPresentationCompletions: [(FaviconFetchResult) -> Void] = []
     private var recordedLinkPresentationRequests: [String] = []
     private var recordedImageRequests: [URL] = []
 
     var holdsLinkPresentation = false
-    var linkPresentationImage: UIImage?
+    var linkPresentationResult = FaviconFetchResult.noImage
     var images: [URL: UIImage] = [:]
+    var unreachableURLs: Set<URL> = []
 
     var linkPresentationRequests: [String] {
         lock.lock(); defer { lock.unlock() }
@@ -230,15 +245,15 @@ private final class MockFaviconImageFetcher: FaviconImageFetching, @unchecked Se
         recordedImageRequests = []
     }
 
-    func releaseLinkPresentation(with image: UIImage?) {
+    func releaseLinkPresentation(with result: FaviconFetchResult) {
         lock.lock()
         let completions = heldLinkPresentationCompletions
         heldLinkPresentationCompletions = []
         lock.unlock()
-        completions.forEach { $0(image) }
+        completions.forEach { $0(result) }
     }
 
-    func fetchLinkPresentationImage(forDomain domain: String, completion: @escaping (UIImage?) -> Void) {
+    func fetchLinkPresentationImage(forDomain domain: String, completion: @escaping (FaviconFetchResult) -> Void) {
         lock.lock()
         recordedLinkPresentationRequests.append(domain)
         if holdsLinkPresentation {
@@ -246,13 +261,15 @@ private final class MockFaviconImageFetcher: FaviconImageFetching, @unchecked Se
             lock.unlock()
             return
         }
+        let result = linkPresentationResult
         lock.unlock()
-        completion(linkPresentationImage)
+        completion(result)
     }
 
-    func fetchImage(from url: URL) -> UIImage? {
+    func fetchImage(from url: URL) -> FaviconFetchResult {
         lock.lock(); defer { lock.unlock() }
         recordedImageRequests.append(url)
-        return images[url]
+        guard !unreachableURLs.contains(url) else { return .unreachable }
+        return images[url].map(FaviconFetchResult.image) ?? .noImage
     }
 }

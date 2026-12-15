@@ -21,10 +21,18 @@ import Core
 import LinkPresentation
 import UIKit
 
+enum FaviconFetchResult {
+    case image(UIImage)
+    /// The site answered without a usable image.
+    case noImage
+    /// The site could not be reached, so it's worth asking again later.
+    case unreachable
+}
+
 protocol FaviconImageFetching {
-    func fetchLinkPresentationImage(forDomain domain: String, completion: @escaping (UIImage?) -> Void)
+    func fetchLinkPresentationImage(forDomain domain: String, completion: @escaping (FaviconFetchResult) -> Void)
     /// Blocks until the image is loaded, so call it off the main thread.
-    func fetchImage(from url: URL) -> UIImage?
+    func fetchImage(from url: URL) -> FaviconFetchResult
 }
 
 final class DefaultFaviconImageFetcher: FaviconImageFetching {
@@ -36,9 +44,9 @@ final class DefaultFaviconImageFetcher: FaviconImageFetching {
         self.userAgentManager = userAgentManager
     }
 
-    func fetchLinkPresentationImage(forDomain domain: String, completion: @escaping (UIImage?) -> Void) {
+    func fetchLinkPresentationImage(forDomain domain: String, completion: @escaping (FaviconFetchResult) -> Void) {
         guard let url = URL(string: "https://\(domain)") else {
-            completion(nil)
+            completion(.noImage)
             return
         }
 
@@ -46,33 +54,49 @@ final class DefaultFaviconImageFetcher: FaviconImageFetching {
         /// This functionality uses a user agent that is different from other network requests made by the app in order to find the best favicon available.
         let metadataFetcher = LPMetadataProvider()
         metadataFetcher.startFetchingMetadata(for: URLRequest.userInitiated(url)) { metadata, metadataError in
-            guard let iconProvider = metadata?.iconProvider, metadataError == nil else {
-                completion(nil)
+            if let metadataError {
+                completion(Self.isUnreachable(metadataError) ? .unreachable : .noImage)
+                return
+            }
+            guard let iconProvider = metadata?.iconProvider else {
+                completion(.noImage)
                 return
             }
 
             iconProvider.loadObject(ofClass: UIImage.self) { potentialImage, _ in
-                completion(potentialImage as? UIImage)
+                completion((potentialImage as? UIImage).map(FaviconFetchResult.image) ?? .noImage)
             }
         }
     }
 
-    func fetchImage(from url: URL) -> UIImage? {
-        var image: UIImage?
+    private static func isUnreachable(_ metadataError: Error) -> Bool {
+        switch (metadataError as? LPError)?.code {
+        case .metadataFetchTimedOut, .metadataFetchCancelled:
+            return true
+        default:
+            let underlyingError = (metadataError as NSError).userInfo[NSUnderlyingErrorKey] as? NSError
+            return underlyingError?.domain == NSURLErrorDomain
+        }
+    }
+
+    func fetchImage(from url: URL) -> FaviconFetchResult {
+        var result = FaviconFetchResult.unreachable
         var request = URLRequest.userInitiated(url)
         userAgentManager.update(request: &request, isDesktop: false)
 
         let group = DispatchGroup()
         group.enter()
-        let task = session.dataTask(with: request) { data, _, _ in
-            if let data = data {
-                image = UIImage(data: data)
+        let task = session.dataTask(with: request) { data, _, error in
+            if error == nil {
+                result = data.flatMap(UIImage.init(data:)).map(FaviconFetchResult.image) ?? .noImage
             }
             group.leave()
         }
         task.resume()
-        _ = group.wait(timeout: .now() + 60.0)
-        return image
+        if group.wait(timeout: .now() + 60.0) == .timedOut {
+            task.cancel()
+        }
+        return result
     }
 
 }

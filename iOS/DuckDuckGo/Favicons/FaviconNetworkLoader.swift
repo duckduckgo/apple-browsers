@@ -87,13 +87,16 @@ final class FaviconNetworkLoader {
             return
         }
 
-        fetcher.fetchLinkPresentationImage(forDomain: domain) { image in
-            guard let image, image.size.width >= self.minimumLinkPresentationWidth else {
+        fetcher.fetchLinkPresentationImage(forDomain: domain) { result in
+            switch result {
+            case .image(let image) where image.size.width >= self.minimumLinkPresentationWidth:
+                completion(image)
+            case .image, .noImage:
                 self.failures.record(source, forDomain: domain)
                 completion(nil)
-                return
+            case .unreachable:
+                completion(nil)
             }
-            completion(image)
         }
     }
 
@@ -117,10 +120,7 @@ final class FaviconNetworkLoader {
     private func loadBestImage(from urls: [URL], domain: String) -> UIImage? {
         var bestImage: UIImage?
         for url in urls where !failures.contains(.image(url)) {
-            guard let image = fetcher.fetchImage(from: url) else {
-                failures.record(.image(url), forDomain: domain)
-                continue
-            }
+            guard let image = fetchImageRememberingMisses(from: url, domain: domain) else { continue }
             if (bestImage?.size.width ?? 0) < image.size.width {
                 bestImage = image
                 if image.size.width >= targetImageWidth {
@@ -129,6 +129,18 @@ final class FaviconNetworkLoader {
             }
         }
         return bestImage
+    }
+
+    private func fetchImageRememberingMisses(from url: URL, domain: String) -> UIImage? {
+        switch fetcher.fetchImage(from: url) {
+        case .image(let image):
+            return image
+        case .noImage:
+            failures.record(.image(url), forDomain: domain)
+            return nil
+        case .unreachable:
+            return nil
+        }
     }
 
 }

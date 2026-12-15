@@ -34,6 +34,10 @@ final class AutoClearUITests: UITestCase {
     func testAutoClearAfterBackgroundingClosesTabsAndDeletesSiteData() throws {
         app.launchArguments.append("autoclear-ui-test")
         app.launch()
+        let dictationPrompt = app.alerts["Enable Dictation?"]
+        if dictationPrompt.waitForExistence(timeout: 5) {
+            dictationPrompt.buttons["Not Now"].tap()
+        }
         app.dismissLaunchKeyboard()
 
         let site = try localWebsite()

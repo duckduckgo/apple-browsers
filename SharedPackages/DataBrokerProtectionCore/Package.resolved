@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "branch" : "pr-releases/bartosz/ios-site-permissions-features",
-        "revision" : "9d1518fb93a9ada0e7dbe4fc0bef6f59b40a58eb"
+        "revision" : "91feead13984b11b51410ca443c94115e7ef50b2",
+        "version" : "24.10.0"
       }
     },
     {

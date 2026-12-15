@@ -251,6 +251,16 @@ extension ImageLongPressMenu {
 
     private static func downloadData(_ url: URL, from webView: WKWebView, pageURL: URL) async -> Data? {
         guard webView.url == pageURL else { return nil }
+        switch url.scheme {
+        case "http", "https":
+            let data = await ImageDownload(maxBytes: maxBytes).data(from: url, in: webView)
+            return webView.url == pageURL ? data : nil
+        case "data", "blob":
+            break
+        default:
+            return nil
+        }
+
         let value = try? await webView.callAsyncJavaScript(fetchScript, arguments: ["url": url.absoluteString, "maxBytes": maxBytes],
                                                           in: nil, contentWorld: world)
         guard webView.url == pageURL, let encoded = value as? String,
@@ -361,6 +371,138 @@ extension ImageLongPressMenu {
             clearTimeout(timer);
         }
         """
+}
+
+@MainActor
+private final class ImageDownload: NSObject, WKDownloadDelegate {
+
+    private let maxBytes: Int
+    private let deadline = DispatchTime.now() + DispatchTimeInterval.seconds(15)
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    private var destination: URL { directory.appendingPathComponent("image", isDirectory: false) }
+
+    private var continuation: CheckedContinuation<Data?, Never>?
+    private var watchdog: Task<Void, Never>?
+    private var activeDownload: WKDownload?
+    private var progressObservation: NSKeyValueObservation?
+
+    init(maxBytes: Int) {
+        self.maxBytes = maxBytes
+    }
+
+    private var canContinue: Bool {
+        continuation != nil && DispatchTime.now() < deadline
+    }
+
+    func data(from url: URL, in webView: WKWebView) async -> Data? {
+        // WebKit holds the download delegate weakly.
+        defer { withExtendedLifetime(self) {} }
+        let data = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                self.continuation = continuation
+                watchdog = Task { [weak self, deadline] in
+                    let now = DispatchTime.now()
+                    if now < deadline {
+                        do {
+                            try await Task.sleep(nanoseconds: deadline.uptimeNanoseconds - now.uptimeNanoseconds)
+                        } catch {
+                            return
+                        }
+                    }
+                    self?.cancel()
+                }
+                let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+                webView.startDownload(using: request) { [weak self] download in
+                    guard let self, self.canContinue else {
+                        download.cancel(nil)
+                        return
+                    }
+                    self.activeDownload = download
+                    download.delegate = self
+                    let maxBytes = Int64(self.maxBytes)
+                    self.progressObservation = download.progress.observe(\.completedUnitCount, options: .new) { @Sendable [weak self] _, change in
+                        guard let receivedBytes = change.newValue, receivedBytes > maxBytes else { return }
+                        Task { @MainActor in self?.cancel() }
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.cancel() }
+        }
+        return Task.isCancelled ? nil : data
+    }
+
+    func download(_ download: WKDownload,
+                  decidedPolicyForHTTPRedirection response: HTTPURLResponse,
+                  newRequest: URLRequest) async -> WKDownload.RedirectPolicy {
+        let sourceScheme = response.url?.scheme?.lowercased()
+        let destinationScheme = newRequest.url?.scheme?.lowercased()
+        guard canContinue,
+              sourceScheme == "http" || sourceScheme == "https",
+              destinationScheme == "http" || destinationScheme == "https",
+              !(sourceScheme == "https" && destinationScheme == "http") else {
+            finish(nil)
+            return .cancel
+        }
+        return .allow
+    }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
+        guard canContinue, let response = response as? HTTPURLResponse,
+              (200..<300).contains(response.statusCode), response.expectedContentLength <= Int64(maxBytes) else {
+            finish(nil)
+            return nil
+        }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            return destination
+        } catch {
+            finish(nil)
+            return nil
+        }
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        let data = canContinue ? readData() : nil
+        finish(canContinue ? data : nil)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        finish(nil)
+    }
+
+    private func readData() -> Data? {
+        guard let size = try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              (1...maxBytes).contains(size),
+              let file = try? FileHandle(forReadingFrom: destination) else { return nil }
+        defer { try? file.close() }
+        guard let data = try? file.read(upToCount: size + 1), data.count == size else { return nil }
+        return data
+    }
+
+    private func cancel() {
+        let download = activeDownload
+        let directory = directory
+        finish(nil)
+        download?.cancel { _ in
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func finish(_ data: Data?) {
+        guard let continuation else { return }
+        self.continuation = nil
+        watchdog?.cancel()
+        watchdog = nil
+        progressObservation = nil
+        activeDownload = nil
+        try? FileManager.default.removeItem(at: directory)
+        continuation.resume(returning: data)
+    }
 }
 
 extension TabViewController {

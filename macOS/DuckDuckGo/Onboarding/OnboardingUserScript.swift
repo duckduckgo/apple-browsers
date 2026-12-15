@@ -290,6 +290,10 @@ extension OnboardingUserScript {
         if let params = params as? [String: String], let stepString = params["next"], let step = OnboardingSteps(rawValue: stepString) {
             onboardingActionsManager.stepShown(step: step)
         }
+        // `next` is null after the last step, and may be a step this app doesn't know.
+        if let params = params as? [String: Any], params.keys.contains("next") {
+            onboardingActionsManager.nextStep(params["next"] as? String)
+        }
         return nil
     }
 

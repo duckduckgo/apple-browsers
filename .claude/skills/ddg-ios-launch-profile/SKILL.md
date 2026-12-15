@@ -36,7 +36,7 @@ append `["-clearAllDefaults", "-launchProfile", json]` to `app.launchArguments`.
 ## Keys
 
 Keys are JSON paths: `{"featureFlags": {"x": true}}` and `{"featureFlags.x": true}` are the same.
-Keys marked * need `"internalUser": true` in the same profile (flags and experiments don't in UI tests).
+Keys marked * need `"internalUser": true` in the same profile (flags, experiments and `privacyConfig.features` don't in UI tests).
 
 | Key | Value | Lasts | Effect |
 |---|---|---|---|
@@ -45,6 +45,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `featureFlags.<name>` * | Bool | Saved | Overrides a `FeatureFlag` that supports local overriding, like the Debug menu; other flags have no key |
 | `experiments.<name>` * | String | Saved | Puts the user in a cohort of that experiment; a wrong cohort lists the valid ones |
 | `privacyConfigURL` * | http(s) URL | One launch | Privacy configuration from this URL |
+| `privacyConfig.features` * | `{"<feature>": "<state>"}` | One launch | Bundled privacy config with these features' states, such as `{"toggleReports": "disabled"}`; states are `enabled`, `disabled` or `internal`; stored and downloaded configs are ignored. Give all features in one object. Don't combine with `privacyConfigURL`: it's ignored and logs no `CONFIG_OVERRIDE_*` line |
 | `tabs` | [http(s) URL] | Saved | Replaces the open tabs and closes Fire tabs; the last one is selected |
 | `settings.addressBarPosition` | `top`, `bottom` | Saved | Address bar position (iPad is always top) |
 | `settings.theme` | `systemDefault`, `light`, `dark` | Saved | App theme |
@@ -63,6 +64,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `duckAI.pageSummariesModel` | `duckAI`, `appleIntelligence` | Saved | Model that summarizes pages |
 | `debug.onboarding.userType` | `notSet`, `newUser`, `returningUser` | Saved | Onboarding treats the install as new or returning |
 | `debug.onboarding.flowType` | `default`, `duckAI` | Saved | Forces an onboarding flow |
+| `debug.onboarding.forceRestorePromptEligible` | Bool | Saved | Shows the sync restore prompt without a preserved sync account; needs `debug.onboarding.userType` `returningUser` |
 | `debug.duckAI.customURL` | http(s) URL | Saved | Loads Duck.ai from this URL |
 | `debug.idleReturnThresholdSeconds` | Int > 0 | Saved | Seconds in the background before the app returns to a new tab page |
 | `debug.subscription.tokenRefreshAgeSeconds` * | Int > 0 | Saved | Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days |

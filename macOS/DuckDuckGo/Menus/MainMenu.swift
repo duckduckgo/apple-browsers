@@ -236,7 +236,6 @@ final class MainMenu: NSMenu {
         .withImage(DesignSystemImages.Glyphs.Size12.info)
 
     private let featureFlagger: FeatureFlagger
-    private let isLazyMenuRebuild: Bool
     private let addToDockMenuAction: AddToDockMenuAction
     private let defaultBrowserPreferences: DefaultBrowserPreferences
     private let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
@@ -285,7 +284,6 @@ final class MainMenu: NSMenu {
          duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager()) {
 
         self.featureFlagger = featureFlagger
-        self.isLazyMenuRebuild = featureFlagger.isFeatureOn(.lazyMenuRebuild)
         self.internalUserDecider = internalUserDecider
         self.appearancePreferences = appearancePreferences
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -324,10 +322,8 @@ final class MainMenu: NSMenu {
         tabSidebarMenuItemCancellable = appearancePreferences.isTabSidebarEnabledPublisher
             .sink { [weak self] isEnabled in self?.toggleTabSidebarMenuItem.isHidden = !isEnabled }
 
-        if isLazyMenuRebuild {
-            bookmarksMenu.delegate = self
-            favoritesMenu.delegate = self
-        }
+        bookmarksMenu.delegate = self
+        favoritesMenu.delegate = self
 
         setupAIChatMenu()
         subscribeToAIChatPreferences(aiChatMenuConfig: aiChatMenuConfig)
@@ -589,11 +585,15 @@ final class MainMenu: NSMenu {
                     .hidden()
                 NSMenuItem(title: "Show Previous Tab (Hidden)", action: #selector(MainViewController.showPreviousTab), keyEquivalent: [.option, .command, .left])
                     .hidden()
+                NSMenuItem(title: "Show Previous Tab (Hidden)", action: #selector(MainViewController.showPreviousTab), keyEquivalent: [.control, .pageUp])
+                    .hidden()
 
                 NSMenuItem(title: UserText.mainMenuWindowShowNextTab, action: #selector(MainViewController.showNextTab), keyEquivalent: [.control, .tab])
                 NSMenuItem(title: "Show Next Tab (Hidden)", action: #selector(MainViewController.showNextTab), keyEquivalent: [.command, .shift, "]"])
                     .hidden()
                 NSMenuItem(title: "Show Next Tab (Hidden)", action: #selector(MainViewController.showNextTab), keyEquivalent: [.option, .command, .right])
+                    .hidden()
+                NSMenuItem(title: "Show Next Tab (Hidden)", action: #selector(MainViewController.showNextTab), keyEquivalent: [.control, .pageDown])
                     .hidden()
 
                 NSMenuItem(title: "Show First Tab (Hidden)", action: #selector(MainViewController.showTab), keyEquivalent: "1")
@@ -775,18 +775,11 @@ final class MainMenu: NSMenu {
             }
             .sink { [weak self] favorites, topLevel in
                 guard let self else { return }
-                if self.isLazyMenuRebuild {
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        self.pendingFavoriteViewModels = favorites
-                        self.pendingTopLevelViewModels = topLevel
-                        self.bookmarksMenuNeedsRebuild = true
-                    }
-                } else {
-                    Task { @MainActor [weak self] in
-                        self?.updateBookmarksMenu(favoriteViewModels: favorites,
-                                                  topLevelBookmarkViewModels: topLevel)
-                    }
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.pendingFavoriteViewModels = favorites
+                    self.pendingTopLevelViewModels = topLevel
+                    self.bookmarksMenuNeedsRebuild = true
                 }
             }
     }
@@ -803,44 +796,23 @@ final class MainMenu: NSMenu {
     // Nested recursing functions cause body length
     @MainActor
     func updateBookmarksMenu(favoriteViewModels: [BookmarkViewModel], topLevelBookmarkViewModels: [BookmarkViewModel]) {
-        let isLazy = isLazyMenuRebuild
-        if isLazy {
-            folderDelegates.removeAll()
-        }
+        folderDelegates.removeAll()
 
-        func bookmarkMenuItems(from bookmarkViewModels: [BookmarkViewModel], topLevel: Bool = true, isLazy: Bool, folderDelegates: inout [LazyBookmarkFolderMenuDelegate]) -> [NSMenuItem] {
+        func bookmarkMenuItems(from bookmarkViewModels: [BookmarkViewModel], folderDelegates: inout [LazyBookmarkFolderMenuDelegate]) -> [NSMenuItem] {
             var menuItems = [NSMenuItem]()
-
-            if !topLevel {
-                let showOpenInTabsItem = bookmarkViewModels.compactMap { $0.entity as? Bookmark }.count > 1
-                if showOpenInTabsItem {
-                    menuItems.append(NSMenuItem(bookmarkViewModels: bookmarkViewModels))
-                    menuItems.append(.separator())
-                }
-            }
 
             for viewModel in bookmarkViewModels {
                 let menuItem = NSMenuItem(bookmarkViewModel: viewModel)
 
                 if let folder = viewModel.entity as? BookmarkFolder {
                     let childViewModels = folder.children.map(BookmarkViewModel.init)
-                    if isLazy {
-                        if !childViewModels.isEmpty {
-                            let subMenu = NSMenu(title: folder.title)
-                            subMenu.addItem(NSMenuItem()) // placeholder
-                            let delegate = LazyBookmarkFolderMenuDelegate(children: childViewModels)
-                            subMenu.delegate = delegate
-                            folderDelegates.append(delegate)
-                            menuItem.submenu = subMenu
-                        }
-                    } else {
+                    if !childViewModels.isEmpty {
                         let subMenu = NSMenu(title: folder.title)
-                        let childMenuItems = bookmarkMenuItems(from: childViewModels, topLevel: false, isLazy: false, folderDelegates: &folderDelegates)
-                        subMenu.items = childMenuItems
-
-                        if !subMenu.items.isEmpty {
-                            menuItem.submenu = subMenu
-                        }
+                        subMenu.addItem(NSMenuItem()) // placeholder
+                        let delegate = LazyBookmarkFolderMenuDelegate(children: childViewModels)
+                        subMenu.delegate = delegate
+                        folderDelegates.append(delegate)
+                        menuItem.submenu = subMenu
                     }
                 }
 
@@ -871,7 +843,7 @@ final class MainMenu: NSMenu {
         }
 
         let cleanedBookmarkItems = bookmarksMenu.items.dropLast(bookmarksMenu.items.count - (favoritesSeparatorIndex + 1))
-        let bookmarkItems = bookmarkMenuItems(from: topLevelBookmarkViewModels, isLazy: isLazy, folderDelegates: &folderDelegates)
+        let bookmarkItems = bookmarkMenuItems(from: topLevelBookmarkViewModels, folderDelegates: &folderDelegates)
         bookmarksMenu.items = Array(cleanedBookmarkItems) + bookmarkItems
 
         let cleanedFavoriteItems = favoritesMenu.items.dropLast(favoritesMenu.items.count - (favoriteThisPageSeparatorIndex + 1))
@@ -1655,7 +1627,6 @@ extension NSMenu {
 extension MainMenu: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu === bookmarksMenu || menu === favoritesMenu else { return }
-        guard isLazyMenuRebuild else { return }
 
         if bookmarksMenuNeedsRebuild {
             updateBookmarksMenu(

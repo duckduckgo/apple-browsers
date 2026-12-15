@@ -342,7 +342,7 @@ final class IPadOmnibarAttachmentButtonPresentationTests: XCTestCase {
 
     func testIPadControllerUsesItsFlagAndClaimsVisibleDisclosureWithAddressBarPixel() throws {
         let flags = MockFeatureFlagger()
-        flags.enabledFeatureFlags = [.unifiedToggleInputAttachmentPrivacy, .duckAINativeTermsOfService]
+        flags.enabledFeatureFlags = [.unifiedToggleInputAttachmentPrivacy]
         let suiteName = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -889,7 +889,7 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
     // MARK: - Over the limit
 
     func testOverLimitShowsErrorAloneOverTermsBlocksSendAndKeepsReturnAsNewLine() throws {
-        let (controller, view) = try makeController(flags: [.duckAINativeTermsOfService])
+        let (controller, view) = try makeController()
         let delegate = MockOmniBarDelegate()
         controller.omniDelegate = delegate
         expand(controller, view)

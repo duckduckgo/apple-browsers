@@ -365,8 +365,7 @@ class QuerySubmittedTests: XCTestCase {
     }
 
     private func makeSUTShowingTermsOfService() -> DefaultOmniBarViewController {
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.duckAINativeTermsOfService])
-        let sut = DefaultOmniBarViewController(dependencies: MockOmnibarDependency(featureFlagger: featureFlagger),
+        let sut = DefaultOmniBarViewController(dependencies: MockOmnibarDependency(),
                                                isFloatingUIEnabled: false,
                                                termsOfServiceStore: termsStore)
         sut.omniDelegate = mock

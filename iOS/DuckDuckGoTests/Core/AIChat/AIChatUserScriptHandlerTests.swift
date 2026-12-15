@@ -2748,7 +2748,6 @@ extension AIChatUserScriptHandlerTests {
     private var promptSentWithoutAsk: AIChatNativePrompt { AIChatNativePrompt.queryPrompt("hello", autoSubmit: true) }
 
     private func enableNativeTermsOfService() {
-        mockFeatureFlagger.enabledFeatureFlags = [.duckAINativeTermsOfService]
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature.isAvailable = true
         aiChatUserScriptHandler = makeAIChatUserScriptHandler()
@@ -2794,19 +2793,8 @@ extension AIChatUserScriptHandlerTests {
         XCTAssertEqual(aiChatUserScriptHandler.termsAcceptedMarker(for: askPrompt), true)
     }
 
-    func testWhenNativeTermsOfServiceFlagIsOffThenPromptsCarryNoMarker() {
-        mockFeatureFlagger.enabledFeatureFlags = []
-        MockDevicePlatform.isIphone = true
-        mockUnifiedToggleInputFeature.isAvailable = true
-        aiChatUserScriptHandler = makeAIChatUserScriptHandler()
-        recordAcceptedInNativeInput()
-
-        XCTAssertNil(aiChatUserScriptHandler.termsAcceptedMarker(for: askPrompt))
-    }
-
     /// The disclaimer lives on the native input, so without it the FE keeps its own card.
     func testWhenNativeChatInputIsUnavailableThenPromptsCarryNoMarker() {
-        mockFeatureFlagger.enabledFeatureFlags = [.duckAINativeTermsOfService]
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature.isAvailable = false
         aiChatUserScriptHandler = makeAIChatUserScriptHandler()
@@ -2827,17 +2815,7 @@ extension AIChatUserScriptHandlerTests {
         }
     }
 
-    func testWhenNativeTermsOfServiceFlagIsOffOnIPadThenPromptsCarryNoMarker() {
-        mockFeatureFlagger.enabledFeatureFlags = []
-        MockDevicePlatform.isIphone = false
-        aiChatUserScriptHandler = makeAIChatUserScriptHandler()
-        recordAcceptedInNativeInput()
-
-        XCTAssertNil(aiChatUserScriptHandler.termsAcceptedMarker(for: askPrompt))
-    }
-
     private func enableNativeTermsOfServiceOnIPad() {
-        mockFeatureFlagger.enabledFeatureFlags = [.duckAINativeTermsOfService]
         MockDevicePlatform.isIphone = false
         mockIPadDuckAIControlsFeature.isAvailable = true
         mockAIChatContextualModeFeature.isAvailable = true
@@ -2861,17 +2839,6 @@ extension AIChatUserScriptHandlerTests {
         AIChatPromptHandler.shared.setData(promptSentWithoutAsk)
 
         XCTAssertEqual(pullPrompt()?.termsAccepted, false)
-    }
-
-    @MainActor
-    func testWhenNativeTermsOfServiceIsOffThenPulledPromptCarriesNoMarker() {
-        mockFeatureFlagger.enabledFeatureFlags = []
-        AIChatPromptHandler.shared.setData(askPrompt)
-
-        let prompt = pullPrompt()
-
-        XCTAssertNotNil(prompt)
-        XCTAssertNil(prompt?.termsAccepted)
     }
 }
 
@@ -3212,7 +3179,7 @@ extension AIChatUserScriptHandlerTests {
                 AIChatPromptHandler.shared.reset()
                 AIChatPromptHandler.shared.setData(prompt)
 
-                XCTAssertEqual(pullPrompt(), prompt, "\(name) prompt must preserve its payload with flags: \(flags)")
+                XCTAssertEqual(pullPrompt(), prompt.withTermsAccepted(false), "\(name) prompt must preserve its payload with flags: \(flags)")
                 XCTAssertNil(pullPrompt(), "\(name) prompt must be consumed once with flags: \(flags)")
             }
         }
@@ -3227,7 +3194,7 @@ extension AIChatUserScriptHandlerTests {
         session.install(AIChatInitialPromptDelivery(prompt: recipient) {})
         AIChatPromptHandler.shared.setData(ordinary)
 
-        XCTAssertEqual(pullPrompt(), recipient)
+        XCTAssertEqual(pullPrompt(), recipient.withTermsAccepted(false))
         XCTAssertNil(pullPrompt())
         XCTAssertEqual(AIChatPromptHandler.shared.consumeData(), ordinary)
     }
@@ -3281,7 +3248,7 @@ extension AIChatUserScriptHandlerTests {
         old.disconnectInitialPromptSession()
         XCTAssertNil(old.getAIChatNativePrompt(params: [], message: MockUserScriptMessage(name: "test", body: [:])))
         let actual = current.getAIChatNativePrompt(params: [], message: MockUserScriptMessage(name: "test", body: [:]))
-        XCTAssertEqual(actual as? AIChatNativePrompt, promptSentWithoutAsk)
+        XCTAssertEqual(actual as? AIChatNativePrompt, promptSentWithoutAsk.withTermsAccepted(false))
         XCTAssertEqual(AIChatPromptHandler.shared.consumeData(), askPrompt)
     }
 
@@ -3294,6 +3261,6 @@ extension AIChatUserScriptHandlerTests {
         session.didStartNavigation(DummyWKNavigation())
         AIChatPromptHandler.shared.setData(promptSentWithoutAsk)
 
-        XCTAssertEqual(pullPrompt(), promptSentWithoutAsk)
+        XCTAssertEqual(pullPrompt(), promptSentWithoutAsk.withTermsAccepted(false))
     }
 }

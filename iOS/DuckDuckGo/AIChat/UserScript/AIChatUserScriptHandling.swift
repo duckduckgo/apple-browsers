@@ -511,10 +511,10 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     }
 
     /// `true` only when the prompt was sent with Ask and the acceptance is on record; every other prompt
-    /// reads `false`. `nil` omits the key wherever native Terms of Service is off.
+    /// reads `false`. `nil` omits the key wherever the native input doesn't show the disclaimer.
     func termsAcceptedMarker(for prompt: AIChatNativePrompt) -> Bool? {
         guard sendsTermsAcceptedMarker else {
-            Logger.aiChat.debug("[TermsOfService] Prompt crosses the bridge without termsAccepted: native Terms of Service is off")
+            Logger.aiChat.debug("[TermsOfService] Prompt crosses the bridge without termsAccepted: no native disclaimer")
             return nil
         }
         let sentWithAsk = prompt.termsAccepted == true
@@ -524,10 +524,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     }
 
     /// iPhone shows the disclaimer in its native chat input; iPad shows it in the address bar and the
-    /// contextual sheet whenever the flag is on, including over a full-tab chat.
+    /// contextual sheet, including over a full-tab chat.
     private var sendsTermsAcceptedMarker: Bool {
-        guard featureFlagger.isFeatureOn(.duckAINativeTermsOfService) else { return false }
-        return devicePlatform.isIphone ? nativeModeSupport.supportsNativeChatInput : true
+        devicePlatform.isIphone ? nativeModeSupport.supportsNativeChatInput : true
     }
 
     func togglePageContextTelemetry(params: Any, message: UserScriptMessage) async -> Encodable? {

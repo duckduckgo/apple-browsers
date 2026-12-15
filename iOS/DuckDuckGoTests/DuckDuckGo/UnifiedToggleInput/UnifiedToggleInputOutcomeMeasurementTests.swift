@@ -204,12 +204,15 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
     private func makeCoordinator(host: UnifiedToggleInputHost,
                                  isDisclaimerEnabled: Bool,
                                  contextualStart: ContextualInputStart = .expandedOnExistingChat) -> UnifiedToggleInputCoordinator {
-        UnifiedToggleInputCoordinator(host: host,
-                                      isToggleEnabled: host == .omnibar,
-                                      pixelFiring: UTIPixelFiring(pixelKit: { [unowned self] in pixelKitMock }),
-                                      contextualStart: contextualStart,
-                                      nativeTermsOfServiceFeature: StubNativeTermsOfServiceFeature(isAvailable: isDisclaimerEnabled),
-                                      termsOfServiceStore: termsOfServiceStore)
+        // The disclaimer stays off screen once the terms are accepted.
+        if !isDisclaimerEnabled {
+            termsOfServiceStore.recordWebReport()
+        }
+        return UnifiedToggleInputCoordinator(host: host,
+                                             isToggleEnabled: host == .omnibar,
+                                             pixelFiring: UTIPixelFiring(pixelKit: { [unowned self] in pixelKitMock }),
+                                             contextualStart: contextualStart,
+                                             termsOfServiceStore: termsOfServiceStore)
     }
 
     /// Stands in for the view reporting which footer rows made it on screen.

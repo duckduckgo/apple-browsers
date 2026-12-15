@@ -25,21 +25,18 @@ import os.log
 /// user accepts on either side, and tapping Ask with it on screen is the acceptance.
 struct DuckAiTermsOfServiceDisclaimer {
 
-    private let feature: DuckAiNativeTermsOfServiceFeatureProviding
     private let store: DuckAiTermsOfServiceStore
     private let mapper: UTIFooterMessageMapper
 
-    init(feature: DuckAiNativeTermsOfServiceFeatureProviding = DuckAiNativeTermsOfServiceFeature(),
-         store: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
+    init(store: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
          mapper: UTIFooterMessageMapper = UTIFooterMessageMapper()) {
-        self.feature = feature
         self.store = store
         self.mapper = mapper
     }
 
     /// Read on every call, so an acceptance made on the web or in another input retires it.
     func message(sendButton: DuckAiTermsOfServiceSendButton) -> UTIFooterMessage? {
-        guard feature.isAvailable, !store.hasAccepted else { return nil }
+        guard !store.hasAccepted else { return nil }
         return mapper.termsOfServiceMessage(sendButton: sendButton)
     }
 
@@ -49,8 +46,7 @@ struct DuckAiTermsOfServiceDisclaimer {
         return DuckAiTermsOfServiceSendButton.allCases.contains { message(sendButton: $0) == visibleMessage }
     }
 
-    /// Off with the flag, so no prompt claims an acceptance made while native Terms of Service was on.
-    var hasAccepted: Bool { feature.isAvailable && store.hasAccepted }
+    var hasAccepted: Bool { store.hasAccepted }
 
     /// Call only for an Ask tap. `visibleMessage` is what the input's card shows right now; a send made
     /// without seeing the disclaimer accepts nothing, and the web app shows its own card for that prompt instead.

@@ -196,10 +196,7 @@ final class AIChatContextualSheetViewController: UIViewController {
     private lazy var contextualInputViewController = AIChatContextualInputViewController(
         voiceSearchHelper: voiceSearchHelper,
         showsBasicNativeInput: persistentUTIHost == nil,
-        showsWelcomeMessage: false,
-        termsOfServiceDisclaimer: DuckAiTermsOfServiceDisclaimer(
-            feature: DuckAiNativeTermsOfServiceFeature(featureFlagger: featureFlagger)
-        )
+        showsWelcomeMessage: false
     )
     private var cancellables = Set<AnyCancellable>()
     private var hostInputTextCancellable: AnyCancellable?

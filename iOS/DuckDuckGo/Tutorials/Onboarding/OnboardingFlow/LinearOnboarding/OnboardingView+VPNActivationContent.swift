@@ -39,7 +39,9 @@ extension OnboardingView {
         @Environment(\.onboardingTheme) private var onboardingTheme
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-        @StateObject private var viewModel = SubscriptionOnboardingVPNActivationViewModel(prefetcher: SubscriptionOnboardingPrefetcher(pixelFiring: nil))
+        @StateObject private var viewModel = SubscriptionOnboardingVPNActivationViewModel(
+            prefetcher: SubscriptionOnboardingPrefetcher(pixelFiring: nil),
+            source: .appOnboarding)
         @State private var shouldStartTyping = false
         @State private var showContent = false
         @Binding private var isVisible: Bool

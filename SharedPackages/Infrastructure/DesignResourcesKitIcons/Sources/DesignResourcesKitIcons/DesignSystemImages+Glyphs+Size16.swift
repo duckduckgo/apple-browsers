@@ -146,6 +146,7 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var attach: DesignSystemImage { .init(resource: .attach16) }
     public static var audio: DesignSystemImage { .init(resource: .audio16) }
     public static var audioMute: DesignSystemImage { .init(resource: .audioMute16) }
+    public static var bellNotification: DesignSystemImage { .init(resource: .bellNotification16) }
     public static var bookmark: DesignSystemImage { .init(resource: .bookmark16) }
     public static var bookmarkAdd: DesignSystemImage { .init(resource: .bookmarkAdd16) }
     public static var bookmarkAll: DesignSystemImage { .init(resource: .bookmarkAll16) }
@@ -206,6 +207,7 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var expand: DesignSystemImage { .init(resource: .expand16) }
     public static var export: DesignSystemImage { .init(resource: .export16) }
     public static var exportRight: DesignSystemImage { .init(resource: .exportRight16) }
+    public static var extensions: DesignSystemImage { .init(resource: .extensions16) }
     public static var eye: DesignSystemImage { .init(resource: .eye16) }
     public static var eyeClosed: DesignSystemImage { .init(resource: .eyeDisable16) }
     public static var favorite: DesignSystemImage { .init(resource: .favorite16) }
@@ -322,6 +324,8 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var shieldCheck: DesignSystemImage { .init(resource: .shieldCheck16) }
     public static var shopping: DesignSystemImage { .init(resource: .shopping16) }
     public static var sidebar: DesignSystemImage { .init(resource: .sidebar16) }
+    public static var sidebarLeftClose: DesignSystemImage { .init(resource: .sidebarLeftClose16) }
+    public static var sidebarLeftOpen: DesignSystemImage { .init(resource: .sidebarLeftOpen16) }
     public static var sidebarSearch: DesignSystemImage { .init(resource: .sidebarSearch16) }
     public static var siteBreakage: DesignSystemImage { .init(resource: .siteBreakage16) }
     public static var skip: DesignSystemImage { .init(resource: .skip16) }

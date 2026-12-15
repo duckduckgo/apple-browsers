@@ -44,14 +44,21 @@ final class LocalModelServiceTests {
     func pixelsAreNamedForMacOS() {
         _ = service
 
-        let state = LocalModelPixelEvent(pixel: .state(selected: .duckAI, state: .notSetUp, availability: .available))
+        let state = LocalModelPixelEvent(pixel: .state(selected: .cloud, state: .notSetUp, availability: .available))
         #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: state, frequency: .daily)])
         #expect(state.name == "aichat_local_model_state_macos")
         #expect(state.namePrefix == .none)
-        #expect(LocalModelPixelEvent(pixel: .promoShown).name == "aichat_local_model_promo_shown_macos")
-        #expect(LocalModelPixelEvent(pixel: .promoClosed).name == "aichat_local_model_promo_closed_macos")
-        #expect(LocalModelPixelEvent(pixel: .selected(.duckAI, source: .settings)).name == "aichat_local_model_selected_macos")
-        #expect(LocalModelPixelEvent(pixel: .runStarted(engine: .appleIntelligence, task: .summarize)).name == "aichat_local_model_run_started_macos")
+        let gemma = AIChatLocalModelSpec.gemma4E2B.info
+        #expect(LocalModelPixelEvent(pixel: .availability(engine: .llama, systemModel: .deviceNotEligible, physicalMemory: 0)).name
+                == "aichat_local_model_availability_macos")
+        #expect(LocalModelPixelEvent(pixel: .promoShown(engine: .appleIntelligence)).name == "aichat_local_model_promo_shown_macos")
+        #expect(LocalModelPixelEvent(pixel: .promoClosed(engine: .llama)).name == "aichat_local_model_promo_closed_macos")
+        #expect(LocalModelPixelEvent(pixel: .selected(.cloud, source: .settings)).name == "aichat_local_model_selected_macos")
+        #expect(LocalModelPixelEvent(pixel: .runStarted(engine: .llama, model: gemma, task: .summarize)).name == "aichat_local_model_run_started_macos")
+        #expect(LocalModelPixelEvent(pixel: .setupStarted(model: gemma)).name == "aichat_local_model_setup_started_macos")
+        #expect(LocalModelPixelEvent(pixel: .setupFinished(model: gemma, duration: 60)).name == "aichat_local_model_setup_finished_macos")
+        #expect(LocalModelPixelEvent(pixel: .setupFailed(model: gemma, error: .network)).name == "aichat_local_model_setup_failed_macos")
+        #expect(LocalModelPixelEvent(pixel: .removed(model: gemma)).name == "aichat_local_model_removed_macos")
     }
 
     @available(iOS 16, macOS 13, *)

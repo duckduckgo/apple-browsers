@@ -228,7 +228,7 @@ final class PreferencesSidebarModel: ObservableObject {
                 includingSync: syncService.featureFlags.contains(.userInterface),
                 includingAIChat: includeAIChat,
                 includingYouTubeAdBlocking: adBlockingAvailability.isFeatureSupported,
-                includingWebsitePermissions: featureFlagger.isFeatureOn(.websitePermissionsSettings),
+                includingWebsitePermissions: true,
                 includingExtensions: webExtensionAvailability.isExtensionManagementAvailable,
                 subscriptionState: currentSubscriptionFeatures
             )
@@ -276,12 +276,6 @@ final class PreferencesSidebarModel: ObservableObject {
         let duckPlayerFeatureFlagDidChange = featureFlagDidChange(with: privacyConfigurationManager, on: .duckPlayer)
         let aiChatFeatureFlagDidChange = featureFlagDidChange(with: privacyConfigurationManager, on: .aiChat)
         let youTubeAdBlockingFeatureFlagDidChange = featureFlagDidChange(with: privacyConfigurationManager, on: .adBlockingExtension)
-        let websitePermissionsFeatureFlagDidChange = featureFlagger.updatesPublisher
-            .map { [weak featureFlagger] in featureFlagger?.isFeatureOn(.websitePermissionsSettings) == true }
-            .prepend(featureFlagger.isFeatureOn(.websitePermissionsSettings))
-            .removeDuplicates()
-            .dropFirst()
-            .asVoid()
         let extensionsFeatureFlagDidChange = featureFlagger.updatesPublisher
             .map { [webExtensionAvailability] in webExtensionAvailability?.isExtensionManagementAvailable == true }
             .prepend(webExtensionAvailability?.isExtensionManagementAvailable == true)
@@ -296,7 +290,6 @@ final class PreferencesSidebarModel: ObservableObject {
         Publishers.Merge(duckPlayerFeatureFlagDidChange, syncFeatureFlagsDidChange)
             .merge(with: aiChatFeatureFlagDidChange)
             .merge(with: youTubeAdBlockingFeatureFlagDidChange)
-            .merge(with: websitePermissionsFeatureFlagDidChange)
             .merge(with: extensionsFeatureFlagDidChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in

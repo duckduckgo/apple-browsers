@@ -86,6 +86,7 @@ extension DesignSystemImages.Glyphs.Size24 {
     public static var aiModelOSS: DesignSystemImage { .init(resource: .aiModelOSS24) }
     public static var aiChatSettings: DesignSystemImage { .init(resource: .aiSettings24) }
     public static var alertRecolorable: DesignSystemImage { .init(resource: .alertRecolorable24) }
+    public static var arrowCircleUp: DesignSystemImage { .init(resource: .arrowCircleUp24) }
     public static var arrowCircleUpLeft: DesignSystemImage { .init(resource: .arrowCircleUpLeft24) }
     public static var arrowDown: DesignSystemImage { .init(resource: .arrowDown24) }
     public static var arrowDownLeft: DesignSystemImage { .init(resource: .arrowDownLeft24) }
@@ -260,6 +261,8 @@ extension DesignSystemImages.Glyphs.Size24 {
     public static var sheet: DesignSystemImage { .init(resource: .sheet24) }
     public static var sheetOpen: DesignSystemImage { .init(resource: .sheetOpen24) }
     public static var shortcut: DesignSystemImage { .init(resource: .shortcut24) }
+    public static var sidebarClosed: DesignSystemImage { .init(resource: .sidebarClosed24) }
+    public static var sidebarOpen: DesignSystemImage { .init(resource: .sidebarOpen24) }
     public static var sort: DesignSystemImage { .init(resource: .sort24) }
     public static var sortAccending: DesignSystemImage { .init(resource: .sortAccending24) }
     public static var sortDecenting: DesignSystemImage { .init(resource: .sortDecenting24) }

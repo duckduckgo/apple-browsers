@@ -625,7 +625,7 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
     private func wireTabCycle() {
         guard let containerVC = containerViewController else { return }
 
-        containerVC.onToolButtonTabPressed = { [weak self] in
+        containerVC.onReturnFocusToText = { [weak self] in
             self?.focusTextViewWithCursorAtEnd()
         }
     }

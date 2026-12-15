@@ -1301,21 +1301,10 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     // MARK: - voice chat access
 
     @MainActor
-    func testWhenVoiceChatAccessEnabledThenGetConfigIncludesEnableVoiceChatAccessTrue() async throws {
-        configProvider.isVoiceChatAccessEnabled = true
-
+    func testGetConfigIncludesEnableVoiceChatAccessTrue() async throws {
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
 
         XCTAssertEqual(config.enableVoiceChatAccess, true)
-    }
-
-    @MainActor
-    func testWhenVoiceChatAccessDisabledThenGetConfigIncludesEnableVoiceChatAccessFalse() async throws {
-        configProvider.isVoiceChatAccessEnabled = false
-
-        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
-
-        XCTAssertEqual(config.enableVoiceChatAccess, false)
     }
 
     // MARK: - subscription dialogs

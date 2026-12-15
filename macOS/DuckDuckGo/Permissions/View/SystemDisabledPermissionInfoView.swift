@@ -82,7 +82,7 @@ struct SystemDisabledPermissionInfoView: View {
     private var systemSettingsURL: URL? {
         switch permissionType {
         case .notification:
-            return URL(string: "x-apple.systempreferences:com.apple.preference.notifications")
+            return URL.systemNotificationSettings
         case .geolocation:
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
         case .microphone:

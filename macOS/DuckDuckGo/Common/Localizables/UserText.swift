@@ -43,6 +43,15 @@ struct UserText {
     static let autofillManagedByExtensionTitle = NSLocalizedString("webExtensions.autofill.managed-by-extension.title", value: "Extensions are managing your passwords", comment: "Title of the notice shown in Passwords & Autofill settings when a password manager extension has taken over autofill")
     static let autofillManagedByExtensionMessage = NSLocalizedString("webExtensions.autofill.managed-by-extension.message", value: "DuckDuckGo's built-in autofill is turned off when password manager extensions are in use.", comment: "Body of the notice shown in Passwords & Autofill settings when a password manager extension has taken over autofill")
     static let autofillManagedByExtensionManageButton = NSLocalizedString("webExtensions.autofill.managed-by-extension.manage-button", value: "Manage Extensions", comment: "Button in Passwords & Autofill settings that opens the Extensions settings pane")
+    static let extensionsPromoDiscoverTitle = NSLocalizedString("webExtensions.promo.discover.title", value: "Add your password manager", comment: "Title of the promo that points to the password manager extensions DuckDuckGo supports")
+    static let extensionsPromoDiscoverMessage = NSLocalizedString("webExtensions.promo.discover.message", value: "Extensions like 1Password now work in DuckDuckGo.", comment: "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name")
+    static let extensionsPromoDiscoverButton = NSLocalizedString("webExtensions.promo.discover.button", value: "View Extensions", comment: "Button in the extensions promo that opens the Extensions settings pane")
+    static func extensionsPromoInstallTitle(extensionName: String, browserName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.install.title", value: "You used %1$@ in %2$@", comment: "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome")
+        return String.localizedStringWithFormat(format, extensionName, browserName)
+    }
+    static let extensionsPromoInstallMessage = NSLocalizedString("webExtensions.promo.install.message", value: "Want to install it here too?", comment: "Body of the promo that offers to add the password manager extension the user had in another browser")
+    static let extensionsPromoInstallButton = NSLocalizedString("webExtensions.promo.install.button", value: "Add Extension", comment: "Button in the extensions promo that opens the extension's Chrome Web Store page")
     static let extensionsSettingsTitle = NSLocalizedString("webExtensions.settings.title", value: "Password Manager Extensions", comment: "Title of the option to show the Extensions settings")
     static let extensionsSettingsDescription = NSLocalizedString("webExtensions.settings.description", value: "Customize your browsing experience with supported third-party extensions. %@", comment: "Description of the Extensions settings; the placeholder is a Learn more link")
     static let extensionsSettingsLearnMore = NSLocalizedString("webExtensions.settings.learn-more", value: "Learn more", comment: "Link in the Extensions settings description")
@@ -519,6 +528,8 @@ struct UserText {
     // MARK: Error Pages
     static let tabErrorTitle = NSLocalizedString("tab.error.title", value: "Failed to open page", comment: "Tab error title")
     static let errorPageHeader = NSLocalizedString("page.error.header", value: "DuckDuckGo can’t load this page.", comment: "Error page heading text")
+    static let offlineGamesTitle = NSLocalizedString("offline-games.title", value: "Games", comment: "Address bar title of the page with games that work offline, shown as DuckDuckGo > Games")
+    static let offlineGamesCardPlay = NSLocalizedString("offline-games.card.play", value: "Play a game?", comment: "Link on the no-connection error page that opens games that work offline")
     static let webProcessCrashPageHeader = NSLocalizedString("page.crash.header", value: "This webpage has crashed.", comment: "Error page heading text shown when a Web Page process had crashed")
     static let webProcessCrashPageMessage = NSLocalizedString("page.crash.message", value: "Try reloading the page or come back later.", comment: "Error page message text shown when a Web Page process had crashed")
     static let sslErrorPageTabTitle = NSLocalizedString("ssl.error.page.tab.title", value: "Warning: Site May Be Insecure", comment: "Title shown in an error page tab that warn users of security risks on a website due to SSL issues")
@@ -973,6 +984,7 @@ struct UserText {
     static let aiChatAttachTabsModalAttachButton = NSLocalizedString("aichat.attach-tabs-modal.attach", value: "Add", comment: "Confirm button in the AI chat add-tabs modal, adds the selected tabs")
     static let aiChatAttachTabsModalUpdateButton = NSLocalizedString("aichat.attach-tabs-modal.update", value: "Update", comment: "Confirm button in the AI chat add-tabs modal when it opened with tabs already attached, since confirming can remove them as well as add")
     static let aiChatAttachTabsStaleSelection = NSLocalizedString("aichat.attach-tabs.stale-selection", value: "That tab changed since the list was shown.", comment: "Error shown when a tab picked from the attach menu, the add-tabs modal or the @-mention picker can't be attached because it has closed or moved to another page since the list was built")
+    static let aiChatAttachTabPageUnreadable = NSLocalizedString("aichat.attach-tabs.page-unreadable", value: "This page can't be read. Try adding it again.", comment: "Error shown when a tab the user attached to the Duck.ai prompt can't be read (it timed out, has no content or failed to load), so it wasn't attached")
     static func aiChatAttachTabsModalCount(selected: Int, maximum: Int) -> String {
         let message = NSLocalizedString("aichat.attach-tabs-modal.count", value: "%1$d of %2$d", comment: "Counter in the header of the AI chat add-tabs modal, reading e.g. '2 of 3'. First parameter is how many tabs are selected, second is the maximum allowed.")
         return String(format: message, selected, maximum)
@@ -1051,15 +1063,15 @@ struct UserText {
 
     // Attachment validation errors — mirror the iOS copy; surfaced in the omnibar error label.
     static func aiChatAttachmentFileTooLarge(maxFileSizeMB: Int) -> String {
-        let message = NSLocalizedString("aichat.attachment.file.too.large", value: "This file is too large. The maximum file size is %d MB.", comment: "Error message displayed when the user tries to attach a file that exceeds the maximum allowed size. Parameter is the backend-provided size limit in megabytes.")
+        let message = NSLocalizedString("aichat.attachment.file.too.large", value: "This file is too large. The maximum file size is %dMB.", comment: "Error message displayed when the user tries to attach a file that exceeds the maximum allowed size. Parameter is the backend-provided size limit in megabytes.")
         return String(format: message, maxFileSizeMB)
     }
     static func aiChatAttachmentFilesExceedTotalSizeLimit(maxTotalFileSizeMB: Int) -> String {
-        let message = NSLocalizedString("aichat.attachment.file.exceeds.conversation.limit", value: "The attached files exceed the total size limit of %d MB.", comment: "Error message displayed when the total size of all attached files in a conversation exceeds the allowed limit. Parameter is the backend-provided combined size limit in megabytes.")
+        let message = NSLocalizedString("aichat.attachment.file.exceeds.conversation.limit", value: "The added files exceed the total size limit of %dMB.", comment: "Error message displayed when the total size of all attached files in a conversation exceeds the allowed limit. Parameter is the backend-provided combined size limit in megabytes.")
         return String(format: message, maxTotalFileSizeMB)
     }
     static func aiChatAttachmentFileTooManyPages(maxPagesPerFile: Int) -> String {
-        let message = NSLocalizedString("aichat.attachment.file.too.many.pages", value: "One of the files attached has more pages than we support. Please upload files with %d pages or fewer.", comment: "Error message displayed when one attached file has more pages than supported. Parameter is the backend-provided maximum supported page count.")
+        let message = NSLocalizedString("aichat.attachment.file.too.many.pages", value: "One of the files added has more pages than we support. Please add files with %d pages or fewer.", comment: "Error message displayed when one attached file has more pages than supported. Parameter is the backend-provided maximum supported page count.")
         return String(format: message, maxPagesPerFile)
     }
     static let aiChatAttachmentFileEncrypted = NSLocalizedString("aichat.attachment.file.encrypted", value: "We can't read the files attached because at least one of them is encrypted.", comment: "Error message displayed when one or more attached files are encrypted and cannot be read")
@@ -1067,7 +1079,7 @@ struct UserText {
     static let aiChatAttachmentUnavailable = NSLocalizedString("aichat.attachment.unavailable", value: "Attachments are temporarily unavailable. Please try again later.", comment: "Generic fallback error message displayed when attachments cannot be validated because the backend-provided attachment limits are unavailable")
     static let aiChatAttachmentUnsupportedFileType = NSLocalizedString("aichat.attachment.unsupported.file.type", value: "This file type is not supported.", comment: "Generic error message displayed when the user tries to upload an unsupported file type and we cannot determine the accepted types")
     static func aiChatAttachmentUnsupportedFileType(acceptedFileType: String) -> String {
-        let message = NSLocalizedString("aichat.attachment.unsupported.file.type.single", value: "This file type is not supported, please attach a %@.", comment: "Error message displayed when the user tries to upload an unsupported file type and we know which type is accepted. Parameter is a single accepted type. E.g. This file type is not supported, please attach a PDF.")
+        let message = NSLocalizedString("aichat.attachment.unsupported.file.type.single", value: "The file type is not supported. Please add a %@.", comment: "Error message displayed when the user tries to upload an unsupported file type and we know which type is accepted. Parameter is a single accepted type. E.g. This file type is not supported, please attach a PDF.")
         return String(format: message, acceptedFileType)
     }
     static func aiChatAttachmentUnsupportedFileType(acceptedFileTypes: [String]) -> String {
@@ -1078,19 +1090,19 @@ struct UserText {
             return aiChatAttachmentUnsupportedFileType(acceptedFileType: lastAcceptedFileType)
         }
         let leadingAcceptedFileTypes = acceptedFileTypes.dropLast().joined(separator: ", ")
-        let message = NSLocalizedString("aichat.attachment.unsupported.file.type.multiple", value: "This file type is not supported, please attach a %@ or %@.", comment: "Error message for unsupported file type when multiple types are accepted. First parameter is a comma-separated list of all accepted types except the last. Second parameter is the last accepted type.")
+        let message = NSLocalizedString("aichat.attachment.unsupported.file.type.multiple", value: "The file type is not supported. Please add a %@ or %@.", comment: "Error message for unsupported file type when multiple types are accepted. First parameter is a comma-separated list of all accepted types except the last. Second parameter is the last accepted type.")
         return String(format: message, leadingAcceptedFileTypes, lastAcceptedFileType)
     }
     static func aiChatAttachmentImageCountLimit(maxImagesPerConversation: Int) -> String {
-        let message = NSLocalizedString("aichat.attachment.image.count.limit", value: "You can only attach %d images per conversation.", comment: "Error message displayed when the user has attached more images than are allowed in a conversation. Parameter is the backend-provided maximum number of images.")
+        let message = NSLocalizedString("aichat.attachment.image.count.limit", value: "You can only add %d images per conversation.", comment: "Error message displayed when the user has attached more images than are allowed in a conversation. Parameter is the backend-provided maximum number of images.")
         return String(format: message, maxImagesPerConversation)
     }
     static func aiChatAttachmentImageTurnLimit(maxImagesPerTurn: Int) -> String {
-        let message = NSLocalizedString("aichat.attachment.image.turn.limit", value: "You can only attach %d images at a time.", comment: "Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message.")
+        let message = NSLocalizedString("aichat.attachment.image.turn.limit", value: "You can only add %d images at a time.", comment: "Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message.")
         return String(format: message, maxImagesPerTurn)
     }
     static func aiChatAttachmentFileCountLimit(maxFilesPerConversation: Int) -> String {
-        let message = NSLocalizedString("aichat.attachment.file.count.limit", value: "You can only attach %d files per conversation.", comment: "Error message displayed when the user has attached more files than are allowed in a conversation. Parameter is the backend-provided maximum number of files.")
+        let message = NSLocalizedString("aichat.attachment.file.count.limit", value: "You can only add %d files per conversation.", comment: "Error message displayed when the user has attached more files than are allowed in a conversation. Parameter is the backend-provided maximum number of files.")
         return String(format: message, maxFilesPerConversation)
     }
     static func aiChatAttachmentTabCountLimit(maxTabs: Int) -> String {
@@ -1365,10 +1377,6 @@ struct UserText {
     static let passwordManagerEmptyStateMessage = NSLocalizedString("passsword.manager.empty.state.message", value: "If your logins are saved in another browser, you can import them into DuckDuckGo.", comment: "In the password manager message when there are no items")
     static let passwordManagerAlertRemovePasswordConfirmation = NSLocalizedString("passsword.manager.alert.remove-password.confirmation", value: "Are you sure you want to delete this saved password", comment: "Text of the alert that asks the user to confirm they want to delete a password")
     static let passwordManagerAlertSaveChanges = NSLocalizedString("passsword.manager.alert.save-changes", value: "Save the changes you made?", comment: "Text of the alert that asks the user if the want to save the changes made")
-    static let passwordManagerAlertDuplicatePassword = NSLocalizedString("passsword.manager.alert.duplicate.password", value: "Duplicate Password", comment: "Title of the alert that the password inserted already exists")
-    static let passwordManagerAlertDuplicatePasswordDescription = NSLocalizedString("passsword.manager.alert.duplicate.password.description", value: "You already have a password saved for this username and website.", comment: "Text of the alert that explains the password inserted already exists for a given website")
-    static let passwordManagerAlertNoteRequiresDomainTitle = NSLocalizedString("password.manager.alert.missing.website.or.username.title", value: "Website or Username Required", comment: "Title of alert shown when saving a password that has neither a website nor a username")
-    static let passwordManagerAlertNoteRequiresDomainDescription = NSLocalizedString("password.manager.alert.missing.website.or.username.description", value: "To save this password, enter a website or username.", comment: "Body text of alert shown when saving a password that has neither a website nor a username")
     static let thisActionCannotBeUndone = NSLocalizedString("action-cannot-be-undone", value: "This action cannot be undone.", comment: "Text used in alerts to warn user that a given action cannot be undone")
     static let passwordManagerAlertDeleteButton = NSLocalizedString("passsword.manager.alert.delete", value: "Delete", comment: "Button of the alert that asks the user to confirm they want to delete an password, login or credential to actually delete")
     static let passwordManagerAlertRemoveCardConfirmation = NSLocalizedString("passsword.manager.alert.remove-card.confirmation", value: "Are you sure you want to delete this saved credit card?", comment: "Text of the alert that asks the user to confirm they want to delete a credit card")
@@ -1699,12 +1707,9 @@ struct UserText {
     static let permissionCenterReloadButton = NSLocalizedString("permission.center.reload.button", value: "Reload", comment: "Button to reload the page to apply permission changes")
     static let permissionCenterAutoplayDisclaimerTitle = NSLocalizedString("permission.center.autoplay.disclaimer.title", value: "Video autoplay", comment: "Title of the informational card explaining autoplay blocking in the Permission Center")
     static let permissionCenterAutoplayDisclaimerMessage = NSLocalizedString("permission.center.autoplay.disclaimer.message", value: "DuckDuckGo stops videos with sound from autoplaying on most sites. You can change settings for this site here, and for all sites in", comment: "Explains the Autoplay behavior the Permission Center")
-    static let permissionCenterAutoplayDisclaimerSettingsLink = NSLocalizedString("permission.center.autoplay.disclaimer.settings.link", value: "Settings → General → Permissions.", comment: "Clickable label in the autoplay disclaimer UI that opens the General settings pane")
     static let permissionCenterAutoplayDisclaimerWebsitePermissionsLink = NSLocalizedString("permission.center.autoplay.disclaimer.website-permissions.link", value: "Settings → Website Permissions → Autoplay.", comment: "Clickable label in the autoplay disclaimer UI that opens the Website Permissions settings pane")
 
     static let permissionsSection = NSLocalizedString("preferences.permissions.section", value: "Permissions", comment: "Section header for the Permissions section in General preferences")
-    static let autoplayLabel = NSLocalizedString("preferences.autoplay.label", value: "Autoplay website media", comment: "Label for the autoplay blocking preference picker in General preferences")
-    static let autoplayCaption = NSLocalizedString("preferences.autoplay.caption", value: "Doesn't apply to videos opened in Duck Player when 'Autoplay videos when opened in Duck Player' is on.", comment: "Caption for the autoplay blocking preference picker in General preferences")
     static let autoplayMovedCaption = NSLocalizedString("preferences.autoplay.moved.caption", value: "Autoplay settings moved to %@.", comment: "Caption in General preferences telling the user where the autoplay setting now lives, %@ is the name of the Website Permissions settings pane and is a link to it")
     static let autoplayModeAllowAll = NSLocalizedString("preferences.autoplay.mode.allow-all", value: "Video and audio", comment: "Autoplay mode: allow all media to autoplay")
     static let autoplayModeBlockAudio = NSLocalizedString("preferences.autoplay.mode.block-audio", value: "Stop videos with sound", comment: "Autoplay mode: allow video but block audio autoplay (default)")
@@ -1718,6 +1723,10 @@ struct UserText {
     static let general = NSLocalizedString("preferences.general", value: "General", comment: "Title of the option to show the General preferences")
     static let sync = NSLocalizedString("preferences.sync", value: "Sync & Backup", comment: "Title of the option to show the Sync preferences")
     static let syncAutoLockPrompt = NSLocalizedString("preferences.sync.auto-lock-prompt", value: "Unlock device to setup Sync & Backup", comment: "Reason for auth when setting up Sync")
+    static let syncLoginNotificationTitle = NSLocalizedString("sync.login-notification.title", value: "Sync & Backup Activity", comment: "Title of the local notification for new Sync logins")
+    static let syncLoginNotificationBody = NSLocalizedString("sync.login-notification.body", value: "A new device has been added to Sync & Backup.", comment: "Notification for one new Sync login")
+    static let syncLoginNotificationPluralBody = NSLocalizedString("sync.login-notification.plural-body", value: "New devices have been added to Sync & Backup.", comment: "Notification for multiple new Sync logins in one poll")
+
     static let syncPairingV2ConfirmationTitle = NSLocalizedString("sync.pairing-v2.confirmation.title", value: "Sync new device?", comment: "Title of the dialog to confirm sync setup with another device")
     static let syncPairingV2ConfirmationAction = NSLocalizedString("sync.pairing-v2.confirmation.action", value: "Sync Now", comment: "Caption for a button to confirm sync setup with another device")
     static let syncPairingV2UnknownPeerName = NSLocalizedString("sync.pairing-v2.unknown-peer-name", value: "the other device", comment: "Fallback device name for confirmation dialogs")
@@ -1734,9 +1743,7 @@ struct UserText {
     }
 
     // Confirmation shown when closing the Sync setup dialog while a device is still being connected.
-    static let syncCloseSetupConfirmationTitle = NSLocalizedString("sync.close-setup-v2.confirmation.title", value: "Are you sure you want to close this window?", comment: "Title of the confirmation shown when closing the Sync setup dialog before the devices finished connecting")
     static let syncCloseSetupConfirmationMessage = NSLocalizedString("sync.close-setup-v2.confirmation.message", value: "Closing this window will stop connecting Sync & Backup.", comment: "Message of the confirmation shown when closing the Sync setup dialog before the devices finished connecting")
-    static let syncCloseSetupConfirmationAction = NSLocalizedString("sync.close-setup-v2.confirmation.action", value: "Close", comment: "Button that confirms closing the Sync setup dialog before the devices finished connecting")
     static let syncCloseSetupConfirmationTitleImproved = NSLocalizedString("sync.close-setup-improved.confirmation.title", value: "Are you sure you want to cancel?", comment: "Title of the confirmation shown when closing the Sync setup dialog before the devices finished connecting")
     static let syncCloseSetupConfirmationConfirmActionImproved = NSLocalizedString("sync.close-setup-improved.confirmation.confirm-action", value: "Confirm", comment: "Button that confirms closing the Sync setup dialog before the devices finished connecting")
     static let syncCloseSetupConfirmationGoBackActionImproved = NSLocalizedString("sync.close-setup-improved.confirmation.go-back-action", value: "Go Back", comment: "Button that dismisses the confirmation and returns to the Sync setup dialog")

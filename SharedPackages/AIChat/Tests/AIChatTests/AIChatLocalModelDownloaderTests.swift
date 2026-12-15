@@ -32,6 +32,8 @@ final class AIChatLocalModelDownloaderTests {
     private let defaults = UserDefaults(suiteName: "AIChatLocalModelDownloaderTests-\(UUID().uuidString)")!
     private let networkAvailable = PassthroughSubject<Void, Never>()
     private var capacity: Int64? = 10_000_000_000
+    private let pixels = SetupPixelRecorder()
+    private nonisolated static let launchDate = Date(timeIntervalSince1970: 1_800_000_000)
 
     private var spec: AIChatLocalModelSpec {
         AIChatLocalModelSpec(id: "test-model",
@@ -52,14 +54,17 @@ final class AIChatLocalModelDownloaderTests {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    private func makeDownloader(retryDelays: [TimeInterval] = [0.01, 0.01]) -> AIChatLocalModelDownloader {
+    /// - Parameter now: The clock, fixed so setup durations are exact.
+    private func makeDownloader(retryDelays: [TimeInterval] = [0.01, 0.01], now: Date = AIChatLocalModelDownloaderTests.launchDate) -> AIChatLocalModelDownloader {
         AIChatLocalModelDownloader(spec: spec,
                                    directory: directory,
                                    session: .makeLocalModelDownloads(protocolClasses: [StubModelServer.self]),
                                    defaults: defaults,
                                    availableCapacity: { [capacity] _ in capacity },
                                    retryDelays: retryDelays,
-                                   networkAvailable: networkAvailable.eraseToAnyPublisher())
+                                   networkAvailable: networkAvailable.eraseToAnyPublisher(),
+                                   instrumentation: pixels,
+                                   now: { now })
     }
 
     private func writePart(_ data: Data) throws {
@@ -450,6 +455,158 @@ final class AIChatLocalModelDownloaderTests {
         downloader.cancel()
         #expect(!FileManager.default.fileExists(atPath: earlierModel.path))
         #expect(!FileManager.default.fileExists(atPath: earlierPart.path))
+    }
+
+    // MARK: - Pixels
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Install sends setup_started, and setup_finished once the model is in place", .timeLimit(.minutes(1)))
+    func installSendsStartedAndFinished() async {
+        StubModelServer.respond { _ in .init(status: 200, body: self.model) }
+        let downloader = makeDownloader()
+
+        downloader.install()
+        #expect(pixels.fired == [.setupStarted(model: spec.info)])
+        await waitUntil { downloader.state.isInstalled }
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info), .setupFinished(model: spec.info, duration: 0)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Try Again after a failure starts a new setup", .timeLimit(.minutes(1)))
+    func tryAgainStartsANewSetup() async {
+        StubModelServer.respond { _ in .init(status: 404, body: Data()) }
+        let downloader = makeDownloader()
+        downloader.install()
+        await waitUntil { downloader.state == .failed(.unknown) }
+
+        downloader.install()
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info),
+                                 .setupFailed(model: spec.info, error: .unknown),
+                                 .setupStarted(model: spec.info)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The duration of a setup that a relaunch interrupted counts from the first Install", .timeLimit(.minutes(1)))
+    func durationSpansARelaunch() async throws {
+        try writePart(model.prefix(400))
+        StubModelServer.respond { _ in .init(status: 206, body: Data(), error: URLError(.networkConnectionLost)) }
+        let beforeQuit = makeDownloader(retryDelays: [100])
+        beforeQuit.install()
+        await waitUntil { StubModelServer.requests.count == 1 }
+        beforeQuit.pause()
+
+        StubModelServer.respond { _ in .init(status: 206, body: self.model.suffix(from: 400)) }
+        let afterRelaunch = makeDownloader(now: Self.launchDate.addingTimeInterval(700))
+        afterRelaunch.resumeIfNeeded()
+        await waitUntil { afterRelaunch.state.isInstalled }
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info), .setupFinished(model: spec.info, duration: 700)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Install that continues a download from before a relaunch is the same setup", .timeLimit(.minutes(1)))
+    func installContinuingADownloadStartsNothing() async throws {
+        try writePart(model.prefix(400))
+        StubModelServer.respond { _ in .init(status: 206, body: Data(), error: URLError(.networkConnectionLost)) }
+        let beforeQuit = makeDownloader(retryDelays: [100])
+        beforeQuit.install()
+        await waitUntil { StubModelServer.requests.count == 1 }
+        beforeQuit.pause()
+
+        StubModelServer.respond { _ in .init(status: 206, body: self.model.suffix(from: 400)) }
+        let afterRelaunch = makeDownloader(now: Self.launchDate.addingTimeInterval(20))
+        afterRelaunch.install()
+        await waitUntil { afterRelaunch.state.isInstalled }
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info), .setupFinished(model: spec.info, duration: 20)])
+    }
+
+    /// An older version stored the request but no start date.
+    @available(iOS 16, macOS 13, *)
+    @Test("A download an older version started finishes without setup pixels", .timeLimit(.minutes(1)))
+    func olderVersionsDownloadSendsNothing() async throws {
+        try writePart(model.prefix(400))
+        defaults.set(spec.sha256, forKey: AIChatLocalModelDownloader.installRequestKey)
+        StubModelServer.respond { _ in .init(status: 206, body: self.model.suffix(from: 400)) }
+        let downloader = makeDownloader()
+
+        downloader.resumeIfNeeded()
+        await waitUntil { downloader.state.isInstalled }
+
+        #expect(downloader.state.isInstalled)
+        #expect(pixels.fired.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Network errors that outlast the retries send setup_failed with network", .timeLimit(.minutes(1)))
+    func networkFailureSendsFailed() async {
+        StubModelServer.respond { _ in .init(status: 200, body: Data(), error: URLError(.notConnectedToInternet)) }
+        let downloader = makeDownloader(retryDelays: [0.01])
+
+        downloader.install()
+        await waitUntil { downloader.state == .failed(.network) }
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info), .setupFailed(model: spec.info, error: .network)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Too little free space sends setup_failed with disk_full", .timeLimit(.minutes(1)))
+    func diskFullSendsFailed() {
+        capacity = 1_000
+        let downloader = makeDownloader()
+
+        downloader.install()
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info), .setupFailed(model: spec.info, error: .diskFull)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A file that doesn't match its SHA-256 sends setup_failed with unknown", .timeLimit(.minutes(1)))
+    func mismatchSendsFailed() async {
+        StubModelServer.respond { _ in .init(status: 200, body: Data(repeating: 7, count: 1_000)) }
+        let downloader = makeDownloader()
+
+        downloader.install()
+        await waitUntil { downloader.state == .failed(.unknown) }
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info), .setupFailed(model: spec.info, error: .unknown)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A download continued after a relaunch also sends setup_failed when it fails", .timeLimit(.minutes(1)))
+    func resumedDownloadSendsFailed() async throws {
+        try writePart(Data(repeating: 0xFF, count: model.count))
+        defaults.set(spec.sha256, forKey: AIChatLocalModelDownloader.installRequestKey)
+        let downloader = makeDownloader()
+
+        downloader.resumeIfNeeded()
+        await waitUntil { downloader.state == .failed(.unknown) }
+
+        #expect(pixels.fired == [.setupFailed(model: spec.info, error: .unknown)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Cancel and Uninstall send no setup pixels", .timeLimit(.minutes(1)))
+    func cancelAndUninstallSendNothing() async throws {
+        StubModelServer.respond { _ in .init(status: 200, body: Data(), error: URLError(.networkConnectionLost)) }
+        let downloader = makeDownloader(retryDelays: [100])
+        downloader.install()
+        await waitUntil { StubModelServer.requests.count == 1 }
+
+        downloader.cancel()
+        downloader.uninstall()
+
+        #expect(pixels.fired == [.setupStarted(model: spec.info)])
+    }
+}
+
+private final class SetupPixelRecorder: AIChatLocalModelInstrumentation {
+    private(set) var fired: [AIChatLocalModelPixel] = []
+
+    func fire(_ pixel: AIChatLocalModelPixel) {
+        fired.append(pixel)
     }
 }
 

@@ -228,3 +228,13 @@ enum WebExtensionManagerFactory {
         return manager
     }
 }
+
+extension WebExtensionManaging {
+
+    /// Whether the user installed at least one web extension, enabled or not.
+    /// Extensions bundled with the app don't count.
+    @available(macOS 15.4, *)
+    var hasUserInstalledExtensions: Bool {
+        webExtensionIdentifiers.contains { installedExtension(identifier: $0)?.isEmbedded == false }
+    }
+}

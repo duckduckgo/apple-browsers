@@ -578,7 +578,6 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     private func flaggerWithReasoningOn() -> MockFeatureFlagger {
         let flagger = MockFeatureFlagger()
         flagger.featuresStub[FeatureFlag.aiChatNtpChatTools.rawValue] = true
-        flagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         return flagger
     }
 
@@ -897,7 +896,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
 
     // MARK: - Reasoning effort
 
-    func testIsReasoningEffortEnabled_trueWhenBothFlagsOn() throws {
+    func testIsReasoningEffortEnabled_trueWhenToolsFlagOn() throws {
         let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: flaggerWithReasoningOn())
         XCTAssertTrue(provider.isReasoningEffortEnabled)
     }
@@ -907,16 +906,6 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         // reasoning has nothing to attach to, so this must return false.
         let flagger = MockFeatureFlagger()
         flagger.featuresStub[FeatureFlag.aiChatNtpChatTools.rawValue] = false
-        flagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
-
-        let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: flagger)
-        XCTAssertFalse(provider.isReasoningEffortEnabled)
-    }
-
-    func testIsReasoningEffortEnabled_falseWhenReasoningFlagOff() throws {
-        let flagger = MockFeatureFlagger()
-        flagger.featuresStub[FeatureFlag.aiChatNtpChatTools.rawValue] = true
-        flagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = false
 
         let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: flagger)
         XCTAssertFalse(provider.isReasoningEffortEnabled)
@@ -1219,7 +1208,13 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         XCTAssertNotNil(provider.promptSuggestions)
 
         sendChats(5, through: storage)
-        XCTAssertNil(provider.promptSuggestions)
+        XCTAssertNotNil(provider.promptSuggestions, "No set was seen, so none latches")
+
+        provider.promptSuggestionsShown(set: .file)
+        let sets = try XCTUnwrap(provider.promptSuggestions)
+        XCTAssertTrue(sets.file.isEmpty)
+        XCTAssertFalse(sets.image.isEmpty)
+        XCTAssertFalse(sets.createImage.isEmpty)
     }
 
     @MainActor

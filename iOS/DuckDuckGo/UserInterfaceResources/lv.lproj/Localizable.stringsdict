@@ -838,5 +838,23 @@ Es tos nobloķēju!
 			<string>%1$d vārdi</string>
 		</dict>
 	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>%2$d jauni</string>
+			<key>one</key>
+			<string>%2$d jauns</string>
+			<key>other</key>
+			<string>%2$d jauni</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

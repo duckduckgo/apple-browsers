@@ -395,7 +395,7 @@ public enum ServerEnvironment: LosslessStringConvertible {
     var baseURL: URL {
         switch self {
         case .development:
-            return URL(string: "https://dev-sync-use.duckduckgo.com")!
+            return URL(string: "https://sync-staging.duckduckgo.com")!
         case .production:
             return URL(string: "https://sync.duckduckgo.com")!
         }

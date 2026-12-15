@@ -80,6 +80,7 @@ final class UTIModelStore {
     private var liveModelId: String? { chatOnlyModelId ?? userModelId }
 
     var onModelsUpdated: (() -> Void)?
+    var onModelsFetchFailed: (() -> Void)?
 
     init(
         modelsService: AIChatModelsProviding,
@@ -294,6 +295,7 @@ final class UTIModelStore {
                 guard !Task.isCancelled else { return }
                 self.attachmentLimits = nil
                 self.onModelsUpdated?()
+                self.onModelsFetchFailed?()
                 os_log(.error, "Failed to fetch models: %{public}@", error.localizedDescription)
             }
         }

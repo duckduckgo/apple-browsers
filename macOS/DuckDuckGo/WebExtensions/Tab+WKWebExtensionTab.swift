@@ -65,8 +65,14 @@ extension Tab: WKWebExtensionTab {
         throw WebExtensionAPICompatibilityLog.unsupportedAPI("tabs.update.openerTabId", in: context)
     }
 
+    /// WebKit injects scripts and styles through this web view. A tab showing an extension page gives it only to the
+    /// extension that owns the page, as Chrome and Safari do: another extension with access to all URLs could otherwise
+    /// run code in the page as that extension, read its storage and use its privileges.
     func webView(for context: WKWebExtensionContext) -> WKWebView? {
-        return webExtensionPageWebView ?? webView
+        guard let pageWebView = webExtensionPageWebView else { return webView }
+        guard let pageURL = pageWebView.url ?? content.urlForWebView,
+              context.webExtensionController?.extensionContext(for: pageURL) === context else { return nil }
+        return pageWebView
     }
 
     func title(for context: WKWebExtensionContext) -> String? {

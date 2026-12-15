@@ -227,11 +227,14 @@ enum Preferences {
                                 tabsModel: model.tabsPreferences,
                                 dataClearingModel: NSApp.delegateTyped.dataClearingPreferences,
                                 maliciousSiteDetectionModel: MaliciousSiteProtectionPreferences.shared,
-                                autoplayModel: NSApp.delegateTyped.autoplayPreferences,
                                 dockModel: model.dockPreferences,
                                 showWebsitePermissions: { model.selectPane(.websitePermissions) })
                 case .sync:
-                    SyncView(source: model.syncSource)
+                    if let syncView = SyncView(source: model.syncSource) {
+                        syncView
+                    } else {
+                        FailedAssertionView("Failed to initialize Sync Management View")
+                    }
                 case .appearance:
                     AppearanceView(model: NSApp.delegateTyped.appearancePreferences,
                                    aiChatModel: model.aiChatPreferences,

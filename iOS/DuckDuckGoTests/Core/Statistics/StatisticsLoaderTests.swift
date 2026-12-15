@@ -266,6 +266,19 @@ class StatisticsLoaderTests: XCTestCase {
         XCTAssertTrue(self.fireSearchExperimentPixelsCalled)
     }
 
+    func testWhenAppRefreshSucceedsThenAppUseAtbIsAnnounced() {
+        mockStatisticsStore.atb = "atb"
+        mockStatisticsStore.appRetentionAtb = "retentionatb"
+        loadSuccessfulUpdateAtbStub()
+
+        let announced = expectation(forNotification: .appUseDAU, object: nil) { notification in
+            notification.userInfo?[StatisticsLoader.atbUserInfoKey] as? String == "v77-5"
+        }
+        testee.refreshAppRetentionAtb()
+
+        wait(for: [announced], timeout: 5)
+    }
+
     func testWhenAppRefreshHasSuccessfulUpdateAtbRequestThenAppRetentionAtbUpdated() {
 
         mockStatisticsStore.atb = "atb"

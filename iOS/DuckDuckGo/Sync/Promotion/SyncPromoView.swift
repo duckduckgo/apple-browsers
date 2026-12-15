@@ -46,7 +46,7 @@ struct SyncPromoView: View {
                         .daxHeadline()
                     Text(viewModel.subtitle)
                         .daxSubheadRegular()
-                        .foregroundColor(subtitleColor)
+                        .foregroundColor(Color(designSystemColor: .textSecondary))
                         .frame(maxWidth: .infinity)
                 }
 
@@ -65,7 +65,6 @@ struct SyncPromoView: View {
             .buttonStyle(CloseButtonStyle())
             .padding(ContainerMetrics.closeButtonPadding - CloseButtonStyle.Constant.padding)
             .accessibilityLabel(UserText.syncPromoCloseAccessibilityLabel)
-            .accessibilityHidden(viewModel.secondaryButtonTitle != nil)
         }
         .background(
             RoundedRectangle(cornerRadius: ContainerMetrics.cornerRadius)
@@ -84,16 +83,6 @@ struct SyncPromoView: View {
 
     private var buttons: some View {
         HStack(spacing: ButtonStackMetrics.interButtonSpacing) {
-            if let secondaryButtonTitle = viewModel.secondaryButtonTitle {
-                Button {
-                    viewModel.dismissButtonAction?()
-                } label: {
-                    Text(secondaryButtonTitle)
-                }
-                .buttonStyle(SecondaryFillButtonStyle(compact: true, fullWidth: true))
-                .accessibilityLabel(secondaryButtonTitle)
-            }
-
             Button {
                 viewModel.primaryButtonAction?()
             } label: {
@@ -103,15 +92,6 @@ struct SyncPromoView: View {
             .accessibilityLabel(viewModel.primaryButtonTitle)
         }
         .padding(.top, 12)
-    }
-
-    private var subtitleColor: Color? {
-        switch viewModel.design {
-        case .standard:
-            nil
-        case .redesigned:
-            Color(designSystemColor: .textSecondary)
-        }
     }
 }
 
@@ -123,10 +103,9 @@ struct SyncPromoView_Previews: PreviewProvider {
     }
 
     static let snapshots = PreviewSnapshots(configurations: [
-        .init(name: "Standard", state: SyncPromoManager.Design.standard, scope: .previews),
-        .init(name: "Redesigned", state: SyncPromoManager.Design.redesigned)
-    ]) { design in
-        SyncPromoView(viewModel: SyncPromoViewModel(touchpointType: .bookmarks, design: design))
+        .init(name: "Redesigned", state: SyncPromoManager.Touchpoint.bookmarks)
+    ]) { touchpointType in
+        SyncPromoView(viewModel: SyncPromoViewModel(touchpointType: touchpointType))
             .background(Color(designSystemColor: .background))
     }
 }

@@ -201,6 +201,7 @@ struct Launching: LaunchingHandling {
                                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
+                                                            featureFlagger: featureFlagger,
                                                             sync: syncService.sync,
                                                             fireproofing: fireproofing,
                                                             contentScopeExperimentsManager: contentScopeExperimentsManager,
@@ -295,6 +296,16 @@ struct Launching: LaunchingHandling {
                                                         syncService: syncService.sync,
                                                         freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let atRiskSegmentMonitorStorage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring()
+        let atRiskSegmentInputs = AtRiskSegmentAppInputs(storage: atRiskSegmentMonitorStorage)
+        let atRiskSegmentEvaluator = AtRiskSegmentEvaluator(featureFlagger: featureFlagger,
+                                                            privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                            searchCounts: searchCountStore,
+                                                            featureUsage: featureUsageProvider,
+                                                            inputs: atRiskSegmentInputs.withDebugOverrides())
+        let atRiskSegmentMonitor = AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                                        storage: atRiskSegmentMonitorStorage,
+                                                        matchingSegments: atRiskSegmentEvaluator.matchingSegments)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -397,9 +408,10 @@ struct Launching: LaunchingHandling {
             )
         )
 
+        let appDependencies = AppDependencyProvider.shared
         let mobileCustomization = MobileCustomization(
             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
-            connectionStatusObserver: AppDependencyProvider.shared.connectionObserver,
+            connectionStatusObserver: appDependencies.connectionObserver,
             isDuckAIEnabled: { aiChatSettings.isAIChatEnabled })
 
         // MARK: - Main Coordinator Setup
@@ -407,6 +419,12 @@ struct Launching: LaunchingHandling {
         // This step may take some time due to loading from nibs, etc.
 
         let usageContextProvider = UsageContextProvider(featureFlagger: featureFlagger)
+        let downloadManager = appDependencies.downloadManager
+        let downloadMetadataStore = DownloadMetadataStore(downloadsDirectory: downloadManager.downloadsDirectory) { [featureFlagger] in
+            ChatToBrowserToolCallingFeature(featureFlagger: featureFlagger).isAvailable
+                && featureFlagger.isFeatureOn(.aiChatBrowserToolSearchDownloads)
+        }
+        downloadMetadataStore.startObservingDownloads()
         mainCoordinator = try MainCoordinator(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
                                               syncService: syncService,
                                               contentBlockingService: contentBlockingService,
@@ -419,12 +437,14 @@ struct Launching: LaunchingHandling {
                                               subscriptionService: subscriptionService,
                                               voiceSearchHelper: voiceSearchHelper,
                                               featureFlagger: featureFlagger,
+                                              downloadManager: downloadManager,
+                                              downloadMetadataStore: downloadMetadataStore,
                                               contentScopeExperimentManager: contentScopeExperimentsManager,
                                               aiChatSettings: aiChatSettings,
                                               fireproofing: fireproofing,
                                               favicons: favicons,
                                               maliciousSiteProtectionService: maliciousSiteProtectionService,
-                                              customConfigurationURLProvider: AppDependencyProvider.shared.configurationURLProvider,
+                                              customConfigurationURLProvider: appDependencies.configurationURLProvider,
                                               keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                               systemSettingsPiPTutorialManager: systemSettingsPiPTutorialService.manager,
                                               daxDialogsManager: daxDialogs,
@@ -440,14 +460,18 @@ struct Launching: LaunchingHandling {
                                               productSurfaceTelemetry: productSurfaceTelemetry,
                                               whatsNewRepository: whatsNewRepository,
                                               sharedSecureVault: configuration.persistentStoresConfiguration.sharedSecureVault,
-                                              wideEvent: AppDependencyProvider.shared.wideEvent,
+                                              wideEvent: appDependencies.wideEvent,
                                               subscriptionExpirationReminderScheduler: AppDependencyProvider.shared.subscriptionExpirationReminderScheduler,
                                               onboardingManager: onboardingManager,
                                               eventHub: eventHubService.eventHub,
                                               usageContextProvider: usageContextProvider,
                                               promptExposureReporter: promptExposureReporter,
                                               translationModels: translationModels,
-                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(searchCounts: searchCountStore,
+                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(evaluator: atRiskSegmentEvaluator,
+                                                                                                   inputs: atRiskSegmentInputs,
+                                                                                                   searchCounts: searchCountStore,
+                                                                                                   featureUsage: featureUsageProvider,
+                                                                                                   monitorStorage: atRiskSegmentMonitorStorage,
                                                                                                    featureFlagger: featureFlagger)
         )
         launchBreadcrumb.mark(.mainCoordinator)
@@ -547,7 +571,8 @@ struct Launching: LaunchingHandling {
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
                                eventHubService: eventHubService,
-                               searchCountMonitor: searchCountMonitor
+                               searchCountMonitor: searchCountMonitor,
+                               atRiskSegmentMonitor: atRiskSegmentMonitor
         )
 
         // Clean up wide event data at launch

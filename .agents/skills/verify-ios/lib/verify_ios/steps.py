@@ -421,7 +421,7 @@ def duckai_storage(ios, needles):
 # chat docks beside the page, iPhone uses the floating native input with Fire beside it (`aiChatTabHandoffImprovements`,
 # which CONTEXTUAL_IDS["iphone"]["fire"] relies on), and page attachment is manual (the default).
 # Proofs copy it (`FLAGS = {**steps.CONTEXTUAL_FLAGS}`) so an override never leaks into another proof in the same run.
-CONTEXTUAL_FLAGS = {"contextualDuckAIMode": True, "aiChatChromeShortcutIPad": True, "aiChatChromeMenuButtonIPad": True,
+CONTEXTUAL_FLAGS = {"contextualDuckAIMode": True, "aiChatChromeMenuButtonIPad": True,
                     "ipadAIChatContextSidebar": True, "aiChatContextualUnifiedToggleInput": True,
                     "aiChatContextualFloatingInput": True, "aiChatTabHandoffImprovements": True,
                     "aiChatAutoAttachContextByDefault": False}

@@ -135,8 +135,7 @@ final class ConfigurationManager: DefaultConfigurationManager {
             let fetchResult = try await fetcher.fetch(.privacyConfiguration, isDebug: isDebug)
             if fetchResult == .updated {
                 didFetchAnyTrackerBlockingDependencies = true
-                privacyConfigurationManager.reload(etag: store.loadEtag(for: .privacyConfiguration),
-                                                   data: store.loadData(for: .privacyConfiguration))
+                reloadPrivacyConfiguration()
             }
         } catch {
             Logger.general.error("Did not apply update to \(Configuration.privacyConfiguration.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
@@ -167,16 +166,22 @@ final class ConfigurationManager: DefaultConfigurationManager {
     /// - Returns: true when the applied configuration is the downloaded one, not the embedded fallback.
     func fetchPrivacyConfiguration() async throws -> Bool {
         try await fetcher.fetch(.privacyConfiguration, isDebug: true)
-        let result = privacyConfigurationManager.reload(etag: store.loadEtag(for: .privacyConfiguration),
-                                                        data: store.loadData(for: .privacyConfiguration))
+        let result = reloadPrivacyConfiguration()
         ContentBlocking.shared.contentBlockingManager.scheduleCompilation()
         NotificationCenter.default.post(name: ConfigurationManager.didUpdateTrackerDependencies, object: self)
         return result == .downloaded
     }
 
+    /// Feature states set for this launch keep the bundled config loaded at startup, so a fetch can't override them mid-test.
+    @discardableResult
+    private func reloadPrivacyConfiguration() -> PrivacyConfigurationManager.ReloadResult {
+        guard !AppPrivacyConfigurationDataProvider.overridesFeatureStates else { return .embedded }
+        return privacyConfigurationManager.reload(etag: store.loadEtag(for: .privacyConfiguration),
+                                                  data: store.loadData(for: .privacyConfiguration))
+    }
+
     private func updateTrackerBlockingDependencies() {
-        privacyConfigurationManager.reload(etag: store.loadEtag(for: .privacyConfiguration),
-                                           data: store.loadData(for: .privacyConfiguration))
+        reloadPrivacyConfiguration()
         trackerDataManager.reload(etag: store.loadEtag(for: .trackerDataSet),
                                   data: store.loadData(for: .trackerDataSet))
         NotificationCenter.default.post(name: ConfigurationManager.didUpdateTrackerDependencies, object: self)

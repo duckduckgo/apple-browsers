@@ -26,7 +26,6 @@ final class DuckAIChromeShortcutUITests: UITestCase {
         [
             // The Maestro shortcut setup does not pass isInternalUser in either job mode.
             "internalUser": false,
-            "featureFlags.aiChatChromeShortcutIPad": true,
             "featureFlags.aiChatChromeMenuButtonIPad": true,
             "featureFlags.contextualDuckAIMode": true,
             "featureFlags.aiChatAddressBarRecentChats": true,

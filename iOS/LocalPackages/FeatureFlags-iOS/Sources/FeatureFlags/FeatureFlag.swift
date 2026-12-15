@@ -108,12 +108,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866468401462
     case syncPromotionPasswords
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219992425728802
-    case syncPromotionSyncAnotherDevice
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220046771496084
-    case syncPromotionRedesign
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866711364768
     case autofillSurveys
 
@@ -195,6 +189,12 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219907744895168
     case subscriptionCancellationFlow
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221291923595743
+    case subscriptionUndoCancellation
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221390971820150
+    case subscriptionUndoCancellationRetry
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220034712448602
     case stripeInternationalSubscriptionWithdrawal
@@ -611,10 +611,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215169783702336
     case walletPassDownload
 
-    /// Gates the Duck.ai shortcut in the iPad browser chrome (tabs bar).
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1215105704317047
-    case aiChatChromeShortcutIPad
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218316798217456?focus=true
     case aiChatChromeMenuButtonIPad
 
@@ -937,10 +933,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(SyncPromotionSubfeature.bookmarks), supportsLocalOverriding: false)
         case .syncPromotionPasswords:
             Config(source: .remoteReleasable(SyncPromotionSubfeature.passwords), supportsLocalOverriding: false)
-        case .syncPromotionSyncAnotherDevice:
-            Config(defaultValue: .enabled, source: .remoteReleasable(SyncPromotionSubfeature.syncAnotherDevice))
-        case .syncPromotionRedesign:
-            Config(defaultValue: .enabled, source: .remoteReleasable(SyncPromotionSubfeature.redesign))
         case .autofillSurveys:
             Config(defaultValue: .enabled, source: .remoteReleasable(AutofillSurveysSubfeature.featureEnabled), supportsLocalOverriding: false)
         case .adAttributionReporting:
@@ -995,6 +987,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(PrivacyProSubfeature.subscriptionOnboardingPaidSubsNov2026), cohortType: SubscriptionOnboardingPaidSubsNov2026Cohort.self)
         case .subscriptionCancellationFlow:
             Config(source: .remoteReleasable(PrivacyProSubfeature.subscriptionCancellationFlow))
+        case .subscriptionUndoCancellation:
+            Config(source: .remoteReleasable(PrivacyProSubfeature.subscriptionUndoCancellation))
+        case .subscriptionUndoCancellationRetry:
+            Config(defaultValue: .enabled, source: .remoteReleasable(PrivacyProSubfeature.subscriptionUndoCancellationRetry))
         case .stripeInternationalSubscriptionWithdrawal:
             Config(source: .remoteReleasable(PrivacyProSubfeature.stripeInternationalSubscriptionWithdrawal))
         case .syncSetupBarcodeIsUrlBased:
@@ -1264,8 +1260,6 @@ extension FeatureFlag: FeatureFlagDescribing {
                    supportsLocalOverriding: false)
         case .walletPassDownload:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.walletPassDownload))
-        case .aiChatChromeShortcutIPad:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.iPadChromeShortcut))
         case .aiChatChromeMenuButtonIPad:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.iPadChromeMenuButton))
         case .ipadAIChatContextSidebar:
@@ -1353,7 +1347,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .hardwareKeyboardMonitoring:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.hardwareKeyboardMonitoring))
         case .offlineGames:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.offlineGames))
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.offlineGames))
         case .compactBottomAddressBarSpacing:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.compactBottomAddressBarSpacing))
         case .downloadsCountBadge:

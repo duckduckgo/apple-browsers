@@ -1062,7 +1062,6 @@ final class PageContextTabExtension {
     private func requestSignalsOnlyCollectionIfNeeded() {
         guard !isLinkedPageInSlot,
               featureFlagger.isFeatureOn(.aiChatPageContext),
-              featureFlagger.isFeatureOn(.sidebarSuggestedPrompts),
               case .url(let url, _, _) = content,
               !isContextCollectionEnabled,
               aiChatSessionStore.sessions[tabID]?.chatViewController != nil,

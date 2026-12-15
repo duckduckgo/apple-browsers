@@ -40,6 +40,9 @@ struct HomeButtonHistory {
         let interactionState: Data?
         /// The page's last history item when it was left; forward continues past it only while it is still last.
         let lastItem: ItemPosition?
+        /// What the page's controller carried outside its web view, so Back and Forward still close and reopen linked tabs.
+        weak var openingTab: TabViewController?
+        var reopenableClosedTabURL: URL?
     }
 
     enum Entry {

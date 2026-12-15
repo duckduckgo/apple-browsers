@@ -301,6 +301,23 @@ final class TabManagerTests: XCTestCase {
         XCTAssertTrue(manager.controller(for: tab) === controller)
     }
 
+    func testWhenPageRestoredThenItKeepsItsOpenerAndReopenableTab() throws {
+        let openerTab = Tab(link: Link(title: "Opener", url: URL(string: "https://example.com/opener")!))
+        let openedTab = Tab(link: Link(title: "Opened", url: URL(string: "https://example.com/opened")!))
+        let manager = try makeManager(TabsModel(tabs: [openerTab, openedTab], desktop: false))
+        let openerController = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let openedController = try XCTUnwrap(manager.select(openedTab))
+        let reopenableURL = URL(string: "https://example.com/closed")!
+        openedController.openingTab = openerController
+        openedController.reopenableClosedTabURL = reopenableURL
+        let page = try XCTUnwrap(manager.replacePageWithNewTabPage(in: openedTab))
+
+        let controller = manager.restorePage(page, in: openedTab)
+
+        XCTAssertTrue(controller.openingTab === openerController)
+        XCTAssertEqual(controller.reopenableClosedTabURL, reopenableURL)
+    }
+
     func testWhenNewTabPageWasOpenedWithHomeThenItIsNotReusedAsAnEmptyTab() throws {
         let homeTab = Tab(link: Link(title: "Page", url: URL(string: "https://example.com/page")!))
         let emptyTab = Tab()

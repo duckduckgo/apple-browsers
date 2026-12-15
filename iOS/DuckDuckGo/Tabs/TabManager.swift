@@ -1117,7 +1117,9 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         guard let controller = controller(for: tab), let link = controller.link else { return nil }
         let page = HomeButtonHistory.Page(link: link,
                                           interactionState: controller.webView.interactionState as? Data,
-                                          lastItem: controller.webView.backForwardList.lastItemPosition)
+                                          lastItem: controller.webView.backForwardList.lastItemPosition,
+                                          openingTab: controller.openingTab,
+                                          reopenableClosedTabURL: controller.reopenableClosedTabURL)
         removeFromCache(controller)
         interactionStateSource?.removeStateForTab(tab)
         tab.link = nil
@@ -1133,6 +1135,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         }
         tab.link = page.link
         let controller = buildController(forTab: tab, inheritedAttribution: nil, interactionState: page.interactionState)
+        controller.openingTab = page.openingTab
+        controller.reopenableClosedTabURL = page.reopenableClosedTabURL
         addToCache(controller)
         save()
         return controller

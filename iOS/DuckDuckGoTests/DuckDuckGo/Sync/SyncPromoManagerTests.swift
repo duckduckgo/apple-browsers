@@ -514,14 +514,8 @@ final class SyncPromoManagerTests: XCTestCase {
         XCTAssertFalse(manager.shouldPresentPromoFor(.bookmarksAnotherDevice, count: 0))
     }
 
-    func testWhenAnotherDeviceFlagOffThenShouldNotPresentAnotherDevicePromo() {
-        let manager = makeAnotherDeviceManager(featureFlags: [.sync])
-
-        XCTAssertFalse(manager.shouldPresentPromoFor(.bookmarksAnotherDevice, count: 1))
-    }
-
     func testWhenSyncFlagOffThenShouldNotPresentAnotherDevicePromo() {
-        let manager = makeAnotherDeviceManager(featureFlags: [.syncPromotionSyncAnotherDevice])
+        let manager = makeAnotherDeviceManager(featureFlags: [])
 
         XCTAssertFalse(manager.shouldPresentPromoFor(.bookmarksAnotherDevice, count: 1))
     }
@@ -702,16 +696,6 @@ final class SyncPromoManagerTests: XCTestCase {
         XCTAssertEqual(anotherDeviceStorage.syncedDevicesCount, 2)
     }
 
-    func testWhenAnotherDeviceFlagOffThenRefreshDoesNotFetchDevices() async {
-        syncService.registeredDevices = twoRegisteredDevices
-        let manager = makeAnotherDeviceManager(featureFlags: [.sync])
-
-        await manager.refreshSyncedDevicesCount()
-
-        XCTAssertEqual(syncService.fetchDevicesCallCount, 0)
-        XCTAssertEqual(anotherDeviceStorage.syncedDevicesCount, 1)
-    }
-
     func testWhenSyncInactiveThenRefreshDoesNotFetchDevices() async {
         syncService.registeredDevices = twoRegisteredDevices
         let manager = makeAnotherDeviceManager(authState: .inactive)
@@ -762,7 +746,7 @@ final class SyncPromoManagerTests: XCTestCase {
         RegisteredDevice(id: "2", name: "Mac", type: "desktop")
     ]
 
-    private func makeAnotherDeviceManager(featureFlags: [FeatureFlag] = [.syncPromotionSyncAnotherDevice, .sync],
+    private func makeAnotherDeviceManager(featureFlags: [FeatureFlag] = [.sync],
                                           authState: SyncAuthState = .active,
                                           installedDaysAgo: Int? = 8,
                                           syncedDevicesCount: Int? = 1,

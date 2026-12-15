@@ -38,6 +38,8 @@ final class MainViewController: NSViewController {
     private(set) lazy var mainView = MainView(frame: NSRect(x: 0, y: 0, width: 600, height: 660))
 
     let tabBarViewController: TabBarViewController
+    /// Replaces the tab bar while "Show tabs vertically" is on.
+    var tabSidebarViewController: TabSidebarViewController?
     let navigationBarViewController: NavigationBarViewController
     let browserTabViewController: BrowserTabViewController
     let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
@@ -1241,8 +1243,7 @@ extension MainViewController {
             return false
         }
 
-        if featureFlagger.isFeatureOn(.addressBarIMEConfirmFix),
-           addressBarTextField.editor?.hasMarkedText() == true {
+        if addressBarTextField.editor?.hasMarkedText() == true {
             return false
         }
 

@@ -53,7 +53,7 @@ extension MainViewController {
         state.fireModeEnabled = fireModeCapability.isFireModeEnabled
         state.voiceSearchEnabled = voiceSearchHelper.isVoiceSearchEnabled
         state.aiChatEnabled = aiChatSettings.isAIChatEnabled
-        state.duckAIShortcutAvailable = aiChatSettings.isAIChatEnabled && featureFlagger.isFeatureOn(.aiChatChromeShortcutIPad)
+        state.duckAIShortcutAvailable = aiChatSettings.isAIChatEnabled
         state.duckAIButtonVisible = isDuckAIChromeButtonVisible
         state.passwordsEnabled = featureFlagger.isFeatureOn(.autofillAccessCredentialManagement)
         state.canHideTabs = tabSwitcherController.map { $0.canDismissOnEmpty || !$0.tabsModel.isEmpty } ?? true

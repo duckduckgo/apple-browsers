@@ -68,6 +68,15 @@ struct DetectedPasswordManagerExtensionsStore {
         }
     }
 
+    /// Forgets every detected extension.
+    func reset() {
+        do {
+            try keyValueStore.removeObject(forKey: key)
+        } catch {
+            Logger.webExtensions.error("Could not reset the detected password manager extensions: \(error.localizedDescription)")
+        }
+    }
+
     private func storedExtensions() throws -> [DetectedPasswordManagerExtension] {
         guard let data = try keyValueStore.object(forKey: key) as? Data else { return [] }
         let entries = try JSONSerialization.jsonObject(with: data) as? [Any] ?? []

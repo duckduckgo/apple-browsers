@@ -258,8 +258,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let gate = AttachmentPrivacyDisclosureGate(
             disclosure: AttachmentPrivacyDisclosure(
                 store: NSApp.delegateTyped.attachmentPrivacyDisclosureStore,
-                webKeySource: duckAiNativeStorageHandler,
-                featureFlagger: NSApp.delegateTyped.featureFlagger
+                webKeySource: duckAiNativeStorageHandler
             )
         )
         gate.onDisplayStarted = { [weak self] kind in
@@ -322,6 +321,20 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
     private var isPageTooLargeErrorShown = false
+    /// Page errors waiting to be seen, by the text that shows them: a temporary and a persistent one can be staged at once.
+    private var pendingPageErrorReports: [String: PageErrorReport] = [:]
+
+    private struct PageErrorReport {
+        let failure: AIChatTabReadFailure
+        let tabCount: Int
+
+        var text: String {
+            switch failure {
+            case .unreadable: UserText.aiChatAttachTabPageUnreadable
+            case .tooLarge: UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
+            }
+        }
+    }
 
     /// With paste-text on, a pick-time rejection shows in the notice area and clears itself.
     var temporaryAttachmentErrorLifetime: TimeInterval = 6
@@ -723,11 +736,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let hasBlockingExcess = imageBlockingExcess || fileBlockingExcess || tabBlockingExcess
             || omnibarController.promptOverLimitExcess != nil
 
-        // Voice-chat mode only kicks in when the input is empty, the feature flag is on, and we
+        // Voice-chat mode only kicks in when the input is empty and we
         // aren't in image-generation mode (where the button must keep its image-flow semantics).
         // The Terms of Service disclaimer keeps a disabled "Ask" instead, until the user types.
         // Otherwise the button keeps its original arrow/disabled-when-empty behavior.
-        if !hasContent && omnibarController.isVoiceChatAccessEnabled && !omnibarController.isImageGenerationMode
+        if !hasContent && !omnibarController.isImageGenerationMode
             && !isTermsOfServiceDisclaimerShown {
             submitButtonMode = .voice
             setSubmitButtonContent(image: DesignSystemImages.Glyphs.Size16.voice)
@@ -1517,6 +1530,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private func applyUsageWarning(_ warning: DuckAiUsageWarning?) {
         applyInputBlock(warning?.blocksInput == true)
         defer { applyTermsOfServiceDisclaimerState() }
+        var shownErrorText: String?
+        defer { reportPageErrorIfShown(shownErrorText, isVisible: isUsageWarningVisible) }
         isShowingLauncherPromo = false
 
         let promptOverLimitExcess = omnibarController.promptOverLimitExcess
@@ -1528,6 +1543,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             // A rejection covers the prompt error for its few seconds, but never the ToS.
             if omnibarController.isPasteTextEnabled, !omnibarController.termsOfServiceDisclaimer.isRequired, let rejection = lastAttachmentError {
                 usageWarningCardView.updateForError(rejection)
+                shownErrorText = rejection
             } else {
                 usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
             }
@@ -1579,6 +1595,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // here because asking the attachment privacy gate to show claims its one display.
         if omnibarController.isPasteTextEnabled, let rejection = attachmentErrorText {
             usageWarningCardView.updateForError(rejection)
+            shownErrorText = rejection
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
@@ -1598,6 +1615,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             return
         }
         applyHighUsageNotice()
+    }
+
+    /// Only the address bar reports: the launcher popup shares this card but has no such pixel.
+    private func reportPageErrorIfShown(_ shownText: String?, isVisible: Bool) {
+        guard omnibarController.surface == .addressBar, isVisible, let shownText,
+              let report = pendingPageErrorReports.removeValue(forKey: shownText) else { return }
+        omnibarController.pixelHandler.fire(.pageContextErrorShown(report.failure, tabCount: report.tabCount))
     }
 
     // MARK: - Terms of Service disclaimer
@@ -1905,6 +1929,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Hides the input with the draft kept; the too-large error goes, as it does on close.
     func inputHidden() {
         isPageTooLargeErrorShown = false
+        // Nothing was seen: an error masked while hidden must not count when the panel comes back.
+        pendingPageErrorReports.removeAll()
         omnibarController.inputHidden()
     }
 
@@ -2743,6 +2769,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         }
         omnibarController.onTabReadFinished = { [weak self] failure in
             guard let self else { return }
+            // The failed tab is never among the chips, so it is counted on top of them.
+            if let failure {
+                let report = PageErrorReport(failure: failure, tabCount: self.omnibarController.activeTabAttachments.count + 1)
+                pendingPageErrorReports[report.text] = report
+            } else {
+                pendingPageErrorReports.removeAll()
+            }
             switch failure {
             case .unreadable:
                 self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
@@ -2792,6 +2825,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         if let attachmentErrorText {
             attachmentsErrorLabel.stringValue = attachmentErrorText
         }
+        // With paste text off the label, not the card, carries the page error.
+        reportPageErrorIfShown(attachmentErrorText, isVisible: !attachmentsErrorLabel.isHidden)
 
         // Disable the upload button only when *no* attach path can accept one more attachment.
         // The button stays enabled if image room remains, file room remains, OR the tab picker
@@ -3131,10 +3166,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private func updateReasoningPickerVisibility() {
-        guard omnibarController.isReasoningEffortEnabled else {
-            reasoningPickerButton.isHidden = true
-            return
-        }
         let efforts = omnibarController.pickerReasoningEfforts
         reasoningPickerButton.isHidden = efforts.count <= 1 || omnibarController.isImageGenerationMode
         guard let fallback = efforts.first else { return }

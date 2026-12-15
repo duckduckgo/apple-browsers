@@ -2063,12 +2063,10 @@ struct AIChatUserScriptHandlerTests {
     // MARK: - Sync helpers
 
     private func makeFeatureFlagger(aiChatSyncEnabled: Bool = false,
-                                    aiChatNativeStorageEnabled: Bool = false,
-                                    aiChatNativeVoicePermissionFlowEnabled: Bool = false) -> MockFeatureFlagger {
+                                    aiChatNativeStorageEnabled: Bool = false) -> MockFeatureFlagger {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub["aiChatSync"] = aiChatSyncEnabled
         featureFlagger.featuresStub["aiChatNativeStorage"] = aiChatNativeStorageEnabled
-        featureFlagger.featuresStub["aiChatNativeVoicePermissionFlow"] = aiChatNativeVoicePermissionFlowEnabled
         return featureFlagger
     }
 
@@ -2541,27 +2539,15 @@ struct AIChatUserScriptHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("When aiChatNativeVoicePermissionFlow is enabled, supportsNativeVoicePermissionHandler is true", .timeLimit(.minutes(1)))
-    func testWhenAIChatNativeVoicePermissionFlowEnabledThenSupportsNativeVoicePermissionHandlerIsTrue() {
-        let featureFlagger = makeFeatureFlagger(aiChatNativeVoicePermissionFlowEnabled: true)
+    @Test("supportsNativeVoicePermissionHandler is true", .timeLimit(.minutes(1)))
+    func testSupportsNativeVoicePermissionHandlerIsTrue() {
+        let featureFlagger = makeFeatureFlagger()
         let handler = AIChatMessageHandler(featureFlagger: featureFlagger,
                                            promptHandler: AIChatPromptHandler.shared,
                                            installDateProvider: { nil },
                                            installTypeProvider: { .new })
 
         #expect(handler.getNativeConfigValues(isFireWindow: false).supportsNativeVoicePermissionHandler == true)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("When aiChatNativeVoicePermissionFlow is disabled, supportsNativeVoicePermissionHandler is false", .timeLimit(.minutes(1)))
-    func testWhenAIChatNativeVoicePermissionFlowDisabledThenSupportsNativeVoicePermissionHandlerIsFalse() {
-        let featureFlagger = makeFeatureFlagger(aiChatNativeVoicePermissionFlowEnabled: false)
-        let handler = AIChatMessageHandler(featureFlagger: featureFlagger,
-                                           promptHandler: AIChatPromptHandler.shared,
-                                           installDateProvider: { nil },
-                                           installTypeProvider: { .new })
-
-        #expect(handler.getNativeConfigValues(isFireWindow: false).supportsNativeVoicePermissionHandler == false)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -2578,14 +2564,14 @@ struct AIChatUserScriptHandlerTests {
         #expect(config.attachmentLimits?.tabs?.maxAttached == AIChatOmnibarController.maxTabAttachments)
     }
 
-    // MARK: - voiceChatStartFailed flag gating
+    // MARK: - voiceChatStartFailed
 
     @available(iOS 16, macOS 13, *)
     @MainActor
-    @Test("voiceChatStartFailed dispatches to the failure handler when flag is enabled", .timeLimit(.minutes(1)))
-    func testVoiceChatStartFailedDispatchesWhenFlagEnabled() async {
+    @Test("voiceChatStartFailed dispatches to the failure handler", .timeLimit(.minutes(1)))
+    func testVoiceChatStartFailedDispatches() async {
         let failureHandler = MockDuckAiVoiceChatFailureHandling()
-        let featureFlagger = makeFeatureFlagger(aiChatNativeVoicePermissionFlowEnabled: true)
+        let featureFlagger = makeFeatureFlagger()
         let handler = AIChatUserScriptHandler(
             storage: storage,
             messageHandling: messageHandler,
@@ -2608,35 +2594,6 @@ struct AIChatUserScriptHandlerTests {
 
         #expect(failureHandler.handleCalls.count == 1)
         #expect(failureHandler.handleCalls.first?.reason == "NotAllowedError")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @MainActor
-    @Test("voiceChatStartFailed is a no-op when flag is disabled", .timeLimit(.minutes(1)))
-    func testVoiceChatStartFailedNoOpWhenFlagDisabled() async {
-        let failureHandler = MockDuckAiVoiceChatFailureHandling()
-        let featureFlagger = makeFeatureFlagger(aiChatNativeVoicePermissionFlowEnabled: false)
-        let handler = AIChatUserScriptHandler(
-            storage: storage,
-            messageHandling: messageHandler,
-            windowControllersManager: windowControllersManager,
-            pixelFiring: pixelFiring,
-            statisticsLoader: statisticsLoader,
-            syncServiceProvider: { nil },
-            syncErrorHandler: syncErrorHandler,
-            featureFlagger: featureFlagger,
-            freeTrialConversionService: mockFreeTrialConversionService,
-            notificationCenter: notificationCenter,
-            voiceChatFailureHandler: failureHandler,
-            featureDiscovery: featureDiscovery
-        )
-
-        _ = await handler.voiceChatStartFailed(
-            params: ["reason": "NotAllowedError"],
-            message: WKScriptMessage.mock()
-        )
-
-        #expect(failureHandler.handleCalls.isEmpty)
     }
 }
 

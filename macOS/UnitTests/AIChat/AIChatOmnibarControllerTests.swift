@@ -2344,22 +2344,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     // MARK: - Reasoning Effort Tests
 
-    func testWhenReasoningEffortFeatureFlagEnabled_ThenIsReasoningEffortEnabledIsTrue() {
-        // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
-
-        // Then
-        XCTAssertTrue(controller.isReasoningEffortEnabled)
-    }
-
-    func testWhenReasoningEffortFeatureFlagDisabled_ThenIsReasoningEffortEnabledIsFalse() {
-        // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = false
-
-        // Then
-        XCTAssertFalse(controller.isReasoningEffortEnabled)
-    }
-
     func testWhenUpdateSelectedReasoningEffort_ThenValueIsPersistedToPreferences() {
         // When
         controller.updateSelectedReasoningEffort(.low)
@@ -2453,7 +2437,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenModelSupportsBothMediumAndHigh_ThenPickerDropsMediumButValidationKeepsIt() async {
         // Given — model advertises both medium and high
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "dual-model", entityHasAccess: true, supportedReasoningEffort: [.low, .medium, .high])
         ]
@@ -2488,7 +2471,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — user previously picked `.medium`; model now advertises both medium and high.
         // The picker no longer surfaces `.medium` (high preferred), but the user's actual choice
         // must continue to flow through to the backend unchanged.
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "dual-model", entityHasAccess: true, supportedReasoningEffort: [.low, .medium, .high])
         ]
@@ -2508,7 +2490,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — picker dedup hides `.medium` in favor of `.high`, but the user's stored choice
         // is still `.medium`. The chip should render the bucket-equivalent picker effort so its
         // label/icon stay consistent with what's actually submitted.
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "dual-model", entityHasAccess: true, supportedReasoningEffort: [.low, .medium, .high])
         ]
@@ -2527,7 +2508,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsMinimalAndPickerDedupsToNone_ThenDisplayedEffortIsNone() async {
         // Given — symmetric to the medium/high case for the Fast bucket
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "fast-dual-model", entityHasAccess: true, supportedReasoningEffort: [.none, .minimal, .low])
         ]
@@ -2545,7 +2525,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsInPickerList_ThenDisplayedEffortMatchesStored() async {
         // Given — no dedup applies (model has only `.high`, not `.medium`)
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "high-model", entityHasAccess: true, supportedReasoningEffort: [.low, .high])
         ]
@@ -2562,7 +2541,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsNotSupportedByModel_ThenDisplayedEffortIsNil() async {
         // Given — stored effort the current model doesn't list at all
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "limited-model", entityHasAccess: true, supportedReasoningEffort: [.low])
         ]
@@ -2579,7 +2557,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsHigh_ThenHighIsSubmitted() async {
         // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "high-model", entityHasAccess: true, supportedReasoningEffort: [.low, .high])
         ]
@@ -2611,7 +2588,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenFeatureFlagEnabledAndEffortSupportedByModel_ThenEffectiveReasoningEffortReturnsSelection() async {
         // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "reasoning-model", entityHasAccess: true, supportedReasoningEffort: [.none, .low, .medium])
         ]
@@ -2630,7 +2606,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — a free user with a persisted `.medium` effort that the model still *supports* but
         // that is gated to plus/pro (e.g. selected while on Plus, then lapsed to free). It survives
         // stale-effort cleanup (still supported), so the submit path must be the one to drop it.
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         setUserTier(nil)
         mockModelsService.modelsToReturn = [
             makeRemoteModel(
@@ -2662,7 +2637,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — same downgrade scenario: a free user with a persisted `.medium` the model still
         // supports but the tier can't access. The chip must not present a gated effort as selected;
         // it falls back to the accessible default (mirrors effectiveReasoningEffort).
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         setUserTier(nil)
         mockModelsService.modelsToReturn = [
             makeRemoteModel(
@@ -2687,18 +2661,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertNil(controller.displayedReasoningEffort)
     }
 
-    func testWhenFeatureFlagDisabled_ThenEffectiveReasoningEffortIsNilEvenIfSelected() {
-        // Given — user previously selected an effort while flag was on
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = false
-        mockPreferences.selectedReasoningEffort = "medium"
-
-        // Then — nothing is sent when the flag is off, even if a value is persisted
-        XCTAssertNil(controller.effectiveReasoningEffort)
-    }
-
     func testWhenImageGenerationModeActive_ThenEffectiveReasoningEffortIsNil() async {
         // Given — a valid persisted effort on a model that supports reasoning
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "reasoning-model", entityHasAccess: true, supportedReasoningEffort: [.low])
         ]
@@ -2716,7 +2680,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenPersistedEffortNotSupportedByCurrentModel_ThenEffectiveReasoningEffortIsNil() async {
         // Given — persisted "medium" but current model only lists "low"
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "limited-model", entityHasAccess: true, supportedReasoningEffort: [.low])
         ]
@@ -3192,7 +3155,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_freeUserWithoutAppStoreProducts_hidesGatedEfforts() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockSubscriptionManager.hasAppStoreProductsAvailable = false
         mockPreferences.selectedModelId = "reasoning-model"
@@ -3322,7 +3284,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_freeUserTrialEligible_gatedEffortHeadsTheTrialSection() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockPreferences.selectedModelId = "reasoning-model"
         await loadModels([gatedEffortModel()], tier: nil, trialEligible: true)
@@ -3343,7 +3304,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     /// Trial spent: a non-subscriber's gated efforts read as subscriber-only, not Pro-only — Plus
     /// unlocks them too, so keying the heading off the effort's own tier was wrong.
     func testReasoningPickerItems_freeUserTrialIneligible_headingNamesThePaidPlans() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockPreferences.selectedModelId = "reasoning-model"
         await loadModels([gatedEffortModel()], tier: nil, trialEligible: false)
@@ -3354,7 +3314,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_upsellOff_gatedEffortHasNoHeadingAndNoUpsell() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         // Upsell flag left off.
         mockPreferences.selectedModelId = "reasoning-model"
         await loadModels([gatedEffortModel()], tier: nil, trialEligible: true)
@@ -3368,7 +3327,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_marksCurrentAccessibleEffortSelected() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockPreferences.selectedModelId = "reasoning-model"
         mockPreferences.selectedReasoningEffort = "low"
@@ -3598,8 +3556,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(controller.isOmnibarTabPickerEnabled, "The address bar must be unaffected")
     }
 
-    func testWhenSurfaceIsPromptBarThenCustomizeResponsesStaysOffEvenWithTheFlagOn() {
-        featureFlagger.featuresStub[FeatureFlag.aiChatCustomizeResponses.rawValue] = true
+    func testWhenSurfaceIsPromptBarThenCustomizeResponsesStaysOff() {
         let promptBarController = makePromptBarController(draftStore: EphemeralPromptDraftStore())
 
         XCTAssertFalse(promptBarController.isCustomizeResponsesEnabled)
@@ -3853,7 +3810,6 @@ extension AIChatOmnibarControllerTests {
                                               usageLimitsStore: DuckAiUsageLimitsStore? = nil,
                                               userDefaultStorage: DuckAiNativeStorageHandler? = nil) -> AIChatOmnibarController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "luna", supportedReasoningEffort: [.none, .high]),
             makeRemoteModel(id: "terra", supportedReasoningEffort: [.none, .high])
@@ -4145,7 +4101,6 @@ extension AIChatOmnibarControllerTests {
     }
 
     func testWhenNewChatDefaultIsOffAndModelsHaveNotLoaded_ThenSubmitSendsNoModelOrEffort() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.errorToThrow = NSError(domain: "test", code: -1)
         controller.onOmnibarActivated()
         await waitForModels()

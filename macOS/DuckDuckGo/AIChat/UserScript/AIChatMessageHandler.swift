@@ -151,8 +151,8 @@ extension AIChatMessageHandler {
             supportsMultipleContexts: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.aiChatMultiplePageContexts),
             supportsTabPicker: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.aiChatSidebarAttachMoreTabs),
             supportsNativeStorage: featureFlagger.isFeatureOn(.aiChatNativeStorage) && isNativeStorageBridgeAvailable,
-            supportsSuggestions: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.sidebarSuggestedPrompts),
-            supportsNativeVoicePermissionHandler: featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow),
+            supportsSuggestions: featureFlagger.isFeatureOn(.aiChatPageContext),
+            supportsNativeVoicePermissionHandler: true,
             supportsNativeDictationPermissionHandler: true,
             supportsBlobSafeDataClearing: true,
             installType: installTypeProvider(),
@@ -160,7 +160,7 @@ extension AIChatMessageHandler {
             attachmentLimits: AIChatNativeAttachmentLimits(tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments)),
             // Prevent older Duck.ai clients from starting the removed MCP handshake; new clients use clientTools.
             supportsBrowserTools: false,
-            supportsAttachmentPrivacyDisplay: featureFlagger.isFeatureOn(.aiChatAttachmentPrivacyDisclosure),
+            supportsAttachmentPrivacyDisplay: true,
             supportsHomePageChatSuggestions: homepageAiChatsProvider?.isSupported == true,
             // Only Sparkle builds can tell a new install from a reinstall, which the offer's eligibility needs.
             supportsBonusOffer: isSparkleBuild && featureFlagger.isFeatureOn(.aiChatLimitExtensionPromo),

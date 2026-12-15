@@ -235,8 +235,13 @@ extension MainViewController {
         guard !isIPadFullTabChatInput else { return }
         let voiceChromeActive = aiTabChromeDecision().voiceChromeActive
         let backgroundColor = voiceChromeActive ? voiceModeBackgroundColor : nil
+        let wasVoiceChromeActive = viewCoordinator.isVoiceModeStatusBackgroundActive
         aiChatTabChatHeaderView?.setVoiceSessionActive(voiceChromeActive, backgroundColor: backgroundColor)
         viewCoordinator.setVoiceMode(backgroundColor: backgroundColor)
+        if voiceChromeActive != wasVoiceChromeActive, currentTab?.isAITab == true,
+           viewCoordinator.isNavigationChromeHidden, unifiedToggleInputCoordinator?.isInputEditing != true {
+            applyUnifiedInputChromeBackground(.aiTabChatChromeHidden)
+        }
         setNeedsStatusBarAppearanceUpdate()
     }
 
@@ -366,7 +371,10 @@ extension MainViewController {
             statusBackgroundPresentation = .aiTabChatChromeHidden
             inputContentContainerColor = .clear
             if usesFloatingAIChrome {
-                rootBackgroundColor = UIColor(singleUseColor: .duckAIWebViewBackground)
+                // Voice chat's page is navy, so what shows around the web view (beside iPhone Duo's vertical bar, below it) matches.
+                rootBackgroundColor = aiTabChromeDecision().voiceChromeActive
+                    ? voiceModeBackgroundColor
+                    : UIColor(singleUseColor: .duckAIWebViewBackground)
                 navigationBarContainerColor = .clear
                 unifiedToggleInputContainerColor = .clear
             } else if unifiedToggleInputCoordinator?.isInputEditing == true {

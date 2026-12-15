@@ -430,6 +430,16 @@ final class AIChatTabChatHeaderView: UIView {
     }()
 
     private let usesFloatingAIChrome: Bool
+    private lazy var rightStackClearOfObstructionConstraint = rightStack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor)
+
+    /// The width from the trailing edge that the right buttons stay clear of, such as iPhone Duo's status items beside the header.
+    var trailingObstructionWidth: CGFloat = 0 {
+        didSet {
+            guard trailingObstructionWidth != oldValue else { return }
+            rightStackClearOfObstructionConstraint.constant = trailingObstructionWidth > 0 ? -(trailingObstructionWidth + Constants.buttonSpacing) : 0
+        }
+    }
+
     private let leadingSafeAreaFill = UIView()
     private let trailingSafeAreaFill = UIView()
 
@@ -591,10 +601,13 @@ final class AIChatTabChatHeaderView: UIView {
             leftStack.leadingAnchor.constraint(equalTo: usesFloatingAIChrome ? safeAreaLayoutGuide.leadingAnchor : leadingAnchor, constant: Constants.horizontalPadding),
             leftStack.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            rightStack.trailingAnchor.constraint(equalTo: usesFloatingAIChrome ? safeAreaLayoutGuide.trailingAnchor : trailingAnchor, constant: -Constants.horizontalPadding),
+            rightStack.trailingAnchor.constraint(equalTo: usesFloatingAIChrome ? safeAreaLayoutGuide.trailingAnchor : trailingAnchor, constant: -Constants.horizontalPadding)
+                .withPriority(.defaultHigh),
+            rightStackClearOfObstructionConstraint,
             rightStack.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            titleHolder.centerXAnchor.constraint(equalTo: centerXAnchor),
+            // The side buttons keep to the safe area, so the title centres between them, not under iPhone Duo's vertical bar.
+            titleHolder.centerXAnchor.constraint(equalTo: usesFloatingAIChrome ? safeAreaLayoutGuide.centerXAnchor : centerXAnchor),
             titleHolder.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             titleContainer.topAnchor.constraint(equalTo: titleHolder.topAnchor),

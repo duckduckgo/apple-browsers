@@ -1526,6 +1526,7 @@ class TabViewController: UIViewController {
 
         let isUnifiedToggleInputAffectingLayout = self.isUnifiedToggleInputAffectingLayout
         let usesFloatingAIChrome = self.shouldUseFloatingAIChrome
+        updateContainerSideConstraints()
         var obscuredInsets: UIEdgeInsets = isUnifiedToggleInputAffectingLayout
             ? .zero
             : (chromeDelegate?.floatingWebViewObscuredInsets(for: barsVisibilityPercent) ?? .zero)
@@ -1673,7 +1674,7 @@ class TabViewController: UIViewController {
     }
 
     /// AI tab with the unified toggle input: the web view stays full-bleed while native controls float above it.
-    private var isUnifiedToggleInputAffectingLayout: Bool {
+    var isUnifiedToggleInputAffectingLayout: Bool {
         isAITab && unifiedToggleInputFeature.isAvailable
     }
 

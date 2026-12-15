@@ -22,6 +22,8 @@ name: test_uti_duckai_warnings_limit_reached
         # Keep quoted — LaunchOptionsHandler silently ignores unquoted YAML booleans.
         ff.utiDuckAIWarnings: "true"
         ff.aiChatNativeStorage: "true"
+        # Accepted up front: the unaccepted Terms of Service disclaimer is required, so it would take the footer slot.
+        launchProfile: '{"duckAI.termsOfServiceAccepted": true}'
         ff.browsingMenuSheetEnabledByDefault: "true"
 - runFlow: ../shared/dismiss_launch_keyboard.yaml
 

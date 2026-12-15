@@ -85,7 +85,7 @@ final class UTIFooterController {
         isTermsOfServiceVisible
             || (isTermsOfServiceApplicable && !isEditing && visibleIDs.contains { $0.type == .error(.persistent) })
     }
-    /// Unaccepted with the feature on, so the disclaimer returns whenever the input is open in Duck.ai mode.
+    /// Unaccepted, so the disclaimer returns whenever the input is open in Duck.ai mode.
     var isTermsOfServicePending: Bool { termsOfServiceStore?.hasAccepted == false }
 
     init(viewModel: DuckAiUsageWarningViewModel?,

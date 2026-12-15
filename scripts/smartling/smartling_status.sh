@@ -1,33 +1,21 @@
 #!/bin/bash
 set -uo pipefail
-MAC_CHECKOUT="$PWD" python3 seed-gen/gen.py seed-all | tail -3
 JOB="$1" python3 - <<'PY'
-import asyncio, json, os, sys, time
+import asyncio, json, os, sys
 from pathlib import Path
-import aiohttp
 sys.path.insert(0, 'scripts/smartling')
 from localization_tool import SmartlingClient, get_credentials
+import string_catalogs as sc
 
-STAMP = time.strftime('%m%d-%H%M%S')
 JOB = os.environ["JOB"]
-SEED = Path('seed-all')
-LOCALES = {'de': 'de-DE', 'es': 'es-ES', 'fr': 'fr-FR', 'it': 'it-IT', 'nl': 'nl-NL', 'pl': 'pl-PL', 'pt': 'pt-PT', 'ru': 'ru-RU'}
-FILE_TYPES = {'strings': 'ios', 'stringsdict': 'stringsdict'}
-
-
-def form(fields, path):
-    f = aiohttp.FormData()
-    for k, v in fields.items():
-        f.add_field(k, v)
-    f.add_field('file', path.read_bytes(), filename=path.name)
-    return f
+LOCALES = {'de-DE': 'de', 'pl-PL': 'pl'}
 
 
 async def call(make):
     for attempt in range(10):
         try:
             result = await make()
-            await asyncio.sleep(1)
+            await asyncio.sleep(1.2)
             return result
         except RuntimeError as error:
             if '429' not in str(error) or attempt == 9:
@@ -35,60 +23,53 @@ async def call(make):
             await asyncio.sleep(min(60, 5 * 2 ** attempt))
 
 
-async def job_progress(c, uris):
-    total, done = 0, {loc: 0 for loc in LOCALES.values()}
-    for uri in uris:
-        st = await call(lambda: c.get_file_status(uri))
-        total += st.get("totalStringCount") or 0
-        for i in st.get("items") or []:
-            if i.get("localeId") in done:
-                done[i["localeId"]] += i.get("completedStringCount") or 0
-    return total, done
+def repo_catalog(uri):
+    name = uri.rsplit('/', 1)[-1]
+    path = Path(name.replace('~', '/'))
+    return sc.load(path) if path.exists() else None
 
 
 async def main():
-    manifest = json.loads((SEED / 'manifest.json').read_text())
     async with SmartlingClient(get_credentials(None)) as c:
         pid = c.creds.project_id
-        job_files = await call(lambda: c.get_job_files(JOB))
-        print("JOB", JOB, "files", len(job_files))
-        print("BEFORE", await job_progress(c, job_files))
-        uploads = []
-        for e in manifest:
-            folder = SEED / f"{e['n']:02d}-{Path(e['catalog']).stem}"
-            for ext in e['files'].get('en', []):
-                uri = f"pau/seed/{STAMP}/{folder.name}.{ext}"
-                try:
-                    await call(lambda: c._request('POST', f'/files-api/v2/projects/{pid}/file',
-                                     data=form({'fileUri': uri, 'fileType': FILE_TYPES[ext]}, folder / f'en.{ext}')))
-                    uploads.append((e, folder, ext, uri))
-                except RuntimeError as error:
-                    print("UPLOAD FAILED", uri, error)
-        print("UPLOADED", len(uploads))
-        await asyncio.sleep(60)
-        totals = {}
-        for e, folder, ext, uri in uploads:
-            for loc, smartling in LOCALES.items():
-                if ext not in e['files'].get(loc, []):
-                    continue
-                try:
-                    data = await call(lambda: c._request(
-                        'POST', f'/files-api/v2/projects/{pid}/locales/{smartling}/file/import',
-                        data=form({'fileUri': uri, 'fileType': FILE_TYPES[ext],
-                                   'translationState': 'PUBLISHED', 'overwrite': 'false'}, folder / f'{loc}.{ext}')))
-                    r = data.get('response', {}).get('data', {})
-                    errors = r.get('translationImportErrors') or []
-                    t = totals.setdefault(smartling, [0, 0])
-                    t[0] += r.get('stringCount') or 0
-                    t[1] += len(errors)
-                    for err in errors:
-                        print("  error", uri, smartling, json.dumps(err, ensure_ascii=False)[:600])
-                except RuntimeError as error:
-                    print("IMPORT FAILED", uri, smartling, error)
-        print("IMPORTED strings/errors per locale", totals)
-        for n in range(8):
-            await asyncio.sleep(30)
-            print("AFTER", n, await job_progress(c, job_files))
+        files = await call(lambda: c.get_job_files(JOB))
+        open_hashes = {}
+        for uri in files:
+            status = await call(lambda: c.get_file_status(uri))
+            print("\nFILE", uri.rsplit('/', 1)[-1], "total", status.get('totalStringCount'),
+                  {i['localeId']: i.get('completedStringCount') for i in status.get('items', []) if i['localeId'] in LOCALES})
+            repo = repo_catalog(uri)
+            for smartling, loc in LOCALES.items():
+                downloaded = json.loads(await call(lambda: c.download_file(uri, smartling)))
+                for key, entry in downloaded['strings'].items():
+                    locs = entry.get('localizations', {})
+                    mine = locs.get(smartling) or locs.get(loc)
+                    if mine is not None and sc.is_translated(mine):
+                        continue
+                    repo_loc = repo and repo['strings'].get(key, {}).get('localizations', {}).get(loc)
+                    repo_state = 'missing' if not repo_loc else ('translated' if sc.is_translated(repo_loc) else 'partial')
+                    print("  OPEN", smartling, key, "| smartling:", 'missing' if mine is None else json.dumps(mine, ensure_ascii=False)[:160], "| repo:", repo_state)
+                if repo:
+                    for key, entry in repo['strings'].items():
+                        if entry.get('shouldTranslate') is False or entry.get('extractionState') == 'stale':
+                            continue
+                        rl = entry.get('localizations', {}).get(loc)
+                        if rl is None or not sc.is_translated(rl):
+                            got = downloaded['strings'].get(key, {}).get('localizations', {})
+                            sl = got.get(smartling) or got.get(loc)
+                            if sl is not None and sc.is_translated(sl):
+                                print("  DONE_IN_SMARTLING_NOT_REPO", smartling, key)
+            items = (await call(lambda: c._request('GET', f'/strings-api/v2/projects/{pid}/source-strings',
+                                                   params={'fileUri': uri, 'limit': '500'})))['response']['data'].get('items', [])
+            if items and not open_hashes:
+                print("  SAMPLE_ITEM_FIELDS", sorted(items[0].keys()))
+            for it in items:
+                open_hashes[it['hashcode']] = (it.get('stringVariant') or it.get('stringText', ''))[:60]
+        jobs = await call(lambda: c.find_job_uids_by_strings(list(open_hashes), list(LOCALES)))
+        print("\nJOBS HOLDING THESE FILES' STRINGS")
+        for uid in jobs:
+            j = await call(lambda: c.get_job(uid))
+            print("  ", uid, j.get('jobName'), j.get('jobStatus'))
 
 asyncio.run(main())
 PY

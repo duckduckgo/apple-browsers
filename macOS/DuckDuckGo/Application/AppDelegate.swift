@@ -3032,7 +3032,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presenter: PromptBarPresenter(content: content,
                                           presentationEffectsEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatLauncherPromo) },
                                           promoOutcome: { [keyValueStore] in DuckAiLauncherPromo.storedOutcome(in: keyValueStore) },
-                                          isDragEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatDragPromptBar) },
                                           loadRelativePosition: { positionStore.relativePosition },
                                           saveRelativePosition: { positionStore.relativePosition = $0 })
         )

@@ -33,6 +33,9 @@ struct DuoSupportDebugView: View {
                     get: { storage.verticalBarControls ?? false },
                     set: {
                         storage.verticalBarControls = $0
+                        if $0 {
+                            storage.horizontalBrowsingStatusBar = false
+                        }
                         NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
                     })) {
                     Text(verbatim: "Outer screen vertical bar")
@@ -46,6 +49,19 @@ struct DuoSupportDebugView: View {
                         NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
                     })) {
                     Text(verbatim: "Inner screen vertical bar")
+                }
+            }
+            Section(footer: Text(verbatim: "Shows the status bar along the top of the front screen, so web pages use its full width.")) {
+                Toggle(isOn: Binding(
+                    get: { storage.horizontalBrowsingStatusBar ?? false },
+                    set: {
+                        storage.horizontalBrowsingStatusBar = $0
+                        if $0 {
+                            storage.verticalBarControls = false
+                        }
+                        NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
+                    })) {
+                    Text(verbatim: "Outer screen horizontal status bar")
                 }
             }
         }

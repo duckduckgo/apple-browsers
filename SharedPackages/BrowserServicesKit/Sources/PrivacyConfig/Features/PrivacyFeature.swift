@@ -285,6 +285,8 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+    /// https://app.asana.com/1/137249556945/project/1201037661562251/task/1215966320151884
+    case verticalTabs
 
     /// Offline games on the no-connection error page and at duck://games
     /// https://app.asana.com/1/137249556945/task/1221253538627320

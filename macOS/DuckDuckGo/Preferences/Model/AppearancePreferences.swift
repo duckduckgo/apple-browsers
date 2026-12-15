@@ -50,6 +50,10 @@ protocol AppearancePreferencesPersistor {
     var centerAlignedBookmarksBar: Bool { get set }
     var showTabsAndBookmarksBarOnFullScreen: Bool { get set }
     var didChangeAnyNewTabPageCustomizationSetting: Bool { get set }
+    var showTabsInSidebar: Bool { get set }
+    var isTabSidebarCompact: Bool { get set }
+    var tabSidebarWidth: Double? { get set }
+    var tabSidebarExpandsOnHover: Bool { get set }
 }
 
 struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersistor {
@@ -58,6 +62,30 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
         case newTabPageIsOmnibarVisible = "new-tab-page.omnibar.is-visible"
         case newTabPageIsProtectionsReportVisible = "new-tab-page.protections-report.is-visible"
         case newTabPageDidChangeAnyCustomizationSetting = "new-tab-page.did-change-any-customization-setting"
+        case showTabsInSidebar = "tabs.sidebar.is-enabled"
+        case isTabSidebarCompact = "tabs.sidebar.is-compact"
+        case tabSidebarWidth = "tabs.sidebar.width"
+        case tabSidebarExpandsOnHover = "tabs.sidebar.expands-on-hover"
+    }
+
+    var showTabsInSidebar: Bool {
+        get { (try? keyValueStore.object(forKey: Key.showTabsInSidebar.rawValue) as? Bool) ?? false }
+        set { try? keyValueStore.set(newValue, forKey: Key.showTabsInSidebar.rawValue) }
+    }
+
+    var isTabSidebarCompact: Bool {
+        get { (try? keyValueStore.object(forKey: Key.isTabSidebarCompact.rawValue) as? Bool) ?? false }
+        set { try? keyValueStore.set(newValue, forKey: Key.isTabSidebarCompact.rawValue) }
+    }
+
+    var tabSidebarWidth: Double? {
+        get { try? keyValueStore.object(forKey: Key.tabSidebarWidth.rawValue) as? Double }
+        set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarWidth.rawValue) }
+    }
+
+    var tabSidebarExpandsOnHover: Bool {
+        get { (try? keyValueStore.object(forKey: Key.tabSidebarExpandsOnHover.rawValue) as? Bool) ?? false }
+        set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarExpandsOnHover.rawValue) }
     }
 
     var didChangeAnyNewTabPageCustomizationSetting: Bool {
@@ -426,6 +454,54 @@ final class AppearancePreferences: ObservableObject {
         }
     }
 
+    @Published var showTabsInSidebar: Bool {
+        didSet {
+            persistor.showTabsInSidebar = showTabsInSidebar
+        }
+    }
+
+    var isTabSidebarAvailable: Bool {
+        featureFlagger?.isFeatureOn(.verticalTabs) ?? false
+    }
+
+    /// Whether windows show the tab sidebar: the flag is on and so is the setting. Emits the current value first.
+    var isTabSidebarEnabledPublisher: AnyPublisher<Bool, Never> {
+        $showTabsInSidebar
+            .combineLatest(tabSidebarAvailabilityPublisher)
+            .map { $0 && $1 }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
+
+    /// Flag updates don't fire when internal user mode flips, and the flag is internal only, so listen to both.
+    private var tabSidebarAvailabilityPublisher: AnyPublisher<Bool, Never> {
+        guard let featureFlagger else { return Just(false).eraseToAnyPublisher() }
+        return featureFlagger.updatesPublisher
+            .merge(with: featureFlagger.internalUserDecider.isInternalUserPublisher.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .map { [weak self] in self?.isTabSidebarAvailable ?? false }
+            .prepend(isTabSidebarAvailable)
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
+
+    /// Whether the sidebar starts compact in new windows. Not a setting: it follows the last toggle.
+    var isTabSidebarCompact: Bool {
+        get { persistor.isTabSidebarCompact }
+        set { persistor.isTabSidebarCompact = newValue }
+    }
+
+    var tabSidebarWidth: CGFloat? {
+        get { persistor.tabSidebarWidth.map { CGFloat($0) } }
+        set { persistor.tabSidebarWidth = newValue.map { Double($0) } }
+    }
+
+    /// The rail opens over the page while the pointer rests on it.
+    var tabSidebarExpandsOnHover: Bool {
+        get { persistor.tabSidebarExpandsOnHover }
+        set { persistor.tabSidebarExpandsOnHover = newValue }
+    }
+
     var darkReaderFeatureSettings: DarkReaderFeatureSettings?
 
     var isForceDarkModeVisible: Bool {
@@ -509,9 +585,11 @@ final class AppearancePreferences: ObservableObject {
         centerAlignedBookmarksBarBool = persistor.centerAlignedBookmarksBar
         showTabsAndBookmarksBarOnFullScreen = persistor.showTabsAndBookmarksBarOnFullScreen
         didChangeAnyNewTabPageCustomizationSetting = persistor.didChangeAnyNewTabPageCustomizationSetting
+        showTabsInSidebar = persistor.showTabsInSidebar
 
         isContinueSetUpCardsViewOutdated = shouldHideNextStepsCards
         subscribeToOmnibarFeatureFlagChanges()
+        subscribeToTabSidebarAvailabilityChanges()
         subscribeToNewTabPageCustomizationSettingChanges()
     }
 
@@ -536,6 +614,7 @@ final class AppearancePreferences: ObservableObject {
         centerAlignedBookmarksBarBool = persistor.centerAlignedBookmarksBar
         showTabsAndBookmarksBarOnFullScreen = persistor.showTabsAndBookmarksBarOnFullScreen
         didChangeAnyNewTabPageCustomizationSetting = persistor.didChangeAnyNewTabPageCustomizationSetting
+        showTabsInSidebar = persistor.showTabsInSidebar
     }
 
     private var persistor: AppearancePreferencesPersistor
@@ -564,6 +643,16 @@ final class AppearancePreferences: ObservableObject {
             .filter { $0.0 == .newTabPageOmnibar }
             .sink { _ in
                 self.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+    }
+
+    /// Shows or hides the Settings toggle when the flag flips.
+    private func subscribeToTabSidebarAvailabilityChanges() {
+        tabSidebarAvailabilityPublisher
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
             }
             .store(in: &cancellables)
     }

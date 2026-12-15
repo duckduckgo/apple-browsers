@@ -3092,7 +3092,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "We can't read the files attached because at least one of them is encrypted."
+            "value" : "We can't read the files added because at least one of them is encrypted."
           }
         },
         "es" : {
@@ -3752,7 +3752,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Attachments are temporarily unavailable. Please try again later."
+            "value" : "This feature is temporarily unavailable. Please try again later."
           }
         },
         "es" : {
@@ -4004,7 +4004,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only add 3 images at a time"
+            "value" : "You can only add 3 images at a time."
           }
         },
         "es" : {

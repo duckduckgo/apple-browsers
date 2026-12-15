@@ -25,8 +25,7 @@ import WebExtensions
 struct PasswordManagerSuggestionMatcher {
 
     private let webExtensionManager: () -> WebExtensionManaging?
-    /// How much of a name the user must have typed. Fewer characters also match unrelated queries.
-    private let namePrefixLength = 5
+    private let minimumQueryLength = 5
     /// How many of the first suggestions may name the password manager.
     private let matchedSuggestionsCount = 3
 
@@ -36,7 +35,11 @@ struct PasswordManagerSuggestionMatcher {
 
     /// The password manager the user typed and one of the first suggestions names, if any.
     func match(query: String, in result: SuggestionResult) -> ChromeWebStoreListing? {
-        let candidates = passwordManagers(matching: query)
+        let foldedQuery = folded(query)
+        guard foldedQuery.count >= minimumQueryLength else { return nil }
+
+        let candidates = offeredPasswordManagers().filter { folded($0.shortName).hasPrefix(foldedQuery) }
+        guard !candidates.isEmpty else { return nil }
 
         for suggestion in result.all.prefix(matchedSuggestionsCount) {
             if let passwordManager = firstPasswordManager(among: candidates, namedIn: suggestion) {
@@ -48,12 +51,6 @@ struct PasswordManagerSuggestionMatcher {
 }
 
 private extension PasswordManagerSuggestionMatcher {
-
-    /// The query must start with the first few characters of the password manager's name.
-    func passwordManagers(matching query: String) -> [ChromeWebStoreListing] {
-        let foldedQuery = folded(query)
-        return offeredPasswordManagers().filter { foldedQuery.hasPrefix(folded($0.shortName).prefix(namePrefixLength)) }
-    }
 
     /// The one `suggestion` names earliest, if it names any.
     func firstPasswordManager(among passwordManagers: [ChromeWebStoreListing], namedIn suggestion: Suggestion) -> ChromeWebStoreListing? {

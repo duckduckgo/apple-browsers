@@ -43,12 +43,24 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
         super.tearDown()
     }
 
-    func testWhenFourCharactersOfTheNameAreTyped_ThenNothingMatches() {
+    func testWhenFewerThanFiveCharactersAreTyped_ThenTheCatalogIsNotQueried() {
+        let matcher = PasswordManagerSuggestionMatcher {
+            XCTFail("Matching should only start at five characters")
+            return nil
+        }
+
         XCTAssertNil(matcher.match(query: "1pas", in: .phrases("1password")))
+        XCTAssertNil(matcher.match(query: "1 pas", in: .phrases("1password")))
     }
 
-    func testWhenFiveCharactersOfTheNameAreTyped_ThenThePasswordManagerMatches() {
-        XCTAssertEqual(matcher.match(query: "1pass", in: .phrases("1password")), onePassword)
+    func testFromFiveCharactersOnward_ThenTheEntireQueryMustMatchTheNamePrefix() {
+        let result = SuggestionResult.phrases("1password")
+
+        XCTAssertEqual(matcher.match(query: "1pass", in: result), onePassword)
+        XCTAssertEqual(matcher.match(query: "1passw", in: result), onePassword)
+        XCTAssertNil(matcher.match(query: "1passwz", in: result))
+        XCTAssertEqual(matcher.match(query: "1password", in: result), onePassword)
+        XCTAssertNil(matcher.match(query: "1password login", in: result))
     }
 
     func testWhenTheNameIsTypedMidText_ThenNothingMatches() {
@@ -94,11 +106,11 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
         XCTAssertEqual(matcher.match(query: "icloud pas", in: .phrases("icloud passwords app")), iCloudPasswords)
     }
 
-    func testWhenTheQueryNamesTwoPasswordManagers_ThenOnlyTheFirstIsEligible() {
+    func testWhenTheQueryNamesTwoPasswordManagers_ThenNeitherMatches() {
         let result = SuggestionResult.phrases("1password", "bitwarden")
 
-        XCTAssertEqual(matcher.match(query: "1password vs bitwarden", in: result), onePassword)
-        XCTAssertEqual(matcher.match(query: "bitwarden or 1password", in: result), bitwarden)
+        XCTAssertNil(matcher.match(query: "1password vs bitwarden", in: result))
+        XCTAssertNil(matcher.match(query: "bitwarden or 1password", in: result))
     }
 
     func testWhenTwoNamesShareAPrefix_ThenSuggestionOrderAndNamePositionBreakTies() throws {
@@ -106,13 +118,14 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
 
         XCTAssertEqual(matcher.match(query: "1pass", in: .phrases("1passkey", "1password")), other)
         XCTAssertEqual(matcher.match(query: "1pass", in: .phrases("1passkey vs 1password")), other)
+        XCTAssertEqual(matcher.match(query: "1passw", in: .phrases("1passkey", "1password")), onePassword)
     }
 
-    func testWhenTheNameIsShorterThanFiveCharacters_ThenTheWholeNameMustBeTyped() throws {
-        let nord = try catalog.add(.nordPass, name: "Nord")
+    func testWhenTheNameIsShorterThanFiveCharacters_ThenEvenTheFullNameDoesNotMatch() throws {
+        try catalog.add(.nordPass, name: "Nord")
 
         XCTAssertNil(matcher.match(query: "nor", in: .phrases("nord")))
-        XCTAssertEqual(matcher.match(query: "nord", in: .phrases("nord")), nord)
+        XCTAssertNil(matcher.match(query: "nord", in: .phrases("nord")))
     }
 
     func testWhenTheExtensionIsNotAPasswordManager_ThenNothingMatches() throws {

@@ -142,64 +142,78 @@ extension OnboardingRebranding.OnboardingStyles {
         }
         #endif
 
+        @ViewBuilder
         func body(content: Content) -> some View {
-            content
-                .environment(\.onboardingDialogHorizontalOffset, dialogHorizontalOffset)
-                .ignoresSafeArea(.container, edges: ignoredContentEdges)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .offset(x: dialogHorizontalOffset)
-                .background(
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: SafeFramePreferenceKey.self, value: proxy.frame(in: .global))
+            if centresDialogOnScreen {
+                content
+                    .environment(\.onboardingDialogHorizontalOffset, dialogHorizontalOffset)
+                    .ignoresSafeArea(.container, edges: ignoredBackgroundEdges.subtracting(.horizontal))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .offset(x: dialogHorizontalOffset)
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: SafeFramePreferenceKey.self, value: proxy.frame(in: .global))
+                        }
+                    )
+                    .onPreferenceChange(SafeFramePreferenceKey.self) { safeFrame = $0 }
+                    .onPreferenceChange(OnboardingBubbleWidthPreferenceKey.self) { bubbleWidth = $0 }
+                    .background {
+                        backgroundLayer
+                            .ignoresSafeArea(.container, edges: ignoredBackgroundEdges)
+                    }
+                    .ignoresSafeArea(.keyboard)
+            } else {
+                ZStack {
+                    backgroundLayer
+                    content
+                }
+                .ignoresSafeArea(.keyboard)
+                .ignoresSafeArea(.container, edges: ignoredBackgroundEdges)
+            }
+        }
+
+        private var backgroundLayer: some View {
+            theme.colorPalette.background
+                .ignoresSafeArea()
+                .overlay(
+                    // `GeometryReader` provides the pixel-exact container width needed so that
+                    // linear-style backgrounds (`.fillsContainerWidth`) can use `aspectRatio(.fill)`
+                    // and scale correctly. For all other types `frame(width: nil)` is a no-op.
+                    GeometryReader { geo in
+                        ZStack(alignment: backgroundType.alignment) {
+                            Color.clear
+                                .preference(key: ScreenFramePreferenceKey.self, value: geo.frame(in: .global))
+                            backgroundType.image
+                                .resizable()
+                                .aspectRatio(contentMode: backgroundType.fillsContainerWidth ? .fill : .fit)
+                                .frame(width: backgroundType.fillsContainerWidth ? geo.size.width : nil)
+                                .frame(maxHeight: maxHeightMetrics, alignment: .bottom)
+                                .background(
+                                    GeometryReader { proxy in
+                                        Color.clear
+                                            .preference(key: BackgroundIllustrationHeightPreferenceKey.self, value: proxy.size.height)
+                                            .preference(key: BackgroundIllustrationBottomPreferenceKey.self, value: proxy.frame(in: .global).maxY)
+                                    }
+                                )
+                                .offset(y: calculateImageOffset())
+                                #if os(iOS)
+                                .animation(.easeInOut(duration: 0.3), value: keyboardResponder.keyboardFrame)
+                                #endif
+                        }
                     }
                 )
-                .onPreferenceChange(SafeFramePreferenceKey.self) { safeFrame = $0 }
-                .onPreferenceChange(OnboardingBubbleWidthPreferenceKey.self) { bubbleWidth = $0 }
-                .background {
-                    theme.colorPalette.background
-                        .ignoresSafeArea()
-                        .overlay(
-                            // `GeometryReader` provides the pixel-exact container width needed so that
-                            // linear-style backgrounds (`.fillsContainerWidth`) can use `aspectRatio(.fill)`
-                            // and scale correctly. For all other types `frame(width: nil)` is a no-op.
-                            GeometryReader { geo in
-                                ZStack(alignment: backgroundType.alignment) {
-                                    Color.clear
-                                        .preference(key: ScreenFramePreferenceKey.self, value: geo.frame(in: .global))
-                                    backgroundType.image
-                                        .resizable()
-                                        .aspectRatio(contentMode: backgroundType.fillsContainerWidth ? .fill : .fit)
-                                        .frame(width: backgroundType.fillsContainerWidth ? geo.size.width : nil)
-                                        .frame(maxHeight: maxHeightMetrics, alignment: .bottom)
-                                        .background(
-                                            GeometryReader { proxy in
-                                                Color.clear
-                                                    .preference(key: BackgroundIllustrationHeightPreferenceKey.self, value: proxy.size.height)
-                                                    .preference(key: BackgroundIllustrationBottomPreferenceKey.self, value: proxy.frame(in: .global).maxY)
-                                            }
-                                        )
-                                        .offset(y: calculateImageOffset())
-                                        #if os(iOS)
-                                        .animation(.easeInOut(duration: 0.3), value: keyboardResponder.keyboardFrame)
-                                        #endif
-                                }
-                            }
-                        )
-                        .clipped()
-                        .onPreferenceChange(ScreenFramePreferenceKey.self) { screenFrame = $0 }
-                        .onPreferenceChange(BackgroundIllustrationHeightPreferenceKey.self) { height in
-                            imageHeight = height
-                        }
-                        .onPreferenceChange(BackgroundIllustrationBottomPreferenceKey.self) { bottomY in
-                            #if os(iOS)
-                            if imageBottomY == 0 || keyboardResponder.keyboardFrame.height == 0 {
-                                imageBottomY = bottomY
-                            }
-                            #endif
-                        }
-                        .ignoresSafeArea(.container, edges: ignoredBackgroundEdges)
+                .clipped()
+                .onPreferenceChange(ScreenFramePreferenceKey.self) { screenFrame = $0 }
+                .onPreferenceChange(BackgroundIllustrationHeightPreferenceKey.self) { height in
+                    imageHeight = height
                 }
-            .ignoresSafeArea(.keyboard)
+                .onPreferenceChange(BackgroundIllustrationBottomPreferenceKey.self) { bottomY in
+                    #if os(iOS)
+                    if imageBottomY == 0 || keyboardResponder.keyboardFrame.height == 0 {
+                        imageBottomY = bottomY
+                    }
+                    #endif
+                }
         }
 
         // Calculates the vertical offset needed to adjust the background image when the keyboard appears.
@@ -258,15 +272,10 @@ extension OnboardingRebranding.OnboardingStyles {
             vSizeClass == .compact ? [.horizontal, .bottom] : .horizontal
         }
 
-        /// A centred dialog respects the side insets so it stays clear of the iPhone Duo's status column.
-        private var ignoredContentEdges: Edge.Set {
-            centresDialogOnScreen ? ignoredBackgroundEdges.subtracting(.horizontal) : ignoredBackgroundEdges
-        }
-
         /// Moves the dialog towards the centre of the whole screen, as far as the room beside it allows.
         /// The frames are in screen coordinates, while `offset(x:)` follows the layout direction.
         private var dialogHorizontalOffset: CGFloat {
-            guard centresDialogOnScreen, bubbleWidth > 0, !screenFrame.isEmpty, !safeFrame.isEmpty else { return 0 }
+            guard bubbleWidth > 0, !screenFrame.isEmpty, !safeFrame.isEmpty else { return 0 }
             let leftInset = safeFrame.minX - screenFrame.minX
             let rightInset = screenFrame.maxX - safeFrame.maxX
             let room = max((safeFrame.width - bubbleWidth) / 2 - theme.contextualOnboardingMetrics.containerPadding.leading, 0)

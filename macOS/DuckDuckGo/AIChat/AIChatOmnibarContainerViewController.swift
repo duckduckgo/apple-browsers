@@ -2889,8 +2889,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// attach-button enabled state, and submit-button state all refresh — this is the path that
     /// fires when a file is added/removed via the picker (or a tab via X click).
     private func applyPanelAttachmentsFromSharedState(_ attachments: [AIChatPanelAttachment]) {
-        let hidden = Set(attachments.filter(omnibarController.isHiddenByModel).map(\.attachmentId))
-        if !hidden.isSubset(of: hiddenAttachmentIds), omnibarController.hiddenFileError != nil {
+        // From `attachments`, not the store: its publisher fires before the store holds the new list.
+        let hidden = Set(attachments.filter(omnibarController.isFileHiddenWithError).map(\.attachmentId))
+        if !hidden.isSubset(of: hiddenAttachmentIds) {
             // The newest news, so older errors give way.
             lastAttachmentError = nil
             isPageTooLargeErrorShown = false

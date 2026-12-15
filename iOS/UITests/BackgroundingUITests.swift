@@ -26,6 +26,8 @@ final class BackgroundingUITests: UITestCase {
     private let timeout = UITestTimeouts.navigation
     private let pageTitle = "Privacy Test Pages"
     private let bookmarkTitle = "Privacy Test Pages - Home"
+    private let protectionsEnabledStatus = "Protections are ON for this site"
+    private let protectionsDisabledStatus = "Protections are OFF for this site"
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -35,6 +37,26 @@ final class BackgroundingUITests: UITestCase {
     func testBackgroundingPreservesPageAndBrowserState() {
         XCTContext.runActivity(named: "Load Privacy Test Pages and background the app") { _ in
             app.openURL("https://privacy-test-pages.site", expecting: pageTitle)
+            let privacyShield = app.browserWindow.buttons
+                .matching(NSPredicate(format: "identifier IN %@", ["PrivacyIcon", "privacy-icon-shield.button"]))
+                .firstMatch
+            privacyShield.tapWhenHittable(in: app)
+            let privacyDashboard = app.otherElements
+                .matching(NSPredicate(format: "label == %@", "DuckDuckGo"))
+                .firstMatch
+            let protectionsStatus = privacyDashboard.textFields
+                .matching(NSPredicate(format: "value == %@ OR value == %@", protectionsEnabledStatus, protectionsDisabledStatus))
+                .firstMatch
+            XCTAssertTrue(
+                protectionsStatus.waitForExistence(timeout: timeout),
+                "Privacy protection status was not shown for the page.")
+            if (protectionsStatus.value as? String) == protectionsDisabledStatus {
+                privacyDashboard.switches["Enable Protections"].tapWhenHittable(in: app)
+            }
+            XCTAssertTrue(
+                protectionsStatus.wait(for: NSPredicate(format: "value == %@", protectionsEnabledStatus), timeout: timeout),
+                "Privacy protections could not be enabled for the page.")
+            app.buttons["Done"].tapWhenHittable(in: app)
             backgroundAndResumeApp()
             app.assertPageContains(pageTitle)
         }
@@ -49,7 +71,7 @@ final class BackgroundingUITests: UITestCase {
                 .matching(NSPredicate(format: "label == %@", "DuckDuckGo"))
                 .firstMatch
             let protectionsStatus = privacyDashboard.textFields
-                .matching(NSPredicate(format: "value CONTAINS %@", "Protections are ON for this site"))
+                .matching(NSPredicate(format: "value == %@", protectionsEnabledStatus))
                 .firstMatch
             XCTAssertTrue(
                 protectionsStatus.waitForExistence(timeout: timeout),
@@ -72,7 +94,7 @@ final class BackgroundingUITests: UITestCase {
         }
 
         XCTContext.runActivity(named: "Verify the saved bookmark and both tabs") { _ in
-            app.openBookmarks()
+            app.browserWindow.buttons["Browser.Toolbar.Button.Bookmarks"].tapWhenHittable(in: app)
             app.assertBookmarkTitles([bookmarkTitle])
             app.buttons["Bookmarks.Done"].tapWhenHittable(in: app)
             app.openTabSwitcher()
@@ -84,8 +106,16 @@ final class BackgroundingUITests: UITestCase {
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: timeout),
                       "The Home screen did not appear.", file: file, line: line)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: timeout),
-                      "The browser did not enter the background.", file: file, line: line)
+        let backgroundStateReached = NSPredicate { _, _ in
+            self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended
+        }
+        let backgroundStateExpectation = XCTNSPredicateExpectation(predicate: backgroundStateReached, object: app)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [backgroundStateExpectation], timeout: UITestTimeouts.elementExistence),
+            .completed,
+            "The browser did not enter the background.",
+            file: file,
+            line: line)
         springboard.swipeLeft()
         springboard.swipeRight()
         app.activate()

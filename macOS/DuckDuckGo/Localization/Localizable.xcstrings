@@ -3859,6 +3859,18 @@
         }
       }
     },
+    "aichat.attachment.unsupported.file.type.model" : {
+      "comment" : "Error shown when a file added to the Duck.ai prompt is hidden because the selected model does not accept its type",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This file type is not supported for the selected model."
+          }
+        }
+      }
+    },
     "aichat.attachment.unsupported.file.type.multiple" : {
       "comment" : "Error message for unsupported file type when multiple types are accepted. First parameter is a comma-separated list of all accepted types except the last. Second parameter is the last accepted type.",
       "extractionState" : "extracted_with_value",

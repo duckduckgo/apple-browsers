@@ -520,11 +520,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     /// A sticky pick-time rejection names the precise reason the file just chosen wasn't added, so it wins.
-    /// The too-large error comes last: it leaves Send enabled, so it never hides a count error or a required disclosure.
+    /// The too-large and hidden-file errors come last: they leave Send enabled, so they never hide a count error or a required disclosure.
+    /// A newly hidden file clears the too-large error, so whichever came last shows.
     private var attachmentErrorText: String? {
         lastAttachmentError ?? persistentAttachmentError ?? (isPageTooLargeErrorShown
             ? UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
-            : nil)
+            : nil) ?? omnibarController.hiddenFileError
     }
 
     /// What the notice area shows for attachments; nil with the flag off, where the label above the chips does.
@@ -1630,7 +1631,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var termsOfServiceStackedLine: AIChatUsageWarningCardView.StackedLine? {
         .underTermsOfService(
             pageContextErrorsEnabled: omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) && omnibarController.isPasteTextEnabled,
-            temporaryError: lastAttachmentError,
+            // A hidden file's error stays as long as the file is hidden, so under the ToS it is the only sign the file went.
+            temporaryError: lastAttachmentError ?? omnibarController.hiddenFileError,
             showsAttachmentPrivacy: { shouldShowAttachmentPrivacyDisclosure })
     }
 
@@ -2788,6 +2790,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 self.isPageTooLargeErrorShown = true
             case nil:
                 self.isPageTooLargeErrorShown = false
+                // A tab PDF the selected model can't take attaches hidden, and its error is now the newest.
+                if self.omnibarController.hiddenFileError != nil {
+                    self.lastAttachmentError = nil
+                }
             }
             self.updateAttachmentsLayout()
         }
@@ -2874,10 +2880,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             switch entry {
             case .image:
                 return omnibarController.selectedModelSupportsImageUpload || omnibarController.isImageGenerationMode
-            case .file:
-                return omnibarController.selectedModelSupportsFileUpload
-            case .tab, .pastedText:
-                // Tab attachments are page content, not model-typed payloads — always renderable.
+            case .file, .tab:
+                return !omnibarController.isHiddenByModel(entry)
+            case .pastedText:
                 return true
             }
         }
@@ -3191,6 +3196,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         // A model switch changes what's acceptable, so a stale pick-time error no longer applies.
         lastAttachmentError = nil
+        if omnibarController.hiddenFileError != nil {
+            isPageTooLargeErrorShown = false
+        }
 
         let showImageSide = supportsImageUpload || omnibarController.isImageGenerationMode
         // The attach BUTTON should remain visible when *any* attach mode is available — image,

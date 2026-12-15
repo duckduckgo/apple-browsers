@@ -874,6 +874,31 @@ final class AIChatOmnibarController {
         return models.first(where: { $0.id == persistedModelId })?.supportedFileTypes ?? []
     }
 
+    /// With page context errors off, any file type passes once the model takes files, as before.
+    private func selectedModelAcceptsFile(mimeType: String) -> Bool {
+        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors) else { return selectedModelSupportsFileUpload }
+        return selectedModelSupportedFileTypes.contains(mimeType)
+    }
+
+    /// A picked file or tab PDF the selected model can't take stays in the draft, unseen and unsent, until a model that can is picked.
+    func isHiddenByModel(_ attachment: AIChatPanelAttachment) -> Bool {
+        switch attachment {
+        case .file(let file):
+            return !selectedModelAcceptsFile(mimeType: file.mimeType)
+        case .tab(let tab):
+            guard featureFlagger.isFeatureOn(.aiChatPageContextErrors), let file = tab.pageRead?.file else { return false }
+            return !selectedModelAcceptsFile(mimeType: file.mimeType)
+        case .image, .pastedText:
+            return false
+        }
+    }
+
+    /// Shown while the selected model hides a file; nil with page context errors off, where the file is dropped silently.
+    var hiddenFileError: String? {
+        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors), activePanelAttachments.contains(where: isHiddenByModel) else { return nil }
+        return UserText.aiChatAttachmentFileTypeNotSupportedByModel
+    }
+
     /// The currently selected model, or `nil` when models haven't loaded.
     var selectedModel: AIChatModel? {
         models.first(where: { $0.id == persistedModelId })
@@ -1881,8 +1906,8 @@ final class AIChatOmnibarController {
     /// Attachments that would ship with a submit, so a prompt with no text can still be sent.
     var hasSendableAttachments: Bool {
         (canSendImages && !activeImageAttachments.isEmpty)
-            || (selectedModelSupportsFileUpload && !activeFileAttachments.isEmpty)
-            || !activeTabAttachments.isEmpty
+            || activeFileAttachments.contains { !isHiddenByModel(.file($0)) }
+            || activeTabAttachments.contains { !isHiddenByModel(.tab($0)) }
             || !activePastedTexts.isEmpty
             || (featureFlagger.isFeatureOn(.aiChatPageContextErrors) && draftStore.map { !pendingPicks(in: $0).isEmpty } == true)
     }
@@ -1998,8 +2023,9 @@ final class AIChatOmnibarController {
         let toolChoice = effectiveToolChoice
         let reasoningEffort = effectiveReasoningEffort
         let snapshotImageAttachments: [AIChatImageAttachment] = canSendImages ? activeImageAttachments : []
-        let snapshotTabAttachments: [AIChatTabAttachment] = activeTabAttachments
-        let snapshotFileAttachments: [AIChatFileAttachment] = selectedModelSupportsFileUpload ? activeFileAttachments : []
+        // Tab reads have all finished by now with page context errors on, so a tab PDF is known to be one.
+        let snapshotTabAttachments: [AIChatTabAttachment] = activeTabAttachments.filter { !isHiddenByModel(.tab($0)) }
+        let snapshotFileAttachments: [AIChatFileAttachment] = activeFileAttachments.filter { !isHiddenByModel(.file($0)) }
         let snapshotPastedTexts = activePastedTexts
         let snapshotActiveTabUUID: String? = origin?.activeTabUUID
         // Capture the *per-tab* shared text state reference itself, not just a copy of its

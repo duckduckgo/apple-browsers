@@ -327,4 +327,7 @@ extension ContextualDialogType {
     static var defaultSearchDone: ContextualDialogType {
         return .searchDone(shouldFollowUp: true)
     }
+    static var defaultSubscriptionUpsell: ContextualDialogType {
+        return .subscriptionUpsell(.standard)
+    }
 }

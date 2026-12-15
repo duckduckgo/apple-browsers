@@ -123,14 +123,16 @@ jobs:
           # The task URL check skips drafts, so a new PR waits as one until its task link is in.
           draft: true
 
+      # Best effort: without an assignee the task is still created.
       - name: Find the owner's Asana user
         id: assignee
         if: steps.create-pr.outputs.pull-request-url && steps.existing.outputs.task_url == ''
-        run: |
-          mapping="$(curl -fLSs "https://raw.githubusercontent.com/duckduckgo/apple-toolbox/main/actions/asana-get-user-id-for-github-handle/github-asana-user-id-mapping.yml")" || true
-          assignee="$(echo "$mapping" | grep "^${OWNER}:" | awk '{print $2}' | tr -d '"')" || true
-          [ -n "$assignee" ] || echo "::warning::No Asana user found for ${OWNER}"
-          echo "gid=${assignee}" >> "$GITHUB_OUTPUT"
+        continue-on-error: true
+        uses: duckduckgo/native-github-asana-sync@v2.5.1
+        with:
+          action: get-asana-user-id
+          github-username: ${{ env.OWNER }}
+          github-pat: ${{ secrets.APPLE_GH_RO_PAT }}
 
       - name: Create Asana task
         id: create-asana-task
@@ -143,7 +145,7 @@ jobs:
           asana-section: ${{ vars.APPLE_CI_INCOMING_SECTION_ID }}
           asana-task-name: Update Fastlane Apple automation plugin to ${{ steps.update.outputs.version }}
           asana-task-description: "PR: ${{ steps.create-pr.outputs.pull-request-url }}"
-          asana-task-assignee: ${{ steps.assignee.outputs.gid }}
+          asana-task-assignee: ${{ steps.assignee.outputs.asanaUserId }}
 
       # The action leaves taskId empty, or "0", when Asana refuses the task.
       - name: Add the Asana task to the PR

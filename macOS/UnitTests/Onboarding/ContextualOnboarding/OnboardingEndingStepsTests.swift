@@ -73,7 +73,7 @@ struct OnboardingEndingStepsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("After High Five, only users who chose chat at the junction get the Duck.ai upsell", .timeLimit(.minutes(1)),
-          arguments: [(ContextualOnboardingPathKind.duckAI, SubscriptionUpsellVariant.duckAI), (.search, .standard), (nil, .standard)])
+          arguments: [(.duckAI, .duckAI), (.search, .standard), (nil, .standard)] as [(ContextualOnboardingPathKind?, SubscriptionUpsellVariant)])
     func upsellFollowsPathKind(pathKind: ContextualOnboardingPathKind?, variant: SubscriptionUpsellVariant) {
         subscriptionManager.hasAppStoreProductsAvailable = true
         progress.pathKind = pathKind

@@ -1069,7 +1069,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// A committed navigation replaces the tab's FE document: FE-asserted visibility/voice state
     /// resets (unless natively pre-asserted for it), and a chat change discards the draft.
-    func handleNavigationCommit(tabUID: TabUID, didChangeChat: Bool, startsWithHiddenInput: Bool = false) {
+    func handleNavigationCommit(tabUID: TabUID,
+                                didChangeChat: Bool,
+                                isExistingChat: Bool = false,
+                                startsWithHiddenInput: Bool = false) {
         Logger.unifiedInputState.debug("handleNavigationCommit [\(tabUID, privacy: .public)] didChangeChat=\(didChangeChat, privacy: .public) startsHidden=\(startsWithHiddenInput, privacy: .public) — live tab [\(self.currentTabUID ?? "nil", privacy: .public)]")
         let visibility: AIChatInputBoxVisibility = startsWithHiddenInput ? .hidden : .unknown
         if tabUID == currentTabUID {
@@ -1095,6 +1098,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             updated.clearDraft()
             updated.chatOnlyModelID = nil
             let isCurrentTab = tabUID == currentTabUID
+            if isExistingChat, longPressImagePreparations.removeValue(forKey: .tab(tabUID)) != nil, isCurrentTab {
+                updateInitialPromptPreparationState()
+            }
             if let pick = modelStore.pickForNewChat(openedWithModelId: isCurrentTab ? openingChatModelId : nil) {
                 updated.startNewChat(on: pick)
             }

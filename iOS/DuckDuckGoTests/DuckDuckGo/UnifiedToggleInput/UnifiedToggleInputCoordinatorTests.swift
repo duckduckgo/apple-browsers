@@ -1640,6 +1640,24 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
     }
 
+    func test_longPressImageLoadingIsClearedWhenADifferentExistingChatOpens() throws {
+        sut.activateForTab("tab-A")
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        let strip = try XCTUnwrap(firstDescendant(of: UnifiedToggleInputAttachmentsStripView.self, in: sut.viewController.view))
+
+        sut.prepareLongPressImage(for: "tab-A") { nil }
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: false, isExistingChat: true)
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true, isExistingChat: false)
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true, isExistingChat: true)
+        XCTAssertFalse(strip.showsLongPressImageLoading)
+    }
+
     // MARK: - New chats start on the default (flag on)
 
     func test_newChatDefault_whenChatChanges_userPickResetsToDefault() {

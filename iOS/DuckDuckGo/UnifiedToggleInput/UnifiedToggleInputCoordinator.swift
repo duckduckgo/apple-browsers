@@ -2440,12 +2440,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func startNewChat() {
-        footerController?.clearLongPressImageFailure()
         Logger.unifiedInputState.debug("startNewChat [tab=\(self.currentTabUID ?? "nil", privacy: .public)]")
         // The chat this replaces is over, even when both are blank, so the new one counts and reports fresh.
         if let currentTabUID {
             newChatHintsUsage.leftNewChat(tab: currentTabUID)
         }
+        footerController?.clearLongPressImageFailure()
         attachmentController.resetPasteConversation()
         if host == .contextualChat {
             longPressImagePreparations.removeValue(forKey: .contextualChat)

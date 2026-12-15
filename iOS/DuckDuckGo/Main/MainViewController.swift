@@ -4351,6 +4351,7 @@ class MainViewController: UIViewController {
 #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
             registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
+                self.updateVerticalBarConfiguration()
                 self.applyWidth()
             }
         }

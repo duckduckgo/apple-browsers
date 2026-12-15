@@ -60,7 +60,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private(set) var visualEffectBackgroundView: NSVisualEffectView!
     private(set) var backgroundColorView: ColorView!
     private(set) var pinnedTabsContainerView: NSView!
-    private var collectionView: TabBarCollectionView!
+    private(set) var collectionView: TabBarCollectionView!
     private var scrollView: TabBarScrollView!
     private(set) var pinnedTabsViewLeadingConstraint: NSLayoutConstraint!
     private(set) var pinnedTabsWindowDraggingView: WindowDraggingView!
@@ -780,8 +780,10 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private func subscribeToSelectionIndex() {
         selectionIndexCancellable = tabCollectionViewModel.$selectionIndex.receive(on: DispatchQueue.main).sink { [weak self] _ in
-            self?.reloadSelection()
-            self?.adjustStandardTabPosition()
+            if self?.isHiddenForTabSidebar == false {
+                self?.reloadSelection()
+                self?.adjustStandardTabPosition()
+            }
             self?.updateDuckAIChromeSegmentedControlState()
         }
     }
@@ -962,10 +964,26 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         updateDuckAIChromeSegmentedControlState()
     }
 
-    /// Lays out tabs added or changed while the tab sidebar hid the tab bar.
-    func reloadTabsAfterBeingHidden() {
-        pinnedTabsCollectionView?.reloadData()
-        tabCollectionViewModelDidMultipleChanges(tabCollectionViewModel)
+    /// True while the tab sidebar shows the tabs; the hidden tab bar skips tab updates and reloads when it comes back.
+    private(set) var isHiddenForTabSidebar = false
+
+    func setHiddenForTabSidebar(_ isHidden: Bool) {
+        guard isHidden != isHiddenForTabSidebar else { return }
+        isHiddenForTabSidebar = isHidden
+        if isHidden {
+            hideTabPreview()
+        }
+        view.isHidden = isHidden
+        // A tab bar hidden from the start never appears, but still forwards web extension tab events.
+        tabCollectionViewModel.delegate = self
+        if isHidden {
+            // Hiding stops the Duck.ai observers, and a hidden tab bar never runs its first apply; the moved controls need both.
+            didPerformInitialChromeSidebarApply = true
+            applyChromeSidebarFeatureFlagState(isEnabled: isChromeSidebarFeatureEnabled)
+        } else {
+            pinnedTabsCollectionView?.reloadData()
+            tabCollectionViewModelDidMultipleChanges(tabCollectionViewModel)
+        }
     }
 
     // MARK: - Trailing buttons
@@ -2687,10 +2705,12 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModelDidAppend(_ tabCollectionViewModel: TabCollectionViewModel, selected: Bool) {
+        guard !isHiddenForTabSidebar else { return }
         appendToCollectionView(selected: selected)
     }
 
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel, didReplaceTabAt index: TabIndex) {
+        guard !isHiddenForTabSidebar else { return }
         let collectionView = index.isPinnedTab ? pinnedTabsCollectionView : self.collectionView
         guard let collectionView else {
             Logger.general.error("collection view is nil")
@@ -2701,6 +2721,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModelDidInsert(_ tabCollectionViewModel: TabCollectionViewModel, at index: TabIndex, selected: Bool) {
+        guard !isHiddenForTabSidebar else { return }
         let collectionView = index.isPinnedTab ? pinnedTabsCollectionView : self.collectionView
         guard let collectionView else {
             Logger.general.error("collection view is nil")
@@ -2749,6 +2770,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel,
                                 didRemoveTabAt removedIndex: Int,
                                 andSelectTabAt selectionIndex: Int?) {
+        guard !isHiddenForTabSidebar else { return }
         let removedIndexPathSet = Set(arrayLiteral: IndexPath(item: removedIndex))
         guard let selectionIndex else {
             collectionView.animator().deleteItems(at: removedIndexPathSet)
@@ -2796,6 +2818,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
 
     /// index and newIndex are guaranteed to be from the same collection (pinned or unpinned)
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel, didMoveTabAt index: TabIndex, to newIndex: TabIndex) {
+        guard !isHiddenForTabSidebar else { return }
         let collectionView = index.isPinnedTab ? pinnedTabsCollectionView : self.collectionView
         guard let collectionView else {
             return
@@ -2812,6 +2835,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel, didSelectAt selectionIndex: Int?) {
+        guard !isHiddenForTabSidebar else { return }
         clearSelection(animated: true)
         if let selectionIndex = selectionIndex {
             let selectionIndexPathSet = Set(arrayLiteral: IndexPath(item: selectionIndex))
@@ -2821,6 +2845,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModelDidMultipleChanges(_ tabCollectionViewModel: TabCollectionViewModel) {
+        guard !isHiddenForTabSidebar else { return }
         collectionView.reloadData()
         reloadSelection()
 

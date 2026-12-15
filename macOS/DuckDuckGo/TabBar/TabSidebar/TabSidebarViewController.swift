@@ -450,6 +450,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// - Parameter source: The user's control, when they changed the layout; `nil` for anything the app does.
     func handle(_ event: TabSidebarPresentationState.Event, source: TabSidebarPixel.LayoutSource? = nil, animated: Bool = false) {
         // Docking from the hover panel keeps the open list where it is; the page then makes room.
+        let wasPeeking = isPeeking
         endPeek()
         let (oldPresentation, oldLayout) = (presentation, state.layout)
         state.handle(event)
@@ -460,8 +461,9 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
                 instrumentation.layoutChanged(to: state.layout, source: source)
             }
         }
-        guard presentation != oldPresentation else { return }
-        apply(animated: animated)
+        // Entering full screen over the hover panel keeps the rail, but the panel's wide list must still close.
+        guard presentation != oldPresentation || wasPeeking else { return }
+        apply(animated: animated && presentation != oldPresentation)
     }
 
     /// Unfurls by animating only the sidebar's clip and the content column's edge; the list is already at its widest.

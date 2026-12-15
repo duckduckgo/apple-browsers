@@ -106,4 +106,37 @@ struct TabSidebarTrailingButtonsTests {
         #expect(Array(tabBar.rightSideStackView.arrangedSubviews.suffix(2)) == [duckAI, tabBar.fireButton])
         #expect(navigationBar.duckAIButtonsStackView.isHidden)
     }
+
+    @available(macOS 13, *)
+    @Test("A window that opens with the sidebar on shows the Duck.ai controls in the navigation bar", .timeLimit(.minutes(1)))
+    func duckAIControlsShowInNewSidebarWindow() throws {
+        featureFlagger.featuresStub[FeatureFlag.aiChatChromeSidebar.rawValue] = true
+        let sut = makeMainViewController()
+
+        // The hidden tab bar never appears, so it never reaches the setup it runs in `viewDidAppear`.
+        sut.setTabSidebarEnabled(true)
+
+        let duckAI = try #require(sut.tabBarViewController.duckAISplitButtonContainer)
+        let navigationBar = sut.navigationBarViewController
+        #expect(navigationBar.duckAIButtonsStackView.arrangedSubviews == [duckAI])
+        #expect(!navigationBar.duckAIButtonsStackView.isHidden)
+    }
+
+    @available(macOS 13, *)
+    @Test("While the sidebar is on, the hidden tab bar skips tab changes and catches up when it comes back", .timeLimit(.minutes(1)))
+    func hiddenTabBarSkipsTabChanges() {
+        let sut = makeMainViewController()
+        let tabBar = sut.tabBarViewController
+        sut.setTabSidebarEnabled(true)
+
+        sut.tabCollectionViewModel.appendNewTab()
+        sut.tabCollectionViewModel.appendNewTab()
+
+        // Still the delegate, so web extension tab events keep flowing.
+        #expect(sut.tabCollectionViewModel.delegate === tabBar)
+        #expect(tabBar.collectionView.numberOfItems(inSection: 0) == 1)
+
+        sut.setTabSidebarEnabled(false)
+        #expect(tabBar.collectionView.numberOfItems(inSection: 0) == 3)
+    }
 }

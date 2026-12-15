@@ -669,4 +669,17 @@ struct IdleReturnForegroundScreenTests {
         #expect(screen.userActed(presented: crashReportPrompt, isOnNewTabPage: true))
         withExtendedLifetime(crashReportPrompt) {}
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the launch wait protection off, a screen the launch presented is the one closed, as before",
+          .timeLimit(.minutes(1)))
+    func firstForegroundWithProtectionOff() {
+        let crashReportPrompt = UIViewController()
+        let screen = IdleReturnForegroundScreen(presented: crashReportPrompt, wasOnNewTabPage: true,
+                                                isFirstForeground: true, isProtectionEnabled: false)
+
+        #expect(screen.screenLeftOpen(current: crashReportPrompt) === crashReportPrompt)
+        #expect(!screen.userActed(presented: crashReportPrompt, isOnNewTabPage: true))
+        withExtendedLifetime(crashReportPrompt) {}
+    }
 }

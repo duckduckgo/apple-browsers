@@ -1277,7 +1277,8 @@ final class WebExtensionManagerTests: XCTestCase {
         let namesByStoreID: [ChromeWebStoreID: String] = [
             .protonPass: "protonPass",
             .dashlane: "dashlane",
-            .nordPass: "nordPass"
+            .nordPass: "nordPass",
+            .roboForm: "roboForm"
         ]
         for (storeID, name) in namesByStoreID {
             let pixels = EventCapturingPixelFiring()

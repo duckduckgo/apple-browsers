@@ -42,6 +42,11 @@ public struct OfflineGamesSavedData {
         }
     }
 
+    /// Erases what the games saved in the data store with this identifier, such as a Fire mode store being burned.
+    public func erase(dataStoreIdentifier: UUID) {
+        defaults.removeObject(forKey: Self.defaultsKey(for: dataStoreIdentifier))
+    }
+
     @MainActor func values(for dataStore: WKWebsiteDataStore) -> [String: String] {
         guard let key = Self.storageKey(for: dataStore) else {
             return objc_getAssociatedObject(dataStore, &Self.inMemoryKey) as? [String: String] ?? [:]
@@ -54,9 +59,13 @@ public struct OfflineGamesSavedData {
     @MainActor private static func storageKey(for dataStore: WKWebsiteDataStore) -> String? {
         guard dataStore.isPersistent else { return nil }
         if #available(iOS 17, macOS 14, *), let identifier = dataStore.identifier {
-            return defaultsKey + "." + identifier.uuidString
+            return defaultsKey(for: identifier)
         }
         return defaultsKey
+    }
+
+    private static func defaultsKey(for dataStoreIdentifier: UUID) -> String {
+        defaultsKey + "." + dataStoreIdentifier.uuidString
     }
 
     /// Applies one `{"key": …, "value": … or null}` write from the games page. Refuses anything else.

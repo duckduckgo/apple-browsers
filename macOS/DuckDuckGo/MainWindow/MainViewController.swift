@@ -1241,8 +1241,7 @@ extension MainViewController {
             return false
         }
 
-        if featureFlagger.isFeatureOn(.addressBarIMEConfirmFix),
-           addressBarTextField.editor?.hasMarkedText() == true {
+        if addressBarTextField.editor?.hasMarkedText() == true {
             return false
         }
 

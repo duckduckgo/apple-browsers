@@ -253,8 +253,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
         zoomMenuItem.submenu = ZoomSubMenu(targetting: self,
                                            tabCollectionViewModel: tabCollectionViewModel,
-                                           moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider,
-                                           featureFlagger: featureFlagger)
+                                           moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
         addItem(zoomMenuItem)
 
         addItem(NSMenuItem.separator())
@@ -276,7 +275,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
         let helpItem = NSMenuItem(title: UserText.mainMenuHelp, action: nil, keyEquivalent: "")
             .withImage(moreOptionsMenuIconsProvider.helpIcon, visibleOnMacOS27: true)
-        helpItem.submenu = HelpSubMenu(targetting: self, featureFlagger: featureFlagger)
+        helpItem.submenu = HelpSubMenu(targetting: self)
         addItem(helpItem)
 
         let preferencesItem = NSMenuItem(title: UserText.settings, action: #selector(openPreferences(_:)), keyEquivalent: "")
@@ -647,8 +646,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         let bookmarksSubMenu = BookmarksSubMenu(targetting: self,
                                                 tabCollectionViewModel: tabCollectionViewModel,
                                                 bookmarkManager: bookmarkManager,
-                                                moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider,
-                                                featureFlagger: featureFlagger)
+                                                moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
 
         addItem(withTitle: UserText.bookmarks, action: #selector(openBookmarks), keyEquivalent: "")
             .targetting(self)
@@ -672,8 +670,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
         let loginsSubMenu = LoginsSubMenu(targetting: self,
                                           passwordManagerCoordinator: passwordManagerCoordinator,
-                                          moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider,
-                                          featureFlagger: featureFlagger)
+                                          moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
 
         addItem(withTitle: UserText.passwordManagementTitle, action: #selector(openAutofillWithAllItems), keyEquivalent: "")
             .targetting(self)
@@ -1011,14 +1008,8 @@ final class FeedbackSubMenu: NSMenu, NSMenuDelegate {
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
         super.init(title: UserText.sendFeedback)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(targetting: target,
-                            featureFlagger: featureFlagger,
-                            moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1098,28 +1089,19 @@ final class ZoomSubMenu: NSMenu, NSMenuDelegate {
     private weak var target: AnyObject?
     private weak var tabCollectionViewModel: TabCollectionViewModel?
     private let moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     @MainActor
     init(targetting target: AnyObject,
          tabCollectionViewModel: TabCollectionViewModel,
-         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding,
-         featureFlagger: FeatureFlagger) {
+         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding) {
         self.target = target
         self.tabCollectionViewModel = tabCollectionViewModel
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.zoom)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(with: tabCollectionViewModel,
-                            targetting: target,
-                            moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1180,33 +1162,23 @@ final class BookmarksSubMenu: NSMenu, NSMenuDelegate {
     private weak var tabCollectionViewModel: TabCollectionViewModel?
     private let bookmarkManager: BookmarkManager
     private let moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     @MainActor
     init(targetting target: AnyObject,
          tabCollectionViewModel: TabCollectionViewModel,
          bookmarkManager: BookmarkManager,
-         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding,
-         featureFlagger: FeatureFlagger
+         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
     ) {
         self.target = target
         self.tabCollectionViewModel = tabCollectionViewModel
         self.bookmarkManager = bookmarkManager
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.passwordManagementTitle)
         self.autoenablesItems = false
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            addMenuItems(with: tabCollectionViewModel,
-                         target: target,
-                         bookmarkManager: bookmarkManager,
-                         moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1339,25 +1311,18 @@ final class LoginsSubMenu: NSMenu, NSMenuDelegate {
     let passwordManagerCoordinator: PasswordManagerCoordinating
     private weak var target: AnyObject?
     private let moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     init(targetting target: AnyObject,
          passwordManagerCoordinator: PasswordManagerCoordinating,
-         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding,
-         featureFlagger: FeatureFlagger) {
+         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding) {
         self.passwordManagerCoordinator = passwordManagerCoordinator
         self.target = target
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.passwordManagementTitle)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(with: target, moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1412,21 +1377,15 @@ final class LoginsSubMenu: NSMenu, NSMenuDelegate {
 final class HelpSubMenu: NSMenu, NSMenuDelegate {
 
     private weak var target: AnyObject?
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     @MainActor
-    init(targetting target: AnyObject, featureFlagger: FeatureFlagger) {
+    init(targetting target: AnyObject) {
         self.target = target
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.mainMenuHelp)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(targetting: target)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {

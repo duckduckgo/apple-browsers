@@ -635,11 +635,18 @@ class OnboardingManagerTests: XCTestCase {
         appearancePreferences.themeName = .violet
         manager.stepShown(step: .customize)
         manager.reportTelemetryEvent(.rowShown(.theme))
+        manager.setThemeVariant(.orange)
         manager.reportTelemetryEvent(.rowSkipped(.theme))
+        manager.setThemeVariant(.violet)
         manager.stepCompleted(step: .customize)
 
         XCTAssertEqual(instrumentation.events, [
-            .customizeStepShown, .themeRowShown, .themeRowSkipped, .customizeStepCompleted(currentThemeVariant: "violet")
+            .customizeStepShown,
+            .themeRowShown,
+            .themeVariantChanged,
+            .themeRowSkipped,
+            .themeVariantChanged,
+            .customizeStepCompleted(currentThemeVariant: "violet")
         ])
     }
 

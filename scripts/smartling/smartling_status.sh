@@ -56,7 +56,7 @@ async def main():
         print("JOB", JOB, "files", len(job_files))
         print("BEFORE", await job_progress(c, job_files))
         uploads = []
-        for e in manifest:
+        for e in [e for e in manifest if e['n'] in (6, 14)]:
             folder = SEED / f"{e['n']:02d}-{Path(e['catalog']).stem}"
             for ext in e['files'].get('en', []):
                 uri = f"pau/seed/{STAMP}/{folder.name}.{ext}"
@@ -83,12 +83,12 @@ async def main():
                     t = totals.setdefault(smartling, [0, 0])
                     t[0] += r.get('stringCount') or 0
                     t[1] += len(errors)
-                    for err in errors[:2]:
-                        print("  error", uri, smartling, err.get('importErrorReason') or err.get('errorMessage'))
+                    for err in errors:
+                        print("  error", uri, smartling, json.dumps(err, ensure_ascii=False)[:600])
                 except RuntimeError as error:
                     print("IMPORT FAILED", uri, smartling, error)
         print("IMPORTED strings/errors per locale", totals)
-        for n in range(8):
+        for n in range(2):
             await asyncio.sleep(30)
             print("AFTER", n, await job_progress(c, job_files))
 

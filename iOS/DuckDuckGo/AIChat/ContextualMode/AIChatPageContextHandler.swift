@@ -93,6 +93,9 @@ protocol AIChatPageContextHandling: AnyObject {
     /// True while a document tab's bytes are being read;
     var documentReadInProgressPublisher: AnyPublisher<Bool, Never> { get }
 
+    /// Fires just before the nil result of a document read that was over `DocumentPageContextProvider.maxDocumentBytes`.
+    var documentTooLargePublisher: AnyPublisher<Void, Never> { get }
+
     /// Triggers context collection from JS. Does not return the result directly.
     /// Callers should subscribe to `contextPublisher` for results.
     /// Note: First call also starts observing auto-updates from the page.
@@ -114,6 +117,10 @@ protocol AIChatPageContextHandling: AnyObject {
     /// Clears the buffered attached context (emits nil) without cancelling active subscriptions.
     /// Used when the user manually detaches a page from within the contextual chat session.
     func clearAttachedContext()
+}
+
+extension AIChatPageContextHandling {
+    var documentTooLargePublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
 }
 
 // MARK: - Implementation
@@ -151,6 +158,7 @@ final class AIChatPageContextHandler: AIChatPageContextHandling {
 
     private let contextSubject = CurrentValueSubject<AIChatPageContext?, Never>(nil)
     private let documentReadInProgressSubject = CurrentValueSubject<Bool, Never>(false)
+    private let documentTooLargeSubject = PassthroughSubject<Void, Never>()
     private var updatesCancellable: AnyCancellable?
     private var updatesSubscriptionID: UUID?
     private var shouldObserveUpdates = false
@@ -162,6 +170,10 @@ final class AIChatPageContextHandler: AIChatPageContextHandling {
 
     var contextPublisher: AnyPublisher<AIChatPageContext?, Never> {
         contextSubject.eraseToAnyPublisher()
+    }
+
+    var documentTooLargePublisher: AnyPublisher<Void, Never> {
+        documentTooLargeSubject.eraseToAnyPublisher()
     }
 
     var documentReadInProgressPublisher: AnyPublisher<Bool, Never> {
@@ -505,6 +517,7 @@ private extension AIChatPageContextHandler {
                 self.fireExtractionPixel(.success, trigger: trigger, latency: latency, contextType: .pdf)
             case .tooLarge:
                 Logger.aiChat.debug("[PageContext] Document over size ceiling - not attaching")
+                self.documentTooLargeSubject.send()
                 self.contextSubject.send(nil)
                 self.fireExtractionPixel(.prevented(PageContextExtractionOutcome.documentTooLargeCategory), trigger: trigger, latency: latency)
             case .unavailable:

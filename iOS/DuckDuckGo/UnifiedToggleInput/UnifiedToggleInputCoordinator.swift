@@ -2525,6 +2525,19 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentController.clearRejectionBanner()
     }
 
+    func presentTemporaryAttachmentError(_ message: String) {
+        attachmentController.presentTemporaryAttachmentError(message)
+    }
+
+    func setPageTooLargeErrorShown(_ shown: Bool) {
+        attachmentController.setPageTooLargeErrorShown(shown)
+    }
+
+    /// The footer's attachment error, nil while the flag is off.
+    var attachmentErrorMessage: String? {
+        enabledAttachmentErrors?.message
+    }
+
     /// A model an entry point opens a chat with. It wins over the default for that chat only.
     func updateSelectedModel(_ modelId: String, origin: UTIOpeningModelOrigin = .user) {
         openingChatModelId = modelId

@@ -104,6 +104,15 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             documentReadInProgressSubject.send(inProgress)
         }
 
+        private let documentTooLargeSubject = PassthroughSubject<Void, Never>()
+        var documentTooLargePublisher: AnyPublisher<Void, Never> {
+            documentTooLargeSubject.eraseToAnyPublisher()
+        }
+
+        func sendDocumentTooLarge() {
+            documentTooLargeSubject.send()
+        }
+
         var isCurrentPageAttachableReturnValue = true
         var reportAttachabilityMeasurementCallCount = 0
         var lastReportAttachabilityMeasurementTrigger: PageContextExtractionTrigger?
@@ -593,6 +602,75 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertTrue(sut.isFloatingInputPresented)
         XCTAssertNil(sut.sheetViewController)
         XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+    }
+
+    // MARK: - Page read errors
+
+    @MainActor
+    func testWhenAPageTheUserAttachedCannotBeReadThenTheFooterSaysSoBriefly() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+
+        XCTAssertEqual(host.attachmentErrorMessage, UserText.aiChatAttachPageUnreadable)
+    }
+
+    @MainActor
+    func testWhenAutomaticCollectionReturnsNothingThenTheFooterStaysQuiet() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+
+        mockPageContextHandler.sendContext(makeTestContext())
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenTheAttachedDocumentIsTooLargeThenTheSizeErrorStaysUntilAPageIsRead() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        let tooLarge = UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: 30)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendDocumentTooLarge()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+        XCTAssertEqual(host.attachmentErrorMessage, tooLarge)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(makeTestContext())
+        await yieldUntil { host.attachmentErrorMessage == nil }
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenTheFlagIsOffThenAFailedAttachShowsNoFooterError() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: false)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    private func presentInputWithPageErrors(flagOn: Bool) async throws -> AIChatContextualUTIHost {
+        mockFloatingInputFeature.isAvailable = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput] + (flagOn ? [.aiChatPageContextErrors] : [])
+        await sut.presentFloatingInput(from: mockPresentingVC)
+        await waitForMainQueue()
+        return try XCTUnwrap(sut.persistentUTIHost)
+    }
+
+    @MainActor
+    private func waitForMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
     }
 
     @MainActor

@@ -248,10 +248,6 @@ final class AIChatPreferences: ObservableObject {
         pageSummariesModel = model
     }
 
-    var shouldShowDuckAiSettingsLink: Bool {
-        featureFlagger.isFeatureOn(.aiChatSettingsLinkInAiFeatures)
-    }
-
     var shouldShowTabBarButtonVisibilityOptions: Bool {
         featureFlagger.isFeatureOn(.aiChatChromeSidebar)
     }

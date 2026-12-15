@@ -32,9 +32,6 @@ enum AIChatPixel: PixelKit.Event {
     /// Event Trigger: AI Chat is opened via the ... Menu -> New Duck.ai Chat
     case aichatApplicationMenuAppClicked
 
-    /// Event Trigger: AI Chat is opened via File -> New Duck.ai Chat
-    case aichatApplicationMenuFileClicked
-
     /// Event Trigger: Can't find privacy config settings for AI Chat
     /// Anomaly Investigation:
     /// - Check if this is not a widespread issue. Sometimes users can change config data manually on macOS which could cause this
@@ -677,8 +674,6 @@ enum AIChatPixel: PixelKit.Event {
         switch self {
         case .aichatApplicationMenuAppClicked:
             return "aichat_application-menu-app-clicked"
-        case .aichatApplicationMenuFileClicked:
-            return "aichat_application-menu-file-clicked"
         case .aichatNoRemoteSettingsFound(let settings):
             return "aichat_no_remote_settings_found-\(settings.rawValue.lowercased())"
         case .aiChatSettingsGlobalToggleTurnedOn:
@@ -1074,7 +1069,6 @@ enum AIChatPixel: PixelKit.Event {
     var parameters: [String: String]? {
         switch self {
         case .aichatApplicationMenuAppClicked,
-                .aichatApplicationMenuFileClicked,
                 .aichatNoRemoteSettingsFound,
                 .aiChatSettingsGlobalToggleTurnedOn,
                 .aiChatSettingsGlobalToggleTurnedOff,
@@ -1359,7 +1353,6 @@ enum AIChatPixel: PixelKit.Event {
     var standardParameters: [PixelKitStandardParameter]? {
         switch self {
         case .aichatApplicationMenuAppClicked,
-                .aichatApplicationMenuFileClicked,
                 .aichatNoRemoteSettingsFound,
                 .aiChatSettingsGlobalToggleTurnedOn,
                 .aiChatSettingsGlobalToggleTurnedOff,

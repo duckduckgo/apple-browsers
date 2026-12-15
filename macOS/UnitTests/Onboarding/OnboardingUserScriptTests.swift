@@ -256,6 +256,17 @@ final class OnboardingUserScriptTests: XCTestCase {
     }
 
     @MainActor
+    func testStepCompleted_PassesNextOn_IncludingTheEnd() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "stepCompleted"))
+
+        _ = try await handler(["id": "downloadReason", "next": "aiModel"], WKScriptMessage.mock())
+        _ = try await handler(["id": "searchOrChat", "next": NSNull()] as [String: Any], WKScriptMessage.mock())
+        _ = try await handler(["id": "welcome"], WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.nextSteps, ["aiModel", nil])
+    }
+
+    @MainActor
     func testRowShownTelemetryEvent_CallsReportTelemetryEvent_WithExpectedEvent() async throws {
         let rowShown = OnboardingRow.dataImport
         let params = [

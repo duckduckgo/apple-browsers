@@ -1,7 +1,7 @@
 //
-//  ProcessExtension.swift
+//  MockPasswordManagerPromoOfferDecider.swift
 //
-//  Copyright © 2021 DuckDuckGo. All rights reserved.
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
 //  Licensed under the Apache License, Version 2.0 (the "License");
 //  you may not use this file except in compliance with the License.
@@ -16,17 +16,18 @@
 //  limitations under the License.
 //
 
-import Foundation
+@testable import DuckDuckGo_Privacy_Browser
 
-extension Process {
+@MainActor
+final class MockPasswordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding {
 
-    convenience init(_ command: String, _ args: String..., workDirectory: URL? = nil) {
-        self.init()
-        self.executableURL = URL(fileURLWithPath: command)
-        self.arguments = args
-        if let workDirectory = workDirectory {
-            self.currentDirectoryURL = workDirectory
-        }
+    var offer: PasswordManagerPromoOffer?
+
+    init(offer: PasswordManagerPromoOffer? = nil) {
+        self.offer = offer
     }
 
+    func decideOffer() -> PasswordManagerPromoOffer? {
+        offer
+    }
 }

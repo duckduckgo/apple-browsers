@@ -258,8 +258,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let gate = AttachmentPrivacyDisclosureGate(
             disclosure: AttachmentPrivacyDisclosure(
                 store: NSApp.delegateTyped.attachmentPrivacyDisclosureStore,
-                webKeySource: duckAiNativeStorageHandler,
-                featureFlagger: NSApp.delegateTyped.featureFlagger
+                webKeySource: duckAiNativeStorageHandler
             )
         )
         gate.onDisplayStarted = { [weak self] kind in
@@ -3167,10 +3166,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private func updateReasoningPickerVisibility() {
-        guard omnibarController.isReasoningEffortEnabled else {
-            reasoningPickerButton.isHidden = true
-            return
-        }
         let efforts = omnibarController.pickerReasoningEfforts
         reasoningPickerButton.isHidden = efforts.count <= 1 || omnibarController.isImageGenerationMode
         guard let fallback = efforts.first else { return }

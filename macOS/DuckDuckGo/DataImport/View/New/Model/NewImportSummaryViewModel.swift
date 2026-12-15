@@ -67,11 +67,13 @@ final class NewImportSummaryViewModel: ObservableObject {
     }
 
     @Published var items: [SummaryItem]
+    @Published private(set) var extensionsPromoOffer: PasswordManagerPromoOffer?
     let shouldShowFeedbackView: Bool
     let shouldShowSuccessImage: Bool
 
     private let prefs: AppearancePreferences
     private let pinningManager: PinningManager
+    private let extensionsPromo: ExtensionsPromoDelegate
 
     private var showBookmarksBarStatus: Bool {
         didSet {
@@ -90,8 +92,9 @@ final class NewImportSummaryViewModel: ObservableObject {
         }
     }
 
-    init(summary: DataImportSummary, prefs: AppearancePreferences? = nil, pinningManager: PinningManager) {
+    init(summary: DataImportSummary, prefs: AppearancePreferences? = nil, extensionsPromo: ExtensionsPromoDelegate? = nil, pinningManager: PinningManager) {
         self.prefs = prefs ?? NSApp.delegateTyped.appearancePreferences
+        self.extensionsPromo = extensionsPromo ?? NSApp.delegateTyped.extensionsImportFlowPromoDelegate
         self.pinningManager = pinningManager
 
         showBookmarksBarStatus = self.prefs.showBookmarksBar
@@ -113,6 +116,9 @@ final class NewImportSummaryViewModel: ObservableObject {
 
         shouldShowSuccessImage = !shouldShowFeedbackView
         updateShortcutsState()
+
+        self.extensionsPromo.visibleOfferPublisher
+            .assign(to: &$extensionsPromoOffer)
     }
 
     func didTriggerShortcut(on summaryItem: SummaryItem, isOn: Bool) {

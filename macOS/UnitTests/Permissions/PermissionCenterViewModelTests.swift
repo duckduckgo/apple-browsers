@@ -194,7 +194,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
 
     // MARK: - Autoplay Settings Tests
 
-    func testWhenOpenAutoplaySettingsThenPermissionsSectionIsOpenedAndPopoverDismissed() {
+    func testWhenOpenAutoplaySettingsThenAutoplayDetailIsOpenedAndPopoverDismissed() {
         var destinations: [PreferencesDestination] = []
         var dismissCallCount = 0
 
@@ -213,48 +213,9 @@ final class PermissionCenterViewModelTests: XCTestCase {
 
         viewModel.openAutoplaySettings()
 
-        XCTAssertEqual(destinations, [.generalPermissions])
-        XCTAssertEqual(dismissCallCount, 1)
-    }
-
-    func testWhenWebsitePermissionsIsEnabledThenOpenAutoplaySettingsTargetsAutoplayDetail() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = true
-        var destinations: [PreferencesDestination] = []
-
-        let viewModel = PermissionCenterViewModel(
-            domain: "example.com",
-            usedPermissions: Permissions(),
-            permissionManager: mockPermissionManager,
-            autoplayPreferences: autoplayPreferences,
-            featureFlagger: mockFeatureFlagger,
-            removePermission: { _ in },
-            dismissPopover: { },
-            openSettings: { destinations.append($0) },
-            displaysAutoplayPolicy: true,
-            systemPermissionManager: mockSystemPermissionManager
-        )
-
-        viewModel.openAutoplaySettings()
-
         XCTAssertEqual(destinations, [.websitePermission(.autoplay)])
         XCTAssertEqual(viewModel.autoplaySettingsLinkTitle, UserText.permissionCenterAutoplayDisclaimerWebsitePermissionsLink)
-    }
-
-    func testWhenWebsitePermissionsIsDisabledThenTheDisclaimerStillNamesGeneralPreferences() {
-        let viewModel = PermissionCenterViewModel(
-            domain: "example.com",
-            usedPermissions: Permissions(),
-            permissionManager: mockPermissionManager,
-            autoplayPreferences: autoplayPreferences,
-            featureFlagger: mockFeatureFlagger,
-            removePermission: { _ in },
-            dismissPopover: { },
-            openSettings: { _ in },
-            displaysAutoplayPolicy: true,
-            systemPermissionManager: mockSystemPermissionManager
-        )
-
-        XCTAssertEqual(viewModel.autoplaySettingsLinkTitle, UserText.permissionCenterAutoplayDisclaimerSettingsLink)
+        XCTAssertEqual(dismissCallCount, 1)
     }
 
     // MARK: - Autoplay Disclaimer Tests
@@ -439,7 +400,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
         viewModel.openAutoplaySettings()
 
         XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), [AutoplayPromoPixel.settingsLinkClicked.name])
-        XCTAssertEqual(openedPanes, [.generalPermissions])
+        XCTAssertEqual(openedPanes, [.websitePermission(.autoplay)])
     }
 
     /// The disclaimer link only exists within the promo: a settings jump from anywhere else isn't promo attribution.
@@ -464,7 +425,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
         viewModel.openAutoplaySettings()
 
         XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
-        XCTAssertEqual(openedPanes, [.generalPermissions])
+        XCTAssertEqual(openedPanes, [.websitePermission(.autoplay)])
     }
 
     // MARK: - currentAutoplayDecision Tests

@@ -192,10 +192,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/414235014887631/task/1211395954816928?focus=true
     case webNotifications
 
-    /// Enables the Website Permissions entry point in Settings.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218235979978094?focus=true
-    case websitePermissionsSettings
-
     /// Enables the new website permission prompts (Allow this visit / Always allow / Never allow).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218983616151303?focus=true
     case websitePermissionsPrompts
@@ -277,6 +273,8 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+    /// https://app.asana.com/1/137249556945/project/1201037661562251/task/1215966320151884
+    case verticalTabs
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
@@ -370,9 +368,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Global switch to disable all AI Chat related functionality
     case globalToggle
-
-    /// Kill switch for the privacy disclosure shown while a file or image attachment is staged.
-    case attachmentPrivacyDisclosure
 
     /// Adds support for passing currently visible website context to the sidebar
     case pageContext
@@ -586,17 +581,11 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Prevents about: scheme navigations (e.g. about:srcdoc) from opening new tabs in the sidebar
     case sidebarAboutSchemeNavigationFix
 
-    /// Enabled 'View all chats' for Duck.ai in the omnibar
-    case viewAllChatsNativeOmnibar
-
     /// Enables image generation mode toggle in the Duck.ai omnibar
     case omnibarImageGeneration
 
     /// Enables web search tool in the Duck.ai omnibar
     case omnibarWebSearch
-
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case omnibarReasoningEffort
 
     /// Enables the subscription-upsell "Try for free"/"Upgrade" tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar. A kill switch independent of the
@@ -653,9 +642,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
 
-    /// Enables the macOS native "Customize Responses" UI (omnibar + New Tab Page entry points).
-    case customizeResponses
-
     /// Native Chats screen redesign: search toggle, overflow menu, and multi-select actions.
     case historyMultiselect
 
@@ -679,8 +665,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Restores the web app's Terms of Service record from the app's own acceptance when it's missing at page load.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220469546567099
     case termsOfServiceRecordRestore
-
-    case dragPromptBar
 
     /// Enables the Duck.ai limit extension promo (Boost bonus)
     /// https://app.asana.com/1/137249556945/project/1206329551987282/task/1217224457965768?focus=true
@@ -959,8 +943,6 @@ public enum SyncPromotionSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .syncPromotion }
     case bookmarks
     case passwords
-    case syncAnotherDevice
-    case redesign
 }
 
 public enum HTMLHistoryPageSubfeature: String, Equatable, PrivacySubfeature {

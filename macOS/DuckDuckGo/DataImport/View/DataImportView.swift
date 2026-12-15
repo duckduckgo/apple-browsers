@@ -36,6 +36,7 @@ struct DataImportView: ModalView {
 
     @State private var isInternalUser = false
     let internalUserDecider: InternalUserDecider = Application.appDelegate.internalUserDecider
+    let windowControllersManager: WindowControllersManagerProtocol = Application.appDelegate.windowControllersManager
 
     private let syncFeatureVisibility: SyncFeatureVisibility
     private let pinningManager: PinningManager
@@ -149,7 +150,12 @@ struct DataImportView: ModalView {
                     summary: summary,
                     sourceImage: model.importSource.importSourceImage ?? DesignSystemImages.Color.Size24.document,
                     reportModel: $model.reportModel,
-                    pinningManager: pinningManager
+                    pinningManager: pinningManager,
+                    onAddExtension: { listing in
+                        // A tab opened under the sheet stays blocked, so the flow finishes first.
+                        model.performAction(for: .done, dismiss: dismiss.callAsFunction)
+                        windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
+                    }
                 ) { type in
                     model.showSummaryDetail(summary: summary, type: type)
                 }
@@ -188,6 +194,7 @@ struct DataImportView: ModalView {
             isInternalUser = $0
         }
         .onChange(of: model.importTaskId) { _ in
+            NotificationCenter.default.post(name: .dataImportStarted, object: nil)
             Task {
                 if let importProgress = model.importProgress {
                     await handleImportProgress(importProgress)

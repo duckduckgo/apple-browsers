@@ -30,13 +30,17 @@ final class OnboardingUITests: UITestCase {
         launchOnboarding()
     }
 
-    /// Launches the app into the onboarding flow.
-    private func launchOnboarding(featureFlags: [String: Bool] = [:]) {
+    private func launchOnboarding(searchOrChat: Bool = true) {
         app = XCUIApplication.setUp(
             environment: [
                 "UITEST_MODE_ONBOARDING": "1"
             ],
-            featureFlags: featureFlags
+            featureFlags: ["onboardingSearchOrChat": searchOrChat],
+            // Pin the standard flow even if a previous launch enrolled the app in treatment.
+            arguments: [
+                "-localOverrideOnboardingFavoritesStepExperiment_cohort", "control",
+                "-localOverrideOnboardingSegmentedExperiment_cohort", "control"
+            ]
         )
         app.enforceSingleWindow()
         welcomeWindow = app.windows["Welcome"]
@@ -50,7 +54,7 @@ final class OnboardingUITests: UITestCase {
     func testOnboardingToBrowsing() throws {
         // The flow without the search or AI chat step, which the remote config can still turn off.
         app.terminate()
-        launchOnboarding(featureFlags: ["onboardingSearchOrChat": false])
+        launchOnboarding(searchOrChat: false)
 
         goToAIChatStep()
 
@@ -176,7 +180,7 @@ final class OnboardingUITests: UITestCase {
 
         // AI Chat
         let aiChatHeading = welcomeWindow.webViews["Welcome"].staticTexts["Want easy access to private AI Chat?"]
-        if !aiChatHeading.waitForExistence(timeout: UITests.Timeouts.navigation) {
+        if !aiChatHeading.waitForExistence(timeout: UITests.Timeouts.elementExistence) {
             XCTFail("AI Chat step didn't appear. \(welcomePageState(named: "AI Chat step missing"))")
         }
     }

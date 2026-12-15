@@ -28,21 +28,26 @@ enum FocusedInputPlacement: Equatable {
     case bottom
     /// The experiment: above the keyboard while the address bar stays at the top.
     case aboveKeyboardUnderTopBar
-    /// The experiment with a bottom address bar: the card stays beside it, under the same top bar.
+    /// The experiment with a bottom address bar: the card stays beside it, under the top bar without Back.
     case bottomUnderTopBar
 
     var cardPosition: UnifiedToggleInputCardPosition {
         self == .top ? .top : .bottom
     }
 
-    /// The card's back control moves to the focused top bar.
-    var movesBackToTopBar: Bool {
+    /// Duck.ai's top bar shows Chats and Tabs over the card.
+    var showsTopBar: Bool {
         self == .aboveKeyboardUnderTopBar || self == .bottomUnderTopBar
+    }
+
+    /// The card's back control moves to the top bar; beside a bottom address bar it stays in the card until a chat starts.
+    var movesBackToTopBar: Bool {
+        self == .aboveKeyboardUnderTopBar
     }
 
     /// Duck.ai greets with its welcome, and stacks the page's sections above the card.
     var duckAIEmptyState: DuckAIEmptyState {
-        movesBackToTopBar ? .welcome : .recentsOrLogo
+        showsTopBar ? .welcome : .recentsOrLogo
     }
 }
 

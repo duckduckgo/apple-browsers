@@ -62,6 +62,7 @@ final class FocusedInputTopBarView: UIView {
 
     private let usesFloatingAIChrome: Bool
     private let tabSwitcherView = TabSwitcherStaticView()
+    private lazy var backPill = makePill(for: .back)
     private lazy var chatsPill = makePill(for: .chats)
 
     private(set) var isShown = false
@@ -87,12 +88,15 @@ final class FocusedInputTopBarView: UIView {
     }
 
     /// Appearing, the bar fades in while Chats slides out from under Back to its slot; leaving, Chats slides back
-    /// under Back, then the bar fades.
-    func setShown(_ shown: Bool) {
+    /// under Back, then the bar fades. Without Back, Chats rests in Back's slot while Back stays in the card.
+    func setShown(_ shown: Bool, showsBack: Bool = true) {
         guard shown != isShown else { return }
         isShown = shown
         isUserInteractionEnabled = shown
-        slideChats(to: shown ? .identity : chatsUnderBack)
+        if shown {
+            setBackVisible(showsBack)
+        }
+        slideChats(to: shown && showsBack ? .identity : chatsUnderBack)
         if shown {
             UIView.animate(withDuration: Motion.fadeDuration, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
                 self.alpha = 1
@@ -111,6 +115,13 @@ final class FocusedInputTopBarView: UIView {
         chatsPill.layer.removeAllAnimations()
         alpha = 0
         chatsPill.transform = chatsUnderBack
+    }
+
+    /// Set while the bar is hidden, so Back never fades in or out on its own.
+    private func setBackVisible(_ visible: Bool) {
+        backPill.alpha = visible ? 1 : 0
+        backPill.isUserInteractionEnabled = visible
+        backPill.accessibilityElementsHidden = !visible
     }
 
     /// Where Chats sits stacked under Back: one button and its spacing towards the leading edge.
@@ -148,7 +159,7 @@ final class FocusedInputTopBarView: UIView {
     }
 
     private func setUpLayout() {
-        let leftStack = UIStackView(arrangedSubviews: [makePill(for: .back), chatsPill])
+        let leftStack = UIStackView(arrangedSubviews: [backPill, chatsPill])
         leftStack.axis = .horizontal
         leftStack.spacing = Metrics.buttonSpacing
         leftStack.translatesAutoresizingMaskIntoConstraints = false

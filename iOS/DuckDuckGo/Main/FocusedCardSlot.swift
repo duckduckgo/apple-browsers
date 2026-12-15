@@ -40,9 +40,12 @@ final class FocusedCardSlot {
 
     private var layout: Layout = .top
 
-    private var showsTopBar = false {
-        didSet { setTopBarShown(showsTopBar) }
+    private var topBarState: FocusedTopBarState = .hidden {
+        didSet { applyTopBarState() }
     }
+
+    /// The top bar is up without Back, so a chat starting from here brings Back into the chat header.
+    var isTopBarShownWithoutBack: Bool { topBarState == .shown(withBack: false) }
 
     /// The card's layout is above the keyboard, which also holds through the dismiss that takes it back.
     var isAboveKeyboard: Bool { layout == .aboveKeyboard }
@@ -76,12 +79,12 @@ final class FocusedCardSlot {
         case .top, .bottom, .bottomUnderTopBar:
             settle(at: .top)
         }
-        showsTopBar = placement.movesBackToTopBar
+        topBarState = FocusedTopBarState(placement)
     }
 
     /// A card beside a bottom address bar stays put; only the top bar comes and goes with the placement.
     func placeBesideBottomBar(_ placement: FocusedInputPlacement) {
-        showsTopBar = placement.movesBackToTopBar
+        topBarState = FocusedTopBarState(placement)
     }
 
     /// The one real card moves between the top bar and the keyboard while it resizes; a crossfade between two
@@ -90,7 +93,7 @@ final class FocusedCardSlot {
         let target: Layout = placement == .aboveKeyboardUnderTopBar ? .aboveKeyboard : .top
         let applyLayout = { self.applyLayout(target) }
         layout = target
-        showsTopBar = placement.movesBackToTopBar
+        topBarState = FocusedTopBarState(placement)
         switch motion {
         case .glide:
             return mover.glide(applyLayout: applyLayout, animations: animations)
@@ -102,7 +105,7 @@ final class FocusedCardSlot {
 
     /// The NTP return travels from the top layout, with the card kept where it is on screen; measure the return after this.
     func leaveKeyboardForInlineReturn() {
-        showsTopBar = false
+        topBarState = .hidden
         guard layout == .aboveKeyboard else { return }
         mover.applyLayoutKeepingInputInPlace(layouts.applyCardTopLayout)
         layout = .top
@@ -111,7 +114,7 @@ final class FocusedCardSlot {
     /// Runs inside the dismiss animation. A card landing on the address bar travels back up into it, as the
     /// New Tab Page's does; otherwise it sinks away while the address bar fades in at the top.
     func leaveKeyboardForDismiss(entry: FocusedCardEntry, landsOnAddressBar: Bool) {
-        showsTopBar = false
+        topBarState = .hidden
         guard layout == .aboveKeyboard else { return }
         if entry == .travelsWithPage || landsOnAddressBar {
             layouts.applyCardTopLayout()
@@ -135,12 +138,13 @@ final class FocusedCardSlot {
     func reset() {
         mover.stop()
         settle(at: .top)
-        showsTopBar = false
+        topBarState = .hidden
     }
 
     /// For an exit whose next screen draws the same bar: it goes at once instead of folding away.
     func hideTopBarInPlace() {
         topBar?.hideInPlace()
+        topBarState = .hidden
     }
 
     // MARK: - Private
@@ -169,13 +173,16 @@ final class FocusedCardSlot {
     }
 
     /// Appears as the card leaves the top, in step with the content behind the card, which crossfades rather than moves.
-    private func setTopBarShown(_ shown: Bool) {
-        guard let bar = shown ? topBar ?? installTopBar() : topBar else { return }
-        if shown {
+    private func applyTopBarState() {
+        switch topBarState {
+        case .hidden:
+            topBar?.setShown(false)
+        case .shown(let withBack):
+            guard let bar = topBar ?? installTopBar() else { return }
             // Focus re-stacks the full-screen focused layers, so the bar goes back above them.
             space.insertSubview(bar, aboveSubview: topBarFloor)
+            bar.setShown(true, showsBack: withBack)
         }
-        bar.setShown(shown)
     }
 
     private func installTopBar() -> FocusedInputTopBarView? {
@@ -188,6 +195,16 @@ final class FocusedCardSlot {
         ])
         topBar = bar
         return bar
+    }
+}
+
+/// Whether the focused top bar is up, and whether Back sits in it or stays in the card.
+enum FocusedTopBarState: Equatable {
+    case hidden
+    case shown(withBack: Bool)
+
+    init(_ placement: FocusedInputPlacement) {
+        self = placement.showsTopBar ? .shown(withBack: placement.movesBackToTopBar) : .hidden
     }
 }
 

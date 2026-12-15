@@ -314,10 +314,19 @@ private extension MainViewController {
         }
     }
 
+    /// The chat's own header takes the top bar's place; a Back left in the card joins it beside Chats.
+    private func handTopBarToChatHeader() {
+        let slot = viewCoordinator.focusedCardSlot
+        let bringsBackIntoHeader = slot.isTopBarShownWithoutBack
+        slot.hideTopBarInPlace()
+        if bringsBackIntoHeader {
+            aiChatTabChatHeaderView?.revealLeadingButtonBesideChats()
+        }
+    }
+
     func handleHideOmnibarEditingIntent(animated: Bool, reattachingOmnibar: Bool) {
         if unifiedToggleInputCoordinator?.hasSubmittedPrompt == true {
-            // The chat's own header takes the top bar's place, so nothing in it moves.
-            viewCoordinator.focusedCardSlot.hideTopBarInPlace()
+            handTopBarToChatHeader()
         }
         if viewCoordinator.newTabPageInputPresentation.transition == .inlineInput,
            let coordinator = unifiedToggleInputCoordinator {

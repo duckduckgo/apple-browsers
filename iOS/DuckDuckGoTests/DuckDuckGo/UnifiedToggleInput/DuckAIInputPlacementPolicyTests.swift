@@ -108,6 +108,15 @@ struct DuckAIInputPlacementPolicyTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func backMovesToTheTopBarOnlyWhenTheCardLeavesTheAddressBar() {
+        #expect(FocusedInputPlacement.aboveKeyboardUnderTopBar.movesBackToTopBar)
+        #expect(!FocusedInputPlacement.bottomUnderTopBar.movesBackToTopBar)
+        #expect(FocusedInputPlacement.bottomUnderTopBar.showsTopBar)
+        #expect(!FocusedInputPlacement.bottom.showsTopBar)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func cardAtTheKeyboardTravelsOnlyWithThePageInlineInput() {
         #expect(FocusedCardEntry(newTabPageTransition: .inlineInput) == .travelsWithPage)
         #expect(FocusedCardEntry(newTabPageTransition: .omnibar) == .staysAtKeyboard)

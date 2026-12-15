@@ -405,7 +405,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// Under the sub-flag, a card above the keyboard keeps Return as a new line and sends with the card's button.
     private var returnInsertsNewlineAboveKeyboard: Bool {
-        placement.movesBackToTopBar && featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline)
+        placement.showsTopBar && featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline)
     }
 
     private var usesReturnKeySubmitButtonStyle: Bool {

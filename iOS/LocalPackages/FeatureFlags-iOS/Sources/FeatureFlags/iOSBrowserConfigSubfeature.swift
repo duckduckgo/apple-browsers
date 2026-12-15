@@ -141,6 +141,12 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220969131024441
     case floatingUIWebViewportInset
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188229?focus=true
+    case hideToolbarsMenuItem
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188208?focus=true
+    case toolbarRevealTelemetry
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220300732211487
     case duckAIAndInputLiquidGlass
 
@@ -176,9 +182,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/481882893211075/task/1219652686297425
     case deferredMemoryCacheDelete
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220432472832449
-    case searchSubmitPageCover
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220203462696863
     case idleReturnNewTabPageAtLaunch
 
@@ -208,4 +211,7 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221089270250297
     case backgroundTabPreviews
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721465
+    case offlineGames
 }

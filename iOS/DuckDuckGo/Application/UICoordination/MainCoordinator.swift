@@ -128,6 +128,8 @@ final class MainCoordinator {
          subscriptionService: SubscriptionService,
          voiceSearchHelper: VoiceSearchHelper,
          featureFlagger: FeatureFlagger,
+         downloadManager: DownloadManager,
+         downloadMetadataStore: DownloadMetadataStore,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
          aiChatSettings: AIChatSettings,
          fireproofing: Fireproofing,
@@ -254,6 +256,7 @@ final class MainCoordinator {
                                 contextualOnboardingLogic: daxDialogs,
                                 onboardingPixelReporter: reportingService.onboardingPixelReporter,
                                 featureFlagger: featureFlagger,
+                                downloadMetadataStore: downloadMetadataStore,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
                                 appSettings: appSettings,
@@ -286,6 +289,8 @@ final class MainCoordinator {
         // Start before any tab saves a decision, so each saved site keeps its favicon.
         _ = tabManager.sitePermissionsFavicons
         let fireExecutor = FireExecutor(tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         websiteDataManager: websiteDataManager,
                                         daxDialogsManager: daxDialogsManager,
                                         syncService: syncService.sync,
@@ -315,7 +320,11 @@ final class MainCoordinator {
             syncSetupAttemptTracker: syncSetupAttemptTracker,
             featureFlagger: featureFlagger
         )
-        let aiChatAddressBarExperience = AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+        let aiChatAddressBarExperience = AIChatAddressBarExperience(
+            featureFlagger: featureFlagger,
+            aiChatSettings: aiChatSettings,
+            pendingOnboardingSearchInputChoice: { onboardingSearchExperienceSettingsResolver.deferredValue }
+        )
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(
             keyValueStore: keyValueStore,
             idleReturnEligibilityManager: idleReturnEligibilityManager
@@ -334,6 +343,8 @@ final class MainCoordinator {
                                         appSettings: AppDependencyProvider.shared.appSettings,
                                         previewsSource: previewsSource,
                                         tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         syncPausedStateManager: syncService.syncErrorHandler,
                                         subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                         contextualOnboardingLogic: daxDialogs,

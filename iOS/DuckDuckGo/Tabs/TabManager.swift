@@ -153,6 +153,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     private let contextualOnboardingLogic: ContextualOnboardingLogic
     private let onboardingPixelReporter: OnboardingPixelReporting
     private let featureFlagger: FeatureFlagger
+    private let downloadMetadataStore: DownloadMetadataStore?
     private let isFloatingUIFeatureEnabledForCurrentLaunch: Bool
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
     private let pageTranslationOfferProvider: PageTranslationOfferProvider?
@@ -194,6 +195,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     @MainActor private(set) lazy var browserToolsService = AIChatBrowserToolsService(
         featureFlagger: featureFlagger,
         historyManager: historyManager,
+        downloadMetadataStore: downloadMetadataStore,
         bookmarksDatabase: bookmarksDatabase,
         bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
         sitePermissionsStore: sitePermissionsStore,
@@ -264,6 +266,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
          contextualOnboardingLogic: ContextualOnboardingLogic,
          onboardingPixelReporter: OnboardingPixelReporting,
          featureFlagger: FeatureFlagger,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          isFloatingUIFeatureEnabledForCurrentLaunch: Bool? = nil,
          sitePermissionsEnabled: Bool = AppDependencyProvider.shared.isSitePermissionsEnabled,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
@@ -318,6 +321,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.contextualOnboardingLogic = contextualOnboardingLogic
         self.onboardingPixelReporter = onboardingPixelReporter
         self.featureFlagger = featureFlagger
+        self.downloadMetadataStore = downloadMetadataStore
         self.isFloatingUIFeatureEnabledForCurrentLaunch = isFloatingUIFeatureEnabledForCurrentLaunch
             ?? featureFlagger.isFloatingUIFeatureEnabled()
         self.isSitePermissionsEnabled = sitePermissionsEnabled
@@ -562,6 +566,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.downloadMetadataStore = downloadMetadataStore
         controller.pageTranslationOfferProvider = pageTranslationOfferProvider
         controller.pageTranslator = pageTranslator
         controller.browserToolScopeFactory = { [weak self, weak tab] in
@@ -722,6 +727,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.downloadMetadataStore = downloadMetadataStore
         controller.pageTranslationOfferProvider = pageTranslationOfferProvider
         controller.pageTranslator = pageTranslator
         let owner = controller.tabModel

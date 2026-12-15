@@ -18,6 +18,7 @@
 //
 
 import DDGError
+import DDGNavigation
 import Foundation
 import WebKit
 
@@ -234,9 +235,10 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
             return
         }
 
+        let jsAlert = WebJSAlert(domain: frame.safeRequest?.url?.host ?? "", message: message, alertType: .confirm(handler: completionHandler))
         let alertController = UIAlertController(title: UserText.subscriptionConfirmTitle, message: message, preferredStyle: .alert)
-        alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in completionHandler(true) }))
-        alertController.addAction(UIAlertAction(title: UserText.actionCancel, style: .cancel, handler: { _ in completionHandler(false) }))
+        alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in jsAlert.complete(with: true, text: nil) }))
+        alertController.addAction(UIAlertAction(title: UserText.actionCancel, style: .cancel, handler: { _ in jsAlert.complete(with: false, text: nil) }))
         presenter.present(alertController, animated: true, completion: nil)
     }
     
@@ -247,8 +249,9 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
                 return
             }
 
+        let jsAlert = WebJSAlert(domain: frame.safeRequest?.url?.host ?? "", message: message, alertType: .alert(handler: completionHandler))
         let alertController = UIAlertController(title: "", message: message, preferredStyle: .alert)
-            alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in completionHandler() }))
+            alertController.addAction(UIAlertAction(title: UserText.actionOK, style: .default, handler: { _ in jsAlert.complete(with: true, text: nil) }))
             presenter.present(alertController, animated: true, completion: nil)
         }
     

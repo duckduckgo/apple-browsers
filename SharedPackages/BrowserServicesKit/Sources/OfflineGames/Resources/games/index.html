@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <style>
+            html,
+            body {
+                margin: 0;
+                /* The dark tokens, set by offline-entry.tsx; the literals cover the moment before it runs. */
+                background: var(--ds-surface-canvas, #1c1c1c);
+                color: var(--ds-text-primary, #fff);
+            }
+        </style>
+    <link rel="stylesheet" href="offline.css" /></head>
+    <body>
+        <div id="root"></div>
+    <script defer src="offline.js"></script></body>
+</html>

@@ -92,6 +92,64 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         super.tearDown()
     }
 
+    func testTabSwitcherDraftRestoresItsPagesWithoutTheAttachmentPickerFlag() throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
+        let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                        preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                        featureFlagger: flags)
+        coordinator.viewController.loadViewIfNeeded()
+        let url = try XCTUnwrap(URL(string: "https://example.com"))
+        let page = Tab(uid: "page", link: Link(title: nil, url: url), fireTab: false)
+        coordinator.browserTabAttachmentSourceProvider = { tabID in
+            MultiTabAttachmentSource(currentTabID: tabID, mode: .normal, tabsProvider: { [page] })
+        }
+        let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
+                                                         source: .tabPicker, isFromTabSwitcher: true)
+        coordinator.stageTabSwitcherDraft([attachment], for: "disabled")
+        coordinator.activateForTab("disabled")
+        XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty)
+
+        flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+        coordinator.activateForTab("draft")
+        XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
+        XCTAssertNotNil(coordinator.takeTabAttachmentRequest())
+    }
+
+    func testTabSwitcherDraftDropsUnavailablePagesWhenRestored() throws {
+        for closesSource in [true, false] {
+            let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+            let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                            featureFlagger: flags)
+            coordinator.viewController.loadViewIfNeeded()
+            let url = try XCTUnwrap(URL(string: "https://example.com"))
+            let page = Tab(uid: "page", link: Link(title: nil, url: url), fireTab: false)
+            var sourceTabs = [page]
+            coordinator.browserTabAttachmentSourceProvider = { tabID in
+                MultiTabAttachmentSource(currentTabID: tabID, mode: .normal, tabsProvider: { sourceTabs })
+            }
+            let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
+                                                             source: .tabPicker, isFromTabSwitcher: true)
+            coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+            coordinator.activateForTab("draft")
+            coordinator.setText("retained draft")
+            XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
+            coordinator.activateForTab("other")
+
+            if closesSource {
+                sourceTabs.removeAll()
+            } else {
+                flags.enabledFeatureFlags = []
+            }
+
+            coordinator.activateForTab("draft")
+            XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty, closesSource ? "Source closed" : "Feature disabled")
+            XCTAssertEqual(coordinator.currentText, "retained draft")
+            XCTAssertNil(coordinator.takeTabAttachmentRequest())
+        }
+    }
+
     func testAttachmentLayoutUsesAttachMoreTabsFlagOnEveryHost() throws {
         func findStrip(in view: UIView) -> UnifiedToggleInputAttachmentsStripView? {
             if let strip = view as? UnifiedToggleInputAttachmentsStripView { return strip }
@@ -1031,6 +1089,15 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut.showExpanded()
         XCTAssertEqual(sut.displayState, .aiTab(.expanded),
                        "Unlocking must restore normal showExpanded behaviour")
+    }
+
+    func test_setOnboardingControlsLocked_disablesTheChatsButtonUntilUnlocked() {
+        sut.setOnboardingControlsLocked(true)
+        XCTAssertFalse(sut.viewController.aiTabChatsButton.isEnabled,
+                       "The iPad Chats button must not open the chats list while the onboarding lock is active")
+
+        sut.setOnboardingControlsLocked(false)
+        XCTAssertTrue(sut.viewController.aiTabChatsButton.isEnabled)
     }
 
     // MARK: - Display State: hide

@@ -142,6 +142,24 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func privacyConfigFeaturesBecomeALaunchArgumentThatChangesTheBundledConfig() throws {
+        let unknownFeature = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"notAFeature": "disabled"}}}"#)
+        let unknownState = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"toggleReports": "enabeld"}}}"#)
+        #expect(!unknownFeature.isSuccess)
+        #expect(!unknownState.isSuccess)
+        #expect(launchArguments.isEmpty)
+
+        let valid = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"toggleReports": "disabled"}}}"#)
+        #expect(valid.isSuccess)
+
+        let json = try #require(launchArguments[AppPrivacyConfigurationDataProvider.featureStatesLaunchArgument])
+        let states = try JSONDecoder().decode([String: String].self, from: Data(json.utf8))
+        let config = try PrivacyConfigurationData(data: AppPrivacyConfigurationDataProvider.bundledConfig(applying: states))
+        #expect(config.features[PrivacyFeature.toggleReports.rawValue]?.state == "disabled")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func tabsAreRestoredWithTheLastOneSelected() throws {
         _ = try tabsPersistence.saveSynchronously(model: TabsModel(desktop: false, mode: .fire), for: .fire).get()
 
@@ -240,6 +258,24 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func keyboardOnNewTabUpdatesKeyboardSettings() throws {
+        let outcome = try apply(#"{"settings.keyboard.onNewTab": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!KeyboardSettings(defaults: defaults).onNewTab)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func disableAnimationsIsALaunchArgumentForOneLaunch() throws {
+        let outcome = try apply(#"{"debug.disableAnimations": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(launchArguments == [LaunchOptionsHandler.disableAnimations: "true"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""
         {"duckAI": {"enabled": true, "addressBar": false, "searchInput": true, "tabSwitcher": false, "defaultOmnibarMode": "duckAI",
@@ -276,10 +312,21 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func canResetToolbarRevealTipFromLaunchProfile() throws {
+        #expect(!ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+
+        let outcome = try apply(#"{"debug.resetToolbarRevealTip": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func debugMenuOptionsAreReadBackByTheApp() throws {
         let outcome = try apply(#"""
         {"internalUser": true,
-         "debug": {"onboarding": {"userType": "returningUser", "flowType": "duckAI"},
+         "debug": {"onboarding": {"userType": "returningUser", "flowType": "duckAI", "forceRestorePromptEligible": true},
                    "duckAI": {"customURL": "http://localhost:8080/chat"},
                    "idleReturnThresholdSeconds": 5,
                    "syncEnvironment": "Development",
@@ -290,6 +337,7 @@ final class IOSLaunchSettingsTests {
         #expect(outcome.isSuccess)
         #expect(appSettings.onboardingUserType == .returningUser)
         #expect(appSettings.onboardingFlowType == .duckAI)
+        #expect(appSettings.onboardingForceRestorePromptEligible)
         #expect(AIChatDebugSettings(userDefault: defaults).customURL == "http://localhost:8080/chat")
         let idleReturnOverrides: some KeyedStoring<IdleReturnDebugOverridesKeys> = defaults.keyedStoring()
         #expect(idleReturnOverrides.thresholdSecondsOverride == 5)

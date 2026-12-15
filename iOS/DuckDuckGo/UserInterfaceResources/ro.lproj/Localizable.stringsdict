@@ -838,5 +838,23 @@ I-am blocat!
 			<string>%1$d de cuvinte</string>
 		</dict>
 	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%2$d nou</string>
+			<key>few</key>
+			<string>%2$d noi</string>
+			<key>other</key>
+			<string>%2$d noi</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

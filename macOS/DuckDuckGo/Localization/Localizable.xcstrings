@@ -61,6 +61,54 @@
         }
       }
     },
+    "tab.context.menu.show.tabs.vertically" : {
+      "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Vertically"
+          }
+        }
+      }
+    },
+    "tab.sidebar.expand.while.hovering" : {
+      "comment" : "Menu item that, when checked, opens the collapsed vertical tab sidebar over the page while the pointer rests on it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand While Hovering"
+          }
+        }
+      }
+    },
+    "tab.sidebar.options" : {
+      "comment" : "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sidebar Options"
+          }
+        }
+      }
+    },
+    "tab.sidebar.show.tabs.horizontally" : {
+      "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Horizontally"
+          }
+        }
+      }
+    },
     "⚠️ Notes are deprecated." : {
       "localizations" : {
         "de" : {
@@ -2851,6 +2899,66 @@
         }
       }
     },
+    "aichat.attach-tabs.page-unreadable" : {
+      "comment" : "Error shown when a tab the user attached to the Duck.ai prompt can't be read (it timed out, has no content or failed to load), so it wasn't attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Seite kann nicht gelesen werden. Versuche, sie erneut anzuhängen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This page can't be read. Try adding it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta página no se puede leer. Intenta adjuntarla de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette page ne peut pas être lue. Réessayez de la joindre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere questa pagina. Prova ad allegarla di nuovo."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina kan niet worden gelezen. Probeer de pagina opnieuw toe te voegen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można odczytać tej strony. Spróbuj załączyć ją ponownie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler esta página. Tenta anexá-la novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эту страницу невозможно прочитать. Попробуйте прикрепить её ещё раз."
+          }
+        }
+      }
+    },
     "aichat.attach-tabs.stale-selection" : {
       "comment" : "Error shown when a tab picked from the attach menu, the add-tabs modal or the @-mention picker can't be attached because it has closed or moved to another page since the list was built",
       "extractionState" : "extracted_with_value",
@@ -2924,7 +3032,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only attach %d files per conversation."
+            "value" : "You can only add %d files per conversation."
           }
         },
         "es" : {
@@ -3044,7 +3152,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The attached files exceed the total size limit of %d MB."
+            "value" : "The added files exceed the total size limit of %dMB."
           }
         },
         "es" : {
@@ -3104,7 +3212,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This file is too large. The maximum file size is %d MB."
+            "value" : "This file is too large. The maximum file size is %dMB."
           }
         },
         "es" : {
@@ -3164,7 +3272,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "One of the files attached has more pages than we support. Please upload files with %d pages or fewer."
+            "value" : "One of the files added has more pages than we support. Please add files with %d pages or fewer."
           }
         },
         "es" : {
@@ -3284,7 +3392,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only attach %d images per conversation."
+            "value" : "You can only add %d images per conversation."
           }
         },
         "es" : {
@@ -3344,7 +3452,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only attach %d images at a time."
+            "value" : "You can only add %d images at a time."
           }
         },
         "es" : {
@@ -3764,7 +3872,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This file type is not supported, please attach a %1$@ or %2$@."
+            "value" : "The file type is not supported. Please add a %1$@ or %2$@."
           }
         },
         "es" : {
@@ -3824,7 +3932,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This file type is not supported, please attach a %@."
+            "value" : "The file type is not supported. Please add a %@."
           }
         },
         "es" : {
@@ -9289,6 +9397,966 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.birthday-card" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geburtstagskarte erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear una tarjeta de cumpleaños"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une carte d’anniversaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un biglietto di compleanno"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verjaardagskaart maken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz kartkę urodzinową"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria um cartão de aniversário"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сделать открытку на день рождения"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.birthday-card.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Geburtstagskarte zum [30.] Geburtstag erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card for a [30th] birthday"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una tarjeta de cumpleaños para celebrar el [30.º] cumpleaños"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée une carte d’anniversaire pour un [30e] anniversaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un biglietto per un [30°] compleanno"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak een verjaardagskaart voor een [30e] verjaardag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz kartkę urodzinową na [30.] urodziny"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria um cartão de aniversário para um [30.º] aniversário"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сделать открытку на [30-й] день рождения"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comic erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un cómic"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une bande dessinée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un fumetto"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een strip maken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz komiks"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar uma banda desenhada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать комикс"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstelle einen Comic-Strip von [einer Ente, die Surfen lernt]"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic strip of [a duck learning to surf]"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una tira cómica de [un pato aprendiendo a surfear]"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée une bande dessinée avec [un canard qui apprend à surfer]"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una striscia a fumetti di [un'anatra che impara a fare surf]"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak een stripverhaal van [een eend die leert surfen]"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz komiks, w którym występuje [kaczka ucząca się surfować]"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria uma tira de banda desenhada de [um pato a aprender a fazer surf]"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создай комикс [об утке, которая учится кататься на сёрфе]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestalte deinen Raum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design your space"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diseña tu espacio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aménagez votre espace"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progetta il tuo spazio"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontwerp je ruimte"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaprojektuj swoją przestrzeń"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projeta o teu espaço"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создайте дизайн пространства"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestalte mein Wohnzimmer im [gemütlichen, minimalistischen Stil] um"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Redesign my living room in [a cozy, minimal style]"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rediseña mi salón con [un estilo acogedor y minimalista]"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redécore mon salon dans [un style chaleureux et minimaliste]"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprogetta il mio soggiorno in [uno stile accogliente e minimalista]"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geef mijn woonkamer een make-over in [een gezellige, minimalistische stijl]"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeprojektuj mój salon w [przytulnym, minimalistycznym stylu]"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesenha a minha sala de estar num [estilo acolhedor e minimalista]"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Преобразить мою гостиную в [уютном минималистичном стиле]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sticker gestalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design a sticker"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diseñar una pegatina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un autocollant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un adesivo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sticker ontwerpen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaprojektuj naklejkę"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria um autocolante"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать стикер"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichne einen Sticker mit [einer Ente mit Sonnenbrille]"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Draw a sticker of [a duck wearing sunglasses]"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibuja una pegatina de [un pato con gafas de sol]"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessine un autocollant représentant [un canard portant des lunettes de soleil]"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disegna un adesivo di [un'anatra con gli occhiali da sole]"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teken een sticker van [een eend met een zonnebril op]"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narysuj naklejkę przedstawiającą [kaczkę w okularach przeciwsłonecznych]"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenha um autocolante de [um pato com óculos de sol]"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нарисовать стикер с [уткой в солнцезащитных очках]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.action-items" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben finden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Find action items"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar las tareas pendientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver les actions à mener"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Individua le attività da svolgere"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actiepunten vinden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znajdź zadania do wykonania"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontra as tarefas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти задачи"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.key-points" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die wichtigsten Punkte auflisten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "List the key points"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enumerar los puntos clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lister les points clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elenca i punti chiave"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belangrijkste punten opsommen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wypisz najważniejsze punkty"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista os pontos principais"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перечисли основные моменты"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.summarize" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei zusammenfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Summarize this file"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume este archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumer ce fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riassumi questo file"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit bestand samenvatten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podsumuj ten plik"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume este ficheiro"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кратко изложи содержимое файла"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.translate" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate this file"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduce este archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduire ce fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduci questo file"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertaal dit bestand"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przetłumacz ten plik"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduz este ficheiro"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переведи этот файл"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.clean-up" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild aufräumen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clean up image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retocar la imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retoucher l’image"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripulisci immagine"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afbeelding opschonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oczyść obraz"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melhora a imagem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить изображение"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.describe" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibe dieses Bild"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe this image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe esta imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décris cette image"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descrivi questa immagine"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschrijf deze afbeelding"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opisz ten obraz"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descreve esta imagem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Опиши это изображение"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.remove-background" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergrund entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove the background"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar el fondo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l’arrière-plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina sfondo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijder de achtergrond"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń tło"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove o fundo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить фон"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.sketch" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In eine Skizze umwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn into a sketch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en un boceto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer en croquis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma in uno schizzo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak er een schets van"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamień na szkic"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transforma-a num esboço"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Преврати в эскиз"
           }
         }
       }
@@ -16700,7 +17768,7 @@
     },
     "autofill.content-stored-securely.identities" : {
       "comment" : "Explanatory text about the secure storage of autofill information",
-      "extractionState" : "extracted_with_value",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19454,6 +20522,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настройки"
+          }
+        }
+      }
+    },
+    "autofill.settings.section.identities-and-credit-cards" : {
+      "comment" : "Identities and Credit Cards section title in the Autofill Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Identities and Credit Cards"
+          }
+        }
+      }
+    },
+    "autofill.settings.section.passwords" : {
+      "comment" : "Passwords section title in the Autofill Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Passwords"
+          }
+        }
+      }
+    },
+    "autofill.settings.subtitle" : {
+      "comment" : "Subtitle below the Passwords & Autofill title in Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Passwords, identities, and credit cards are stored securely on your device."
           }
         }
       }
@@ -36120,7 +37224,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hierdoor wordt Automatisch invullen alleen uitgeschakeld voor Duuck Addresses in deze browser. \n\n "
+            "value" : "Als standaard instellen…"
           }
         },
         "pl" : {
@@ -42309,66 +43413,6 @@
         }
       }
     },
-    "duckai.menu.new" : {
-      "comment" : "Menu item to launch AI Chat",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Duck.ai-Chat"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "New Duck.ai Chat"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuevo chat de Duck.ai"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouveau chat Duck.ai"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuova chat Duck.ai"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nieuwe Duck.ai Chat"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nowy czat Duck.ai"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nova conversa Duck.ai"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Новый чат Duck.ai"
-          }
-        }
-      }
-    },
     "duckai.menu.new-chat" : {
       "comment" : "Duck.ai menu item to start a new chat",
       "extractionState" : "extracted_with_value",
@@ -42732,10 +43776,58 @@
       "comment" : "Duck.ai menu item shown on a page in another language. It opens the sidebar with the page attached and asks Duck.ai to translate and summarize it",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersetzen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Translate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduce"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduci"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertalen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przetłumacz"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduzir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перевести"
           }
         }
       }
@@ -70489,126 +71581,6 @@
         }
       }
     },
-    "import.summary.bookmarks.imported" : {
-      "comment" : "Summary text showing number of bookmarks successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Lesezeichen: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bookmarks Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores importados: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signets importés : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnalibri importati: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bladwijzers geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane zakładki: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores Importados: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано закладок: %d"
-          }
-        }
-      }
-    },
-    "import.summary.bookmarks.imported.partial" : {
-      "comment" : "Summary text showing number of bookmarks successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Lesezeichen: %1$d / %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bookmarks Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores importados: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signets importés : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnalibri importati: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bladwijzers geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane zakładki: %1$d/%2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores Importados: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано закладок: %1$d из %2$d"
-          }
-        }
-      }
-    },
     "import.summary.bookmarks.partial" : {
       "comment" : "Summary text showing number of bookmarks successfully imported out of total attempted",
       "extractionState" : "extracted_with_value",
@@ -70725,126 +71697,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импортировано платежных карт: %d"
-          }
-        }
-      }
-    },
-    "import.summary.credit.cards.imported" : {
-      "comment" : "Summary text showing number of credit cards successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Kreditkarten: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Credit Cards Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tarjetas de crédito importadas: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartes bancaires importées : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte di credito importate: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creditcards geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane karty kredytowe: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartões de crédito importados: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано кредитных карт: %d"
-          }
-        }
-      }
-    },
-    "import.summary.credit.cards.imported.partial" : {
-      "comment" : "Summary text showing number of credit cards successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Kreditkarten: %1$d von %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Credit Cards Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tarjetas de crédito importadas: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartes bancaires importées : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte di credito importate: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creditcards geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane karty kredytowe: %1$d / %2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartões de crédito importados: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано кредитных карт: %1$d из %2$d"
           }
         }
       }
@@ -71816,126 +72668,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Паролей: %d"
-          }
-        }
-      }
-    },
-    "import.summary.passwords.imported" : {
-      "comment" : "Summary text showing number of passwords successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Passwörter: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Passwords Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contraseñas importadas: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mots de passe importés : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password importate: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wachtwoorden geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane hasła: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palavras-passe importadas: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано паролей: %d"
-          }
-        }
-      }
-    },
-    "import.summary.passwords.imported.partial" : {
-      "comment" : "Summary text showing number of passwords successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Passwörter: %1$d / %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Passwords Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contraseñas importadas: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mots de passe importés : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password importate: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wachtwoorden geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane hasła: %1$d z %2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palavras-passe importadas: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано паролей: %1$d из %2$d"
           }
         }
       }
@@ -80876,6 +81608,126 @@
         }
       }
     },
+    "offline-games.card.play" : {
+      "comment" : "Link on the no-connection error page that opens games that work offline",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Spiel spielen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Play a game?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Jugar a un juego?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jouer à un jeu ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuoi giocare?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een spelletje spelen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masz ochotę na grę?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jogar um jogo?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сыграть в игру?"
+          }
+        }
+      }
+    },
+    "offline-games.title" : {
+      "comment" : "Address bar title of the page with games that work offline, shown as DuckDuckGo > Games",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spiele"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Games"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeux"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partite"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spellen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gry"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jogos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Игры"
+          }
+        }
+      }
+    },
     "ok" : {
       "comment" : "OK button",
       "extractionState" : "extracted_with_value",
@@ -81070,12 +81922,6 @@
               "formatSpecifier" : "d",
               "variations" : {
                 "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Tracker wurden blockiert"
-                    }
-                  },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
@@ -81104,12 +81950,6 @@
               "formatSpecifier" : "d",
               "variations" : {
                 "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "new",
-                      "value" : "%arg Trackers Blocked"
-                    }
-                  },
                   "one" : {
                     "stringUnit" : {
                       "state" : "new",
@@ -81240,12 +82080,6 @@
               "formatSpecifier" : "d",
               "variations" : {
                 "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg trackers geblokkeerd"
-                    }
-                  },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
@@ -86768,66 +87602,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DuckDuckGo блокирует автовоспроизведение видео со звуком на большинстве сайтов. Настройки для этого сайта можно изменить здесь; для изменения настроек для всех сайтов перейдите в"
-          }
-        }
-      }
-    },
-    "permission.center.autoplay.disclaimer.settings.link" : {
-      "comment" : "Clickable label in the autoplay disclaimer UI that opens the General settings pane",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen → Allgemein → Berechtigungen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Settings → General → Permissions."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes → General → Permisos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paramètres → Général → Autorisations."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impostazioni → Generali → Autorizzazioni."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instellingen → Algemeen → Toestemmingen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ustawienia → Ogólne → Uprawnienia."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Definições → Geral → Permissões."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Настройки → Общие → Разрешения."
           }
         }
       }
@@ -94609,6 +95383,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сохраненных карт пока нет"
+          }
+        }
+      }
+    },
+    "pm.empty.default.button.passwords.title" : {
+      "comment" : "Import passwords button title for the passwords empty state",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import Passwords"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar contraseñas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer les mots de passe"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa password"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachtwoorden importeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importuj hasła"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar palavras-passe"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт паролей"
           }
         }
       }
@@ -103372,6 +104206,18 @@
         }
       }
     },
+    "preferences.appearance.show.tabs.vertically" : {
+      "comment" : "Appearance setting that replaces the horizontal tab bar with a vertical list of tabs at the side of the window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show tabs vertically"
+          }
+        }
+      }
+    },
     "preferences.appearance.sync-app-icon-with-theme" : {
       "comment" : "Checkbox option to sync the app icon with the selected theme",
       "extractionState" : "extracted_with_value",
@@ -103908,126 +104754,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В этом браузере включено автозаполнение для:"
-          }
-        }
-      }
-    },
-    "preferences.autoplay.caption" : {
-      "comment" : "Caption for the autoplay blocking preference picker in General preferences",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gilt nicht für Videos, die im Duck Player geöffnet werden, wenn die Option „Videos beim Öffnen im Duck Player automatisch abspielen“ aktiviert ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Doesn't apply to videos opened in Duck Player when 'Autoplay videos when opened in Duck Player' is on."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se aplica a los vídeos que se abren en Duck Player cuando la opción «Reproducir automáticamente los vídeos cuando se abran en Duck Player» está activada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne s'applique pas aux vidéos ouvertes dans Duck Player lorsque l'option « Lecture automatique des vidéos ouvertes dans Duck Player » est activée."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non si applica ai video aperti in Duck Player quando l'opzione \"Riproduzione automatica dei video quando li apri in Duck Player\" è attiva."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niet van toepassing op video's die worden geopend in Duck Player wanneer 'Video's automatisch afspelen wanneer geopend in Duck Player' is ingeschakeld."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie dotyczy filmów otwieranych w Duck Player, gdy opcja „Automatyczne odtwarzanie filmów po otwarciu w Duck Player” jest włączona."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não se aplica a vídeos abertos no Duck Player quando a opção \"Reproduzir vídeos automaticamente quando abertos no Duck Player\" estiver ativada."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не относится к видео, открытым в Duck Player, когда включена опция «Автовоспроизведение видео при открытии в Duck Player»."
-          }
-        }
-      }
-    },
-    "preferences.autoplay.label" : {
-      "comment" : "Label for the autoplay blocking preference picker in General preferences",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Website-Medien automatisch abspielen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Autoplay website media"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reproducción automática de medios web"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lecture automatique des médias du site web"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Riproduzione automatica dei contenuti multimediali dei siti web"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisch afspelen van websitemedia"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatyczne odtwarzanie multimediów w witrynach"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reproduzir multimédia do website automaticamente"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Автовоспроизведение медиа на сайте"
           }
         }
       }
@@ -121930,66 +122656,6 @@
         }
       }
     },
-    "sync.close-setup-v2.confirmation.action" : {
-      "comment" : "Button that confirms closing the Sync setup dialog before the devices finished connecting",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schließen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Close"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cerrar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fermer"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chiudi"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sluiten"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zamknij"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fechar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Закрыть"
-          }
-        }
-      }
-    },
     "sync.close-setup-v2.confirmation.message" : {
       "comment" : "Message of the confirmation shown when closing the Sync setup dialog before the devices finished connecting",
       "extractionState" : "extracted_with_value",
@@ -122046,66 +122712,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Если закрыть это окно, подключение к Sync & Backup будет прервано."
-          }
-        }
-      }
-    },
-    "sync.close-setup-v2.confirmation.title" : {
-      "comment" : "Title of the confirmation shown when closing the Sync setup dialog before the devices finished connecting",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bist du sicher, dass du dieses Fenster schließen möchtest?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Are you sure you want to close this window?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Seguro que quieres cerrar esta ventana?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voulez-vous vraiment fermer cette fenêtre ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chiudere la finestra?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weet je zeker dat je dit venster wilt sluiten?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Czy na pewno chcesz zamknąć to okno?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tens a certeza de que pretendes fechar esta janela?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вы уверены, что хотите закрыть это окно?"
           }
         }
       }
@@ -123726,6 +124332,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Примечания к релизу"
+          }
+        }
+      }
+    },
+    "tab.sidebar.accessibility.label" : {
+      "comment" : "Accessibility label read by VoiceOver for the vertical list of tabs at the side of the window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs"
+          }
+        }
+      }
+    },
+    "tab.sidebar.close.tabs.above" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed above it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close Tabs Above"
+          }
+        }
+      }
+    },
+    "tab.sidebar.close.tabs.below" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed below it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close Tabs Below"
+          }
+        }
+      }
+    },
+    "tab.sidebar.collapse" : {
+      "comment" : "View menu item and button label that narrows the vertical list of tabs at the side of the window to an icon rail",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Collapse Tab Sidebar"
+          }
+        }
+      }
+    },
+    "tab.sidebar.expand" : {
+      "comment" : "View menu item and button label that widens the icon rail at the side of the window to the full vertical list of tabs",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand Tab Sidebar"
+          }
+        }
+      }
+    },
+    "tab.sidebar.move.tab.down" : {
+      "comment" : "VoiceOver action that moves a tab one place down in the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move Down"
+          }
+        }
+      }
+    },
+    "tab.sidebar.move.tab.up" : {
+      "comment" : "VoiceOver action that moves a tab one place up in the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move Up"
+          }
+        }
+      }
+    },
+    "tab.sidebar.new.tab.below" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Opens a new tab listed just below it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Tab Below"
+          }
+        }
+      }
+    },
+    "tab.sidebar.pinned.tabs" : {
+      "comment" : "Accessibility label read by VoiceOver for the grid of pinned tabs at the top of the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pinned Tabs"
           }
         }
       }
@@ -136707,6 +137421,78 @@
         }
       }
     },
+    "webExtensions.promo.discover.button" : {
+      "comment" : "Button in the extensions promo that opens the Extensions settings pane",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View Extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.message" : {
+      "comment" : "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like 1Password now work in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.title" : {
+      "comment" : "Title of the promo that points to the password manager extensions DuckDuckGo supports",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add your password manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.button" : {
+      "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add Extension"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.message" : {
+      "comment" : "Body of the promo that offers to add the password manager extension the user had in another browser",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Want to install it here too?"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.title" : {
+      "comment" : "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You used %1$@ in %2$@"
+          }
+        }
+      }
+    },
     "webExtensions.remove.button" : {
       "comment" : "Confirm removing an extension from its toolbar button",
       "extractionState" : "extracted_with_value",
@@ -140734,7 +141520,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr. Abonniere noch heute erneut und spare 25 %.\nZeitlich begrenztes Angebot."
+            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr.\nAbonniere noch heute erneut und spare 25 %. Zeitlich begrenztes Angebot."
           }
         },
         "en" : {
@@ -140746,43 +141532,43 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más. Vuelve a suscribirte hoy y ahorra un 25 %.Oferta por tiempo limitado."
+            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más.\nVuelve a suscribirte hoy y ahorra un 25 %. Oferta por tiempo limitado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore. Réabonnez-vous aujourd'hui et économisez 25 %.Offre à durée limitée."
+            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore.\nRéabonnez-vous aujourd'hui et économisez 25 %. Offre à durée limitée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora. Rinnova oggi stesso e risparmia il 25%.\nOfferta a tempo limitato."
+            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora.\nRinnova oggi stesso e risparmia il 25%. Offerta a tempo limitato."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Blijf beschermd met onze VPN, private AI en meer. Meld je vandaag nog opnieuw aan en bespaar 25%.\nTijdelijke aanbieding."
+            "value" : "Blijf beschermd met onze VPN, private AI en meer.\nMeld je vandaag nog opnieuw aan en bespaar 25%. Tijdelijke aanbieding."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zachowaj bezpieczeństwo dzięki naszej sieci VPN, prywatnej AI i innym usługom.Odnów subskrypcję już dziś i zaoszczędź 25%. Oferta ograniczona czasowo."
+            "value" : "Zachowaj bezpieczeństwo dzięki naszej sieci VPN, prywatnej AI i innym usługom.\nOdnów subskrypcję już dziś i zaoszczędź 25%. Oferta ograniczona czasowo."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais. Volta a subscrever hoje mesmo e poupa 25%.Oferta por tempo limitado."
+            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais.\nVolta a subscrever hoje mesmo e poupa 25%. Oferta por tempo limitado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Всегда под защитой: VPN, приватный ИИ и не только.Скидка 25% при возобновлении подписки. Срок действия предложения ограничен."
+            "value" : "Всегда под защитой: VPN, приватный ИИ и не только.\nСкидка 25% при возобновлении подписки. Срок действия предложения ограничен."
           }
         }
       }
@@ -141034,7 +141820,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr. Abonniere noch heute erneut und spare 25 %.\nZeitlich begrenztes Angebot."
+            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr.\nAbonniere noch heute erneut und spare 25 %. Zeitlich begrenztes Angebot."
           }
         },
         "en" : {
@@ -141046,25 +141832,25 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más. Vuelve a suscribirte hoy y ahorra un 25 %.Oferta por tiempo limitado."
+            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más.\nVuelve a suscribirte hoy y ahorra un 25 %. Oferta por tiempo limitado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore. Réabonnez-vous aujourd'hui et économisez 25 %.Offre à durée limitée."
+            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore.\nRéabonnez-vous aujourd'hui et économisez 25 %. Offre à durée limitée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora. Rinnova oggi stesso e risparmia il 25%.\nOfferta a tempo limitato."
+            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora.\nRinnova oggi stesso e risparmia il 25%. Offerta a tempo limitato."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Blijf beschermd met onze VPN, private AI en meer. Meld je vandaag nog opnieuw aan en bespaar 25%.\nTijdelijke aanbieding."
+            "value" : "Blijf beschermd met onze VPN, private AI en meer.\nMeld je vandaag nog opnieuw aan en bespaar 25%. Tijdelijke aanbieding."
           }
         },
         "pl" : {
@@ -141076,13 +141862,13 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais. Volta a subscrever hoje mesmo e poupa 25%.Oferta por tempo limitado."
+            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais.\nVolta a subscrever hoje mesmo e poupa 25%. Oferta por tempo limitado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вы всегда под защитой: VPN, приватный ИИ и многое другое.Скидка 25% при возобновлении подписки. Срок акции ограничен."
+            "value" : "Вы всегда под защитой: VPN, приватный ИИ и многое другое.\nСкидка 25% при возобновлении подписки. Срок акции ограничен."
           }
         }
       }
@@ -141415,198 +142201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уменьшить масштаб"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.remove-background" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove the background"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.clean-up" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Clean up image"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.describe" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Describe this image"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.sketch" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn into a sketch"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.summarize" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Summarize this file"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.key-points" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "List the key points"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.translate" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Translate this file"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.action-items" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Find action items"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.birthday-card" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Make a birthday card"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.sticker" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Design a sticker"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.comic" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Create a comic"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.space" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Design your space"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.birthday-card.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Make a birthday card for a [30th] birthday"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.sticker.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Draw a sticker of [a duck wearing sunglasses]"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.comic.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Create a comic strip of [a duck learning to surf]"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.space.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Redesign my living room in [a cozy, minimal style]"
           }
         }
       }

@@ -2,6 +2,39 @@
     // This file will define pixels sent by the native experiments framework
     "defaultSuffixes": [],
     "activeExperiments": {
+        "onboardingThemeVariantExperiment": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "app_use_days": {
+                    "description": "Number of distinct app-use days in D1-14, D1-7 and D8-14",
+                    "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]
+                },
+                "onboarding_completed": {
+                    "description": "Onboarding completed within D0-1 or D0-7, in either cohort",
+                    "enum": ["1"]
+                },
+                "non_default_theme": {
+                    "description": "An active user has a non-default browser theme in D5-7 or D8-14, in either cohort",
+                    "enum": ["1"]
+                },
+                "customize_step_shown": {
+                    "description": "The customization step was shown in D0-14, including control users who would have seen the theme row",
+                    "enum": ["1"]
+                },
+                "theme_row_shown": {
+                    "description": "The theme row was shown to a treatment user in D0-14",
+                    "enum": ["1"]
+                },
+                "theme_row_skipped": {
+                    "description": "A treatment user skipped the theme row in D0-14",
+                    "enum": ["1"]
+                },
+                "theme_selected": {
+                    "description": "A treatment user kept a theme different from the one at onboarding start, once on completing or leaving customization in D0-14",
+                    "enum": ["default", "coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"]
+                }
+            }
+        },
         "onboardingFavoritesStepExperiment": {
             "cohorts": ["control", "treatment"],
             "metrics": {

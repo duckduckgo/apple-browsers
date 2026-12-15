@@ -210,6 +210,18 @@ final class OnboardingUserScriptTests: XCTestCase {
     }
 
     @MainActor
+    func testThemeRowTelemetryIsDecodedAndForwarded() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "telemetryEvent"))
+
+        for (name, expected) in [("row_shown", OnboardingUserScript.TelemetryEvent.rowShown(.theme)), ("row_skipped", .rowSkipped(.theme))] {
+            let result = try await handler(["attributes": ["name": name, "value": "theme"]], WKScriptMessage.mock())
+
+            XCTAssertNil(result)
+            XCTAssertEqual(mockManager.reportedTelemetryEvent, expected)
+        }
+    }
+
+    @MainActor
     func testSetThemeVariant_AppliesEverySupportedColorAndReturnsNoReply() async throws {
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "setThemeVariant"))
 

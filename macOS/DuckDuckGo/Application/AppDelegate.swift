@@ -2149,6 +2149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func fireThemeDailyPixel() {
         PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeManager.theme.name), frequency: .daily)
+        ThemeVariantExperiment(featureFlagger: featureFlagger).record(.appBecameActive(currentThemeVariant: appearancePreferences.themeName.rawValue))
     }
 
     private func initializeSync() {
@@ -2319,7 +2320,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
 
             // 6. EventHub pending telemetry flush
-            .perform { [eventHubIntegration] in
+            .perform { [eventHubIntegration, featureFlagger] in
+                ThemeVariantExperiment(featureFlagger: featureFlagger).record(.onboardingClosed)
                 eventHubIntegration.applicationWillTerminate()
             },
 

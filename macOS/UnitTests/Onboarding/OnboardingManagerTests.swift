@@ -627,6 +627,21 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(reloadedPreferences.themeAppearance, appearancePreferences.themeAppearance)
     }
 
+    @MainActor
+    func testThemeMetrics_CustomizeAndThemeRowHooksUseTheExperiment() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+
+        manager.stepShown(step: .customize)
+        manager.reportTelemetryEvent(.rowShown(.theme))
+        manager.reportTelemetryEvent(.rowSkipped(.theme))
+        manager.stepCompleted(step: .customize)
+
+        XCTAssertEqual(instrumentation.events, [
+            .customizeStepShown, .themeRowShown, .themeRowSkipped, .customizeStepCompleted(currentThemeVariant: "default")
+        ])
+    }
+
     // MARK: Shared pixels
 
     func testWelcomeShownPixelFired_WhenOnboardingStarted() {
@@ -1255,7 +1270,7 @@ class OnboardingManagerTests: XCTestCase {
 @MainActor
 private extension OnboardingManagerTests {
 
-    func makeManager(featureFlagger: FeatureFlagger) -> OnboardingActionsManager {
+    func makeManager(featureFlagger: FeatureFlagger, themeVariantExperiment: ThemeVariantExperimentInstrumentation? = nil) -> OnboardingActionsManager {
         OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -1268,6 +1283,9 @@ private extension OnboardingManagerTests {
             aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
             featureFlagger: featureFlagger,
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            themeVariantExperiment: themeVariantExperiment ?? ThemeVariantExperiment(
+                featureFlagger: featureFlagger, keyValueStore: MockKeyValueStore(), fireExperimentPixel: { _, _, _, _ in }
+            ),
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
@@ -1352,6 +1370,13 @@ private extension OnboardingManagerTests {
             internalUserDecider: MockInternalUserDecider()
         )
     }
+}
+
+private final class CapturingThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
+    var events: [ThemeVariantExperimentMetrics.Event] = []
+
+    func enroll(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort? { nil }
+    func record(_ event: ThemeVariantExperimentMetrics.Event) { events.append(event) }
 }
 
 private final class BrowserColorExperimentStore: ExperimentsDataStoring {

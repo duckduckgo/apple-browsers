@@ -57,6 +57,7 @@ enum OnboardingRow: String, Decodable {
     case dock
     case dockInstructions = "dock-instructions"
     case dataImport = "import"
+    case theme
 }
 
 enum OnboardingOption: String {
@@ -170,6 +171,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
+    private let themeVariantExperiment: ThemeVariantExperimentInstrumentation
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
@@ -245,7 +247,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Enrols unfinished onboarding when the page asks for `init`; the framework reuses an existing cohort on resume.
     private func browserColorCustomization() -> Customize? {
         guard !Self.isOnboardingFinished else { return nil }
-        let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingThemeVariantExperiment) as? FeatureFlag.OnboardingThemeVariantCohort
+        let cohort = themeVariantExperiment.enroll(initialThemeVariant: appearancePreferences.themeName)
         guard cohort == .treatment else { return nil }
 
         return Customize(
@@ -326,6 +328,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private var didRequestDefaultBrowser: Bool = false
     private var didAddTopSitesPickerFavorites: Bool = false
+    private var didApplyThemeVariant = false
 
     // MARK: Chrome extension install
 
@@ -404,6 +407,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(),
         featureFlagger: FeatureFlagger,
         topSitesPickerExperiment: TopSitesPickerExperimentProtocol,
+        themeVariantExperiment: ThemeVariantExperimentInstrumentation? = nil,
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
@@ -424,6 +428,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
         self.topSitesPickerExperiment = topSitesPickerExperiment
+        self.themeVariantExperiment = themeVariantExperiment ?? ThemeVariantExperiment(featureFlagger: featureFlagger)
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
@@ -477,6 +482,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @MainActor
     private func leaveOnboarding(content: TabContent) -> Tab {
+        if didApplyThemeVariant {
+            themeVariantExperiment.record(.customizeStepCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
+        }
         finishOnboarding()
         navigation.updatePreventUserInteraction(prevent: false)
         let tab = Tab(content: content)
@@ -573,6 +581,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @MainActor
     func setThemeVariant(_ themeVariant: ThemeName) {
         appearancePreferences.themeName = themeVariant
+        didApplyThemeVariant = true
+        themeVariantExperiment.record(.themeVariantChanged(themeVariant.rawValue))
     }
 
     func setDuckAiInAddressBar(enabled: Bool) {
@@ -649,6 +659,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func stepCompleted(step: OnboardingSteps) {
+        if step == .customize {
+            themeVariantExperiment.record(.customizeStepCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
+        }
         Logger.general.debug("Onboarding step completed: \("\(step)", privacy: .public)")
         fireStepCompletedPixel(for: step)
         fireSharedPixelOnStepCompletion(for: step)
@@ -729,6 +742,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func stepShown(step: OnboardingSteps) {
+        if step == .customize { themeVariantExperiment.record(.customizeStepShown) }
         let pixel: OnboardingSharedPixelEvent?
         switch step {
         case .welcome:
@@ -780,6 +794,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 onboardingSharedPixelHandler.fire(.addToDock(.shown))
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.shown))
+            case .theme:
+                themeVariantExperiment.record(.themeRowShown)
             }
         case .rowSkipped(let row):
             switch row {
@@ -787,6 +803,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 onboardingSharedPixelHandler.fire(.addToDock(.clicked(.dismiss)))
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.clicked(.dismiss)))
+            case .theme:
+                themeVariantExperiment.record(.themeRowSkipped)
             }
         }
     }
@@ -821,6 +839,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
         topSitesPickerExperiment.fireOnboardingCompletedMetric()
+        themeVariantExperiment.record(.onboardingCompleted)
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

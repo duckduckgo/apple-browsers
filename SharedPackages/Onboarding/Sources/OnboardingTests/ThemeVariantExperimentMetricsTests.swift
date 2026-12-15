@@ -29,7 +29,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             let metrics = fixture.makeMetrics()
 
             metrics.record(.customizeStepShown)
-            metrics.record(.onboardingCompleted)
+            metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
             metrics.record(.appBecameActive(currentThemeVariant: "violet"))
 
             XCTAssertEqual(fixture.sent, cohort == nil ? [] : [
@@ -73,13 +73,14 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             metrics.record(.themeVariantChanged("rose"))
 
             metrics.record(.customizeStepCompleted(currentThemeVariant: "rose"))
+            metrics.record(.onboardingCompleted(currentThemeVariant: "rose"))
 
-            XCTAssertEqual(fixture.sent, cohort == .treatment ? [Sent(.themeSelected, 0...14, "rose")] : [])
+            XCTAssertEqual(fixture.selections, cohort == .treatment ? [Sent(.themeSelected, 0...14, "rose")] : [])
             if cohort != .treatment { XCTAssertNil(fixture.data) }
         }
     }
 
-    func testSwatchTapsAreSilentAndCompletionRecordsTheKeptColor() {
+    func testSwatchTapsAreSilentAndCustomizeCompletionRecordsTheKeptColor() {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
@@ -89,23 +90,37 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         XCTAssertTrue(fixture.sent.isEmpty)
         metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
 
-        XCTAssertEqual(fixture.sent, [Sent(.themeSelected, 0...14, "green")])
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "green")])
     }
 
-    func testAllKeptColorNamesIncludingDefaultAreReported() {
+    func testDismissFromCustomizeReportsOnlyNonDefaultColors() {
         for variant in ["default", "coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"] {
             let fixture = Fixture()
             let metrics = fixture.makeMetrics()
             metrics.record(.onboardingStarted(initialThemeVariant: variant == "default" ? "violet" : "default"))
             metrics.record(.themeVariantChanged(variant))
 
-            metrics.record(.customizeStepCompleted(currentThemeVariant: variant))
+            metrics.record(.onboardingCompleted(currentThemeVariant: variant))
 
-            XCTAssertEqual(fixture.sent, [Sent(.themeSelected, 0...14, variant)])
+            XCTAssertEqual(fixture.selections, variant == "default" ? [] : [Sent(.themeSelected, 0...14, variant)])
         }
     }
 
-    func testSkipRestoresTheOriginalAndPreventsALaterSelectionReport() {
+    func testReturningToOriginalOrDefaultDoesNotReportSelection() {
+        for finalColor in ["rose", "default"] {
+            let fixture = Fixture()
+            let metrics = fixture.makeMetrics()
+            metrics.record(.onboardingStarted(initialThemeVariant: "rose"))
+            metrics.record(.themeVariantChanged("violet"))
+            metrics.record(.themeVariantChanged(finalColor))
+            metrics.record(.customizeStepCompleted(currentThemeVariant: finalColor))
+            metrics.record(.onboardingCompleted(currentThemeVariant: finalColor))
+
+            XCTAssertTrue(fixture.selections.isEmpty)
+        }
+    }
+
+    func testSkipBackToOriginalColorDoesNotReportSelection() {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "coolGray"))
@@ -114,10 +129,8 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         metrics.record(.themeRowSkipped)
 
         metrics.record(.customizeStepCompleted(currentThemeVariant: "coolGray"))
-        metrics.record(.themeVariantChanged("green"))
-        metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
-
-        XCTAssertEqual(fixture.sent, [Sent(.themeRowSkipped, 0...14)])
+        metrics.record(.onboardingCompleted(currentThemeVariant: "coolGray"))
+        XCTAssertTrue(fixture.selections.isEmpty)
     }
 
     func testNoPickerInteractionDoesNotAttributeAnExternalColorChange() {
@@ -125,36 +138,35 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
 
-        metrics.record(.customizeStepCompleted(currentThemeVariant: "rose"))
+        metrics.record(.onboardingCompleted(currentThemeVariant: "rose"))
 
-        XCTAssertTrue(fixture.sent.isEmpty)
+        XCTAssertTrue(fixture.selections.isEmpty)
     }
 
-    func testSkipAfterResumeSuppressesSelectionForEitherMessageOrderAndExit() {
-        for restoresBeforeSkip in [true, false] {
-            for completesStep in [true, false] {
-                let fixture = Fixture()
-                var metrics = fixture.makeMetrics()
-                metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-                metrics.record(.themeVariantChanged("violet"))
-                metrics = fixture.makeMetrics()
-                metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
-                metrics.record(.themeVariantChanged("green"))
+    func testSkipAfterResumeReportsTheRetainedColorWhenCustomizeEnds() {
+        for previewsAnotherColor in [false, true] {
+            let fixture = Fixture()
+            var metrics = fixture.makeMetrics()
+            metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+            metrics.record(.themeVariantChanged("violet"))
 
-                if restoresBeforeSkip { metrics.record(.themeVariantChanged("violet")) }
-                metrics.record(.themeRowSkipped)
-                if !restoresBeforeSkip { metrics.record(.themeVariantChanged("violet")) }
-                metrics.record(completesStep ? .customizeStepCompleted(currentThemeVariant: "violet") : .onboardingClosed)
-                metrics = fixture.makeMetrics()
-                metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
-                metrics.record(.onboardingClosed)
+            metrics = fixture.makeMetrics()
+            metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
+            if previewsAnotherColor { metrics.record(.themeVariantChanged("green")) }
+            metrics.record(.themeRowSkipped)
+            if previewsAnotherColor { metrics.record(.themeVariantChanged("violet")) }
+            XCTAssertEqual(fixture.sent, [Sent(.themeRowSkipped, 0...14)])
 
-                XCTAssertEqual(fixture.sent, [Sent(.themeRowSkipped, 0...14)])
-            }
+            metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
+
+            XCTAssertEqual(fixture.sent, [
+                Sent(.themeRowSkipped, 0...14),
+                Sent(.themeSelected, 0...14, "violet")
+            ])
         }
     }
 
-    func testBaselineAndFinalizationSurvivePolicyRecreation() {
+    func testTwoCustomizeCompletionsAndOnboardingCompletionReportOnlyFirstColorAcrossSessions() {
         let fixture = Fixture()
         var metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
@@ -167,39 +179,24 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         metrics.record(.onboardingStarted(initialThemeVariant: "green"))
         metrics.record(.themeVariantChanged("green"))
         metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
-        metrics.record(.onboardingClosed)
+        metrics.record(.onboardingCompleted(currentThemeVariant: "green"))
 
-        XCTAssertEqual(fixture.sent, [Sent(.themeSelected, 0...14, "violet")])
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "violet")])
     }
 
-    func testPolicyReplacementBeforeOrAfterAPickWaitsForTheRealClose() {
-        for replacesAfterPick in [true, false] {
-            let fixture = Fixture()
-            var metrics = fixture.makeMetrics()
-            metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-            if replacesAfterPick { metrics.record(.themeVariantChanged("violet")) }
-
-            metrics = fixture.makeMetrics()
-            if !replacesAfterPick { metrics.record(.themeVariantChanged("violet")) }
-            metrics.record(.themeVariantChanged("green"))
-            XCTAssertTrue(fixture.sent.isEmpty)
-
-            metrics.record(.onboardingClosed)
-
-            XCTAssertEqual(fixture.sent, [Sent(.themeSelected, 0...14, "green")])
-        }
-    }
-
-    func testClosingWithoutAPickDoesNotFinalizeTheFlow() {
+    func testChangingColorAfterResumeReportsOnlyTheFinalColor() {
         let fixture = Fixture()
         var metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-        metrics.record(.onboardingClosed)
+        metrics.record(.themeVariantChanged("violet"))
         metrics = fixture.makeMetrics()
-        metrics.record(.themeVariantChanged("orange"))
-        metrics.record(.onboardingClosed)
+        metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
+        metrics.record(.themeVariantChanged("green"))
+        XCTAssertTrue(fixture.sent.isEmpty)
 
-        XCTAssertEqual(fixture.sent, [Sent(.themeSelected, 0...14, "orange")])
+        metrics.record(.onboardingCompleted(currentThemeVariant: "green"))
+
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "green")])
     }
 
     func testReadFailureOrCorruptStateCannotReportASelection() {
@@ -211,9 +208,9 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
 
             metrics.record(.onboardingStarted(initialThemeVariant: "default"))
             metrics.record(.themeVariantChanged("violet"))
-            metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
+            metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
 
-            XCTAssertTrue(fixture.sent.isEmpty)
+            XCTAssertTrue(fixture.selections.isEmpty)
         }
     }
 
@@ -224,12 +221,12 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         metrics.record(.themeVariantChanged("violet"))
         fixture.writeFails = true
 
-        metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
-        XCTAssertTrue(fixture.sent.isEmpty)
+        metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
+        XCTAssertTrue(fixture.selections.isEmpty)
         fixture.writeFails = false
-        metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
+        metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
 
-        XCTAssertEqual(fixture.sent, [Sent(.themeSelected, 0...14, "violet")])
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "violet")])
     }
 
     func testDisabledCohortDoesNotFinalizeAnInProgressSelection() {
@@ -239,12 +236,12 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         metrics.record(.themeVariantChanged("violet"))
         fixture.cohort = nil
 
-        metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
-        XCTAssertTrue(fixture.sent.isEmpty)
+        metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
+        XCTAssertTrue(fixture.selections.isEmpty)
         fixture.cohort = .treatment
-        metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
+        metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
 
-        XCTAssertEqual(fixture.sent, [Sent(.themeSelected, 0...14, "violet")])
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "violet")])
     }
 
     private struct Sent: Equatable {
@@ -266,6 +263,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         var readFails = false
         var writeFails = false
         var sent: [Sent] = []
+        var selections: [Sent] { sent.filter { $0.metric == .themeSelected } }
 
         init(cohort: Policy.Cohort? = .treatment) { self.cohort = cohort }
 

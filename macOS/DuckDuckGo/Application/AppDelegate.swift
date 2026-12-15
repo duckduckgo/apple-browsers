@@ -2320,8 +2320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
 
             // 6. EventHub pending telemetry flush
-            .perform { [eventHubIntegration, featureFlagger] in
-                ThemeVariantExperiment(featureFlagger: featureFlagger).record(.onboardingClosed)
+            .perform { [eventHubIntegration] in
                 eventHubIntegration.applicationWillTerminate()
             },
 

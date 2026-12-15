@@ -632,13 +632,14 @@ class OnboardingManagerTests: XCTestCase {
         let instrumentation = CapturingThemeVariantExperiment()
         let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
 
+        appearancePreferences.themeName = .violet
         manager.stepShown(step: .customize)
         manager.reportTelemetryEvent(.rowShown(.theme))
         manager.reportTelemetryEvent(.rowSkipped(.theme))
         manager.stepCompleted(step: .customize)
 
         XCTAssertEqual(instrumentation.events, [
-            .customizeStepShown, .themeRowShown, .themeRowSkipped, .customizeStepCompleted(currentThemeVariant: "default")
+            .customizeStepShown, .themeRowShown, .themeRowSkipped, .customizeStepCompleted(currentThemeVariant: "violet")
         ])
     }
 

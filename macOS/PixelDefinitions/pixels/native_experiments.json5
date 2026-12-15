@@ -30,8 +30,8 @@
                     "enum": ["1"]
                 },
                 "theme_selected": {
-                    "description": "A treatment user kept a theme different from the one at onboarding start, once on completing or leaving customization in D0-14",
-                    "enum": ["default", "coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"]
+                    "description": "A treatment user kept a non-default theme different from the one at onboarding start, once when Customize ends or onboarding is dismissed from it in D0-14",
+                    "enum": ["coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"]
                 }
             }
         },

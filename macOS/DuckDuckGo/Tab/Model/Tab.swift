@@ -524,9 +524,6 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     }
 
     deinit {
-        if content == .onboarding {
-            ThemeVariantExperiment(featureFlagger: featureFlagger).record(.onboardingClosed)
-        }
         DispatchQueue.main.asyncOrNow { [webView, userContentController] in
             // WebKit objects must be deallocated on the main thread
             webView.stopAllMedia(shouldStopLoading: true)

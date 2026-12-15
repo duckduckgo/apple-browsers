@@ -42,12 +42,10 @@ public final class ThemeVariantExperimentMetrics {
         case themeRowSkipped
         case themeVariantChanged(String)
         case customizeStepCompleted(currentThemeVariant: String)
-        case onboardingClosed
-        case onboardingCompleted
+        case onboardingCompleted(currentThemeVariant: String)
         case appBecameActive(currentThemeVariant: String)
     }
 
-    // Data Science may revise these observation windows independently of the native hooks.
     public static let nonDefaultThemeWindows = [5...7, 8...14]
     public static let completionWindows = [0...1, 0...7]
     public static let interactionWindow = 0...14
@@ -80,8 +78,9 @@ public final class ThemeVariantExperimentMetrics {
     public func record(_ event: Event) {
         guard let cohort = cohort() else { return }
         switch event {
-        case .onboardingCompleted:
+        case .onboardingCompleted(let variant):
             Self.completionWindows.forEach { fireMetric(.onboardingCompleted, $0, "1") }
+            if cohort == .treatment { finalizeSelection(currentThemeVariant: variant) }
         case .customizeStepShown:
             fireMetric(.customizeStepShown, Self.interactionWindow, "1")
         case .appBecameActive(let variant):
@@ -100,13 +99,11 @@ public final class ThemeVariantExperimentMetrics {
                 if state == nil { state = SelectionState(initialThemeVariant: initial) }
                 return nil
             }
+        case .customizeStepCompleted(let variant):
+            finalizeSelection(currentThemeVariant: variant)
         case .themeRowShown:
             fireMetric(.themeRowShown, Self.interactionWindow, "1")
         case .themeRowSkipped:
-            updateSelection { state in
-                state?.finalized = true
-                return nil
-            }
             fireMetric(.themeRowSkipped, Self.interactionWindow, "1")
         case .themeVariantChanged(let variant):
             updateSelection { state in
@@ -114,26 +111,20 @@ public final class ThemeVariantExperimentMetrics {
                 state?.lastThemeVariant = variant
                 return nil
             }
-        case .customizeStepCompleted(let variant):
-            finalizeSelection(currentThemeVariant: variant, requiresPick: false)
-        case .onboardingClosed:
-            // Closing without a picker interaction must not finalize a future resumed flow.
-            finalizeSelection(currentThemeVariant: nil, requiresPick: true)
         default:
             break
         }
     }
 
-    private func finalizeSelection(currentThemeVariant: String?, requiresPick: Bool) {
+    private func finalizeSelection(currentThemeVariant: String) {
         let selected = updateSelection { state in
-            guard var selection = state, !selection.finalized,
-                  !requiresPick || selection.lastThemeVariant != nil else { return nil }
+            guard var selection = state, !selection.finalized else { return nil }
             selection.finalized = true
             state = selection
             guard selection.lastThemeVariant != nil,
-                  let variant = currentThemeVariant ?? selection.lastThemeVariant,
-                  variant != selection.initialThemeVariant else { return nil }
-            return variant
+                  currentThemeVariant != "default",
+                  currentThemeVariant != selection.initialThemeVariant else { return nil }
+            return currentThemeVariant
         }
         if let selected { fireMetric(.themeSelected, Self.interactionWindow, selected) }
     }

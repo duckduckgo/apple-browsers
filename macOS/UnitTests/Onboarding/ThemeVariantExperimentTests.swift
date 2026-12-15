@@ -72,7 +72,7 @@ final class ThemeVariantExperimentTests: XCTestCase {
 
         experiment.record(.customizeStepShown)
         experiment.record(.appBecameActive(currentThemeVariant: "violet"))
-        experiment.record(.onboardingCompleted)
+        experiment.record(.onboardingCompleted(currentThemeVariant: "violet"))
 
         XCTAssertFalse(flagger.didCallResolveCohort)
     }

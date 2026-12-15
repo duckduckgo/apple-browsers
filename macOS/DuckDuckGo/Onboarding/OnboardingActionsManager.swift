@@ -328,7 +328,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private var didRequestDefaultBrowser: Bool = false
     private var didAddTopSitesPickerFavorites: Bool = false
-    private var didApplyThemeVariant = false
 
     // MARK: Chrome extension install
 
@@ -482,9 +481,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @MainActor
     private func leaveOnboarding(content: TabContent) -> Tab {
-        if didApplyThemeVariant {
-            themeVariantExperiment.record(.customizeStepCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
-        }
         finishOnboarding()
         navigation.updatePreventUserInteraction(prevent: false)
         let tab = Tab(content: content)
@@ -581,7 +577,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @MainActor
     func setThemeVariant(_ themeVariant: ThemeName) {
         appearancePreferences.themeName = themeVariant
-        didApplyThemeVariant = true
         themeVariantExperiment.record(.themeVariantChanged(themeVariant.rawValue))
     }
 
@@ -839,7 +834,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
         topSitesPickerExperiment.fireOnboardingCompletedMetric()
-        themeVariantExperiment.record(.onboardingCompleted)
+        themeVariantExperiment.record(.onboardingCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

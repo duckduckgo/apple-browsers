@@ -581,9 +581,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case homepageChatSuggestions
 
-    /// Displays the Duck.ai shortcut in the iPad browser chrome (tabs bar).
-    case iPadChromeShortcut
-
     /// Single Duck.ai menu button in the iPad tabs bar.
     case iPadChromeMenuButton
 
@@ -877,6 +874,14 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Gates the cancellation flow shown from "Cancel Subscription" in Subscription Settings.
     case subscriptionCancellationFlow
+
+    /// Gates "Keep Subscription" in Subscription Settings, which turns renewal back on for an App Store subscription.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221291923595743
+    case subscriptionUndoCancellation
+
+    /// Kill switch for retrying "Keep Subscription" once when renewal is still off after a successful re-purchase.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221390971820150
+    case subscriptionUndoCancellationRetry
 
     /// Gates "Withdraw from Contract" in Subscription Settings, letting international Stripe subscribers withdraw for a full refund.
     case stripeInternationalSubscriptionWithdrawal

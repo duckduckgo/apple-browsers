@@ -58,25 +58,6 @@ async def main():
         pid = c.creds.project_id
         uri = next(u for u in await call(lambda: c.get_job_files(JOB)) if u.endswith(CATALOG))
         print("JOB FILE", uri)
-        source = Path('/tmp/mac-export') / CATALOG
-        print("ENGLISH", json.dumps(json.loads(source.read_text())['strings'][KEY], ensure_ascii=False))
-        await call(lambda: c._request('POST', f'/files-api/v2/projects/{pid}/file',
-                                      data=form({'fileUri': uri, 'fileType': 'xcstrings'}, source.name, source.read_bytes())))
-        seed = f"pau/seed/{STAMP}/trackers.stringsdict"
-        await call(lambda: c._request('POST', f'/files-api/v2/projects/{pid}/file',
-                                      data=form({'fileUri': seed, 'fileType': 'stringsdict'}, 'en.stringsdict', trackers('en'))))
-        await asyncio.sleep(45)
-        for loc, smartling in LOCALES.items():
-            data = await call(lambda: c._request(
-                'POST', f'/files-api/v2/projects/{pid}/locales/{smartling}/file/import',
-                data=form({'fileUri': seed, 'fileType': 'stringsdict', 'translationState': 'PUBLISHED', 'overwrite': 'false'},
-                          f'{loc}.stringsdict', trackers(loc))))
-            r = data.get('response', {}).get('data', {})
-            errors = r.get('translationImportErrors') or []
-            print("IMPORT", smartling, "strings", r.get('stringCount'), "errors", len(errors))
-            for err in errors:
-                print("  error", json.dumps(err, ensure_ascii=False)[:400])
-        await asyncio.sleep(30)
         await show(c, uri)
 
 asyncio.run(main())

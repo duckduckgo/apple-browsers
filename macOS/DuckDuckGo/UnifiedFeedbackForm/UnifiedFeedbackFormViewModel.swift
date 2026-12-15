@@ -125,7 +125,8 @@ final class UnifiedFeedbackFormViewModel: ObservableObject {
     private let feedbackSender: any UnifiedFeedbackSender
 
     let source: UnifiedFeedbackSource
-    private(set) var availableCategories: [UnifiedFeedbackCategory] = [.selectFeature, .subscription]
+    private static let defaultCategories: [UnifiedFeedbackCategory] = [.selectFeature, .subscription]
+    @Published @MainActor private(set) var availableCategories = defaultCategories
 
     var availableSubscriptionSubcategories: [SubscriptionFeedbackSubcategory] {
         SubscriptionFeedbackSubcategory.allCases
@@ -145,25 +146,29 @@ final class UnifiedFeedbackFormViewModel: ObservableObject {
         self.defaultMetadataCollector = defaultMetadataCollector
         self.feedbackSender = feedbackSender
         self.source = source
+    }
 
-        Task {
-            // This requires follow-up work:
-            // https://app.asana.com/1/137249556945/task/1210799126744217
-            let features = (try? await subscriptionManager.currentSubscriptionFeatures(forceRefresh: false)) ?? []
+    @MainActor
+    private func loadAvailableCategories() async {
+        // This requires follow-up work:
+        // https://app.asana.com/1/137249556945/task/1210799126744217
+        let features = (try? await subscriptionManager.currentSubscriptionFeatures(forceRefresh: false)) ?? []
+        guard !Task.isCancelled else { return }
 
-            if features.contains(.networkProtection) {
-                availableCategories.append(.vpn)
-            }
-            if features.contains(.dataBrokerProtection) {
-                availableCategories.append(.pir)
-            }
-            if features.contains(.paidAIChat) {
-                availableCategories.append(.duckAi)
-            }
-            if features.contains(.identityTheftRestoration) || features.contains(.identityTheftRestorationGlobal) {
-                availableCategories.append(.itr)
-            }
+        var categories = Self.defaultCategories
+        if features.contains(.networkProtection) {
+            categories.append(.vpn)
         }
+        if features.contains(.dataBrokerProtection) {
+            categories.append(.pir)
+        }
+        if features.contains(.paidAIChat) {
+            categories.append(.duckAi)
+        }
+        if features.contains(.identityTheftRestoration) || features.contains(.identityTheftRestorationGlobal) {
+            categories.append(.itr)
+        }
+        availableCategories = categories
     }
 
     @MainActor
@@ -184,6 +189,7 @@ final class UnifiedFeedbackFormViewModel: ObservableObject {
             await openFAQ()
         case .reportShow:
             feedbackSender.sendFormShowPixel()
+            await loadAvailableCategories()
         case .reportSubmitShow:
             feedbackSender.sendSubmitScreenShowPixel(source: source,
                                                      reportType: selectedReportType,

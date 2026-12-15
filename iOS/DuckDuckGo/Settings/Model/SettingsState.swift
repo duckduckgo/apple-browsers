@@ -55,6 +55,8 @@ struct SettingsState {
         var isWinBackEligible: Bool
         /// Whether a completed purchase is still waiting for its subscription and entitlements to be confirmed
         var isActivationPending = false
+        /// The fake state set from the debug menu that replaced the real one, or nil when the state is real
+        var simulatedState: SimulatedSubscriptionState?
 
         /// The subscription settings screen for this state, or nil when the user is signed out.
         var settingsConfiguration: SubscriptionSettingsViewConfiguration? {
@@ -71,7 +73,7 @@ struct SettingsState {
         private enum CodingKeys: String, CodingKey {
             case hasAppStoreProductsAvailable, isSignedIn, hasSubscription, hasActiveSubscription, isRestoring,
                  shouldDisplayRestoreSubscriptionError, subscriptionFeatures, entitlements, platform, isShowingStripeView,
-                 isActiveTrialOffer, isEligibleForTrialOffer, isWinBackEligible
+                 isActiveTrialOffer, isEligibleForTrialOffer, isWinBackEligible, simulatedState
         }
     }
 

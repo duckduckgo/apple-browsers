@@ -165,6 +165,12 @@ final class SettingsViewModel: ObservableObject {
                                                                          settings: UserDefaultsCacheSettings(defaultExpirationInterval: .days(7)))
     // Win-back offer
     let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
+
+    /// The fake subscription state set from the debug menu, which replaces the real one in Settings.
+    private lazy var subscriptionStateSimulator: SubscriptionStateSimulating = SubscriptionStateSimulator(
+        keyValueStore: keyValueStore,
+        isAllowed: { AppDependencyProvider.shared.internalUserDecider.isInternalUser }
+    )
     
     // Properties
     lazy var isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -2001,10 +2007,10 @@ extension SettingsViewModel {
     private func setupSubscriptionEnvironment() async {
         Task { [subscriptionManager] in await subscriptionManager.activatePendingSubscriptionIfNeeded() }
 
-        state.subscription = await Self.loadSubscriptionState(startingFrom: subscriptionStateCache.get() ?? SettingsState.defaults.subscription,
-                                                              subscriptionManager: subscriptionManager,
-                                                              isWinBackEligible: winBackOfferVisibilityManager.isOfferAvailable)
-        subscriptionStateCache.set(state.subscription)
+        let realState = await Self.loadSubscriptionState(startingFrom: subscriptionStateCache.get() ?? SettingsState.defaults.subscription,
+                                                         subscriptionManager: subscriptionManager,
+                                                         isWinBackEligible: winBackOfferVisibilityManager.isOfferAvailable)
+        applySubscriptionState(realState)
     }
 
     /// Reads the subscription state the settings show.
@@ -2067,6 +2073,32 @@ extension SettingsViewModel {
 
         // 7. Return the updated state
         return updatedSubscriptionState
+    }
+
+    /// Caches the real subscription state and publishes it, replaced by the simulated state when one is set.
+    @MainActor
+    private func applySubscriptionState(_ realState: SettingsState.Subscription) {
+        var realState = realState
+        realState.simulatedState = nil
+        subscriptionStateCache.set(realState)
+        state.subscription = Self.applyingSimulatedState(subscriptionStateSimulator.simulatedState, to: realState)
+    }
+
+    /// Returns `subscription` with the fields `simulatedState` decides replaced, or unchanged when it is nil.
+    static func applyingSimulatedState(_ simulatedState: SimulatedSubscriptionState?,
+                                       to subscription: SettingsState.Subscription) -> SettingsState.Subscription {
+        guard let simulatedState else { return subscription }
+        var subscription = subscription
+        subscription.simulatedState = simulatedState
+        subscription.isSignedIn = simulatedState.isSignedIn
+        subscription.hasSubscription = simulatedState.hasSubscription
+        subscription.hasActiveSubscription = simulatedState.isActive
+        subscription.isActiveTrialOffer = simulatedState.isFreeTrial
+        subscription.isWinBackEligible = simulatedState.isWinBackEligible
+        subscription.entitlements = simulatedState.entitlements
+        subscription.subscriptionFeatures = simulatedState.subscriptionFeatures
+        subscription.platform = simulatedState.subscription?.platform ?? .unknown
+        return subscription
     }
 
     /// Resets subscription-dependent fields to their "no subscription" defaults.

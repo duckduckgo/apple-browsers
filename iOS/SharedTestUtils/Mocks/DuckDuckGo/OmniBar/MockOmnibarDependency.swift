@@ -49,8 +49,7 @@ struct MockOmnibarDependency: OmnibarDependencyProvider {
         self.featureFlagger = featureFlagger
         self.aiChatSettings = aiChatSettings
         self.aiChatAddressBarExperience = aiChatAddressBarExperience
-            ?? AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                          aiChatSettings: aiChatSettings,
+            ?? AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                           userInterfaceIdiomProvider: userInterfaceIdiomProvider)
         self.appSettings = appSettings
         self.daxEasterEggPresenter = daxEasterEggPresenter

@@ -23,11 +23,11 @@ import Common
 import Subscription
 import WideEvent
 
-protocol SubscriptionCancellationWideEventObserving: AnyObject {
+protocol SubscriptionWideEventObserving: AnyObject {
     func startObservingSubscriptionChanges()
 }
 
-final class SubscriptionCancellationWideEventObserver: SubscriptionCancellationWideEventObserving {
+final class SubscriptionCancellationWideEventObserver: SubscriptionWideEventObserving {
 
     private typealias CancellationData = SubscriptionCancellationWideEventData
 

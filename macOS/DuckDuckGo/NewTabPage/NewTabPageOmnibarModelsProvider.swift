@@ -210,9 +210,7 @@ final class NewTabPageOmnibarModelsProvider: NewTabPageOmnibarModelsProviding {
                     maxInputCharsWithAttachments: $0.images.maxInputCharsWithAttachments
                 )
             },
-            tabs: featureFlagger.isFeatureOn(.aiChatTabAttachmentLimit)
-                ? .init(maxAttached: AIChatOmnibarController.maxTabAttachments)
-                : nil
+            tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments)
         )
     }
 

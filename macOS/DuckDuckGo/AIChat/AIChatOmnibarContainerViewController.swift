@@ -1835,6 +1835,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             && !hostDrawsChrome
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             && view.window?.isVisible == true
+            // Opening resolves the card before the panel is shown, and must size it in one step.
+            && !view.isHiddenOrHasHiddenAncestor
             && usageWarningTopConstraint != nil
             && onPassthroughHeightNeedsAnimatedUpdate != nil
     }
@@ -1873,6 +1875,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             self.usageWarningSlideHeightConstraint.isActive = false
             self.usageWarningBottomConstraint?.isActive = true
             self.usageWarningTopConstraint?.constant = -self.usageWarningOverlap
+            // A change during the slide wrote the band directly, and the slide's own target may have won.
+            self.backgroundViewBottomConstraint?.constant = -self.usageWarningReservation
             self.usageWarningCardView.isHidden = !self.isUsageWarningVisible
             // Settles anything that changed while the slide held the panel's height.
             self.notifySuggestionsHeightChanged(self.suggestionsHeight)

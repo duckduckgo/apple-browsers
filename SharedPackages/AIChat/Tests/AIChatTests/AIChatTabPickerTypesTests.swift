@@ -138,6 +138,17 @@ final class AIChatTabPickerTypesTests: XCTestCase {
         let decoded = try JSONDecoder().decode(AIChatTabContentResponse.self, from: data)
 
         XCTAssertNil(decoded.pageContext)
+        XCTAssertNil(decoded.pageContextError)
+    }
+
+    func testTabContentResponseWithPageContextError() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+
+        let data = try encoder.encode(AIChatTabContentResponse(pageContext: nil, pageContextError: .tooLarge))
+
+        XCTAssertEqual(String(data: data, encoding: .utf8), #"{"pageContextError":"tooLarge"}"#)
+        XCTAssertEqual(try JSONDecoder().decode(AIChatTabContentResponse.self, from: data).pageContextError, .tooLarge)
     }
 
     // MARK: - supportsTabPicker in Config Values

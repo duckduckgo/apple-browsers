@@ -21,7 +21,7 @@ import Combine
 import FeatureFlags_macOS
 import Onboarding
 @_spi(Testing) import Persistence
-@_spi(Testing) import PixelKit
+import PixelKit
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -49,6 +49,7 @@ class OnboardingManagerTests: XCTestCase {
     private var chromeExtensionInstaller: MockThirdPartyBrowserExtensionInstalling!
     private var featureFlagger: MockFeatureFlagger!
     private var personalizationManager: MockOnboardingPersonalizationManager!
+    private var resumeStore: MockKeyValueStore!
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -78,6 +79,7 @@ class OnboardingManagerTests: XCTestCase {
         chromeExtensionInstaller = MockThirdPartyBrowserExtensionInstalling()
         featureFlagger = MockFeatureFlagger()
         personalizationManager = MockOnboardingPersonalizationManager()
+        resumeStore = MockKeyValueStore()
         manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -94,6 +96,7 @@ class OnboardingManagerTests: XCTestCase {
             regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -102,6 +105,7 @@ class OnboardingManagerTests: XCTestCase {
         UserDefaults.standard.set(originalOnboardingFinished, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
 
         manager = nil
+        resumeStore = nil
         navigationDelegate = nil
         pathStarter = nil
         dockCustomization = nil
@@ -127,7 +131,6 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: ["duckPlayerSingle", "topSitesPicker"],
             steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
@@ -141,12 +144,11 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testConfigurationSteps_WhenSearchOrChatFlagOn_AppendsSearchOrChatAndKeepsExclude() {
+    func testConfigurationSteps_WhenSearchOrChatFlagOn_AppendsSearchOrChat() {
         let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
                                   homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
 
         XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode", "searchOrChat"])
-        XCTAssertEqual(manager.configuration.exclude, ["duckPlayerSingle", "topSitesPicker"])
         XCTAssertEqual(manager.configuration.order, "v4")
     }
 
@@ -156,16 +158,47 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
     }
 
-    func testConfiguration_WhenSegmentedControl_SendsDefaultSteps() {
+    func testConfiguration_WhenSegmentedControl_SendsDefaultStepsWithoutPaths() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.control
 
         XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+        XCTAssertNil(manager.configuration.paths)
     }
 
-    func testConfiguration_WhenSegmentedTreatment_SendsDefaultSteps() {
+    func testConfiguration_WhenNotEnrolledInSegmented_SendsNoPaths() {
+        XCTAssertNil(manager.configuration.paths)
+    }
+
+    func testConfiguration_WhenSegmentedTreatment_SendsStepsUpToDownloadReason() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
 
-        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "downloadReason"])
+    }
+
+    func testConfiguration_WhenSegmentedTreatment_SendsEachReasonPath() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        XCTAssertEqual(manager.configuration.paths, OnboardingPaths(downloadReason: [
+            "browserPrivately": OnboardingPath(steps: ["makeDefaultSingle", "systemSettings", "customize", "addressBarMode"]),
+            "privateAIChat": OnboardingPath(steps: ["makeDefaultSingle", "aiModel", "systemSettings", "customize", "newTabMode"]),
+            "noAI": OnboardingPath(steps: ["makeDefaultSingle", "aiSearchSettings", "systemSettings", "customize", "keepDuckAI"]),
+            "blockAds": OnboardingPath(steps: ["makeDefaultSingle", "adBlocking", "systemSettings", "customize", "addressBarMode"])
+        ]))
+    }
+
+    @MainActor
+    func testConfiguration_WhenSegmentedTreatment_AndSearchOrChatAndTopSitesPickerOn_AddsThemToThePaths() {
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat, .onboardingFavoritesStepExperiment],
+                                  aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()),
+                                  segmentedCohort: .treatment)
+
+        XCTAssertEqual(manager.configuration.paths, OnboardingPaths(downloadReason: [
+            "browserPrivately": OnboardingPath(steps: ["makeDefaultSingle", "systemSettings", "customize", "topSitesPicker", "addressBarMode", "searchOrChat"]),
+            "privateAIChat": OnboardingPath(steps: ["makeDefaultSingle", "aiModel", "systemSettings", "customize", "newTabMode", "searchOrChat"]),
+            "noAI": OnboardingPath(steps: ["makeDefaultSingle", "aiSearchSettings", "systemSettings", "customize", "topSitesPicker", "keepDuckAI", "searchOrChat"]),
+            "blockAds": OnboardingPath(steps: ["makeDefaultSingle", "adBlocking", "systemSettings", "customize", "topSitesPicker", "addressBarMode", "searchOrChat"])
+        ]))
     }
 
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {
@@ -212,6 +245,7 @@ class OnboardingManagerTests: XCTestCase {
             regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
         let stepDefinitions = StepDefinitions(
@@ -220,7 +254,6 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: ["duckPlayerSingle", "topSitesPicker"],
             steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
@@ -716,6 +749,7 @@ class OnboardingManagerTests: XCTestCase {
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
 
@@ -727,13 +761,13 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchExperience(.clicked(.searchOnly))])
     }
 
-    // MARK: setDuckAiInAddressBar — NTP + homepage (aiChatOnboardingToggleAffectsNtpAndDdg)
+    // MARK: setDuckAiInAddressBar — NTP + homepage
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOnAndSearchOnly_HidesNtpToggleAndArmsHomepageSeedOff() {
+    func testSetDuckAiInAddressBar_WhenSearchOnly_HidesNtpToggleAndArmsHomepageSeedOff() {
         let storage = MockAIChatPreferencesStorage()
         let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [.aiChatOnboardingToggleAffectsNtpAndDdg], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
 
         manager.setDuckAiInAddressBar(enabled: false)
 
@@ -743,10 +777,10 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOnAndSearchAndDuckAi_ShowsNtpToggleAndArmsHomepageSeedOn() {
+    func testSetDuckAiInAddressBar_WhenSearchAndDuckAi_ShowsNtpToggleAndArmsHomepageSeedOn() {
         let storage = MockAIChatPreferencesStorage()
         let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [.aiChatOnboardingToggleAffectsNtpAndDdg], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
 
         manager.setDuckAiInAddressBar(enabled: true)
 
@@ -756,25 +790,13 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOff_OnlySetsAddressBarToggle() {
-        let storage = MockAIChatPreferencesStorage()
-        storage.showShortcutOnNewTabPage = true
-        let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
-
-        manager.setDuckAiInAddressBar(enabled: false)
-
-        XCTAssertFalse(storage.showSearchAndDuckAIToggle)
-        XCTAssertTrue(storage.showShortcutOnNewTabPage)
-        XCTAssertNil(seedPersistor.pendingShowSearchModeToggle)
-    }
-
-    @MainActor
     private func makeManager(enabledFlags: [FeatureFlag],
                              aiChatPreferencesStorage: AIChatPreferencesStorage,
-                             homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor) -> OnboardingActionsManager {
+                             homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor,
+                             segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = enabledFlags
+        featureFlagger.resolveCohortStub = segmentedCohort
         return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -791,6 +813,7 @@ class OnboardingManagerTests: XCTestCase {
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -875,6 +898,120 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertTrue(storage.showSearchAndDuckAIToggle)
         XCTAssertEqual(manager.searchOrChatMode().mode, .duckAi)
+    }
+
+    // MARK: - Resume
+
+    @MainActor
+    func testConfiguration_WhenTreatmentLeftMidPath_SendsResumeAtTheStepShownLast() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        manager.setDownloadReason(.privateAIChat)
+        manager.nextStep("makeDefaultSingle")
+        manager.nextStep("systemSettings")
+
+        XCTAssertEqual(manager.configuration.resume,
+                       OnboardingResume(step: "downloadReason", path: "privateAIChat", substep: "systemSettings"))
+    }
+
+    @MainActor
+    func testANewManager_KeepsTheSavedReasonsSearchOrChatMode() {
+        manager.setDownloadReason(.privateAIChat)
+
+        let relaunched = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
+
+        XCTAssertEqual(relaunched.searchOrChatMode().mode, .duckAi)
+    }
+
+    @MainActor
+    func testConfiguration_WhenNoReasonPicked_SendsNoResume_EvenAfterSteps() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        manager.nextStep("makeDefaultSingle")
+
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+    }
+
+    @MainActor
+    func testConfiguration_WhenReasonPickedButNoStepYet_SendsNoResume_AndKeepsTheReason() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        manager.setDownloadReason(.noAI)
+
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "noAI")
+    }
+
+    @MainActor
+    func testPickingAnotherReason_DropsTheOldPathsStep() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.noAI)
+        manager.nextStep("aiSearchSettings")
+
+        manager.setDownloadReason(.blockAds)
+
+        XCTAssertNil(manager.configuration.resume)
+    }
+
+    @MainActor
+    func testResume_ClearedAfterTheLastStep_KeepsTheReason() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.blockAds)
+        manager.nextStep("searchOrChat")
+
+        manager.nextStep(nil)
+
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "blockAds")
+    }
+
+    @MainActor
+    func testResume_ClearedWhenOnboardingEnds_KeepsTheReason() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        let leaves: [@MainActor (any OnboardingActionsManaging) -> Void] = [
+            { $0.submitQuery(.init(mode: .search, query: "ducks", source: .typed)) },
+            { $0.goToAddressBar() },
+            { $0.goToSettings() },
+        ]
+        for leave in leaves {
+            OnboardingActionsManager.isOnboardingFinished = false
+            manager.setDownloadReason(.browserPrivately)
+            manager.nextStep("customize")
+
+            leave(manager)
+
+            XCTAssertNil(manager.configuration.resume)
+            XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+            XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "browserPrivately")
+        }
+    }
+
+    @MainActor
+    func testConfiguration_WhenNoLongerInTreatment_SendsNoResume_AndDropsTheSavedStep() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.privateAIChat)
+        manager.nextStep("systemSettings")
+
+        featureFlagger.resolveCohortStub = nil
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "privateAIChat")
+
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        XCTAssertNil(manager.configuration.resume)
+    }
+
+    func testConfiguration_EncodesResumeForThePage_AndLeavesItOutWhenNil() throws {
+        var config = OnboardingConfiguration(stepDefinitions: StepDefinitions(systemSettings: SystemSettings(rows: []), getStarted: GetStarted(options: [])),
+                                             steps: [], order: "v4", env: "development", locale: "en", region: nil,
+                                             platform: OnboardingPlatform(name: "macos"))
+        let withoutResume = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        XCTAssertNil(withoutResume["resume"])
+
+        config.resume = OnboardingResume(step: "downloadReason", path: "noAI", substep: "keepDuckAI")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        XCTAssertEqual(json["resume"] as? [String: String], ["step": "downloadReason", "path": "noAI", "substep": "keepDuckAI"])
     }
 
     @MainActor
@@ -1018,25 +1155,12 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfAllPickedSites() {
-        let pixelFiring = PixelKitMock()
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), pixelFiring: pixelFiring)
+    func testAddFavorites_FiresTheCountOfAllPickedSites() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
 
         manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
 
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
-        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
-    }
-
-    @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerSiteWithUnknownIdsAsOther() {
-        let pixelFiring = PixelKitMock()
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), sitePixelsOn: true, pixelFiring: pixelFiring)
-
-        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
-
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
-        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("other"), sitePickedFireCall("reddit")])
     }
 
     @MainActor
@@ -1103,6 +1227,7 @@ private extension OnboardingManagerTests {
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1127,15 +1252,10 @@ private extension OnboardingManagerTests {
     @MainActor
     func makeTopSitesPickerManager(
         bookmarkManager: MockBookmarkManager,
-        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder(),
-        sitePixelsOn: Bool = false,
-        pixelFiring: PixelFiring? = nil
+        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder()
     ) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger(
-            featuresStub: [
-                FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true,
-                FeatureFlag.onboardingFavoritesStepSitePixels.rawValue: sitePixelsOn
-            ],
+            featuresStub: [FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true],
             resolveCohortStub: FeatureFlag.OnboardingFavoritesStepCohort.treatment,
             isAlreadyAssigned: false
         )
@@ -1152,23 +1272,14 @@ private extension OnboardingManagerTests {
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
             topSitesPickerFaviconSeeder: faviconSeeder,
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
-            pixelFiring: pixelFiring,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
 
     func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
         OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
-    }
-
-    /// The per-site pixel carries only the site and the PETAL tag: no count or onboarding parameters.
-    func sitePickedFireCall(_ site: String) -> ExpectedFireCall {
-        let pixel = OnboardingManagerTestPixel(
-            name: "onboarding_top-sites-picker_site-picked_macos",
-            parameters: ["site": site, "petal": "randomize"]
-        )
-        return ExpectedFireCall(pixel: pixel, frequency: .uniqueByNameAndParameters)
     }
 
     func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {
@@ -1180,12 +1291,4 @@ private extension OnboardingManagerTests {
         }
         return (expectation, { seededSites })
     }
-}
-
-/// Stands in for the expected pixel: `ExpectedFireCall` compares name, parameters, error and prefix.
-private struct OnboardingManagerTestPixel: PixelKit.Event {
-    let name: String
-    let parameters: [String: String]?
-    var standardParameters: [PixelKitStandardParameter]? { [] }
-    var namePrefix: PixelKitNamePrefix { .none }
 }

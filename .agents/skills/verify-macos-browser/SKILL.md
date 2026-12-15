@@ -15,7 +15,7 @@ evidence, no verdict.
 
 ## 0. Before you start
 
-- **Check that the skill can verify it.** Not verifiable yet: VPN, Personal Information Removal, Subscriptions,
+- **Check that the skill can verify it.** Not verifiable yet: Personal Information Removal, Subscriptions,
   Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
   file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
 - **Ask the user where to run it**, unless they already said:
@@ -70,8 +70,9 @@ What `mac` gives you (`scripts/harness.py`):
 - **Act:** `press(target)` (AX press), `click(target)` (real click), `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
-- **Read:** `find(target)`, `tab_count()` (the front window's), `url()`.
-- **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `eventually(what, fn)`, `check(what, ok)`.
+- **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.
+- **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `expect_vpn(on)`, `eventually(what, fn)`,
+  `check(what, ok)`.
 - **Telemetry:** `mark()` right before the action, then `expect_pixel(name, params=)`, `expect_no_pixel(name)`,
   `expect_wide_event(feature, status=)`. Name a pixel as it fires: a `.daily` one fires as `<name>_daily`, so a
   negative check on the plain name can't fail. Pick a negative check the action could plausibly trigger.
@@ -128,8 +129,8 @@ and `recording.mp4`, from after launch to `final.png`: a VM's whole screen, or o
 cut where another app came in front or the window moved, resized or closed (Problems: "cut short"). It is re-encoded to at
 most 2048 pixels wide, 30 fps and 3 Mbit/s (`scripts/shrink.swift`), about 20 MB a minute, so it uploads. `prove --no-video` turns it off; the report says so.
 
-`report.md` is one PR verification scenario: **Verified** (the docstring), **Evidence**, **Outcome** (label,
-passed, failed, problems, warnings, notes), **Details** (revision, build and running binary, target and its
+`report.md` is one PR verification scenario: **Verified** (the docstring), **Evidence**, **Outcome**
+(label, passed, failed, problems, warnings, notes), **Details** (revision, build and running binary, target and its
 macOS, flags, conditions, rerun), **Unverified**. The verdict comes from what ran, by fixed rules:
 - **PASS** (exit 0): at least one passing check, no failing check, the app still running at the end.
 - **FAIL** (exit 1): a check failed, or the app was gone at the end.
@@ -183,21 +184,22 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 Changed the harness, `verify.sh`, `vhelp.py` or `ax.swift`? Run `tests/`, then
 `$V prove .agents/skills/verify-macos-browser/tests/must_fail.py --target vm-1` (PASS: every refusal it covers still refuses;
 the `--base` refusals are covered by `tests/test_base.py`),
-then each `examples/*.py` must PASS.
+then each `examples/*.py` must PASS (t12: `selftest --vpn`).
 
 ## Running in a VM
 
 - `vm` reserves a free VM (a lock per VM in `~/.ddg-verify-macos/.vm-locks/`), resets the app, its data,
-  Downloads, pasteboard (keychain kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
-- `build` compiles here (one build at a time), copies the app with `tar`, checks its hashes, launches it in the VM
-  and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding). Pixels stream back over ssh.
+  Downloads, pasteboard (keychain and VPN groups kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
+- `build` compiles here (one build at a time), copies the app with `tar` to `/Applications`, checks its
+  hashes, launches it in the VM and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding).
+  Pixels stream back over ssh.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
-- `NOT LAUNCHED` in a VM is usually AMFI: the app isn't signed with Developer ID (see Signing).
+- `NOT LAUNCHED` in a VM is usually AMFI: a signature the VM refuses (see Signing).
   `NOT READY` with no window: a keychain dialog waits in the VM (VM-SETUP.md step 4).
 
 ## Signing
 
-`build` uses the **CI** configuration, not Debug: a debug build (`DEBUG` in the app target, `.debug` bundle id and
+`build` uses the **CI** configuration (Debug: below): a debug build (`DEBUG` in the app target, `.debug` bundle id and
 app groups, the same app data as Debug) signed with Developer ID and the match profile
 `match Direct com.duckduckgo.macos.browser.debug macos`. That profile has no device list, so the app runs on any Mac
 and in any VM with no device registration. The build isn't notarized. It has no quarantine attribute (built here,
@@ -214,6 +216,8 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
   evaluated. So `build` uses its own `.build/DerivedData-verify` (the main checkout's, shared by worktrees), never
   Xcode's, and its first build is a full build. A build that compiles AppKitExtensions without `DEBUG` stops with
   `PACKAGES NOT DEBUG`: remove that DerivedData. Don't point `VERIFY_DERIVED_DATA` at one Xcode uses.
+- **Debug** (`CONFIGURATION = "Debug"`, when a feature's map asks) team-signs what CI signs ad hoc (the VPN's
+  system extension): register the VM (VM-SETUP.md step 7).
 
 ## Stop and ask the user
 
@@ -226,6 +230,5 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
 
 ## Feature map
 
-`features/` holds only maintained files, each with a fixed contract (see `features/README.md`); today Duck.ai's tab
-and sidebar, app state restoration, and web extensions (bundled and Chrome Web Store), plus the features the
-skill can't verify yet. Update the file when a run teaches something new about reaching or observing the feature.
+`features/` holds only maintained files, each with a fixed contract; `features/README.md` lists them. Update the
+file when a run teaches something new about reaching or observing the feature.

@@ -85,7 +85,7 @@ struct IdleReturnForegroundScreen {
     /// On the first foreground nothing was left open by the user: a screen already up, such as the crash report
     /// prompt, came with this launch. It isn't closed, and an idle return finding it up counts as the user acting.
     init(presented: UIViewController?, wasOnNewTabPage: Bool, isFirstForeground: Bool, isProtectionEnabled: Bool) {
-        self.presented = presented
+        self.presented = isFirstForeground ? nil : presented
         self.wasOnNewTabPage = wasOnNewTabPage
         self.isProtectionEnabled = isProtectionEnabled
     }

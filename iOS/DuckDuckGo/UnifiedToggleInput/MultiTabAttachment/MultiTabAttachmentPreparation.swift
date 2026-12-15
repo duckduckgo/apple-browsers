@@ -45,6 +45,11 @@ final class MultiTabAttachmentPreparation: TabObserver {
     private var isCancelled = false
     private var requiresProcessRecovery = false
 
+    /// Each attach-time read's result, until Send takes over the preparation.
+    var onPreparationFinished: ((MultiTabAttachmentCollectionResult) -> Void)? {
+        didSet { reportWhenTaskFinishes() }
+    }
+
     init(attachment: UnifiedToggleInputTabAttachment,
          tab: Tab,
          source: MultiTabAttachmentSource,
@@ -205,7 +210,18 @@ final class MultiTabAttachmentPreparation: TabObserver {
         return state.isLoading || state.isAttachable
     }
 
+    private func reportWhenTaskFinishes() {
+        guard onPreparationFinished != nil, let task else { return }
+        let operation = operationID
+        Task { @MainActor [weak self] in
+            let result = await task.value
+            guard let self, !isCancelled, operationID == operation else { return }
+            onPreparationFinished?(result)
+        }
+    }
+
     private func startCollection() {
+        defer { reportWhenTaskFinishes() }
         let operation = operationID
         guard isEnabled(), isSourceValid, !requiresProcessRecovery,
               let page, page.state()?.hasTerminatedProcess == false else {
@@ -252,6 +268,7 @@ final class MultiTabAttachmentPreparation: TabObserver {
 
     /// Extraction failures and process recovery share one retry at Send.
     func value() async -> AIChatPageContextData? {
+        onPreparationFinished = nil
         var retried = false
         while !Task.isCancelled && !isCancelled && isEnabled() {
             refresh()

@@ -76,6 +76,8 @@ extension PageContextUserScript: PageContextCollecting {}
 enum MultiTabAttachmentCollectionResult: Equatable {
     case collected(AIChatPageContextData)
     case empty
+    /// A document over `DocumentPageContextProvider.maxDocumentBytes`.
+    case tooLarge
     case failed
     case timedOut
     case cancelled
@@ -353,7 +355,8 @@ private extension AIChatPageContextHandler {
         )
         switch outcome {
         case .value(.document(let context)): return .collected(context)
-        case .value(.tooLarge), .value(.unavailable), .finished: return .unavailable
+        case .value(.tooLarge): return .tooLarge
+        case .value(.unavailable), .finished: return .unavailable
         case .timedOut: return .timedOut
         case .cancelled: return .cancelled
         }

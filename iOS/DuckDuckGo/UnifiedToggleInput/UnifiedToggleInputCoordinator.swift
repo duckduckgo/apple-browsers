@@ -265,6 +265,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// new URL into the field, which persists the draft) can't overwrite the tab's attachments
     /// with an empty list. Mirrors `UTITextModel.currentText` surviving `clearForDismiss()`.
     private var attachmentsRetainedForDismiss: [UnifiedToggleInputAttachment]?
+    /// Tab documents that passed the file checks, so the next one counts them.
+    private var tabDocuments: [UUID: AIChatAttachmentValidator.FileDescriptor] = [:]
     private lazy var isAttachmentErrorFooterShown = isAttachmentErrorFooterEnabled
     /// Whether attachments are being put back from saved state, which is not the user adding one.
     private(set) var isRestoringAttachments = false
@@ -2787,6 +2789,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         for id in Array(tabAttachmentPreparations.keys) where !ids.contains(id) {
             tabAttachmentPreparations.removeValue(forKey: id)?.cancel()
         }
+        tabDocuments = tabDocuments.filter { ids.contains($0.key) }
         let canPrepareBrowserAttachments = isTabAttachmentFeatureAvailable
             && (host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID)
         let switcherContext = tabSwitcherAttachmentContext(for: attachments)
@@ -2822,6 +2825,30 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
     }
 
+    /// Footer errors only: a tab that read nothing, or a tab document that fails the file checks, leaves the draft with a reason.
+    private func tabPreparationFinished(_ id: UUID, _ result: MultiTabAttachmentCollectionResult) {
+        var policy = attachmentPolicy
+        policy.additionalPendingFiles = tabDocuments.filter { $0.key != id }.map(\.value)
+        Task { @MainActor [weak self] in
+            let verdict = await MultiTabAttachmentReadVerdict.evaluate(result, policy: policy)
+            guard let self, isAttachmentErrorFooterEnabled,
+                  viewController.currentAttachments.contains(where: { $0.id == id }) else { return }
+            switch verdict {
+            case .pending:
+                return
+            case .keep(let document):
+                tabDocuments[id] = document
+                attachmentController.setPageTooLargeErrorShown(false)
+            case .reject(let message):
+                removeAttachment(id: id)
+                attachmentController.presentTemporaryAttachmentError(message)
+            case .rejectTooLarge:
+                removeAttachment(id: id)
+                attachmentController.setPageTooLargeErrorShown(true)
+            }
+        }
+    }
+
     private func prepareTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, using context: MultiTabAttachmentContext?) {
         let preparation = context?.prepare(attachment) { [weak self, draftTabID = currentTabUID] updated in
             guard let self, self.currentTabUID == draftTabID,
@@ -2841,6 +2868,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             removeAttachment(id: attachment.id)
         } else {
             tabAttachmentPreparations[attachment.id] = preparation
+            if isAttachmentErrorFooterEnabled {
+                preparation?.onPreparationFinished = { [weak self] in self?.tabPreparationFinished(attachment.id, $0) }
+            }
         }
     }
 

@@ -36,6 +36,8 @@ struct UTIAttachmentPolicy {
     var maximumTabAttachmentCount: Int?
     var currentPageTabID: TabUID?
     var isCurrentPageAttached = false
+    /// Tab documents already checked, counted like picked files.
+    var additionalPendingFiles: [AIChatAttachmentValidator.FileDescriptor] = []
 
     var selectedTabIDs: Set<TabUID> {
         var ids = Set(pendingAttachments.compactMap { $0.tabAttachment?.tabId })
@@ -60,7 +62,7 @@ struct UTIAttachmentPolicy {
                 fileSizeBytesUsed: attachmentUsage?.fileSizeBytesUsed ?? 0
             ),
             pendingImageCount: pendingAttachments.filter(\.isImage).count,
-            pendingFiles: pendingAttachments.compactMap(\.fileAttachment).map(AIChatAttachmentValidator.FileDescriptor.init),
+            pendingFiles: pendingAttachments.compactMap(\.fileAttachment).map(AIChatAttachmentValidator.FileDescriptor.init) + additionalPendingFiles,
             messages: Self.messages
         )
     }
@@ -99,6 +101,10 @@ struct UTIAttachmentPolicy {
 
     func fileValidationError(for attachment: AIChatFileAttachment) -> FileValidationError? {
         validator.fileValidationError(for: .init(attachment))
+    }
+
+    func fileValidationError(for file: AIChatAttachmentValidator.FileDescriptor) -> FileValidationError? {
+        validator.fileValidationError(for: file)
     }
 
     func fileMetadataValidationError(mimeType: String, fileSizeBytes: Int?) -> FileValidationError? {

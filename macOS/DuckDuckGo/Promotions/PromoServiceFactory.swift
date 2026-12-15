@@ -89,6 +89,7 @@ struct PromoServiceFactory {
             syncSetupBookmarks(dependencies: dependencies),
             syncSetupAutofill(dependencies: dependencies),
             extensionsPasswordSettings(dependencies: dependencies),
+            extensionsImportFlow(dependencies: dependencies),
             bookmarksBarSync(dependencies: dependencies),
             bookmarkAddedSync(dependencies: dependencies),
             bookmarksEmptyStateImportSync(dependencies: dependencies),

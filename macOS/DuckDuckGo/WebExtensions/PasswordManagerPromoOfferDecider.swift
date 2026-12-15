@@ -73,11 +73,10 @@ struct PasswordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding {
             return nil
         }
 
-        // Did we detect a Password Manager during an Import?
-        let detectedBrowsers = detectedBrowsersByExtensionID()
-        for (extensionID, listing) in catalogPasswordManagerListings {
-            guard let browser = detectedBrowsers[extensionID] else { continue }
-            return .install(listing, detectedIn: browser)
+        // Did we detect a Password Manager during an Import? The latest detection wins.
+        for detection in detectedExtensions.extensions {
+            guard let listing = catalogPasswordManagerListings.first(where: { $0.extensionID == detection.extensionID })?.listing else { continue }
+            return .install(listing, detectedIn: detection.browser)
         }
 
         // Fall back to discovery in the catalog.
@@ -104,15 +103,5 @@ private extension PasswordManagerPromoOfferDecider {
     @available(macOS 15.4, *)
     func isPasswordManagerInstalled(in store: ChromeWebStoreManaging) -> Bool {
         ChromeWebStoreID.allCases.contains { store.status(for: $0.rawValue) == .installed }
-    }
-
-    func detectedBrowsersByExtensionID() -> [ChromeWebStoreID: DataImport.Source] {
-        // Index oldest first so the latest browser wins for each extension.
-        var browsers: [ChromeWebStoreID: DataImport.Source] = [:]
-        for detection in detectedExtensions.extensions.reversed() {
-            browsers[detection.extensionID] = detection.browser
-        }
-
-        return browsers
     }
 }

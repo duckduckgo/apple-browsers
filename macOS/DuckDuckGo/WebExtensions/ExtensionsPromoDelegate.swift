@@ -26,6 +26,7 @@ import Foundation
 final class ExtensionsPromoDelegate: InternalPromoDelegate {
 
     private let decider: PasswordManagerPromoOfferDeciding
+    private let offersDiscovery: Bool
     // The decider is main-actor bound, while the promo queue reads eligibility on its own queue.
     private let offerSubject = CurrentValueSubject<PasswordManagerPromoOffer?, Never>(nil)
     private let isPromoActiveSubject = CurrentValueSubject<Bool, Never>(false)
@@ -33,8 +34,9 @@ final class ExtensionsPromoDelegate: InternalPromoDelegate {
     private var offerChangesCancellable: AnyCancellable?
 
     @MainActor
-    init(decider: PasswordManagerPromoOfferDeciding, offerChanges: AnyPublisher<Void, Never>) {
+    init(decider: PasswordManagerPromoOfferDeciding, offersDiscovery: Bool = true, offerChanges: AnyPublisher<Void, Never>) {
         self.decider = decider
+        self.offersDiscovery = offersDiscovery
         refreshOffer()
 
         offerChangesCancellable = offerChanges
@@ -61,7 +63,17 @@ final class ExtensionsPromoDelegate: InternalPromoDelegate {
 
     @MainActor
     func refreshOffer() {
-        offerSubject.send(decider.decideOffer())
+        let wasEligible = isEligible
+        var offer = decider.decideOffer()
+        if offer == .discover, !offersDiscovery {
+            offer = nil
+        }
+        offerSubject.send(offer)
+
+        // The promo queue doesn't re-evaluate on its own when eligibility is gained.
+        if isEligible, !wasEligible {
+            NotificationCenter.default.post(name: .extensionsPromoBecameEligible, object: nil)
+        }
     }
 
     // MARK: - Promo queue display

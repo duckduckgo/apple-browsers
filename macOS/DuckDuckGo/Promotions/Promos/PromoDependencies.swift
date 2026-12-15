@@ -59,4 +59,5 @@ struct PromoDependencies {
     let bookmarksEmptyStatePromoDelegate: BookmarksEmptyStatePromoDelegate
     let autofillEmptyStatePromoDelegate: AutofillEmptyStatePromoDelegate
     let extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate
+    let extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate
 }

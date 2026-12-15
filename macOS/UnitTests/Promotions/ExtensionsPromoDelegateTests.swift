@@ -17,6 +17,9 @@
 //
 
 import Combine
+import PrivacyConfig
+import PrivacyConfigTestsUtils
+import WebExtensions
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -43,8 +46,8 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeSUT() -> ExtensionsPromoDelegate {
-        ExtensionsPromoDelegate(decider: decider, offerChanges: offerChanges.eraseToAnyPublisher())
+    private func makeSUT(offersDiscovery: Bool = true) -> ExtensionsPromoDelegate {
+        ExtensionsPromoDelegate(decider: decider, offersDiscovery: offersDiscovery, offerChanges: offerChanges.eraseToAnyPublisher())
     }
 
     /// Returns once the promo is showing, recording the offers it makes visible.
@@ -92,7 +95,26 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         await fulfillment(of: [notEligibleExpectation], timeout: 1)
     }
 
+    func testWhenDiscoveryIsNotOffered_ThenADiscoverOfferIsNotEligible() {
+        let sut = makeSUT(offersDiscovery: false)
+
+        XCTAssertFalse(sut.isEligible)
+    }
+
     // MARK: - Display
+
+    func testWhenDiscoveryIsNotOffered_ThenAnInstallOfferIsVisibleWhileShown() async throws {
+        let offer = try PasswordManagerPromoOffer.install(listing(), detectedIn: .chrome)
+        decider.offer = offer
+        let sut = makeSUT(offersDiscovery: false)
+        XCTAssertTrue(sut.isEligible)
+
+        let task = await startShowing(sut)
+
+        XCTAssertEqual(visibleOffers, [nil, offer])
+        sut.hide()
+        _ = await task.value
+    }
 
     func testWhenShown_ThenTheOfferIsVisibleWhileThereIsOne() async {
         let sut = makeSUT()
@@ -127,5 +149,14 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         let result = await task.value
         XCTAssertEqual(result, .noChange)
         XCTAssertEqual(visibleOffers, [nil, .discover, nil])
+    }
+
+    private func listing() throws -> ChromeWebStoreListing {
+        let settings = ["id": "id", "name": "1Password", "cwsUri": "https://chromewebstore.google.com/detail/1password"]
+        let configuration = MockPrivacyConfiguration()
+        configuration.subfeatureSettings = String(data: try JSONEncoder().encode(settings), encoding: .utf8)
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: configuration),
+                                            isExtensionsEnabled: { true })
+        return try XCTUnwrap(catalog.listing(of: .onePassword))
     }
 }

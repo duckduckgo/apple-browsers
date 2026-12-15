@@ -134,6 +134,11 @@ final class PromoRegistryTests: XCTestCase {
             extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
                 offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offersDiscovery: false,
+                offerChanges: Empty().eraseToAnyPublisher()
             )
         )
         let promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)

@@ -121,10 +121,7 @@ internal class WebCacheManager {
             firstError = firstError ?? error
         }
 
-        // Spawning /bin/rm here aborted the app when posix_spawn failed under memory or process pressure.
-        do {
-            try fm.removeItem(at: tmpDir)
-        } catch {
+        if let error = Self.removeAsMuchAsPossible(at: tmpDir) {
             firstError = firstError ?? error
         }
 
@@ -168,10 +165,7 @@ internal class WebCacheManager {
             firstError = firstError ?? error
         }
 
-        // Spawning /bin/rm here aborted the app when posix_spawn failed under memory or process pressure.
-        do {
-            try fm.removeItem(at: tmpDir)
-        } catch {
+        if let error = Self.removeAsMuchAsPossible(at: tmpDir) {
             firstError = firstError ?? error
         }
 
@@ -179,6 +173,20 @@ internal class WebCacheManager {
             return .failure(error)
         }
         return .success(())
+    }
+
+    /// Spawning /bin/rm here aborted the app when posix_spawn failed under memory or process pressure.
+    /// Like `rm -rf`, this keeps deleting past entries it can't remove, so one stuck file doesn't keep the rest.
+    private static func removeAsMuchAsPossible(at url: URL) -> Error? {
+        let delegate = ProceedAfterRemovalErrorDelegate()
+        let fm = FileManager()
+        fm.delegate = delegate
+        do {
+            try fm.removeItem(at: url)
+        } catch {
+            return delegate.firstError ?? error
+        }
+        return delegate.firstError
     }
 
     @MainActor
@@ -319,4 +327,14 @@ extension WKWebsiteDataStore: WebsiteDataStore {
         httpCookieStore
     }
 
+}
+
+private final class ProceedAfterRemovalErrorDelegate: NSObject, FileManagerDelegate {
+
+    private(set) var firstError: Error?
+
+    func fileManager(_ fileManager: FileManager, shouldProceedAfterError error: Error, removingItemAt URL: URL) -> Bool {
+        firstError = firstError ?? error
+        return true
+    }
 }

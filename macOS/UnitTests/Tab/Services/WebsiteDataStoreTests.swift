@@ -282,6 +282,34 @@ final class WebCacheManagerTests: XCTestCase {
         XCTAssertEqual(try temporaryDirectories(containing: "1/\(salt)"), [])
     }
 
+    @MainActor
+    func testWhenACachedFileCannotBeDeletedThenTheOtherCachedFilesAreStillDeleted() async throws {
+        let fm = FileManager.default
+        let cachesDir = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier!)
+        let cacheEntry = "Cache.\(UUID().uuidString)"
+        let entryDir = cachesDir.appendingPathComponent(cacheEntry)
+        try fm.createDirectory(at: entryDir, withIntermediateDirectories: true)
+        for name in ["a", "b", "locked", "x", "y"] {
+            try Data("cached".utf8).write(to: entryDir.appendingPathComponent(name))
+        }
+        try fm.setAttributes([.immutable: true], ofItemAtPath: entryDir.appendingPathComponent("locked").path)
+
+        await WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []), websiteDataStore: MockDataStore()).clear()
+
+        let leftovers = try temporaryDirectories(containing: cacheEntry)
+        addTeardownBlock {
+            for dir in leftovers + [cachesDir] {
+                let locked = dir.appendingPathComponent(cacheEntry).appendingPathComponent("locked")
+                try? fm.setAttributes([.immutable: false], ofItemAtPath: locked.path)
+            }
+            for dir in leftovers { try? fm.removeItem(at: dir) }
+            try? fm.removeItem(at: entryDir)
+        }
+        XCTAssertEqual(leftovers.count, 1)
+        let remaining = try leftovers.first.map { try fm.contentsOfDirectory(atPath: $0.appendingPathComponent(cacheEntry).path) }
+        XCTAssertEqual(remaining, ["locked"])
+    }
+
     private func temporaryDirectories(containing relativePath: String) throws -> [URL] {
         let fm = FileManager.default
         return try fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)

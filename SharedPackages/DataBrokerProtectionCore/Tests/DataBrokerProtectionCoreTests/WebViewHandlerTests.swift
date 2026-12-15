@@ -108,7 +108,7 @@ final class WebViewHandlerTests: XCTestCase {
     @MainActor
     func testWhenWebContentProcessTerminatesDuringUserAssist_thenActionFails() async throws {
         let delegate = MockWebViewCommunicationDelegate()
-        let sut = try makeWebViewHandler(delegate: delegate)
+        let sut = try await makeWebViewHandler(delegate: delegate)
         await sut.initializeWebView(showWebView: false)
         let failed = expectation(description: "userAssist failed")
         delegate.onErrorHandler = { _ in failed.fulfill() }

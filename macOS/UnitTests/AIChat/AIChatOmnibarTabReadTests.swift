@@ -857,6 +857,35 @@ struct AIChatOmnibarTabReadTests {
         #expect(!controller.hasExcessTabAttachments)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("In the Prompt Bar a picked PDF keeps the old rule: shown under a model that takes other files, with no error",
+          .timeLimit(.minutes(1)))
+    func promptBarKeepsOldFileRule() async {
+        await loadPDFModel()
+        let tabs = TabCollectionViewModel(isPopup: false)
+        let promptBar = AIChatOmnibarController(
+            aiChatTabOpener: tabOpener,
+            surface: .promptBar,
+            draftSource: TabPromptDraftSource(tabCollectionViewModel: tabs),
+            origin: WindowPromptOrigin(tabCollectionViewModel: tabs),
+            pixelHandler: pixels,
+            featureFlagger: featureFlagger,
+            searchPreferencesPersistor: StubSearchPreferencesPersistor(),
+            preferences: preferences,
+            modelsService: modelsService,
+            subscriptionManager: SubscriptionManagerMock(),
+            subscriptionUpsellPresenter: StubSubscriptionUpsellPresenter()
+        )
+        promptBar.onOmnibarActivated()
+        await waitUntil { promptBar.selectedModelSupportsFileUpload }
+        promptBar.addFileAttachmentToActiveTab(Self.file(byteCount: 1_000))
+
+        promptBar.updateSelectedModel(Self.textFileModelId)
+
+        #expect(promptBar.activePanelAttachments.filter { !promptBar.isHiddenByModel($0) }.count == 1)
+        #expect(promptBar.hiddenFileError == nil)
+    }
+
     // MARK: - Helpers
 
     private static let pdfModelId = "pdf-model"

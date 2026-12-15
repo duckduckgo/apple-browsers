@@ -878,9 +878,14 @@ final class AIChatOmnibarController {
         return models.first(where: { $0.id == persistedModelId })?.supportedFileTypes ?? []
     }
 
-    /// With page context errors off, any file type passes once the model takes files, as before.
+    /// The address bar checks each file's type against the model; other surfaces, and the flag off, keep the old rule.
+    private var checksFileTypesForModel: Bool {
+        surface == .addressBar && featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+    }
+
+    /// Without the type check, any file type passes once the model takes files, as before.
     private func selectedModelAcceptsFile(mimeType: String) -> Bool {
-        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors) else { return selectedModelSupportsFileUpload }
+        guard checksFileTypesForModel else { return selectedModelSupportsFileUpload }
         return selectedModelSupportedFileTypes.contains(mimeType)
     }
 
@@ -890,18 +895,22 @@ final class AIChatOmnibarController {
         case .file(let file):
             return !selectedModelAcceptsFile(mimeType: file.mimeType)
         case .tab(let tab):
-            guard featureFlagger.isFeatureOn(.aiChatPageContextErrors), let file = tab.pageRead?.file else { return false }
+            guard checksFileTypesForModel, let file = tab.pageRead?.file else { return false }
             return !selectedModelAcceptsFile(mimeType: file.mimeType)
         case .image, .pastedText:
             return false
         }
     }
 
-    /// Shown while the selected model hides a file, in the address bar only; nil with page context errors off, where the file is dropped silently.
+    /// Shown while the selected model hides a file, in the address bar only; nil without the type check, where the file is dropped silently.
     var hiddenFileError: String? {
-        guard surface == .addressBar, featureFlagger.isFeatureOn(.aiChatPageContextErrors),
-              activePanelAttachments.contains(where: isHiddenByModel) else { return nil }
+        guard activePanelAttachments.contains(where: isFileHiddenWithError) else { return nil }
         return UserText.aiChatAttachmentFileTypeNotSupportedByModel
+    }
+
+    /// Hidden by the type check, which explains itself with `hiddenFileError`; a file hidden the old way has no error.
+    func isFileHiddenWithError(_ attachment: AIChatPanelAttachment) -> Bool {
+        checksFileTypesForModel && isHiddenByModel(attachment)
     }
 
     /// The currently selected model, or `nil` when models haven't loaded.
@@ -1449,8 +1458,9 @@ final class AIChatOmnibarController {
                                      tabId: String,
                                      isPick: Bool,
                                      in store: any DuckAIPromptDraftStoring) -> AIChatAttachmentValidator.FileValidationError? {
-        // A model that can't take the PDF hides it instead, so a switch back can bring it.
-        guard let file = read.file, let model = selectedModel(for: store), model.supportedFileTypes.contains(file.mimeType) else { return nil }
+        guard let file = read.file, let model = selectedModel(for: store), model.supportsFileUpload else { return nil }
+        // The address bar hides a PDF the model's types exclude instead, so a switch back can bring it.
+        if checksFileTypesForModel, !model.supportedFileTypes.contains(file.mimeType) { return nil }
         let others = fileDescriptors(in: store, excludingTab: tabId)
         if attachmentLimits != nil,
            let error = makeAttachmentValidator(pendingImageCount: store.aiChatAttachments.count, pendingFiles: others, model: model)

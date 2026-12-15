@@ -321,8 +321,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
     private var isPageTooLargeErrorShown = false
-    /// Set when the selected model hides a file; shows only while one is still hidden, and the panel closing ends it.
+    /// Set when a file newly goes hidden; shows only while one is still hidden, and the panel closing ends it.
     private var isHiddenFileErrorShown = false
+    /// What was hidden at the last render, so only a newly hidden file raises the error.
+    private var hiddenAttachmentIds: Set<String> = []
 
     private var hiddenFileErrorText: String? {
         isHiddenFileErrorShown ? omnibarController.hiddenFileError : nil
@@ -1664,7 +1666,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Images and files only: a page-context chip is not scanned, so the claim would not apply.
     private var stagedAttachmentKind: AttachmentPrivacyDisclosureKind? {
         if !omnibarController.activeImageAttachments.isEmpty { return .image }
-        if !omnibarController.activeFileAttachments.isEmpty { return .file }
+        if omnibarController.activeFileAttachments.contains(where: { !omnibarController.isFileHiddenWithError(.file($0)) }) { return .file }
         return nil
     }
 
@@ -1941,6 +1943,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Hides the input with the draft kept; the too-large error goes, as it does on close.
     func inputHidden() {
         isPageTooLargeErrorShown = false
+        isHiddenFileErrorShown = false
         // Nothing was seen: an error masked while hidden must not count when the panel comes back.
         pendingPageErrorReports.removeAll()
         omnibarController.inputHidden()
@@ -2803,13 +2806,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             }
             self.updateAttachmentsLayout()
         }
+        // A read at Send can make an attached tab a hidden PDF without changing the attachment list.
         omnibarController.onTabAttachedHidden = { [weak self] in
-            guard let self else { return }
-            // The newest news, so older errors give way.
-            self.lastAttachmentError = nil
-            self.isPageTooLargeErrorShown = false
-            self.isHiddenFileErrorShown = true
-            self.updateAttachmentsLayout()
+            self?.refreshCarouselForCurrentModelSupport()
         }
         // Block submit until in-flight resize tasks finish so the prompt carries the resized
         // image, not the placeholder.
@@ -2890,6 +2889,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// attach-button enabled state, and submit-button state all refresh — this is the path that
     /// fires when a file is added/removed via the picker (or a tab via X click).
     private func applyPanelAttachmentsFromSharedState(_ attachments: [AIChatPanelAttachment]) {
+        let hidden = Set(attachments.filter(omnibarController.isHiddenByModel).map(\.attachmentId))
+        if !hidden.isSubset(of: hiddenAttachmentIds), omnibarController.hiddenFileError != nil {
+            // The newest news, so older errors give way.
+            lastAttachmentError = nil
+            isPageTooLargeErrorShown = false
+            isHiddenFileErrorShown = true
+        }
+        hiddenAttachmentIds = hidden
         let filtered = attachments.filter { entry in
             switch entry {
             case .image:
@@ -3210,10 +3217,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         // A model switch changes what's acceptable, so a stale pick-time error no longer applies.
         lastAttachmentError = nil
-        isHiddenFileErrorShown = omnibarController.hiddenFileError != nil
-        if isHiddenFileErrorShown {
-            isPageTooLargeErrorShown = false
-        }
 
         let showImageSide = supportsImageUpload || omnibarController.isImageGenerationMode
         // The attach BUTTON should remain visible when *any* attach mode is available — image,

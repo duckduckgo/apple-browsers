@@ -38,8 +38,7 @@ extension MainViewController {
             }
             sidebar.hideTabPreview = { [weak self] in self?.tabBarViewController.hideTabPreview(allowQuickRedisplay: true) }
             tabSidebarViewController = sidebar
-            tabBarViewController.hideTabPreview()
-            tabBarViewController.view.isHidden = true
+            tabBarViewController.setHiddenForTabSidebar(true)
             sidebar.install(in: mainView, parent: self, navigationBar: navigationBarViewController)
             if view.window?.isFullScreen == true, !NSApp.delegateTyped.appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
                 sidebar.handle(.fullScreen(true))
@@ -51,8 +50,7 @@ extension MainViewController {
             tabSidebarViewController = nil
             moveTabBarButtons(toNavigationBar: false)
             navigationBarViewController.setTabSidebarLayout(false)
-            tabBarViewController.view.isHidden = false
-            tabBarViewController.reloadTabsAfterBeingHidden()
+            tabBarViewController.setHiddenForTabSidebar(false)
         }
     }
 

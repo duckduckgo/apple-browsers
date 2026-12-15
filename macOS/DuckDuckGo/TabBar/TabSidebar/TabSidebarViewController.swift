@@ -439,6 +439,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// Applies `event`; the toolbar button, View menu, shortcut and edge snaps unfurl the sidebar.
     func handle(_ event: TabSidebarPresentationState.Event, animated: Bool = false) {
         // Docking from the hover panel keeps the open list where it is; the page then makes room.
+        let wasPeeking = isPeeking
         endPeek()
         let (oldPresentation, oldLayout) = (presentation, state.layout)
         state.handle(event)
@@ -446,8 +447,9 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         if state.layout != oldLayout {
             appearancePreferences.isTabSidebarCompact = state.layout == .compact
         }
-        guard presentation != oldPresentation else { return }
-        apply(animated: animated)
+        // Entering full screen over the hover panel keeps the rail, but the panel's wide list must still close.
+        guard presentation != oldPresentation || wasPeeking else { return }
+        apply(animated: animated && presentation != oldPresentation)
     }
 
     /// Unfurls by animating only the sidebar's clip and the content column's edge; the list is already at its widest.

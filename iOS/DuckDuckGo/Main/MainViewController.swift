@@ -9213,10 +9213,13 @@ extension MainViewController: TabDelegate {
         let mode = tab.tabModel.mode
         let sourceID = tab.tabModel.uid
         loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input] recipient in
-            guard let self, let input, !self.clearInProgress,
-                  self.currentTab?.tabModel === recipient, recipient.mode == mode,
-                  self.tabManager.tabsModel(for: mode).tabs.contains(where: { $0.uid == sourceID }) else { return }
-            input.prepareLongPressImage(for: recipient.uid, load: load)
+            // Opening a tab clears animations in the shared input before revealing the new page.
+            self?.newTabTransitions.afterNewTabOpens { [weak self, weak input] in
+                guard let self, let input, !self.clearInProgress,
+                      self.currentTab?.tabModel === recipient, recipient.mode == mode,
+                      self.tabManager.tabsModel(for: mode).tabs.contains(where: { $0.uid == sourceID }) else { return }
+                input.prepareLongPressImage(for: recipient.uid, load: load)
+            }
         }
     }
 

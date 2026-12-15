@@ -2484,7 +2484,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             tabs: candidates,
             currentTabId: omnibarController.currentTabUUID,
             preselectedIds: Set(omnibarController.pickedTabAttachments.map(\.id)),
-            maxSelection: omnibarController.isTabAttachmentLimitEnabled ? AIChatOmnibarController.maxTabAttachments : .max,
+            maxSelection: AIChatOmnibarController.maxTabAttachments,
             onAttach: { [weak self] selected in
                 self?.applyTabSelection(selected, offered: candidates)
             }

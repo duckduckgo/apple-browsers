@@ -297,7 +297,6 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     private func pasteTextFlagger() -> MockFeatureFlagger {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
-        featureFlagger.featuresStub[FeatureFlag.aiChatTabAttachmentLimit.rawValue] = true
         return featureFlagger
     }
 

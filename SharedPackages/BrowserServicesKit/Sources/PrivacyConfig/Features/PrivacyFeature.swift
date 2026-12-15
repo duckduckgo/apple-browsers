@@ -554,9 +554,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
     case chipRedesign
 
-    /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
-    case tabAttachmentLimit
-
     /// Enables deleting recent AI chats from the New Tab Page omnibar
     case ntpSuggestionsDeletion
 

@@ -6070,9 +6070,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Dorești să sincronizezi și marcajele cu aplicația pentru desktop?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Nu este nevoie să ai un cont. Criptarea de la un punct la altul (end-to-end) înseamnă că nimeni în afară de tine nu îți poate vedea marcajele, nici măcar noi.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Criptat de la un capăt la altul. Nimeni nu poate vedea marcajele tale, nici măcar noi.";
 
@@ -6081,9 +6078,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Ignoră promovarea sincronizării";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Configurează sincronizarea";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Sincronizează și creează copii de rezervă pentru cardurile tale de credit";
@@ -6096,9 +6090,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Dorești să sincronizezi și parolele cu aplicația pentru desktop?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Nu este nevoie să ai un cont. Criptarea end-to-end înseamnă că nimeni în afară de tine nu îți poate vedea parolele, nici măcar noi.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Criptat de la un capăt la altul. Nimeni nu-ți poate vedea parolele, nici măcar noi.";

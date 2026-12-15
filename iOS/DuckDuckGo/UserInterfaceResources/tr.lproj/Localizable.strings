@@ -6070,9 +6070,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Yer işaretlerin masaüstü uygulamanızla da senkronize edilsin mi?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Hesaba gerek yok. Uçtan uca şifreleme, yer işaretlerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Uçtan uca şifrelenmiş. Yer işaretlerinizi kimse göremez. Biz bile.";
 
@@ -6081,9 +6078,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Senkronizasyon promosyonunu kapat";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Senkronizasyonu Ayarla";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Kredi Kartlarınızı Senkronize Edin ve Yedekleyin";
@@ -6096,9 +6090,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Şifreler masaüstü uygulamanla da senkronize edilsin mi?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Hesaba gerek yok. Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Uçtan uca şifrelenmiş. Şifrelerinizi kimse göremez. Biz bile.";

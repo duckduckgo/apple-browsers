@@ -6070,9 +6070,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "デスクトップアプリともブックマークを同期しますか？";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "アカウントは必要ありません。エンドツーエンドの暗号化により、お客様以外は誰もブックマークを見ることができません。当社ですらアクセスできません。";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "エンドツーエンドで暗号化されています。 お客様以外は誰もブックマークを見ることができません。当社ですら見ることはできません。";
 
@@ -6081,9 +6078,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "同期プロモーションを閉じる";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "同期を設定";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "クレジットカードを同期・バックアップ";
@@ -6096,9 +6090,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "デスクトップアプリともパスワードを同期しますか？";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "アカウントは必要ありません。エンドツーエンドの暗号化により、お客様以外は誰もパスワードを見ることができません。当社ですらアクセスできません。";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "エンドツーエンドで暗号化されています。 誰にもパスワードを見ることはできません。私たちにも見えません。";

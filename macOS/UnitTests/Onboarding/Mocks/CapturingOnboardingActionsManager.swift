@@ -135,6 +135,11 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
         shownStep = step
     }
 
+    var nextSteps: [String?] = []
+    func nextStep(_ next: String?) {
+        nextSteps.append(next)
+    }
+
     func reportException(with param: [String: String]) {
         reportExceptionCalled = true
         exceptionParams = param

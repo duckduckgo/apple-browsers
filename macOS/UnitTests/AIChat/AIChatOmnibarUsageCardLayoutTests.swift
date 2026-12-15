@@ -54,7 +54,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     // MARK: - Send button
 
     func testWhenTheDisclaimerShowsOnAnEmptyInputThenSendIsADisabledAskUntilTyping() throws {
-        let container = loadContainer(requiresTermsOfService: true, voiceChatAccess: true)
+        let container = loadContainer(requiresTermsOfService: true)
         let sendButton = try XCTUnwrap(submitButton(in: container.view))
 
         XCTAssertEqual(sendButton.title, UserText.aiChatAskButtonTitle, "Ask stands in for the voice button")
@@ -68,7 +68,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     }
 
     func testWhenNoDisclaimerShowsOnAnEmptyInputThenSendIsTheVoiceButton() throws {
-        let container = loadContainer(requiresTermsOfService: false, voiceChatAccess: true)
+        let container = loadContainer(requiresTermsOfService: false)
         let sendButton = try XCTUnwrap(submitButton(in: container.view))
 
         XCTAssertEqual(sendButton.title, "")
@@ -182,7 +182,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
         wait(for: [pastTemporaryLifetime], timeout: 5)
 
-        XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30 MB."])
+        XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30MB."])
         XCTAssertFalse(card.isHidden)
         XCTAssertTrue(sendButton.isEnabled)
 
@@ -237,7 +237,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
         drainMainQueue()
 
-        XCTAssertEqual(visibleTexts(in: card), ["This page can't be read. Try attaching it again."])
+        XCTAssertEqual(visibleTexts(in: card), ["This page can't be read. Try adding it again."])
     }
 
     func testWhenPasteTextIsOffThenARejectionKeepsShowingInTheLabelAboveTheChips() throws {
@@ -297,7 +297,6 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     private func pasteTextFlagger() -> MockFeatureFlagger {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
-        featureFlagger.featuresStub[FeatureFlag.aiChatTabAttachmentLimit.rawValue] = true
         return featureFlagger
     }
 
@@ -319,12 +318,103 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
 
     // MARK: - Assembly
 
+    // MARK: - Page error pixel
+
+    func testWhenAPageErrorIsVisibleThenItIsReportedOnceWithTheFailedTabCounted() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+        container.omnibarController.persistTabAttachmentsToActiveTab([Self.attachedTab])
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+        container.omnibarController.onPendingTabPicksChanged?()
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.unreadable(.timeout), tabCount: 2)])
+    }
+
+    func testWhenAPageErrorRepeatsWhileItsLineIsUpThenEachFailureIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
+        container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
+
+        XCTAssertEqual(pixels.events.count, 2)
+    }
+
+    func testWhenAPdfIsTooLargeThenTheFileTooLargeErrorIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.tooLarge, tabCount: 1)])
+    }
+
+    func testWhenAPersistentAndATemporaryPageErrorAreStagedThenBothAreReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.tooLarge, tabCount: 1),
+                                       .pageContextErrorShown(.unreadable(.timeout), tabCount: 1)])
+    }
+
+    func testWhenPasteTextIsOffThenAPageErrorShownInTheLabelIsReported() throws {
+        let pixels = RecordingPromptPixelHandler()
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = false
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger, pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
+
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.unreadable(.emptyContent), tabCount: 1)])
+    }
+
+    func testWhenTheTermsOfServiceCoverTheCardThenNoPageErrorIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
+    func testWhenTheReadSucceedsAfterAHiddenErrorThenNothingIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+
+        container.omnibarController.onTabReadFinished?(nil)
+        container.omnibarController.onPendingTabPicksChanged?()
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
+    func testWhenThePageErrorShowsInTheLauncherPopupThenNothingIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), surface: .promptBar, pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
+    private static let attachedTab = AIChatTabAttachment(id: "tab-1", title: "One", url: URL(string: "https://one.example")!, favicon: nil)
+
     private func loadContainer(requiresTermsOfService: Bool,
-                               voiceChatAccess: Bool = false,
                                featureFlagger: MockFeatureFlagger = MockFeatureFlagger(),
-                               launcherPromo: DuckAiLauncherPromo? = nil) -> AIChatOmnibarContainerViewController {
+                               launcherPromo: DuckAiLauncherPromo? = nil,
+                               surface: DuckAIPromptSurface = .addressBar,
+                               pixelHandler: DuckAIPromptPixelFiring = AddressBarPromptPixelHandler()) -> AIChatOmnibarContainerViewController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNativeTermsOfService.rawValue] = requiresTermsOfService
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarVoiceChatAccess.rawValue] = voiceChatAccess
         let appearancePreferences = AppearancePreferences(
             persistor: AppearancePreferencesPersistorMock(),
             privacyConfigurationManager: MockPrivacyConfigurationManager(),
@@ -334,10 +424,10 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         let themeManager = ThemeManager(appearancePreferences: appearancePreferences)
         let omnibarController = AIChatOmnibarController(
             aiChatTabOpener: MockAIChatTabOpener(),
-            surface: .addressBar,
+            surface: surface,
             draftSource: StaticPromptDraftSource(store: EphemeralPromptDraftStore()),
             origin: nil,
-            pixelHandler: AddressBarPromptPixelHandler(),
+            pixelHandler: pixelHandler,
             featureFlagger: featureFlagger,
             modelsService: StubAIChatModelsService(),
             subscriptionManager: SubscriptionManagerMock(),
@@ -397,4 +487,12 @@ private struct StubSubscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselli
                              userTier: AIChatUserTier,
                              origin: SubscriptionFunnelOrigin) -> Bool { false }
     func presentSubscriptionActivation() {}
+}
+
+private final class RecordingPromptPixelHandler: DuckAIPromptPixelFiring {
+    private(set) var events: [DuckAIPromptPixelEvent] = []
+
+    func fire(_ event: DuckAIPromptPixelEvent) {
+        events.append(event)
+    }
 }

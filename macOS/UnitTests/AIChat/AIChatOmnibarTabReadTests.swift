@@ -34,6 +34,7 @@ struct AIChatOmnibarTabReadTests {
     private let tabOpener = MockAIChatTabOpener()
     private let reader = ControlledTabReader()
     private let reports = ReportedReads()
+    private let pixels = RecordingTabReadPixels()
     private let tabCollectionViewModel = TabCollectionViewModel(isPopup: false)
     private let controller: AIChatOmnibarController
 
@@ -42,14 +43,14 @@ struct AIChatOmnibarTabReadTests {
 
     init() {
         _ = AIChatPromptHandler.shared.consumeData()
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatPageContextErrors]
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContextErrors]
         let reader = reader
         controller = AIChatOmnibarController(
             aiChatTabOpener: tabOpener,
             surface: .addressBar,
             draftSource: TabPromptDraftSource(tabCollectionViewModel: tabCollectionViewModel),
             origin: WindowPromptOrigin(tabCollectionViewModel: tabCollectionViewModel),
-            pixelHandler: AddressBarPromptPixelHandler(),
+            pixelHandler: pixels,
             featureFlagger: featureFlagger,
             searchPreferencesPersistor: StubSearchPreferencesPersistor(),
             preferences: StubAIChatPreferences(),
@@ -110,6 +111,56 @@ struct AIChatOmnibarTabReadTests {
         #expect(chipIds.isEmpty)
         #expect(reports.shownChipIds.isEmpty)
         #expect(reports.values == [.unreadable(reason)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed attach-time read fires the extraction failure with the tab_content trigger, and a good read does not", .timeLimit(.minutes(1)))
+    func failedReadFiresTheExtractionFailure() async {
+        controller.attachPickedTab(tabA)
+        controller.attachPickedTab(tabB)
+
+        await reader.finish("tab-B", with: .read(Self.context()))
+        await reader.finish("tab-A", with: .failed(.timeout))
+        await waitUntil { reports.values.count == 2 }
+
+        await waitUntil { !pixels.events.isEmpty }
+        #expect(pixels.events == [.tabReadFailed(reason: .timeout, isDocument: false)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A local file tab's empty read is not an extraction failure", .timeLimit(.minutes(1)))
+    func localFileReadFiresNoExtractionFailure() async {
+        let fileTab = AIChatTabAttachment(id: "tab-file", title: "F", url: URL(string: "file:///tmp/a.html")!, favicon: nil)
+        controller.attachPickedTab(fileTab)
+
+        await reader.finish("tab-file", with: .failed(.emptyContent))
+        await waitUntil { !reports.values.isEmpty }
+        await settle()
+
+        #expect(pixels.events.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A PDF that is too large is not an extraction failure", .timeLimit(.minutes(1)))
+    func tooLargeReadFiresNoExtractionFailure() async {
+        controller.attachPickedTab(tabA)
+
+        await reader.finish("tab-A", with: .tooLarge(Self.context("")))
+        await waitUntil { !reports.values.isEmpty }
+
+        #expect(pixels.events.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off a failed read fires nothing", .timeLimit(.minutes(1)))
+    func flagOffFiresNoExtractionFailure() async {
+        featureFlagger.enabledFeatureFlags = []
+        controller.attachPickedTab(tabA)
+
+        await reader.finish("tab-A", with: .failed(.timeout))
+        await settle()
+
+        #expect(pixels.events.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -181,7 +232,7 @@ struct AIChatOmnibarTabReadTests {
     @available(iOS 16, macOS 13, *)
     @Test("With the flag off a pick attaches without reading", .timeLimit(.minutes(1)))
     func flagOffDoesNotRead() async {
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         controller.attachPickedTab(tabA)
         await settle()
@@ -281,7 +332,7 @@ struct AIChatOmnibarTabReadTests {
           .timeLimit(.minutes(1)))
     func flagOffMidReadAttachesWithoutReport() async {
         controller.attachPickedTab(tabA)
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         await reader.finish("tab-A", with: .failed(.timeout))
         await waitUntil { !chipIds.isEmpty }
@@ -298,7 +349,7 @@ struct AIChatOmnibarTabReadTests {
         controller.persistTabAttachmentsToActiveTab([tabA])
         controller.updateText("summarize")
         controller.submit()
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         await reader.finish("tab-A", with: .failed(.noWebView))
         await waitUntil { tabOpener.openAIChatTabCalled }
@@ -511,4 +562,13 @@ private struct StubSubscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselli
                              userTier: AIChatUserTier,
                              origin: SubscriptionFunnelOrigin) -> Bool { false }
     func presentSubscriptionActivation() {}
+}
+
+@MainActor
+private final class RecordingTabReadPixels: DuckAIPromptPixelFiring {
+    private(set) var events: [DuckAIPromptPixelEvent] = []
+
+    nonisolated func fire(_ event: DuckAIPromptPixelEvent) {
+        MainActor.assumeIsolated { events.append(event) }
+    }
 }

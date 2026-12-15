@@ -53,6 +53,8 @@ struct SettingsState {
         var isEligibleForTrialOffer: Bool
         /// Whether the user is eligible to re-subscribe using the win-back offer
         var isWinBackEligible: Bool
+        /// The fake state set from the debug menu that replaced the real one, or nil when the state is real
+        var simulatedState: SimulatedSubscriptionState?
     }
 
     struct SyncSettings {

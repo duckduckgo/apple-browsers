@@ -302,10 +302,6 @@ final class AIChatOmnibarController {
         featureFlagger.isFeatureOn(.aiChatOmnibarTools)
     }
 
-    var isViewAllChatsEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatViewAllChatsNativeOmnibar)
-    }
-
     /// Whether the image generation tool is available.
     var isImageGenerationEnabled: Bool {
         featureFlagger.isFeatureOn(.aiChatOmnibarImageGeneration)
@@ -322,12 +318,7 @@ final class AIChatOmnibarController {
 
     /// Whether the Customize Responses tool is available in the omnibar tools menu.
     var isCustomizeResponsesEnabled: Bool {
-        surface.supportsCustomizeResponses && featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
-    }
-
-    /// Whether the reasoning effort picker is available.
-    var isReasoningEffortEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
+        surface.supportsCustomizeResponses
     }
 
     /// Whether gated rows show the "Try for free"/"Upgrade" tag and route to the confirmation
@@ -350,12 +341,6 @@ final class AIChatOmnibarController {
     var shouldOfferFreeTrial: Bool {
         guard userTier == .free else { return false }
         return subscriptionManager.isUserEligibleForFreeTrial()
-    }
-
-    /// Whether 1-click voice-chat access in the omnibar is available. When disabled, the submit
-    /// button keeps its legacy "arrow / disabled when empty" behavior.
-    var isVoiceChatAccessEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarVoiceChatAccess)
     }
 
     /// Whether the omnibar's tab picker (Attach Page Content) is available.
@@ -702,14 +687,14 @@ final class AIChatOmnibarController {
         currentFetchTask = Task { [weak self] in
             guard let self else { return }
 
-            let maxChats = isViewAllChatsEnabled ? reader.maxHistoryCount + 1 : reader.maxHistoryCount
+            let maxChats = reader.maxHistoryCount + 1
             let suggestions = await reader.fetchSuggestions(query: query.isEmpty ? nil : query, maxChats: maxChats)
 
             // Check if task was cancelled
             guard !Task.isCancelled else { return }
 
             let totalFetched = suggestions.pinned.count + suggestions.recent.count
-            let showViewAllChats = isViewAllChatsEnabled && totalFetched > reader.maxHistoryCount
+            let showViewAllChats = totalFetched > reader.maxHistoryCount
             self.suggestionsViewModel.setChats(pinned: suggestions.pinned, recent: suggestions.recent, showViewAllChats: showViewAllChats)
         }
     }
@@ -859,17 +844,15 @@ final class AIChatOmnibarController {
 
     /// Hardcoded cap on tabs attached as page context (not backend-driven, unlike images/files).
     static let maxTabAttachments: Int = 3
-    /// Kill switch (default on) for the whole tab-attachment cap. Off → no cap.
-    var isTabAttachmentLimitEnabled: Bool { featureFlagger.isFeatureOn(.aiChatTabAttachmentLimit) }
-    /// One over the cap, mirroring the image/file display cap; unbounded when the limit is disabled.
-    var tabAttachmentsDisplayCap: Int { isTabAttachmentLimitEnabled ? Self.maxTabAttachments + 1 : .max }
+    /// One over the cap, mirroring the image/file display cap.
+    var tabAttachmentsDisplayCap: Int { Self.maxTabAttachments + 1 }
 
     var isActiveTabAttachmentsFull: Bool {
-        isTabAttachmentLimitEnabled && activeTabAttachments.count >= Self.maxTabAttachments
+        activeTabAttachments.count >= Self.maxTabAttachments
     }
 
     var hasExcessTabAttachments: Bool {
-        isTabAttachmentLimitEnabled && activeTabAttachments.count > Self.maxTabAttachments
+        activeTabAttachments.count > Self.maxTabAttachments
     }
 
     /// Whether the currently selected model supports file (PDF etc.) upload.
@@ -1088,7 +1071,7 @@ final class AIChatOmnibarController {
     /// persisted effort that outlived a downgrade: still supported so not cleared as stale, but no
     /// longer accessible — submitting it would fail on the server.
     var effectiveReasoningEffort: AIChatReasoningEffort? {
-        guard isReasoningEffortEnabled, !isImageGenerationMode else { return nil }
+        guard !isImageGenerationMode else { return nil }
         guard !models.isEmpty else { return newChatDefaultReasoningEffortBeforeModelsLoad }
         guard let effort = selectedReasoningEffort,
               selectedModelReasoningEfforts.contains(effort),
@@ -1290,7 +1273,17 @@ final class AIChatOmnibarController {
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
             let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
-            return self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
+            let finalOutcome = self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
+            // A file:// page is never attachable, so its empty read is no extraction failure.
+            if case .failure(.unreadable(let reason)) = finalOutcome, !attachment.url.isFileURL,
+               self.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
+                // Off the read: asking the tab can wait on its web view, and Send waits on this read.
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.pixelHandler.fire(.tabReadFailed(reason: reason, isDocument: await self.isDocumentTab(attachment)))
+                }
+            }
+            return finalOutcome
         }
         return attachment.withPageRead(read)
     }
@@ -1317,6 +1310,16 @@ final class AIChatOmnibarController {
             return read
         }
         return .failed(.timeout)
+    }
+
+    /// A failed read doesn't say whether the page was a PDF, so ask the tab.
+    private func isDocumentTab(_ attachment: AIChatTabAttachment) async -> Bool {
+        guard tabPageReader == nil, featureFlagger.isFeatureOn(.aiChatPdfPageContext),
+              let originTabCollection = origin?.originTabCollectionViewModel,
+              let resolved = AIChatTabPickerSource.materializeAttachableTab(withId: attachment.id,
+                                                                            forOrigin: originTabCollection,
+                                                                            in: Application.appDelegate.windowControllersManager) else { return false }
+        return DocumentPageContextProvider.isSupportedDocument(mimeType: await resolved.tab.webView.mimeType, url: attachment.url)
     }
 
     /// An injected reader has no real tabs to look up.

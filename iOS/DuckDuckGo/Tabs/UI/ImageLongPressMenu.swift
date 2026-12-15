@@ -18,8 +18,10 @@
 //
 
 import AIChat
+import Core
 import DesignResourcesKitIcons
 import ImageIO
+import os.log
 import Photos
 import UIKit
 import UniformTypeIdentifiers
@@ -36,7 +38,6 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     }
 
     private enum ImageFileAction {
-        case saveToPhotos
         case copy
         case share
     }
@@ -50,6 +51,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     private lazy var interaction = UIContextMenuInteraction(delegate: self)
     private var pendingHit: (image: ImageHit, receivedAt: TimeInterval)?
     private var documentID = UUID()
+    private var photoSaveTasks: [UUID: Task<Void, Never>] = [:]
 
     init(tab: TabViewController, webView: WKWebView) {
         self.tab = tab
@@ -60,6 +62,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     }
 
     func detach() {
+        cancelPhotoSaves()
         pendingHit = nil
         guard let webView else { return }
         webView.removeInteraction(interaction)
@@ -68,6 +71,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     }
 
     func documentDidCommit() {
+        cancelPhotoSaves()
         documentID = UUID()
         pendingHit = nil
         webView?.evaluateJavaScript(Self.hitScript, in: nil, in: Self.world, completionHandler: nil)
@@ -177,7 +181,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
         let canOpenInNewTab = hit.imageURL.scheme.map { ["http", "https"].contains($0) } ?? false
         return UIMenu(children: [
             UIAction(title: UserText.actionSaveImageToPhotos, image: DesignSystemImages.Glyphs.Size16.downloads) { [weak self] _ in
-                self?.performFileAction(.saveToPhotos, for: hit, at: location, documentID: documentID)
+                self?.saveToPhotos(hit, documentID: documentID)
             },
             UIAction(title: UserText.actionCopy, image: DesignSystemImages.Glyphs.Size16.copy) { [weak self] _ in
                 self?.performFileAction(.copy, for: hit, at: location, documentID: documentID)
@@ -208,21 +212,6 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
             }
 
             switch action {
-            case .saveToPhotos:
-                let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-                guard self.isCurrentDocument(hit.pageURL, id: documentID), tab.isTabCurrentlyPresented() else { return }
-                guard status == .authorized || status == .limited else {
-                    self.showFileActionFailure(UserText.imageMenuSaveFailed, in: tab)
-                    return
-                }
-                do {
-                    try await PHPhotoLibrary.shared().performChanges {
-                        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
-                    }
-                } catch {
-                    guard self.isCurrentDocument(hit.pageURL, id: documentID), tab.isTabCurrentlyPresented() else { return }
-                    self.showFileActionFailure(UserText.imageMenuSaveFailed, in: tab)
-                }
             case .copy:
                 UIPasteboard.general.setData(data, forPasteboardType: type as String)
             case .share:
@@ -236,6 +225,77 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
                 tab.present(controller: sheet, fromView: webView, atPoint: location)
             }
         }
+    }
+
+    private func saveToPhotos(_ hit: ImageHit, documentID: UUID) {
+        guard isCurrentDocument(hit.pageURL, id: documentID), let webView else { return }
+        let operationID = UUID()
+        photoSaveTasks[operationID] = Task { [weak self, weak webView] in
+            defer { self?.photoSaveTasks.removeValue(forKey: operationID) }
+            guard let webView, !Task.isCancelled else { return }
+
+            let canSave: @MainActor () -> Bool = { [weak self] in
+                !Task.isCancelled && self?.isCurrentDocument(hit.pageURL, id: documentID) == true
+                    && self?.tab?.isTabCurrentlyPresented() == true
+            }
+            let showFailure: @MainActor (String) -> Void = { [weak self] message in
+                guard canSave(), let self, let tab = self.tab else { return }
+                self.showFileActionFailure(message, in: tab)
+            }
+
+            let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard canSave() else { return }
+            guard status == .authorized || status == .limited else {
+                Logger.general.error("Save to Photos authorization failed with status \(status.rawValue, privacy: .public)")
+                showFailure(UserText.imageMenuSaveFailed)
+                return
+            }
+
+            guard let fileURL = Self.makeTemporaryImageFileURL() else {
+                showFailure(UserText.imageMenuLoadFailed)
+                return
+            }
+            defer { try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent()) }
+
+            let downloaded = await Self.downloadPhotoFile(hit, in: webView, to: fileURL)
+            guard canSave() else { return }
+            guard downloaded, let type = Self.photoType(at: fileURL) else {
+                showFailure(UserText.imageMenuLoadFailed)
+                return
+            }
+
+            do {
+                try await Self.importPhoto(at: fileURL, type: type)
+            } catch {
+                let error = error as NSError
+                Logger.general.error("Save to Photos failed: \(error.domain, privacy: .public) code \(error.code, privacy: .public)")
+                showFailure(UserText.imageMenuSaveFailed)
+            }
+        }
+    }
+
+    private static func importPhoto(at fileURL: URL, type: UTType) async throws {
+        let importURL: URL
+        if let filenameExtension = type.preferredFilenameExtension {
+            importURL = fileURL.appendingPathExtension(filenameExtension)
+            try FileManager.default.moveItem(at: fileURL, to: importURL)
+        } else {
+            importURL = fileURL
+        }
+        try await PHPhotoLibrary.shared().performChanges {
+            let options = PHAssetResourceCreationOptions()
+            if #available(iOS 26.0, *) {
+                options.contentType = type
+            } else {
+                options.uniformTypeIdentifier = type.identifier
+            }
+            PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: importURL, options: options)
+        }
+    }
+
+    func cancelPhotoSaves() {
+        photoSaveTasks.values.forEach { $0.cancel() }
+        photoSaveTasks.removeAll()
     }
 
     private func showFileActionFailure(_ message: String, in tab: TabViewController) {
@@ -262,8 +322,11 @@ extension ImageLongPressMenu {
         guard webView.url == pageURL else { return nil }
         switch url.scheme {
         case "http", "https":
-            let data = await ImageDownload(maxBytes: maxBytes).data(from: url, in: webView)
-            return webView.url == pageURL ? data : nil
+            guard let fileURL = makeTemporaryImageFileURL() else { return nil }
+            defer { try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent()) }
+            let downloaded = await ImageDownload(destination: fileURL, maxBytes: maxBytes).download(from: url, in: webView)
+            guard downloaded, webView.url == pageURL else { return nil }
+            return readDownloadedData(from: fileURL, maxBytes: maxBytes)
         case "data", "blob":
             break
         default:
@@ -278,6 +341,83 @@ extension ImageLongPressMenu {
         return data
     }
 
+    private static func readDownloadedData(from destination: URL, maxBytes: Int) -> Data? {
+        guard let size = try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              (1...maxBytes).contains(size),
+              let file = try? FileHandle(forReadingFrom: destination) else { return nil }
+        defer { try? file.close() }
+        guard let data = try? file.read(upToCount: size + 1), data.count == size else { return nil }
+        return data
+    }
+
+    private static func makeTemporaryImageFileURL() -> URL? {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            return directory.appendingPathComponent("image")
+        } catch {
+            return nil
+        }
+    }
+
+    private static func downloadPhotoFile(_ hit: ImageHit, in webView: WKWebView, to destination: URL) async -> Bool {
+        guard webView.url == hit.pageURL else { return false }
+        switch hit.imageURL.scheme {
+        case "http", "https":
+            return await ImageDownload(destination: destination, maxBytes: nil).download(from: hit.imageURL, in: webView)
+        case "data", "blob":
+            return await writeWebKitImageFile(hit, in: webView, to: destination)
+        default:
+            return false
+        }
+    }
+
+    private static func writeWebKitImageFile(_ hit: ImageHit, in webView: WKWebView, to destination: URL) async -> Bool {
+        guard FileManager.default.createFile(atPath: destination.path, contents: nil),
+              let file = try? FileHandle(forWritingTo: destination) else { return false }
+        defer { try? file.close() }
+
+        let id = UUID().uuidString
+        return await withTaskCancellationHandler {
+            defer { stopWebKitImageRead(id, in: webView) }
+            guard !Task.isCancelled, webView.url == hit.pageURL else { return false }
+            let started = try? await webView.callAsyncJavaScript(
+                startImageFileReadScript, arguments: ["id": id, "url": hit.imageURL.absoluteString], in: nil, contentWorld: world
+            )
+            guard started as? Bool == true else { return false }
+
+            var wroteBytes = false
+            while !Task.isCancelled, webView.url == hit.pageURL {
+                let value = try? await webView.callAsyncJavaScript(
+                    readImageFileChunkScript, arguments: ["id": id], in: nil, contentWorld: world
+                )
+                guard !Task.isCancelled, webView.url == hit.pageURL, let encoded = value as? String else { return false }
+                if encoded.isEmpty { return wroteBytes }
+                guard let chunk = Data(base64Encoded: encoded), !chunk.isEmpty else { return false }
+                do {
+                    try file.write(contentsOf: chunk)
+                    wroteBytes = true
+                } catch {
+                    return false
+                }
+            }
+            return false
+        } onCancel: {
+            Task { @MainActor [weak webView] in
+                if let webView { Self.stopWebKitImageRead(id, in: webView) }
+            }
+        }
+    }
+
+    private static func stopWebKitImageRead(_ id: String, in webView: WKWebView) {
+        webView.evaluateJavaScript("globalThis.imageFileReads?.get('\(id)')?.stop()", in: nil, in: world, completionHandler: nil)
+    }
+
+    private static func photoType(at fileURL: URL) -> UTType? {
+        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return validatedImageType(in: source, maxPixels: nil)
+    }
+
     static func decode(_ data: Data) -> UIImage? {
         guard let source = validatedImageSource(data),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -290,14 +430,18 @@ extension ImageLongPressMenu {
 
     private static func validatedImageSource(_ data: Data) -> CGImageSource? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let typeIdentifier = CGImageSourceGetType(source),
-              let type = UTType(typeIdentifier as String),
-              type.conforms(to: .image), !type.conforms(to: .svg),
-              let attributes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = attributes[kCGImagePropertyPixelWidth] as? Int,
-              let height = attributes[kCGImagePropertyPixelHeight] as? Int,
-              width > 0, height > 0, width <= 50_000_000 / height else { return nil }
+              validatedImageType(in: source, maxPixels: 50_000_000) != nil else { return nil }
         return source
+    }
+
+    private static func validatedImageType(in source: CGImageSource, maxPixels: Int?) -> UTType? {
+        guard let identifier = CGImageSourceGetType(source),
+              let type = UTType(identifier as String), type.conforms(to: .image), !type.conforms(to: .svg),
+              let attributes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = attributes[kCGImagePropertyPixelWidth] as? Int, width > 0,
+              let height = attributes[kCGImagePropertyPixelHeight] as? Int, height > 0,
+              maxPixels.map({ width <= $0 / height }) ?? true else { return nil }
+        return type
     }
 
     // Leave WebKit's link callout on linked images and use the app interaction for standalone images.
@@ -359,6 +503,56 @@ extension ImageLongPressMenu {
         }
         """
 
+    private static let startImageFileReadScript = """
+        const reads = globalThis.imageFileReads ??= new Map();
+        const controller = new AbortController();
+        const entry = {
+            reader: null, chunk: null, offset: 0,
+            stop() {
+                reads.delete(id);
+                controller.abort();
+            }
+        };
+        reads.set(id, entry);
+        try {
+            const response = await fetch(url, {
+                cache: "no-store",
+                credentials: "same-origin",
+                redirect: "error",
+                signal: controller.signal
+            });
+            if (!response.ok || !response.body) {
+                entry.stop();
+                return false;
+            }
+            entry.reader = response.body.getReader();
+            return true;
+        } catch {
+            entry.stop();
+            return false;
+        }
+        """
+
+    private static let readImageFileChunkScript = """
+        const entry = globalThis.imageFileReads?.get(id);
+        if (!entry?.reader) return null;
+        while (!entry.chunk || entry.offset === entry.chunk.byteLength) {
+            const { done, value } = await entry.reader.read();
+            if (done) return "";
+            entry.chunk = value;
+            entry.offset = 0;
+        }
+        const end = Math.min(entry.offset + 256 * 1024, entry.chunk.byteLength);
+        const chunk = entry.chunk.subarray(entry.offset, end);
+        entry.offset = end;
+        return await new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(",", 2)[1]);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(new Blob([chunk]));
+        });
+        """
+
     private static let fetchScript = """
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 15000);
@@ -398,44 +592,47 @@ extension ImageLongPressMenu {
 @MainActor
 private final class ImageDownload: NSObject, WKDownloadDelegate {
 
-    private let maxBytes: Int
-    private let deadline = DispatchTime.now() + DispatchTimeInterval.seconds(15)
-    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    private var destination: URL { directory.appendingPathComponent("image", isDirectory: false) }
+    private let maxBytes: Int?
+    private let deadline: DispatchTime?
+    private let destination: URL
 
-    private var continuation: CheckedContinuation<Data?, Never>?
+    private var continuation: CheckedContinuation<Bool, Never>?
     private var watchdog: Task<Void, Never>?
     private var activeDownload: WKDownload?
     private var progressObservation: NSKeyValueObservation?
 
-    init(maxBytes: Int) {
+    init(destination: URL, maxBytes: Int?) {
+        self.destination = destination
         self.maxBytes = maxBytes
+        deadline = maxBytes.map { _ in DispatchTime.now() + DispatchTimeInterval.seconds(15) }
     }
 
     private var canContinue: Bool {
-        continuation != nil && DispatchTime.now() < deadline
+        continuation != nil && (deadline.map { DispatchTime.now() < $0 } ?? true)
     }
 
-    func data(from url: URL, in webView: WKWebView) async -> Data? {
+    func download(from url: URL, in webView: WKWebView) async -> Bool {
         // WebKit holds the download delegate weakly.
         defer { withExtendedLifetime(self) {} }
-        let data = await withTaskCancellationHandler {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+        let downloaded = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
                 guard !Task.isCancelled else {
-                    continuation.resume(returning: nil)
+                    continuation.resume(returning: false)
                     return
                 }
                 self.continuation = continuation
-                watchdog = Task { [weak self, deadline] in
-                    let now = DispatchTime.now()
-                    if now < deadline {
-                        do {
-                            try await Task.sleep(nanoseconds: deadline.uptimeNanoseconds - now.uptimeNanoseconds)
-                        } catch {
-                            return
+                if let deadline {
+                    watchdog = Task { [weak self] in
+                        let now = DispatchTime.now()
+                        if now < deadline {
+                            do {
+                                try await Task.sleep(nanoseconds: deadline.uptimeNanoseconds - now.uptimeNanoseconds)
+                            } catch {
+                                return
+                            }
                         }
+                        self?.cancel()
                     }
-                    self?.cancel()
                 }
                 let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
                 webView.startDownload(using: request) { [weak self] download in
@@ -445,17 +642,18 @@ private final class ImageDownload: NSObject, WKDownloadDelegate {
                     }
                     self.activeDownload = download
                     download.delegate = self
-                    let maxBytes = Int64(self.maxBytes)
-                    self.progressObservation = download.progress.observe(\.completedUnitCount, options: .new) { @Sendable [weak self] _, change in
-                        guard let receivedBytes = change.newValue, receivedBytes > maxBytes else { return }
-                        Task { @MainActor in self?.cancel() }
+                    if let maxBytes = self.maxBytes {
+                        self.progressObservation = download.progress.observe(\.completedUnitCount, options: .new) { @Sendable [weak self] _, change in
+                            guard let receivedBytes = change.newValue, receivedBytes > Int64(maxBytes) else { return }
+                            Task { @MainActor in self?.cancel() }
+                        }
                     }
                 }
             }
         } onCancel: {
             Task { @MainActor [weak self] in self?.cancel() }
         }
-        return Task.isCancelled ? nil : data
+        return downloaded && !Task.isCancelled
     }
 
     func download(_ download: WKDownload,
@@ -467,7 +665,7 @@ private final class ImageDownload: NSObject, WKDownloadDelegate {
               sourceScheme == "http" || sourceScheme == "https",
               destinationScheme == "http" || destinationScheme == "https",
               !(sourceScheme == "https" && destinationScheme == "http") else {
-            finish(nil)
+            finish(false)
             return .cancel
         }
         return .allow
@@ -475,55 +673,40 @@ private final class ImageDownload: NSObject, WKDownloadDelegate {
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
         guard canContinue, let response = response as? HTTPURLResponse,
-              (200..<300).contains(response.statusCode), response.expectedContentLength <= Int64(maxBytes) else {
-            finish(nil)
+              (200..<300).contains(response.statusCode),
+              maxBytes.map({ response.expectedContentLength <= Int64($0) }) ?? true else {
+            finish(false)
             return nil
         }
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-            return destination
-        } catch {
-            finish(nil)
-            return nil
-        }
+        return destination
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        let data = canContinue ? readData() : nil
-        finish(canContinue ? data : nil)
+        finish(canContinue)
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        finish(nil)
-    }
-
-    private func readData() -> Data? {
-        guard let size = try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-              (1...maxBytes).contains(size),
-              let file = try? FileHandle(forReadingFrom: destination) else { return nil }
-        defer { try? file.close() }
-        guard let data = try? file.read(upToCount: size + 1), data.count == size else { return nil }
-        return data
+        finish(false)
     }
 
     private func cancel() {
+        guard continuation != nil else { return }
         let download = activeDownload
-        let directory = directory
-        finish(nil)
+        let directory = destination.deletingLastPathComponent()
+        finish(false)
         download?.cancel { _ in
             try? FileManager.default.removeItem(at: directory)
         }
     }
 
-    private func finish(_ data: Data?) {
+    private func finish(_ downloaded: Bool) {
         guard let continuation else { return }
         self.continuation = nil
         watchdog?.cancel()
         watchdog = nil
         progressObservation = nil
         activeDownload = nil
-        try? FileManager.default.removeItem(at: directory)
-        continuation.resume(returning: data)
+        continuation.resume(returning: downloaded)
     }
 }
 

@@ -1204,7 +1204,7 @@ class TabViewController: UIViewController {
         setupErrorActionButton()
         setupErrorReportBrokenSiteButton()
         addTextZoomObserver()
-        if !isLinkPreview && !tabModel.fireTab {
+        if !isLinkPreview {
             featureFlagger.updatesPublisher
                 .merge(with: NotificationCenter.default.publisher(for: .aiChatSettingsChanged).map { _ in () })
                 .receive(on: DispatchQueue.main)

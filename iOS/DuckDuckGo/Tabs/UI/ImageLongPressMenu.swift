@@ -523,7 +523,7 @@ private final class ImageDownload: NSObject, WKDownloadDelegate {
 extension TabViewController {
 
     var isLongPressAskDuckAIAvailable: Bool {
-        !isAITab && !isLinkPreview && !tabModel.fireTab && aiChatSettings.isAIChatEnabled
+        !isAITab && !isLinkPreview && aiChatSettings.isAIChatEnabled
             && AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable
             && unifiedToggleInputFeature.isFullTabChatInputAvailable
     }

@@ -1182,7 +1182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         themeManager = ThemeManager(appearancePreferences: appearancePreferences)
 
-        let voiceChatPermissionOverride = DuckAiVoiceChatPermissionOverride(featureFlagger: featureFlagger)
+        let voiceChatPermissionOverride = DuckAiVoiceChatPermissionOverride()
         let websitePermissionDefaults = WebsitePermissionDefaults(
             storage: WebsitePermissionDefaultsUserDefaultsStorage(keyValueStore: keyValueStore),
             autoplayPreferences: autoplayPreferences
@@ -1242,12 +1242,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // dependency used to clear the legacy in-app voice-mode consent for users who had a
         // persisted `.deny`; the cleanup nil-checks it internally. The override is already
         // installed above — the cleanup just reconciles the FE-side stale flag.
-        if featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow) {
-            DuckAiVoiceChatLegacyConsentCleanup(
-                permissionManager: permissionManager,
-                storageHandler: duckAiNativeStorageHandler
-            ).runIfNeeded()
-        }
+        DuckAiVoiceChatLegacyConsentCleanup(
+            permissionManager: permissionManager,
+            storageHandler: duckAiNativeStorageHandler
+        ).runIfNeeded()
 
         aiChatHistoryCleaner = AIChatHistoryCleaner(featureFlagger: featureFlagger,
                                                         aiChatMenuConfiguration: aiChatMenuConfiguration,
@@ -2062,6 +2060,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         fireAutoconsentDailyPixel()
         fireThemeDailyPixel()
+        fireDailyTabSidebarInUsePixel()
 
         initializeSync()
         auditLogBackgroundScheduler?.confirmScreenUnlockedIfUnknown()
@@ -2175,6 +2174,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func fireThemeDailyPixel() {
         PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeManager.theme.name), frequency: .daily)
+    }
+
+    private func fireDailyTabSidebarInUsePixel() {
+        guard appearancePreferences.isTabSidebarAvailable, appearancePreferences.showTabsInSidebar else { return }
+        DefaultTabSidebarInstrumentation().sidebarInUse(layout: appearancePreferences.isTabSidebarCompact ? .rail : .expanded)
     }
 
     private func initializeSync() {
@@ -3026,7 +3030,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presenter: PromptBarPresenter(content: content,
                                           presentationEffectsEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatLauncherPromo) },
                                           promoOutcome: { [keyValueStore] in DuckAiLauncherPromo.storedOutcome(in: keyValueStore) },
-                                          isDragEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatDragPromptBar) },
                                           loadRelativePosition: { positionStore.relativePosition },
                                           saveRelativePosition: { positionStore.relativePosition = $0 })
         )

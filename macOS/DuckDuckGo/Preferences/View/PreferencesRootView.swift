@@ -132,7 +132,6 @@ enum Preferences {
             self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
             self.wideEvent = wideEvent
             self._websitePermissionsModel = StateObject(wrappedValue: WebsitePermissionsViewModel(permissionManager: permissionManager,
-                                                                                                 featureFlagger: featureFlagger,
                                                                                                  defaults: websitePermissionDefaults))
             self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
             self.blackFridayCampaignProvider = blackFridayCampaignProvider

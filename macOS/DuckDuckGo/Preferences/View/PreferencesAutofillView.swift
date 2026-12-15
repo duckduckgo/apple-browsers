@@ -64,7 +64,11 @@ extension Preferences {
         }
 
         var body: some View {
-            PreferencePane(UserText.passwordManagementTitle) {
+            PreferencePane {
+                VStack(alignment: .leading, spacing: 9) {
+                    TextMenuTitle(UserText.passwordManagementTitle)
+                    TextMenuItemCaption(UserText.autofillSettingsSubtitle)
+                }
 
                 if let offer = model.extensionsPromoOffer {
                     ExtensionsPasswordSettingsPromoView(offer: offer,
@@ -80,18 +84,9 @@ extension Preferences {
                         }
                 }
 
-                // Autofill Content  Button
-                PreferencePaneSection(spacing: 12) {
+                PreferencePaneSection(UserText.autofillSettingsPasswordsSection, spacing: 12) {
                     Button(UserText.autofillViewContentButtonPasswords) {
                         model.showAutofillPopover(.logins, source: .settings)
-                    }
-
-                    Button(UserText.autofillViewContentButtonIdentities) {
-                        model.showAutofillPopover(.identities, source: .settings)
-                    }
-
-                    Button(UserText.autofillViewContentButtonCreditCards) {
-                        model.showAutofillPopover(.cards, source: .settings)
                     }
 
                     Button(UserText.importPasswords) {
@@ -101,9 +96,16 @@ extension Preferences {
                     Button(UserText.exportLogins) {
                         model.openExportLogins()
                     }
+                }
 
-                    Text(UserText.autofillContentStoredSecurelyInfo)
-                        .foregroundColor(Color(.textSecondary))
+                PreferencePaneSection(UserText.autofillSettingsIdentitiesAndCardsSection, spacing: 12) {
+                    Button(UserText.autofillViewContentButtonIdentities) {
+                        model.showAutofillPopover(.identities, source: .settings)
+                    }
+
+                    Button(UserText.autofillViewContentButtonCreditCards) {
+                        model.showAutofillPopover(.cards, source: .settings)
+                    }
                 }
 
                 if model.isPasswordManagerChoiceVisible {

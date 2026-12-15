@@ -64,7 +64,7 @@ struct OnboardingConfigurationTests {
 
         for flowPaths in [nil, paths] {
             var configuration = makeConfiguration(paths: flowPaths)
-            configuration.stepDefinitions.browserColorCustomization = Customize(
+            configuration.stepDefinitions.themeVariantCustomization = Customize(
                 rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
                 themeVariant: "slateBlue"
             )

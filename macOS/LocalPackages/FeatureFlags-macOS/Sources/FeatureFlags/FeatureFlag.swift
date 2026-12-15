@@ -801,7 +801,7 @@ public enum FeatureFlag: String, CaseIterable {
 
 extension FeatureFlag: FeatureFlagDescribing {
 
-    /// Cohorts for the onboarding browser colour experiment: only treatment sees the colour picker.
+    /// Cohorts for the onboarding theme variant experiment. Only treatment sees the colour picker.
     public enum OnboardingThemeVariantCohort: String, FeatureFlagCohortDescribing {
         case control
         case treatment

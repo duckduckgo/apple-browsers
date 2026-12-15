@@ -221,7 +221,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         let stepDefinitions = StepDefinitions(
             systemSettings: systemSettings,
             getStarted: GetStarted(options: getStartedOptions),
-            browserColorCustomization: browserColorCustomization()
+            themeVariantCustomization: themeVariantCustomization()
         )
         let preferredLocale = Bundle.main.preferredLocalizations.first ?? "en"
         var env: String
@@ -245,9 +245,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     /// Enrols unfinished onboarding when the page asks for `init`; the framework reuses an existing cohort on resume.
-    private func browserColorCustomization() -> Customize? {
+    private func themeVariantCustomization() -> Customize? {
         guard !Self.isOnboardingFinished else { return nil }
-        let cohort = themeVariantExperiment.enroll(initialThemeVariant: appearancePreferences.themeName)
+        let cohort = themeVariantExperiment.resolveCohort(initialThemeVariant: appearancePreferences.themeName)
         guard cohort == .treatment else { return nil }
 
         return Customize(

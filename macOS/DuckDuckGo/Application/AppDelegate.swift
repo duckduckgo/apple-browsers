@@ -2148,8 +2148,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func fireThemeDailyPixel() {
-        PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeManager.theme.name), frequency: .daily)
-        ThemeVariantExperiment(featureFlagger: featureFlagger).record(.appBecameActive(currentThemeVariant: appearancePreferences.themeName.rawValue))
+        let themeName = themeManager.theme.name
+        PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeName), frequency: .daily)
+        ThemeVariantExperiment(featureFlagger: featureFlagger).record(.appBecameActive(currentThemeVariant: themeName.rawValue))
     }
 
     private func initializeSync() {

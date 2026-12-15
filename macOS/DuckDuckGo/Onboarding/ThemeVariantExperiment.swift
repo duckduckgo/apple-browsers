@@ -25,7 +25,7 @@ import PixelKit
 import PrivacyConfig
 
 protocol ThemeVariantExperimentInstrumentation {
-    func enroll(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort?
+    func resolveCohort(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort?
     func record(_ event: ThemeVariantExperimentMetrics.Event)
 }
 
@@ -56,7 +56,7 @@ final class ThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
     }
 
     /// The single enrollment entry point; the caller currently invokes it when preparing onboarding's init response.
-    func enroll(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort? {
+    func resolveCohort(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort? {
         let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingThemeVariantExperiment) as? FeatureFlag.OnboardingThemeVariantCohort
         metrics.record(.onboardingStarted(initialThemeVariant: initialThemeVariant.rawValue))
         return cohort

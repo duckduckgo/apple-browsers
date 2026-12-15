@@ -39,7 +39,7 @@ final class ThemeVariantExperimentTests: XCTestCase {
                 fired.append(metric)
             }
 
-            XCTAssertEqual(experiment.enroll(initialThemeVariant: .default), cohort)
+            XCTAssertEqual(experiment.resolveCohort(initialThemeVariant: .default), cohort)
             experiment.record(.customizeStepShown)
 
             XCTAssertEqual(flagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingThemeVariantExperiment.rawValue])

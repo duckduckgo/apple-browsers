@@ -139,32 +139,32 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testConfiguration_WhenBrowserColorFlagOff_OmitsCustomizeAndDoesNotEnroll() throws {
-        let (manager, _, store) = try makeBrowserColorManager(isEnabled: false)
+    func testConfiguration_WhenThemeVariantFlagOff_OmitsCustomizeAndDoesNotEnroll() throws {
+        let (manager, _, store) = try makeThemeVariantManager(isEnabled: false)
 
-        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
         XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
     }
 
     @MainActor
-    func testConfiguration_WhenBrowserColorControl_EnrollsAndOmitsCustomize() throws {
-        let (manager, _, store) = try makeBrowserColorManager(cohort: .control)
+    func testConfiguration_WhenThemeVariantControl_EnrollsAndOmitsCustomize() throws {
+        let (manager, _, store) = try makeThemeVariantManager(cohort: .control)
 
-        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
         XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "control")
     }
 
     @MainActor
-    func testConfiguration_WhenBrowserColorCohortIsUnavailable_OmitsCustomize() throws {
-        let (manager, _, store) = try makeBrowserColorManager(cohort: nil)
+    func testConfiguration_WhenThemeVariantCohortIsUnavailable_OmitsCustomize() throws {
+        let (manager, _, store) = try makeThemeVariantManager(cohort: nil)
 
-        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
         XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
     }
 
     @MainActor
-    func testConfiguration_WhenBrowserColorTreatment_SendsRowsAndCurrentColorWithoutChangingAppearance() throws {
-        let (manager, _, store) = try makeBrowserColorManager()
+    func testConfiguration_WhenThemeVariantTreatment_SendsRowsAndCurrentColorWithoutChangingAppearance() throws {
+        let (manager, _, store) = try makeThemeVariantManager()
         let appearance = appearancePreferences.themeAppearance
         let colors: [(ThemeName, String)] = [
             (.default, "default"), (.coolGray, "coolGray"), (.slateBlue, "slateBlue"), (.green, "green"),
@@ -174,7 +174,7 @@ class OnboardingManagerTests: XCTestCase {
         for (color, expectedVariant) in colors {
             appearancePreferences.themeName = color
 
-            XCTAssertEqual(manager.configuration.stepDefinitions.browserColorCustomization, Customize(
+            XCTAssertEqual(manager.configuration.stepDefinitions.themeVariantCustomization, Customize(
                 rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
                 themeVariant: expectedVariant
             ))
@@ -185,55 +185,55 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testConfiguration_WhenBrowserColorFlagChanges_OnlyShowsCustomizeWhileEnabled() throws {
-        let (manager, configManager, store) = try makeBrowserColorManager(isEnabled: false)
+    func testConfiguration_WhenThemeVariantFlagChanges_OnlyShowsCustomizeWhileEnabled() throws {
+        let (manager, configManager, store) = try makeThemeVariantManager(isEnabled: false)
 
         for isEnabled in [false, true, false] {
             configManager.privacyConfig = try browserColorPrivacyConfig(isEnabled: isEnabled)
 
-            XCTAssertEqual(manager.configuration.stepDefinitions.browserColorCustomization != nil, isEnabled)
+            XCTAssertEqual(manager.configuration.stepDefinitions.themeVariantCustomization != nil, isEnabled)
         }
         XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "treatment")
     }
 
     @MainActor
-    func testConfiguration_WhenOnboardingFinished_DoesNotEnrollInBrowserColorExperiment() throws {
-        let (manager, _, store) = try makeBrowserColorManager()
+    func testConfiguration_WhenOnboardingFinished_DoesNotEnrollInThemeVariantExperiment() throws {
+        let (manager, _, store) = try makeThemeVariantManager()
         OnboardingActionsManager.isOnboardingFinished = true
 
-        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
         XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
     }
 
     @MainActor
-    func testConfiguration_WhenBrowserColorTreatmentResumes_KeepsAssignment() throws {
-        let (manager, _, store) = try makeBrowserColorManager()
+    func testConfiguration_WhenThemeVariantTreatmentResumes_KeepsAssignment() throws {
+        let (manager, _, store) = try makeThemeVariantManager()
         XCTAssertNil(store.experiments)
         let firstConfiguration = manager.configuration
         let firstAssignment = store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]
         let resumedConfiguration = manager.configuration
 
-        XCTAssertNotNil(firstConfiguration.stepDefinitions.browserColorCustomization)
+        XCTAssertNotNil(firstConfiguration.stepDefinitions.themeVariantCustomization)
         XCTAssertEqual(resumedConfiguration, firstConfiguration)
         XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue], firstAssignment)
     }
 
     @MainActor
-    func testConfiguration_WhenSegmentedTreatment_AlsoSendsBrowserColorCustomization() throws {
-        let (manager, _, _) = try makeBrowserColorManager(segmentedCohort: .treatment)
+    func testConfiguration_WhenSegmentedTreatment_AlsoSendsThemeVariantCustomization() throws {
+        let (manager, _, _) = try makeThemeVariantManager(segmentedCohort: .treatment)
 
         let configuration = manager.configuration
 
         XCTAssertNotNil(configuration.paths)
         XCTAssertTrue(configuration.paths?.downloadReason.values.allSatisfy { $0.steps.contains("customize") } == true)
-        XCTAssertEqual(configuration.stepDefinitions.browserColorCustomization?.rows, ["bookmarks", "session-restore", "home-shortcut", "theme"])
+        XCTAssertEqual(configuration.stepDefinitions.themeVariantCustomization?.rows, ["bookmarks", "session-restore", "home-shortcut", "theme"])
     }
 
     @MainActor
     func testConfiguration_WhenTreatmentIsLocallyOverridden_ShowsCustomizeWhileRemoteFlagIsOff() throws {
-        let (manager, _, _) = try makeBrowserColorManager(isEnabled: false, cohortOverride: "treatment")
+        let (manager, _, _) = try makeThemeVariantManager(isEnabled: false, cohortOverride: "treatment")
 
-        XCTAssertNotNil(manager.configuration.stepDefinitions.browserColorCustomization)
+        XCTAssertNotNil(manager.configuration.stepDefinitions.themeVariantCustomization)
     }
 
     func testConfiguration_WhenSegmentedControl_SendsDefaultStepsWithoutPaths() {
@@ -586,8 +586,8 @@ class OnboardingManagerTests: XCTestCase {
     @MainActor
     func testSetThemeVariant_SkipRestoresTheOriginalColorFromThePage() async throws {
         appearancePreferences.themeName = .coolGray
-        let (manager, _, _) = try makeBrowserColorManager()
-        let originalColor = try XCTUnwrap(manager.configuration.stepDefinitions.browserColorCustomization?.themeVariant)
+        let (manager, _, _) = try makeThemeVariantManager()
+        let originalColor = try XCTUnwrap(manager.configuration.stepDefinitions.themeVariantCustomization?.themeVariant)
         let script = OnboardingUserScript(onboardingActionsManager: manager)
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "setThemeVariant"))
 
@@ -1295,15 +1295,15 @@ private extension OnboardingManagerTests {
         )
     }
 
-    func makeBrowserColorManager(
+    func makeThemeVariantManager(
         isEnabled: Bool = true,
         cohort: FeatureFlag.OnboardingThemeVariantCohort? = .treatment,
         segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil,
         cohortOverride: String? = nil
-    ) throws -> (OnboardingActionsManager, MockPrivacyConfigurationManager, BrowserColorExperimentStore) {
+    ) throws -> (OnboardingActionsManager, MockPrivacyConfigurationManager, ThemeVariantExperimentStore) {
         let config = try browserColorPrivacyConfig(isEnabled: isEnabled, cohort: cohort, segmentedCohort: segmentedCohort)
         let configManager = MockPrivacyConfigurationManager(privacyConfig: config)
-        let store = BrowserColorExperimentStore()
+        let store = ThemeVariantExperimentStore()
         let experimentManager = ExperimentCohortsManager(store: store, randomizer: { _ in 0 }, fireCohortAssigned: { _, _ in })
         let overrides = FeatureFlagLocalOverrides(
             keyValueStore: MockKeyValueStore(),
@@ -1376,11 +1376,11 @@ private extension OnboardingManagerTests {
 private final class CapturingThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
     var events: [ThemeVariantExperimentMetrics.Event] = []
 
-    func enroll(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort? { nil }
+    func resolveCohort(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort? { nil }
     func record(_ event: ThemeVariantExperimentMetrics.Event) { events.append(event) }
 }
 
-private final class BrowserColorExperimentStore: ExperimentsDataStoring {
+private final class ThemeVariantExperimentStore: ExperimentsDataStoring {
     var experiments: Experiments?
 }
 

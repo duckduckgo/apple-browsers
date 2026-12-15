@@ -1,5 +1,5 @@
 //
-//  OnboardingBrowserColorFlagTests.swift
+//  OnboardingThemeVariantFlagTests.swift
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -21,7 +21,7 @@ import PrivacyConfig
 import PrivacyConfigTestsUtils
 import XCTest
 
-final class OnboardingBrowserColorFlagTests: XCTestCase {
+final class OnboardingThemeVariantFlagTests: XCTestCase {
 
     override func setUp() {
         super.setUp()

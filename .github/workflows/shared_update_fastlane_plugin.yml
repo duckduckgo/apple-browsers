@@ -139,8 +139,8 @@ jobs:
         with:
           action: create-asana-task
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
-          asana-project: ${{ vars.MACOS_APP_BOARD_ASANA_PROJECT_ID }}
-          asana-section: ${{ vars.MACOS_APP_BOARD_PR_SECTION_ID }}
+          asana-project: ${{ vars.APPLE_CI_PROJECT_ID }}
+          asana-section: ${{ vars.APPLE_CI_INCOMING_SECTION_ID }}
           asana-task-name: Update Fastlane Apple automation plugin to ${{ steps.update.outputs.version }}
           asana-task-description: "PR: ${{ steps.create-pr.outputs.pull-request-url }}"
           asana-task-assignee: ${{ steps.assignee.outputs.gid }}

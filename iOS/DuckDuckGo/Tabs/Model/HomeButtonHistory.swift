@@ -18,6 +18,7 @@
 //
 
 import Core
+import DDGNavigation
 import Foundation
 import WebKit
 
@@ -99,7 +100,7 @@ extension HomeButtonHistory.Entry {
 
 extension WKBackForwardList {
     var lastItemPosition: HomeButtonHistory.ItemPosition {
-        HomeButtonHistory.ItemPosition(url: (forwardList.last ?? currentItem)?.url,
+        HomeButtonHistory.ItemPosition(url: (forwardList.last ?? currentItem)?.safeURL,
                                        index: backList.count + forwardList.count)
     }
 }

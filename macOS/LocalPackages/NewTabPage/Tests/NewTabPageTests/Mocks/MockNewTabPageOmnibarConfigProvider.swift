@@ -231,8 +231,6 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
         $isAttachTabsEnabled.removeDuplicates().eraseToAnyPublisher()
     }
 
-    var isVoiceChatAccessEnabled: Bool = false
-
     @Published var showAskAiSuggestion: Bool = true
 
     var showAskAiSuggestionPublisher: AnyPublisher<Bool, Never> {

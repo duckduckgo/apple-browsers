@@ -799,10 +799,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             .eraseToAnyPublisher()
     }
 
-    var isVoiceChatAccessEnabled: Bool {
-        true
-    }
-
     var showAskAiSuggestion: Bool {
         searchPreferences.showAutocompleteSuggestions
     }

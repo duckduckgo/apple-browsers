@@ -71,11 +71,11 @@ async def main():
         for ext, content, ftype in (('strings', en_strings, 'ios'), ('stringsdict', en_dicts, 'stringsdict')):
             uris[ext] = f"pau/seed/{STAMP}/substitutions.{ext}"
             await call(lambda: c._request('POST', f'/files-api/v2/projects/{pid}/file',
-                                          data=form({'fileUri': uris[ext], 'fileType': ftype}, f'en.{ext}', content)))
+                                          data=form({'fileUri': uris[ext], 'fileType': ftype, 'smartling.placeholder_format': 'NONE'}, f'en.{ext}', content)))
         await asyncio.sleep(45)
         items = (await call(lambda: c._request('GET', f'/strings-api/v2/projects/{pid}/source-strings',
                                                params={'fileUri': uris['stringsdict'], 'limit': '50'})))['response']['data']['items']
-        for it in items[:4]:
+        for it in items[:12]:
             print("SEED VARIANT", it.get('stringVariant'), "|", it.get('parsedStringText'), "|", it['hashcode'])
         for locale, smartling in LOCALES.items():
             if smartling is None:
@@ -84,7 +84,7 @@ async def main():
             for ext, content, ftype in (('strings', strings, 'ios'), ('stringsdict', dicts, 'stringsdict')):
                 data = await call(lambda: c._request(
                     'POST', f'/files-api/v2/projects/{pid}/locales/{smartling}/file/import',
-                    data=form({'fileUri': uris[ext], 'fileType': ftype, 'translationState': 'PUBLISHED', 'overwrite': 'false'},
+                    data=form({'fileUri': uris[ext], 'fileType': ftype, 'translationState': 'PUBLISHED', 'overwrite': 'false', 'smartling.placeholder_format': 'NONE'},
                               f'{locale}.{ext}', content)))
                 r = data.get('response', {}).get('data', {})
                 errors = r.get('translationImportErrors') or []

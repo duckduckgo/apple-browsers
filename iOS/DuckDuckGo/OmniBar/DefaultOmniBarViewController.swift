@@ -553,18 +553,12 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     }
 
     private func updateHomeButtonLayout(for state: any OmniBarState) {
-        let layoutMode = omniBarView.layoutMode
-        let movesRefresh = shouldMoveRefreshIntoAddressField(in: layoutMode, for: state)
+        let showsHome = shouldShowHomeButton(in: omniBarView.layoutMode, for: state)
+        omniBarView.isHomeButtonHidden = !showsHome
 
-        omniBarView.isHomeButtonHidden = !shouldShowHomeButton(in: layoutMode, for: state)
-
-        guard !isExpandedPhone else { return }
-        omniBarView.isExternalRefreshButtonHidden = !state.showRefreshOutsideAddressBar || movesRefresh
-        omniBarView.isRefreshButtonHidden = !state.showRefresh || (state.showRefreshOutsideAddressBar && !movesRefresh)
-    }
-
-    func shouldMoveRefreshIntoAddressField(in layoutMode: OmniBarLayoutMode, for state: any OmniBarState) -> Bool {
-        shouldShowHomeButton(in: layoutMode, for: state) && state.showRefreshOutsideAddressBar
+        guard showsHome, state.showRefreshOutsideAddressBar else { return }
+        omniBarView.isExternalRefreshButtonHidden = true
+        omniBarView.isRefreshButtonHidden = !state.showRefresh
     }
 
     private func updateAccessorySeparator() {

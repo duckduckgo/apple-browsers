@@ -118,31 +118,41 @@ struct IPadHomeButtonTests {
         sut.barView as? DefaultOmniBarView
     }
 
+    private func refreshedFullWidthBarView(of sut: DefaultOmniBarViewController) -> DefaultOmniBarView? {
+        sut.loadViewIfNeeded()
+        sut.view.frame = CGRect(x: 0, y: 0, width: 1376, height: 60)
+        sut.refreshState(largeState(for: sut))
+        return barView(of: sut)
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("Showing Home moves refresh into the address field", .timeLimit(.minutes(1)))
     func homeMovesRefreshIntoAddressField() {
         appSettings.showHomeButtonOnIPad = true
-        let sut = makeSUT()
+        let view = refreshedFullWidthBarView(of: makeSUT())
 
-        #expect(sut.shouldMoveRefreshIntoAddressField(in: .expandedPad, for: largeState(for: sut)))
+        #expect(view?.isExternalRefreshButtonHidden == true)
+        #expect(view?.isRefreshButtonHidden == false)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Refresh stays beside the address field when Home is off", .timeLimit(.minutes(1)))
     func homeOffKeepsRefreshBesideAddressField() {
         appSettings.showHomeButtonOnIPad = false
-        let sut = makeSUT()
+        let view = refreshedFullWidthBarView(of: makeSUT())
 
-        #expect(!sut.shouldMoveRefreshIntoAddressField(in: .expandedPad, for: largeState(for: sut)))
+        #expect(view?.isExternalRefreshButtonHidden == false)
+        #expect(view?.isRefreshButtonHidden == true)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Refresh stays beside the address field when the flag is off", .timeLimit(.minutes(1)))
     func flagOffKeepsRefreshBesideAddressField() {
         appSettings.showHomeButtonOnIPad = true
-        let sut = makeSUT(enabledFlags: [])
+        let view = refreshedFullWidthBarView(of: makeSUT(enabledFlags: []))
 
-        #expect(!sut.shouldMoveRefreshIntoAddressField(in: .expandedPad, for: largeState(for: sut)))
+        #expect(view?.isExternalRefreshButtonHidden == false)
+        #expect(view?.isRefreshButtonHidden == true)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -150,9 +160,10 @@ struct IPadHomeButtonTests {
     func refreshInMenuDoesNotMove() {
         appSettings.showHomeButtonOnIPad = true
         appSettings.currentRefreshButtonPosition = .menu
-        let sut = makeSUT()
+        let view = refreshedFullWidthBarView(of: makeSUT())
 
-        #expect(!sut.shouldMoveRefreshIntoAddressField(in: .expandedPad, for: largeState(for: sut)))
+        #expect(view?.isExternalRefreshButtonHidden == true)
+        #expect(view?.isRefreshButtonHidden == true)
     }
 
     @available(iOS 16, macOS 13, *)

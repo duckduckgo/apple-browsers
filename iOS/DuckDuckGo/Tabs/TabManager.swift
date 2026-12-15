@@ -775,7 +775,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     func firstHomeTab(in tabsModel: TabsModelManaging? = nil) -> Tab? {
         let model = tabsModel ?? currentTabsModel
-        return model.tabs.first(where: { $0.link == nil })
+        // A New Tab Page opened with Home still leads back to its pages, so it is not an empty tab to reuse.
+        return model.tabs.first(where: { $0.link == nil && $0.homeButtonHistory.isEmpty })
     }
 
     func first(withId id: String, in tabsModel: TabsModelManaging? = nil) -> Tab? {

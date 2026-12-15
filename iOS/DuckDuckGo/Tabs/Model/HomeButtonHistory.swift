@@ -54,6 +54,7 @@ struct HomeButtonHistory {
 
     var canGoBack: Bool { !backEntries.isEmpty }
     var canGoForward: Bool { !forwardEntries.isEmpty }
+    var isEmpty: Bool { !canGoBack && !canGoForward }
 
     /// Whether forward leads out of the current page, given the item its history now ends at.
     func canGoForward(fromPageEndingAt lastItem: ItemPosition) -> Bool {

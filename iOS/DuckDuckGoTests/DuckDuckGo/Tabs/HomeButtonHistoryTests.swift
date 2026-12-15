@@ -37,8 +37,7 @@ struct HomeButtonHistoryTests {
     func newHistoryGoesNowhere() {
         var history = HomeButtonHistory()
 
-        #expect(!history.canGoBack)
-        #expect(!history.canGoForward)
+        #expect(history.isEmpty)
         #expect(history.goBack(leaving: .newTabPage) == nil)
         #expect(history.goForward(leaving: .newTabPage) == nil)
     }
@@ -49,6 +48,8 @@ struct HomeButtonHistoryTests {
         var history = HomeButtonHistory()
         let firstPage = page("first")
         history.navigate(leaving: .page(firstPage))
+
+        #expect(!history.isEmpty)
 
         let backEntry = history.goBack(leaving: .newTabPage)
 

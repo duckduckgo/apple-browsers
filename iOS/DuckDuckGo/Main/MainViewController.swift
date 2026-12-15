@@ -3308,7 +3308,7 @@ class MainViewController: UIViewController {
     }
 
     /// Whether back leads to an entry added by the Home button: from the New Tab Page, or from the start of a page's own history.
-    private var canGoBackInHomeButtonHistory: Bool {
+    var canGoBackInHomeButtonHistory: Bool {
         guard let tab = tabManager.currentTabsModel.currentTab, tab.homeButtonHistory.canGoBack else { return false }
         guard newTabPageViewController == nil else { return true }
         guard let controller = currentTab else { return false }
@@ -3316,7 +3316,7 @@ class MainViewController: UIViewController {
     }
 
     /// Whether forward leads to an entry added by the Home button: from the New Tab Page, or from the end of a page's own history.
-    private var canGoForwardInHomeButtonHistory: Bool {
+    var canGoForwardInHomeButtonHistory: Bool {
         guard let tab = tabManager.currentTabsModel.currentTab, tab.homeButtonHistory.canGoForward else { return false }
         guard newTabPageViewController == nil else { return true }
         guard let controller = currentTab, !controller.webView.canGoForward else { return false }
@@ -3755,8 +3755,7 @@ class MainViewController: UIViewController {
         }
 
         tab.tabModel.openedAfterIdle = false
-        let homeButtonHistory = tab.tabModel.homeButtonHistory
-        if newTabPageViewController != nil, homeButtonHistory.canGoBack || homeButtonHistory.canGoForward {
+        if tab.tabModel.link == nil, !tab.tabModel.homeButtonHistory.isEmpty {
             tab.tabModel.homeButtonHistory.navigate(leaving: .newTabPage)
         }
         tab.userDidRequestNavigation()

@@ -301,6 +301,17 @@ final class TabManagerTests: XCTestCase {
         XCTAssertTrue(manager.controller(for: tab) === controller)
     }
 
+    func testWhenNewTabPageWasOpenedWithHomeThenItIsNotReusedAsAnEmptyTab() throws {
+        let homeTab = Tab(link: Link(title: "Page", url: URL(string: "https://example.com/page")!))
+        let emptyTab = Tab()
+        let manager = try makeManager(TabsModel(tabs: [homeTab, emptyTab], desktop: false))
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let page = try XCTUnwrap(manager.replacePageWithNewTabPage(in: homeTab))
+        homeTab.homeButtonHistory.navigate(leaving: .page(page))
+
+        XCTAssertTrue(manager.firstHomeTab() === emptyTab)
+    }
+
     func testWhenFireModeResolvedAtLaunchThenMidSessionFlagChangeDoesNotAffectBrowsingMode() throws {
         let tabsModel = TabsModel(desktop: false)
         let flagger = MockFeatureFlagger()

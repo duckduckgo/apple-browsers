@@ -380,6 +380,7 @@ final class BrokerProfileJobTests: XCTestCase {
 
         // Over-fulfilling fails the test, so a second scan after cancellation is caught.
         let scanStarted = XCTestExpectation(description: "Scan started")
+        scanStarted.assertForOverFulfill = true
         mockDependencies.mockScanRunner.scanHandler = { [weak job] in
             scanStarted.fulfill()
             while let job, !job.isCancelled {

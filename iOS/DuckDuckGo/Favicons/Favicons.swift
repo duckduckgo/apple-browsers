@@ -89,10 +89,10 @@ public class Favicons: FaviconManaging {
 
     init(sourcesProvider: FaviconSourcesProvider = DefaultFaviconSourcesProvider(),
          fireproofing: Fireproofing = UserDefaultsFireproofing(),
-         networkLoader: FaviconNetworkLoader = FaviconNetworkLoader()) {
+         networkLoader: FaviconNetworkLoader? = nil) {
         self.sourcesProvider = sourcesProvider
         self.fireproofing = fireproofing
-        self.networkLoader = networkLoader
+        self.networkLoader = networkLoader ?? FaviconNetworkLoader(sourcesProvider: sourcesProvider)
 
         // Prevents the caches being cleaned up
         NotificationCenter.default.removeObserver(Constants.fireproofCache)
@@ -156,9 +156,7 @@ public class Favicons: FaviconManaging {
             Constants.caches[cacheType]?.clearMemoryCache()
         }
 
-        if cacheType == .tabs {
-            networkLoader.forgetAllFailures()
-        }
+        networkLoader.forgetAllFailures()
 
         return .success(())
     }

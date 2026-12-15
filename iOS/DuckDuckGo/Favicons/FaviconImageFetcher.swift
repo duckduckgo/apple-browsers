@@ -30,7 +30,7 @@ protocol FaviconImageFetching {
 final class DefaultFaviconImageFetcher: FaviconImageFetching {
 
     private let userAgentManager: UserAgentManaging
-    private lazy var session = URLSession(configuration: .ephemeral)
+    private let session = URLSession(configuration: .ephemeral)
 
     init(userAgentManager: UserAgentManaging = DefaultUserAgentManager.shared) {
         self.userAgentManager = userAgentManager

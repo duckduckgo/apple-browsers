@@ -52,7 +52,11 @@ final class RecentFaviconFailures {
         lock.lock()
         defer { lock.unlock() }
         guard let failure = failures[source] else { return false }
-        return now().timeIntervalSince(failure.date) < Self.retryInterval
+        guard now().timeIntervalSince(failure.date) < Self.retryInterval else {
+            failures[source] = nil
+            return false
+        }
+        return true
     }
 
     func remove(forDomains domains: [String]) {

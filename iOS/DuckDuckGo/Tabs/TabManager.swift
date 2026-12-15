@@ -1128,6 +1128,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     }
 
     @MainActor
+    @discardableResult
     func restorePage(_ page: HomeButtonHistory.Page, in tab: Tab) -> TabViewController {
         // A controller built while the New Tab Page was showing holds no page.
         if let blankController = controller(for: tab) {

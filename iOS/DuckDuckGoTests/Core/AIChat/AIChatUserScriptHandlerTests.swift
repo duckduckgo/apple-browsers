@@ -958,8 +958,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(configValues?.supportsPromoCards, false)
     }
 
-    func testWhenUsageWarningsFlagIsOnAndNativeChatInputAndBridgeAvailableThenConfigAdvertisesSupport() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
+    func testWhenNativeChatInputAndBridgeAvailableThenConfigAdvertisesUsageWarningsSupport() {
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature.isAvailable = true
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(isNativeStorageBridgeAvailable: true)
@@ -970,8 +969,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
     }
 
     /// The card lives on the native input's footer, so without it the FE must keep its own banner.
-    func testWhenUsageWarningsFlagIsOnButNativeChatInputUnavailableThenConfigDoesNotAdvertiseSupport() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
+    func testWhenNativeChatInputUnavailableThenConfigDoesNotAdvertiseUsageWarningsSupport() {
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature.isAvailable = false
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(isNativeStorageBridgeAvailable: true)
@@ -982,22 +980,10 @@ class AIChatUserScriptHandlerTests: XCTestCase {
     }
 
     /// The usage snapshot is read from native storage, so without the bridge there is nothing to show.
-    func testWhenUsageWarningsFlagIsOnButStorageBridgeUnavailableThenConfigDoesNotAdvertiseSupport() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
+    func testWhenStorageBridgeUnavailableThenConfigDoesNotAdvertiseUsageWarningsSupport() {
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature.isAvailable = true
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(isNativeStorageBridgeAvailable: false)
-
-        let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
-
-        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
-    }
-
-    func testWhenUsageWarningsFlagIsOffThenConfigDoesNotAdvertiseSupport() {
-        mockFeatureFlagger.enabledFeatureFlags = []
-        MockDevicePlatform.isIphone = true
-        mockUnifiedToggleInputFeature.isAvailable = true
-        aiChatUserScriptHandler = makeAIChatUserScriptHandler(isNativeStorageBridgeAvailable: true)
 
         let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
 
@@ -1254,7 +1240,6 @@ class AIChatUserScriptHandlerTests: XCTestCase {
     }
 
     func testWhenFullTabOnIPadWithNativeInputThenUsageWarningsMoveToTheNativeInput() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
         MockDevicePlatform.isIphone = false
         mockUnifiedToggleInputFeature.isAvailable = false
         mockUnifiedToggleInputFeature.isFullTabChatInputAvailable = true
@@ -1268,7 +1253,6 @@ class AIChatUserScriptHandlerTests: XCTestCase {
 
     /// The iPad sheet and sidebar show the native warning card, so the page must not draw its banner as well.
     func testWhenContextualOnIPadWithNativeInputThenUsageWarningsMoveToTheNativeInput() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
         MockDevicePlatform.isIphone = false
         mockAIChatContextualModeFeature.isAvailable = true
         mockUnifiedToggleInputFeature.isFullTabChatInputAvailable = true

@@ -33,15 +33,7 @@ final class DuckAiUsageLimitsStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: - Feature gating
-
-    func test_makeWarningViewModel_isNilWhenTheFeatureFlagIsOff() {
-        let sut = makeStore(storage: seededStorage(weeklyPercent: 80), isFeatureOn: false)
-
-        XCTAssertNil(sut.makeWarningViewModel(modelSuggester: NullDuckAiModelSuggester(),
-                                              isTrialEligible: { false },
-                                              isFireMode: { false }))
-    }
+    // MARK: - Availability
 
     func test_makeWarningViewModel_isNilWhenThereIsNoStorageBridge() {
         let sut = makeStore(storage: nil)
@@ -116,23 +108,14 @@ final class DuckAiUsageLimitsStoreTests: XCTestCase {
                        "{\"day\":\"2026-08-22T00:00:00.000Z\"}")
     }
 
-    func test_write_isRefusedWhenTheFeatureFlagIsOff() throws {
-        let storage = DuckAiNativeMemoryStorageHandler()
-
-        XCTAssertFalse(makeStore(storage: storage, isFeatureOn: false)
-            .write([DuckAiNativeStorageEntry(key: "duckai.a", value: "{}")]))
-        XCTAssertNil(try storage.getEntry(key: "duckai.a"))
-    }
-
     func test_write_isRefusedWhenThereIsNoStorageBridge() {
         XCTAssertFalse(makeStore(storage: nil).write([DuckAiNativeStorageEntry(key: "duckai.a", value: "{}")]))
     }
 
     // MARK: - Helpers
 
-    private func makeStore(storage: DuckAiNativeStorageHandling?, isFeatureOn: Bool = true) -> DuckAiUsageLimitsStore {
+    private func makeStore(storage: DuckAiNativeStorageHandling?) -> DuckAiUsageLimitsStore {
         DuckAiUsageLimitsStore(storageHandler: storage,
-                              featureFlagger: MockFeatureFlagger(enabledFeatureFlags: isFeatureOn ? [.utiDuckAIWarnings] : []),
                               dismissalStore: InMemoryDuckAiUsageWarningDismissalStore(),
                               dateProvider: { [unowned self] in now })
     }

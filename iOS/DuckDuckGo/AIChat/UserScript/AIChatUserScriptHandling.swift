@@ -603,9 +603,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         termsOfServicePageLoadState = readTermsOfServicePageLoadState()
 
         // Every native input shows the warnings, so the page hides its own banner wherever native takes the input.
-        let supportsNativeUsageWarnings = featureFlagger.isFeatureOn(.utiDuckAIWarnings)
-            && supportsNativeChatInput
-            && isNativeStorageBridgeAvailable
+        let supportsNativeUsageWarnings = supportsNativeChatInput && isNativeStorageBridgeAvailable
         var config = AIChatNativeConfigValues(
             isAIChatHandoffEnabled: defaults.isAIChatHandoffEnabled,
             supportsClosingAIChat: defaults.supportsClosingAIChat,

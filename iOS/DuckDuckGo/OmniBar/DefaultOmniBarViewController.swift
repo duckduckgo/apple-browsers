@@ -761,8 +761,7 @@ extension DefaultOmniBarViewController {
         let controller = IPadOmnibarModelPickerController(
             startsNewChatsOnDefault: dependencies.featureFlagger.isFeatureOn(.aiChatNewChatDefaultModel),
             duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
-            duckAiFireModeStorageHandler: dependencies.duckAiFireModeStorageHandler,
-            featureFlagger: dependencies.featureFlagger
+            duckAiFireModeStorageHandler: dependencies.duckAiFireModeStorageHandler
         )
         controller.refreshFireMode(isFireMode)
         modelPickerController = controller
@@ -880,7 +879,7 @@ extension DefaultOmniBarViewController {
     private func setUpUsageWarnings(modelPickerController controller: IPadOmnibarModelPickerController) {
         let store = controller.modelStore
         let usageLimitsStore = dependencies.duckAiNativeStorageHandler.map {
-            DuckAiUsageLimitsStore(storageHandler: $0, featureFlagger: dependencies.featureFlagger)
+            DuckAiUsageLimitsStore(storageHandler: $0)
         }
         let viewModel = usageLimitsStore?.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(

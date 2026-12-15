@@ -44,8 +44,7 @@ final class IPadOmnibarModelPickerControllerTests: XCTestCase {
             preferences: preferences,
             subscriptionManager: subscriptionManager,
             upsellPresenter: upsellPresenter,
-            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
-            featureFlagger: MockFeatureFlagger()
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false)
         )
     }
 
@@ -384,8 +383,7 @@ final class IPadOmnibarModelPickerControllerTests: XCTestCase {
             updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
             startsNewChatsOnDefault: true,
             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
-            duckAiFireModeStorageHandler: duckAiFireModeStorageHandler,
-            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.utiDuckAIWarnings])
+            duckAiFireModeStorageHandler: duckAiFireModeStorageHandler
         )
     }
 
@@ -409,8 +407,7 @@ final class IPadOmnibarModelPickerControllerTests: XCTestCase {
             preferences: preferences,
             subscriptionManager: subscriptionManager,
             upsellPresenter: upsellPresenter,
-            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: updatedModelPickerEnabled),
-            featureFlagger: MockFeatureFlagger()
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: updatedModelPickerEnabled)
         )
     }
 

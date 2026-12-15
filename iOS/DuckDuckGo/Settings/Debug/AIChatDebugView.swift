@@ -480,7 +480,7 @@ private struct AIChatUsageWarningsSection: View {
 
     private var defaultFooter: String {
         "Writes a synthetic snapshot to the reserved `usageLimits` entry — the same one the web app "
-        + "writes — so the real read path drives the footer. Needs the utiDuckAIWarnings flag on. "
+        + "writes — so the real read path drives the footer. "
         + "\"Try for free\" vs \"Subscribe\" is not seeded: it follows the account's trial eligibility."
     }
 

@@ -450,7 +450,6 @@ final class UnifiedToggleInputCoordinatorNewChatHintsTests {
         try limits.putEntry(key: DuckAiNativeStorageReservedEntryKeys.usageLimits.rawValue, value: Self.weeklyLimitReached)
         let sut = try makeSUT(usageLimitsStore: DuckAiUsageLimitsStore(
             storageHandler: limits,
-            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.utiDuckAIWarnings]),
             dismissalStore: InMemoryDuckAiUsageWarningDismissalStore()))
         try await openBlankChat(sut)
         try await Task.sleep(nanoseconds: 300_000_000)

@@ -1,13 +1,13 @@
 {
-  "originHash" : "0fc742b5989517166f598d20ffbfa7d20f373a2b2845361e9e5b56a892340065",
+  "originHash" : "bbe533ff308914845d27f92b96d41c254445747bfe677d9d01294acd9364d7dc",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "91feead13984b11b51410ca443c94115e7ef50b2",
-        "version" : "24.10.0"
+        "revision" : "9cc59f98c4ae91212869e773ae7ec60499267192",
+        "version" : "24.11.0"
       }
     },
     {

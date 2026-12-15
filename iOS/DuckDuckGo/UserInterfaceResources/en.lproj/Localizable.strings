@@ -3307,6 +3307,9 @@
 /* Toast shown after the user successfully adds an event from a .ics calendar link to their Apple Calendar */
 "ics.event-added-to-calendar" = "Event added to Apple Calendar";
 
+/* Message shown when Duck.ai cannot attach an image from the image menu */
+"imageMenu.attachFailed" = "Couldn’t attach image";
+
 /* Message shown when an image menu action cannot retrieve the image */
 "imageMenu.loadFailed" = "Couldn’t load the image";
 
@@ -4042,6 +4045,12 @@ https://duckduckgo.com/mac";
 /* Title for the new address bar picker modal */
 "new.address.bar.picker.title" = "Address bar option";
 
+/* Button on the no-connection error page that opens games that work offline */
+"offline-games.play" = "Play a game?";
+
+/* Title of the screen that lists games that work offline */
+"offline-games.title" = "Games";
+
 /* Display title for Duck.ai in our address bar */
 "omnibar.full-ai-chat-mode.display.title" = "Duck.ai";
 
@@ -4280,13 +4289,13 @@ https://duckduckgo.com/mac";
 "onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Block video ads on YouTube";
 
 /* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
-"onboarding.personalization.addressBarToggle.cta.primary" = "Open tabs with AI chat";
+"onboarding.personalization.addressBarToggle.cta.primary" = "Open Tabs With AI Chat";
 
 /* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.cta.secondary" = "Not Now";
 
 /* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
-"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap";
+"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap.";
 
 /* Title of the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.title" = "Want new tabs to open with AI chat?";
@@ -5601,6 +5610,9 @@ Take back control of your personal information with the browser designed for dat
 
 /* Subtitle in header when the subscription has been cancelled but is still active until it expires */
 "subscription.expiring" = "Expiring";
+
+/* Text in the Subscription Settings header when the subscription has been cancelled but is still active until it expires. Parameter is the expiration date. This reads as 'Your subscription will expire on (date).' */
+"subscription.expiring.header.caption" = "Your subscription will expire on %@.";
 
 /* FAQ Button */
 "subscription.faq" = "FAQs and Support";

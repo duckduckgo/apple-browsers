@@ -175,9 +175,9 @@ final class UTIFooterControllerTests: XCTestCase {
 
     func testLongPressImageFailureRemainsVisibleWhileEditingAndCanBeDismissed() {
         sut.setEditing(true)
-        sut.showLongPressAttachmentFailure(UserText.imageMenuLoadFailed)
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
 
-        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuLoadFailed)
+        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuAttachFailed)
         sut.footerVisibilityChanged(visible: [.longPressAttachmentFailure])
         sut.dismiss(.longPressAttachmentFailure)
         sut.refresh()

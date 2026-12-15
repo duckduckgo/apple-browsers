@@ -35,6 +35,7 @@ protocol AppearancePreferencesPersistor {
     var themeAppearance: String { get set }
     var themeName: String { get set }
     var syncAppIconWithTheme: Bool { get set }
+    var adaptiveDarkModeEnabled: Bool { get set }
     var favoritesDisplayMode: String? { get set }
     var isOmnibarVisible: Bool { get set }
     var isFavoriteVisible: Bool { get set }
@@ -59,6 +60,7 @@ protocol AppearancePreferencesPersistor {
 struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersistor {
 
     enum Key: String {
+        case adaptiveDarkModeEnabled = "appearance.adaptive-dark-mode.enabled"
         case newTabPageIsOmnibarVisible = "new-tab-page.omnibar.is-visible"
         case newTabPageIsProtectionsReportVisible = "new-tab-page.protections-report.is-visible"
         case newTabPageDidChangeAnyCustomizationSetting = "new-tab-page.did-change-any-customization-setting"
@@ -66,6 +68,11 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
         case isTabSidebarCompact = "tabs.sidebar.is-compact"
         case tabSidebarWidth = "tabs.sidebar.width"
         case tabSidebarExpandsOnHover = "tabs.sidebar.expands-on-hover"
+    }
+
+    var adaptiveDarkModeEnabled: Bool {
+        get { (try? keyValueStore.object(forKey: Key.adaptiveDarkModeEnabled.rawValue) as? Bool) ?? false }
+        set { try? keyValueStore.set(newValue, forKey: Key.adaptiveDarkModeEnabled.rawValue) }
     }
 
     var showTabsInSidebar: Bool {
@@ -511,6 +518,23 @@ final class AppearancePreferences: ObservableObject {
         set { persistor.tabSidebarExpandsOnHover = newValue }
     }
 
+    let supportsAdaptiveDarkMode: Bool
+
+    @Published var adaptiveDarkModeEnabled: Bool {
+        didSet {
+            guard supportsAdaptiveDarkMode, oldValue != adaptiveDarkModeEnabled else { return }
+            persistor.adaptiveDarkModeEnabled = adaptiveDarkModeEnabled
+        }
+    }
+
+    func adaptiveDarkModePublisher(appearance: some Publisher<NSAppearance, Never>) -> AnyPublisher<Bool, Never> {
+        $adaptiveDarkModeEnabled
+            .combineLatest(appearance)
+            .map { enabled, appearance in enabled && appearance.effectiveThemeAppearance == .dark }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
+
     var darkReaderFeatureSettings: DarkReaderFeatureSettings?
 
     var isForceDarkModeVisible: Bool {
@@ -542,6 +566,7 @@ final class AppearancePreferences: ObservableObject {
 
     convenience init(
         keyValueStore: ThrowingKeyValueStoring,
+        supportsAdaptiveDarkMode: Bool = false,
         privacyConfigurationManager: PrivacyConfigurationManaging?,
         pixelFiring: PixelFiring? = nil,
         newTabPageNavigator: NewTabPageNavigator = DefaultNewTabPageNavigator(),
@@ -551,6 +576,7 @@ final class AppearancePreferences: ObservableObject {
     ) {
         self.init(
             persistor: AppearancePreferencesUserDefaultsPersistor(keyValueStore: keyValueStore),
+            supportsAdaptiveDarkMode: supportsAdaptiveDarkMode,
             privacyConfigurationManager: privacyConfigurationManager,
             pixelFiring: pixelFiring,
             newTabPageNavigator: newTabPageNavigator,
@@ -562,6 +588,7 @@ final class AppearancePreferences: ObservableObject {
 
     init(
         persistor: AppearancePreferencesPersistor,
+        supportsAdaptiveDarkMode: Bool = false,
         privacyConfigurationManager: PrivacyConfigurationManaging?,
         pixelFiring: PixelFiring? = nil,
         newTabPageNavigator: NewTabPageNavigator = DefaultNewTabPageNavigator(),
@@ -570,6 +597,7 @@ final class AppearancePreferences: ObservableObject {
         aiChatMenuConfig: AIChatMenuVisibilityConfigurable
     ) {
         self.persistor = persistor
+        self.supportsAdaptiveDarkMode = supportsAdaptiveDarkMode
         self.privacyConfigurationManager = privacyConfigurationManager
         self.pixelFiring = pixelFiring
         self.newTabPageNavigator = newTabPageNavigator
@@ -582,6 +610,7 @@ final class AppearancePreferences: ObservableObject {
         themeAppearance = .init(rawValue: persistor.themeAppearance) ?? .systemDefault
         themeName = .init(rawValue: persistor.themeName) ?? .default
         syncAppIconWithTheme = persistor.syncAppIconWithTheme
+        adaptiveDarkModeEnabled = supportsAdaptiveDarkMode && persistor.adaptiveDarkModeEnabled
         showFullURL = persistor.showFullURL
         favoritesDisplayMode = persistor.favoritesDisplayMode.flatMap(FavoritesDisplayMode.init) ?? .default
         isOmnibarVisible = persistor.isOmnibarVisible
@@ -611,6 +640,7 @@ final class AppearancePreferences: ObservableObject {
         themeAppearance = .init(rawValue: persistor.themeAppearance) ?? .systemDefault
         themeName = .init(rawValue: persistor.themeName) ?? .default
         syncAppIconWithTheme = persistor.syncAppIconWithTheme
+        adaptiveDarkModeEnabled = supportsAdaptiveDarkMode && persistor.adaptiveDarkModeEnabled
         showFullURL = persistor.showFullURL
         favoritesDisplayMode = persistor.favoritesDisplayMode.flatMap(FavoritesDisplayMode.init) ?? .default
         isOmnibarVisible = persistor.isOmnibarVisible

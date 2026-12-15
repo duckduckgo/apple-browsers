@@ -211,6 +211,15 @@ extension Preferences {
 
                     ToggleMenuItem(UserText.syncAppIconWithTheme, isOn: $model.syncAppIconWithTheme)
 
+#if SPARKLE_BUILD
+                    if model.supportsAdaptiveDarkMode {
+                        ToggleMenuItem(UserText.adaptiveDarkMode, isOn: $model.adaptiveDarkModeEnabled)
+                        Text(UserText.adaptiveDarkModeFooter)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+#endif
+
                     if model.isForceDarkModeVisible {
                         ToggleMenuItem(UserText.forceDarkModeOnWebsites, isOn: Binding(
                             get: { model.forceDarkModeEnabled },

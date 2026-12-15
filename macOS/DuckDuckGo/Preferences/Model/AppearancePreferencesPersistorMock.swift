@@ -42,6 +42,7 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
     var didDismissHomePagePromotion: Bool
     var showTabsAndBookmarksBarOnFullScreen: Bool
     var syncAppIconWithTheme: Bool
+    var adaptiveDarkModeEnabled = false
     var didChangeAnyNewTabPageCustomizationSetting: Bool
     var showTabsInSidebar: Bool
     var isTabSidebarCompact: Bool

@@ -102,6 +102,32 @@ extension WKWebViewConfiguration {
 
 extension WKPreferences {
 
+#if SPARKLE_BUILD
+    // WebKit also ships builds with no-op implementations of these selectors.
+    static let supportsAdaptiveDarkMode: Bool = {
+        let preferences = WKPreferences()
+        preferences.adaptiveDarkModeEnabled = true
+        return preferences.adaptiveDarkModeEnabled
+    }()
+
+    var adaptiveDarkModeEnabled: Bool {
+        get {
+            let key = "_axCustomColorModeEnabled"
+            guard responds(to: NSSelectorFromString(key)) else { return false }
+            return value(forKey: key) as? Bool ?? false
+        }
+        set {
+            let selector = NSSelectorFromString("_setAXCustomColorModeEnabled:")
+            guard responds(to: selector), let method = class_getInstanceMethod(type(of: self), selector) else { return }
+            typealias Setter = @convention(c) (WKPreferences, ObjectiveC.Selector, ObjCBool) -> Void
+            let setter = unsafeBitCast(method_getImplementation(method), to: Setter.self)
+            setter(self, selector, ObjCBool(newValue))
+        }
+    }
+#else
+    static let supportsAdaptiveDarkMode = false
+#endif
+
     // !!! Do not change the key names as they are directly mirrored into WKPreferences keys !!!
     enum Key: String {
         case allowsPictureInPictureMediaPlayback

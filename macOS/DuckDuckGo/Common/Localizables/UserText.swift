@@ -2060,6 +2060,10 @@ struct UserText {
     static let themeSystem = NSLocalizedString("preferences.appearance.theme.system", value: "System", comment: "In the preferences for themes, the option to select for use the change the mode based on the system preferences.")
     static let themeReset = NSLocalizedString("preferences.appearance.theme.reset", value: "Reset Theme", comment: "In the preferences for themes, the option to reset to the Default Theme Colors.")
     static let syncAppIconWithTheme = NSLocalizedString("preferences.appearance.sync-app-icon-with-theme", value: "Change app icon to match theme", comment: "Checkbox option to sync the app icon with the selected theme")
+#if SPARKLE_BUILD
+    static let adaptiveDarkMode = NSLocalizedString("preferences.appearance.adaptive-dark-mode", tableName: "DeveloperID", value: "Adaptive Dark Mode", comment: "Toggle for WebKit's Adaptive Dark Mode")
+    static let adaptiveDarkModeFooter = NSLocalizedString("preferences.appearance.adaptive-dark-mode.footer", tableName: "DeveloperID", value: "When DuckDuckGo uses a dark theme, darken websites that don’t have their own dark mode.", comment: "Describes when Adaptive Dark Mode applies")
+#endif
     static let forceDarkModeOnWebsites = NSLocalizedString("preferences.appearance.force-dark-mode-on-websites", value: "Force dark mode for websites", comment: "Toggle to force dark mode on websites using DarkReader")
     static let forceDarkModeOnWebsitesFooter = NSLocalizedString("preferences.appearance.force-dark-mode-on-websites.footer", value: "Gives websites a dark appearance if you're using dark theme.", comment: "Footer shown below the force dark mode toggle explaining its behavior")
     static let addressBar = NSLocalizedString("preferences.appearance.address-bar", value: "Address Bar", comment: "Theme preferences")

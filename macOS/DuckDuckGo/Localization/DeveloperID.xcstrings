@@ -300,6 +300,30 @@
           }
         }
       }
+    },
+    "preferences.appearance.adaptive-dark-mode" : {
+      "comment" : "Toggle for WebKit's Adaptive Dark Mode",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adaptive Dark Mode"
+          }
+        }
+      }
+    },
+    "preferences.appearance.adaptive-dark-mode.footer" : {
+      "comment" : "Describes when Adaptive Dark Mode applies",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "When DuckDuckGo uses a dark theme, darken websites that don’t have their own dark mode."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

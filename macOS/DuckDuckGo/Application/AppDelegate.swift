@@ -972,6 +972,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         appearancePreferences = AppearancePreferences(
             keyValueStore: keyValueStore,
+            supportsAdaptiveDarkMode: WKPreferences.supportsAdaptiveDarkMode,
             privacyConfigurationManager: privacyConfigurationManager,
             pixelFiring: PixelKit.shared,
             featureFlagger: featureFlagger,
@@ -2465,10 +2466,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Web Extensions
 
+    @available(macOS 15.4, *)
     @MainActor
-    private func setupWebExtensions() {
-        guard #available(macOS 15.4, *) else { return }
-
+    private func setupDarkReader() {
         let darkReaderSettings = AppDarkReaderFeatureSettings(
             featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
@@ -2493,6 +2493,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.darkReaderFeatureSettings?.themeDidChange()
             }
             .store(in: &darkReaderCancellables)
+    }
+
+    @MainActor
+    private func setupWebExtensions() {
+        guard #available(macOS 15.4, *) else { return }
+
+        if !appearancePreferences.supportsAdaptiveDarkMode {
+            setupDarkReader()
+        }
 
         let embeddedExtensionPublisher = featureFlagger.updatesPublisher
             .compactMap { [weak featureFlagger] in
@@ -2546,7 +2555,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             autoconsentPreferences: cookiePopupProtectionPreferences,
             themeManager: themeManager,
-            darkReaderExcludedDomainsProvider: darkReaderSettings,
+            darkReaderExcludedDomainsProvider: darkReaderFeatureSettings,
             scriptletConfiguration: makeScriptletConfiguration(),
             eventHub: eventHubIntegration.eventHub,
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in webExtensionAvailability.isAppleSurrogateRedirectionEnabled }

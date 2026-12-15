@@ -1259,6 +1259,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     private var tabCrashRecoveryCancellable: AnyCancellable?
     private var autoplayCancellable: AnyCancellable?
 
+    @MainActor
     private func setupWebView(shouldLoadInBackground: Bool) {
         webView.navigationDelegate = navigationDelegate
         webView.uiDelegate = self
@@ -1270,6 +1271,15 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         permissions.webView = webView
 
         webViewCancellables.removeAll()
+
+#if SPARKLE_BUILD
+        let appearancePreferences = NSApp.delegateTyped.appearancePreferences
+        if appearancePreferences.supportsAdaptiveDarkMode {
+            appearancePreferences.adaptiveDarkModePublisher(appearance: NSApp.publisher(for: \.effectiveAppearance))
+                .assign(to: \.adaptiveDarkModeEnabled, on: webView.configuration.preferences)
+                .store(in: &webViewCancellables)
+        }
+#endif
 
         if featureFlagger.isFeatureOn(.transparentWebViewUntilFirstPaint) {
             // WebKit paints a web view white until its page's first frame, which flashes in dark mode.

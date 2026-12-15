@@ -1062,12 +1062,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
             // navigations) cancel it.
             let script = "location.replace('\(failingUrl.absoluteString.escapedJavaScriptString())')"
             self.content = .url(failingUrl, credential: nil, source: .reload)
-            if featureFlagger.isFeatureOn(.newErrorPageReload),
-               webView.evaluateJavaScriptWithoutUserGesture(script) {
+            if webView.evaluateJavaScriptWithoutUserGesture(script) {
                 return nil
             }
-            // Kill-switch fallback: legacy `javascript:` URL trampoline. Reintroduces the
-            // transient address-bar flash but preserves all the navigation semantics.
+            // Fall back to the legacy `javascript:` URL trampoline if the SPI is unavailable.
             if let redirectUrl = URL(string: "javascript:\(script)") {
                 webView.load(URLRequest(url: redirectUrl))
             }

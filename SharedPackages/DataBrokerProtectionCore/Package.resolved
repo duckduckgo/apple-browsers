@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "branch" : "pr-releases/bartosz/ios-site-permissions-svg",
-        "revision" : "c150fbb60fd5e511eda48801d7a92052e7024f83"
+        "revision" : "91feead13984b11b51410ca443c94115e7ef50b2",
+        "version" : "24.10.0"
       }
     },
     {

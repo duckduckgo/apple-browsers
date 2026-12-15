@@ -343,12 +343,6 @@ final class AIChatOmnibarController {
         return subscriptionManager.isUserEligibleForFreeTrial()
     }
 
-    /// Whether 1-click voice-chat access in the omnibar is available. When disabled, the submit
-    /// button keeps its legacy "arrow / disabled when empty" behavior.
-    var isVoiceChatAccessEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarVoiceChatAccess)
-    }
-
     /// Whether the omnibar's tab picker (Attach Page Content) is available.
     /// Requires both `aiChatPageContext` (the underlying extraction pipeline) and
     /// `aiChatOmnibarAttachMoreTabs` (the omnibar surface gate).
@@ -850,17 +844,15 @@ final class AIChatOmnibarController {
 
     /// Hardcoded cap on tabs attached as page context (not backend-driven, unlike images/files).
     static let maxTabAttachments: Int = 3
-    /// Kill switch (default on) for the whole tab-attachment cap. Off → no cap.
-    var isTabAttachmentLimitEnabled: Bool { featureFlagger.isFeatureOn(.aiChatTabAttachmentLimit) }
-    /// One over the cap, mirroring the image/file display cap; unbounded when the limit is disabled.
-    var tabAttachmentsDisplayCap: Int { isTabAttachmentLimitEnabled ? Self.maxTabAttachments + 1 : .max }
+    /// One over the cap, mirroring the image/file display cap.
+    var tabAttachmentsDisplayCap: Int { Self.maxTabAttachments + 1 }
 
     var isActiveTabAttachmentsFull: Bool {
-        isTabAttachmentLimitEnabled && activeTabAttachments.count >= Self.maxTabAttachments
+        activeTabAttachments.count >= Self.maxTabAttachments
     }
 
     var hasExcessTabAttachments: Bool {
-        isTabAttachmentLimitEnabled && activeTabAttachments.count > Self.maxTabAttachments
+        activeTabAttachments.count > Self.maxTabAttachments
     }
 
     /// Whether the currently selected model supports file (PDF etc.) upload.

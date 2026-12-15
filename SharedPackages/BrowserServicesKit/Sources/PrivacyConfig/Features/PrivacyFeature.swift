@@ -238,11 +238,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
 
-    /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
-    /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to revert to the
-    /// trampoline if the SPI ever misbehaves.
-    case newErrorPageReload
-
     /// "Sort by name permanently" — permanently reorders a bookmark folder's direct children alphabetically.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217076881156357?focus=true
     case bookmarksReorderByName
@@ -482,9 +477,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables recent AI chats on the New Tab Page omnibar
     case ntpRecentChats
 
-    /// Enables the "View all chats" button on the New Tab Page omnibar
-    case ntpViewAllChats
-
     /// Enables AI chat tools (model selector, image upload) on the New Tab Page omnibar
     case ntpChatTools
 
@@ -557,9 +549,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
     case chipRedesign
 
-    /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
-    case tabAttachmentLimit
-
     /// Enables deleting recent AI chats from the New Tab Page omnibar
     case ntpSuggestionsDeletion
 
@@ -568,12 +557,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
     case promptSuggestions
-
-    /// Enables the Duck.ai top-level main menu shortcut (macOS only)
-    case mainMenuShortcut
-
-    /// Enables the Duck.ai submenu in the more options (hamburger) menu (macOS only)
-    case moreOptionsMenuShortcut
 
     /// Enables native-side storage for AI Chat (settings, chats, files)
     case nativeStorage
@@ -592,20 +575,11 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.
     case omnibarSubscriptionUpsell
 
-    /// Enables 1-click voice-chat access from the Duck.ai omnibar (mic icon shown when input is empty)
-    case omnibarVoiceChatAccess
-
     /// Enables querying AI Chat data directly from local storage instead of via webview
     case nativeDataAccess
 
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case homepageChatSuggestions
-
-    /// macOS only. Routes duck.ai voice-chat microphone permission entirely through native:
-    /// auto-grants per-site mic permission at launch, locks the Permission Center row,
-    /// surfaces a "System microphone disabled" warning when the OS has denied access, and
-    /// presents the Permission Center popover when the FE reports `getUserMedia` failure.
-    case nativeVoicePermissionFlow
 
     /// Displays the Duck.ai shortcut in the iPad browser chrome (tabs bar).
     case iPadChromeShortcut
@@ -1050,7 +1024,6 @@ public enum DataImportSubfeature: String, PrivacySubfeature {
     case newSafariFilePicker
     case newDataImportExperience
     case dataImportSummarySyncPromotion
-    case historyImport
 }
 
 public enum PopupBlockingSubfeature: String, PrivacySubfeature {

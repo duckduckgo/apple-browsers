@@ -736,11 +736,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let hasBlockingExcess = imageBlockingExcess || fileBlockingExcess || tabBlockingExcess
             || omnibarController.promptOverLimitExcess != nil
 
-        // Voice-chat mode only kicks in when the input is empty, the feature flag is on, and we
+        // Voice-chat mode only kicks in when the input is empty and we
         // aren't in image-generation mode (where the button must keep its image-flow semantics).
         // The Terms of Service disclaimer keeps a disabled "Ask" instead, until the user types.
         // Otherwise the button keeps its original arrow/disabled-when-empty behavior.
-        if !hasContent && omnibarController.isVoiceChatAccessEnabled && !omnibarController.isImageGenerationMode
+        if !hasContent && !omnibarController.isImageGenerationMode
             && !isTermsOfServiceDisclaimerShown {
             submitButtonMode = .voice
             setSubmitButtonContent(image: DesignSystemImages.Glyphs.Size16.voice)
@@ -2484,7 +2484,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             tabs: candidates,
             currentTabId: omnibarController.currentTabUUID,
             preselectedIds: Set(omnibarController.pickedTabAttachments.map(\.id)),
-            maxSelection: omnibarController.isTabAttachmentLimitEnabled ? AIChatOmnibarController.maxTabAttachments : .max,
+            maxSelection: AIChatOmnibarController.maxTabAttachments,
             onAttach: { [weak self] selected in
                 self?.applyTabSelection(selected, offered: candidates)
             }

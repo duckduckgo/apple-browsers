@@ -113,7 +113,6 @@ final class MainMenu: NSMenu {
     let closeTabMenuItem = NSMenuItem(title: UserText.closeTab, action: #selector(MainViewController.closeTab), keyEquivalent: "w")
     let importBrowserDataMenuItem = NSMenuItem(title: UserText.mainMenuFileImportBookmarksandPasswords, action: #selector(AppDelegate.openImportBrowserDataWindow))
         .withImage(DesignSystemImages.Glyphs.Size12.import)
-    let newAIChatFileMenuItem = NSMenuItem(title: UserText.newAIChatMenuItem, action: #selector(AppDelegate.newAIChat), keyEquivalent: "")
 
     @MainActor
     lazy var sharingMenu = SharingMenu(title: UserText.shareMenuItem, location: .mainMenu, delegate: self)
@@ -295,7 +294,7 @@ final class MainMenu: NSMenu {
         self.aiChatMenuConfig = aiChatMenuConfig
         self.aiChatSuggestionsReader = aiChatSuggestionsReader
         self.aiChatHistoryCleaner = aiChatHistoryCleaner
-        self.historyMenu = HistoryMenu(historyGroupingDataSource: historyCoordinator, recentlyClosedCoordinator: recentlyClosedCoordinator, featureFlagger: featureFlagger)
+        self.historyMenu = HistoryMenu(historyGroupingDataSource: historyCoordinator, recentlyClosedCoordinator: recentlyClosedCoordinator)
         self.configurationURLProvider = configurationURLProvider
         self.contentScopePreferences = contentScopePreferences
         self.quitSurveyPersistor = quitSurveyPersistor
@@ -374,7 +373,6 @@ final class MainMenu: NSMenu {
                 newBurnerWindowMenuItem
             }
 
-            newAIChatFileMenuItem
             NSMenuItem.separator()
 
             openFileMenuItem
@@ -1376,9 +1374,7 @@ final class MainMenu: NSMenu {
     }
 
     private func setupAIChatMenu() {
-        let showTopLevelMenu = aiChatMenuConfig.shouldDisplayApplicationMenuShortcut
-        aiChatMenu.isHidden = !showTopLevelMenu
-        newAIChatFileMenuItem.isHidden = !aiChatMenuConfig.shouldDisplayAnyAIChatFeature || showTopLevelMenu
+        aiChatMenu.isHidden = !aiChatMenuConfig.shouldDisplayAnyAIChatFeature
     }
 
     private func updateInternalUserItem() {

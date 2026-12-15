@@ -1,13 +1,13 @@
 {
-  "originHash" : "c4e151fa8680094bedd999a8b30afb01bad6c7c9e0a29e54de4c362d59d3af6c",
+  "originHash" : "0fc742b5989517166f598d20ffbfa7d20f373a2b2845361e9e5b56a892340065",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "branch" : "pr-releases/bartosz/ios-site-permissions-svg",
-        "revision" : "c150fbb60fd5e511eda48801d7a92052e7024f83"
+        "revision" : "91feead13984b11b51410ca443c94115e7ef50b2",
+        "version" : "24.10.0"
       }
     },
     {

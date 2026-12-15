@@ -783,21 +783,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             .eraseToAnyPublisher()
     }
 
-    var isVoiceChatAccessEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarVoiceChatAccess)
-    }
-
-    /// Re-emits the current `isVoiceChatAccessEnabled` value whenever the feature-flagger reports
-    /// any change. The client uses this to push `omnibar_onConfigUpdate` so an open NTP swaps in
-    /// or out of voice-chat mode without a reload.
-    var isVoiceChatAccessEnabledPublisher: AnyPublisher<Bool, Never> {
-        featureFlagger.updatesPublisher
-            .compactMap { [weak self] in self?.isVoiceChatAccessEnabled }
-            .prepend(isVoiceChatAccessEnabled)
-            .removeDuplicates()
-            .eraseToAnyPublisher()
-    }
-
     var showAskAiSuggestion: Bool {
         searchPreferences.showAutocompleteSuggestions
     }
@@ -941,7 +926,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
 
     var showViewAllAiChats: Bool {
         featureFlagger.isFeatureOn(.aiChatNtpRecentChats)
-            && featureFlagger.isFeatureOn(.aiChatNtpViewAllChats)
             && searchPreferences.showAutocompleteSuggestions
             && hasExcessChats
     }
@@ -964,7 +948,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         .map { [weak self] hasExcess, showAutocomplete in
             guard let self else { return false }
             return self.featureFlagger.isFeatureOn(.aiChatNtpRecentChats)
-                && self.featureFlagger.isFeatureOn(.aiChatNtpViewAllChats)
                 && showAutocomplete
                 && hasExcess
         }

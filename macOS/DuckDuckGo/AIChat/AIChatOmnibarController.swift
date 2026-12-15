@@ -322,12 +322,7 @@ final class AIChatOmnibarController {
 
     /// Whether the Customize Responses tool is available in the omnibar tools menu.
     var isCustomizeResponsesEnabled: Bool {
-        surface.supportsCustomizeResponses && featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
-    }
-
-    /// Whether the reasoning effort picker is available.
-    var isReasoningEffortEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
+        surface.supportsCustomizeResponses
     }
 
     /// Whether gated rows show the "Try for free"/"Upgrade" tag and route to the confirmation
@@ -1088,7 +1083,7 @@ final class AIChatOmnibarController {
     /// persisted effort that outlived a downgrade: still supported so not cleared as stale, but no
     /// longer accessible — submitting it would fail on the server.
     var effectiveReasoningEffort: AIChatReasoningEffort? {
-        guard isReasoningEffortEnabled, !isImageGenerationMode else { return nil }
+        guard !isImageGenerationMode else { return nil }
         guard !models.isEmpty else { return newChatDefaultReasoningEffortBeforeModelsLoad }
         guard let effort = selectedReasoningEffort,
               selectedModelReasoningEfforts.contains(effort),

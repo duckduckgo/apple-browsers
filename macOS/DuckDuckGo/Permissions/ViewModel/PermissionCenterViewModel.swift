@@ -462,26 +462,18 @@ final class PermissionCenterViewModel: ObservableObject {
         displaysAutoplayDiscovery && permissionItems.contains { $0.permissionType == .autoplayPolicy }
     }
 
-    /// Where the all-sites autoplay preference lives: its own category in Website Permissions once
-    /// that pane exists, and the Permissions section of General preferences otherwise.
-    private var autoplaySettingsDestination: PreferencesDestination {
-        featureFlagger.isFeatureOn(.websitePermissionsSettings) ? .websitePermission(.autoplay) : .generalPermissions
-    }
-
-    /// The disclaimer's link text, which names the destination and so has to follow it.
+    /// The disclaimer's link text, which names the destination.
     var autoplaySettingsLinkTitle: String {
-        featureFlagger.isFeatureOn(.websitePermissionsSettings)
-            ? UserText.permissionCenterAutoplayDisclaimerWebsitePermissionsLink
-            : UserText.permissionCenterAutoplayDisclaimerSettingsLink
+        UserText.permissionCenterAutoplayDisclaimerWebsitePermissionsLink
     }
 
-    /// Opens the settings pane holding the all-sites autoplay preference
+    /// Opens the Autoplay category of Website Permissions, which holds the all-sites autoplay preference
     func openAutoplaySettings() {
         if displaysAutoplayDiscovery {
             pixelFiring?.fire(AutoplayPromoPixel.settingsLinkClicked)
         }
 
-        openSettings?(autoplaySettingsDestination)
+        openSettings?(.websitePermission(.autoplay))
         dismissPopover()
     }
 

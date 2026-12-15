@@ -333,10 +333,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/414235014887631/task/1211395954816928?focus=true
     case webNotifications
 
-    /// Enables the Website Permissions entry point in Settings.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218235979978094?focus=true
-    case websitePermissionsSettings
-
     /// Enables the new website permission prompts (Allow this visit / Always allow / Never allow).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218983616151303?focus=true
     case websitePermissionsPrompts
@@ -436,9 +432,6 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// Enables the web search tool in the Duck.ai omnibar
     case aiChatOmnibarWebSearch
-
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case aiChatOmnibarReasoningEffort
 
     /// Gates the "Try for free"/"Upgrade" subscription-upsell tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar — a kill switch independent of the
@@ -581,11 +574,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Surfaces page read failures to the user instead of attaching nothing silently.
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
     case aiChatPageContextErrors
-
-    /// Gates the macOS "Customize Responses" native UI (omnibar + New Tab Page entry points).
-    /// Internal-only while in development.
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1216299435808476
-    case aiChatCustomizeResponses
 
     /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
     /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to fall back to the
@@ -1002,10 +990,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(PopupBlockingSubfeature.featureEnabled), category: .popupBlocking)
         case .webNotifications:
             Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.webNotifications), category: .webNotifications)
-        case .websitePermissionsSettings:
-            Config(defaultValue: .enabled,
-                   source: .remoteReleasable(MacOSBrowserConfigSubfeature.websitePermissionsSettings),
-                   supportsLocalOverriding: true)
         case .websitePermissionsPrompts:
             Config(defaultValue: .enabled,
                    source: .remoteReleasable(MacOSBrowserConfigSubfeature.websitePermissionsPrompts),
@@ -1060,8 +1044,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.updatedCreateImage), category: .duckAI)
         case .aiChatOmnibarWebSearch:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarWebSearch), category: .duckAI)
-        case .aiChatOmnibarReasoningEffort:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarReasoningEffort), category: .duckAI)
         case .aiChatOmnibarSubscriptionUpsell:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarSubscriptionUpsell), category: .duckAI)
         case .aiChatOmnibarVoiceChatAccess:
@@ -1146,8 +1128,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
         case .aiChatPageContextErrors:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
-        case .aiChatCustomizeResponses:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.customizeResponses), category: .duckAI)
         case .newErrorPageReload:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.newErrorPageReload))
         case .syncScopedAccessCredentials:

@@ -192,10 +192,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/414235014887631/task/1211395954816928?focus=true
     case webNotifications
 
-    /// Enables the Website Permissions entry point in Settings.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218235979978094?focus=true
-    case websitePermissionsSettings
-
     /// Enables the new website permission prompts (Allow this visit / Always allow / Never allow).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218983616151303?focus=true
     case websitePermissionsPrompts
@@ -595,9 +591,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables web search tool in the Duck.ai omnibar
     case omnibarWebSearch
 
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case omnibarReasoningEffort
-
     /// Enables the subscription-upsell "Try for free"/"Upgrade" tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar. A kill switch independent of the
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.
@@ -646,9 +639,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// iPhone: Duck.ai chrome refinements while swiping between tabs (bar position, placeholder, gestures).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
-
-    /// Enables the macOS native "Customize Responses" UI (omnibar + New Tab Page entry points).
-    case customizeResponses
 
     /// Native Chats screen redesign: search toggle, overflow menu, and multi-select actions.
     case historyMultiselect
@@ -953,8 +943,6 @@ public enum SyncPromotionSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .syncPromotion }
     case bookmarks
     case passwords
-    case syncAnotherDevice
-    case redesign
 }
 
 public enum HTMLHistoryPageSubfeature: String, Equatable, PrivacySubfeature {

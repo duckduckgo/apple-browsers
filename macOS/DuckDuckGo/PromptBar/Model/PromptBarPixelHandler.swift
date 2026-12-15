@@ -87,6 +87,7 @@ struct PromptBarPixelHandler: DuckAIPromptPixelFiring {
                 .tabPickerCanceled,
                 .tabReadFailed,
                 .pageContextErrorShown,
+                .tabFileHiddenByModel,
                 .customizeResponsesOpened,
                 .subscriptionUpsellShown,
                 .gatedRowClick,

@@ -1629,6 +1629,17 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         applyHighUsageNotice()
     }
 
+    /// One pixel per file that newly went hidden: a tab PDF reports the page error, a picked file its failed validation.
+    func reportNewlyHiddenFiles(_ hiddenEntries: [AIChatPanelAttachment], previouslyHidden: Set<String>, tabCount: Int) {
+        for entry in hiddenEntries where !previouslyHidden.contains(entry.attachmentId) {
+            switch entry {
+            case .tab: omnibarController.pixelHandler.fire(.tabFileHiddenByModel(tabCount: tabCount))
+            case .file: omnibarController.pixelHandler.fire(.fileValidationFailed(reason: AIChatAttachmentValidator.FileValidationFailureReason.unsupportedType.rawValue))
+            case .image, .pastedText: break
+            }
+        }
+    }
+
     /// Only the address bar reports: the launcher popup shares this card but has no such pixel.
     private func reportPageErrorIfShown(_ shownText: String?, isVisible: Bool) {
         guard omnibarController.surface == .addressBar, isVisible, let shownText,
@@ -2890,8 +2901,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// fires when a file is added/removed via the picker (or a tab via X click).
     private func applyPanelAttachmentsFromSharedState(_ attachments: [AIChatPanelAttachment]) {
         // From `attachments`, not the store: its publisher fires before the store holds the new list.
-        let hidden = Set(attachments.filter(omnibarController.isFileHiddenWithError).map(\.attachmentId))
+        let hiddenEntries = attachments.filter(omnibarController.isFileHiddenWithError)
+        let hidden = Set(hiddenEntries.map(\.attachmentId))
         if !hidden.isSubset(of: hiddenAttachmentIds) {
+            reportNewlyHiddenFiles(hiddenEntries, previouslyHidden: hiddenAttachmentIds, tabCount: attachments.filter { if case .tab = $0 { true } else { false } }.count)
             // The newest news, so older errors give way.
             lastAttachmentError = nil
             isPageTooLargeErrorShown = false

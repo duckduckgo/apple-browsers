@@ -216,6 +216,15 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         XCTAssertEqual(AddressBarPromptPixelHandler.frequency(for: .pageContextErrorShown(.tooLarge, tabCount: 2)), .dailyAndCount)
     }
 
+    func testNotSupportedInModelPixelHasNoReason() {
+        let pixel = AddressBarPromptPixelHandler.addressBarPixel(for: .tabFileHiddenByModel(tabCount: 2))
+
+        XCTAssertEqual(pixel?.name, "aichat_addressbar_page_context_error_shown")
+        XCTAssertEqual(pixel?.parameters, ["error": "unsupported_type", "tab_count": "some"])
+        XCTAssertNil(pixel?.parameters?["reason"])
+        XCTAssertEqual(AddressBarPromptPixelHandler.frequency(for: .tabFileHiddenByModel(tabCount: 2)), .dailyAndCount)
+    }
+
     func testPageContextErrorTabCountIsBucketed() {
         let buckets = [0: "one", 1: "one", 2: "some", 3: "some", 4: "many", 9: "many"]
         for (count, bucket) in buckets {

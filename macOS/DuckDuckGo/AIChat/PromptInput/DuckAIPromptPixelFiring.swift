@@ -95,6 +95,8 @@ enum DuckAIPromptPixelEvent: Equatable {
     case tabReadFailed(reason: PageContextExtractionOutcome.FailureReason, isDocument: Bool)
     /// The page error for a failed attach-time read is visible. `tabCount` includes the failed tab.
     case pageContextErrorShown(AIChatTabReadFailure, tabCount: Int)
+    /// A PDF from an attached tab became hidden because the selected model can't take it. `tabCount` includes that tab.
+    case tabFileHiddenByModel(tabCount: Int)
 }
 
 protocol DuckAIPromptPixelFiring {
@@ -184,6 +186,8 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
             } else {
                 nil
             }
+        case .tabFileHiddenByModel(let tabCount):
+            .aiChatAddressBarPageContextErrorShown(error: "unsupported_type", reason: nil, tabCount: tabCount)
         case .subscriptionUpsellShown(let origin):
             .aiChatAddressBarSubscriptionUpsellShown(origin: origin)
         case .gatedRowClick(let origin):

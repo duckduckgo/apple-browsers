@@ -343,6 +343,19 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(pixels.events.count, 2)
     }
 
+    func testWhenFilesBecomeHiddenThenEachNewOneIsReportedOnce() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+        let tab = AIChatPanelAttachment.tab(Self.attachedTab)
+        let file = AIChatPanelAttachment.file(AIChatFileAttachment(data: Data(), fileName: "a.pdf", mimeType: "application/pdf"))
+        let image = AIChatPanelAttachment.image(AIChatImageAttachment(image: NSImage(), fileName: "i.png"))
+
+        container.reportNewlyHiddenFiles([tab, file, image], previouslyHidden: [], tabCount: 1)
+        container.reportNewlyHiddenFiles([tab, file], previouslyHidden: [tab.attachmentId, file.attachmentId], tabCount: 1)
+
+        XCTAssertEqual(pixels.events, [.tabFileHiddenByModel(tabCount: 1), .fileValidationFailed(reason: "unsupported_type")])
+    }
+
     func testWhenAPdfIsTooLargeThenTheFileTooLargeErrorIsReported() {
         let pixels = RecordingPromptPixelHandler()
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)

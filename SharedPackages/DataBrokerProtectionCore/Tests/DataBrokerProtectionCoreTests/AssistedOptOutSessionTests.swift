@@ -72,6 +72,23 @@ struct AssistedOptOutSessionTests {
         #expect(session.failure == nil)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func userTurnShowsTheVerificationTitleAndKeepsTheStepPosition() {
+        let session = AssistedOptOutSession(id: .init(brokerId: 1, profileQueryId: 2, extractedProfileId: 3),
+                                            broker: .init(name: "Broker", url: "broker.com"),
+                                            steps: .init(titles: ["Search", "Verify", "Confirm"], userTurnTitle: "Verify"))
+        session.begin()
+        session.attemptWillRun(fillForm(["firstName"], step: "Search"))
+        session.attemptNeedsUser(actionID: "assist")
+
+        #expect(session.currentStepTitle == "Verify")
+        #expect(session.dashboardItem.step == AssistedOptOut.Step(index: 0, count: 3, title: "Verify"))
+
+        session.attemptUserTurnEnded(actionID: "assist")
+        #expect(session.currentStepTitle == "Search")
+    }
+
     private func makeSession() -> AssistedOptOutSession {
         AssistedOptOutSession(id: .init(brokerId: 1, profileQueryId: 2, extractedProfileId: 3),
                               broker: .init(name: "Broker", url: "broker.com"),

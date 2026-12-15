@@ -18,7 +18,7 @@
 //
 
 import BrowserServicesKitTestsUtils
-import PixelKit
+@_spi(Testing) import PixelKit
 import PrivacyDashboard
 import WebKit
 import XCTest
@@ -55,7 +55,10 @@ final class NavigationPixelNavigationResponderTests: XCTestCase {
             defaultHeaders: [:],
             defaults: defaults
         ) { [weak self] firedPixelName, _, firedParameters, _, _, completion in
-            self?.firedPixels.append((firedPixelName, firedParameters))
+            // These tests cover the site-loading pixels; the navigation pixel has its own tests below.
+            if firedPixelName.hasPrefix("m_site_loading") {
+                self?.firedPixels.append((firedPixelName, firedParameters))
+            }
             completion(true, nil)
         }
 
@@ -207,5 +210,96 @@ final class NavigationPixelNavigationResponderTests: XCTestCase {
 
         XCTAssertEqual(firedPixels.count, 1)
         XCTAssertEqual(firedPixels.first?.name, "m_site_loading_failure" + expectedSampleSuffix)
+    }
+
+    // MARK: - Navigation pixel
+
+    private func makeSUT(pixelFiring: PixelKitMock) -> NavigationPixelNavigationResponder {
+        NavigationPixelNavigationResponder(
+            pixelFiring: pixelFiring,
+            samplePercentage: testSamplePercentage,
+            isErrorPageReload: { [weak self] _ in self?.isErrorPageReload ?? false },
+            isLoadingErrorPage: { [weak self] _ in self?.isLoadingErrorPage ?? false }
+        )
+    }
+
+    private func navigationPixelCalls(_ pixelFiring: PixelKitMock) -> [ExpectedFireCall] {
+        pixelFiring.actualFireCalls.filter { $0.pixel is NavigationPixel }
+    }
+
+    func test_didStart_afterWillStart_firesRegularNavigationPixel() {
+        let pixelFiring = PixelKitMock()
+        let sut = makeSUT(pixelFiring: pixelFiring)
+
+        sut.willStart(mainFrameAction(.linkActivated))
+        sut.didStart(MockNavigation())
+
+        XCTAssertEqual(navigationPixelCalls(pixelFiring),
+                       [ExpectedFireCall(pixel: NavigationPixel.navigation(kind: .regular), frequency: .sample(percentage: 2))])
+        XCTAssertEqual(navigationPixelCalls(pixelFiring).first?.pixel.name, "navigation")
+        XCTAssertEqual(navigationPixelCalls(pixelFiring).first?.pixel.parameters, ["kind": "regular"])
+    }
+
+    func test_didStart_withNilNavigation_stillFiresNavigationPixel() {
+        let pixelFiring = PixelKitMock()
+        let sut = makeSUT(pixelFiring: pixelFiring)
+
+        sut.willStart(mainFrameAction(.reload))
+        sut.didStart(nil)
+
+        XCTAssertEqual(navigationPixelCalls(pixelFiring).count, 1)
+    }
+
+    func test_willStart_withoutDidStart_doesNotFireNavigationPixel() {
+        // Same-document navigations are allowed by `decidePolicyFor` but never reach `didStartProvisionalNavigation`.
+        let pixelFiring = PixelKitMock()
+        let sut = makeSUT(pixelFiring: pixelFiring)
+
+        sut.willStart(mainFrameAction(.linkActivated))
+
+        XCTAssertTrue(navigationPixelCalls(pixelFiring).isEmpty)
+    }
+
+    func test_didStart_firesNavigationPixelOncePerWillStart() {
+        let pixelFiring = PixelKitMock()
+        let sut = makeSUT(pixelFiring: pixelFiring)
+
+        sut.willStart(mainFrameAction(.linkActivated))
+        sut.didStart(MockNavigation())
+        sut.didStart(MockNavigation())
+
+        XCTAssertEqual(navigationPixelCalls(pixelFiring).count, 1)
+    }
+
+    func test_subFrameNavigation_doesNotFireNavigationPixel() {
+        let pixelFiring = PixelKitMock()
+        let sut = makeSUT(pixelFiring: pixelFiring)
+
+        sut.willStart(subFrameAction(.linkActivated))
+        sut.didStart(MockNavigation())
+
+        XCTAssertTrue(navigationPixelCalls(pixelFiring).isEmpty)
+    }
+
+    func test_errorPageLoad_doesNotFireNavigationPixel() {
+        isLoadingErrorPage = true
+        let pixelFiring = PixelKitMock()
+        let sut = makeSUT(pixelFiring: pixelFiring)
+
+        sut.willStart(mainFrameAction(.other))
+        sut.didStart(MockNavigation())
+
+        XCTAssertTrue(navigationPixelCalls(pixelFiring).isEmpty)
+    }
+
+    func test_errorPageReload_doesNotFireNavigationPixel() {
+        isErrorPageReload = true
+        let pixelFiring = PixelKitMock()
+        let sut = makeSUT(pixelFiring: pixelFiring)
+
+        sut.willStart(mainFrameAction(.other))
+        sut.didStart(MockNavigation())
+
+        XCTAssertTrue(navigationPixelCalls(pixelFiring).isEmpty)
     }
 }

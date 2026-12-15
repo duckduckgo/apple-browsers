@@ -488,6 +488,11 @@ final class AddressBarTextField: NSTextField {
             return
         }
 
+        if case .passwordManagerPromo(let offer) = selectedRowContent {
+            openPasswordManagerPromo(offer)
+            return
+        }
+
         fireSuggestionSubmittedPixel(inputMethod: .keyboard, selectedSuggestionCategory: selectedSuggestionCategory)
         navigate(suggestion: selectedSuggestion)
 
@@ -1630,8 +1635,20 @@ extension AddressBarTextField: SuggestionViewControllerDelegate {
             return
         }
 
+        if case .passwordManagerPromo(let offer) = selectedRowContent {
+            openPasswordManagerPromo(offer)
+            return
+        }
+
         fireSuggestionSubmittedPixel(inputMethod: .mouse, selectedSuggestionCategory: selectedSuggestionCategory)
         navigate(suggestion: selectedSuggestion)
+    }
+
+    private func openPasswordManagerPromo(_ offer: PasswordManagerAddressBarOffer) {
+        // Hides the suggestions and puts the page's address back.
+        clearValue()
+        updateValue(selectedTabViewModel: nil, addressBarString: nil)
+        Application.appDelegate.windowControllersManager.show(url: offer.listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 
 }

@@ -61,6 +61,11 @@ struct UserText {
         let format = NSLocalizedString("webExtensions.promo.emptyState.install.button", value: "Add %@ Extension", comment: "Button under the Passwords panel empty state that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password")
         return String.localizedStringWithFormat(format, extensionName)
     }
+    static func extensionsPromoAddressBarTitle(extensionName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.addressBar.title", value: "Add the %@ Extension", comment: "Title of the promo row above the address bar suggestions that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password")
+        return String.localizedStringWithFormat(format, extensionName)
+    }
+    static let extensionsPromoAddressBarSubtitle = NSLocalizedString("webExtensions.promo.addressBar.subtitle", value: "Password manager extensions now work in DuckDuckGo", comment: "Subtitle of the promo row above the address bar suggestions that offers to add a password manager extension")
     static let extensionsSettingsTitle = NSLocalizedString("webExtensions.settings.title", value: "Password Manager Extensions", comment: "Title of the option to show the Extensions settings")
     static let extensionsSettingsDescription = NSLocalizedString("webExtensions.settings.description", value: "Customize your browsing experience with supported third-party extensions. %@", comment: "Description of the Extensions settings; the placeholder is a Learn more link")
     static let extensionsSettingsLearnMore = NSLocalizedString("webExtensions.settings.learn-more", value: "Learn more", comment: "Link in the Extensions settings description")

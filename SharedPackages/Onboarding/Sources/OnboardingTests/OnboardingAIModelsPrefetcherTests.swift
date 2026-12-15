@@ -18,16 +18,16 @@
 
 import Foundation
 import Testing
-@testable import AIChat
+@testable import Onboarding
 
 @MainActor
 @Suite("Onboarding - AI Models Prefetcher")
 struct OnboardingAIModelsPrefetcherTests {
 
     private func makeSUT(
-        service: MockAIChatModelsService = MockAIChatModelsService(),
+        service: MockOnboardingAIModelsService = MockOnboardingAIModelsService(),
         fallback: OnboardingAIModelsFallbackProviding = StubOnboardingAIModelsFallback(aiModels: fallbackResponse),
-        resolver: @escaping ([AIChatRemoteModel]) -> OnboardingAIModelResponse = { _ in apiResponse }
+        resolver: @escaping ([OnboardingRemoteAIModel]) -> OnboardingAIModelResponse = { _ in apiResponse }
     ) -> OnboardingAIModelsPrefetcher {
         OnboardingAIModelsPrefetcher(service: service, fallback: fallback, resolver: resolver)
     }
@@ -50,7 +50,7 @@ struct OnboardingAIModelsPrefetcherTests {
     @Test("Check resolvedModel returns the fallback while the fetch is still in flight", .timeLimit(.minutes(1)))
     func resolvedModelIsFallbackWhileInFlight() {
         // GIVEN
-        let service = MockAIChatModelsService()
+        let service = MockOnboardingAIModelsService()
         service.behavior = .neverCompletes
         let sut = makeSUT(service: service)
 
@@ -68,7 +68,7 @@ struct OnboardingAIModelsPrefetcherTests {
     func successPassesFetchedModelsThroughResolver() async {
         // GIVEN
         var didCallResolver = false
-        let service = MockAIChatModelsService()
+        let service = MockOnboardingAIModelsService()
         service.behavior = .success([remoteModel(id: "from-service", provider: "openai")])
         let sut = makeSUT(service: service, resolver: { _ in
             didCallResolver = true
@@ -88,7 +88,7 @@ struct OnboardingAIModelsPrefetcherTests {
     @Test("Check a successful prefetch that resolves to zero models falls back", .timeLimit(.minutes(1)))
     func successWithNoResolvedModelsResolvesToFallback() async {
         // GIVEN a fetch that succeeds but the resolver maps it to an empty list
-        let service = MockAIChatModelsService()
+        let service = MockOnboardingAIModelsService()
         service.behavior = .success([remoteModel(id: "from-service", provider: "openai")])
         let sut = makeSUT(service: service, resolver: { _ in OnboardingAIModelResponse(models: [], defaultModelId: nil) })
 
@@ -103,7 +103,7 @@ struct OnboardingAIModelsPrefetcherTests {
     @Test("Check a failed prefetch resolves to the fallback", .timeLimit(.minutes(1)))
     func failureResolvesToFallback() async {
         // GIVEN
-        let service = MockAIChatModelsService()
+        let service = MockOnboardingAIModelsService()
         service.behavior = .failure(NSError(domain: #function, code: 0, userInfo: nil))
         let sut = makeSUT(service: service)
 
@@ -119,7 +119,7 @@ struct OnboardingAIModelsPrefetcherTests {
     @Test("Check concurrent prefetch calls share a single fetch", .timeLimit(.minutes(1)))
     func concurrentCallsShareOneFetch() async {
         // GIVEN
-        let service = MockAIChatModelsService()
+        let service = MockOnboardingAIModelsService()
         service.behavior = .success([])
         let sut = makeSUT(service: service)
 
@@ -137,7 +137,7 @@ struct OnboardingAIModelsPrefetcherTests {
     @Test("Check a prefetch after the previous one finished starts a fresh fetch", .timeLimit(.minutes(1)))
     func prefetchAfterCompletionRefetches() async {
         // GIVEN
-        let service = MockAIChatModelsService()
+        let service = MockOnboardingAIModelsService()
         service.behavior = .success([])
         let sut = makeSUT(service: service)
 
@@ -167,24 +167,16 @@ private let apiResponse = OnboardingAIModelResponse(
     defaultModelId: "api-model"
 )
 
-private func remoteModel(id: String, provider: String) -> AIChatRemoteModel {
-    AIChatRemoteModel(
-        id: id,
-        name: id,
-        provider: provider,
-        entityHasAccess: true,
-        supportsImageUpload: false,
-        supportedTools: [],
-        accessTier: []
-    )
+private func remoteModel(id: String, provider: String) -> OnboardingRemoteAIModel {
+    OnboardingRemoteAIModel(id: id, provider: provider, modelShortName: nil, hasAccess: true)
 }
 
 // MARK: - Test doubles
 
 @MainActor
-private final class MockAIChatModelsService: AIChatModelsProviding {
+private final class MockOnboardingAIModelsService: OnboardingAIModelsFetching {
     enum Behavior {
-        case success([AIChatRemoteModel])
+        case success([OnboardingRemoteAIModel])
         case failure(Error)
         case neverCompletes
     }
@@ -192,21 +184,21 @@ private final class MockAIChatModelsService: AIChatModelsProviding {
     var behavior: Behavior = .success([])
     private(set) var fetchCallCount = 0
 
-    // `AIChatModelsProviding` is `@MainActor`, so this type is main-actor isolated and its `init` is
+    // `OnboardingAIModelsFetching` is `@MainActor`, so this type is main-actor isolated and its `init` is
     // too. Default-argument expressions are evaluated in a nonisolated context (even though the suite
     // is `@MainActor`), so a `nonisolated init` is required to construct it as a default argument.
     nonisolated init() {}
 
-    func fetchModels() async throws -> AIChatModelsResponse {
+    func fetchModels() async throws -> [OnboardingRemoteAIModel] {
         fetchCallCount += 1
         switch behavior {
         case .success(let models):
-            return AIChatModelsResponse(models: models)
+            return models
         case .failure(let error):
             throw error
         case .neverCompletes:
             try await Task.sleep(nanoseconds: .max)
-            return AIChatModelsResponse(models: [])
+            return []
         }
     }
 }

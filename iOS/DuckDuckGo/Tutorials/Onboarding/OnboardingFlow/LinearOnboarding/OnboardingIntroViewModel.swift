@@ -165,6 +165,7 @@ final class OnboardingIntroViewModel: ObservableObject {
             ),
             personalizationManager: personalizationManager,
             aiModelsPrefetcher: OnboardingAIModelsPrefetcher(
+                service: OnboardingAIChatModelsFetcher(service: AIChatModelsService()),
                 fallback: OnboardingAIModelsFallback(remoteSettings: {
                     ContentBlocking.shared.privacyConfigurationManager.privacyConfig.settings(for: .iOSBrowserConfig)
                 })
@@ -846,4 +847,15 @@ private extension OnboardingIntroViewModel {
         }
     }
 
+}
+
+/// Feeds the onboarding AI model picker from the AI Chat `/models` API.
+private struct OnboardingAIChatModelsFetcher: OnboardingAIModelsFetching {
+    let service: AIChatModelsProviding
+
+    func fetchModels() async throws -> [OnboardingRemoteAIModel] {
+        try await service.fetchModels().models.map {
+            OnboardingRemoteAIModel(id: $0.id, provider: $0.provider, modelShortName: $0.modelShortName, hasAccess: $0.entityHasAccess)
+        }
+    }
 }

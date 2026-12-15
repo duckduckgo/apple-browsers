@@ -18,22 +18,13 @@
 
 import Foundation
 import Testing
-@testable import AIChat
+@testable import Onboarding
 
 @Suite("Onboarding - AI Models Resolver")
 struct OnboardingAIModelsResolverTests {
 
-    private func model(id: String, provider: String, hasAccess: Bool = true, shortName: String? = nil) -> AIChatRemoteModel {
-        AIChatRemoteModel(
-            id: id,
-            name: id,
-            modelShortName: shortName,
-            provider: provider,
-            entityHasAccess: hasAccess,
-            supportsImageUpload: false,
-            supportedTools: [],
-            accessTier: []
-        )
+    private func model(id: String, provider: String, hasAccess: Bool = true, shortName: String? = nil) -> OnboardingRemoteAIModel {
+        OnboardingRemoteAIModel(id: id, provider: provider, modelShortName: shortName, hasAccess: hasAccess)
     }
 
     @available(iOS 16, macOS 13, *)

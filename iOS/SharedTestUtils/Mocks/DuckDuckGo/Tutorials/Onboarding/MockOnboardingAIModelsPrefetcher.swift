@@ -17,8 +17,8 @@
 //  limitations under the License.
 //
 
-import AIChat
 import Foundation
+import Onboarding
 @testable import DuckDuckGo
 
 final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {

@@ -19,7 +19,7 @@
 import Foundation
 import PrivacyConfig
 import Testing
-@testable import AIChat
+@testable import Onboarding
 
 @Suite("Onboarding - AI Models Fallback")
 struct OnboardingAIModelsFallbackTests {

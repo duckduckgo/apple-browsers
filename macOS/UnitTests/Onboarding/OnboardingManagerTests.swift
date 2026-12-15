@@ -1080,7 +1080,7 @@ class OnboardingManagerTests: XCTestCase {
 
     @MainActor
     func testAIModels_BeforeAnyFetch_ListsTheBuiltInModels() {
-        let prefetcher = OnboardingAIModelsPrefetcher(service: FailingAIChatModelsService())
+        let prefetcher = OnboardingAIModelsPrefetcher(service: FailingOnboardingAIModelsService())
         let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
                                   homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()),
                                   aiModelsPrefetcher: prefetcher)
@@ -1483,8 +1483,8 @@ private final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetch
     }
 }
 
-private final class FailingAIChatModelsService: AIChatModelsProviding {
-    func fetchModels() async throws -> AIChatModelsResponse {
+private final class FailingOnboardingAIModelsService: OnboardingAIModelsFetching {
+    func fetchModels() async throws -> [OnboardingRemoteAIModel] {
         throw URLError(.notConnectedToInternet)
     }
 }

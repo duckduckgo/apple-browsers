@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import AIChat
 import DuckUI
 import Onboarding
 import SwiftUI

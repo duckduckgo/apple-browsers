@@ -36,6 +36,8 @@ enum SuggestionListSection: Int, CaseIterable {
 enum SuggestionRowContent: Equatable {
     /// The AI chat cell row (shown when the AI chat toggle and AI features are enabled)
     case aiChatCell
+    /// The password manager promo row, shown above the suggestions
+    case passwordManagerPromo(PasswordManagerAddressBarOffer)
     /// A divider row between sections
     case sectionDivider
     /// A suggestion item at the given index
@@ -51,7 +53,9 @@ final class SuggestionContainerViewModel {
     private let themeManager: ThemeManaging
     private let featureFlagger: FeatureFlagger
     private let aiChatPreferencesStorage: AIChatPreferencesStorage
+    private let passwordManagerPromo: PasswordManagerPromoSuggestionViewModel?
     private var suggestionResultCancellable: AnyCancellable?
+    private var passwordManagerPromoCancellable: AnyCancellable?
     private var cachedRowContents: [SuggestionRowContent]?
 
     init(isHomePage: Bool,
@@ -60,7 +64,8 @@ final class SuggestionContainerViewModel {
          searchPreferences: SearchPreferences,
          themeManager: ThemeManaging,
          featureFlagger: FeatureFlagger,
-         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage()) {
+         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
+         passwordManagerPromo: PasswordManagerPromoSuggestionViewModel? = nil) {
         self.isHomePage = isHomePage
         self.isBurner = isBurner
         self.suggestionContainer = suggestionContainer
@@ -68,7 +73,9 @@ final class SuggestionContainerViewModel {
         self.themeManager = themeManager
         self.featureFlagger = featureFlagger
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
+        self.passwordManagerPromo = passwordManagerPromo
         subscribeToSuggestionResult()
+        subscribeToPasswordManagerPromo()
     }
 
     // MARK: - Section-based API (for TableView)
@@ -115,6 +122,10 @@ final class SuggestionContainerViewModel {
     private func buildRowContents() -> [SuggestionRowContent] {
         var contents: [SuggestionRowContent] = []
 
+        if let passwordManagerPromoOffer, numberOfSuggestions > 0 {
+            contents.append(.passwordManagerPromo(passwordManagerPromoOffer))
+        }
+
         for index in 0..<numberOfSuggestions {
             contents.append(.suggestion(index: index))
         }
@@ -143,6 +154,34 @@ final class SuggestionContainerViewModel {
     func isSelectableRow(_ row: Int) -> Bool {
         guard let content = rowContent(at: row) else { return false }
         return content != .sectionDivider
+    }
+
+    // MARK: - Password Manager Promo
+
+    @Published private(set) var passwordManagerPromoOffer: PasswordManagerAddressBarOffer?
+
+    @MainActor
+    func dismissPasswordManagerPromo() {
+        passwordManagerPromo?.dismiss()
+    }
+
+    private func subscribeToPasswordManagerPromo() {
+        passwordManagerPromoCancellable = passwordManagerPromo?.offerPublisher
+            .sink { [weak self] offer in
+                self?.showPasswordManagerPromo(offer)
+            }
+    }
+
+    private func showPasswordManagerPromo(_ offer: PasswordManagerAddressBarOffer?) {
+        guard offer != passwordManagerPromoOffer else { return }
+
+        let selectedRowContent = selectedRowContent
+        passwordManagerPromoOffer = offer
+        invalidateRowContentsCache()
+        // The promo row shifts the rows below it, so the selection follows its content, and goes with the promo row.
+        if let selectedRowContent {
+            selectedRowIndex = rowContents.firstIndex(of: selectedRowContent)
+        }
     }
 
     // MARK: - Suggestion Data
@@ -238,6 +277,7 @@ final class SuggestionContainerViewModel {
             .sink { [weak self] result in
                 guard let self else { return }
                 self.invalidateRowContentsCache()
+                self.passwordManagerPromo?.update(query: self.userStringValue, result: result)
                 do {
                     try validateShouldSelectTopSuggestion(from: result)
                 } catch {

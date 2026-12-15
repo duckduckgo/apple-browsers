@@ -20,6 +20,7 @@ import Combine
 import PrivacyConfig
 import SharedTestUtilities
 import Suggestions
+import WebExtensions
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -514,6 +515,222 @@ final class SuggestionContainerViewModelTests: XCTestCase {
 
         // Footer should no longer contain AI chat cell
         XCTAssertEqual(suggestionContainerViewModel.numberOfFooterRows, 0, "Footer should have no rows when AI features disabled")
+    }
+
+    // MARK: - Password Manager Promo Tests
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThePromoHasAnOffer_ThenThePromoRowIsFirst() async throws {
+        let extensionsPromo = makeExtensionsPromo()
+        let offer = PasswordManagerAddressBarOffer(listing: try makeViewModel(extensionsPromo: extensionsPromo), detectedIn: nil)
+        let showing = await show(extensionsPromo)
+
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+
+        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoOffer, offer)
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 3)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .passwordManagerPromo(offer))
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 1), .suggestion(index: 0))
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 2), .suggestion(index: 1))
+        extensionsPromo.hide()
+        _ = await showing.value
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThePromoStartsShowingAfterTheSuggestionsLoaded_ThenThePromoRowAppearsAndTheSelectionFollows() async throws {
+        let extensionsPromo = makeExtensionsPromo()
+        let offer = PasswordManagerAddressBarOffer(listing: try makeViewModel(extensionsPromo: extensionsPromo), detectedIn: nil)
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+        suggestionContainerViewModel.select(at: 1)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+
+        let showing = await show(extensionsPromo)
+
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .passwordManagerPromo(offer))
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 2)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 1)
+        extensionsPromo.hide()
+        _ = await showing.value
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThereAreNoSuggestions_ThenThereIsNoPromoRow() async throws {
+        let extensionsPromo = makeExtensionsPromo()
+        try makeViewModel(extensionsPromo: extensionsPromo)
+        let showing = await show(extensionsPromo)
+
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(SuggestionResult(topHits: [], duckduckgoSuggestions: [], localSuggestions: []), nil)
+
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 0)
+        XCTAssertNil(suggestionContainerViewModel.rowContent(at: 0))
+        extensionsPromo.hide()
+        _ = await showing.value
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThePromoRowIsShown_ThenSelectingTheFirstSuggestionSelectsTheSecondTableRow() async throws {
+        let extensionsPromo = makeExtensionsPromo()
+        try makeViewModel(extensionsPromo: extensionsPromo)
+        let showing = await show(extensionsPromo)
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+
+        suggestionContainerViewModel.select(at: 0)
+
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 0)
+        XCTAssertEqual(suggestionContainerViewModel.selectedSuggestionViewModel, suggestionContainerViewModel.suggestionViewModel(at: 0))
+        extensionsPromo.hide()
+        _ = await showing.value
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThePromoRowIsShown_ThenSelectingNextAndPreviousGoesThroughIt() async throws {
+        let extensionsPromo = makeExtensionsPromo()
+        let listing = try makeViewModel(extensionsPromo: extensionsPromo)
+        let showing = await show(extensionsPromo)
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+        XCTAssertTrue(suggestionContainerViewModel.isSelectableRow(0))
+
+        suggestionContainerViewModel.selectNextIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, .passwordManagerPromo(PasswordManagerAddressBarOffer(listing: listing, detectedIn: nil)))
+        XCTAssertNil(suggestionContainerViewModel.selectedSuggestionViewModel)
+
+        suggestionContainerViewModel.selectNextIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 0)
+
+        suggestionContainerViewModel.selectPreviousIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 0)
+        suggestionContainerViewModel.selectPreviousIfPossible()
+        XCTAssertNil(suggestionContainerViewModel.selectedRowIndex)
+        extensionsPromo.hide()
+        _ = await showing.value
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThePromoIsDismissed_ThenThePromoRowGoesAndTheSelectedSuggestionStaysSelected() async throws {
+        let extensionsPromo = makeExtensionsPromo()
+        try makeViewModel(extensionsPromo: extensionsPromo)
+        let showing = await show(extensionsPromo)
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+        suggestionContainerViewModel.select(at: 1)
+        let selectedSuggestionViewModel = try XCTUnwrap(suggestionContainerViewModel.selectedSuggestionViewModel)
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 2)
+
+        suggestionContainerViewModel.dismissPasswordManagerPromo()
+
+        let result = await showing.value
+        XCTAssertEqual(result, .ignored())
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoOffer)
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 2)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectedSuggestionViewModel, selectedSuggestionViewModel)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenNoExtensionsPromoIsPassed_ThenThereIsNoPromoRow() throws {
+        try makeViewModel(extensionsPromo: nil)
+
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoOffer)
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 2)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThePromoIsNotShowing_ThenThereIsNoPromoRow() throws {
+        try makeViewModel(extensionsPromo: makeExtensionsPromo())
+
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoOffer)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenThePromoOffersTheMatchedPasswordManager_ThenTheOfferCarriesTheBrowserItWasDetectedIn() async throws {
+        let decider = MockPasswordManagerPromoOfferDecider()
+        let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher())
+        let onePassword = try makeViewModel(extensionsPromo: extensionsPromo)
+        decider.offer = .install(onePassword, detectedIn: .chrome)
+        extensionsPromo.refreshOffer()
+        let showing = await show(extensionsPromo)
+
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(onePasswordResult, nil)
+
+        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoOffer, PasswordManagerAddressBarOffer(listing: onePassword, detectedIn: .chrome))
+        extensionsPromo.hide()
+        _ = await showing.value
+    }
+
+    private var onePasswordResult: SuggestionResult {
+        SuggestionResult(topHits: [], duckduckgoSuggestions: [.phrase(phrase: "1password"), .phrase(phrase: "1password login")], localSuggestions: [])
+    }
+
+    /// Returns the only password manager the view model's matcher knows.
+    @available(macOS 15.4, *)
+    @MainActor
+    @discardableResult
+    private func makeViewModel(extensionsPromo: ExtensionsPromoDelegate?) throws -> ChromeWebStoreListing {
+        let catalog = MockPasswordManagerCatalog()
+        let onePassword = try catalog.add(.onePassword, name: "1Password")
+        let aiChatStorage = MockAIChatPreferencesStorage()
+        aiChatStorage.isAIFeaturesEnabled = false
+        suggestionContainerViewModel = SuggestionContainerViewModel(
+            isHomePage: false,
+            isBurner: false,
+            suggestionContainer: suggestionContainer,
+            searchPreferences: SearchPreferences(
+                persistor: searchPreferencesPersistorMock,
+                windowControllersManager: WindowControllersManagerMock()
+            ),
+            themeManager: MockThemeManager(),
+            featureFlagger: featureFlagger,
+            aiChatPreferencesStorage: aiChatStorage,
+            passwordManagerPromo: extensionsPromo.map {
+                PasswordManagerPromoSuggestionViewModel(extensionsPromo: $0, matcher: PasswordManagerSuggestionMatcher(webExtensionManager: { catalog }))
+            }
+        )
+        return onePassword
+    }
+
+    @MainActor
+    private func makeExtensionsPromo() -> ExtensionsPromoDelegate {
+        ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher())
+    }
+
+    /// Returns once the promo queue is showing the promo.
+    @MainActor
+    private func show(_ extensionsPromo: ExtensionsPromoDelegate) async -> Task<PromoResult, Never> {
+        let showingExpectation = expectation(description: "the promo is showing")
+        extensionsPromo.visibleOfferPublisher
+            .first(where: { $0 != nil })
+            .sink { _ in showingExpectation.fulfill() }
+            .store(in: &cancellables)
+        let task = Task { await extensionsPromo.show(history: PromoHistoryRecord(id: PromoServiceFactory.extensionsAddressBarPromoID), force: false) }
+        await fulfillment(of: [showingExpectation], timeout: 1)
+        return task
     }
 
 }

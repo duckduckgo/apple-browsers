@@ -564,7 +564,7 @@ extension SuggestionViewController: NSTableViewDelegate {
             let aiChatIcon: NSImage = NSImage(resource: .aiChat)
             cell.display(userText: userText, style: .aiChat, icon: aiChatIcon, isBurner: self.isBurner)
 
-        case .sectionDivider:
+        case .sectionDivider, .passwordManagerPromo:
             break // Already handled above
 
         case .suggestion(let suggestionIndex):

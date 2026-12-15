@@ -42,7 +42,7 @@ struct SubscriptionPagesUseSubscriptionFeatureDependenciesTests {
     func makeBuildsDefaultChainSmokeTest() {
         let dependencies = makeDependencies()
 
-        #expect(dependencies.pendingTransactionHandler is DefaultPendingTransactionHandler)
+        #expect((dependencies.pendingTransactionHandler as AnyObject) === (subscriptionManager.pendingTransactionHandler as AnyObject))
         #expect(dependencies.appStoreRestoreFlow is DefaultAppStoreRestoreFlow)
         #expect(dependencies.appStorePurchaseFlow is DefaultAppStorePurchaseFlow)
     }

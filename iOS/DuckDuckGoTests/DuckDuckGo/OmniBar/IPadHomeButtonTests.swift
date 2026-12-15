@@ -115,8 +115,8 @@ struct IPadHomeButtonTests {
     // MARK: - Tap
 
     @available(iOS 16, macOS 13, *)
-    @Test("Tapping Home notifies the delegate and fires the daily and count pixel", .timeLimit(.minutes(1)))
-    func tappingHomeNotifiesDelegateAndFiresPixel() {
+    @Test("Tapping Home notifies the delegate, which decides whether the press counts", .timeLimit(.minutes(1)))
+    func tappingHomeNotifiesDelegateWithoutFiringPixel() {
         let pixelFiring = PixelKitMock()
         let delegate = MockOmniBarDelegate()
         let sut = makeSUT()
@@ -127,6 +127,6 @@ struct IPadHomeButtonTests {
         homeButtonView(of: sut)?.sendActions(for: .touchUpInside)
 
         #expect(delegate.homePressedCount == 1)
-        #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: AddressBarHomeButtonPixel.pressed, frequency: .dailyAndCount)])
+        #expect(pixelFiring.actualFireCalls.isEmpty)
     }
 }

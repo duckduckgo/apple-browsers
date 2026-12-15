@@ -1016,7 +1016,6 @@ class OmniBarViewController: UIViewController, OmniBar {
     }
 
     func onHomePressed() {
-        pixelFiring?.fire(AddressBarHomeButtonPixel.pressed, frequency: .dailyAndCount)
         omniDelegate?.onHomePressed()
     }
 

@@ -172,9 +172,9 @@ final class MainMenu: NSMenu {
     private let toggleTabSidebarMenuItem = NSMenuItem(
         title: UserText.collapseTabSidebar,
         action: #selector(MainViewController.toggleTabSidebar(_:)),
-        keyEquivalent: [.command, .shift, "l"]
+        keyEquivalent: [.command, "b"]
     ).withAccessibilityIdentifier("MainMenu.toggleTabSidebar")
-    /// Hidden items don't match key equivalents, so ⌘⇧L follows the setting as it changes, not only when the menu opens.
+    /// Hidden items don't match key equivalents, so ⌘B follows the setting as it changes, not only when the menu opens.
     private var tabSidebarMenuItemCancellable: AnyCancellable?
 
     var homeButtonMenuItem = NSMenuItem(title: "HomeButtonPlaceholder")

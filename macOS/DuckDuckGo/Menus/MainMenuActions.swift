@@ -1460,7 +1460,7 @@ extension MainViewController {
         aiChatCoordinator.toggleSidebar()
     }
 
-    /// The View menu and ⌘⇧L unfurl the sidebar as the toolbar button does.
+    /// The View menu and ⌘B unfurl the sidebar as the toolbar button does.
     @objc func toggleTabSidebar(_ sender: Any?) {
         tabSidebarViewController?.handle(.toggle, source: .mainMenu, animated: true)
     }

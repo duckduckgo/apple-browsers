@@ -13,6 +13,8 @@ this skill can't drive yet is under Not verifiable yet instead, with why.
 ## Baseline preconditions
 
 - The build is current: `prove` runs `doctor` and refuses a stale build.
+- The build is the CI configuration, unless the map's Preconditions name `CONFIGURATION = "Debug"`: then the proof
+  sets it (SKILL.md, Signing).
 - The app runs in English (`-AppleLanguages (en) -AppleLocale en_US`) as an internal user; `prove` passes both.
 - Every flag the behavior depends on is pinned in the proof's `FLAGS`, on or off. Never rely on the live privacy
   configuration.
@@ -64,7 +66,8 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - `Sub-features`: one line each, starting with a stable id in backticks (`duckai-tab-new-chat`) the report can cite.
 - `How to get to it (user POV)`: every entry point, per sub-feature, with the AX ids and the flags or settings it
   needs.
-- `Driving it`: starts with `Preconditions:` (flags, state, network), then per sub-feature how to act, what
+- `Driving it`: starts with `Preconditions:` (flags, state, network, `CONFIGURATION = "Debug"` if CI can't run
+  it), then per sub-feature how to act, what
   observable end state proves it, and which states are blocked and why. Names the worked proof and the XCUITests
   that already cover it.
 - `Gotchas`: what made a check fail or mislead, and environment issues that aren't product bugs.
@@ -80,6 +83,8 @@ Keep implementation details out; name user paths, stable handles, required state
     window, and browser tools (example `t7_duckai_sidebar`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
+- [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
+  builds in a VM set up once for it (example `t12_vpn_toggle`).
 - Web extensions
   - [Bundled](./web-extensions-bundled.md): extensions the app ships and installs itself: YouTube ad blocking and
     the Embedded extension (Cookie Pop-Up Protection) (example `t9_ad_blocking`).
@@ -100,7 +105,6 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - `How to recognize it`: the entry points and source folders, so a change that touches the feature is caught.
 - `What to do instead`: the report's `unverified` line.
 
-- [VPN](./vpn.md): the VPN button and popover, Settings → VPN, the menu bar app and the system extension.
 - [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the
   background agent (broker runs: the `ddg-check-pir` skill).
 - [Subscriptions](./subscriptions.md): buying, signing in, restoring and managing the subscription, and everything

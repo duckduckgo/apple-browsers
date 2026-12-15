@@ -74,6 +74,8 @@ extension MainViewController {
         applyIPadChatListSidebarUpgrade()
         // The iPhone header refresh that resolves the subscription doesn't run for the iPad input.
         refreshAIChatTabChatHeaderSubscriptionState()
+        // A tab installed during the Duck.ai Fire step gets the lock too.
+        setIPadChatListSidebarLocked(duckAIFireOnboardingFlow.controlsLocked)
         // Identified actions replace each other, so installing on every Duck.ai tab adds just one.
         unifiedToggleInputCoordinator?.viewController.aiTabChatsButton.addAction(UIAction(identifier: .iPadChatListInputButton) { [weak self] _ in
             self?.toggleIPadChatListSidebar(from: .inputChatsButton)
@@ -121,6 +123,11 @@ extension MainViewController {
         // The expanded input reaches the tab's leading edge, over New and Upgrade.
         container?.setFloatingButtonsHidden(chats: isBesideInput, bottom: isBesideInput || isInputExpanded)
         unifiedToggleInputCoordinator?.viewController.setFlankingAccessoriesVisible(isChatsInInput ? .chats : [])
+    }
+
+    /// Dims and locks the Chats list and its buttons during the Duck.ai Fire onboarding step.
+    func setIPadChatListSidebarLocked(_ locked: Bool) {
+        iPadChatListSidebarTab?.chatListSidebarContainer?.setOnboardingLocked(locked)
     }
 
     /// Loads that skip `addTab`/`loadUrl` (background tabs, links, history) still carry `sidebar=open`.
@@ -465,15 +472,17 @@ final class IPadChatListSidebarContainerView: UIView {
         static let minimumChatWidth: CGFloat = 450
         /// Duck.ai centers a ~663 pt column; below this its left edge passes under the floating Chats button.
         static let minimumChatWidthForFloatingButton: CGFloat = 800
+        /// Matches the other controls dimmed in the Duck.ai Fire step.
+        static let lockedAlpha: CGFloat = 0.5
     }
 
-    fileprivate let showChatsButton = IPadChatListSidebarContainerView.makeFloatingButton(
+    let showChatsButton = IPadChatListSidebarContainerView.makeFloatingButton(
         image: DesignSystemImages.Glyphs.Size24.chats.withRenderingMode(.alwaysTemplate),
         accessibilityLabel: UserText.aiChatHistorySidebarShowAccessibilityLabel)
-    fileprivate let newChatButton = IPadChatListSidebarContainerView.makeFloatingButton(
+    let newChatButton = IPadChatListSidebarContainerView.makeFloatingButton(
         image: DesignSystemImages.Glyphs.Size24.compose,
         accessibilityLabel: UserText.aiChatHistorySidebarNewTitle)
-    fileprivate let upgradeButton = IPadChatListSidebarContainerView.makeFloatingButton(
+    let upgradeButton = IPadChatListSidebarContainerView.makeFloatingButton(
         image: DesignSystemImages.Glyphs.Size24.arrowCircleUp,
         accessibilityLabel: UserText.aiChatHeaderUpgrade)
     fileprivate let widthProbe = WidthProbeView()
@@ -500,6 +509,7 @@ final class IPadChatListSidebarContainerView: UIView {
     private var isFloatingChatsButtonHidden = false
     private var areFloatingBottomButtonsHidden = false
     private var showsUpgradeButton = false
+    private(set) var isOnboardingLocked = false
 
     func setShowsUpgradeButton(_ shows: Bool) {
         guard shows != showsUpgradeButton else { return }
@@ -550,6 +560,15 @@ final class IPadChatListSidebarContainerView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Dims the list and its buttons, and stops taps on them, like the other controls in the Duck.ai Fire step.
+    func setOnboardingLocked(_ locked: Bool) {
+        guard locked != isOnboardingLocked else { return }
+        isOnboardingLocked = locked
+        isUserInteractionEnabled = !locked
+        alpha = locked ? Constants.lockedAlpha : 1
+        applyOpenState(isOpen)
+    }
+
     /// Asks the host to open or close the list, so its remembered state stays in step.
     func requestToggle() {
         onToggle?()
@@ -559,9 +578,13 @@ final class IPadChatListSidebarContainerView: UIView {
         self.isOpen = isOpen
         let closedOffset = isOverlay ? -(superview?.bounds.width ?? Self.width) : -Self.width
         leadingConstraint?.constant = isOpen ? 0 : closedOffset
-        showChatsButton.alpha = isOpen ? 0 : 1
-        newChatButton.alpha = isOpen ? 0 : 1
-        upgradeButton.alpha = isOpen ? 0 : 1
+        let buttonAlpha: CGFloat = isOpen ? 0 : (isOnboardingLocked ? Constants.lockedAlpha : 1)
+        showChatsButton.alpha = buttonAlpha
+        newChatButton.alpha = buttonAlpha
+        upgradeButton.alpha = buttonAlpha
+        showChatsButton.isEnabled = !isOnboardingLocked
+        newChatButton.isEnabled = !isOnboardingLocked
+        upgradeButton.isEnabled = !isOnboardingLocked
         accessibilityElementsHidden = !isOpen
         showChatsButton.isHidden = isFloatingChatsButtonHidden
         showChatsButton.isAccessibilityElement = !isOpen && !isFloatingChatsButtonHidden

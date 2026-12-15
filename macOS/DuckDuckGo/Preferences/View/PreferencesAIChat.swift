@@ -57,22 +57,20 @@ extension Preferences {
                                                        bottomPadding: 2)
                             TextMenuItemCaption(UserText.aiChatDescription)
 
-                            if model.shouldShowDuckAiSettingsLink {
-                                Button {
-                                    model.openDuckAiSettings()
-                                } label: {
-                                    HStack {
-                                        Text(UserText.duckAiSettingsLink)
-                                        Image(.externalAppScheme)
-                                    }
-                                    .rebrandableLinkForeground()
-                                    .cursor(.pointingHand)
+                            Button {
+                                model.openDuckAiSettings()
+                            } label: {
+                                HStack {
+                                    Text(UserText.duckAiSettingsLink)
+                                    Image(.externalAppScheme)
                                 }
-                                .buttonStyle(.plain)
-                                .padding(.top, 6)
-                                .accessibilityIdentifier("Preferences.AIChat.duckAiSettingsLink")
-                                .visibility(model.shouldShowAIFeatures ? .visible : .gone)
+                                .rebrandableLinkForeground()
+                                .cursor(.pointingHand)
                             }
+                            .buttonStyle(.plain)
+                            .padding(.top, 6)
+                            .accessibilityIdentifier("Preferences.AIChat.duckAiSettingsLink")
+                            .visibility(model.shouldShowAIFeatures ? .visible : .gone)
                         }
 
                         // Redesign: Duck.ai is an On/Off dropdown grouped with the pickers below.

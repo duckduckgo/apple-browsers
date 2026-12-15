@@ -125,7 +125,7 @@ public enum Classifier {
             allowIntranetMultiLabel: true,
             allowIntranetSingleLabel: false,
             allowPrivateSuffix: true,
-            allowedSchemes: ["http", "https", "file", "about", "blob", "data", "databrokerprotection", "duck", "mailto", "networkprotection", "webkit-extension"]
+            allowedSchemes: ["http", "https", "file", "about", "blob", "data", "databrokerprotection", "duck", "mailto", "networkprotection", "webkit-extension", "safari-web-extension"]
         )
 #else
         /// The default policy used when not specified.
@@ -133,7 +133,7 @@ public enum Classifier {
             allowIntranetMultiLabel: false,
             allowIntranetSingleLabel: false,
             allowPrivateSuffix: true,
-            allowedSchemes: ["http", "https", "file", "about", "blob", "data", "databrokerprotection", "duck", "mailto", "networkprotection", "webkit-extension"]
+            allowedSchemes: ["http", "https", "file", "about", "blob", "data", "databrokerprotection", "duck", "mailto", "networkprotection", "webkit-extension", "safari-web-extension"]
         )
 #endif
     }

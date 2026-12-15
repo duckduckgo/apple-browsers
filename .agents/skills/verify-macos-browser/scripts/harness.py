@@ -5,7 +5,8 @@ claim; it defines `run(mac)` and may set `FLAGS = {"caseName": True}` (FeatureFl
 (live services it depends on: any other non-local host the app loaded is flagged in the report) and
 `AUTOMATION = True` (start the AutomationServer for `url()` and `navigate()`, and collect the hosts the app loaded;
 it turns off popup blocking and the quit survey, so never use it to verify either), `CONDITIONS` (what screenshots
-depend on: set before the proof, undone after it; see CONDITION_KEYS) and `DEFAULTS = {"key": True}` (app user defaults
+depend on: set before the proof, undone after it; see CONDITION_KEYS), `CONFIGURATION = "Debug"` (build Debug, not
+CI, for a feature whose map asks for it; see SKILL.md, Signing) and `DEFAULTS = {"key": True}` (app user defaults
 written before launch, for state the app reads only at launch and no flag or setting reaches).
 
 Every action goes through verify.sh, the low-level layer. The harness keeps one run record (the checks in the order
@@ -54,6 +55,7 @@ FLAGS = {}          # FeatureFlag cases to pin, e.g. {"someFlag": True}; every f
 LIVE = []           # live services this proof depends on, e.g. ["duck.ai"]
 AUTOMATION = False  # True for url()/navigate(); turns off popup blocking and the quit survey
 CONDITIONS = {}     # what screenshots depend on, e.g. dict(appearance="dark", window=(40, 60, 1280, 800), language="en")
+CONFIGURATION = "CI"  # "Debug" only when the feature's map asks for it
 
 
 def run(mac):
@@ -130,6 +132,12 @@ class _Stop(BaseException):
 
 
 # ---------------------------------------------------------------- the run record and its verdict
+class _Miss(str):
+    """A read that doesn't satisfy a check yet: falsy, so eventually() keeps polling, and shown as its last value."""
+    def __bool__(self):
+        return False
+
+
 class Record:
     def __init__(self):
         self.checks = []        # (name, ok, detail, what the base build should do) in the order they ran
@@ -191,6 +199,10 @@ def label(rec):
     return "PASS", 2 if rec.problems else 0
 
 
+def claim_heading(verdict):
+    return "## Verified" if verdict == "PASS" else f"## Not verified ({verdict})"
+
+
 def _line(text):
     """Multi-line command output on one Markdown line."""
     return " ".join(str(text).split())
@@ -215,7 +227,7 @@ def report(doc, rec, manifest, evidence):
         recording = link(VIDEO) + (f" ({rec.video['seconds']:.1f} s)" if rec.video.get("seconds") else "")
     else:
         recording = "(none: see Problems)" if rec.video.get("error") else "(none: the proof never started)"
-    lines = [f"# Proof: {doc.splitlines()[0]}", "", "## Verified", "", doc, "", "## Evidence", "",
+    lines = [f"# Proof: {doc.splitlines()[0]}", "", claim_heading(verdict), "", doc, "", "## Evidence", "",
              "Paths are relative to this report.", "",
              f"- Recording: {recording}",
              f"- Screenshots: {', '.join(shots) or '(none)'}",
@@ -252,7 +264,8 @@ def report(doc, rec, manifest, evidence):
     lines += ["", "## Details", "",
               f"- Revision: `{(m.get('revision') or '?')[:12]}`"
               + {True: " (uncommitted changes)", False: " (clean)"}.get(m.get("dirty"), ""),
-              f"- App build: .debug.dylib {_short(hashes.get(dylib))}; running: {_short(running.get(dylib))}"
+              f"- App build: {m.get('configuration') or '?'} configuration, .debug.dylib {_short(hashes.get(dylib))}; "
+              f"running: {_short(running.get(dylib))}"
               + (" (same binary, checked by doctor)" if dylib and running.get(dylib) == hashes.get(dylib) else ""),
               f"- Target: {target}",
               f"- Pinned flags: {', '.join(m.get('flags') or []) or '(none)'}",
@@ -425,6 +438,23 @@ class Mac:
 
     def expect_tab_count(self, n, timeout=8):
         return self.eventually(f"{n} tab(s) open", lambda: self.tab_count() == n, timeout)
+
+    def vpn(self):
+        """The system's DuckDuckGo VPN state and default route: "vpn=connected route=utun4". Not what the app shows."""
+        return self._do("vpn").strip()
+
+    def expect_vpn(self, on, timeout=30):
+        """The VPN connected and carrying all traffic (on), or off (disconnected, or never set up here)."""
+        def state():
+            read = self.vpn()
+            parts = dict(p.split("=", 1) for p in read.split() if "=" in p)
+            through = parts.get("route", "").startswith("utun")
+            ok = parts.get("vpn") == "connected" and through if on else parts.get("vpn") in ("disconnected", "none") and not through
+            if ok:
+                return read
+            return _Miss(read + (" (no DuckDuckGo VPN configuration here: VM-SETUP.md step 7)" if on and parts.get("vpn") == "none" else ""))
+        what = "DuckDuckGo VPN connected, traffic through utun" if on else "DuckDuckGo VPN off, traffic not through utun"
+        return self.eventually(what, state, timeout)
 
     def expect_url_contains(self, text, timeout=8):
         return self.eventually(f"URL contains {text!r}", lambda: text in self.url(), timeout)
@@ -603,6 +633,8 @@ def load(path, checkout=ROOT):
         problems.append("LIVE must be a list of service names")
     if not isinstance(getattr(mod, "AUTOMATION", False), bool):
         problems.append("AUTOMATION must be True or False")
+    if getattr(mod, "CONFIGURATION", "CI") not in ("CI", "Debug"):
+        problems.append('CONFIGURATION must be "CI" or "Debug"')
     problems += condition_problems(getattr(mod, "CONDITIONS", {}))
     defaults = getattr(mod, "DEFAULTS", {})
     if not isinstance(defaults, dict) or not all(isinstance(k, str) and k and type(v) in DEFAULT_TYPES
@@ -769,6 +801,7 @@ def run_one(mod, proof, evidence, topic, target, video, checkout, rerun, shown_d
             mac._do("set-default", key, DEFAULT_TYPES[type(value)], str(value).lower() if type(value) is bool else value)
             rec.notes.append(f"DEFAULTS: {key} = {value!r}, written before launch")
         mac._do("build", checkout, *(["--automation"] if mac.automation else []),
+                "--configuration", getattr(mod, "CONFIGURATION", "CI"),
                 "--language", conditions.get("language", "en"), "--locale", conditions.get("locale", "en_US"))
         doctor = mac._do("doctor")
         running = json.loads(re.search(r"^running_hashes=(.*)$", doctor, re.M).group(1))
@@ -850,6 +883,28 @@ def undo_conditions(mac, rec):
             rec.problems.append(f"{what} not undone (exit {code}): {_line(out[-300:])}")
 
 
+def turn_vpn_off(mac, rec, timeout=30):
+    """A VM run that ends with the VPN on (a VPN proof stopped halfway) turns it off in the popover before cleanup quits
+    the app. Only the app can: with on demand set, the VPN stays connected after `scutil --nc stop`, and every later
+    run in the VM would start with it on."""
+    if "vpn=connect" not in mac._sh("vpn")[1]:
+        return
+    shown = lambda target: mac._sh("ax", "find", target)[1].strip()
+    button, switch, sheet = "NavigationBarViewController.vpnButton", "TunnelControllerView.vpnToggle", "Turn off VPN"
+    pressed = []
+    for target in ([] if shown(switch) else [button]) + ([] if shown(sheet) else [switch]) + [sheet]:
+        code, out = mac._sh("ax", "press", target)
+        pressed.append(f"{target}: {'ok' if not code else _line(out[-200:])}")
+    end = time.time() + timeout
+    while "vpn=connect" in (state := mac._sh("vpn")[1]) and time.time() < end:
+        time.sleep(1)
+    if "vpn=connect" in state:
+        rec.problems.append(f"the VPN was on at the end of the proof, and the popover didn't turn it off ({state}; "
+                            f"{', '.join(pressed)})")
+    else:
+        rec.warnings.append("the VPN was on at the end of the proof: the harness turned it off in the popover")
+
+
 def _record(mac, rec, step):
     """Start or stop the screen recording. A recording that fails is a Problem, never a failed check."""
     code, out = mac._sh("record", step)
@@ -885,6 +940,8 @@ def _finish(mac, rec, evidence):
         code, out = mac._sh("logs")
         if code:
             rec.problems.append(f"log.txt not written: {out[-300:]}")
+        if rec.app_running and os.path.exists(os.path.join(evidence, "vm")):
+            turn_vpn_off(mac, rec)
     undo_conditions(mac, rec)   # after the final screenshot and recording; before cleanup quits the app and frees the VM
     if mac._fixture:   # before cleanup releases the VM
         rec.problems += mac._fixture.stop()

@@ -581,9 +581,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Prevents about: scheme navigations (e.g. about:srcdoc) from opening new tabs in the sidebar
     case sidebarAboutSchemeNavigationFix
 
-    /// Enabled 'View all chats' for Duck.ai in the omnibar
-    case viewAllChatsNativeOmnibar
-
     /// Enables image generation mode toggle in the Duck.ai omnibar
     case omnibarImageGeneration
 

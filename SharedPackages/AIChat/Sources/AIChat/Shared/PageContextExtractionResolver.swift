@@ -40,6 +40,10 @@ public struct PageContextExtractionResolver {
 
     public var hasPendingCollections: Bool { !pending.isEmpty }
 
+    public func hasPendingCollection(trigger: PageContextExtractionTrigger) -> Bool {
+        pending.contains { $0.trigger == trigger }
+    }
+
     public mutating func requested(trigger: PageContextExtractionTrigger, at startedAt: DispatchTime = .now()) {
         pending.append(PendingCollection(trigger: trigger, startedAt: startedAt))
     }

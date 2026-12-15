@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import CoreText
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import DuckUI
+import OfflineGames
 import UIKit
 
 extension TabViewController {
@@ -36,23 +38,40 @@ extension TabViewController {
         var buttonConfiguration = UIButton.Configuration.plain()
         buttonConfiguration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary)
         buttonConfiguration.contentInsets = .zero
+        // The rounded corner clips the games' pixel font, whose first letter starts at the edge.
+        buttonConfiguration.cornerStyle = .fixed
+        buttonConfiguration.background.cornerRadius = 0
         errorReportBrokenSiteButton.configuration = buttonConfiguration
-        setErrorReportBrokenSiteButtonFont(UIFont.daxBodyRegular())
         errorReportBrokenSiteButton.contentHorizontalAlignment = .center
-        errorReportBrokenSiteButton.configurationUpdateHandler = { button in
+        errorReportBrokenSiteButton.configurationUpdateHandler = { [weak self] button in
             guard var configuration = button.configuration else { return }
             configuration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary).withAlphaComponent(button.isHighlighted ? 0.7 : 1)
             configuration.background.backgroundColor = .clear
+            let isOfferingOfflineGame = self?.isOfferingOfflineGame == true
+            configuration.image = isOfferingOfflineGame ? Self.offlineGamesDaxImage : nil
+            configuration.imagePadding = 10
+            configuration.contentInsets = isOfferingOfflineGame ? NSDirectionalEdgeInsets(top: 16, leading: 0, bottom: 0, trailing: 0) : .zero
+            let font = (isOfferingOfflineGame ? Self.offlineGamesButtonFont : nil) ?? self?.errorReportBrokenSiteButtonFont ?? UIFont.daxBodyRegular()
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var transformed = incoming
+                transformed.font = font
+                return transformed
+            }
             button.configuration = configuration
         }
     }
 
-    private func setErrorReportBrokenSiteButtonFont(_ font: UIFont) {
-        errorReportBrokenSiteButton.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var transformed = incoming
-            transformed.font = font
-            return transformed
-        }
+    /// The games' pixel font, when it can draw the button's title.
+    private static let offlineGamesButtonFont = OfflineGamesFont.font(ofSize: 16, drawing: UserText.offlineGamesPlayButton).map { $0 as UIFont }
+
+    /// The games' pixel Dax at 32 points.
+    private static let offlineGamesDaxImage = OfflineGamesFont.daxImageURL
+        .flatMap { UIImage(contentsOfFile: $0.path)?.cgImage }
+        .map { UIImage(cgImage: $0, scale: CGFloat($0.width) / 32, orientation: .up).withRenderingMode(.alwaysOriginal) }
+
+    /// The feedback button's font when the error page doesn't offer the games.
+    private var errorReportBrokenSiteButtonFont: UIFont {
+        errorPageOffersReloadWithoutProtections ? Constants.ErrorPage.KeepsCrashing.feedbackButtonFont : .daxBodyRegular()
     }
 
     /// The error page that offers the Reload Page reload follows its own design; other error pages keep theirs.
@@ -67,8 +86,8 @@ extension TabViewController {
         errorLabelsStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterMessage : Standard.spacingAfterMessage, after: errorMessage)
         errorContentStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterImage : Standard.spacingAfterImage, after: errorInfoImage)
         errorContentStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterLabels : Standard.spacingAfterLabels, after: errorLabelsStack)
-        setErrorReportBrokenSiteButtonFont(isKeepsCrashing ? KeepsCrashing.feedbackButtonFont : .daxBodyRegular())
         errorPageOffersReloadWithoutProtections = isKeepsCrashing
+        errorReportBrokenSiteButton.setNeedsUpdateConfiguration()
         applyErrorPageTextColor()
     }
 

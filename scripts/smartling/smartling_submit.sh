@@ -40,7 +40,7 @@ case "$PLATFORM" in
 		)
 		;;
 	macOS)
-		FILES=("./macOS/scripts/assets/loc/en.xcstrings")
+		FILES=(./macOS/scripts/assets/loc/catalogs/*.xcstrings)
 		;;
 	*)
 		usage

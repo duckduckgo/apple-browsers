@@ -74,7 +74,12 @@ final class AutoClearUITests: UITestCase {
             app.openTabSwitcher()
             app.assertTabCount(1)
             let privateTabCount = app.browserWindow.descendants(matching: .any)
-                .matching(NSPredicate(format: "label == %@", "1 Private Tab")).firstMatch
+                .matching(NSPredicate(
+                    format: "identifier IN %@ AND label == %@",
+                    ["TabSwitcher.Title", "TabSwitcher.PrivateTabCount"],
+                    "1 Private Tab"
+                ))
+                .firstMatch
             XCTAssertTrue(privateTabCount.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence))
             for tab in originalTabs {
                 XCTAssertFalse(tab.exists, "An original tab survived Auto Clear.")
@@ -94,17 +99,15 @@ final class AutoClearUITests: UITestCase {
     }
 
     private func enableAutoClear() {
-        app.browserWindow.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
-        app.buttons["Settings"].tapWhenHittable(in: app)
+        app.openBrowsingMenuItem("Browser.Menu.Settings")
         let defaultBrowser = app.descendants(matching: .any)["Settings.ListItem.Field_DefaultBrowser"].firstMatch
         XCTAssertTrue(defaultBrowser.waitForExistence(timeout: UITestTimeouts.elementExistence))
 
-        let dataClearing = app.staticTexts["Data Clearing"]
+        let dataClearing = app.buttons["Settings.Main.DataClearing"]
         app.swipeUpToReveal(dataClearing)
         dataClearing.tapWhenHittable(in: app)
 
-        let automaticallyDelete = "Automatically Delete Data"
-        let autoClearRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", automaticallyDelete)).firstMatch
+        let autoClearRow = app.buttons["Settings.DataClearing.Button.AutomaticallyDelete"]
         app.swipeUpToReveal(autoClearRow)
         XCTAssertTrue(autoClearRow.label.hasSuffix("Off") || autoClearRow.staticTexts["Off"].exists)
         autoClearRow.tapWhenHittable(in: app)
@@ -118,15 +121,17 @@ final class AutoClearUITests: UITestCase {
         autoClearSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(autoClearSwitch.wait(for: \.value, equals: "1", timeout: UITestTimeouts.elementExistence))
 
-        let fiveMinutes = app.buttons["App Exit, Inactive for 5 Minutes"]
+        let fiveMinutes = app.buttons["Settings.AutoClear.Timing.FiveMinutes"]
         app.swipeUpToReveal(fiveMinutes)
         XCTAssertFalse(fiveMinutes.isSelected)
         fiveMinutes.tapWhenHittable(in: app)
         XCTAssertTrue(fiveMinutes.wait(for: \.isSelected, equals: true, timeout: UITestTimeouts.elementExistence))
 
-        app.navigationBars[automaticallyDelete].buttons["Data Clearing"].tapWhenHittable(in: app)
+        // SwiftUI supplies these Back buttons and uses the previous screen's title as the label.
+        app.navigationBars["Automatically Delete Data"].buttons["Data Clearing"].tapWhenHittable(in: app)
+        XCTAssertTrue(autoClearRow.waitForExistence(timeout: UITestTimeouts.elementExistence))
         app.navigationBars["Data Clearing"].buttons["Settings"].tapWhenHittable(in: app)
-        app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
+        app.buttons["Settings.Navigation.Done"].tapWhenHittable(in: app)
     }
 
     private func assertEmptyStorageCounters(file: StaticString = #filePath, line: UInt = #line) {

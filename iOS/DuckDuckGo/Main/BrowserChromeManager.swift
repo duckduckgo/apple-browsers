@@ -20,15 +20,22 @@
 import UIKit
 import WebKit
 
+enum BrowserChromeHideTrigger {
+    case scroll
+    case menu
+}
+
 protocol BrowserChromeDelegate: AnyObject {
     
     func setBarsHidden(_ hidden: Bool, animated: Bool, customAnimationDuration: CGFloat?)
     func resetBars(animated: Bool)
+    func recordToolbarRevealBottomTap(from tab: TabViewController)
+    func interruptToolbarRevealAttempt(from tab: TabViewController)
     func setNavigationBarHidden(_ hidden: Bool)
     func setRefreshControlEnabled(_ isEnabled: Bool)
     func setUnifiedInputContentOverlaySuppressed(_ suppressed: Bool)
     
-    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?)
+    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?, hideTrigger: BrowserChromeHideTrigger?)
     
     var canHideBars: Bool { get }
 
@@ -36,6 +43,7 @@ protocol BrowserChromeDelegate: AnyObject {
     var isChromeScrollInteractionDisabled: Bool { get }
 
     var isToolbarHidden: Bool { get }
+    var isToolbarHiddenByUser: Bool { get }
     var currentBarsVisibility: CGFloat { get }
     var toolbarHeight: CGFloat { get }
     /// True when the toolbar stays put while the rest of the chrome slides, as on iPad and in the minimal
@@ -80,6 +88,10 @@ protocol BrowserChromeDelegate: AnyObject {
 
 extension BrowserChromeDelegate {
 
+    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+        setBarsVisibility(percent, animated: animated, animationDuration: animationDuration, hideTrigger: nil)
+    }
+
     var addressBarChromeView: UIView { omniBar.barView }
 
     func findInPageObscuredInsets(in webView: WKWebView) -> UIEdgeInsets? { nil }
@@ -94,7 +106,13 @@ extension BrowserChromeDelegate {
 
     var currentBarsVisibility: CGFloat { isToolbarHidden ? 0 : 1 }
 
+    var isToolbarHiddenByUser: Bool { false }
+
     func pinFloatingChromeMorphIfNeeded() {}
+
+    func recordToolbarRevealBottomTap(from tab: TabViewController) {}
+
+    func interruptToolbarRevealAttempt(from tab: TabViewController) {}
 }
 
 class BrowserChromeManager: NSObject, UIScrollViewDelegate {
@@ -116,11 +134,14 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
 
     var onUserScrolled: (() -> Void)?
     var onScrollStateChanged: (() -> Void)?
+    var makeToolbarRevealScrollAttempt: (() -> (() -> Void)?)?
 
     private let animator = BarsAnimator()
+    private(set) var isHiddenByUser = false
     
     private var observation: NSKeyValueObservation?
     private weak var attachedScrollView: UIScrollView?
+    private var toolbarRevealScrollAttempt: (() -> Void)?
 
     private var startZoomScale: CGFloat = 0
 
@@ -137,6 +158,9 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         
         attachedScrollView = scrollView
         scrollView.delegate = self
+        if delegate?.isFloatingChromeEnabled == true {
+            scrollView.panGestureRecognizer.addTarget(self, action: #selector(observeToolbarRevealPan(_:)))
+        }
         
         observation = scrollView.observe(\.contentSize, options: .new) { [weak self] scrollView, observation in
             guard observation.newValue != observation.oldValue else { return }
@@ -145,6 +169,8 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
     }
     
     func detach() {
+        attachedScrollView?.panGestureRecognizer.removeTarget(self, action: #selector(observeToolbarRevealPan(_:)))
+        cancelToolbarRevealScrollAttempt()
         if delegate?.isFloatingChromeEnabled == true, attachedScrollView?.delegate === self {
             attachedScrollView?.delegate = nil
         }
@@ -154,11 +180,41 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         pendingFloatingScrollEndVelocity = 0
         isFloatingUserScrollActive = false
         followedFloatingChromeBottomY = nil
+        isHiddenByUser = false
+    }
+
+    func isAttached(to scrollView: UIScrollView) -> Bool {
+        scrollView === attachedScrollView && scrollView.delegate === self
+    }
+
+    func cancelToolbarRevealScrollAttempt() {
+        toolbarRevealScrollAttempt = nil
+    }
+
+    // The existing pan still reports a reveal gesture if the scroll delegate is gone.
+    @objc private func observeToolbarRevealPan(_ pan: UIPanGestureRecognizer) {
+        guard let scrollView = attachedScrollView, pan === scrollView.panGestureRecognizer else { return }
+        switch pan.state {
+        case .began:
+            toolbarRevealScrollAttempt = makeToolbarRevealScrollAttempt?()
+        case .ended:
+            defer { toolbarRevealScrollAttempt = nil }
+            guard let attempt = toolbarRevealScrollAttempt, !scrollView.isZooming else { return }
+            let translation = pan.translation(in: scrollView)
+            guard translation.y >= BarsAnimator.Metrics.floatingTransitionTravel,
+                  translation.y > abs(translation.x), pan.velocity(in: scrollView).y >= 0 else { return }
+            attempt()
+        case .cancelled, .failed:
+            toolbarRevealScrollAttempt = nil
+        default:
+            break
+        }
     }
     
     private func scrollViewDidResizeContent(_ scrollView: UIScrollView) {
         guard shouldHandleScrollView(scrollView) else { return }
         guard delegate?.isChromeScrollInteractionDisabled != true else { return }
+        guard !isHiddenByUser else { return }
         if !canHideBars(for: scrollView) && animator.barsState != .revealed {
             animator.revealBars(animated: false)
         }
@@ -184,7 +240,7 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
 
         guard canHideBars(for: scrollView) else {
             if animator.barsState != .revealed {
-                animator.revealBars(animated: false)
+                reset(animated: false)
             }
             return
         }
@@ -197,6 +253,7 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
             }
         }
         animator.didScroll(in: scrollView)
+        isHiddenByUser = isHiddenByUser && animator.barsState == .hidden
     }
     
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
@@ -206,7 +263,7 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         guard delegate?.isChromeScrollInteractionDisabled != true else { return }
         
         if scrollView.fullyZoomedOut {
-            animator.revealBars(animated: true)
+            reset()
         } else if abs(scrollView.zoomScale - startZoomScale) > Constants.zoomThreshold, delegate?.canHideBars ?? true {
             animator.hideBars(animated: true)
         }
@@ -239,7 +296,7 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         guard canHideBars(for: scrollView) else { return }
 
         guard delegate?.isFloatingChromeEnabled == true else {
-            animator.didFinishScrolling(in: scrollView, velocity: velocity.y)
+            finishScrolling(in: scrollView, velocity: velocity.y)
             return
         }
         pendingFloatingScrollEndVelocity = velocity.y
@@ -270,7 +327,7 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
     }
 
     private func shouldHandleScrollView(_ scrollView: UIScrollView) -> Bool {
-        delegate?.isFloatingChromeEnabled != true || scrollView === attachedScrollView
+        scrollView === attachedScrollView || (delegate?.isFloatingChromeEnabled != true && !isHiddenByUser)
     }
 
     private func finishFloatingScrolling(in scrollView: UIScrollView) {
@@ -282,7 +339,12 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         guard delegate?.isChromeScrollInteractionDisabled != true else { return }
         guard canHideBars(for: scrollView) else { return }
 
-        animator.didFinishScrolling(in: scrollView, velocity: pendingFloatingScrollEndVelocity)
+        finishScrolling(in: scrollView, velocity: pendingFloatingScrollEndVelocity)
+    }
+
+    private func finishScrolling(in scrollView: UIScrollView, velocity: CGFloat) {
+        animator.didFinishScrolling(in: scrollView, velocity: velocity)
+        isHiddenByUser = isHiddenByUser && animator.barsState == .hidden
     }
 
     func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
@@ -293,7 +355,7 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
 
         switch animator.barsState {
         case .hidden:
-            animator.revealBars(animated: true)
+            reset()
             return false
         case .transitioning:
             return false
@@ -349,7 +411,17 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         return max(delegate.barsMaxHeight, slidingHeight)
     }
 
+    func hideBarsByUser(in scrollView: UIScrollView) -> Bool {
+        guard scrollView === attachedScrollView,
+              let delegate, delegate.canHideBars, !delegate.isChromeScrollInteractionDisabled,
+              animator.barsState != .hidden else { return false }
+        isHiddenByUser = true
+        animator.hideBars(animated: true, trigger: .menu)
+        return true
+    }
+
     func reset(animated: Bool = true) {
+        isHiddenByUser = false
         animator.revealBars(animated: animated)
     }
 

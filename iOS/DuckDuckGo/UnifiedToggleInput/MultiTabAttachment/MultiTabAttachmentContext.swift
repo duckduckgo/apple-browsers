@@ -23,32 +23,31 @@ import Foundation
 /// Applies source and feature policy before preparation and at message delivery.
 @MainActor
 final class MultiTabAttachmentContext {
-    private let feature: AIChatContextualAttachMoreTabsFeatureProviding
+    private let isEnabled: () -> Bool
     private let source: MultiTabAttachmentSource?
     private let includesCurrentTab: Bool
 
-    init(source: MultiTabAttachmentSource? = nil,
-         feature: AIChatContextualAttachMoreTabsFeatureProviding,
-         includesCurrentTab: Bool = false) {
-        self.source = source
-        self.feature = feature
-        self.includesCurrentTab = includesCurrentTab
+    convenience init(source: MultiTabAttachmentSource? = nil,
+                     feature: AIChatContextualAttachMoreTabsFeatureProviding,
+                     includesCurrentTab: Bool = false) {
+        self.init(source: source, includesCurrentTab: includesCurrentTab) {
+            if case .available = feature.state { return true }
+            return false
+        }
     }
 
-    private var isEnabled: Bool {
-        if case .available = feature.state { return true }
-        return false
+    init(source: MultiTabAttachmentSource?, includesCurrentTab: Bool, isEnabled: @escaping () -> Bool) {
+        self.source = source
+        self.includesCurrentTab = includesCurrentTab
+        self.isEnabled = isEnabled
     }
 
     func prepare(_ attachment: UnifiedToggleInputTabAttachment,
                  onChange: @escaping (UnifiedToggleInputTabAttachment?) -> Void) -> MultiTabAttachmentPreparation? {
-        guard isEnabled, let source, includesCurrentTab || attachment.tabId != source.currentTabID,
+        guard isEnabled(), let source, includesCurrentTab || attachment.tabId != source.currentTabID,
               let tab = source.tabsProvider().first(where: { $0.uid == attachment.tabId && $0.mode == source.mode }) else { return nil }
         return MultiTabAttachmentPreparation(attachment: attachment, tab: tab, source: source,
-                                             isEnabled: { [feature] in
-                                                 if case .available = feature.state { return true }
-                                                 return false
-                                             }, onChange: onChange)
+                                             isEnabled: isEnabled, onChange: onChange)
     }
 
     func makeRequest(preparations: [MultiTabAttachmentPreparation],
@@ -79,20 +78,20 @@ final class MultiTabAttachmentContext {
     }
 
     func makeRequest(using provider: () -> MultiTabAttachmentRequest?) -> MultiTabAttachmentRequest? {
-        guard isEnabled, let request = provider() else { return nil }
-        return MultiTabAttachmentRequest(contexts: { [feature] in
-            guard case .available = feature.state else { return [] }
+        guard isEnabled(), let request = provider() else { return nil }
+        return MultiTabAttachmentRequest(contexts: { [isEnabled] in
+            guard isEnabled() else { return [] }
             let contexts = await request.contexts()
-            guard !Task.isCancelled, case .available = feature.state else { return [] }
+            guard !Task.isCancelled, isEnabled() else { return [] }
             return request.validate(contexts)
-        }, didConsume: { [feature] in
-            guard case .available = feature.state else { return }
+        }, didConsume: { [isEnabled] in
+            guard isEnabled() else { return }
             request.didConsume()
-        }, cancel: request.cancel, validate: { [feature] contexts in
-            guard case .available = feature.state else { return [] }
+        }, cancel: request.cancel, validate: { [isEnabled] contexts in
+            guard isEnabled() else { return [] }
             return request.validate(contexts)
-        }, didDispatch: { [feature] result in
-            guard case .available = feature.state else { return }
+        }, didDispatch: { [isEnabled] result in
+            guard isEnabled() else { return }
             request.didDispatch(result)
         })
     }

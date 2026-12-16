@@ -264,9 +264,7 @@ public extension NewTabPageDataModel {
         let hasCustomization: Bool?
         /// Whether the stored customization is currently applied; drives the toggle's checked state.
         let customizationActive: Bool?
-        /// When true, the omnibar shows a 1-click voice-chat button. Driven by the native
-        /// `aiChatOmnibarVoiceChatAccess` feature flag and reactive over `omnibar_onConfigUpdate`
-        /// so the affordance appears/disappears without a page reload when the flag flips.
+        /// When true, the omnibar shows a 1-click voice-chat button.
         let enableVoiceChatAccess: Bool?
         /// When false, the omnibar must not render the inline "Ask Duck.ai: <query>" entry in
         /// the suggestions dropdown. Native sets this to the value of the user's "Autocomplete
@@ -330,7 +328,7 @@ public extension NewTabPageDataModel {
         var promptSuggestions: OmnibarPromptSuggestions?
     }
 
-    enum OmnibarPromptSuggestionSet: String, Codable, Equatable {
+    enum OmnibarPromptSuggestionSet: String, Codable, Equatable, CaseIterable {
         case image, file, createImage
     }
 
@@ -755,8 +753,11 @@ public extension NewTabPageDataModel {
         public let content: String?
         public let truncated: Bool?
         public let fullContentLength: Int?
+        /// Set with `data` for document pages (PDF), whose `content` is empty. Nil means HTML.
+        public let mimeType: String?
+        public let data: String?
 
-        public init(tabId: String?, title: String, url: String, favicon: OmnibarTabFavicon?, content: String?, truncated: Bool?, fullContentLength: Int?) {
+        public init(tabId: String?, title: String, url: String, favicon: OmnibarTabFavicon?, content: String?, truncated: Bool?, fullContentLength: Int?, mimeType: String? = nil, data: String? = nil) {
             self.tabId = tabId
             self.title = title
             self.url = url
@@ -764,6 +765,8 @@ public extension NewTabPageDataModel {
             self.content = content
             self.truncated = truncated
             self.fullContentLength = fullContentLength
+            self.mimeType = mimeType
+            self.data = data
         }
     }
 

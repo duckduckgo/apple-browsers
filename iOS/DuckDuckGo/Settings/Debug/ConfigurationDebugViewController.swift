@@ -23,6 +23,16 @@ import Core
 
 class ConfigurationDebugViewController: UITableViewController {
 
+    init() {
+        super.init(style: .insetGrouped)
+        navigationItem.title = "Configuration Refresh Info"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     private let titles = [
         Sections.refreshInformation: "Background Refresh Info",
         Sections.queuedTasks: "Queued Tasks (Earliest Execution Date)",
@@ -93,6 +103,7 @@ class ConfigurationDebugViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(refresh))
 
         BGTaskScheduler.shared.getPendingTaskRequests { tasks in
             let filteredTasks = tasks.filter { $0.identifier == AppConfigurationFetch.Constants.backgroundProcessingTaskIdentifier }
@@ -104,7 +115,7 @@ class ConfigurationDebugViewController: UITableViewController {
         }
     }
 
-    @IBAction
+    @objc
     func refresh() {
         self.lastConfigurationRefreshDate = Date.distantPast
         AppConfigurationFetch().start(isDebug: true) { [weak tableView] result in
@@ -133,7 +144,10 @@ class ConfigurationDebugViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "Cell")
+        cell.detailTextLabel?.font = .systemFont(ofSize: 12)
+        cell.detailTextLabel?.textColor = .label
         cell.detailTextLabel?.text = nil
         switch Sections(rawValue: indexPath.section) {
         case .refreshInformation:

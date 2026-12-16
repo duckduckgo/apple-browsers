@@ -35,7 +35,6 @@ extension Preferences {
         @ObservedObject var tabsModel: TabsPreferences
         @ObservedObject var dataClearingModel: DataClearingPreferences
         @ObservedObject var maliciousSiteDetectionModel: MaliciousSiteProtectionPreferences
-        @ObservedObject var autoplayModel: AutoplayPreferences
         @ObservedObject var dockModel: DockPreferencesModel
         /// Opens the Website Permissions pane, where the all-sites autoplay setting now lives.
         let showWebsitePermissions: () -> Void
@@ -62,7 +61,7 @@ extension Preferences {
         }
 
         /// The all-sites autoplay setting has moved to Website Permissions, so General points at it
-        /// rather than editing it. Kept behind the flag so a rollback restores the picker here.
+        /// rather than editing it.
         ///
         /// The pane's name within the sentence is the link. `TextMenuItemCaption` renders through a
         /// `LocalizedStringKey`, which parses the markdown; the URL is only what makes it a link, since
@@ -78,19 +77,6 @@ extension Preferences {
                 return .handled
             })
             .accessibilityIdentifier("PreferencesGeneralView.showWebsitePermissions")
-        }
-
-        private var autoplayPicker: some View {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack {
-                    Picker(UserText.autoplayLabel, selection: $autoplayModel.autoplayBlockingMode) {
-                        ForEach(AutoplayBlockingMode.allCases, id: \.self) { mode in
-                            Text(mode.description).tag(mode)
-                        }
-                    }
-                }
-                TextMenuItemCaption(UserText.autoplayCaption)
-            }
         }
 
         private var isPresentingAddToDockDemoVideo: Binding<Bool> {
@@ -372,14 +358,9 @@ extension Preferences {
                 // SECTION: Permissions
                 PreferencePaneSection(UserText.permissionsSection) {
                     PreferencePaneSubSection {
-                        if featureFlagger.isFeatureOn(.websitePermissionsSettings) {
-                            autoplayMovedNotice
-                        } else {
-                            autoplayPicker
-                        }
+                        autoplayMovedNotice
                     }
                 }
-                .id(PreferencesScrollAnchor.permissions)
             }
             .sheet(isPresented: isPresentingAddToDockDemoVideo) {
                 AddToDockVideoSheet(videoURL: DockPreferencesModel.demoVideoURL,

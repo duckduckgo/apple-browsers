@@ -106,6 +106,7 @@ final class AIChatHistoryManager {
             return
         }
 
+        AIChatsDeletedByUser.post(chatIDs: [suggestion.chatId], isFireMode: isFireTab)
         aiChatDeleter.scheduleSync()
     }
 

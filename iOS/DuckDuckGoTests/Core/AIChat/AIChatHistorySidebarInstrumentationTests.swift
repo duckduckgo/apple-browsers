@@ -52,6 +52,13 @@ final class AIChatHistorySidebarInstrumentationTests: XCTestCase {
                          parameters: ["source": "input_chats_button", "layout": "column"])
     }
 
+    func testWhenTapOutsideClosesSidebarThenClosedSourceIsOutsideTap() {
+        instrumentation.sidebarClosed(source: .outsideTap, layout: .column)
+
+        assertSingleFire(name: "aichat_history_sidebar_closed",
+                         parameters: ["source": "outside_tap", "layout": "column"])
+    }
+
     func testWhenFloatingNewChatTappedThenFiresNewChatTapped() {
         instrumentation.floatingNewChatTapped()
 
@@ -62,6 +69,26 @@ final class AIChatHistorySidebarInstrumentationTests: XCTestCase {
         instrumentation.menuActionSelected(.duckAISettings)
 
         assertSingleFire(name: "aichat_history_sidebar_menu_action", parameters: ["action": "duckai_settings"])
+    }
+
+    func testWhenNewMenuItemSelectedThenFiresNewMenuSelectedWithItemAndSidebarState() {
+        instrumentation.newMenuItemSelected(.voiceChat, sidebar: .closed)
+
+        assertSingleFire(name: "aichat_history_sidebar_new_menu_selected",
+                         parameters: ["item": "voice_chat", "sidebar_state": "closed"])
+    }
+
+    func testWhenEachNewMenuItemSelectedThenItemMatchesTheChoice() {
+        instrumentation.newMenuItemSelected(.chat, sidebar: .open)
+        instrumentation.newMenuItemSelected(.image, sidebar: .open)
+
+        XCTAssertEqual(pixelKit.actualFireCalls.map { $0.pixel.parameters?["item"] }, ["chat", "image"])
+    }
+
+    func testWhenUpgradeTappedThenFiresUpgradeTappedWithSidebarState() {
+        instrumentation.upgradeTapped(sidebar: .open)
+
+        assertSingleFire(name: "aichat_history_sidebar_upgrade_tapped", parameters: ["sidebar_state": "open"])
     }
 
     func testWhenOpenChatDeletedThenFiresOpenChatDeleted() {

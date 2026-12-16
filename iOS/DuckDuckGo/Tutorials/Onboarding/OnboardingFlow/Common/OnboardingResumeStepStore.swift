@@ -25,12 +25,14 @@ enum OnboardingStorageKeys: String, StorageKeyDescribing {
     // Raw value kept unchanged for backward compatibility with in-flight onboarding sessions.
     case resumeDuckAIQueryPrompt = "com-duckduckgo-tutorials-onboardingResumeExperimentPrompt"
     case resumeDuckAIQueryModelID = "com-duckduckgo-tutorials-onboardingResumeDuckAIQueryModelID"
+    case quickSetupDefaultBrowserStatus = "com-duckduckgo-tutorials-onboardingQuickSetupDefaultBrowserStatus"
 }
 
 struct OnboardingStoringKeys: StoringKeys {
     let resumeStep = StorageKey<OnboardingResumeStep>(OnboardingStorageKeys.resumeStep)
     let resumeDuckAIQueryPrompt = StorageKey<String>(OnboardingStorageKeys.resumeDuckAIQueryPrompt)
     let resumeDuckAIQueryModelID = StorageKey<String>(OnboardingStorageKeys.resumeDuckAIQueryModelID)
+    let quickSetupDefaultBrowserStatus = StorageKey<DefaultBrowserStatus>(OnboardingStorageKeys.quickSetupDefaultBrowserStatus)
 }
 
 enum OnboardingResumeCheckpointStore {
@@ -38,6 +40,7 @@ enum OnboardingResumeCheckpointStore {
         store.resumeStep = nil
         store.resumeDuckAIQueryPrompt = nil
         store.resumeDuckAIQueryModelID = nil
+        store.quickSetupDefaultBrowserStatus = nil
     }
 
     @discardableResult

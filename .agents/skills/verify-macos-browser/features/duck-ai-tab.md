@@ -22,15 +22,14 @@ Ids and titles come from source (paths under `macOS/DuckDuckGo/`). Debug builds 
 it says otherwise.
 
 - `duckai-tab-new-chat`:
-  - Duck.ai menu (menu bar) → "New Chat", key equivalent opt+cmd+N (`Menus/AIChatMenu.swift`, shown while
-    `aiChatMainMenuShortcut` is on). With that flag off, File → "New Duck.ai Chat" instead (`Menus/MainMenu.swift`).
+  - Duck.ai menu (menu bar) → "New Chat", key equivalent opt+cmd+N (`Menus/AIChatMenu.swift`, shown while AI
+    features are on).
   - Tab bar "Ask Duck.ai" pill (`TabBarViewController.duckAIChromeTitleButton`) → "New Chat"
     (`duckAIMenuNewChatAction`). Cmd-click or middle-click on the pill skips the menu and opens a new chat tab. The
     pill needs `aiChatChromeSidebar` and `aiChatChromeMenuButton`; with the menu button off, the tab bar shows a
     "Duck.ai" title button that opens a tab directly, and a separate sidebar button.
   - Duck.ai menu → "Open Duck.ai" opens it in a new tab too.
-  - More options (⋯) → "Duck.ai" submenu → "New Chat" (`NavigationBar/View/MoreOptionsMenu.swift`,
-    `aiChatMoreOptionsMenuShortcut`; with it off, a flat "New Duck.ai Chat" item).
+  - More options (⋯) → "Duck.ai" submenu → "New Chat" (`NavigationBar/View/MoreOptionsMenu.swift`).
   - Not on the default layout: with `aiChatChromeSidebar` off, the address bar's own Duck.ai button
     (`AddressBarButtonsViewController.aiChatButton`) opens a tab when "Open Duck.ai in the sidebar" is off. The
     Prompt Bar (a floating launcher; its shortcut and menu-bar icon are off by default) opens a tab or a window.
@@ -45,8 +44,7 @@ it says otherwise.
 - `duckai-tab-address`: type `duck.ai` in the address bar in Search mode, Return.
 - `duckai-tab-voice-image`: Duck.ai menu → "New Voice Chat" (opt+cmd+V) or "New Image Chat" (opt+cmd+G).
 - `duckai-tab-history`: Duck.ai menu → "Recent Chats" (up to 8), and "View All Chats..." in a new tab once there are
-  more; the tab bar menu's "Chats" item (`duckAIMenuChatsAction`, flag `aiChatChromeMenuChats`, greyed out with no
-  chats).
+  more; the tab bar menu's "Chats" item (`duckAIMenuChatsAction`, greyed out with no chats).
 - `duckai-tab-delete-all`: Duck.ai menu → "Delete All Chats...".
 
 ## Driving it
@@ -57,7 +55,6 @@ Preconditions:
   Debug → AI Chat → Web Communication overrides it, and a VM run starts without one).
 - `AUTOMATION = True` for `url()`.
 - Pin the flags of the entry point you drive: they default on, but remote configuration can turn them off.
-  `t6_duckai_tab` pins `aiChatMainMenuShortcut`. A proof of a flag-off layout pins it off.
 
 Per sub-feature:
 

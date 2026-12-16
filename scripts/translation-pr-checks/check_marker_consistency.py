@@ -35,7 +35,7 @@ Licensed under the Apache License, Version 2.0
 import argparse
 import os
 import sys
-from typing import Dict, List, Tuple
+from typing import Callable, Dict, List, Tuple
 
 from localization_utils import (
     get_changed_files,
@@ -49,6 +49,8 @@ MARKER = "**"
 
 # (display_key, file, locale, issues) where issues is a list of descriptions
 Finding = Tuple[str, str, str, List[str]]
+# (english, translation, subpath of the value in its localization) -> issues
+Rule = Callable[[str, str, str], List[str]]
 
 
 def count_markers(value: str) -> int:
@@ -145,6 +147,10 @@ def marker_issues(source_value: str, loc_value: str) -> List[str]:
     return issues
 
 
+def marker_rule(source_value: str, loc_value: str, _sub_path: str) -> List[str]:
+    return marker_issues(source_value, loc_value)
+
+
 def en_sibling_path(strings_path: str) -> str:
     """en.lproj sibling of a <locale>.lproj/<name>.strings path."""
     parent = os.path.dirname(os.path.dirname(strings_path))
@@ -155,7 +161,7 @@ def en_sibling_path(strings_path: str) -> str:
 # .strings
 # =============================================================================
 
-def check_strings_file(path: str, only_changed_keys=None) -> List[Finding]:
+def check_strings_file(path: str, only_changed_keys=None, rule: Rule = marker_rule) -> List[Finding]:
     locale_dir = os.path.basename(os.path.dirname(path))
     if locale_dir in ("en.lproj", "Base.lproj"):
         return []
@@ -171,7 +177,7 @@ def check_strings_file(path: str, only_changed_keys=None) -> List[Finding]:
             continue
         if key not in english:
             continue
-        issues = marker_issues(english[key], value)
+        issues = rule(english[key], value, "")
         if issues:
             findings.append((key, path, locale, issues))
     return findings
@@ -181,7 +187,8 @@ def check_strings_file(path: str, only_changed_keys=None) -> List[Finding]:
 # .xcstrings
 # =============================================================================
 
-def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None) -> List[Finding]:
+def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None, rule: Rule = marker_rule,
+                         recheck_on_source_change: bool = True) -> List[Finding]:
     source_lang = new_data.get("sourceLanguage", "en")
     findings: List[Finding] = []
     old_strings = (old_data or {}).get("strings", {})
@@ -199,7 +206,7 @@ def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None) -> Li
         # source-only marker edit now mismatches the untouched translations.
         old_source_leaves = (flatten_localization(old_locs.get(source_lang, {}))
                              if source_lang in old_locs else {"": key})
-        source_changed = old_data is not None and old_source_leaves != source_leaves
+        source_changed = recheck_on_source_change and old_data is not None and old_source_leaves != source_leaves
         for locale, loc_entry in localizations.items():
             if locale == source_lang:
                 continue
@@ -215,7 +222,7 @@ def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None) -> Li
                 source_value = source_leaves.get(sub_path)
                 if source_value is None:
                     continue
-                issues = marker_issues(source_value, loc_value)
+                issues = rule(source_value, loc_value, sub_path)
                 if issues:
                     display_key = f"{key} [{sub_path}]" if sub_path else key
                     findings.append((display_key, path, locale, issues))
@@ -226,8 +233,8 @@ def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None) -> Li
 # Modes
 # =============================================================================
 
-def check_changed(platform: str) -> List[Finding]:
-    """PR mode: keys changed vs the base branch, plus every locale of any key
+def check_changed(platform: str, rule: Rule = marker_rule, recheck_on_source_change: bool = True) -> List[Finding]:
+    """PR mode: keys changed vs the base branch, plus, with recheck_on_source_change, every locale of any key
     whose English source changed — a source-only marker edit must re-check the
     existing (unchanged) translations against the new source."""
     paths = get_search_paths(platform)
@@ -259,9 +266,9 @@ def check_changed(platform: str) -> List[Finding]:
             loc_old = parse_strings_file(base.get(loc_path, ""))
             loc_new = parse_strings_file(read_file(loc_path))
             loc_changed = {k for k, v in loc_new.items() if loc_old.get(k) != v}
-            keys = source_changed | loc_changed
+            keys = (source_changed if recheck_on_source_change else set()) | loc_changed
             if keys:
-                findings.extend(check_strings_file(loc_path, only_changed_keys=keys))
+                findings.extend(check_strings_file(loc_path, only_changed_keys=keys, rule=rule))
 
     # ---- .xcstrings ----
     xcstrings_files = get_changed_files([".xcstrings"], paths)
@@ -269,12 +276,13 @@ def check_changed(platform: str) -> List[Finding]:
     for path in xcstrings_files:
         new_data = parse_xcstrings(read_file(path))
         old_data = parse_xcstrings(base_xc.get(path, ""))
-        findings.extend(check_xcstrings_data(new_data, path, old_data=old_data))
+        findings.extend(check_xcstrings_data(new_data, path, old_data=old_data, rule=rule,
+                                             recheck_on_source_change=recheck_on_source_change))
 
     return findings
 
 
-def check_all(platform: str) -> List[Finding]:
+def check_all(platform: str, rule: Rule = marker_rule) -> List[Finding]:
     """Audit mode: every string in the platform."""
     findings: List[Finding] = []
     for root_path in get_search_paths(platform):
@@ -284,9 +292,9 @@ def check_all(platform: str) -> List[Finding]:
             for filename in filenames:
                 full = os.path.join(dirpath, filename)
                 if filename.endswith(".strings"):
-                    findings.extend(check_strings_file(full))
+                    findings.extend(check_strings_file(full, rule=rule))
                 elif filename.endswith(".xcstrings"):
-                    findings.extend(check_xcstrings_data(parse_xcstrings(read_file(full)), full))
+                    findings.extend(check_xcstrings_data(parse_xcstrings(read_file(full)), full, rule=rule))
     return findings
 
 

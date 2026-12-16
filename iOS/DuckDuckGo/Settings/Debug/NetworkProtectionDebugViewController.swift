@@ -152,20 +152,22 @@ final class NetworkProtectionDebugViewController: UITableViewController {
 
     // MARK: Lifecycle
 
-    required init?(coder: NSCoder,
-                   debugFeatures: NetworkProtectionDebugFeatures = NetworkProtectionDebugFeatures()) {
+    init(debugFeatures: NetworkProtectionDebugFeatures = NetworkProtectionDebugFeatures()) {
 
         self.debugFeatures = debugFeatures
 
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
+        title = "VPN"
     }
 
-    required convenience init?(coder: NSCoder) {
-        self.init(coder: coder, debugFeatures: NetworkProtectionDebugFeatures())
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Cell")
         decorateNavigationBar()
 
         statusCancellable = AppDependencyProvider.shared.connectionObserver.publisher

@@ -232,7 +232,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     func testShowViewAllAiChats_whenRecentChatsFlagOff_returnsFalse() throws {
         let store = try makeStore()
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub = ["aiChatNtpRecentChats": false, "aiChatNtpViewAllChats": true]
+        featureFlagger.featuresStub = ["aiChatNtpRecentChats": false]
         let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: featureFlagger, searchPreferences: makeSearchPreferences())
         let excessProvider = MockAIChatExcessProvider()
 
@@ -243,24 +243,10 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     }
 
     @MainActor
-    func testShowViewAllAiChats_whenViewAllChatsFlagOff_returnsFalse() throws {
+    func testShowViewAllAiChats_whenRecentChatsFlagOn_andNoExcess_returnsFalse() throws {
         let store = try makeStore()
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true, "aiChatNtpViewAllChats": false]
-        let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: featureFlagger, searchPreferences: makeSearchPreferences())
-        let excessProvider = MockAIChatExcessProvider()
-
-        provider.configure(aiChatsProvider: excessProvider)
-        excessProvider.publishExcess(true)
-
-        XCTAssertFalse(provider.showViewAllAiChats)
-    }
-
-    @MainActor
-    func testShowViewAllAiChats_whenBothFlagsOn_andNoExcess_returnsFalse() throws {
-        let store = try makeStore()
-        let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true, "aiChatNtpViewAllChats": true]
+        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true]
         let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: featureFlagger, searchPreferences: makeSearchPreferences())
         let excessProvider = MockAIChatExcessProvider()
 
@@ -271,10 +257,10 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     }
 
     @MainActor
-    func testShowViewAllAiChats_whenBothFlagsOn_andHasExcess_returnsTrue() throws {
+    func testShowViewAllAiChats_whenRecentChatsFlagOn_andHasExcess_returnsTrue() throws {
         let store = try makeStore()
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true, "aiChatNtpViewAllChats": true]
+        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true]
         let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: featureFlagger, searchPreferences: makeSearchPreferences())
         let excessProvider = MockAIChatExcessProvider()
 
@@ -578,7 +564,6 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     private func flaggerWithReasoningOn() -> MockFeatureFlagger {
         let flagger = MockFeatureFlagger()
         flagger.featuresStub[FeatureFlag.aiChatNtpChatTools.rawValue] = true
-        flagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         return flagger
     }
 
@@ -897,7 +882,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
 
     // MARK: - Reasoning effort
 
-    func testIsReasoningEffortEnabled_trueWhenBothFlagsOn() throws {
+    func testIsReasoningEffortEnabled_trueWhenToolsFlagOn() throws {
         let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: flaggerWithReasoningOn())
         XCTAssertTrue(provider.isReasoningEffortEnabled)
     }
@@ -907,16 +892,6 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         // reasoning has nothing to attach to, so this must return false.
         let flagger = MockFeatureFlagger()
         flagger.featuresStub[FeatureFlag.aiChatNtpChatTools.rawValue] = false
-        flagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
-
-        let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: flagger)
-        XCTAssertFalse(provider.isReasoningEffortEnabled)
-    }
-
-    func testIsReasoningEffortEnabled_falseWhenReasoningFlagOff() throws {
-        let flagger = MockFeatureFlagger()
-        flagger.featuresStub[FeatureFlag.aiChatNtpChatTools.rawValue] = true
-        flagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = false
 
         let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: flagger)
         XCTAssertFalse(provider.isReasoningEffortEnabled)
@@ -979,7 +954,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     func testShowViewAllAiChatsPublisher_emitsWhenExcessChanges() throws {
         let store = try makeStore()
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true, "aiChatNtpViewAllChats": true]
+        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true]
         let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: featureFlagger, searchPreferences: makeSearchPreferences())
         let excessProvider = MockAIChatExcessProvider()
 
@@ -999,7 +974,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     func testShowViewAllAiChats_isFalseWhenAutocompleteSuggestionsDisabled() throws {
         let store = try makeStore()
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true, "aiChatNtpViewAllChats": true]
+        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true]
         let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: featureFlagger, searchPreferences: makeSearchPreferences(showAutocompleteSuggestions: false))
         let excessProvider = MockAIChatExcessProvider()
         provider.configure(aiChatsProvider: excessProvider)
@@ -1017,7 +992,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
 
         let store = try makeStore()
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true, "aiChatNtpViewAllChats": true]
+        featureFlagger.featuresStub = ["aiChatNtpRecentChats": true]
         let searchPreferences = makeSearchPreferences(showAutocompleteSuggestions: true)
         let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: featureFlagger, searchPreferences: searchPreferences)
         let excessProvider = MockAIChatExcessProvider()
@@ -1219,7 +1194,13 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         XCTAssertNotNil(provider.promptSuggestions)
 
         sendChats(5, through: storage)
-        XCTAssertNil(provider.promptSuggestions)
+        XCTAssertNotNil(provider.promptSuggestions, "No set was seen, so none latches")
+
+        provider.promptSuggestionsShown(set: .file)
+        let sets = try XCTUnwrap(provider.promptSuggestions)
+        XCTAssertTrue(sets.file.isEmpty)
+        XCTAssertFalse(sets.image.isEmpty)
+        XCTAssertFalse(sets.createImage.isEmpty)
     }
 
     @MainActor

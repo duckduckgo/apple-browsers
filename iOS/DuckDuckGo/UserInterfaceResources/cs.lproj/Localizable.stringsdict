@@ -936,5 +936,25 @@ Zablokovali jsme je.
 			<string>%1$d slov</string>
 		</dict>
 	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%2$d nový</string>
+			<key>few</key>
+			<string>%2$d nové</string>
+			<key>many</key>
+			<string>%2$d nového</string>
+			<key>other</key>
+			<string>%2$d nových</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

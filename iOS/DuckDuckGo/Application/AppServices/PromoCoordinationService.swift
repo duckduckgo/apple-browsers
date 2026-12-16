@@ -103,11 +103,23 @@ final class PromoCoordinationService {
         self.promptExposureReporter = promptExposureReporter
     }
 
-    func presentModalPromptIfNeeded(from viewController: ModalPromptPresenter) {
+    /// `foreground` is the foreground that asked; a launch that waited on authentication or data clearing
+    /// can finish after the user already left it.
+    func presentModalPromptIfNeeded(from viewController: ModalPromptPresenter, in foreground: ForegroundID) {
         modalPromptCoordinationManager.reconcilePresentedModal()
 
         guard launchSourceManager.source == .standard else {
             Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Launched from non-standard source.")
+            return
+        }
+
+        guard foreground == launchSourceManager.currentForeground else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Its foreground has ended.")
+            return
+        }
+
+        guard !launchSourceManager.isOpenedWithIntent else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Opened with intent.")
             return
         }
 
@@ -134,7 +146,12 @@ final class PromoCoordinationService {
                 return
             }
 
-            modalPromptCoordinationManager.presentModalPromptIfNeeded(from: viewController, with: lease)
+            // A notification response or the end of the foreground can still arrive before the scheduled presentation.
+            modalPromptCoordinationManager.presentModalPromptIfNeeded(from: viewController, with: lease) { [launchSourceManager] in
+                launchSourceManager.source == .standard
+                    && foreground == launchSourceManager.currentForeground
+                    && !launchSourceManager.isOpenedWithIntent
+            }
         case .blockedByModal:
             Logger.modalPrompt.debug("[Modal Prompt Coordination] - Skipping modal prompt - A coordinated modal attempt already owns the slot.")
         case .blockedByRemoteMessage:

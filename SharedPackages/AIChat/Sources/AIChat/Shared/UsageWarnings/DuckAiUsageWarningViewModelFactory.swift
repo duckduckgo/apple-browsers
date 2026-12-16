@@ -28,6 +28,7 @@ public enum DuckAiUsageWarningViewModelFactory {
                             storage: DuckAiNativeStorageHandling?,
                             dismissalStore: DuckAiUsageWarningDismissalStoring,
                             modelSuggester: DuckAiModelSuggesting = NullDuckAiModelSuggester(),
+                            selectedModelId: @escaping () -> String?,
                             isTrialEligible: @escaping () -> Bool = { false },
                             allowsSubscriptionUpsell: @escaping () -> Bool = { true },
                             isFireMode: @escaping () -> Bool = { false },
@@ -39,6 +40,7 @@ public enum DuckAiUsageWarningViewModelFactory {
             snapshotProvider: DuckAiUsageSnapshotProvider(storage: storage, pixelFiring: storagePixelFiring),
             dismissalStore: dismissalStore,
             modelSuggester: modelSuggester,
+            selectedModelId: selectedModelId,
             isTrialEligible: isTrialEligible,
             allowsSubscriptionUpsell: allowsSubscriptionUpsell,
             isFireMode: isFireMode

@@ -2115,6 +2115,7 @@ final class UTIFooterControllerTests: XCTestCase {
             snapshotProvider: limitsProvider,
             dismissalStore: dismissalStore,
             modelSuggester: StubCheaperModelSuggester(),
+            selectedModelId: { nil },
             isTrialEligible: { [unowned self] in isTrialEligible },
             dateProvider: { [unowned self] in now }
         )

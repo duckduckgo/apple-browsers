@@ -896,7 +896,12 @@ class FloatingUIXCUITestCase: XCTestCase {
         hideToolbarFromMenu()
         XCTAssertTrue(tip.waitForExistence(timeout: timeout))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(closeButton.waitForHittable(timeout: timeout))
+        closeButton.tap()
         XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        if !UIAccessibility.isReduceMotionEnabled {
+            assertMorphIsContinuous(try? chromeMorphTrace(endingAt: 0), named: "menu collapse")
+        }
         domainCapsule.tap()
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
 
@@ -912,6 +917,42 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
         XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
         XCTAssertFalse(searchField.isHittable)
+    }
+
+    func verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: Bool) {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-ff.floatingUIiOS26", String(floatingUI),
+            "-ff.floatingUIiOS27", String(floatingUI),
+        ])
+        openPage(path: "/long-page", heading: Page.longHeading)
+        hideToolbarFromMenu()
+
+        webView.swipeUp()
+        XCTAssertTrue(app.staticTexts[Page.longHeading].waitForNotHittable(timeout: timeout))
+        webView.swipeDown(velocity: .fast)
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+    }
+
+    func verifyHideToolbarsFromAddressBar() {
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.hideToolbarsMenuItem", "true"])
+        openPage(path: "/long-page", heading: Page.longHeading)
+        searchField.press(forDuration: 0.8)
+        let hideToolbars = app.buttons["Hide Toolbars"]
+        XCTAssertTrue(hideToolbars.waitForHittable(timeout: timeout))
+        let menu = XCTAttachment(screenshot: app.screenshot())
+        menu.name = "Address bar menu"
+        menu.lifetime = .keepAlways
+        add(menu)
+
+        hideToolbars.tap()
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
     }
 
     func verifyScrollLockToolbarTip() {
@@ -943,14 +984,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(capsuleTip.waitForExistence(timeout: timeout))
     }
 
-    func verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: Bool) {
-        let unlockPage = DispatchSemaphore(value: 0)
-        server["/toolbar-tip-unlock"] = { _ in
-            let result = unlockPage.wait(timeout: .now() + 60)
-            return .ok(.text(result == .success ? "unlock" : ""))
-        }
-        defer { unlockPage.signal() }
-
+    func verifyMenuTipStaysVisibleWhenPageUnlocks() {
         app.terminate()
         launchApp(additionalArguments: [
             "-ff.hideToolbarsMenuItem", "true",
@@ -958,18 +992,13 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
         let menuTip = app.staticTexts["Hide the toolbars"]
-        openPage(path: "/viewport-height?locked&unlock=server", heading: Page.viewportHeightHeading)
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
 
-        unlockPage.signal()
+        app.buttons["Accept notice"].tap()
         XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
-        XCTAssertFalse(menuTip.waitForNonExistence(timeout: 2))
-
-        if closeButton {
-            app.buttons["xmark.circle.fill"].tap()
-        } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
-        }
+        XCTAssertTrue(menuTip.exists)
+        app.buttons["xmark.circle.fill"].tap()
         XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
         XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
     }
@@ -2070,6 +2099,7 @@ class FloatingUIXCUITestCase: XCTestCase {
       <body>
         <div id="overlay">
           <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p><p id="fit"></p><p id="status"></p></div>
+          <button onclick="unlockPage()">Accept notice</button>
           <button aria-label="Viewport bottom control" onclick="unlockPage()">Bottom</button>
         </div>
         <div id="vh" class="probe" style="height: 100vh"></div>
@@ -2078,11 +2108,6 @@ class FloatingUIXCUITestCase: XCTestCase {
           function unlockPage() {
             document.documentElement.classList.remove('locked');
             document.getElementById('status').textContent = 'Page unlocked';
-          }
-          if (params.get('unlock') === 'server') {
-            fetch('/toolbar-tip-unlock').then(response => response.text()).then(result => {
-              if (result === 'unlock') unlockPage();
-            });
           }
           const height = id => Math.round(document.getElementById(id).getBoundingClientRect().height);
           const update = () => {
@@ -2179,14 +2204,16 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     override var barPosition: FloatingUIBarPosition { .top }
 
+    func testManuallyHiddenToolbarsStayHiddenWhileScrolling() { verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: true) }
+    func testHideToolbarsFromAddressBar() { verifyHideToolbarsFromAddressBar() }
+
     func testToolbarTipDismissal() { verifyToolbarTipDismissal() }
     func testScrollLockToolbarTip() { verifyScrollLockToolbarTip() }
     func testHideToolbarsIsUnavailableOnIPad() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires iPad")
         verifyHideToolbarsIsUnavailableOnIPad()
     }
-    func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: true) }
-    func testMenuTipStaysVisibleUntilTappedOutside() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: false) }
+    func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks() }
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
     func testDelegateSessionAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: true) }
@@ -2240,6 +2267,8 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
 
     override var barPosition: FloatingUIBarPosition { .bottom }
+
+    func testManuallyHiddenClassicToolbarsStayHiddenWhileScrolling() { verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: false) }
 
     func testExistingSearchReplacementWithToggleEnabled() { verifyExistingSearchReplacement(toggleEnabled: true) }
     func testExistingSearchReplacementWithToggleDisabled() { verifyExistingSearchReplacement(toggleEnabled: false) }

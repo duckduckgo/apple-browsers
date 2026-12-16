@@ -2641,9 +2641,12 @@ class TabViewController: UIViewController {
             && chromeDelegate?.isChromeScrollInteractionDisabled != true
     }
 
-    func requestHideToolbar() {
-        guard canRequestHideToolbar, delegate?.tabDidRequestHideToolbar(self) == true else { return }
-        pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
+    func makeHideToolbarAction(onSuccess: (() -> Void)? = nil) -> (() -> Void)? {
+        guard canRequestHideToolbar else { return nil }
+        return { [weak self] in
+            guard let self, self.canRequestHideToolbar, self.delegate?.tabDidRequestHideToolbar(self) == true else { return }
+            onSuccess?()
+        }
     }
 
     private func hideBars(animated: Bool = true) {
@@ -5786,16 +5789,13 @@ extension TabViewController: WKUIDelegate {
 // MARK: - UIGestureRecognizerDelegate
 extension TabViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard isShowBarsTap(gestureRecognizer) else { return false }
-        // The fallback reveal area can overlap page content, so let those taps reach the page.
-        gestureRecognizer.cancelsTouchesInView = isBottom(yPosition: gestureRecognizer.location(in: view).y)
-        return true
+        isShowBarsTap(gestureRecognizer)
     }
 
     private func isShowBarsTap(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === showBarsTapGestureRecogniser, chromeDelegate?.isToolbarHidden == true else { return false }
-        let y = gestureRecognizer.location(in: view).y
-        return isBottom(yPosition: y) || (chromeDelegate?.isToolbarHiddenByUser == true && y > view.bounds.maxY - 44)
+        guard gestureRecognizer === showBarsTapGestureRecogniser,
+              let chromeDelegate, chromeDelegate.isToolbarHidden, !chromeDelegate.isToolbarHiddenByUser else { return false }
+        return isBottom(yPosition: gestureRecognizer.location(in: view).y)
     }
 
     private func isBottom(yPosition y: CGFloat) -> Bool {
@@ -5805,21 +5805,13 @@ extension TabViewController: UIGestureRecognizerDelegate {
         return y > bottomOfWebViewInTabView
     }
 
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherRecognizer: UIGestureRecognizer) -> Bool {
-        isShowBarsTap(gestureRecognizer) && !isBottom(yPosition: gestureRecognizer.location(in: view).y)
-    }
-
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer == showBarsTapGestureRecogniser else {
-            return false
-        }
-
         // Claiming priority inserts this recognizer into the failure graph of every other tap
         // recognizer, including the multi-tap ones WKWebView installs over web content. Those hold
         // the second tap of a quick two-tap sequence back while they arbitrate, and it is dropped
         // rather than delivered - so typing on an on-screen keyboard loses alternate keypresses.
         // Claim nothing unless this tap could actually fire.
-        guard isShowBarsTap(gestureRecognizer), isBottom(yPosition: gestureRecognizer.location(in: view).y) else {
+        guard isShowBarsTap(gestureRecognizer) else {
             return false
         }
 
@@ -5830,12 +5822,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
             return false
         }
 
-        if gestureRecognizer == showBarsTapGestureRecogniser,
-            otherRecognizer is UITapGestureRecognizer {
-            return true
-        }
-
-        return false
+        return otherRecognizer is UITapGestureRecognizer
     }
 
     func requestFindInPage() {

@@ -1155,6 +1155,9 @@ class MainViewController: UIViewController {
                     self.updateToolbarMenuTip()
                 } else {
                     self.toolbarRevealTipPresenter.dismiss()
+                    if self.isToolbarHiddenByUser {
+                        self.chromeManager.reset(animated: false)
+                    }
                 }
             }
             .store(in: &settingsCancellables)
@@ -2181,8 +2184,10 @@ class MainViewController: UIViewController {
     }
 
     private func currentFloatingDomainText() -> String? {
-        guard let host = currentTab?.url?.host?.lowercased(), !host.isEmpty else { return nil }
-        if host.hasPrefix("www.") {
+        guard let host = currentTab?.url?.host?.lowercased(), !host.isEmpty else {
+            return isToolbarHiddenByUser ? UserText.addressBar : nil
+        }
+        if host.hasPrefix("www."), host.count > 4 {
             return String(host.dropFirst(4))
         }
         return host
@@ -2190,15 +2195,14 @@ class MainViewController: UIViewController {
 
     private func updateFloatingDomainCapsuleVisibility(for barsVisibilityPercent: CGFloat) {
         floatingDomainCapsuleController.update(addressBarPosition: appSettings.currentAddressBarPosition,
-                                               isFloatingUIEnabled: isFloatingUIEnabled && !isBottomAddressBarHiddenForWebKeyboard
-                                                   && findInPageView?.isHidden != false,
+                                               isFloatingUIEnabled: isDomainCapsuleEnabled,
                                                isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
                                                isAITab: currentTab?.isAITab == true,
-                                               isMinimalChromeLayout: isInMinimalChromeLayout && !isManuallyHiddenWithFloatingCapsule,
+                                               isMinimalChromeLayout: isInMinimalChromeLayout && !isToolbarHiddenByUser,
                                                domain: currentFloatingDomainText(),
                                                barsVisibilityPercent: barsVisibilityPercent,
                                                expandedFrame: floatingBarExpandedFrame(),
-                                               reduceMotion: UIAccessibility.isReduceMotionEnabled || isInMinimalChromeLayout,
+                                               reduceMotion: UIAccessibility.isReduceMotionEnabled || isInMinimalChromeLayout || !isFloatingUIEnabled,
                                                bottomBar: viewCoordinator.isOmnibarInToolbar ? viewCoordinator.toolbar : nil,
                                                in: view)
         if floatingDomainCapsuleController.button.isHidden {
@@ -2210,23 +2214,22 @@ class MainViewController: UIViewController {
         bringFindInPageToFrontIfNeeded()
     }
 
-    private var isManuallyHiddenWithFloatingCapsule: Bool {
-        isFloatingUIEnabled && chromeManager?.isHiddenByUser == true
+    private var isDomainCapsuleEnabled: Bool {
+        (isFloatingUIEnabled || isToolbarHiddenByUser) && !isBottomAddressBarHiddenForWebKeyboard && findInPageView?.isHidden != false
     }
 
     /// True when the floating domain capsule morph is driving the chrome transition (floating UI on,
     /// not minimal chrome / unified toggle input / AI tab).
     private var isFloatingCapsuleActive: Bool {
-        !isInMinimalChromeLayout && isFloatingCapsuleAvailable
+        isFloatingUIEnabled && !isInMinimalChromeLayout && isFloatingCapsuleAvailable
     }
 
     private var isFloatingCapsuleAvailable: Bool {
         FloatingUILayoutPolicy.shouldShowFloatingDomainCapsule(
-            isFloatingUIEnabled: isFloatingUIEnabled && !isBottomAddressBarHiddenForWebKeyboard
-                && findInPageView?.isHidden != false,
+            isFloatingUIEnabled: isDomainCapsuleEnabled,
             isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
             isAITab: currentTab?.isAITab == true,
-            isMinimalChromeLayout: isInMinimalChromeLayout && !isManuallyHiddenWithFloatingCapsule
+            isMinimalChromeLayout: isInMinimalChromeLayout && !isToolbarHiddenByUser
         )
     }
 
@@ -4255,7 +4258,7 @@ class MainViewController: UIViewController {
             setBarsHidden(true, animated: false, customAnimationDuration: nil)
             return
         }
-        if isManuallyHiddenWithFloatingCapsule {
+        if isToolbarHiddenByUser {
             applyBarsVisibility(0, animated: false, animationDuration: nil, hideTrigger: nil)
             return
         }
@@ -4330,7 +4333,7 @@ class MainViewController: UIViewController {
             if self.viewCoordinator.constraints.navigationBarContainerTop.constant >= 0,
                !self.isInMinimalChromeLayout,
                !self.isCurrentTabUsingUnifiedInputAIChrome,
-               !self.isManuallyHiddenWithFloatingCapsule,
+               !self.isToolbarHiddenByUser,
                !self.shouldKeepChromeHiddenForFindInPage {
                 self.showBars()
             }
@@ -6500,7 +6503,7 @@ extension MainViewController: BrowserChromeDelegate {
     }
 
     var isToolbarHiddenByUser: Bool {
-        chromeManager.isHiddenByUser
+        chromeManager?.isHiddenByUser == true
     }
 
     var toolbarHeight: CGFloat {
@@ -7483,6 +7486,11 @@ extension MainViewController: OmniBarDelegate {
             },
             onCopy: { [weak self] url in
                 self?.currentTab?.onCopyAction(forUrl: url)
+            },
+            onHideToolbar: currentTab?.makeHideToolbarAction().map { hideToolbar in
+                { [weak self] in
+                    self?.omniBar.barView.performAfterLongPressMenuDismissal(hideToolbar)
+                }
             },
             onMoveAddressBar: { [weak self] in
                 if self?.isFloatingUIEnabled == true {

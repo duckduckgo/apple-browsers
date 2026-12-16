@@ -117,7 +117,7 @@ final class ToolbarRevealTipPresenter {
         let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
         popover.imageSize = CGSize(width: 24, height: 24)
         popover.imageStyle = Color(designSystemColor: .accentPrimary)
-        popover.popoverPresentationController?.passthroughViews = [anchor]
+        popover.popoverPresentationController?.passthroughViews = [presenter.view]
         self.popover = popover
         presenter.present(popover, animated: true)
         return true

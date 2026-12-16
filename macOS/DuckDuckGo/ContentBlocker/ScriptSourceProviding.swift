@@ -26,6 +26,7 @@ import Configuration
 import History
 import HistoryView
 import NewTabPage
+import Onboarding
 import TrackerRadarKit
 import Persistence
 import PixelKit
@@ -74,6 +75,7 @@ protocol ScriptSourceProviding {
         featureFlagger: Application.appDelegate.featureFlagger,
         onboardingNavigationDelegate: Application.appDelegate.windowControllersManager,
         onboardingPathStarter: { Application.appDelegate.onboardingContextualDialogsManager },
+        onboardingAIModelsPrefetcher: Application.appDelegate.onboardingAIModelsPrefetcher,
         appearancePreferences: Application.appDelegate.appearancePreferences,
         themeManager: Application.appDelegate.themeManager,
         startupPreferences: Application.appDelegate.startupPreferences,
@@ -140,6 +142,7 @@ struct ScriptSourceProvider: ScriptSourceProviding {
          featureFlagger: FeatureFlagger,
          onboardingNavigationDelegate: OnboardingNavigating,
          onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
+         onboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching,
          appearancePreferences: AppearancePreferences,
          themeManager: ThemeManaging,
          startupPreferences: StartupPreferences,
@@ -192,6 +195,7 @@ struct ScriptSourceProvider: ScriptSourceProviding {
         self.onboardingActionsManager = buildOnboardingActionsManager(
             onboardingNavigationDelegate,
             onboardingPathStarter,
+            onboardingAIModelsPrefetcher,
             appearancePreferences,
             startupPreferences,
             reinstallUserDetection,
@@ -238,6 +242,7 @@ struct ScriptSourceProvider: ScriptSourceProviding {
     private func buildOnboardingActionsManager(
         _ navigationDelegate: OnboardingNavigating,
         _ pathStarter: @escaping () -> ContextualOnboardingPathStarting,
+        _ aiModelsPrefetcher: OnboardingAIModelsPrefetching,
         _ appearancePreferences: AppearancePreferences,
         _ startupPreferences: StartupPreferences,
         _ reinstallUserDetection: ReinstallingUserDetecting,
@@ -256,7 +261,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
             featureFlagger: featureFlagger,
             reinstallUserDetection: reinstallUserDetection,
             installDateProvider: installDateProvider,
-            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+            aiModelsPrefetcher: aiModelsPrefetcher
         )
     }
 

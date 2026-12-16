@@ -25,6 +25,7 @@ import FoundationExtensions
 import History
 import HistoryView
 @_spi(Testing) import Persistence
+import Onboarding
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import TrackerRadarKit
@@ -88,6 +89,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                        featureFlagger: featureFlagger,
                                        onboardingNavigationDelegate: CapturingOnboardingNavigation(),
                                        onboardingPathStarter: { CapturingPathStarter() },
+                                       onboardingAIModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
                                        appearancePreferences: appearancePreferences,
                                        themeManager: MockThemeManager(),
                                        startupPreferences: startupPreferences,

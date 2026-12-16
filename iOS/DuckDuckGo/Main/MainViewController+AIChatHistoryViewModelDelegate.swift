@@ -77,9 +77,45 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
 
     func viewModelDidRequestOpenChat(chatId: String) {
         duckAIInputFocus.forget()
+        guard let tab = currentTab, tab.isAITab else {
+            pendingChatOpenInPage?.cancel()
+            let url = aiChatSettings.aiChatURL.withChatID(chatId)
+            dismiss(animated: true) { [weak self] in
+                self?.onChatHistorySelected(url: url)
+            }
+            return
+        }
+        // Asked before the dismissal so the chat can swap in under the closing list.
+        openChatFromHistoryInPage(chatId: chatId, in: tab)
+        dismiss(animated: true)
+    }
+
+    /// Duck.ai opens the chat in place; the URL load is the fallback when the page can't.
+    /// - Parameter onFallback: Gets the page's answer, `nil` for none in time, just before the fallback load.
+    func openChatFromHistoryInPage(chatId: String,
+                                   in tab: TabViewController,
+                                   onFallback: @escaping (AIChatOpenChatOutcome?) -> Void = { _ in }) {
+        pendingChatOpenInPage?.cancel()
+        recordChatHistorySelection()
         let url = aiChatSettings.aiChatURL.withChatID(chatId)
-        dismiss(animated: true) { [weak self] in
-            self?.onChatHistorySelected(url: url)
+        let chatIdBeforeOpen = tab.url?.duckAIChatID
+        pendingChatOpenInPage = Task { @MainActor [weak self, weak tab] in
+            let outcome = await tab?.openChatInPage(chatId: chatId)
+            guard !Task.isCancelled, let self, let tab, tab === self.currentTab else { return }
+            guard outcome == .opened else {
+                // A late answer may have opened the chat, or the user may have gone elsewhere; either way the load would undo it.
+                guard tab.isAITab, tab.url?.duckAIChatID == chatIdBeforeOpen else { return }
+                onFallback(outcome)
+                self.loadChatFromHistory(url)
+                return
+            }
+            // No page load follows to take the stamp.
+            tab.tabModel.duckAIEntrySource = .chatHistoryOpenChat
+            tab.tabModel.discardDuckAIEntrySourceAwaitingPageLoad()
+            tab.duckAIPageDidOpenChatInPlace(chatId: chatId, entrySource: .chatHistoryOpenChat)
+            if chatIdBeforeOpen != chatId {
+                self.unifiedToggleInputCoordinator?.handleChatChange(tabUID: tab.tabModel.uid)
+            }
         }
     }
 

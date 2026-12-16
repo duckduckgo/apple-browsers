@@ -186,6 +186,21 @@ final class UnifiedToggleInputCoordinatorPerTabStateTests: XCTestCase {
         XCTAssertEqual(store.states["tab-A"]?.aiChatInputBoxVisibility, .hidden)
     }
 
+    func test_handleChatChange_inPlace_clearsDraftButKeepsPageVisibility() {
+        let store = FakeInputStateStore()
+        let sut = makeSUT(stateStore: store)
+        sut.activateForTab("tab-A")
+        sut.aiChatInputBoxVisibility = .visible
+        sut.setText("draft for previous chat")
+
+        sut.handleChatChange(tabUID: "tab-A")
+
+        XCTAssertEqual(sut.currentText, "")
+        XCTAssertEqual(store.states["tab-A"]?.text, "")
+        XCTAssertEqual(store.states["tab-A"]?.attachments.count, 0)
+        XCTAssertEqual(sut.aiChatInputBoxVisibility, .visible, "the page didn't reload, so its reported visibility still holds")
+    }
+
     func test_handleNavigationCommit_chatChangedOnBackgroundTab_clearsStoredDraftOnly() {
         let store = FakeInputStateStore()
         store.states["tab-B"] = TabInputState(text: "background draft")

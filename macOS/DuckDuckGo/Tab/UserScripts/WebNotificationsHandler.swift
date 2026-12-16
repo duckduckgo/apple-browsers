@@ -188,12 +188,14 @@ final class WebNotificationsHandler: NSObject, Subfeature {
     /// Registers the sound option when authorization was first granted without it.
     ///
     /// macOS keeps the options from the first authorization request, so an alert-only request elsewhere in the app
-    /// leaves sound unsupported and hides the sound toggle in System Settings. Asking again with `.sound` adds it
-    /// without prompting.
+    /// leaves sound unsupported and hides the sound toggle in System Settings. Asking again with `.sound` adds it.
+    /// Provisional authorization is skipped: a request without `.provisional` there can show the system prompt.
     private func registerSoundIfUnsupported() async {
-        guard await notificationService.soundSetting() == .notSupported else { return }
+        guard await notificationService.authorizationStatus() == .authorized,
+              await notificationService.soundSetting() == .notSupported else { return }
         do {
-            _ = try await notificationService.requestAuthorization(options: [.alert, .sound])
+            let granted = try await notificationService.requestAuthorization(options: [.alert, .sound])
+            Logger.general.debug("WebNotificationsHandler: Sound registration requested (granted: \(granted))")
         } catch {
             Logger.general.error("WebNotificationsHandler: Sound registration failed - \(error.localizedDescription)")
         }

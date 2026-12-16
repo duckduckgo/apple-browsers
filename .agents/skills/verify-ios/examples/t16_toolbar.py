@@ -1,4 +1,4 @@
-"""The toolbar's Back and Forward buttons and Back's history menu move through the tab's pages, and long-pressing the tab switcher opens a new tab."""
+"""The toolbar's Back and Forward buttons, their history menus and ⌘[ / ⌘] move through the tab's pages, and long-pressing the tab switcher opens a new tab."""
 from verify_ios import steps
 
 FLAGS = {"fireMode": True}   # the tab switcher's long-press menu needs it (on by default, remote)
@@ -33,6 +33,15 @@ def run(ios):
     ios.tap('contains="verify-ios fixture, 127.0.0.1"')
     ios.expect_url_contains(first)
     ios.wait(ids["forward"], "enabled")                   # the page we jumped from is now ahead
+    ios.long_press(ids["forward"])                        # Forward's history menu lists the pages ahead
+    ios.shot("forward-history-menu")
+    ios.tap('contains="verify-ios fixture, 127.0.0.1"')
+    ios.expect_url_contains(second)
+
+    ios.key("cmd+[")                                      # hardware-keyboard Back and Forward
+    ios.expect_url_contains(first)
+    ios.key("cmd+]")
+    ios.expect_url_contains(second)
 
     steps.expect_tab_count(ios, 1)
     ios.long_press("id=Browser.Toolbar.Button.TabSwitcher")

@@ -35,7 +35,10 @@ so the steps can be ported to Swift from this map when the app's XCUITest UI tes
 - `ios.navigate` fails on the new-tab page (it has no web view): load the first page through the address bar.
 - Many controls are labelled with their **icon asset name**, not words: `Add 24`, `Fire Solid 24`, `Share Apple 24`
   (on `Browser.OmniBar.Button.Customizable`). Prefer `id=` where one exists; use these labels where none does (the
-  iPad Fire button, the icon-layout tab switcher's `Add 24`).
+  icon-layout tab switcher's `Add 24`).
+- Context menus (a long-press on a toolbar button, a link, a tab) put nothing in the tree that closes them: tap an
+  item instead. The iPad browsing menu is a popover that closes with `id=PopoverDismissRegion`; the iPhone browsing
+  menu is a sheet that `swipe down` and the escape key didn't close, so tap an item or relaunch.
 - The app is single-scene (`UIApplicationSupportsMultipleScenes = false`): there is no second iPad window.
 - When a locator is ambiguous, pick with `nth=` only after checking `find` output; the iPad tab bar and switcher
   expose the same tab label twice and one copy is covered.

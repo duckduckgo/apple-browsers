@@ -47,8 +47,8 @@ Entry points:
 
 - Back and Forward, tap: driven on both (`examples/t16_toolbar.py`). Driven on iPhone landscape by tree only (the
   buttons are there; not tapped).
-- Back, long-press, then a history row: driven on both (t16). Rows are labelled "<page title>, <host/path…>", no ids.
-  Forward's long-press menu (same menu, the pages ahead): not driven.
+- Back or Forward, long-press, then a history row: driven on both (t16). Rows are labelled "<page title>,
+  <host/path…>", no ids.
 - Tab switcher, tap: driven on iPad by hand (opens the switcher, `TabSwitcher.Button.Done` closes it); on iPhone
   `steps.new_tab` taps it, used by `examples/t4_tabs.py` and t7.
 - Tab switcher, long-press, then New Tab: driven on both (t16). New Fire Tab: driven on iPhone by hand. New Chat:
@@ -76,7 +76,8 @@ Entry points:
   the toolbar back. iPad has no such item: checked on iPad.
 - Toolbar reveal tip ("Give this site the whole screen with Hide Toolbars…"): needs a page that locks the browser UI;
   not driven (see Reaching states).
-- Hardware keyboard: ⌘[ or ⌘← goes back, ⌘] or ⌘→ forward; not driven here.
+- Hardware keyboard: ⌘[ goes back and ⌘] forward, driven on both (t16, `ios.key("cmd+[")`); ⌘← and ⌘→ do the same
+  (not driven).
 - iPhone address bar at the bottom (`PROFILE = {"settings.addressBarPosition": "bottom"}`): the address bar sits
   above the toolbar, which keeps the same buttons. Driven by a throwaway proof.
 
@@ -97,7 +98,7 @@ Preconditions:
 - **Two pages of history**: `steps.open_fixture` twice with different tokens.
 - **Back / Forward**: tap the device's id (see How to get to it); proof `ios.expect_url_contains(token)` and
   `ios.expect_web_text("#token", token)`. Pixels `mt_bk_ios_<form factor>` and `mt_fw_ios_<form factor>`.
-- **History menu**: `ios.long_press(back)`, then `ios.tap('contains="verify-ios fixture, 127.0.0.1"')` (the fixture
+- **History menu**: `ios.long_press(back)` (or `forward`), then `ios.tap('contains="verify-ios fixture, 127.0.0.1"')` (the fixture
   page's title); proof: the URL, and `ios.wait(forward, "enabled")`. It fires no pixel.
 - **New tab from the tab switcher**: `ios.long_press("id=Browser.Toolbar.Button.TabSwitcher")`, then
   `id=Browser.NewTabMenu.NewTab` (`label="New Fire Tab"` and `label="New Chat"` have no ids); proof
@@ -110,8 +111,8 @@ Preconditions:
   `ios.wait("id=Browser.Toolbar.Button.Fire")`.
 - **Custom button**: long-press `Browser.Toolbar.Button.Fire`, tap `label="Customize"`, tap the option's text, then
   `id=BackButton` twice and `role=button label="Done"` back to the browser. The slot keeps its id.
-- Worked proof: `examples/t16_toolbar.py` (Back, Forward, the history menu and the tab switcher's New Tab, with
-  pixels, on iPhone and iPad).
+- Worked proof: `examples/t16_toolbar.py` (Back, Forward, both history menus, ⌘[ / ⌘] and the tab switcher's New
+  Tab, with pixels, on iPhone and iPad).
 
 ### Reaching states
 
@@ -142,9 +143,8 @@ Preconditions:
 - On iPhone the keyboard covers the toolbar while a new tab's address bar is focused; `steps.dismiss_address_bar`
   first, or the buttons are `NOT_HITTABLE`.
 - Back is disabled on the first page loaded from a new-tab page: Back doesn't return to the new-tab page.
-- The tab switcher's long-press menu and Back's history menu are context menus: nothing in the tree closes them.
-  Pick an item rather than trying to dismiss them. The iPad browsing menu popover closes with
-  `id=PopoverDismissRegion`; the iPhone sheet didn't close with `swipe down` on its grabber or list in this run.
+- The long-press menus and the browsing menu don't close like normal sheets: see
+  [Driving conventions](./README.md#driving-conventions).
 - A Fire Tab counts separately: after New Fire Tab the badge still read 1.
 - On a Duck.ai tab the iPhone toolbar is different: see [Duck.ai: full-tab chat](./duck-ai-tab.md).
 - Long-pressing the menu button in a debug build opens Debug settings, which close with `label="close"` on iPad.

@@ -23,8 +23,7 @@ from .vt import note_gap, vtrace
 IDS = {
     "iphone": dict(dismiss="id=UnifiedToggleInput.Button.Dismiss", fire="id=Browser.Toolbar.Button.Fire",
                    aichat="id=Browser.OmniBar.Button.AIChat"),
-    # iPad: the Fire button has no accessibility id; its label is the icon asset name.
-    "ipad": dict(dismiss="id=Browser.OmniBar.Button.Dismiss", fire='label="Fire Solid 24"',
+    "ipad": dict(dismiss="id=Browser.OmniBar.Button.Dismiss", fire="id=Browser.Toolbar.Button.Fire",
                  aichat="id=Browser.TabsBar.AIChatMenuButton"),
 }
 # The tab switcher ships in two layouts that alternate between runs.

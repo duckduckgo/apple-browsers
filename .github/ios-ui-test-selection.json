@@ -58,6 +58,9 @@
       "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
       "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
       "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
+    ],
+    "ApplicationLockUITests": [
+      "testWhenApplicationLockIsEnabledThenRelaunchRequiresAuthenticationUntilLockIsDisabled"
     ]
   }
 }

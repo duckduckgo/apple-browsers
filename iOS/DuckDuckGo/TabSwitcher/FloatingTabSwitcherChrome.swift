@@ -39,8 +39,9 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     }
 
     static func previewMargins(for presenter: UIViewController) -> NSDirectionalEdgeInsets {
-        // Until presentation, both the root view and the glass navigation bar lack their system insets.
         var margins = presenter.systemMinimumLayoutMargins
+        // The extra glass bar inset seen on iOS 27.0 is absent on 27.3.
+        if #available(iOS 27.3, *) { return margins }
         if #available(iOS 26, *) {
             margins.leading *= 2
             margins.trailing *= 2

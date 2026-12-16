@@ -1472,36 +1472,42 @@ class TabViewController: UIViewController {
                       bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
     }
 
-    /// The range comes from the bars alone, so the keyboard doesn't change `vh`. The layout size only follows the
-    /// chrome once it settles, so the page isn't relaid out on every frame of a collapse.
+    /// Size viewport units from the bars alone.
     @available(iOS 26, *)
-    private func updateWebViewViewportSizesOverride(obscuredInsets: UIEdgeInsets,
-                                                    contextualOnboardingTopInset: CGFloat,
-                                                    barsVisibilityPercent: CGFloat,
-                                                    tracksChrome: Bool) {
-        guard let webView = webView as? WebView else { return }
-        guard tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
+    private func floatingChromeInsets(obscuredInsets: UIEdgeInsets,
+                                      contextualOnboardingTopInset: CGFloat,
+                                      barsVisibilityPercent: CGFloat,
+                                      tracksChrome: Bool,
+                                      preparesViewport: Bool) -> WebView.FloatingChromeInsets? {
+        guard let webView = webView as? WebView, tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
               webView.fullscreenState == .notInFullscreen,
               UIDevice.current.userInterfaceIdiom == .phone,
               featureFlagger.isFeatureOn(.floatingUIWebViewportInset),
-              let chromeDelegate else {
-            webView.floatingChromeInsets = nil
-            return
-        }
+              let chromeDelegate else { return nil }
+        let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
+        let previousInsets = webView.floatingChromeInsets
+        var current = isChromeSettled ? obscuredInsets : (previousInsets?.current ?? obscuredInsets)
         let range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets)
         if let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
            let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1) {
             // The onboarding dialog moves the web view down, so the bars cover that much less of it.
             let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
-            range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
-        } else if let previous = webView.floatingChromeInsets {
+            let hiddenInsets = Self.inset(hidden, by: onboardingOffset)
+            range = Self.edgewiseRange(hiddenInsets, Self.inset(shown, by: onboardingOffset))
+            if preparesViewport, chromeDelegate.isToolbarHiddenByUser, barsVisibilityPercent > 0 {
+                // Grow the document before WebKit sends the settled window resize.
+                current = hiddenInsets
+            }
+        } else if let previous = previousInsets {
             range = (previous.minimum, previous.maximum)
+            if preparesViewport {
+                // The web keyboard resizes the visible area only.
+                current = previous.current
+            }
         } else {
-            return
+            return nil
         }
-        let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
-        let current = isChromeSettled ? obscuredInsets : (webView.floatingChromeInsets?.current ?? obscuredInsets)
-        webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: current)
+        return .init(minimum: range.minimum, maximum: range.maximum, current: current)
     }
 
     private static func inset(_ insets: UIEdgeInsets, by offset: UIEdgeInsets) -> UIEdgeInsets {
@@ -1575,14 +1581,26 @@ class TabViewController: UIViewController {
         )
         // Clear before either setter: WebKit can synchronously call back into scrollViewDidScroll.
         hasDeferredFloatingUIInsets = false
-        // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
-        updateWebViewViewportSizesOverride(obscuredInsets: obscuredInsets,
-                                           contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
-                                           barsVisibilityPercent: barsVisibilityPercent,
-                                           tracksChrome: !isUnifiedToggleInputAffectingLayout)
-        updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
-                                                   barsVisibilityPercent: barsVisibilityPercent,
-                                                   tracksChrome: !isUnifiedToggleInputAffectingLayout)
+        let tracksChrome = !isUnifiedToggleInputAffectingLayout
+        let preparesViewport = featureFlagger.isFeatureOn(.hideToolbarsMenuItem) && chromeDelegate?.findInPageObscuredInsets(in: webView) == nil
+        let viewportInsets = floatingChromeInsets(obscuredInsets: obscuredInsets,
+                                                  contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
+                                                  barsVisibilityPercent: barsVisibilityPercent,
+                                                  tracksChrome: tracksChrome,
+                                                  preparesViewport: preparesViewport)
+        func updateViewport() {
+            // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
+            (webView as? WebView)?.floatingChromeInsets = viewportInsets
+            updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
+                                                       barsVisibilityPercent: barsVisibilityPercent,
+                                                       tracksChrome: tracksChrome)
+        }
+        if preparesViewport, !forceInsets, barsVisibilityPercent == 0, chromeDelegate?.isToolbarHiddenByUser == true,
+           let viewportInsets, let webView = webView as? WebView {
+            webView.resizeViewportIfExpanding(to: viewportInsets.current, updates: updateViewport)
+        } else {
+            updateViewport()
+        }
         if shouldUpdateScrollInsets {
             WebViewScrollViewInsetUpdater.update(webView.scrollView, insets: obscuredInsets,
                                                isFloatingUIEnabled: true, animated: animateTopAlignment)

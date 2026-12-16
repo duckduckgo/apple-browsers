@@ -647,10 +647,14 @@ class FloatingUIXCUITestCase: XCTestCase {
         collapseChrome()
     }
 
-    func verifyMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
+    func verifyMapViewportWhenToolbarsHide(in orientation: UIDeviceOrientation, checksKeyboard: Bool) throws {
         app.terminate()
         launchApp(additionalArguments: ["-ff.hideToolbarsMenuItem", "true"])
         openPage(path: "/map", heading: "Map viewport")
+        if orientation.isLandscape {
+            rotateToolbarTest(to: orientation)
+        }
+        let windowHeight = Int(app.windows.firstMatch.frame.height.rounded(.up))
         let metrics = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Map height '")).firstMatch
         XCTAssertTrue(metrics.waitForExistence(timeout: timeout))
         typealias Heights = (map: Int, visible: Int)
@@ -665,6 +669,7 @@ class FloatingUIXCUITestCase: XCTestCase {
             return abs(current.map - expected.map) <= 1 && abs(current.visible - expected.visible) <= 1
         }
         func checkSearchDismissal(at resting: Heights) {
+            guard checksKeyboard else { return }
             app.webViews.textFields["Search the map"].tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
             XCTAssertTrue(waitUntil(timeout: timeout) { (heights()?.visible ?? resting.visible) < resting.visible })
@@ -674,15 +679,22 @@ class FloatingUIXCUITestCase: XCTestCase {
                           "Keyboard dismissed. Before \(resting), now \(metrics.label).")
         }
 
-        let shown = try XCTUnwrap(heights())
+        func viewportFillingMapHeights() -> Heights? {
+            guard let current = heights(), current.visible <= windowHeight,
+                  abs(current.map - current.visible) <= 1 else { return nil }
+            return current
+        }
+
+        XCTAssertTrue(waitUntil(timeout: timeout) { viewportFillingMapHeights() != nil }, "Toolbars shown. \(metrics.label).")
+        let shown = try XCTUnwrap(viewportFillingMapHeights())
         checkSearchDismissal(at: shown)
 
-        hideToolbarFromMenu()
+        hideToolbarFromMenu(menuID: orientation.isLandscape ? AccessibilityID.omnibarMenu : AccessibilityID.toolbarMenu)
         XCTAssertTrue(waitUntil(timeout: timeout) {
-            guard let current = heights() else { return false }
-            return current.map > shown.map + 1 && current.visible > shown.visible + 1
+            guard let current = viewportFillingMapHeights() else { return false }
+            return current.visible > shown.visible + 1
         }, "Toolbars hidden. Before \(shown), now \(metrics.label).")
-        let hidden = try XCTUnwrap(heights())
+        let hidden = try XCTUnwrap(viewportFillingMapHeights())
         checkSearchDismissal(at: hidden)
         XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
         domainCapsule.tap()
@@ -2290,7 +2302,12 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     override var barPosition: FloatingUIBarPosition { .top }
 
     func testMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
-        try verifyMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide()
+        try verifyMapViewportWhenToolbarsHide(in: .portrait, checksKeyboard: true)
+    }
+
+    func testMapFillsLandscapeViewportWhenToolbarsHide() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Requires iPhone landscape chrome")
+        try verifyMapViewportWhenToolbarsHide(in: .landscapeLeft, checksKeyboard: false)
     }
 
     func testManuallyHiddenToolbarsStayHiddenWhileScrolling() { verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: true) }
@@ -2358,7 +2375,7 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     override var barPosition: FloatingUIBarPosition { .bottom }
 
     func testMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
-        try verifyMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide()
+        try verifyMapViewportWhenToolbarsHide(in: .portrait, checksKeyboard: true)
     }
 
     func testManuallyHiddenClassicToolbarsStayHiddenWhileScrolling() { verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: false) }

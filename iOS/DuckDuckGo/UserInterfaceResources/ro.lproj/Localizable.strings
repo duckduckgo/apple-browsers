@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "Alertă SwiftUI";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Șterge datele serverului";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Un dispozitiv nou a fost adăugat la Sync & Backup.";
 
@@ -6141,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Datele de pe server au fost șterse";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Toate dispozitivele care folosesc Sync & Backup vor fi deconectate, iar datele tale sincronizate vor fi șterse de pe server.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Dorești să oprești Sync & Backup și să ștergi datele de pe server?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Codul de recuperare a fost copiat";

@@ -45,7 +45,7 @@ extension MainViewController: SyncAlertsPresenting {
                 informative: UserText.syncBadBookmarksRequestAlertDescription)
         case .badRequestCredentials:
             showSyncPausedAlert(
-                title: UserText.syncBookmarkPausedAlertTitle,
+                title: UserText.syncCredentialsPausedAlertTitle,
                 informative: UserText.syncBadCredentialsRequestAlertDescription)
         case .creditCardsCountLimitExceeded, .creditCardsRequestSizeLimitExceeded:
             showSyncPausedAlert(

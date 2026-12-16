@@ -671,6 +671,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Same name as on Windows.
     /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1217794811303080
     case selectionTools
+
+    /// Local SKILL.md skills offered to Duck.ai, and the sidebar chips built from them. Same name as on Windows.
+    /// https://app.asana.com/1/137249556945/project/1216952547341829/task/1216952663396294
+    case sidebarSkills
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool
@@ -819,9 +823,6 @@ public enum SyncSubfeature: String, PrivacySubfeature {
     case loginAuditLog
     case loginNotification
     case auditLogBackgroundPolling
-
-    /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1219096435922095?focus=true
-    case improvedPairingFlow
 
     /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1220380918806338
     case sendSyncSetupWideEvent

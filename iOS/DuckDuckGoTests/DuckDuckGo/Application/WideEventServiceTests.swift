@@ -283,14 +283,66 @@ final class WideEventServiceTests: XCTestCase {
         XCTAssertTrue(wideEventMock.discarded.contains { $0.globalData.id == data.globalData.id })
     }
 
+    // MARK: - Unpaid Stripe checkouts
+
+    func testForegroundResume_leavesUnpaidStripeCheckoutPending() async {
+        wideEventMock.started = [createMockWideEventData(purchasePlatform: .stripe)]
+
+        await service.sendPendingEvents(trigger: .appLaunch, includingLaunchOnlyEvents: false)
+
+        XCTAssertTrue(wideEventMock.completions.isEmpty)
+    }
+
+    func testForegroundResume_stillCompletesStripeCheckoutWithActivationStarted() async {
+        subscriptionManager.resultFeatures = [.networkProtection]
+        let interval = WideEvent.MeasuredInterval(start: Date().addingTimeInterval(-60 * 60), end: nil)
+        wideEventMock.started = [createMockWideEventData(purchasePlatform: .stripe, activateAccountDuration: interval)]
+
+        await service.sendPendingEvents(trigger: .appLaunch, includingLaunchOnlyEvents: false)
+
+        guard case .success(let reason) = wideEventMock.completions.first?.1 else {
+            return XCTFail("Expected the Stripe checkout with activation started to complete as a delayed activation")
+        }
+        XCTAssertEqual(reason, SubscriptionPurchaseWideEventData.StatusReason.missingEntitlementsDelayedActivation.rawValue)
+    }
+
+    func testColdLaunch_completesUnpaidStripeCheckoutAsPartialData() async {
+        wideEventMock.started = [createMockWideEventData(purchasePlatform: .stripe)]
+
+        await service.sendPendingEvents(trigger: .appLaunch)
+
+        guard case .unknown(let reason) = wideEventMock.completions.first?.1 else {
+            return XCTFail("Expected the cold launch pass to complete the unpaid Stripe checkout")
+        }
+        XCTAssertEqual(reason, SubscriptionPurchaseWideEventData.StatusReason.partialData.rawValue)
+    }
+
+    func testColdLaunch_whileForegroundPassIsRunning_stillCompletesUnpaidStripeCheckout() async {
+        let oldStart = Date().addingTimeInterval(-5 * 60 * 60)
+        let paidFlow = createMockWideEventData(activateAccountDuration: WideEvent.MeasuredInterval(start: oldStart, end: nil))
+        let unpaidStripeFlow = createMockWideEventData(purchasePlatform: .stripe)
+        wideEventMock.started = [paidFlow, unpaidStripeFlow]
+        var unpaidStripeCompletedWhenColdLaunchCallReturned: Bool?
+        subscriptionManager.onCurrentSubscriptionFeatures = { [unowned self] in
+            guard unpaidStripeCompletedWhenColdLaunchCallReturned == nil else { return }
+            await service.sendPendingEvents(trigger: .appLaunch)
+            unpaidStripeCompletedWhenColdLaunchCallReturned = wideEventMock.completions.contains { $0.0.globalData.id == unpaidStripeFlow.globalData.id }
+        }
+
+        await service.sendPendingEvents(trigger: .appLaunch, includingLaunchOnlyEvents: false)
+
+        XCTAssertEqual(unpaidStripeCompletedWhenColdLaunchCallReturned, true)
+    }
+
     private func makeSyncSetupData() -> SyncSetupWideEventData {
         SyncSetupWideEventData(existingAccount: false, flowVersion: .v21, uiVersion: .v2,
                                launchID: "previous-launch", contextData: WideEventContextData())
     }
 
-    private func createMockWideEventData(activateAccountDuration: WideEvent.MeasuredInterval? = nil) -> SubscriptionPurchaseWideEventData {
+    private func createMockWideEventData(purchasePlatform: SubscriptionPurchaseWideEventData.PurchasePlatform = .appStore,
+                                         activateAccountDuration: WideEvent.MeasuredInterval? = nil) -> SubscriptionPurchaseWideEventData {
         return SubscriptionPurchaseWideEventData(
-            purchasePlatform: .appStore,
+            purchasePlatform: purchasePlatform,
             subscriptionIdentifier: "test",
             freeTrialEligible: false,
             entryPoint: .unknown,

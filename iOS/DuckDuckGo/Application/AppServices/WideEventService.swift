@@ -68,7 +68,7 @@ actor WideEventService {
 
             await processCompletion(SubscriptionRestoreWideEventData.self, trigger: trigger)
             await processCompletion(VPNConnectionWideEventData.self, trigger: trigger)
-            await processSubscriptionPurchaseCompletion(trigger: trigger)
+            await processSubscriptionPurchaseCompletion(trigger: trigger, unpaidStripeCheckouts: false)
             await processCompletion(DataImportWideEventData.self, trigger: trigger)
             await processCompletion(PostIdleSessionWideEventData.self, trigger: trigger)
             await processCompletion(NewTabPageSessionWideEventData.self, trigger: trigger)
@@ -89,6 +89,7 @@ actor WideEventService {
         // Launch-only: only a cold launch proves a still-pending refresh is genuinely stalled.
         await processCompletion(AuthV2TokenRefreshWideEventData.self, trigger: trigger)
         await processCompletion(SyncSetupWideEventData.self, trigger: trigger, isEnabled: isSyncSetupWideEventEnabled())
+        await processSubscriptionPurchaseCompletion(trigger: trigger, unpaidStripeCheckouts: true)
         isProcessingLaunchOnlyEvents = false
     }
 
@@ -103,8 +104,9 @@ actor WideEventService {
         }
     }
 
-    private func processSubscriptionPurchaseCompletion(trigger: WideEventCompletionTrigger) async {
-        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self) {
+    private func processSubscriptionPurchaseCompletion(trigger: WideEventCompletionTrigger, unpaidStripeCheckouts: Bool) async {
+        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self)
+        where Self.isUnpaidStripeCheckout(data) == unpaidStripeCheckouts {
             data.entitlementsChecker = { [weak self] in
                 await self?.checkForCurrentEntitlements() ?? false
             }
@@ -142,6 +144,10 @@ actor WideEventService {
                 _ = try? await wideEvent.completeFlow(data, status: status)
             }
         }
+    }
+
+    private static func isUnpaidStripeCheckout(_ data: SubscriptionPurchaseWideEventData) -> Bool {
+        data.purchasePlatform == .stripe && data.activateAccountDuration == nil
     }
 
     private func checkForCurrentEntitlements() async -> Bool {

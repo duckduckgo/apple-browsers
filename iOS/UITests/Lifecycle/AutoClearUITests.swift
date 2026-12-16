@@ -68,6 +68,7 @@ final class AutoClearUITests: UITestCase {
 
         XCTContext.runActivity(named: "Resume the backgrounded app and verify both tabs were replaced") { _ in
             backgroundAndActivate()
+            app.dismissLaunchKeyboard()
             assertBlankBrowser(excluding: secondAddress)
             app.openTabSwitcher()
             app.assertTabCount(1)

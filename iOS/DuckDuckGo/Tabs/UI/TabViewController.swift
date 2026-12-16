@@ -263,6 +263,7 @@ class TabViewController: UIViewController {
     let tabInteractionStateSource: TabInteractionStateSource?
 
     var isLinkPreview = false
+    var isBackgroundLinkAttachment = false
     var imageLongPressMenu: ImageLongPressMenu?
     var longPressLinkPreview: LongPressLinkPreview?
     var linkPreviewNavigationCancellable: AnyCancellable?
@@ -3279,6 +3280,10 @@ extension TabViewController: WKNavigationDelegate {
 
         switch challenge.protectionSpace.authenticationMethod {
         case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest:
+            guard !isBackgroundLinkAttachment else {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
             performHTTPAuthentication(protectionSpace: challenge.protectionSpace, completionHandler: completionHandler)
 
         case NSURLAuthenticationMethodServerTrust:
@@ -3373,7 +3378,9 @@ extension TabViewController: WKNavigationDelegate {
                 if let event { webExtensionManager.cpmMessagingHealthMonitor.handle(event) }
             }
             let finalURL = duckPlayerNavigationHandler.getDuckURLFor(url)
-            viewModel.captureWebviewDidCommit(finalURL)
+            if !isBackgroundLinkAttachment {
+                viewModel.captureWebviewDidCommit(finalURL)
+            }
             instrumentation.willLoad(url: url)
         }
 
@@ -3762,6 +3769,12 @@ extension TabViewController: WKNavigationDelegate {
 
         let isSuccessfulResponse = httpResponse?.isSuccessfulResponse ?? false
         lastHttpStatusCode = httpResponse?.statusCode
+
+        if isBackgroundLinkAttachment {
+            guard navigationResponse.canShowMIMEType, !shouldTriggerDownloadAction(for: navigationResponse),
+                  !navigationResponse.isForMainFrame || isSuccessfulResponse else { return .cancel }
+            return .allow
+        }
 
         let shape = NavigationResponseRouter.ResponseShape(
             url: navigationResponse.response.url,
@@ -4638,6 +4651,16 @@ extension TabViewController: WKNavigationDelegate {
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
 
+        if isBackgroundLinkAttachment {
+            let allowedSchemes: [URL.NavigationalScheme] = navigationAction.isTargetingMainFrame
+                ? [.http, .https] : [.http, .https, .about, .data, .blob]
+            guard let scheme = navigationAction.request.url?.navigationalScheme,
+                  allowedSchemes.contains(scheme), !navigationAction.shouldDownload else {
+                decisionHandler(.cancel)
+                return
+            }
+        }
+
         let isSetupWaitCandidate = webView === self.webView && navigationAction.isTargetingMainFrame
             && [.http, .https].contains(navigationAction.request.url?.navigationalScheme)
         let isMainFrameOfThisTab = webView === self.webView && navigationAction.isTargetingMainFrame
@@ -4687,6 +4710,10 @@ extension TabViewController: WKNavigationDelegate {
             }
             if case .allow = decision {
                 self?.navigationPixelResponder.willStart(navigationAction)
+                if self?.isBackgroundLinkAttachment == true {
+                    decisionHandler(TabNavigationDecision.allow(appLinks: .disabled).webKitPolicy)
+                    return
+                }
             }
             decisionHandler(decision.webKitPolicy)
         }

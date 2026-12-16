@@ -145,15 +145,18 @@ extension TabViewController {
     private func makeLinkMenuConfiguration(for url: URL, imageAction: UIAction? = nil,
                                            linkPreview: LongPressLinkPreview? = nil) -> UIContextMenuConfiguration {
         longPressLinkPreview = linkPreview
+        let showsPreview = appSettings.longPressPreviews
         return UIContextMenuConfiguration(identifier: nil, previewProvider: { [weak self] in
-            guard let self, AppUserDefaults().longPressPreviews else { return nil }
-            let controller = self.buildOpenLinkPreview(for: url)
+            guard let self, showsPreview else { return nil }
+            let controller = self.buildLinkPage(for: url, errorPageHandler: self.specialErrorPageNavigationHandler)
             linkPreview?.controller = controller
             return controller
         }, actionProvider: { [weak self] _ in
             guard let self else { return nil }
             let askDuckAIAction = imageAction ?? linkPreview.map { preview in
-                Self.makeLongPressAskDuckAIAction { [weak self] in self?.openChatWithLinkPreview(preview) }
+                Self.makeLongPressAskDuckAIAction { [weak self] in
+                    self?.openChatWithLink(preview, backgroundURL: showsPreview ? nil : url)
+                }
             }
             // We don't use provided elements as they are not built with correct URL in case of AMP links.
             return self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
@@ -176,12 +179,20 @@ extension TabViewController {
         return target != source
     }
 
-    private func openChatWithLinkPreview(_ preview: LongPressLinkPreview) {
+    private func openChatWithLink(_ preview: LongPressLinkPreview, backgroundURL: URL?) {
         guard isTabCurrentlyPresented(), preview.isSourceCurrent, isLongPressAskDuckAIAvailable else { return }
-        let controller = preview.controller
+        let backgroundPage: TabViewController?
+        if let backgroundURL, let main = parent as? MainViewController {
+            backgroundPage = buildLinkPage(for: backgroundURL, inBackground: true,
+                                           errorPageHandler: main.tabManager.makeSpecialErrorPageNavigationHandler())
+        } else {
+            backgroundPage = nil
+        }
+        let controller = preview.controller ?? backgroundPage
         let page = controller?.makeMultiTabAttachmentPage()
         let selected = page?.state()
         Task { @MainActor [weak self] in
+            defer { backgroundPage?.webView.stopLoading() }
             guard self?.isTabCurrentlyPresented() == true, preview.isSourceCurrent else { return }
             let context: AIChatPageContextData?
             if let controller, let page, let selected {
@@ -216,6 +227,7 @@ extension TabViewController {
             _ = await MultiTabAttachmentWaiter.firstValue(from: ready, timeout: 5)
         }
         guard let state = page.state(), matchesSelection(state), state.isLoaded, state.isAttachable,
+              !isBackgroundLinkAttachment || !specialErrorPageNavigationHandler.isSpecialErrorPageVisible,
               let url = state.url else { return nil }
         let result = await page.collect(url) {
             page.state()?.identity == state.identity
@@ -230,7 +242,8 @@ extension TabViewController {
         load(url: url)
     }
 
-    private func buildOpenLinkPreview(for url: URL) -> TabViewController {
+    private func buildLinkPage(for url: URL, inBackground: Bool = false,
+                               errorPageHandler: SpecialErrorPageManaging) -> TabViewController {
         let tab = Tab(link: Link(title: nil, url: url), fireTab: self.tabModel.fireTab)
         let tabController = TabViewController.loadFromStoryboard(
             model: tab,
@@ -252,8 +265,8 @@ extension TabViewController {
             websiteDataManager: websiteDataManager,
             fireproofing: fireproofing,
             favicons: favicons,
-            tabInteractionStateSource: tabInteractionStateSource,
-            specialErrorPageNavigationHandler: specialErrorPageNavigationHandler,
+            tabInteractionStateSource: inBackground ? nil : tabInteractionStateSource,
+            specialErrorPageNavigationHandler: errorPageHandler,
             featureDiscovery: featureDiscovery,
             keyValueStore: keyValueStore,
             daxDialogsManager: daxDialogsManager,
@@ -270,8 +283,12 @@ extension TabViewController {
             sitePermissionsEnabled: isSitePermissionsEnabled)
 
         tabController.isLinkPreview = true
+        tabController.isBackgroundLinkAttachment = inBackground
         let configuration = WKWebViewConfiguration.nonPersistent()
         configuration.websiteDataStore = webView.configuration.websiteDataStore
+        if inBackground {
+            configuration.mediaTypesRequiringUserActionForPlayback = .all
+        }
         tabModel.recordLinkPreviewDomain(for: url)
         tabController.attachWebView(configuration: configuration, andLoadRequest: URLRequest.userInitiated(url), consumeCookies: false)
         tabController.linkPreviewNavigationCancellable = tabController.webView.publisher(for: \.url)

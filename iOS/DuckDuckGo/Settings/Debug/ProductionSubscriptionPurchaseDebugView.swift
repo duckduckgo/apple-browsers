@@ -18,7 +18,7 @@
 //
 
 import SwiftUI
-import Subscription
+@_spi(SubscriptionDebug) import Subscription
 import Core
 
 /// Closure type for handling subscription selection through the user script handler

@@ -266,7 +266,7 @@ public final class AIChatModelsService: AIChatModelsProviding {
         }
 
         do {
-            let accessToken = try await accessTokenProvider.getAccessToken()
+            let accessToken = try await accessTokenProvider.accessToken()
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !accessToken.isEmpty else { return nil }
             return "Bearer \(accessToken)"

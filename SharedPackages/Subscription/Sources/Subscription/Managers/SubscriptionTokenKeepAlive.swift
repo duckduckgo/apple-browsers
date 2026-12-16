@@ -21,21 +21,44 @@ import FoundationExtensions
 import Networking
 import os.log
 
-/// Reads and refreshes the current subscription token container. `SubscriptionManager` provides it.
+/// When the refresh token of the current session was issued and when it expires.
+public struct SubscriptionRefreshTokenDates: Equatable {
+    /// When the refresh token was issued, from its `iat` claim.
+    public let issuedAt: Date
+    /// When the refresh token expires, from its `exp` claim.
+    public let expiresAt: Date
+
+    /// - Parameters:
+    ///   - issuedAt: When the refresh token was issued.
+    ///   - expiresAt: When the refresh token expires.
+    public init(issuedAt: Date, expiresAt: Date) {
+        self.issuedAt = issuedAt
+        self.expiresAt = expiresAt
+    }
+}
+
+/// Reads and refreshes the current subscription session. `SubscriptionManager` provides it.
 public protocol SubscriptionTokenRefreshing {
 
     /// The state of the locally stored token, read without refreshing it or changing any account state.
     func localTokenState() -> LocalSubscriptionTokenState
 
-    /// Returns the token container according to `policy`. See `SubscriptionManager.getTokenContainer(policy:)`.
+    /// Reads the stored session without refreshing it.
+    /// - Returns: The dates of the stored refresh token.
+    /// - Throws: `SubscriptionTokenError`, as for any other token read.
+    func storedRefreshTokenDates() async throws(SubscriptionTokenError) -> SubscriptionRefreshTokenDates
+
+    /// Refreshes the session now, whether or not the access token has expired.
+    /// - Returns: The dates of the new refresh token.
+    /// - Throws: `SubscriptionTokenError`, as for any other refresh.
     @discardableResult
-    func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
+    func refreshSession() async throws(SubscriptionTokenError) -> SubscriptionRefreshTokenDates
 
     /// Returns once the backup renewal a refresh started has finished, or right away when none is running.
     func waitForBackupRenewal() async
 }
 
-/// Refreshes the current token container once its refresh token reaches a maximum age, so that a session the app doesn't use
+/// Refreshes the current session once its refresh token reaches a maximum age, so that a session the app doesn't use
 /// for a long time is renewed before its refresh token expires.
 public struct SubscriptionTokenKeepAlive {
 
@@ -90,7 +113,7 @@ public struct SubscriptionTokenKeepAlive {
     private let now: () -> Date
 
     /// - Parameters:
-    ///   - tokenProvider: Reads and refreshes the current token container.
+    ///   - tokenProvider: Reads and refreshes the current session.
     ///   - isEnabled: Whether the keep-alive is enabled, read at the start of every `refreshIfNeeded()` call.
     ///   - maxRefreshTokenAge: The refresh token age, measured from its `iat`, after which the token container is refreshed.
     ///     Read on every `refreshIfNeeded()` call.
@@ -109,7 +132,7 @@ public struct SubscriptionTokenKeepAlive {
     }
 
     /// Refreshes the current token container when its refresh token is at least `maxRefreshTokenAge` old.
-    /// The refresh goes through `getTokenContainer(policy: .localForceRefresh)`, so its failures are handled as for any other refresh.
+    /// The refresh goes through `refreshSession()`, so its failures are handled as for any other refresh.
     /// After a refresh, it returns only once the backup renewal the refresh started has finished, so a background task can stay alive for it.
     /// - Returns: What happened, and when to check again.
     public func refreshIfNeeded() async -> Outcome {
@@ -134,9 +157,9 @@ public struct SubscriptionTokenKeepAlive {
             return .failed(retryAt: retryAt)
         }
 
-        let current: TokenContainer
+        let current: SubscriptionRefreshTokenDates
         do {
-            current = try await tokenProvider.getTokenContainer(policy: .local)
+            current = try await tokenProvider.storedRefreshTokenDates()
         } catch .noTokenAvailable {
             Logger.subscriptionTokenKeepAlive.log("Check ended: the token was removed before it could be read")
             return .noToken
@@ -146,8 +169,8 @@ public struct SubscriptionTokenKeepAlive {
             return .failed(retryAt: retryAt)
         }
 
-        let issuedAt = current.decodedRefreshToken.issuedAtDate
-        let expiresAt = current.decodedRefreshToken.expirationDate
+        let issuedAt = current.issuedAt
+        let expiresAt = current.expiresAt
         let refreshDate = issuedAt.addingTimeInterval(maxAge)
         Logger.subscriptionTokenKeepAlive.log("Refresh token issued \(issuedAt, privacy: .public), expires \(expiresAt, privacy: .public), refresh due \(refreshDate, privacy: .public)")
 
@@ -158,10 +181,10 @@ public struct SubscriptionTokenKeepAlive {
 
         do {
             Logger.subscriptionTokenKeepAlive.log("Refreshing the token")
-            let refreshed = try await tokenProvider.getTokenContainer(policy: .localForceRefresh)
-            let newIssuedAt = refreshed.decodedRefreshToken.issuedAtDate
+            let refreshed = try await tokenProvider.refreshSession()
+            let newIssuedAt = refreshed.issuedAt
             let nextRefresh = newIssuedAt.addingTimeInterval(maxAge)
-            Logger.subscriptionTokenKeepAlive.log("Token refreshed: new refresh token issued \(newIssuedAt, privacy: .public), expires \(refreshed.decodedRefreshToken.expirationDate, privacy: .public), next refresh due \(nextRefresh, privacy: .public)")
+            Logger.subscriptionTokenKeepAlive.log("Token refreshed: new refresh token issued \(newIssuedAt, privacy: .public), expires \(refreshed.expiresAt, privacy: .public), next refresh due \(nextRefresh, privacy: .public)")
             await tokenProvider.waitForBackupRenewal()
             Logger.subscriptionTokenKeepAlive.log("Backup renewal finished, if one ran")
             return .refreshed(nextRefresh: nextRefresh)
@@ -173,5 +196,25 @@ public struct SubscriptionTokenKeepAlive {
             Logger.subscriptionTokenKeepAlive.error("Refresh failed, retrying at \(retryAt, privacy: .public): \(String(describing: error), privacy: .public)")
             return .failed(retryAt: retryAt)
         }
+    }
+}
+
+extension SubscriptionManager {
+
+    public func storedRefreshTokenDates() async throws(SubscriptionTokenError) -> SubscriptionRefreshTokenDates {
+        SubscriptionRefreshTokenDates(try await getTokenContainer(policy: .local))
+    }
+
+    @discardableResult
+    public func refreshSession() async throws(SubscriptionTokenError) -> SubscriptionRefreshTokenDates {
+        SubscriptionRefreshTokenDates(try await getTokenContainer(policy: .localForceRefresh))
+    }
+}
+
+extension SubscriptionRefreshTokenDates {
+
+    init(_ tokenContainer: TokenContainer) {
+        self.init(issuedAt: tokenContainer.decodedRefreshToken.issuedAtDate,
+                  expiresAt: tokenContainer.decodedRefreshToken.expirationDate)
     }
 }

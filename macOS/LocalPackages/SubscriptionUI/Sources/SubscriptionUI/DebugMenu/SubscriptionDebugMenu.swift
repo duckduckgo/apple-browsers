@@ -18,7 +18,7 @@
 
 import AppKit
 import SwiftUI
-import Subscription
+@_spi(SubscriptionDebug) import Subscription
 import StoreKit
 import WideEvent
 import Networking

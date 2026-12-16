@@ -107,7 +107,7 @@ final class IdentityTheftRestorationPagesFeature: Subfeature {
     }
 
     func getAccessToken(params: Any, original: WKScriptMessage) async throws -> Encodable? {
-        if let accessToken = try? await Application.appDelegate.subscriptionManager.getAccessToken() {
+        if let accessToken = try? await Application.appDelegate.subscriptionManager.accessToken() {
             return ["token": accessToken]
         } else {
             return [String: String]()
@@ -115,7 +115,7 @@ final class IdentityTheftRestorationPagesFeature: Subfeature {
     }
 
     func getAuthAccessToken(params: Any, original: WKScriptMessage) async throws -> Encodable? {
-        let accessToken = try? await subscriptionManager.getAccessToken()
+        let accessToken = try? await subscriptionManager.accessToken()
         return AccessTokenValue(accessToken: accessToken ?? "")
     }
 

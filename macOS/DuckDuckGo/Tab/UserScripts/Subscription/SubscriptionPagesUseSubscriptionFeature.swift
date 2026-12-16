@@ -232,8 +232,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             Logger.subscription.error("Unauthorised access to token")
             return nil
         }
-        let tokenContainer = try? await subscriptionManager.getTokenContainer(policy: .localValid)
-        return AccessTokenValue(accessToken: tokenContainer?.accessToken ?? "")
+        let accessToken = try? await subscriptionManager.accessToken()
+        return AccessTokenValue(accessToken: accessToken ?? "")
     }
 
     func getFeatureConfig(params: Any, original: WKScriptMessage) async throws -> Encodable? {
@@ -243,7 +243,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     // MARK: -
 
     func backToSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
-        _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
+        await subscriptionManager.refreshEntitlements()
         DispatchQueue.main.async { [weak self] in
             self?.notificationCenter.post(name: .subscriptionPageCloseAndOpenPreferences, object: self)
         }
@@ -549,8 +549,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             // since they're modifying an existing subscription
             let accessToken: String
             do {
-                let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
-                accessToken = tokenContainer.accessToken
+                accessToken = try await subscriptionManager.accessToken()
                 Logger.subscription.log("[TierChange] Retrieved access token for Stripe tier change")
             } catch {
                 Logger.subscription.error("[TierChange] Failed to get token for Stripe tier change: \(error, privacy: .public)")
@@ -713,7 +712,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         }
 
         do {
-            let accessToken = try await subscriptionManager.getTokenContainer(policy: .localValid).accessToken
+            let accessToken = try await subscriptionManager.accessToken()
             return ["token": accessToken]
         } catch {
             Logger.subscription.debug("No access token available: \(error)")

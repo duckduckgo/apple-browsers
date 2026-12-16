@@ -21,3 +21,13 @@ public enum WideEventFeatureFlag {}
 public protocol WideEventFeatureFlagProviding {
     func isEnabled(_ flag: WideEventFeatureFlag) -> Bool
 }
+
+/// A provider that turns on every wide event feature flag, for processes that have no feature flagger.
+public struct AllEnabledWideEventFeatureFlagProvider: WideEventFeatureFlagProviding {
+
+    public init() {}
+
+    public func isEnabled(_ flag: WideEventFeatureFlag) -> Bool {
+        true
+    }
+}

@@ -623,7 +623,21 @@ private final class FakeTokenProvider: SubscriptionTokenRefreshing, @unchecked S
         return token == nil ? .missing : .present
     }
 
-    func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
+    func storedRefreshTokenDates() async throws(SubscriptionTokenError) -> SubscriptionRefreshTokenDates {
+        try await refreshTokenDates(policy: .local)
+    }
+
+    func refreshSession() async throws(SubscriptionTokenError) -> SubscriptionRefreshTokenDates {
+        try await refreshTokenDates(policy: .localForceRefresh)
+    }
+
+    private func refreshTokenDates(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> SubscriptionRefreshTokenDates {
+        let token = try await tokenContainer(policy: policy)
+        return SubscriptionRefreshTokenDates(issuedAt: token.decodedRefreshToken.issuedAtDate,
+                                             expiresAt: token.decodedRefreshToken.expirationDate)
+    }
+
+    private func tokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
         requestedPolicies.append(policy)
         if policy == .localForceRefresh {
             forceRefreshStarted = true

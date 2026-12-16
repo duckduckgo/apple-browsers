@@ -65,7 +65,7 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
         XCTAssertFalse(entitled)
         XCTAssertFalse(debugEntitled)
         XCTAssertFalse(manager.isEntitlementCheckBypassed)
-        XCTAssertEqual(mockSubscriptionManager.getAccessTokenCallCount, 0)
+        XCTAssertEqual(mockSubscriptionManager.accessTokenCallCount, 0)
         XCTAssertEqual(mockSubscriptionManager.getTokenContainerCallCount, 0)
         XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 0)
         XCTAssertEqual(mockSubscriptionManager.resultTokenContainer?.accessToken, saved.accessToken)
@@ -108,7 +108,7 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
             XCTAssertFalse(authenticated)
             XCTAssertFalse(entitled)
         }
-        XCTAssertEqual(mockSubscriptionManager.getAccessTokenCallCount, 0)
+        XCTAssertEqual(mockSubscriptionManager.accessTokenCallCount, 0)
         XCTAssertEqual(mockSubscriptionManager.getTokenContainerCallCount, 0)
         XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 0)
     }
@@ -125,7 +125,7 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
         XCTAssertTrue(entitled)
         XCTAssertTrue(debugEntitled)
         XCTAssertFalse(subscriptionManager.isDebugAccessTokenProvided)
-        XCTAssertEqual(mockSubscriptionManager.getAccessTokenCallCount, 1)
+        XCTAssertEqual(mockSubscriptionManager.accessTokenCallCount, 1)
         XCTAssertEqual(mockSubscriptionManager.getTokenContainerCallCount, 1)
         XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 1)
     }

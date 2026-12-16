@@ -26,6 +26,4 @@ public protocol SubscriptionTokenHandling {
     func removeToken() async throws
 
     func refreshToken() async throws
-
-    func adoptToken(_ someKindOfToken: Any) async throws
 }

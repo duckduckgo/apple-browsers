@@ -28,7 +28,7 @@ public enum TokenRecoveryTrigger: String {
 }
 
 /// The state a token recovery starts from.
-public struct TokenRecoveryContext {
+struct TokenRecoveryContext {
     /// What made the recovery necessary.
     public let trigger: TokenRecoveryTrigger
     /// The current token container that failed to refresh. Nil when no current token is stored, or when it couldn't be read.
@@ -44,7 +44,7 @@ public struct TokenRecoveryContext {
 }
 
 /// The outcome of a token recovery.
-public enum TokenRecoveryResult {
+enum TokenRecoveryResult {
     /// A valid current token container is stored.
     case recovered
     /// The recovery doesn't apply, so nothing was tried.
@@ -64,7 +64,7 @@ public enum TokenRecoveryMethod: String, Codable, CaseIterable {
 }
 
 /// One way of getting a valid current token container back.
-public protocol TokenRecoveryStrategy {
+protocol TokenRecoveryStrategy {
     /// How this strategy recovers the token container.
     var method: TokenRecoveryMethod { get }
 

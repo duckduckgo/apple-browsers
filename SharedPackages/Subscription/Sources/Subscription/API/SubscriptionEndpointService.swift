@@ -168,7 +168,7 @@ protocol SubscriptionEndpointService {
 /// Communicates with our backend
 public struct DefaultSubscriptionEndpointService: SubscriptionEndpointService {
 
-    private let apiService: APIService
+    let apiService: APIService
     private let resolveBaseURL: () -> URL
 
     private var baseURL: URL {

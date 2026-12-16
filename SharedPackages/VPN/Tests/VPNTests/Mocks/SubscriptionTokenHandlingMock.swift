@@ -37,8 +37,4 @@ public class SubscriptionTokenHandlingMock: SubscriptionTokenHandling {
     public func refreshToken() async throws {
 
     }
-
-    public func adoptToken(_ someKindOfToken: Any) async throws {
-
-    }
 }

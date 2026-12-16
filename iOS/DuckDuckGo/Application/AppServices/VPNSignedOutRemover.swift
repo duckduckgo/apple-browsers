@@ -45,11 +45,9 @@ struct VPNSignedOutRemover {
     /// Keeps the VPN when a token is stored, when one is restored, and when the stored token can't be read.
     func removeVPNIfSignedOut() async {
         do {
-            // `.local` reads the stored token without any network call. When none is stored, it waits for the
-            // restore from the backup, so a token that is being restored doesn't remove the VPN.
-            // Not `.localValid`: it refreshes an expired access token, and a rejected refresh runs the token
-            // recovery and can sign the user out. That is too much to run each time the app becomes active.
-            _ = try await subscriptionManager.getTokenContainer(policy: .local)
+            // `account()` reads the stored token without refreshing it or any other network call. When none is stored,
+            // it waits for the restore from the backup, so a token that is being restored doesn't remove the VPN.
+            _ = try await subscriptionManager.account()
             Logger.networkProtection.log("Signed-out VPN check: a token is stored or was restored, keeping the VPN")
         } catch SubscriptionTokenError.noTokenAvailable {
             // No token is stored and the backup restore didn't produce one: the user is signed out

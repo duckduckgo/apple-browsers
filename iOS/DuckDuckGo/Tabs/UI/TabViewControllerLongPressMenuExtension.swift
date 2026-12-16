@@ -81,6 +81,7 @@ extension TabViewController {
         ]
         if let askDuckAIAction {
             utilityActions.insert(askDuckAIAction, at: 1)
+            imageLongPressMenu?.reportLinkedImageMenuShown(for: askDuckAIAction)
         }
         sections.append(UIMenu(title: "", options: .displayInline, children: utilityActions))
 
@@ -129,22 +130,21 @@ extension TabViewController {
         }
 
         Task { @MainActor in
-            let askDuckAIActionProvider = await imageLongPressMenu.linkedImageActionProvider(for: url, pageURL: pageURL)
+            let askDuckAIAction = await imageLongPressMenu.linkedImageAction(for: url, pageURL: pageURL)
             guard webView === self.webView, webView.url == pageURL else {
                 completionHandler(nil)
                 return
             }
-            completionHandler(makeLinkMenuConfiguration(for: url, askDuckAIActionProvider: askDuckAIActionProvider))
+            completionHandler(makeLinkMenuConfiguration(for: url, askDuckAIAction: askDuckAIAction))
         }
     }
 
-    private func makeLinkMenuConfiguration(for url: URL,
-                                           askDuckAIActionProvider: (() -> UIAction?)? = nil) -> UIContextMenuConfiguration {
+    private func makeLinkMenuConfiguration(for url: URL, askDuckAIAction: UIAction? = nil) -> UIContextMenuConfiguration {
         UIContextMenuConfiguration(identifier: nil, previewProvider: {
             AppUserDefaults().longPressPreviews ? self.buildOpenLinkPreview(for: url) : nil
         }, actionProvider: { _ in
             // We don't use provided elements as they are not built with correct URL in case of AMP links.
-            self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIActionProvider?())
+            self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
         })
     }
 

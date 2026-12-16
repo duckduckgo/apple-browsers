@@ -100,6 +100,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     private lazy var interaction = UIContextMenuInteraction(delegate: self)
     private var pendingHit: (image: ImageHit, receivedAt: TimeInterval)?
     private var documentID = UUID()
+    private let linkedMenuMeasurements = NSMapTable<UIAction, LongPressAskDuckAIMenuMeasurement>.weakToStrongObjects()
     private var photoSaveTasks: [UUID: Task<Void, Never>] = [:]
 
     init(tab: TabViewController, webView: WKWebView, pixelFiring: PixelFiring? = PixelKit.shared) {
@@ -163,7 +164,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
         })
     }
 
-    func linkedImageActionProvider(for linkURL: URL, pageURL: URL) async -> (() -> UIAction?)? {
+    func linkedImageAction(for linkURL: URL, pageURL: URL) async -> UIAction? {
         let documentID = documentID
         guard let webView, isCurrentDocument(pageURL, id: documentID) else { return nil }
         let result = try? await webView.evaluateJavaScript("globalThis.takeLinkedImageHit?.() ?? null",
@@ -172,13 +173,14 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
               hit["page"] == pageURL.absoluteString,
               let imageURL = Self.linkedImageURL(from: hit["image"], link: hit["link"], matching: linkURL) else { return nil }
         let measurement = LongPressAskDuckAIMenuMeasurement(target: .imageLink, pixelFiring: pixelFiring)
-        return { [weak self] in
-            guard let self, self.isCurrentDocument(pageURL, id: documentID) else { return nil }
-            let action = self.makeAskAction(imageURL: imageURL, pageURL: pageURL,
-                                            documentID: documentID, measurement: measurement)
-            measurement.rowShown()
-            return action
-        }
+        let action = makeAskAction(imageURL: imageURL, pageURL: pageURL, documentID: documentID, measurement: measurement)
+        linkedMenuMeasurements.setObject(measurement, forKey: action)
+        return action
+    }
+
+    func reportLinkedImageMenuShown(for action: UIAction) {
+        guard tab?.isLongPressAskDuckAIAvailable == true else { return }
+        linkedMenuMeasurements.object(forKey: action)?.rowShown()
     }
 
     static func linkedImageURL(from image: String?, link: String?, matching linkURL: URL) -> URL? {
@@ -202,9 +204,9 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     private func makeAskAction(imageURL: URL, pageURL: URL, documentID: UUID,
                                measurement: LongPressAskDuckAIMenuMeasurement) -> UIAction {
         TabViewController.makeLongPressAskDuckAIAction { [weak self] in
+            guard let self, self.isCurrentDocument(pageURL, id: documentID) else { return }
             measurement.rowSelected()
-            guard let self, self.isCurrentDocument(pageURL, id: documentID),
-                  let tab = self.tab, let webView = self.webView, let main = tab.parent as? MainViewController else { return }
+            guard let tab = self.tab, let webView = self.webView, let main = tab.parent as? MainViewController else { return }
             let isImageDocument = measurement.target == .image && imageURL == pageURL && tab.isTopLevelImageDocument(at: pageURL)
             let isCurrentDocument: @MainActor () -> Bool = { [weak self] in
                 self?.isCurrentDocument(pageURL, id: documentID) == true

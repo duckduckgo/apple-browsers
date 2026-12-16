@@ -152,6 +152,7 @@ final class ToolbarRevealTipPresenter {
     private var presentationTask: Task<Void, Never>?
     private var presentingKind: Kind?
     private weak var popover: UIViewController?
+    private var onPresentationCompleted: (() -> Void)?
 
     static func requestReset(in defaults: UserDefaults = .app) {
         defaults.set(true, forKey: resetKey)
@@ -175,7 +176,7 @@ final class ToolbarRevealTipPresenter {
         UserDefaults.app.removeObject(forKey: Self.resetKey)
     }
 
-    func show(_ kind: Kind, from presenter: UIViewController, anchoredTo anchor: UIView) {
+    func show(_ kind: Kind, from presenter: UIViewController, anchoredTo anchor: UIView, onPresented: (() -> Void)? = nil) {
         guard #available(iOS 26.0, *), !anchor.isHidden, anchor.window != nil,
               presenter.presentedViewController == nil, presentingKind != kind else { return }
 
@@ -190,7 +191,7 @@ final class ToolbarRevealTipPresenter {
                 return
             }
             let statusUpdates = tip.statusUpdates
-            guard self?.present(tip, from: presenter, anchoredTo: anchor) == true else {
+            guard self?.present(tip, from: presenter, anchoredTo: anchor, onPresented: onPresented) == true else {
                 self?.presentingKind = nil
                 return
             }
@@ -204,7 +205,7 @@ final class ToolbarRevealTipPresenter {
     }
 
     @available(iOS 26.0, *)
-    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?) -> Bool {
+    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?, onPresented: (() -> Void)?) -> Bool {
         guard let presenter, let anchor, !anchor.isHidden, let window = anchor.window, presenter.viewIfLoaded?.window === window,
               window.windowScene?.activationState != .background, presenter.presentedViewController == nil else { return false }
         let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
@@ -212,8 +213,23 @@ final class ToolbarRevealTipPresenter {
         popover.imageStyle = Color(designSystemColor: .accentPrimary)
         popover.popoverPresentationController?.passthroughViews = [presenter.view]
         self.popover = popover
-        presenter.present(popover, animated: true)
+        onPresentationCompleted = onPresented
+        presenter.present(popover, animated: true) { [weak self, weak popover] in
+            guard let self, let popover, self.popover === popover else { return }
+            let completion = onPresentationCompleted
+            onPresentationCompleted = nil
+            if popover.viewIfLoaded?.window != nil, !popover.isBeingDismissed {
+                completion?()
+            }
+        }
         return true
+    }
+
+    func invalidateMenuButtonTipForPageChange() {
+        guard presentingKind == .menuButton else { return }
+        // The popover can finish appearing after navigation has cleared the old page's dot.
+        onPresentationCompleted = nil
+        dismissMenuButtonTip(onlyIfPending: true)
     }
 
     func dismissMenuButtonTip(onlyIfPending: Bool = false) {
@@ -232,6 +248,7 @@ final class ToolbarRevealTipPresenter {
         presentationTask?.cancel()
         presentationTask = nil
         presentingKind = nil
+        onPresentationCompleted = nil
         popover?.dismiss(animated: false)
         popover = nil
     }

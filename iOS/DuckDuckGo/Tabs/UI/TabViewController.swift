@@ -283,6 +283,7 @@ class TabViewController: UIViewController {
     
     weak var delegate: TabDelegate?
     private(set) var isBrowserUiLocked = false
+    private(set) var showsHideToolbarMenuDot = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -2238,6 +2239,7 @@ class TabViewController: UIViewController {
         case #keyPath(WKWebView.url):
             // Cleared here, so we act on same-document navigation too.
             reopenableClosedTabURL = nil
+            clearToolbarMenuTip()
 
             // A short delay is required here, because the URL takes some time
             // to propagate to the webView.url property accessor and might not
@@ -2657,6 +2659,16 @@ class TabViewController: UIViewController {
             && !specialErrorPageNavigationHandler.isSpecialErrorPageVisible
             && chromeDelegate?.canHideBars != false
             && chromeDelegate?.isChromeScrollInteractionDisabled != true
+    }
+
+    func toolbarMenuTipDidPresent() {
+        showsHideToolbarMenuDot = true
+    }
+
+    func clearToolbarMenuTip() {
+        let hadDot = showsHideToolbarMenuDot
+        showsHideToolbarMenuDot = false
+        delegate?.tabDidInvalidateToolbarMenuTip(self, hadDot: hadDot)
     }
 
     func makeHideToolbarAction(onSuccess: (() -> Void)? = nil) -> (() -> Void)? {
@@ -3728,6 +3740,7 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
+            clearToolbarMenuTip()
             chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1

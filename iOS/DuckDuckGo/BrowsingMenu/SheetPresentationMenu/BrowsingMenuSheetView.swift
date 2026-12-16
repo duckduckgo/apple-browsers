@@ -82,7 +82,7 @@ struct BrowsingMenuSheetView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.verticalSizeClass) var verticalSizeClass
 
-    private let model: BrowsingMenuModel
+    private var model: BrowsingMenuModel
     private let onDismiss: (_ wasActionSelected: Bool) -> Void
     private let dismissInstantly: (() -> Void)?
 
@@ -108,6 +108,15 @@ struct BrowsingMenuSheetView: View {
         self.dismissInstantly = dismissInstantly
         self.onDismiss = onDismiss
         _highlightTag = State(initialValue: highlightRowWithTag)
+    }
+
+    mutating func clearNotificationDot(for tag: BrowsingMenuModel.Entry.Tag) {
+        for sectionIndex in model.sections.indices {
+            if let rowIndex = model.sections[sectionIndex].items.firstIndex(where: { $0.tag == tag }) {
+                model.sections[sectionIndex].items[rowIndex].showNotificationDot = false
+                return
+            }
+        }
     }
 
     var body: some View {
@@ -243,7 +252,7 @@ struct BrowsingMenuSheetView: View {
 extension BrowsingMenuModel {
     struct Section: Identifiable {
         let id = UUID()
-        let items: [BrowsingMenuModel.Entry]
+        var items: [BrowsingMenuModel.Entry]
     }
 
     struct Entry: Identifiable, Equatable {
@@ -251,7 +260,7 @@ extension BrowsingMenuModel {
         let name: String
         let accessibilityLabel: String?
         let image: UIImage
-        let showNotificationDot: Bool
+        var showNotificationDot: Bool
         let customDotColor: UIColor?
         let detail: Detail?
         let action: () -> Void
@@ -264,7 +273,7 @@ extension BrowsingMenuModel {
         }
 
         static func == (lhs: BrowsingMenuModel.Entry, rhs: BrowsingMenuModel.Entry) -> Bool {
-            lhs.id == rhs.id
+            lhs.id == rhs.id && lhs.showNotificationDot == rhs.showNotificationDot
         }
 
         enum Tag {
@@ -273,6 +282,7 @@ extension BrowsingMenuModel {
             case openBookmarks
             case sitePermissions
             case newTab
+            case hideToolbar
         }
 
         enum Detail {

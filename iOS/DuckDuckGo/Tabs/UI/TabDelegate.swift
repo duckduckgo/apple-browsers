@@ -99,6 +99,7 @@ protocol TabDelegate: AnyObject {
 
     func tabLoadingStateDidChange(tab: TabViewController)
     func tabDidChangeBrowserUiLock(_ tab: TabViewController)
+    func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool)
 
     /// Called once per settled navigation: WKNavigationDelegate didFinish or didFail.
     /// Fired regardless of whether the tab is current. Use this to persist tab state
@@ -267,6 +268,7 @@ protocol TabDelegate: AnyObject {
 extension TabDelegate {
 
     func tabDidChangeBrowserUiLock(_ tab: TabViewController) {}
+    func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool) {}
 
     func tab(_ tab: TabViewController, didGrantSitePermissions permissionTypes: Set<SitePermissionType>) {}
 

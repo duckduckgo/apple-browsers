@@ -542,6 +542,8 @@ extension TabViewController {
         guard let hideToolbar else { return nil }
         return .regular(name: UserText.actionHideToolbar,
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.expand : DesignSystemImages.Glyphs.Size24.expand,
+                        showNotificationDot: showsHideToolbarMenuDot,
+                        tag: .hideToolbar,
                         accessibilityIdentifier: "BrowsingMenu.HideToolbar",
                         action: hideToolbar)
     }

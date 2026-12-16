@@ -440,6 +440,7 @@ class MainViewController: UIViewController {
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
     private let toolbarRevealTipPresenter = ToolbarRevealTipPresenter()
+    private weak var displayedTab: TabViewController?
     private let chromeMorphTraceRecorder = ProcessInfo.isRunningUITests ? ChromeMorphTraceRecorder() : nil
     /// The last true chrome-visibility fraction requested (1 = fully shown, 0 = hidden). Tracked
     /// separately from container alpha because the floating capsule morph drives chrome alpha with a
@@ -3839,6 +3840,10 @@ class MainViewController: UIViewController {
     private weak var duckAIScrollEdgeScrollView: UIScrollView?
 
     private func addToContentContainer(controller: UIViewController) {
+        if displayedTab !== controller {
+            displayedTab?.clearToolbarMenuTip()
+            displayedTab = controller as? TabViewController
+        }
         viewCoordinator.contentContainer.isHidden = false
         addChild(controller)
         // A bare web view here is a background tab's, lent for its preview; it returns itself once the capture is done.
@@ -6334,7 +6339,9 @@ extension MainViewController: BrowserChromeDelegate {
             toolbarRevealTipPresenter.dismissMenuButtonTip(onlyIfPending: true)
             return
         }
-        toolbarRevealTipPresenter.show(.menuButton, from: self, anchoredTo: menuButton)
+        toolbarRevealTipPresenter.show(.menuButton, from: self, anchoredTo: menuButton) { [weak tab] in
+            tab?.toolbarMenuTipDidPresent()
+        }
     }
 
     /// Applies the chrome layout/alpha/capsule state for a given visibility `percent`. Extracted so
@@ -7267,7 +7274,7 @@ extension MainViewController: OmniBarDelegate {
             case .fire:
                 browsingMenu.highlightFireButton()
 
-            case .openBookmarks, .sitePermissions, .newTab:
+            case .openBookmarks, .sitePermissions, .newTab, .hideToolbar:
                 break
             }
         }
@@ -8843,6 +8850,14 @@ extension MainViewController: TabDelegate {
     func tabDidChangeBrowserUiLock(_ tab: TabViewController) {
         if tab === currentTab {
             updateToolbarMenuTip()
+        }
+    }
+
+    func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool) {
+        guard tab === displayedTab else { return }
+        toolbarRevealTipPresenter.invalidateMenuButtonTipForPageChange()
+        if hadDot, let menu = presentedViewController as? BrowsingMenuSheetViewController {
+            menu.rootView.clearNotificationDot(for: .hideToolbar)
         }
     }
 

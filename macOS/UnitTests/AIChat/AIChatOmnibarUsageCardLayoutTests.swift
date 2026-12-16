@@ -170,7 +170,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(card.isShowingTermsOfService)
     }
 
-    func testWhenAPickedPageIsTooLargeThenTheFileTooLargeErrorStaysUntilAPickReadsFineAndSendStaysEnabled() throws {
+    func testWhenAPickedPageIsTooLargeThenTheFileTooLargeErrorShowsUntilItsLifetimeEndsAndSendStaysEnabled() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
         container.temporaryAttachmentErrorLifetime = 1
         let card = try XCTUnwrap(usageWarningCard(in: container.view))
@@ -178,13 +178,26 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.updateText("summarize")
 
         container.omnibarController.onTabReadFinished?(.tooLarge)
-        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
-        wait(for: [pastTemporaryLifetime], timeout: 5)
+        drainMainQueue()
 
         XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30MB."])
         XCTAssertFalse(card.isHidden)
         XCTAssertTrue(sendButton.isEnabled)
+
+        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
+        wait(for: [pastTemporaryLifetime], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAPickedPageIsTooLargeThenALaterPickThatReadsFineClearsTheError() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
 
         container.omnibarController.onTabReadFinished?(nil)
         drainMainQueue()

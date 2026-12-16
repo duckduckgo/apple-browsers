@@ -324,8 +324,25 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         didSet { scheduleAttachmentErrorExpiry() }
     }
 
-    /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
-    private var isPageTooLargeErrorShown = false
+    /// A picked PDF was over the size ceiling; clears after the temporary error lifetime, when a later pick reads fine, or when the panel closes.
+    private var isPageTooLargeErrorShown = false {
+        didSet { schedulePageTooLargeErrorExpiry() }
+    }
+    private var pageTooLargeErrorExpiryTask: Task<Void, Never>?
+
+    /// Temporary like a pick-time rejection, to match Windows.
+    private func schedulePageTooLargeErrorExpiry() {
+        pageTooLargeErrorExpiryTask?.cancel()
+        pageTooLargeErrorExpiryTask = nil
+        // Like pick-time rejections, it clears itself only in the notice area, not in the label paste text off uses.
+        guard omnibarController.isPasteTextEnabled, isPageTooLargeErrorShown else { return }
+        pageTooLargeErrorExpiryTask = Task { [weak self, lifetime = temporaryAttachmentErrorLifetime] in
+            try? await Task.sleep(nanoseconds: UInt64(lifetime * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.isPageTooLargeErrorShown = false
+            self.updateAttachmentsLayout()
+        }
+    }
     /// Set when a file newly goes hidden; shows only while one is still hidden, and the panel closing ends it.
     private var isHiddenFileErrorShown = false
     /// What was hidden at the last render, so only a newly hidden file raises the error.

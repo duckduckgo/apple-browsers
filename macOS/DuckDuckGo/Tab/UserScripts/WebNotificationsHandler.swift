@@ -41,6 +41,9 @@ protocol WebNotificationService {
     /// Returns the current notification authorization status.
     func authorizationStatus() async -> UNAuthorizationStatus
 
+    /// Returns whether the system lets the app play notification sounds.
+    func soundSetting() async -> UNNotificationSetting
+
     /// Schedules a notification request.
     /// - Parameter request: The notification request to schedule.
     func add(_ request: UNNotificationRequest) async throws
@@ -49,6 +52,10 @@ protocol WebNotificationService {
 extension UNUserNotificationCenter: WebNotificationService {
     func authorizationStatus() async -> UNAuthorizationStatus {
         await notificationSettings().authorizationStatus
+    }
+
+    func soundSetting() async -> UNNotificationSetting {
+        await notificationSettings().soundSetting
     }
 }
 
@@ -178,6 +185,20 @@ final class WebNotificationsHandler: NSObject, Subfeature {
         }
     }
 
+    /// Registers the sound option when authorization was first granted without it.
+    ///
+    /// macOS keeps the options from the first authorization request, so an alert-only request elsewhere in the app
+    /// leaves sound unsupported and hides the sound toggle in System Settings. Asking again with `.sound` adds it
+    /// without prompting.
+    private func registerSoundIfUnsupported() async {
+        guard await notificationService.soundSetting() == .notSupported else { return }
+        do {
+            _ = try await notificationService.requestAuthorization(options: [.alert, .sound])
+        } catch {
+            Logger.general.error("WebNotificationsHandler: Sound registration failed - \(error.localizedDescription)")
+        }
+    }
+
     // MARK: - Notification Content Building
 
     /// Builds notification content from a JavaScript payload.
@@ -281,6 +302,8 @@ final class WebNotificationsHandler: NSObject, Subfeature {
             await sendErrorEvent(id: payload.id, to: original.webView)
             return
         }
+
+        await registerSoundIfUnsupported()
 
         let originURL = await original.webView?.url?.absoluteString ?? ""
         let content = await buildNotificationContent(from: payload, originURL: originURL)

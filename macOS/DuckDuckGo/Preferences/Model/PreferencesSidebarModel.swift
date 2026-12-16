@@ -460,14 +460,11 @@ final class PreferencesSidebarModel: ObservableObject {
     }
 
     private func subscriptionEventsPublisher() -> AnyPublisher<Void, Never> {
-        return Publishers.Merge8(notificationCenter.publisher(for: .simulatedSubscriptionStateDidChange),
-                                 notificationCenter.publisher(for: .accountDidSignIn),
-                                 notificationCenter.publisher(for: .accountDidSignOut),
-                                 notificationCenter.publisher(for: .availableAppStoreProductsDidChange),
-                                 notificationCenter.publisher(for: .subscriptionDidChange),
-                                 notificationCenter.publisher(for: .entitlementsDidChange),
-                                 notificationCenter.publisher(for: .dbpLoginItemEnabled).delay(for: 2, scheduler: RunLoop.main),
-                                 notificationCenter.publisher(for: .dbpLoginItemDisabled).delay(for: 2, scheduler: RunLoop.main))
+        return Publishers.Merge5(subscriptionManager.subscriptionUpdatesPublisher().asVoid(),
+                                 notificationCenter.publisher(for: .simulatedSubscriptionStateDidChange).asVoid(),
+                                 notificationCenter.publisher(for: .availableAppStoreProductsDidChange).asVoid(),
+                                 notificationCenter.publisher(for: .dbpLoginItemEnabled).delay(for: 2, scheduler: RunLoop.main).asVoid(),
+                                 notificationCenter.publisher(for: .dbpLoginItemDisabled).delay(for: 2, scheduler: RunLoop.main).asVoid())
         .debounce(for: .seconds(0.5), scheduler: RunLoop.main)
         .asVoid()
         .eraseToAnyPublisher()
@@ -506,7 +503,7 @@ final class PreferencesSidebarModel: ObservableObject {
                     // Re-check after the async fetch: forceRefresh: true may have discovered no
                     // subscription on the backend, cleared the cache, and returned [] without
                     // throwing. isSubscriptionPresent() now reflects the post-fetch cache state.
-                    if subscriptionManager.isSubscriptionPresent() {
+                    if subscriptionManager.isSubscriptionPresent() || subscriptionManager.isActivationPending {
                         // Subscriber Offers goes to active subscribers only, which unlike
                         // `isSubscriptionPresent()` excludes expired ones. Free trials are active
                         // subscriptions, so this already covers "subscribers, full and trial".

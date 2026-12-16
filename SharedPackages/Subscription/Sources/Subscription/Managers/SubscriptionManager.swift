@@ -44,10 +44,11 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
 
     // MARK: - Subscription retrieval and caching
 
-    /// Ingests a subscription by enriching it with tier features, caching it, and posting a change notification.
+    /// Ingests a subscription by enriching it with tier features, caching it, and delivering a `.subscriptionChanged` update.
     func ingestSubscription(_ subscription: DuckDuckGoSubscription) async throws -> DuckDuckGoSubscription
 
-    /// Tries to activate a subscription using a platform signature
+    /// Tries to activate a subscription using a platform signature. Signs the user in with the activated account, unless the
+    /// user was signed out and the subscription isn't active.
     /// - Parameter lastTransactionJWSRepresentation: A platform signature coming from the AppStore
     /// - Returns: A subscription if found
     /// - Throws: An error if the access token is not available or something goes wrong in the api requests
@@ -59,6 +60,17 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
 
     /// Confirm a purchase with a platform signature
     func confirmPurchase(signature: String, experimentAttribution: PurchaseExperimentAttribution?) async throws -> DuckDuckGoSubscription
+
+    /// Delivers a `.purchased` update to the update streams, and ends any pending activation, so the activation check doesn't
+    /// report the same purchase again.
+    /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown.
+    func reportPurchase(isFreeTrial: Bool?)
+
+    /// Records that a completed purchase couldn't be confirmed as active yet, so the subscription shows as activating and
+    /// `activatePendingSubscriptionIfNeeded(userInitiated:)` keeps checking. The check delivers `.purchased` once the
+    /// subscription is active. Only the browser records it.
+    /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown.
+    func markActivationPending(isFreeTrial: Bool?)
 
     // MARK: - Sign-out and session cleanup
 
@@ -110,6 +122,51 @@ actor SubscriptionRequestCoalescer {
     }
 }
 
+/// Runs at most one pending activation check at a time, and starts the checks the app runs on its own at most once per interval.
+final class SubscriptionActivationCheckScheduler: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private let automaticCheckInterval: TimeInterval
+    private var inFlight: Task<Void, Never>?
+    private var lastStart: Date?
+
+    /// Creates a scheduler.
+    /// - Parameter automaticCheckInterval: The shortest time between the starts of two checks the app runs on its own.
+    init(automaticCheckInterval: TimeInterval) {
+        self.automaticCheckInterval = automaticCheckInterval
+    }
+
+    /// Returns the check in flight, or starts `check`.
+    /// - Parameters:
+    ///   - userInitiated: Whether the user asked for the check. A user-initiated check starts however recently the last one did.
+    ///   - check: The check to run.
+    /// - Returns: The check to wait for, or nil when an automatic check started less than the interval ago.
+    func run(userInitiated: Bool, _ check: @escaping @Sendable () async -> Void) -> Task<Void, Never>? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let inFlight {
+            return inFlight
+        }
+        let now = Date()
+        if !userInitiated, let lastStart, now.timeIntervalSince(lastStart) < automaticCheckInterval {
+            return nil
+        }
+        lastStart = now
+        let task = Task {
+            await check()
+            self.finish()
+        }
+        inFlight = task
+        return task
+    }
+
+    private func finish() {
+        lock.lock()
+        defer { lock.unlock() }
+        inFlight = nil
+    }
+}
+
 /// Single entry point for everything related to Subscription. This manager is disposable, every time something related to the environment changes this need to be recreated.
 final class DefaultSubscriptionManager: SubscriptionManager {
 
@@ -121,7 +178,24 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     private let subscriptionCachingService: SubscriptionCachingService
     private let pixelHandler: SubscriptionPixelHandling
     /// Recovers the current token after a rejected refresh or when none is stored. When nil, no recovery is attempted.
-    var tokenRecoveryCoordinator: TokenRecoveryCoordinator?
+    /// Only a `.browser` manager can recover a token.
+    var tokenRecoveryCoordinator: TokenRecoveryCoordinator? {
+        didSet {
+            if tokenRecoveryCoordinator != nil && process != .browser {
+                assertionFailure("Only the browser can recover a token")
+            }
+        }
+    }
+    /// The process this manager runs in. Only `.browser` signs the user out automatically.
+    private let process: SubscriptionProcess
+    /// Whether a `.vpnTunnel` process has a session. Starts as true, and turns false when the tunnel's token is gone for good.
+    private let tunnelAuthentication: Locked<Bool>
+    private var isTunnelAuthenticated: Bool {
+        get { tunnelAuthentication.wrappedValue }
+        set { tunnelAuthentication.wrappedValue = newValue }
+    }
+    /// Reads whether this process has a session. `isUserAuthenticated` and the update streams both read it.
+    private let readIsAuthenticated: () -> Bool
     public let currentEnvironment: SubscriptionEnvironment
     private let isInternalUserEnabled: () -> Bool
     private let userDefaults: UserDefaults
@@ -134,12 +208,21 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     private let isAuthV2WideEventEnabled: () -> Bool
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
+    /// Delivers the subscription updates. The authentication flag, the entitlements and the pending activation change only through it.
+    private let updateBroadcaster: SubscriptionUpdateBroadcaster
+    /// The shortest time between two pending activation checks the app starts on its own.
+    static let automaticActivationCheckInterval: TimeInterval = 60
+    private let activationCheckScheduler = SubscriptionActivationCheckScheduler(automaticCheckInterval: DefaultSubscriptionManager.automaticActivationCheckInterval)
+    /// How long token recoveries may keep failing with errors that can't be classified before the token counts as unrecoverable.
+    static let unclassifiedRecoveryFailureLimit: TimeInterval = .days(2)
+    private let now: () -> Date
 
     convenience init(storePurchaseManager: StorePurchaseManager? = nil,
                      oAuthClient: any OAuthClient,
                      userDefaults: UserDefaults,
                      subscriptionEndpointService: DefaultSubscriptionEndpointService,
                      subscriptionEnvironment: SubscriptionEnvironment,
+                     process: SubscriptionProcess,
                      pixelHandler: SubscriptionPixelHandling,
                      initForPurchase: Bool = true,
                      isInternalUserEnabled: @escaping () -> Bool = { false },
@@ -153,6 +236,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                   userDefaults: userDefaults,
                   subscriptionEndpointService: subscriptionEndpointService as SubscriptionEndpointService,
                   subscriptionEnvironment: subscriptionEnvironment,
+                  process: process,
                   pixelHandler: pixelHandler,
                   initForPurchase: initForPurchase,
                   isInternalUserEnabled: isInternalUserEnabled,
@@ -169,6 +253,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
          subscriptionEndpointService: SubscriptionEndpointService,
          subscriptionCachingService: SubscriptionCachingService = DefaultSubscriptionCachingService(),
          subscriptionEnvironment: SubscriptionEnvironment,
+         process: SubscriptionProcess,
          pixelHandler: SubscriptionPixelHandling,
          initForPurchase: Bool = true,
          isInternalUserEnabled: @escaping () -> Bool = { false },
@@ -177,26 +262,41 @@ final class DefaultSubscriptionManager: SubscriptionManager {
          authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting? = nil,
          isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
          tierOptionsProvider: SubscriptionTierOptionsProviding? = nil,
-         pendingTransactionHandler: (any PendingTransactionHandling)? = nil) {
+         pendingTransactionHandler: (any PendingTransactionHandling)? = nil,
+         now: @escaping () -> Date = { Date() }) {
         self._storePurchaseManager = storePurchaseManager
+        self.now = now
         self.oAuthClient = oAuthClient
         self.userDefaults = userDefaults
         self.subscriptionEndpointService = subscriptionEndpointService
         self.subscriptionCachingService = subscriptionCachingService
         self.currentEnvironment = subscriptionEnvironment
         Logger.subscription.log("Subscription manager created, \(subscriptionEnvironment.description, privacy: .public)")
+        self.process = process
         self.pixelHandler = pixelHandler
         self.isInternalUserEnabled = isInternalUserEnabled
         self.wideEvent = wideEvent
         self.pendingTransactionHandler = pendingTransactionHandler ?? DefaultPendingTransactionHandler(userDefaults: userDefaults, pixelHandler: pixelHandler)
         self.isAuthV2WideEventEnabled = isAuthV2WideEventEnabled
         self.authV2TokenRefreshInstrumentation = authV2TokenRefreshInstrumentation
+        let tunnelAuthentication = Locked(wrappedValue: true)
+        self.tunnelAuthentication = tunnelAuthentication
+        let readIsAuthenticated: () -> Bool = process == .vpnTunnel
+            ? { tunnelAuthentication.wrappedValue }
+            : { [userDefaults] in userDefaults.isUserAuthenticated }
+        self.readIsAuthenticated = readIsAuthenticated
+        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults] in
+            (readIsAuthenticated(),
+             userDefaults.userEntitlements,
+             userDefaults.pendingActivation != nil)
+        }
         self.tierOptionsProvider = tierOptionsProvider ?? DefaultSubscriptionTierOptionsProvider(
             subscriptionEnvironmentPlatform: subscriptionEnvironment.purchasePlatform,
             storePurchaseManager: storePurchaseManager,
             subscriptionEndpointService: subscriptionEndpointService,
             isStripeProductsByPlanCountryEnabled: isStripeProductsByPlanCountryEnabled
         )
+        reconcileAuthenticationStateIfNeeded()
         if initForPurchase {
             switch currentEnvironment.purchasePlatform {
             case .appStore:
@@ -320,6 +420,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         } catch {
             Logger.subscription.error("Failed to load initial subscription data: \(error, privacy: .public)")
         }
+
+        await activatePendingSubscriptionIfNeeded(userInitiated: false)
     }
 
     @discardableResult
@@ -330,7 +432,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             }
         }
 
-        let previousSubscription = await subscriptionCachingService.get()
+        let previousSubscription = subscriptionCachingService.get()
         let subscription = try await requestCoalescer.coalesce(forceRefresh: true) { [self] in
             try await fetchSubscription(forceRefresh: true)
         }
@@ -348,11 +450,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
         // Return cached subscription when available and refresh not forced
         if !forceRefresh,
-            let cachedSubscription = await subscriptionCachingService.get() {
+            let cachedSubscription = subscriptionCachingService.get() {
             subscription = cachedSubscription
         } else {
-            let previousSubscription = await subscriptionCachingService.get()
-
             // Obtain a valid token for the remote request
             var tokenContainer: TokenContainer
             do {
@@ -371,10 +471,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 remoteSubscription = try await subscriptionEndpointService.getSubscription(accessToken: tokenContainer.accessToken)
             } catch SubscriptionEndpointServiceError.noData {
                 // No subscription on backend — clear cache and notify if state changed
-                subscriptionCachingService.reset()
-                if previousSubscription != nil {
-                    NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: nil)
-                }
+                cacheSubscription(nil, notifyingOnlyIfChanged: true)
                 return nil
             } catch {
                 // Transient error (network failure, HTTP 500, etc.) — fall back to cache if available
@@ -390,13 +487,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 return try await cachedSubscriptionOrThrow(error)
             }
 
-            // Update cache
-            await subscriptionCachingService.set(finalSubscription)
-
-            // Notify only if the subscription actually changed
-            if finalSubscription != previousSubscription {
-                NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: [UserDefaultsCacheKey.subscription: finalSubscription])
-            }
+            cacheSubscription(finalSubscription, notifyingOnlyIfChanged: true)
             subscription = finalSubscription
         }
 
@@ -410,7 +501,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     /// Returns the cached subscription if available, firing the isActive pixel as a side effect.
     /// When no cache exists, throws `fallbackError` so callers propagate the appropriate error.
     private func cachedSubscriptionOrThrow(_ fallbackError: Error) async throws -> DuckDuckGoSubscription {
-        guard let cached = await subscriptionCachingService.get() else {
+        guard let cached = subscriptionCachingService.get() else {
             throw fallbackError
         }
         if cached.isActive {
@@ -441,19 +532,24 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         } catch {
             // Enrichment failed (e.g. transient tier-features error) — cache the raw subscription
             // so isSubscriptionPresent() stays truthful for a caller that just confirmed a purchase.
-            await subscriptionCachingService.set(subscription)
-            NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: [UserDefaultsCacheKey.subscription: subscription])
+            cacheSubscription(subscription, notifyingOnlyIfChanged: false)
             throw error
         }
-        await subscriptionCachingService.set(enrichedSubscription)
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: [UserDefaultsCacheKey.subscription: enrichedSubscription])
+        cacheSubscription(enrichedSubscription, notifyingOnlyIfChanged: false)
         return enrichedSubscription
     }
 
     public func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription? {
         do {
+            let wasSignedIn = isUserAuthenticated
             let tokenContainer = try await oAuthClient.activate(withPlatformSignature: lastTransactionJWSRepresentation)
             let remoteSubscription = try await subscriptionEndpointService.getSubscription(accessToken: tokenContainer.accessToken)
+            // A signed-out user stays signed out when the purchase has expired, so no update announces a session that ends right away
+            guard wasSignedIn || remoteSubscription.isActive else {
+                Logger.subscription.log("The restored subscription isn't active, not signing in")
+                return remoteSubscription
+            }
+            markSignedIn(with: tokenContainer)
             return try await ingestSubscription(remoteSubscription)
         } catch SubscriptionEndpointServiceError.noData {
             return nil
@@ -486,6 +582,75 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         let subscription = try await ingestSubscription(confirmation.subscription)
         Logger.subscription.log("Purchase confirmed!")
         return subscription
+    }
+
+    public func reportPurchase(isFreeTrial: Bool?) {
+        updateBroadcaster.update {
+            guard process == .browser, userDefaults.pendingActivation != nil else { return [.purchased(isFreeTrial: isFreeTrial)] }
+            userDefaults.pendingActivation = nil
+            return [.activationPendingChanged, .purchased(isFreeTrial: isFreeTrial)]
+        }
+    }
+
+    // MARK: - Pending activation
+
+    public var isActivationPending: Bool {
+        userDefaults.pendingActivation != nil
+    }
+
+    func markActivationPending(isFreeTrial: Bool?) {
+        guard process == .browser else { return }
+        guard case .present(let tokenContainer) = localTokenSnapshot() else {
+            Logger.subscription.error("The purchase isn't active yet, but no token is stored to wait for its activation")
+            return
+        }
+        Logger.subscription.log("The purchase isn't active yet, waiting for its activation")
+        setPendingActivation(PendingActivation(externalID: tokenContainer.decodedAccessToken.externalID, isFreeTrial: isFreeTrial))
+    }
+
+    public func activatePendingSubscriptionIfNeeded(userInitiated: Bool) async {
+        guard process == .browser, isActivationPending else { return }
+        let check = activationCheckScheduler.run(userInitiated: userInitiated) { [weak self] in
+            await self?.checkPendingActivation()
+        }
+        await check?.value
+    }
+
+    /// Refreshes the token and fetches the subscription. Once the subscription is active with entitlements, stops waiting for the
+    /// activation and delivers `.activationPendingChanged` and `.purchased`. Any failure keeps waiting.
+    private func checkPendingActivation() async {
+        Logger.subscription.log("Checking whether the pending subscription is active")
+        let entitlements: [SubscriptionEntitlement]
+        let subscription: DuckDuckGoSubscription?
+        do {
+            entitlements = try await getTokenContainer(policy: .localForceRefresh).decodedAccessToken.subscriptionEntitlements
+            subscription = try await getSubscription(forceRefresh: true)
+        } catch {
+            Logger.subscription.error("Checking the pending subscription failed, still waiting: \(error, privacy: .public)")
+            return
+        }
+        guard let subscription, subscription.isActive, !entitlements.isEmpty else {
+            Logger.subscription.log("The pending subscription isn't active yet. Subscription found: \(subscription != nil, privacy: .public), active: \(subscription?.isActive ?? false, privacy: .public), has entitlements: \(!entitlements.isEmpty, privacy: .public)")
+            return
+        }
+        Logger.subscription.log("The pending subscription is active")
+        updateBroadcaster.update {
+            guard let pendingActivation = userDefaults.pendingActivation else { return [] }
+            userDefaults.pendingActivation = nil
+            return [.activationPendingChanged, .purchased(isFreeTrial: pendingActivation.isFreeTrial)]
+        }
+    }
+
+    /// Stores the purchase waiting for activation, and delivers `.activationPendingChanged` when whether one waits changes.
+    /// Only the browser stores it.
+    /// - Parameter pendingActivation: The purchase waiting for activation, or nil when none waits.
+    private func setPendingActivation(_ pendingActivation: PendingActivation?) {
+        guard process == .browser else { return }
+        updateBroadcaster.update {
+            let wasPending = userDefaults.pendingActivation != nil
+            userDefaults.pendingActivation = pendingActivation
+            return wasPending == (pendingActivation != nil) ? [] : [.activationPendingChanged]
+        }
     }
 
     /// Checks if the user is eligible for a free trial.
@@ -564,13 +729,25 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
     // MARK: - Authentication state
 
-    public var isUserAuthenticated: Bool {
-        do {
-            let tokenContainer = try oAuthClient.currentTokenContainer()
-            return tokenContainer != nil
-        } catch {
-            return cachedIsUserAuthenticated
+    /// Once per install, marks the user as signed in when a token is stored. Retried at the next launch while the token can't be read.
+    private func reconcileAuthenticationStateIfNeeded() {
+        guard process == .browser, !userDefaults.isUserAuthenticatedReconciled else { return }
+        switch localTokenSnapshot() {
+        case .present:
+            if !userDefaults.isUserAuthenticated {
+                Logger.subscriptionTokensManagement.log("A token is stored, marking the user as signed in")
+                userDefaults.isUserAuthenticated = true
+            }
+        case .missing:
+            break
+        case .readError:
+            return
         }
+        userDefaults.isUserAuthenticatedReconciled = true
+    }
+
+    public var isUserAuthenticated: Bool {
+        readIsAuthenticated()
     }
 
     public var userEmail: String? {
@@ -592,28 +769,127 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         }
     }
 
-    var cachedIsUserAuthenticated: Bool {
-        userDefaults.isUserAuthenticated
+    /// The error a process other than the browser throws when it can't get a token and can't recover one.
+    ///
+    /// A `.vpnTunnel` process always gets `noTokenAvailable` and is marked as signed out. The VPN and PIR agents get
+    /// `noTokenAvailable` only once the browser has signed out, and `tokenTemporarilyUnavailable` otherwise.
+    /// - Parameter underlying: The error reported as `tokenTemporarilyUnavailable`.
+    private func tokenGoneOutsideBrowser(underlying: Error) -> SubscriptionTokenError {
+        guard process != .vpnTunnel else {
+            Logger.subscriptionTokensManagement.log("No usable token in the VPN tunnel, stopping")
+            isTunnelAuthenticated = false
+            return .noTokenAvailable
+        }
+        return isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: underlying) : .noTokenAvailable
+    }
+
+    /// Stores the entitlements of a token that was just stored and marks the user as signed in, as one update that delivers
+    /// `.authenticationChanged` when the user wasn't signed in, then `.entitlementsChanged` when the entitlements changed.
+    /// Does nothing when `tokenContainer` is no longer the stored token, for example after a sign-out.
+    /// - Parameters:
+    ///   - tokenContainer: The stored token.
+    ///   - wasChecked: Whether `tokenContainer` was refreshed, restored or found unexpired, which ends any run of unclassified
+    ///     recovery failures. False for a token read from storage without checks, which can be one the server rejected.
+    private func markSignedIn(with tokenContainer: TokenContainer, wasChecked: Bool = true) {
+        let newEntitlements = tokenContainer.decodedAccessToken.subscriptionEntitlements
+        var sessionChanged = false
+        var stoppedWaitingForActivation = false
+        var signedIn = false
+        var entitlementsChange: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])?
+        updateBroadcaster.update {
+            switch localTokenSnapshot() {
+            case .missing:
+                sessionChanged = true
+                return []
+            case .present(let stored) where stored.accessToken != tokenContainer.accessToken:
+                sessionChanged = true
+                return []
+            case .present, .readError:
+                break
+            }
+            var events: [SubscriptionEvent] = []
+            switch process {
+            case .browser:
+                if let pendingActivation = userDefaults.pendingActivation,
+                   pendingActivation.externalID != tokenContainer.decodedAccessToken.externalID {
+                    userDefaults.pendingActivation = nil
+                    stoppedWaitingForActivation = true
+                    events.append(.activationPendingChanged)
+                }
+                if wasChecked, userDefaults.unclassifiedRecoveryFailureSince != nil {
+                    userDefaults.unclassifiedRecoveryFailureSince = nil
+                }
+                if !userDefaults.isUserAuthenticated {
+                    userDefaults.isUserAuthenticated = true
+                    signedIn = true
+                    events.append(.authenticationChanged)
+                }
+            case .vpnTunnel:
+                // A VPN tunnel keeps its own state in memory: only the browser owns the shared flag
+                isTunnelAuthenticated = true
+            case .vpn, .pir:
+                break
+            }
+            entitlementsChange = writeCachedUserEntitlements(newEntitlements)
+            if entitlementsChange != nil {
+                events.append(.entitlementsChanged(userInitiated: false))
+            }
+            return events
+        }
+
+        if sessionChanged {
+            Logger.subscriptionTokensManagement.log("The session changed while the token was requested, not marking the user as signed in")
+            return
+        }
+        if stoppedWaitingForActivation {
+            Logger.subscription.log("Another account signed in, no longer waiting for the previous account's activation")
+        }
+        if signedIn {
+            Logger.subscription.log("Login detected")
+        }
+        if let entitlementsChange {
+            logEntitlementsChange(entitlementsChange)
+        }
     }
 
     private func updateCachedIsUserAuthenticated(_ newValue: Bool, userInitiated: Bool = false) {
-        let currentCachedIsAuthenticated = self.userDefaults.isUserAuthenticated
-        self.userDefaults.isUserAuthenticated = newValue
+        // Only the browser owns the shared flag: other processes never sign in or out on its behalf.
+        // A VPN tunnel keeps its own state in memory instead.
+        guard process == .browser else {
+            if process == .vpnTunnel {
+                isTunnelAuthenticated = newValue
+            }
+            return
+        }
+        var currentCachedIsAuthenticated = false
+        var entitlementsChange: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])?
+        updateBroadcaster.update {
+            currentCachedIsAuthenticated = userDefaults.isUserAuthenticated
+            userDefaults.isUserAuthenticated = newValue
+            var events: [SubscriptionEvent] = []
+            if currentCachedIsAuthenticated != newValue {
+                events.append(.authenticationChanged)
+            }
+            if newValue == false {
+                entitlementsChange = writeCachedUserEntitlements([])
+                if entitlementsChange != nil {
+                    events.append(.entitlementsChanged(userInitiated: userInitiated))
+                }
+            }
+            return events
+        }
 
-        // Send notification when the login changes
         switch (currentCachedIsAuthenticated, newValue) {
         case (false, true):
             Logger.subscription.log("Login detected")
-            NotificationCenter.default.post(name: .accountDidSignIn, object: self, userInfo: nil)
         case (true, false):
             Logger.subscription.log("Logout detected")
-            NotificationCenter.default.post(name: .accountDidSignOut, object: self, userInfo: nil)
         default:
             Logger.subscription.log("Login state unchanged - Current: \(currentCachedIsAuthenticated, privacy: .public), new: \(newValue, privacy: .public)")
         }
 
-        if newValue == false {
-            self.updateCachedUserEntitlements([], userInitiated: userInitiated)
+        if let entitlementsChange {
+            logEntitlementsChange(entitlementsChange)
         }
     }
 
@@ -621,19 +897,42 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         userDefaults.userEntitlements
     }
 
-    private func updateCachedUserEntitlements(_ newEntitlements: [SubscriptionEntitlement], userInitiated: Bool = false) {
-        let currentCachedUserEntitlements = self.userDefaults.userEntitlements
-        self.userDefaults.userEntitlements = newEntitlements
+    /// Stores `newEntitlements` as the cached entitlements. Called under the update broadcaster's lock.
+    /// - Parameter newEntitlements: The entitlements to store.
+    /// - Returns: The old and new entitlements when they differ, otherwise nil.
+    private func writeCachedUserEntitlements(_ newEntitlements: [SubscriptionEntitlement]) -> (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])? {
+        let currentCachedUserEntitlements = userDefaults.userEntitlements
+        userDefaults.userEntitlements = newEntitlements
+        guard !SubscriptionEntitlement.areEntitlementsEqual(currentCachedUserEntitlements, newEntitlements) else { return nil }
+        return (currentCachedUserEntitlements, newEntitlements)
+    }
 
-        // Send notification when entitlements change
-        if !SubscriptionEntitlement.areEntitlementsEqual(currentCachedUserEntitlements, newEntitlements) {
-            Logger.subscription.log("Entitlements changed - New \(String(describing: newEntitlements), privacy: .public) Old \(String(describing: currentCachedUserEntitlements), privacy: .public)")
-            let payload = EntitlementsDidChangePayload(entitlements: newEntitlements)
+    /// Logs a change of the cached entitlements.
+    /// - Parameter change: The old and new entitlements.
+    private func logEntitlementsChange(_ change: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])) {
+        Logger.subscription.log("Entitlements changed - New \(String(describing: change.new), privacy: .public) Old \(String(describing: change.old), privacy: .public)")
+    }
 
-            var userInfo = payload.notificationUserInfo
-            userInfo[EntitlementsDidChangePayload.userInitiatedEntitlementChangeKey] = userInitiated
-            NotificationCenter.default.post(name: .entitlementsDidChange, object: self, userInfo: userInfo)
+    /// Stores the subscription in the cache and delivers `.subscriptionChanged` to the update streams, as one step that no
+    /// other cached subscription change can interleave with.
+    /// - Parameters:
+    ///   - subscription: The subscription to cache, or nil to clear the cache.
+    ///   - notifyingOnlyIfChanged: Whether to deliver the update only when `subscription` differs from the cached one.
+    private func cacheSubscription(_ subscription: DuckDuckGoSubscription?, notifyingOnlyIfChanged: Bool) {
+        updateBroadcaster.update {
+            let previousSubscription = subscriptionCachingService.get()
+            if let subscription {
+                subscriptionCachingService.set(subscription)
+            } else {
+                subscriptionCachingService.reset()
+            }
+            guard !notifyingOnlyIfChanged || subscription != previousSubscription else { return [] }
+            return [.subscriptionChanged(subscription)]
         }
+    }
+
+    public func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate> {
+        updateBroadcaster.updates()
     }
 
     // MARK: - Tokens
@@ -654,19 +953,37 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         do {
             // Get the token, refreshing it or creating an account as the policy requires, and update the cached state
             let resultTokenContainer = try await oAuthClient.getTokens(policy: policy)
-            let newEntitlements = resultTokenContainer.decodedAccessToken.subscriptionEntitlements
-
-            self.updateCachedUserEntitlements(newEntitlements)
-            self.updateCachedIsUserAuthenticated(true)
+            markSignedIn(with: resultTokenContainer, wasChecked: policy != .local)
             return (resultTokenContainer, false)
         } catch OAuthClientError.missingTokenContainer {
-            // No token stored: restore it from the backup if possible
-            if let restored = await restoreMissingToken() {
+            // No token stored: restore it if possible. Only an unrecoverable token signs the user out
+            switch await restoreMissingToken() {
+            case .recovered(let restored):
                 return (restored, true)
+            case .pending(let error):
+                // The user may have signed out while the restore ran
+                throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: error ?? OAuthClientError.missingTokenContainer) : .noTokenAvailable
+            case .sessionChanged:
+                if case .present(let current) = localTokenSnapshot() {
+                    return (current, true)
+                }
+                throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: TokenBackupError.sessionChanged) : .noTokenAvailable
+            case .unrecoverable:
+                throw .noTokenAvailable
+            case .unavailable:
+                // This process can't recover a token
+                throw tokenGoneOutsideBrowser(underlying: OAuthClientError.missingTokenContainer)
+            case nil:
+                // A token was stored meanwhile, or the keychain can't be read: neither means the token is gone
+                switch localTokenSnapshot() {
+                case .present(let stored):
+                    return (stored, true)
+                case .readError:
+                    throw .tokenTemporarilyUnavailable(underlying: OAuthClientError.missingTokenContainer)
+                case .missing:
+                    throw tokenGoneOutsideBrowser(underlying: OAuthClientError.missingTokenContainer)
+                }
             }
-            // Expected when no tokens are available
-            self.updateCachedUserEntitlements([])
-            throw .noTokenAvailable
         } catch let tokenRequestError {
             // Any other failure: report it, then handle the server rejections
             pixelHandler.handle(pixel: SubscriptionPixelType.getTokensError(SubscriptionTokenCachePolicy(policy), tokenRequestError))
@@ -674,6 +991,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
             switch tokenRequestError {
             case OAuthClientError.unknownAccount:
+                // Only the browser signs out automatically: other processes keep the token and stop
+                guard process == .browser else {
+                    Logger.subscriptionTokensManagement.log("Unknown account in a \(String(describing: self.process), privacy: .public) process, keeping the token")
+                    throw tokenGoneOutsideBrowser(underlying: tokenRequestError)
+                }
                 // The account doesn't exist on the server: sign out without trying to recover, and delete the backup of that account
                 let failedRequest = await captureFailedTokenRequestState(policy: policy, tokenBeforeAttempt: tokenBeforeAttempt)
                 await automaticallySignOut(recoveryOutcome: .notApplicable,
@@ -696,21 +1018,44 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     backupOutcome: .notAttempted,
                                                                                     error: nil,
                                                                                     signedOut: false)
-                    updateCachedUserEntitlements(stored.decodedAccessToken.subscriptionEntitlements)
-                    updateCachedIsUserAuthenticated(true)
+                    markSignedIn(with: stored)
                     return (stored, true)
                 }
+                // The user signed out while the refresh ran: recovering would sign them back in
+                if case .present = tokenBeforeAttempt, case .missing = localTokenSnapshot(), !isUserAuthenticated {
+                    Logger.subscriptionTokensManagement.log("Refresh was rejected after a sign-out, not recovering")
+                    authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(outcome: .notAttempted,
+                                                                                    method: nil,
+                                                                                    backupOutcome: .sessionChanged,
+                                                                                    error: nil,
+                                                                                    signedOut: true)
+                    throw .noTokenAvailable
+                }
+                // Only the browser recovers or signs out: other processes keep the token and stop
+                guard process == .browser else {
+                    pixelHandler.handle(pixel: .invalidRefreshToken)
+                    Logger.subscriptionTokensManagement.log("Refresh rejected in a \(String(describing: self.process), privacy: .public) process, keeping the token")
+                    authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(outcome: .notAttempted,
+                                                                                    method: nil,
+                                                                                    backupOutcome: .notAttempted,
+                                                                                    error: nil,
+                                                                                    signedOut: false)
+                    throw tokenGoneOutsideBrowser(underlying: tokenRequestError)
+                }
                 let failedRequest = await captureFailedTokenRequestState(policy: policy, tokenBeforeAttempt: tokenBeforeAttempt)
-                pixelHandler.handle(pixel: .invalidRefreshToken)
 
                 // Recover the token through the recovery coordinator (in the apps: backup, then App Store restore) and return it
                 var recoveryReport: TokenRecoveryReport?
-                do {
-                    let recoveredTokenContainer = try await recoverToken(trigger: .invalidToken,
-                                                                         deadPrimary: tokenBeforeAttempt.tokenContainer,
-                                                                         report: &recoveryReport)
-                    updateCachedUserEntitlements(recoveredTokenContainer.decodedAccessToken.subscriptionEntitlements)
-                    updateCachedIsUserAuthenticated(true)
+                let recoveryOutcome = await attemptRecovery(trigger: .invalidToken,
+                                                            deadPrimary: tokenBeforeAttempt.tokenContainer,
+                                                            report: &recoveryReport)
+                // A deferred recovery belongs to an episode already reported
+                if case .deferred = recoveryReport?.result {} else {
+                    pixelHandler.handle(pixel: .invalidRefreshToken)
+                }
+                switch recoveryOutcome {
+                case .recovered(let recoveredTokenContainer):
+                    markSignedIn(with: recoveredTokenContainer)
                     pixelHandler.handle(pixel: .invalidRefreshTokenRecovered(recoveryReport?.recoveredBy))
                     authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(outcome: .succeeded,
                                                                                     method: recoveryReport?.recoveredBy,
@@ -718,7 +1063,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     error: nil,
                                                                                     signedOut: false)
                     return (recoveredTokenContainer, true)
-                } catch TokenBackupError.sessionChanged {
+                case .sessionChanged:
                     // The user signed out, signed in or switched account during the recovery: keep that session, don't sign out
                     Logger.subscriptionTokensManagement.log("The session changed during token recovery, keeping the current session")
                     if case .present(let current) = localTokenSnapshot(),
@@ -729,8 +1074,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                         backupOutcome: .sessionChanged,
                                                                                         error: nil,
                                                                                         signedOut: false)
-                        updateCachedUserEntitlements(current.decodedAccessToken.subscriptionEntitlements)
-                        updateCachedIsUserAuthenticated(true)
+                        markSignedIn(with: current)
                         return (current, true)
                     }
                     // The App Store restore didn't run, so this is `notAttempted`, as before the backup token existed
@@ -741,10 +1085,26 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     signedOut: false)
                     // Nothing was signed out here: the error says whether the user is signed out now
                     throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: TokenBackupError.sessionChanged) : .noTokenAvailable
-                } catch let recoveryError {
-                    // The recovery failed or didn't apply: sign out.
+                case .pending(let pendingError):
+                    // The recovery may still succeed later: keep the session and the dead token, so the next request tries again
+                    Logger.subscriptionTokensManagement.log("Token recovery didn't finish, keeping the session: \(String(describing: pendingError), privacy: .public)")
+                    let appStoreRestoreRan = Self.appStoreRestoreRan(in: recoveryReport)
+                    authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(
+                        outcome: appStoreRestoreRan ? .failed : .notAttempted,
+                        method: nil,
+                        backupOutcome: BackupRecoveryOutcome(recoveryReport?.result(of: .backup)),
+                        error: appStoreRestoreRan ? pendingError : nil,
+                        signedOut: false)
+                    // The user may have signed out while the recovery ran
+                    throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: pendingError ?? tokenRequestError) : .noTokenAvailable
+                case .unrecoverable, .unavailable:
+                    // Nothing can recover the token: sign out.
                     // `TokenRecoveryNotAttempted` means no restore ran (no coordinator, or no strategy applied), which is a different finding from a restore that ran and failed to yield a valid token.
                     // Either way the refresh is a failure.
+                    var recoveryError: Error = TokenRecoveryNotAttempted()
+                    if case .unrecoverable(let unrecoverableError?) = recoveryOutcome {
+                        recoveryError = unrecoverableError
+                    }
                     let notAttempted = recoveryError is TokenRecoveryNotAttempted
                     Logger.subscriptionTokensManagement.error("Token recovery \(notAttempted ? "not attempted" : "failed", privacy: .public), signing out: \(String(describing: recoveryError), privacy: .public)")
                     // The recovery outcome reports `failed` only when the App Store restore ran, as before the backup token existed;
@@ -791,7 +1151,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         FailedTokenRequestState(policy: policy,
                                 tokenBeforeAttempt: tokenBeforeAttempt,
                                 tokenAfterAttempt: localTokenSnapshot(),
-                                cachedSubscription: await subscriptionCachingService.get(),
+                                cachedSubscription: subscriptionCachingService.get(),
                                 capturedAt: Date())
     }
 
@@ -804,15 +1164,78 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         var description: String { "Token recovery was not attempted" }
     }
 
-    /// Runs `tokenRecoveryCoordinator` for `trigger` and returns the token it stored.
+    /// What a token recovery attempt leaves the session with.
+    private enum RecoveryAttemptOutcome {
+        /// A valid token was stored.
+        case recovered(TokenContainer)
+        /// Nothing can recover the token, with the error that showed it when there is one.
+        case unrecoverable(Error?)
+        /// The recovery failed for a reason that may not repeat, or was deferred after such a failure (nil error).
+        case pending(Error?)
+        /// The user signed out, signed in or switched account while the recovery ran.
+        case sessionChanged
+        /// This process has no recovery coordinator.
+        case unavailable
+    }
+
+    /// Runs the token recovery for `trigger` and classifies what it left behind.
     /// - Parameters:
     ///   - trigger: What made the recovery necessary.
     ///   - deadPrimary: The token container whose refresh was rejected, or nil when none is stored.
-    /// - Returns: The recovered token container.
-    /// - Throws: As `recoverToken(trigger:deadPrimary:report:)`.
-    private func recoverToken(trigger: TokenRecoveryTrigger, deadPrimary: TokenContainer?) async throws -> TokenContainer {
-        var report: TokenRecoveryReport?
-        return try await recoverToken(trigger: trigger, deadPrimary: deadPrimary, report: &report)
+    ///   - report: Set to what the recovery did. Left unchanged when no coordinator is set.
+    /// - Returns: The outcome of the attempt.
+    private func attemptRecovery(trigger: TokenRecoveryTrigger,
+                                 deadPrimary: TokenContainer?,
+                                 report: inout TokenRecoveryReport?) async -> RecoveryAttemptOutcome {
+        guard tokenRecoveryCoordinator != nil else {
+            return .unavailable
+        }
+        let outcome: RecoveryAttemptOutcome
+        do {
+            outcome = .recovered(try await recoverToken(trigger: trigger, deadPrimary: deadPrimary, report: &report))
+        } catch TokenBackupError.sessionChanged {
+            outcome = .sessionChanged
+        } catch {
+            guard let report else { return .unavailable }
+            switch report.result {
+            case .recovered:
+                // Success with no usable token is unrecoverable, but a token that can't be read may still be there
+                outcome = (error as? SubscriptionTokenError) == .noTokenAvailable ? .unrecoverable(error) : .pending(error)
+            case .deferred:
+                outcome = .pending(nil)
+            case .notApplicable, .failed, .sessionChanged:
+                outcome = report.isUnrecoverable ? .unrecoverable(error) : .pending(error)
+            }
+        }
+        return limitingUnclassifiedFailures(outcome, report: report)
+    }
+
+    /// Tracks since when recoveries have failed with errors that can't be classified, and turns a pending outcome into an
+    /// unrecoverable one once that has lasted `unclassifiedRecoveryFailureLimit`.
+    /// - Parameters:
+    ///   - outcome: The outcome of the recovery attempt.
+    ///   - report: What the recovery did.
+    /// - Returns: `outcome`, or `.unrecoverable` with the recovery failure once the limit is reached.
+    private func limitingUnclassifiedFailures(_ outcome: RecoveryAttemptOutcome, report: TokenRecoveryReport?) -> RecoveryAttemptOutcome {
+        switch outcome {
+        case .recovered, .sessionChanged, .unrecoverable:
+            userDefaults.unclassifiedRecoveryFailureSince = nil
+            return outcome
+        case .unavailable:
+            return outcome
+        case .pending(let error):
+            guard report?.hasUnclassifiedFailure == true else { return outcome }
+            guard let since = userDefaults.unclassifiedRecoveryFailureSince else {
+                // A user who signed out while the recovery ran has nothing left to recover
+                if isUserAuthenticated {
+                    userDefaults.unclassifiedRecoveryFailureSince = now()
+                }
+                return outcome
+            }
+            guard now().timeIntervalSince(since) >= Self.unclassifiedRecoveryFailureLimit else { return outcome }
+            Logger.subscriptionTokensManagement.log("Token recovery has failed with unclassified errors since \(since, privacy: .public), treating the token as unrecoverable")
+            return .unrecoverable(error)
+        }
     }
 
     /// Runs `tokenRecoveryCoordinator` for `trigger` and returns the token it stored.
@@ -839,7 +1262,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         switch recoveryReport.result {
         case .recovered:
             break
-        case .notApplicable:
+        case .notApplicable, .deferred:
             throw TokenRecoveryNotAttempted()
         case .sessionChanged:
             throw TokenBackupError.sessionChanged
@@ -860,8 +1283,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     /// - Returns: `true` when the App Store strategy ran and applied, even if it didn't yield a valid token.
     private static func appStoreRestoreRan(in report: TokenRecoveryReport?) -> Bool {
         guard let result = report?.result(of: .appStore) else { return false }
-        if case .notApplicable = result { return false }
-        return true
+        switch result {
+        case .notApplicable, .deferred: return false
+        case .recovered, .sessionChanged, .failed: return true
+        }
     }
 
     public func waitForBackupRenewal() async {
@@ -869,18 +1294,32 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     }
 
     public func restoreMissingTokenIfPossible() async {
-        guard await restoreMissingToken() != nil else { return }
+        guard case .recovered = await restoreMissingToken() else { return }
         _ = try? await getSubscription(forceRefresh: true)
     }
 
-    /// Restores the current token from the backup when none is stored, and updates the cached entitlements and authentication state.
-    /// - Returns: The restored token container, or nil when a token is stored, no recovery is configured, or the restore fails.
-    private func restoreMissingToken() async -> TokenContainer? {
-        guard tokenRecoveryCoordinator != nil, localTokenSnapshot() == .missing else { return nil }
-        guard let restored = try? await recoverToken(trigger: .missingToken, deadPrimary: nil) else { return nil }
-        updateCachedUserEntitlements(restored.decodedAccessToken.subscriptionEntitlements)
-        updateCachedIsUserAuthenticated(true)
-        return restored
+    /// Restores the current token when none is stored. On success it marks the user as signed in with the restored entitlements;
+    /// when nothing can recover the token it signs the user out. Any other outcome leaves the session as it is.
+    /// - Returns: The outcome of the restore, or nil when a token is stored or can't be read.
+    private func restoreMissingToken() async -> RecoveryAttemptOutcome? {
+        guard localTokenSnapshot() == .missing else { return nil }
+        var report: TokenRecoveryReport?
+        let outcome = await attemptRecovery(trigger: .missingToken, deadPrimary: nil, report: &report)
+        switch outcome {
+        case .recovered(let restored):
+            markSignedIn(with: restored)
+        case .unrecoverable:
+            // A session started while the restore ran is kept
+            guard localTokenSnapshot() == .missing else {
+                Logger.subscriptionTokensManagement.log("A token was stored during the restore, keeping that session")
+                return .sessionChanged
+            }
+            Logger.subscriptionTokensManagement.log("The missing token can't be recovered, signing out")
+            await clearSession(notifyUI: true, userInitiated: false, revokeOnServer: false, removingBackup: false)
+        case .pending, .sessionChanged, .unavailable:
+            break
+        }
+        return outcome
     }
 
     // MARK: - Token adoption
@@ -960,8 +1399,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
             let refreshedTokenContainer = try await oAuthClient.getTokens(policy: .localForceRefresh, trigger: .tokenAdoption)
 
-            updateCachedIsUserAuthenticated(true)
-            updateCachedUserEntitlements(refreshedTokenContainer.decodedAccessToken.subscriptionEntitlements)
+            markSignedIn(with: refreshedTokenContainer)
 
             if isAuthV2WideEventEnabled(), let wideEvent, let data = wideEvent.getFlowData(AuthV2TokenAdoptionWideEventData.self, globalID: adoptionID) {
                 data.failingStep = nil
@@ -985,7 +1423,6 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
     public func removeLocalAccount() throws {
         Logger.subscriptionTokensManagement.log("Removing local account")
-            updateCachedIsUserAuthenticated(false)
         try oAuthClient.removeLocalAccount(includingBackup: false)
     }
 
@@ -1034,13 +1471,26 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             }
         }
         subscriptionCachingService.reset()
+        if process == .browser {
+            userDefaults.unclassifiedRecoveryFailureSince = nil
+        }
 
         if notifyUI {
-                updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
+            setPendingActivation(nil)
+            updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
         } else {
-            // skipping cached setter for avoiding notification
-            userDefaults.isUserAuthenticated = false
-            userDefaults.userEntitlements = []
+            // Clear the state without authentication updates. Ending a pending activation is still delivered
+            if process == .browser {
+                updateBroadcaster.update {
+                    let wasActivationPending = userDefaults.pendingActivation != nil
+                    userDefaults.isUserAuthenticated = false
+                    userDefaults.userEntitlements = []
+                    userDefaults.pendingActivation = nil
+                    return wasActivationPending ? [.activationPendingChanged] : []
+                }
+            } else if process == .vpnTunnel {
+                isTunnelAuthenticated = false
+            }
         }
     }
 
@@ -1111,6 +1561,12 @@ extension DefaultSubscriptionManager {
 
 fileprivate extension UserDefaults {
 
+    private static let isUserAuthenticatedReconciledKey = "com.duckduckgo.subscription.isUserAuthenticatedReconciled"
+    var isUserAuthenticatedReconciled: Bool {
+        get { bool(forKey: Self.isUserAuthenticatedReconciledKey) }
+        set { set(newValue, forKey: Self.isUserAuthenticatedReconciledKey) }
+    }
+
     var cachedHasAppStoreProductsAvailable: Bool? {
         get { object(forKey: DefaultSubscriptionManager.hasAppStoreProductsAvailableKey) as? Bool }
         set { set(newValue, forKey: DefaultSubscriptionManager.hasAppStoreProductsAvailableKey) }
@@ -1124,6 +1580,20 @@ fileprivate extension UserDefaults {
         set {
             set(newValue, forKey: Self.isUserAuthenticatedKey)
         }
+    }
+
+    private static let pendingActivationKey = "com.duckduckgo.subscription.pendingActivation"
+    /// The completed purchase waiting for its subscription and entitlements to be confirmed, or nil when none waits.
+    var pendingActivation: PendingActivation? {
+        get { data(forKey: Self.pendingActivationKey).flatMap { try? JSONDecoder().decode(PendingActivation.self, from: $0) } }
+        set { set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.pendingActivationKey) }
+    }
+
+    private static let unclassifiedRecoveryFailureSinceKey = "com.duckduckgo.subscription.unclassifiedRecoveryFailureSince"
+    /// When token recoveries started failing with errors that can't be classified, or nil when the last one didn't.
+    var unclassifiedRecoveryFailureSince: Date? {
+        get { object(forKey: Self.unclassifiedRecoveryFailureSinceKey) as? Date }
+        set { set(newValue, forKey: Self.unclassifiedRecoveryFailureSinceKey) }
     }
 
     private static let userEntitlementsKey = "com.duckduckgo.subscription.userEntitlements"
@@ -1148,4 +1618,12 @@ fileprivate extension UserDefaults {
             self.set(data, forKey: Self.userEntitlementsKey)
         }
     }
+}
+
+/// A completed purchase waiting for its subscription and entitlements to be confirmed.
+struct PendingActivation: Codable, Equatable {
+    /// The external ID of the account that made the purchase.
+    let externalID: String
+    /// Whether the purchase started a free trial, or nil when unknown.
+    let isFreeTrial: Bool?
 }

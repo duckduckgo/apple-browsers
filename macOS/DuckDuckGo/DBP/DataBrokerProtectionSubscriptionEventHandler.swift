@@ -32,46 +32,34 @@ final class DataBrokerProtectionSubscriptionEventHandler {
     private let authenticationManager: DataBrokerProtectionAuthenticationManaging
     private let featureDisabler: DataBrokerProtectionFeatureDisabling
     private let pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
     private var cancellables = Set<AnyCancellable>()
 
     init(featureDisabler: DataBrokerProtectionFeatureDisabling,
          authenticationManager: DataBrokerProtectionAuthenticationManaging,
+         subscriptionStatusProvider: any SubscriptionStatusProviding,
          pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>) {
         self.featureDisabler = featureDisabler
         self.authenticationManager = authenticationManager
         self.pixelHandler = pixelHandler
+        self.subscriptionStatusProvider = subscriptionStatusProvider
     }
 
     func registerForSubscriptionAccountManagerEvents() {
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(handleAccountDidSignOut),
-                                               name: .accountDidSignOut,
-                                               object: nil)
-
-        NotificationCenter.default
-            .publisher(for: .entitlementsDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.entitlementsDidChange(notification)
+        subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            switch update.event {
+            case .authenticationChanged where !update.isAuthenticated:
+                self?.featureDisabler.disableAndDelete()
+            case .entitlementsChanged:
+                let hasEntitlements = update.entitlements.contains(.dataBrokerProtection)
+                Task { [weak self] in
+                    await self?.entitlementsDidChange(hasEntitlements: hasEntitlements)
+                }
+            default:
+                break
             }
-            .store(in: &cancellables)
-    }
-
-    @objc private func handleAccountDidSignOut() {
-        featureDisabler.disableAndDelete()
-    }
-
-    private func entitlementsDidChange(_ notification: Notification) {
-        Task {
-            guard let userInfo = notification.userInfo,
-                  let payload = EntitlementsDidChangePayload(notificationUserInfo: userInfo) else {
-                assertionFailure("Missing entitlements payload")
-                Logger.dataBrokerProtection.fault("Missing entitlements payload")
-                return
-            }
-            let hasEntitlements = payload.entitlements.contains(.dataBrokerProtection)
-            await entitlementsDidChange(hasEntitlements: hasEntitlements)
         }
+        .store(in: &cancellables)
     }
 
     @MainActor

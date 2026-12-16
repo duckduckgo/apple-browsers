@@ -96,7 +96,6 @@ final class DefaultFreemiumDBPFeature: FreemiumDBPFeature {
     private var freemiumDBPUserStateManager: FreemiumDBPUserStateManager
 
     /// Notification center for observing system and app-specific notifications.
-    private let notificationCenter: NotificationCenter
 
     /// Handles disabling and cleanup of DBP data when offboarding users.
     private lazy var featureDisabler: DataBrokerProtectionFeatureDisabling = DataBrokerProtectionFeatureDisabler()
@@ -118,19 +117,16 @@ final class DefaultFreemiumDBPFeature: FreemiumDBPFeature {
     ///   - privacyConfigurationManager: Manages privacy configurations for the app.
     ///   - subscriptionManager: Manages subscriptions for the user. Supports both V1 and V2 bridge.
     ///   - freemiumDBPUserStateManager: Manages the user state for Freemium DBP.
-    ///   - notificationCenter: Observes notifications, defaulting to `.default`.
     ///   - featureDisabler: Optional feature disabler. If not provided, the default `DataBrokerProtectionFeatureDisabler` is used lazily.
     ///   - userDefaults: UserDefaults instance for storing preferences, defaulting to `.dbp`.
     init(privacyConfigurationManager: PrivacyConfigurationManaging,
          subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          freemiumDBPUserStateManager: FreemiumDBPUserStateManager,
-         notificationCenter: NotificationCenter = .default,
          featureDisabler: DataBrokerProtectionFeatureDisabling? = nil,
          userDefaults: UserDefaults = UserDefaults.dbp) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.subscriptionManager = subscriptionManager
         self.freemiumDBPUserStateManager = freemiumDBPUserStateManager
-        self.notificationCenter = notificationCenter
         self.userDefaults = userDefaults
 
         // Use the provided feature disabler if available, otherwise initialize lazily.
@@ -158,15 +154,13 @@ final class DefaultFreemiumDBPFeature: FreemiumDBPFeature {
             .store(in: &cancellables)
 
         // Subscribe to notifications about subscription changes
-        notificationCenter.publisher(for: .subscriptionDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self = self else { return }
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged = update.event, let self else { return }
 
-                Logger.freemiumDBP.debug("[Freemium DBP] Subscription Updated. Feature Availability = \(self.isAvailable)")
-                self.isAvailableSubject.send(self.isAvailable)
-            }
-            .store(in: &cancellables)
+            Logger.freemiumDBP.debug("[Freemium DBP] Subscription Updated. Feature Availability = \(self.isAvailable)")
+            self.isAvailableSubject.send(self.isAvailable)
+        }
+        .store(in: &cancellables)
 
         // Subscribe to available product updates for App Store Environment
         if subscriptionManager.currentEnvironment.purchasePlatform == .appStore {

@@ -440,6 +440,7 @@ class TabViewController: UIViewController {
     }
 
     let subscriptionDataReporter: SubscriptionDataReporting
+    let subscriptionStatusProvider: any SubscriptionStatusProviding
 
     // Required to know when to disable autofill, see SaveLoginViewModel / SaveCreditCardViewModel for details
     // Stored in memory on TabViewController for privacy reasons
@@ -677,6 +678,7 @@ class TabViewController: UIViewController {
                                    userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
                                    contentBlockingAssetsPublisher: AnyPublisher<ContentBlockingUpdating.NewContent, Never>,
                                    subscriptionDataReporter: SubscriptionDataReporting,
+                                   subscriptionStatusProvider: any SubscriptionStatusProviding,
                                    contextualOnboardingPresenter: ContextualOnboardingPresenting,
                                    contextualOnboardingLogic: ContextualOnboardingLogic,
                                    onboardingPixelReporter: OnboardingCustomInteractionPixelReporting,
@@ -721,6 +723,7 @@ class TabViewController: UIViewController {
                                  userScriptsDependencies: userScriptsDependencies,
                                  contentBlockingAssetsPublisher: contentBlockingAssetsPublisher,
                                  subscriptionDataReporter: subscriptionDataReporter,
+                                 subscriptionStatusProvider: subscriptionStatusProvider,
                                  contextualOnboardingPresenter: contextualOnboardingPresenter,
                                  contextualOnboardingLogic: contextualOnboardingLogic,
                                  onboardingPixelReporter: onboardingPixelReporter,
@@ -1033,6 +1036,7 @@ class TabViewController: UIViewController {
          contentBlockingAssetsPublisher: AnyPublisher<ContentBlockingUpdating.NewContent, Never>,
          certificateTrustEvaluator: CertificateTrustEvaluating = CertificateTrustEvaluator(),
          subscriptionDataReporter: SubscriptionDataReporting,
+         subscriptionStatusProvider: any SubscriptionStatusProviding,
          contextualOnboardingPresenter: ContextualOnboardingPresenting,
          contextualOnboardingLogic: ContextualOnboardingLogic,
          onboardingPixelReporter: OnboardingCustomInteractionPixelReporting,
@@ -1089,6 +1093,7 @@ class TabViewController: UIViewController {
         }.eraseToAnyPublisher()
         self.certificateTrustEvaluator = certificateTrustEvaluator
         self.subscriptionDataReporter = subscriptionDataReporter
+        self.subscriptionStatusProvider = subscriptionStatusProvider
         self.contextualOnboardingPresenter = contextualOnboardingPresenter
         self.contextualOnboardingLogic = contextualOnboardingLogic
         self.onboardingPixelReporter = onboardingPixelReporter
@@ -1135,7 +1140,7 @@ class TabViewController: UIViewController {
                                                          onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(keyValueStore: keyValueStore),
                                                          onboardingExperimentMetricStore: SubscriptionOnboardingExperimentMetricStore(keyValueStore: keyValueStore),
                                                          unifiedToggleInputFeature: unifiedToggleInputFeature)
-        self.subscriptionAIChatStateHandler = SubscriptionAIChatStateHandler()
+        self.subscriptionAIChatStateHandler = SubscriptionAIChatStateHandler(subscriptionStatusProvider: subscriptionStatusProvider)
         self.voiceSearchHelper = voiceSearchHelper
         self.darkReaderFeatureSettings = darkReaderFeatureSettings
         self.autoplaySettings = autoplaySettings

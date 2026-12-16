@@ -186,13 +186,11 @@ final class VPNUpsellVisibilityManager: ObservableObject {
     }
 
     private func monitorSubscriptionChanges() {
-        notificationCenter
-            .publisher(for: .entitlementsDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.handleSubscriptionChange()
-            }
-            .store(in: &cancellables)
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard case .entitlementsChanged = update.event else { return }
+            self?.handleSubscriptionChange()
+        }
+        .store(in: &cancellables)
     }
 
     // MARK: - Event Handling

@@ -1420,7 +1420,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
 
     private func loadSubscriptionWithoutRefresh() async {
         let loaded = expectation(forSubscriptionStatus: nil)
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(nil))
         await fulfillment(of: [loaded], timeout: 5.0)
     }
 

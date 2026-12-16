@@ -607,6 +607,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let authManager = DataBrokerAuthenticationManagerBuilder.buildAuthenticationManager(subscriptionManager: subscriptionManager)
         return DataBrokerProtectionSubscriptionEventHandler(featureDisabler: DataBrokerProtectionFeatureDisabler(),
                                                             authenticationManager: authManager,
+                                                            subscriptionStatusProvider: subscriptionManager,
                                                             pixelHandler: DataBrokerProtectionMacOSPixelsHandler())
     }()
 
@@ -1039,6 +1040,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         subscriptionManager = defaultSubscriptionManager
         freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: wideEvent,
+            subscriptionStatusProvider: defaultSubscriptionManager,
             pixelHandler: FreeTrialPixelHandler(),
             subscriptionFetcher: { try? await defaultSubscriptionManager.getSubscription() },
             isFeatureEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.freeTrialConversionWideEvent) }
@@ -1550,7 +1552,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                returningUserProvider: returningUserProvider,
                                                                installDateProvider: installDateProvider,
                                                                settingsProvider: settingsProvider)
-        self.attributedMetricManager.addNotificationsObserver()
+        self.attributedMetricManager.addNotificationsObserver(subscriptionStatusProvider: subscriptionManager)
 
         memoryUsageMonitor = MemoryUsageMonitor(internalUserDecider: internalUserDecider, logger: .memory)
         memoryUsageThresholdReporter = MemoryUsageThresholdReporter(
@@ -1960,6 +1962,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { [subscriptionManager] in
             await subscriptionManager.restoreMissingTokenIfPossible()
+            await subscriptionManager.activatePendingSubscriptionIfNeeded()
         }
 
         // Fire quit survey return user pixel if the user completed the survey and returned within 8-14 day window

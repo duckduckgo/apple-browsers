@@ -155,6 +155,7 @@ final class BrowserTabViewController: NSViewController {
     private var contentOverlayWindowResizeCancellable: AnyCancellable?
     private var webViewContainerAppearanceCancellable: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
+    private var subscriptionSignOutObservation: AnyCancellable?
 
     private weak var previouslySelectedTab: Tab?
 
@@ -487,8 +488,7 @@ final class BrowserTabViewController: NSViewController {
         openNewTab(with: .settings(pane: .subscriptionSettings))
     }
 
-    @objc
-    private func onSubscriptionAccountDidSignOut(_ notification: Notification) {
+    private func onSubscriptionAccountDidSignOut() {
         Task { @MainActor in
             tabCollectionViewModel.removeAll { tabContent in
                 if case .subscription = tabContent {
@@ -609,10 +609,10 @@ final class BrowserTabViewController: NSViewController {
                                                selector: #selector(onCloseSubscriptionPage),
                                                name: .subscriptionPageCloseAndOpenPreferences,
                                                object: nil)
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(onSubscriptionAccountDidSignOut),
-                                               name: .accountDidSignOut,
-                                               object: nil)
+        subscriptionSignOutObservation = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard update.event == .authenticationChanged, !update.isAuthenticated else { return }
+            self?.onSubscriptionAccountDidSignOut()
+        }
         NotificationCenter.default.addObserver(self,
                                                selector: #selector(onSubscriptionUpgradeFromFreemium),
                                                name: .subscriptionUpgradeFromFreemium,

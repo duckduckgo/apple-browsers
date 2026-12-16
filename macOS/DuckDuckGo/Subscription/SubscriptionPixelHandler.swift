@@ -80,19 +80,17 @@ public struct SubscriptionPixelHandler: SubscriptionPixelHandling {
                                                                                   accessError: error,
                                                                                   source: keychainErrorSource),
                            frequency: .legacyDailyAndCount)
-        }
-    }
-
-    public func handle(pixel: Subscription.KeychainManager.Pixel) {
-        switch pixel {
-        case .deallocatedWithBacklog:
-            pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerDeallocatedWithBacklog(source, tokenType: pixel.tokenType), frequency: .dailyAndCount)
-        case .dataAddedToTheBacklog:
-            pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerDataAddedToTheBacklog(source, tokenType: pixel.tokenType), frequency: .dailyAndCount)
-        case .dataWroteFromBacklog:
-            pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerDataWroteFromBacklog(source, tokenType: pixel.tokenType), frequency: .dailyAndCount)
-        case .failedToWriteDataFromBacklog:
-            pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerFailedToWriteDataFromBacklog(source, tokenType: pixel.tokenType), frequency: .dailyAndCount)
+        case .keychainBacklog(let event):
+            switch event {
+            case .deallocatedWithBacklog:
+                pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerDeallocatedWithBacklog(source, tokenType: event.tokenType), frequency: .dailyAndCount)
+            case .dataAddedToTheBacklog:
+                pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerDataAddedToTheBacklog(source, tokenType: event.tokenType), frequency: .dailyAndCount)
+            case .dataWroteFromBacklog:
+                pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerDataWroteFromBacklog(source, tokenType: event.tokenType), frequency: .dailyAndCount)
+            case .failedToWriteDataFromBacklog:
+                pixelKit?.fire(SubscriptionPixel.subscriptionKeychainManagerFailedToWriteDataFromBacklog(source, tokenType: event.tokenType), frequency: .dailyAndCount)
+            }
         }
     }
 }

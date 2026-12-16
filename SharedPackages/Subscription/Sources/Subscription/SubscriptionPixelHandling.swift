@@ -21,10 +21,11 @@ import Common
 import Networking
 import os.log
 
-/// Pixels handler
+/// Receives the framework's telemetry events. The app maps each event to its own pixel.
 public protocol SubscriptionPixelHandling {
+    /// Handles an event.
+    /// - Parameter pixel: The event to report.
     func handle(pixel: SubscriptionPixelType)
-    func handle(pixel: KeychainManager.Pixel)
 }
 
 extension SubscriptionPixelHandling {

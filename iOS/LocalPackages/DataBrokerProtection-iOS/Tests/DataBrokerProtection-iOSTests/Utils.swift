@@ -21,6 +21,7 @@ import Common
 import FoundationExtensions
 import Persistence
 import SwiftUI
+@_spi(Testing) import Subscription
 @testable import DataBrokerProtection_iOS
 import DataBrokerProtectionCore
 import DataBrokerProtectionCoreTestsUtils
@@ -210,6 +211,7 @@ enum DBPIOSManagerTestUtils {
                 featureFlagger: featureFlagger,
                 settings: DataBrokerProtectionSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!),
                 subscriptionManager: MockDataBrokerProtectionSubscriptionManaging(),
+                subscriptionStatusProvider: SubscriptionManagerMock(),
                 wideEvent: nil,
                 eventsHandler: eventsHandler,
                 freemiumDBPUserStateManager: (freemiumDBPUserStateManagerOverride ?? freemiumDBPUserStateManager),

@@ -164,28 +164,59 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertEqual(pixelKitMock.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionStripePlanChangeSuccess, frequency: .dailyAndCount)])
     }
 
-    func testCompleteStripePayment_WhenFetchingTheSubscriptionFails_RefreshesTheToken() async throws {
-        mockSubscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noLocalSubscription)
+    func testCompleteStripePayment_WhenTheSubscriptionIsActivated_SetsNoErrorAndDoesNotClearTheCache() async throws {
+        let stripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+        mockSubscriptionManager.stripePurchaseFlow = stripePurchaseFlow
 
         _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
 
-        XCTAssertEqual(mockSubscriptionManager.accountForceRefreshCalls, [true])
+        XCTAssertEqual(stripePurchaseFlow.completeSubscriptionPurchaseCallCount, 1)
+        XCTAssertNil(sut.transactionError)
+        XCTAssertEqual(sut.transactionStatus, .idle)
+        XCTAssertEqual(mockSubscriptionManager.clearSubscriptionCacheCallCount, 0)
     }
 
-    func testCompleteStripePayment_WhenThereIsNoSubscription_RefreshesTheToken() async throws {
-        mockSubscriptionManager.resultSubscription = nil
+    func testCompleteStripePayment_WhenActivationFails_SetsNoErrorGoesBackToSettingsAndFiresNoSuccessPixel() async throws {
+        let stripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+        stripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        mockSubscriptionManager.stripePurchaseFlow = stripePurchaseFlow
+        var backToSettingsCount = 0
+        sut.onBackToSettings = { backToSettingsCount += 1 }
 
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertNil(sut.transactionError)
+        XCTAssertEqual(sut.transactionStatus, .idle)
+        XCTAssertEqual(backToSettingsCount, 1)
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [])
+    }
+
+    @MainActor
+    func testCompleteStripePayment_WhenPlanChangeActivationFails_CompletesThePlanChangeWideEventWithMissingEntitlements() async throws {
+        // Given a Stripe plan change in progress
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.expiredStripeSubscription)
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        let stripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+        stripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        mockSubscriptionManager.stripePurchaseFlow = stripePurchaseFlow
+        _ = await sut.subscriptionChangeSelected(params: ["id": "yearly-pro", "change": "upgrade"],
+                                                 original: WKScriptMessage.mock(name: "subscriptionChangeSelected", body: ""))
+        XCTAssertNotNil(mockWideEvent.started.first as? SubscriptionPlanChangeWideEventData)
+
+        var backToSettingsCount = 0
+        sut.onBackToSettings = { backToSettingsCount += 1 }
+
+        // When
         _ = try await sut.completeStripePayment(params: ["change": "upgrade"], original: WKScriptMessage.mock())
 
-        XCTAssertEqual(mockSubscriptionManager.accountForceRefreshCalls, [true])
-    }
-
-    func testCompleteStripePayment_WhenTheSubscriptionIsFetched_LeavesTheRefreshToTheFetch() async throws {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.appleSubscription)
-
-        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
-
-        XCTAssertEqual(mockSubscriptionManager.accountForceRefreshCalls, [])
+        // Then
+        XCTAssertNil(sut.transactionError)
+        XCTAssertEqual(backToSettingsCount, 1)
+        XCTAssertEqual(mockWideEvent.completions.count, 1)
+        let completion = try XCTUnwrap(mockWideEvent.completions.first)
+        XCTAssertTrue(completion.0 is SubscriptionPlanChangeWideEventData)
+        XCTAssertEqual(completion.1, .unknown(reason: SubscriptionPlanChangeWideEventData.StatusReason.missingEntitlements.rawValue))
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [])
     }
 
     func testGetFeatureConfig_WhenStripeSupported_ReturnsCorrectConfig() async throws {
@@ -1527,6 +1558,48 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         _ = await sut.subscriptionSelected(params: ["id": "yearly"], original: message)
 
         await fulfillment(of: [newSubscription], timeout: 1.0)
+        withExtendedLifetime(webView) {}
+    }
+
+    @MainActor
+    func testSubscriptionSelected_WhenThePurchaseIsMissingEntitlements_KeepsTheUserSignedInAndLeavesTheWideEventOpen() async throws {
+        let token = OAuthTokensFactory.makeValidTokenContainer()
+        mockSubscriptionManager.resultTokenContainer = token
+        mockSubscriptionManager.resultStorePurchaseManager = StorePurchaseManagerMock()
+        let purchaseFlow = AppStorePurchaseFlowMock()
+        purchaseFlow.purchaseSubscriptionResult = .success((transactionJWS: "jws", isFreeTrial: false, accountCreationDuration: nil))
+        purchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        let sut = makeFeature(notificationCenter: MockUNUserNotificationCenter(),
+                              scheduler: SubscriptionExpirationReminderSchedulerMock(),
+                              appStorePurchaseFlow: purchaseFlow)
+
+        let webView = MockURLWebView(url: URL(string: "https://duckduckgo.com/subscriptions")!)
+        let message = WKScriptMessage.mock(name: "subscriptionSelected", body: "", webView: webView)
+        _ = await sut.subscriptionSelected(params: ["id": "yearly"], original: message)
+
+        XCTAssertEqual(mockSubscriptionManager.resultTokenContainer, token)
+        XCTAssertEqual(sut.transactionError, .missingEntitlements)
+        XCTAssertNil(SubscriptionTransactionErrorAlert.displayContent(for: .missingEntitlements))
+        XCTAssertFalse(mockWideEvent.completions.contains { $0.0 is SubscriptionPurchaseWideEventData })
+        withExtendedLifetime(webView) {}
+    }
+
+    @MainActor
+    func testSubscriptionSelected_WhenThePurchaseConfirmationFailsOtherwise_SignsTheUserOut() async throws {
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        mockSubscriptionManager.resultStorePurchaseManager = StorePurchaseManagerMock()
+        let purchaseFlow = AppStorePurchaseFlowMock()
+        purchaseFlow.purchaseSubscriptionResult = .success((transactionJWS: "jws", isFreeTrial: false, accountCreationDuration: nil))
+        purchaseFlow.completeSubscriptionPurchaseResult = .failure(.purchaseFailed(AppStoreRestoreFlowError.subscriptionExpired))
+        let sut = makeFeature(notificationCenter: MockUNUserNotificationCenter(),
+                              scheduler: SubscriptionExpirationReminderSchedulerMock(),
+                              appStorePurchaseFlow: purchaseFlow)
+
+        let webView = MockURLWebView(url: URL(string: "https://duckduckgo.com/subscriptions")!)
+        let message = WKScriptMessage.mock(name: "subscriptionSelected", body: "", webView: webView)
+        _ = await sut.subscriptionSelected(params: ["id": "yearly"], original: message)
+
+        XCTAssertNil(mockSubscriptionManager.resultTokenContainer)
         withExtendedLifetime(webView) {}
     }
 

@@ -74,26 +74,16 @@ final class VPNSubscriptionEventsHandler {
     }
 
     private func subscribeToEntitlementChanges() {
-        NotificationCenter.default
-            .publisher(for: .entitlementsDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                guard let self else { return }
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard case .entitlementsChanged = update.event, let self else { return }
 
-                Task {
-                    Logger.networkProtection.log("Entitlements did change notification received")
-                    guard let userInfo = notification.userInfo,
-                          let payload = EntitlementsDidChangePayload(notificationUserInfo: userInfo) else {
-                        assertionFailure("Missing entitlements payload")
-                        Logger.subscription.fault("Missing entitlements payload")
-                        return
-                    }
-
-                    let hasEntitlements = payload.entitlements.contains(.networkProtection)
-                    await self.handleEntitlementsChangeNotification(hasEntitlements: hasEntitlements, sourceObject: notification.object)
-                }
+            Task {
+                Logger.networkProtection.log("Entitlements change received")
+                let hasEntitlements = update.entitlements.contains(.networkProtection)
+                await self.handleEntitlementsChangeNotification(hasEntitlements: hasEntitlements, sourceObject: self.subscriptionManager)
             }
-            .store(in: &cancellables)
+        }
+        .store(in: &cancellables)
     }
 
     private func performClientCheck(trigger: VPNSubscriptionClientCheckPixel.Trigger) {
@@ -170,39 +160,30 @@ final class VPNSubscriptionEventsHandler {
     }
 
     private func registerForSubscriptionAccountManagerEvents() {
-        NotificationCenter.default
-            .publisher(for: .accountDidSignIn)
-            .sink { [weak self] notification in
-                self?.handleAccountDidSignIn(notification)
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard update.event == .authenticationChanged else { return }
+            if update.isAuthenticated {
+                self?.handleAccountDidSignIn()
+            } else {
+                self?.handleAccountDidSignOut()
             }
-            .store(in: &cancellables)
-
-        NotificationCenter.default
-            .publisher(for: .accountDidSignOut)
-            .sink { [weak self] notification in
-                self?.handleAccountDidSignOut(notification)
-            }
-            .store(in: &cancellables)
+        }
+        .store(in: &cancellables)
     }
 
-    private func handleAccountDidSignIn(_ notification: Notification) {
+    private func handleAccountDidSignIn() {
         Task { @MainActor in
-            guard subscriptionManager.isUserAuthenticated else {
-                assertionFailure("[NetP Subscription] AccountManager signed in but token could not be retrieved")
-                return
-            }
-
             let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
 
             PixelKit.fire(
                 VPNSubscriptionStatusPixel.signedIn(
                     isSubscriptionActive: isSubscriptionActive,
-                    sourceObject: notification.object),
+                    sourceObject: subscriptionManager),
                 frequency: .dailyAndCount)
         }
     }
 
-    private func handleAccountDidSignOut(_ notification: Notification) {
+    private func handleAccountDidSignOut() {
         Task { @MainActor in
             print("[NetP Subscription] Deleted NetP auth token after signing out from Subscription")
 
@@ -211,7 +192,7 @@ final class VPNSubscriptionEventsHandler {
             PixelKit.fire(
                 VPNSubscriptionStatusPixel.signedOut(
                     isSubscriptionActive: isSubscriptionActive,
-                    sourceObject: notification.object),
+                    sourceObject: subscriptionManager),
                 frequency: .dailyAndCount)
 
             try? await vpnUninstaller.uninstall(removeSystemExtension: false, showNotification: true)

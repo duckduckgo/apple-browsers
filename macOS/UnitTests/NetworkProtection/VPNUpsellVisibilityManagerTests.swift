@@ -107,7 +107,7 @@ final class VPNUpsellVisibilityManagerTests: XCTestCase {
 
         // When
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
-        notificationCenter.post(name: .entitlementsDidChange, object: nil)
+        mockSubscriptionManager.sendUpdate(.entitlementsChanged(userInitiated: false))
 
         // Then
         wait(for: [expectation], timeout: 1.0)

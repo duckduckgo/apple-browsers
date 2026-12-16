@@ -45,18 +45,15 @@ public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting 
     private let appStorePurchaseFlow: AppStorePurchaseFlow
     private let wideEvent: WideEventManaging
     private let pendingTransactionHandler: PendingTransactionHandling
-    private let notificationCenter: NotificationCenter
 
     public init(subscriptionManager: any SubscriptionStatusProviding,
                 appStorePurchaseFlow: AppStorePurchaseFlow,
                 wideEvent: WideEventManaging,
-                pendingTransactionHandler: PendingTransactionHandling,
-                notificationCenter: NotificationCenter = .default) {
+                pendingTransactionHandler: PendingTransactionHandling) {
         self.subscriptionManager = subscriptionManager
         self.appStorePurchaseFlow = appStorePurchaseFlow
         self.wideEvent = wideEvent
         self.pendingTransactionHandler = pendingTransactionHandler
-        self.notificationCenter = notificationCenter
     }
 
     @MainActor
@@ -134,7 +131,6 @@ public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting 
         switch completeResult {
         case .success:
             Logger.subscription.log("[TierChange] Tier change completed successfully")
-            notificationCenter.post(name: .subscriptionDidChange, object: self)
             setTransactionStatus?(.idle)
             await pushPurchaseUpdate?(.completed)
             wideData.confirmationDuration?.complete()

@@ -26,11 +26,11 @@ final class SubscriptionEndpointServiceMock: SubscriptionEndpointService {
     // MARK: - Subscription
 
     public var getSubscriptionCalled: Bool = false
-    public var onGetSubscription: ((String) -> Void)?
+    public var onGetSubscription: ((String) async -> Void)?
     public var getSubscriptionResult: Result<DuckDuckGoSubscription, SubscriptionEndpointServiceError>?
     public func getSubscription(accessToken: String) async throws -> DuckDuckGoSubscription {
         getSubscriptionCalled = true
-        onGetSubscription?(accessToken)
+        await onGetSubscription?(accessToken)
         switch getSubscriptionResult! {
         case .success(let subscription): return subscription
         case .failure(let error): throw error

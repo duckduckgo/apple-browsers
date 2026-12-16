@@ -19,6 +19,7 @@
 
 import Combine
 import Foundation
+import Subscription
 
 /// Notifies when AI Chat needs to reload because the subscription changed.
 ///
@@ -30,36 +31,25 @@ protocol SubscriptionAIChatStateHandling: AnyObject {
 
 final class SubscriptionAIChatStateHandler: SubscriptionAIChatStateHandling {
     var onSubscriptionStateChanged: (() -> Void)?
-    private var subscriptionCancellables = Set<AnyCancellable>()
+    private var subscriptionUpdatesObservation: AnyCancellable?
 
-    init() {
-        setupSubscriptionStateObservers()
-    }
-
-    private func setupSubscriptionStateObservers() {
-        NotificationCenter.default.publisher(for: .subscriptionDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.handleSubscriptionStateChange(notification)
+    /// - Parameters:
+    ///   - subscriptionStatusProvider: Where sign-ins, sign-outs, entitlement and subscription changes are observed.
+    ///   - coalescingInterval: How long to wait for further changes before calling `onSubscriptionStateChanged` once for all of them.
+    init(subscriptionStatusProvider: any SubscriptionStatusProviding,
+         coalescingInterval: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(100)) {
+        subscriptionUpdatesObservation = subscriptionStatusProvider.subscriptionUpdatesPublisher()
+            .filter { update in
+                switch update.event {
+                case .authenticationChanged, .entitlementsChanged, .subscriptionChanged:
+                    return true
+                case .current, .purchased, .activationPendingChanged:
+                    return false
+                }
             }
-            .store(in: &subscriptionCancellables)
-
-        NotificationCenter.default.publisher(for: .accountDidSignIn)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.handleSubscriptionStateChange(notification)
+            .debounce(for: coalescingInterval, scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.onSubscriptionStateChanged?()
             }
-            .store(in: &subscriptionCancellables)
-
-        NotificationCenter.default.publisher(for: .accountDidSignOut)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.handleSubscriptionStateChange(notification)
-            }
-            .store(in: &subscriptionCancellables)
-    }
-
-    private func handleSubscriptionStateChange(_ notification: Notification) {
-        onSubscriptionStateChanged?()
     }
 }

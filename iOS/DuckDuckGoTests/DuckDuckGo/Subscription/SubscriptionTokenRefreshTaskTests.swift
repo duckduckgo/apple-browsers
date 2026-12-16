@@ -21,7 +21,7 @@ import BackgroundTasks
 import Foundation
 import Testing
 @testable import DuckDuckGo
-import Subscription
+@_spi(Testing) import Subscription
 @_spi(Testing) import Networking
 @_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit
@@ -40,6 +40,7 @@ struct SubscriptionTokenRefreshTaskTests {
         let provider: FakeTokenProvider
         let scheduler: RecordingScheduler
         let notificationCenter: NotificationCenter
+        let subscriptionManager: SubscriptionManagerMock
         let debugSettings: SubscriptionTokenRefreshDebugSettings
         let internalUser: FlagState
         let pixels: PixelKitMock
@@ -53,6 +54,7 @@ struct SubscriptionTokenRefreshTaskTests {
         let provider = FakeTokenProvider(token: token)
         let scheduler = RecordingScheduler()
         let notificationCenter = NotificationCenter()
+        let subscriptionManager = SubscriptionManagerMock()
         let debugSettings = SubscriptionTokenRefreshDebugSettings(keyValueStore: InMemoryThrowingKeyValueStore())
         let intervals = SubscriptionTokenRefreshIntervals(debugSettings: debugSettings, isInternalUser: { internalUserState.isOn })
         let pixels = PixelKitMock()
@@ -62,6 +64,7 @@ struct SubscriptionTokenRefreshTaskTests {
                                                    retryInterval: intervals.retryInterval,
                                                    now: { now })
         let refreshTask = SubscriptionTokenRefreshTask(keepAlive: keepAlive,
+                                                       subscriptionStatusProvider: subscriptionManager,
                                                        scheduler: scheduler,
                                                        debugSettings: debugSettings,
                                                        retryInterval: intervals.retryInterval,
@@ -69,7 +72,7 @@ struct SubscriptionTokenRefreshTaskTests {
                                                        notificationCenter: notificationCenter,
                                                        now: { now })
         return Fixture(flag: flag, provider: provider, scheduler: scheduler, notificationCenter: notificationCenter,
-                       debugSettings: debugSettings, internalUser: internalUserState, pixels: pixels, refreshTask: refreshTask)
+                       subscriptionManager: subscriptionManager, debugSettings: debugSettings, internalUser: internalUserState, pixels: pixels, refreshTask: refreshTask)
     }
 
     // MARK: - Registration
@@ -312,15 +315,16 @@ struct SubscriptionTokenRefreshTaskTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("Sign-out cancels the scheduled task, also while off", .timeLimit(.minutes(1)))
-    func signOutCancels() async {
+    func signOutCancels() async throws {
         let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
         fixture.refreshTask.register()
         await fixture.refreshTask.refreshAndSchedule().value
 
         fixture.flag.isOn = false
         fixture.provider.token = nil
-        fixture.notificationCenter.post(name: .accountDidSignOut, object: nil)
+        fixture.subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []))
 
+        try await waitUntil { fixture.scheduler.events.last == .cancel }
         #expect(fixture.scheduler.events == [.submit(issuedAt.addingTimeInterval(.days(15))), .cancel])
 
         fixture.flag.isOn = true
@@ -341,7 +345,7 @@ struct SubscriptionTokenRefreshTaskTests {
         #expect(fixture.scheduler.submittedRequests.isEmpty)
 
         fixture.provider.token = token(issuedAt: issuedAt)
-        fixture.notificationCenter.post(name: .accountDidSignIn, object: nil)
+        fixture.subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: []))
 
         try await waitUntil { fixture.scheduler.events == [.cancel, .submit(issuedAt.addingTimeInterval(.days(15)))] }
         #expect(fixture.debugSettings.lastRun?.trigger == .signIn)
@@ -375,13 +379,14 @@ struct SubscriptionTokenRefreshTaskTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("Sign-out records nothing: the next run after it records no token and a cancelled task", .timeLimit(.minutes(1)))
-    func signOutThenRunRecordsNoToken() async {
+    func signOutThenRunRecordsNoToken() async throws {
         let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
         fixture.refreshTask.register()
         await fixture.refreshTask.refreshAndSchedule().value
 
         fixture.provider.token = nil
-        fixture.notificationCenter.post(name: .accountDidSignOut, object: nil)
+        fixture.subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []))
+        try await waitUntil { fixture.scheduler.events.last == .cancel }
         await fixture.refreshTask.refreshAndSchedule().value
 
         #expect(fixture.debugSettings.lastRun?.outcome == "no token")
@@ -499,7 +504,7 @@ struct SubscriptionTokenRefreshTaskTests {
         fixture.refreshTask.register()
 
         await fixture.refreshTask.refreshAndSchedule(trigger: .foreground).value
-        fixture.notificationCenter.post(name: .accountDidSignIn, object: nil)
+        fixture.subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: []))
         try await waitUntil { fixture.debugSettings.lastRun?.trigger == .signIn }
         fixture.provider.token = nil
         await fixture.refreshTask.refreshAndSchedule(trigger: .foreground).value

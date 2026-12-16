@@ -611,7 +611,6 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             Pixel.fireAttribution(pixel: .subscriptionSuccessfulSubscriptionAttribution, origin: subscriptionAttributionOrigin, freeTrial: freeTrialEligible, subscriptionDataReporter: subscriptionDataReporter)
             fireFreemiumUpsellPixel()
             setTransactionStatus(.idle)
-            NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
             NotificationCenter.default.post(name: .userDidStartNewSubscription, object: self)
             await pushPurchaseUpdate(originalMessage: message, purchaseUpdate: PurchaseUpdate.completed)
 
@@ -629,7 +628,9 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         case .failure(let error):
             Logger.subscription.error("App store complete subscription purchase error: \(error, privacy: .public)")
 
-            await subscriptionManager.signOut(notifyUI: true)
+            if error != .missingEntitlements {
+                await subscriptionManager.signOut(notifyUI: true)
+            }
 
             setTransactionStatus(.idle)
             setTransactionError(.missingEntitlements)
@@ -803,22 +804,29 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         let isPlanChange = (planChangeWideEventData != nil)
         setTransactionStatus(isPlanChange ? .planChangePolling : .polling)
 
-        subscriptionManager.clearSubscriptionCache()
-        if (try? await subscriptionManager.getSubscription(forceRefresh: true)) == nil {
-            _ = try? await subscriptionManager.account(forceRefresh: true)
-        }
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
-        let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
-        pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
+        switch await subscriptionManager.makeStripePurchaseFlow().completeSubscriptionPurchase() {
+        case .success:
+            let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
+            pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
 
-        if let data = planChangeWideEventData {
-            data.confirmationDuration?.complete()
-            wideEvent.updateFlow(data)
-            wideEvent.completeFlow(data, status: .success, onComplete: { _, _ in })
-            planChangeWideEventData = nil
+            if let data = planChangeWideEventData {
+                data.confirmationDuration?.complete()
+                wideEvent.updateFlow(data)
+                wideEvent.completeFlow(data, status: .success, onComplete: { _, _ in })
+                planChangeWideEventData = nil
+            }
+            setTransactionStatus(.idle)
+        case .failure(let error):
+            Logger.subscription.error("Stripe payment completed but the subscription isn't active: \(error, privacy: .public)")
+            if let data = planChangeWideEventData {
+                wideEvent.completeFlow(data,
+                                       status: .unknown(reason: SubscriptionPlanChangeWideEventData.StatusReason.missingEntitlements.rawValue),
+                                       onComplete: { _, _ in })
+                planChangeWideEventData = nil
+            }
+            setTransactionStatus(.idle)
+            onBackToSettings?()
         }
-
-        setTransactionStatus(.idle)
         return [String: String]()
     }
 
@@ -1088,7 +1096,7 @@ extension Pixel {
 }
 
 extension NSNotification.Name {
-    /// A purchase started a new subscription. Unlike `.userDidPurchaseSubscription`, plan changes and restores of an
+    /// A purchase started a new subscription. Unlike the `.purchased` subscription update, plan changes and restores of an
     /// existing subscription don't post it.
     static let userDidStartNewSubscription = Notification.Name("com.duckduckgo.subscription.userDidStartNewSubscription")
 }

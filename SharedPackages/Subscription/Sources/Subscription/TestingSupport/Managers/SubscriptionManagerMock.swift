@@ -63,9 +63,36 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         restoreMissingTokenIfPossibleCallCount += 1
     }
 
+    /// Whether a purchase waits for activation. Set it, then call `sendUpdate(.activationPendingChanged)` to deliver the change.
+    public var isActivationPending = false
+
+    /// The `userInitiated` value of every `activatePendingSubscriptionIfNeeded(userInitiated:)` call, in order.
+    public private(set) var activatePendingSubscriptionCalls: [Bool] = []
+    /// When set, `activatePendingSubscriptionIfNeeded(userInitiated:)` calls it after recording the call.
+    public var onActivatePendingSubscription: ((Bool) async -> Void)?
+    public func activatePendingSubscriptionIfNeeded(userInitiated: Bool) async {
+        activatePendingSubscriptionCalls.append(userInitiated)
+        await onActivatePendingSubscription?(userInitiated)
+    }
+
+    /// The `isFreeTrial` value of every `markActivationPending(isFreeTrial:)` call, in order.
+    public private(set) var markedActivationPendingIsFreeTrial: [Bool?] = []
+    /// The number of times `markActivationPending(isFreeTrial:)` was called.
+    public var markActivationPendingCallCount: Int { markedActivationPendingIsFreeTrial.count }
+    public func markActivationPending(isFreeTrial: Bool?) {
+        markedActivationPendingIsFreeTrial.append(isFreeTrial)
+        isActivationPending = true
+        sendUpdate(.activationPendingChanged)
+    }
+
     public var resultSubscription: Result<DuckDuckGoSubscription, Error>?
+    /// When true, `getSubscriptionFrom(lastTransactionJWSRepresentation:)` returns nil: the account has no subscription.
+    public var getSubscriptionFromReturnsNil = false
     public var onGetSubscription: (() -> Void)?
     public func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription? {
+        if getSubscriptionFromReturnsNil {
+            return nil
+        }
         switch resultSubscription {
         case .success(let success):
             return success
@@ -202,6 +229,29 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         resultTokenContainer != nil
     }
 
+    private lazy var updateBroadcaster = SubscriptionUpdateBroadcaster { [weak self] in
+        (self?.isUserAuthenticated ?? false,
+         self?.resultTokenContainer?.decodedAccessToken.subscriptionEntitlements ?? [],
+         self?.isActivationPending ?? false)
+    }
+
+    public func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate> {
+        updateBroadcaster.updates()
+    }
+
+    /// Delivers `event` to the open update streams, with the mock's current state: `isUserAuthenticated`, the
+    /// entitlements of `resultTokenContainer`, and `isActivationPending`.
+    /// - Parameter event: The event to deliver.
+    public func sendUpdate(_ event: SubscriptionEvent) {
+        updateBroadcaster.update { [event] }
+    }
+
+    /// Delivers `update` as it is to the open update streams.
+    /// - Parameter update: The update to deliver.
+    public func sendUpdate(_ update: SubscriptionUpdate) {
+        updateBroadcaster.deliver(update)
+    }
+
     public var localTokenStateResult: LocalSubscriptionTokenState?
     public func localTokenState() -> LocalSubscriptionTokenState {
         if let localTokenStateResult {
@@ -277,8 +327,16 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         resultTokenContainer = nil
     }
 
-    public func clearSubscriptionCache() {
+    /// The `isFreeTrial` value of every `reportPurchase(isFreeTrial:)` call, in order.
+    public private(set) var reportedPurchases: [Bool?] = []
+    public func reportPurchase(isFreeTrial: Bool?) {
+        reportedPurchases.append(isFreeTrial)
+        sendUpdate(.purchased(isFreeTrial: isFreeTrial))
+    }
 
+    public private(set) var clearSubscriptionCacheCallCount = 0
+    public func clearSubscriptionCache() {
+        clearSubscriptionCacheCallCount += 1
     }
 
     public var ingestSubscriptionCalled: Bool = false
@@ -298,7 +356,9 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         }
     }
 
+    public private(set) var getSubscriptionCallCount = 0
     public func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription? {
+        getSubscriptionCallCount += 1
         onGetSubscription?()
         switch resultSubscription {
         case .success(let success):

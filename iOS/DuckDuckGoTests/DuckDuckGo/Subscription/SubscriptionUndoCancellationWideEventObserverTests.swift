@@ -36,12 +36,6 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
         SubscriptionMockFactory.subscription(status: status)
     }
 
-    private func subscriptionChange(_ subscription: DuckDuckGoSubscription?) -> Notification {
-        Notification(name: .subscriptionDidChange,
-                     object: nil,
-                     userInfo: subscription.map { [UserDefaultsCacheKey.subscription: $0] })
-    }
-
     private func makeTappedInstrumentation(pixelKit: PixelKitMock, wideEvent: WideEventMock) -> SubscriptionUndoCancellationInstrumentation {
         let instrumentation = SubscriptionUndoCancellationInstrumentation(pixelFiring: pixelKit, wideEvent: wideEvent, now: { tapDate })
         instrumentation.keepSubscriptionTapped(subscription: subscription(status: .notAutoRenewable))
@@ -50,12 +44,12 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
 
     private func makeObserver(pixelKit: PixelKitMock,
                               wideEvent: WideEventMock,
-                              notificationCenter: NotificationCenter = .default,
+                              subscriptionManager: SubscriptionManagerMock = SubscriptionManagerMock(),
                               secondsSinceTap: TimeInterval = 17,
                               fetcher: @escaping () async throws -> DuckDuckGoSubscription? = { nil }) -> SubscriptionUndoCancellationWideEventObserver {
         SubscriptionUndoCancellationWideEventObserver(wideEvent: wideEvent,
                                                       pixelFiring: pixelKit,
-                                                      notificationCenter: notificationCenter,
+                                                      subscriptionStatusProvider: subscriptionManager,
                                                       subscriptionFetcher: fetcher,
                                                       now: { tapDate.addingTimeInterval(secondsSinceTap) })
     }
@@ -72,7 +66,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
         makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent).purchaseFlowReturned(with: .failure(.productNotOwned))
         let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent)
 
-        await observer.handleSubscriptionChange(subscriptionChange(subscription(status: .autoRenewable)))
+        await observer.handleSubscriptionChange(subscription(status: .autoRenewable))
 
         #expect(wideEvent.completions.map(\.1) == [.success()])
         #expect(pixelKit.actualFireCalls.last == ExpectedFireCall(pixel: SubscriptionPixel.subscriptionSettingsUndoCancellationSuccess(isTrial: false, method: .store),
@@ -88,7 +82,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
         makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent).purchaseFlowReturned(with: .failure(.productNotOwned))
         let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent)
 
-        await observer.handleSubscriptionChange(subscriptionChange(subscription(status: status)))
+        await observer.handleSubscriptionChange(subscription(status: status))
 
         #expect(wideEvent.completions.isEmpty)
         #expect(successPixelCount(pixelKit) == 0)
@@ -107,7 +101,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
             return renewed
         })
 
-        await observer.handleSubscriptionChange(subscriptionChange(nil))
+        await observer.handleSubscriptionChange(nil)
 
         #expect(wideEvent.completions.map(\.1) == [.success()])
         #expect(successPixelCount(pixelKit) == 1)
@@ -125,7 +119,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
             return renewed
         })
 
-        await observer.handleSubscriptionChange(subscriptionChange(nil))
+        await observer.handleSubscriptionChange(nil)
 
         #expect(wideEvent.completions.map(\.1) == (fetchSucceeds ? [.success()] : []))
     }
@@ -140,7 +134,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
         instrumentation.subscriptionRefreshedAfterPurchase(subscription(status: .notAutoRenewable))
         let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent)
 
-        await observer.handleSubscriptionChange(subscriptionChange(subscription(status: .autoRenewable)))
+        await observer.handleSubscriptionChange(subscription(status: .autoRenewable))
 
         #expect(successPixelCount(pixelKit) == 0)
         #expect(wideEvent.completions.map(\.1) == [.failure])
@@ -154,7 +148,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
         makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent).purchaseFlowReturned(with: .failure(.productNotOwned))
         let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent, secondsSinceTap: 17)
 
-        await observer.handleSubscriptionChange(subscriptionChange(subscription(status: .autoRenewable)))
+        await observer.handleSubscriptionChange(subscription(status: .autoRenewable))
 
         let data = try #require(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
         #expect(data.jsonParameters()["feature.data.ext.activation_latency_ms_bucketed"] as? String == "10000")
@@ -165,15 +159,15 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
     func postedSubscriptionChangeCompletesPendingFlow() async {
         let pixelKit = PixelKitMock()
         let wideEvent = WideEventMock()
-        let notificationCenter = NotificationCenter()
+        let subscriptionManager = SubscriptionManagerMock()
         makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent).purchaseFlowReturned(with: .failure(.productNotOwned))
-        let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent, notificationCenter: notificationCenter)
+        let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent, subscriptionManager: subscriptionManager)
         observer.startObservingSubscriptionChanges()
         defer { withExtendedLifetime(observer) {} }
 
         let status = await withCheckedContinuation { continuation in
             wideEvent.onComplete = { _, status in continuation.resume(returning: status) }
-            notificationCenter.post(subscriptionChange(subscription(status: .autoRenewable)))
+            subscriptionManager.sendUpdate(.subscriptionChanged(subscription(status: .autoRenewable)))
         }
 
         #expect(status == .success())

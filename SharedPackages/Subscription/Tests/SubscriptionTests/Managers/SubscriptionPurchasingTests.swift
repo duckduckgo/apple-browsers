@@ -115,6 +115,7 @@ final class SubscriptionPurchasingTests: XCTestCase {
                                           subscriptionEndpointService: SubscriptionEndpointServiceMock(),
                                           subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .staging,
                                                                                            purchasePlatform: .appStore),
+                                          process: .browser,
                                           pixelHandler: pixelHandler,
                                           initForPurchase: withStoreKit)
     }
@@ -126,6 +127,4 @@ private final class RecordingPixelHandler: SubscriptionPixelHandling {
     func handle(pixel: SubscriptionPixelType) {
         pixels.append(pixel)
     }
-
-    func handle(pixel: KeychainManager.Pixel) {}
 }

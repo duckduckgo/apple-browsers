@@ -18,6 +18,7 @@
 //
 
 import BackgroundTasks
+import Combine
 import Foundation
 import os.log
 import PixelKit
@@ -37,17 +38,21 @@ final class SubscriptionTokenRefreshTask {
     private let pixelFiring: PixelFiring?
     private let now: () -> Date
     private var observers: [NSObjectProtocol] = []
+    private var subscriptionUpdatesObservation: AnyCancellable?
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
     private let notificationCenter: NotificationCenter
 
     /// - Parameters:
     ///   - keepAlive: Decides when the token is refreshed and refreshes it.
+    ///   - subscriptionStatusProvider: Where sign-ins and sign-outs are observed.
     ///   - scheduler: Registers and submits the background task.
     ///   - debugSettings: Where each run is recorded for the debug menu. Nil records nothing.
     ///   - retryInterval: The delay before scheduling the task again when it expires before the run finishes.
     ///   - pixelFiring: Fires `SubscriptionTokenRefreshPixel` for the runs it reports.
-    ///   - notificationCenter: Where sign-ins, sign-outs and debug run requests are observed, and `.subscriptionTokenRefreshDidRun` is posted.
+    ///   - notificationCenter: Where debug run requests are observed, and `.subscriptionTokenRefreshDidRun` is posted.
     ///   - now: The current date.
     init(keepAlive: SubscriptionTokenKeepAlive,
+         subscriptionStatusProvider: any SubscriptionStatusProviding,
          scheduler: BGTaskScheduling = BGTaskScheduler.shared,
          debugSettings: SubscriptionTokenRefreshDebugStoring? = nil,
          retryInterval: @escaping () -> TimeInterval = { SubscriptionTokenKeepAlive.defaultRetryInterval },
@@ -55,6 +60,7 @@ final class SubscriptionTokenRefreshTask {
          notificationCenter: NotificationCenter = .default,
          now: @escaping () -> Date = Date.init) {
         self.keepAlive = keepAlive
+        self.subscriptionStatusProvider = subscriptionStatusProvider
         self.scheduler = scheduler
         self.debugSettings = debugSettings
         self.retryInterval = retryInterval
@@ -84,14 +90,16 @@ final class SubscriptionTokenRefreshTask {
             Logger.subscriptionTokenKeepAlive.error("Failed to register the background task \(Self.taskIdentifier, privacy: .public)")
         }
 
-        observers.append(notificationCenter.addObserver(forName: .accountDidSignIn, object: nil, queue: nil) { [weak self] _ in
-            Logger.subscriptionTokenKeepAlive.log("Sign-in observed")
-            self?.refreshAndSchedule(trigger: .signIn)
-        })
-        observers.append(notificationCenter.addObserver(forName: .accountDidSignOut, object: nil, queue: nil) { [weak self] _ in
-            Logger.subscriptionTokenKeepAlive.log("Sign-out observed")
-            self?.cancelScheduledTask()
-        })
+        subscriptionUpdatesObservation = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            guard update.event == .authenticationChanged else { return }
+            if update.isAuthenticated {
+                Logger.subscriptionTokenKeepAlive.log("Sign-in observed")
+                self?.refreshAndSchedule(trigger: .signIn)
+            } else {
+                Logger.subscriptionTokenKeepAlive.log("Sign-out observed")
+                self?.cancelScheduledTask()
+            }
+        }
         observers.append(notificationCenter.addObserver(forName: .subscriptionTokenRefreshDebugRunRequested, object: nil, queue: nil) { [weak self] _ in
             Logger.subscriptionTokenKeepAlive.log("Run requested from the debug menu")
             self?.refreshAndSchedule(trigger: .debugMenu)

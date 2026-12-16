@@ -98,6 +98,7 @@ final class DefaultAppStoreRestoreFlow: AppStoreRestoreFlow {
             return .failure(.missingAccountOrTransactions)
         }
 
+        let wasSignedIn = subscriptionManager.isUserAuthenticated
         do {
             if let subscription = try await subscriptionManager.getSubscriptionFrom(lastTransactionJWSRepresentation: lastTransactionJWSRepresentation),
                subscription.isActive {
@@ -105,8 +106,8 @@ final class DefaultAppStoreRestoreFlow: AppStoreRestoreFlow {
                 return .success(lastTransactionJWSRepresentation)
             } else {
                 Logger.subscriptionAppStoreRestoreFlow.error("Subscription expired")
-                // Removing all traces of the subscription and the account
-                await subscriptionManager.signOut(notifyUI: false)
+                // Removing all traces of the subscription and the account. Only a user who was signed in sees a sign-out
+                await subscriptionManager.signOut(notifyUI: wasSignedIn)
                 return .failure(.subscriptionExpired)
             }
         } catch {
@@ -133,14 +134,15 @@ final class DefaultAppStoreRestoreFlow: AppStoreRestoreFlow {
     public func restoreSubscriptionAfterExpiredRefreshToken() async throws {
         Logger.subscriptionAppStoreRestoreFlow.log("Restoring subscription after expired refresh token")
 
-        // Clear subscription Cache
-        subscriptionManager.clearSubscriptionCache()
-
         guard let lastTransactionJWSRepresentation = await storePurchaseManager.mostRecentTransaction() else {
             Logger.subscriptionAppStoreRestoreFlow.error("Missing last transaction")
             throw AppStoreRestoreFlowError.missingAccountOrTransactions
         }
 
-        _ = try await subscriptionManager.getSubscriptionFrom(lastTransactionJWSRepresentation: lastTransactionJWSRepresentation)
+        // The activation caches the restored subscription; the cache is cleared only when the account has none,
+        // so a failed attempt keeps the cached subscription
+        if try await subscriptionManager.getSubscriptionFrom(lastTransactionJWSRepresentation: lastTransactionJWSRepresentation) == nil {
+            subscriptionManager.clearSubscriptionCache()
+        }
     }
 }

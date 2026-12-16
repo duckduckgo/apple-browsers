@@ -18,6 +18,7 @@
 
 import XCTest
 import Common
+import FoundationExtensions
 import JWTKit
 @_spi(Testing) @_spi(SubscriptionDebug) @testable import Subscription
 @_spi(Testing) @testable import Networking
@@ -35,6 +36,8 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
     private var pixelHandler: RecordingPixelHandler!
     private var oAuthClient: DefaultOAuthClient!
     private var subscriptionManager: DefaultSubscriptionManager!
+    /// The current date of the manager and its recovery strategies.
+    private var now = Date()
 
     private let storedBackup = OAuthTokensFactory.makeTokenContainer(accessToken: "backupA", refreshToken: "backupR")
 
@@ -46,12 +49,14 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
         primaryStorage = MockTokenStorage()
         backupStorage = MockTokenStorage(tokenContainer: storedBackup)
         appStoreRestoreFlow = AppStoreRestoreFlowMock()
-        appStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshTokenError = NSError(domain: "AppStore", code: 1)
+        appStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
         pixelHandler = RecordingPixelHandler()
         refresher = DefaultTokenRefresher(authService: oAuthService, clientID: "c", refreshEventMapping: nil)
 
         let userDefaults = UserDefaults(suiteName: "SubscriptionManagerBackupDisabledTests.\(UUID().uuidString)")!
         isBackupEnabled = false
+        now = Date()
+        let currentDate = { [weak self] in self?.now ?? Date() }
         oAuthClient = DefaultOAuthClient(tokensStorage: primaryStorage,
                                          authService: oAuthService,
                                          refreshEventMapping: nil,
@@ -70,15 +75,18 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
             subscriptionEndpointService: subscriptionEndpointService,
             subscriptionCachingService: SubscriptionCachingServiceMock(),
             subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),
+            process: .browser,
             pixelHandler: pixelHandler,
             wideEvent: wideEvent,
             isAuthV2WideEventEnabled: { true },
-            authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent, isFeatureEnabled: { true })
+            authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent, isFeatureEnabled: { true }),
+            now: currentDate
         )
-        let backupRecovery = BackupTokenRecovery(oAuthClient: oAuthClient, pixelHandler: pixelHandler)
+        let backupRecovery = BackupTokenRecovery(oAuthClient: oAuthClient, pixelHandler: pixelHandler, now: currentDate)
         let appStoreRecovery = AppStoreTokenRecovery(purchasePlatform: .appStore, restoreFlow: appStoreRestoreFlow)
         subscriptionManager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [backupRecovery, appStoreRecovery],
-                                                                                missingTokenStrategies: [backupRecovery])
+                                                                                missingTokenStrategies: [backupRecovery],
+                                                                                now: currentDate)
     }
 
     override func tearDown() {
@@ -149,7 +157,7 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
 
         XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 0)
         XCTAssertEqual(pixelHandler.backupPixels.count, 0)
-        XCTAssertFalse(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
         XCTAssertNil(try primaryStorage.getTokenContainer())
         XCTAssertEqual(try backupStorage.getTokenContainer(), storedBackup)
     }
@@ -173,7 +181,7 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
         XCTAssertEqual(oAuthService.refreshAccessTokenRequestedTokens.suffix(2), ["backupR", "backupR"])
         XCTAssertEqual(try primaryStorage.getTokenContainer(), restoredPrimary)
         XCTAssertEqual(try backupStorage.getTokenContainer(), restoredBackup)
-        XCTAssertTrue(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
         XCTAssertEqual(pixelHandler.backupPixels, [.backupRestored(.missingToken)])
     }
 
@@ -190,8 +198,58 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
         XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 0)
         XCTAssertNil(try primaryStorage.getTokenContainer())
         XCTAssertNil(try backupStorage.getTokenContainer())
-        XCTAssertFalse(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
         XCTAssertEqual(pixelHandler.backupPixels.count, 0)
+    }
+
+    // MARK: - Flag turned off and on while a restore is pending
+
+    func testRestorePendingWhileOn_thenOff_signsOutKeepingTheBackup_thenOn_restoresIt() async throws {
+        // On: a signed-in user loses the current token and the backup restore fails temporarily
+        isBackupEnabled = true
+        let start = now
+        let signedIn = OAuthTokensFactory.makeTokenContainer(accessToken: "currentA", refreshToken: "currentR")
+        try primaryStorage.saveTokenContainer(signedIn)
+        _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
+        try primaryStorage.saveTokenContainer(nil)
+
+        do {
+            _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
+            XCTFail("Expected error")
+        } catch {
+            guard case .tokenTemporarilyUnavailable = error else { return XCTFail("Expected tokenTemporarilyUnavailable, got \(error)") }
+        }
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
+        XCTAssertEqual(try backupStorage.getTokenContainer(), storedBackup)
+
+        // Off, past the retry window: nothing can restore the token, so the user is signed out and the backup kept
+        isBackupEnabled = false
+        now = start + .minutes(6)
+        do {
+            _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
+            XCTFail("Expected error")
+        } catch {
+            XCTAssertEqual(error, .noTokenAvailable)
+        }
+        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
+        XCTAssertNil(try primaryStorage.getTokenContainer())
+        XCTAssertEqual(try backupStorage.getTokenContainer(), storedBackup)
+
+        // On again: the kept backup is restored and the user is signed in with its entitlements
+        isBackupEnabled = true
+        oAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
+        let restoredBackup = OAuthTokensFactory.makeTokenContainer(accessToken: "restoredBackupA", refreshToken: "restoredBackupR")
+        let restoredPrimary = TokenContainer(accessToken: "restoredA", refreshToken: "restoredR",
+                                             decodedAccessToken: JWTAccessToken.mock, decodedRefreshToken: JWTRefreshToken.mock)
+        await refresher.setTestingDecodedTokenContainers([restoredBackup, restoredPrimary])
+        await subscriptionManager.restoreMissingTokenIfPossible()
+
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
+        XCTAssertEqual(try primaryStorage.getTokenContainer(), restoredPrimary)
+        XCTAssertEqual(try backupStorage.getTokenContainer(), restoredBackup)
+        XCTAssertFalse(restoredPrimary.decodedAccessToken.subscriptionEntitlements.isEmpty)
+        XCTAssertEqual(subscriptionManager.cachedUserEntitlements, restoredPrimary.decodedAccessToken.subscriptionEntitlements)
     }
 }
 
@@ -219,6 +277,4 @@ private final class RecordingPixelHandler: SubscriptionPixelHandling {
     func handle(pixel: SubscriptionPixelType) {
         handledPixels.append(pixel)
     }
-
-    func handle(pixel: KeychainManager.Pixel) { }
 }

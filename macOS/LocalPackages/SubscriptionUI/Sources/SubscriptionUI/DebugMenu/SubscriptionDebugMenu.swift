@@ -38,7 +38,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
 
     var currentViewController: () -> NSViewController?
     let subscriptionManager: any MainAppSubscription
-    let subscriptionUserDefaults: UserDefaults
+    let subscriptionDebugSettings: SubscriptionDebugSettings
     let wideEvent: WideEventManaging
     let subscriptionSelectionHandler: SubscriptionSelectionHandler?
     let makeTokensDebugModel: (@MainActor () -> SubscriptionTokensDebugViewModel)?
@@ -67,7 +67,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         self.currentViewController = currentViewController
         self.openSubscriptionTab = openSubscriptionTab
         self.subscriptionManager = subscriptionManager
-        self.subscriptionUserDefaults = subscriptionUserDefaults
+        self.subscriptionDebugSettings = SubscriptionDebugSettings(userDefaults: subscriptionUserDefaults)
         self.wideEvent = wideEvent
         self.subscriptionSelectionHandler = subscriptionSelectionHandler
         self.makeTokensDebugModel = makeTokensDebugModel
@@ -209,7 +209,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     private func makeRegionOverrideItemSubmenu() -> NSMenu {
         let menu = NSMenu(title: "")
 
-        let currentRegionOverride = subscriptionUserDefaults.storefrontRegionOverride
+        let currentRegionOverride = subscriptionDebugSettings.storefrontRegionOverride
 
         let usaItem = NSMenuItem(title: "USA", action: #selector(setRegionOverrideToUSA), target: self)
         if currentRegionOverride == .usa {
@@ -237,7 +237,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         menu.addItem(.separator())
 
         let noProductsItem = NSMenuItem(title: "Load no products (relaunch)", action: #selector(toggleNoProductsOverride), target: self)
-        noProductsItem.state = subscriptionUserDefaults.noSubscriptionProductsOverride ? .on : .off
+        noProductsItem.state = subscriptionDebugSettings.noSubscriptionProductsOverride ? .on : .off
         menu.addItem(noProductsItem)
 
         return menu
@@ -494,7 +494,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     }
 
     @IBAction func toggleNoProductsOverride(_ sender: Any?) {
-        subscriptionUserDefaults.noSubscriptionProductsOverride.toggle()
+        subscriptionDebugSettings.noSubscriptionProductsOverride.toggle()
 
         Task {
             await subscriptionManager.updateAvailableProducts()
@@ -502,7 +502,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     }
 
     private func updateRegionOverride(to region: SubscriptionRegion?) {
-        self.subscriptionUserDefaults.storefrontRegionOverride = region
+        subscriptionDebugSettings.storefrontRegionOverride = region
 
         Task {
             await subscriptionManager.updateAvailableProducts()

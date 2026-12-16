@@ -31,11 +31,11 @@ final class SubscriptionCachingServiceMock: SubscriptionCachingService {
         self.cachedSubscription = cachedSubscription
     }
 
-    public func get() async -> DuckDuckGoSubscription? {
+    public func get() -> DuckDuckGoSubscription? {
         return cachedSubscription
     }
 
-    public func set(_ subscription: DuckDuckGoSubscription) async {
+    public func set(_ subscription: DuckDuckGoSubscription) {
         setCalled = true
         cachedSubscription = subscription
     }

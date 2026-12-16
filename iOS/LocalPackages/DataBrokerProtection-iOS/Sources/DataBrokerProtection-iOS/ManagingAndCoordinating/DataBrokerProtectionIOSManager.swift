@@ -221,6 +221,7 @@ public final class DataBrokerProtectionIOSManager {
     private let featureFlagger: DBPFeatureFlagging & FreemiumPIRFeatureFlagging
     private let settings: DataBrokerProtectionSettings
     private let subscriptionManager: DataBrokerProtectionSubscriptionManaging
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
     private let wideEventSweeper: DBPWideEventSweeper?
     private let eventsHandler: EventMapping<JobEvent>
     private let isWebViewInspectable: Bool
@@ -295,6 +296,7 @@ public final class DataBrokerProtectionIOSManager {
                                            featureFlagger: DBPFeatureFlagging & FreemiumPIRFeatureFlagging,
                                            settings: DataBrokerProtectionSettings,
                                            subscriptionManager: DataBrokerProtectionSubscriptionManaging,
+                                           subscriptionStatusProvider: any SubscriptionStatusProviding,
                                            wideEvent: WideEventManaging?,
                                            eventsHandler: EventMapping<JobEvent>,
                                            isWebViewInspectable: Bool = false,
@@ -318,6 +320,7 @@ public final class DataBrokerProtectionIOSManager {
             featureFlagger: featureFlagger,
             settings: settings,
             subscriptionManager: subscriptionManager,
+            subscriptionStatusProvider: subscriptionStatusProvider,
             wideEvent: wideEvent,
             eventsHandler: eventsHandler,
             isWebViewInspectable: isWebViewInspectable,
@@ -343,6 +346,7 @@ public final class DataBrokerProtectionIOSManager {
                  featureFlagger: DBPFeatureFlagging & FreemiumPIRFeatureFlagging,
                  settings: DataBrokerProtectionSettings,
                  subscriptionManager: DataBrokerProtectionSubscriptionManaging,
+                 subscriptionStatusProvider: any SubscriptionStatusProviding,
                  wideEvent: WideEventManaging?,
                  eventsHandler: EventMapping<JobEvent>,
                  isWebViewInspectable: Bool,
@@ -365,6 +369,7 @@ public final class DataBrokerProtectionIOSManager {
         self.featureFlagger = featureFlagger
         self.settings = settings
         self.subscriptionManager = subscriptionManager
+        self.subscriptionStatusProvider = subscriptionStatusProvider
         self.wideEventSweeper = wideEvent.map { DBPWideEventSweeper(wideEvent: $0) }
         self.eventsHandler = eventsHandler
         self.isWebViewInspectable = isWebViewInspectable
@@ -1157,6 +1162,7 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DataBrokerProtectionVi
                                                   openURLHandler: quickLinkOpenURLHandler,
                                                   feedbackViewCreator: feedbackViewCreator,
                                                   isWebViewInspectable: isWebViewInspectable,
+                                                  subscriptionStatusProvider: subscriptionStatusProvider,
                                                   freeScanEntryPoint: freeScanEntryPoint)
     }
 }

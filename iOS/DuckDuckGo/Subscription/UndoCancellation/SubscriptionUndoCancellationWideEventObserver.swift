@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import Combine
 import Common
 import PixelKit
 import Subscription
@@ -29,47 +30,42 @@ final class SubscriptionUndoCancellationWideEventObserver: SubscriptionWideEvent
 
     private let wideEvent: WideEventManaging
     private let pixelFiring: PixelFiring?
-    private let notificationCenter: NotificationCenter
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
     private let subscriptionFetcher: () async throws -> DuckDuckGoSubscription?
     private let now: () -> Date
-    private var subscriptionObserver: NSObjectProtocol?
+    private var subscriptionObserver: AnyCancellable?
 
     init(wideEvent: WideEventManaging,
          pixelFiring: PixelFiring? = PixelKit.shared,
-         notificationCenter: NotificationCenter = .default,
+         subscriptionStatusProvider: any SubscriptionStatusProviding,
          subscriptionFetcher: @escaping () async throws -> DuckDuckGoSubscription?,
          now: @escaping () -> Date = Date.init) {
         self.wideEvent = wideEvent
         self.pixelFiring = pixelFiring
-        self.notificationCenter = notificationCenter
+        self.subscriptionStatusProvider = subscriptionStatusProvider
         self.subscriptionFetcher = subscriptionFetcher
         self.now = now
-    }
-
-    deinit {
-        if let subscriptionObserver {
-            notificationCenter.removeObserver(subscriptionObserver)
-        }
     }
 
     func startObservingSubscriptionChanges() {
         guard subscriptionObserver == nil else { return }
 
-        subscriptionObserver = notificationCenter.addObserver(forName: .subscriptionDidChange, object: nil, queue: .main) { [weak self] notification in
+        subscriptionObserver = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged(let subscription) = update.event else { return }
             Task {
-                await self?.handleSubscriptionChange(notification)
+                await self?.handleSubscriptionChange(subscription)
             }
         }
     }
 
     @MainActor
-    func handleSubscriptionChange(_ notification: Notification) async {
+    func handleSubscriptionChange(_ changedSubscription: DuckDuckGoSubscription?) async {
         let pendingFlows = wideEvent.getAllFlowData(UndoCancellationData.self)
         guard !pendingFlows.isEmpty else { return }
 
         let subscription: DuckDuckGoSubscription?
-        if let subscriptionFromPayload = notification.userInfo?[UserDefaultsCacheKey.subscription] as? DuckDuckGoSubscription {
-            subscription = subscriptionFromPayload
+        if let changedSubscription {
+            subscription = changedSubscription
         } else {
             do {
                 subscription = try await subscriptionFetcher()

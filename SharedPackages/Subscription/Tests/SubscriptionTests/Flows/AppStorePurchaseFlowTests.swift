@@ -202,77 +202,73 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         }
     }
 
-    // MARK: - userDidPurchaseSubscription Notification Tests
+    // MARK: - Purchase update Tests
 
-    func test_completeSubscriptionPurchase_withSuccess_postsUserDidPurchaseSubscription() async {
+    func test_completeSubscriptionPurchase_withSuccess_reportsPurchase() async {
         subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         let subscription = SubscriptionMockFactory.appleSubscription
         subscriptionManagerMock.resultSubscription = .success(subscription)
         subscriptionManagerMock.confirmPurchaseResponse = .success(subscription)
 
-        let notificationPosted = expectation(forNotification: .userDidPurchaseSubscription, object: nil, notificationCenter: .default)
-
         _ = await sut.completeSubscriptionPurchase(with: "transactionJWS", isFreeTrial: nil, experimentAttribution: nil)
 
-        await fulfillment(of: [notificationPosted], timeout: 1.0)
+        XCTAssertEqual(subscriptionManagerMock.reportedPurchases, [nil])
     }
 
-    func test_completeSubscriptionPurchase_withMissingEntitlements_doesNotPostUserDidPurchaseSubscription() async {
+    func test_completeSubscriptionPurchase_withMissingEntitlements_doesNotReportPurchase() async {
         subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         let subscription = SubscriptionMockFactory.appleSubscription
         subscriptionManagerMock.resultSubscription = .success(subscription)
         subscriptionManagerMock.confirmPurchaseResponse = .success(subscription)
 
-        let notificationPosted = expectation(forNotification: .userDidPurchaseSubscription, object: nil, notificationCenter: .default)
-        notificationPosted.isInverted = true
-
         _ = await sut.completeSubscriptionPurchase(with: "transactionJWS", isFreeTrial: nil, experimentAttribution: nil)
 
-        await fulfillment(of: [notificationPosted], timeout: 1.0)
+        XCTAssertTrue(subscriptionManagerMock.reportedPurchases.isEmpty)
     }
 
-    func test_completeSubscriptionPurchase_withFreeTrial_postsIsFreeTrialTrue() async {
-        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+    func test_completeSubscriptionPurchase_withMissingEntitlements_marksTheActivationPendingWithItsFreeTrialFlag() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         let subscription = SubscriptionMockFactory.appleSubscription
         subscriptionManagerMock.resultSubscription = .success(subscription)
         subscriptionManagerMock.confirmPurchaseResponse = .success(subscription)
-
-        let notificationPosted = expectation(forNotification: .userDidPurchaseSubscription, object: nil, notificationCenter: .default) { notification in
-            notification.userInfo?[UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial] as? Bool == true
-        }
 
         _ = await sut.completeSubscriptionPurchase(with: "transactionJWS", isFreeTrial: true, experimentAttribution: nil)
 
-        await fulfillment(of: [notificationPosted], timeout: 1.0)
+        XCTAssertEqual(subscriptionManagerMock.markedActivationPendingIsFreeTrial, [true])
     }
 
-    func test_completeSubscriptionPurchase_withUnknownFreeTrial_postsNoIsFreeTrial() async {
+    func test_keepSubscription_withMissingEntitlements_doesNotMarkTheActivationPending() async {
+        givenProductOwnedBySignedInAccount(entitlements: [])
+        let subscription = SubscriptionMockFactory.appleSubscription
+        subscriptionManagerMock.resultSubscription = .success(subscription)
+        subscriptionManagerMock.confirmPurchaseResponse = .success(subscription)
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .failure(.confirmationFailed(.missingEntitlements)))
+        XCTAssertEqual(subscriptionManagerMock.markActivationPendingCallCount, 0)
+    }
+
+    func test_completeSubscriptionPurchase_withFreeTrial_reportsIsFreeTrialTrue() async {
         subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         let subscription = SubscriptionMockFactory.appleSubscription
         subscriptionManagerMock.resultSubscription = .success(subscription)
         subscriptionManagerMock.confirmPurchaseResponse = .success(subscription)
 
-        let notificationPosted = expectation(forNotification: .userDidPurchaseSubscription, object: nil, notificationCenter: .default) { notification in
-            notification.userInfo?[UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial] == nil
-        }
+        _ = await sut.completeSubscriptionPurchase(with: "transactionJWS", isFreeTrial: true, experimentAttribution: nil)
 
-        _ = await sut.completeSubscriptionPurchase(with: "transactionJWS", isFreeTrial: nil, experimentAttribution: nil)
-
-        await fulfillment(of: [notificationPosted], timeout: 1.0)
+        XCTAssertEqual(subscriptionManagerMock.reportedPurchases, [true])
     }
 
-    // MARK: - changeTier Tests
-
-    func test_changeTier_withSuccess_postsUserDidPurchaseSubscription() async {
+    func test_changeTier_withSuccess_doesNotReportPurchaseBeforeCompletion() async {
         subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
-        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "jws", isFreeTrial: false))
 
-        let notificationPosted = expectation(forNotification: .userDidPurchaseSubscription, object: nil, notificationCenter: .default)
+        let result = await sut.changeTier(to: "newTier")
 
-        let result = await sut.changeTier(to: "testSubscriptionID")
-
-        XCTAssertEqual(result, .success("transactionJWS"))
-        await fulfillment(of: [notificationPosted], timeout: 1.0)
+        XCTAssertEqual(try? result.get(), "jws")
+        XCTAssertTrue(subscriptionManagerMock.reportedPurchases.isEmpty)
     }
 
     // MARK: - keepSubscription Tests
@@ -339,17 +335,11 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         subscriptionManagerMock.confirmPurchaseResponse = .success(subscription)
         storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
 
-        var notificationPosted = false
-        let observer = NotificationCenter.default.addObserver(forName: .userDidPurchaseSubscription, object: nil, queue: nil) { _ in
-            notificationPosted = true
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
-
         let result = await sut.keepSubscription(productID: "testSubscriptionID")
 
         XCTAssertEqual(result, .success("transactionJWS"))
         XCTAssertTrue(storePurchaseManagerMock.purchaseSubscriptionCalled)
-        XCTAssertFalse(notificationPosted)
+        XCTAssertTrue(subscriptionManagerMock.reportedPurchases.isEmpty)
         XCTAssertFalse(pendingTransactionHandlerMock.handleSubscriptionActivatedCalled)
     }
 
@@ -384,7 +374,7 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         XCTAssertFalse(pendingTransactionHandlerMock.markPurchasePendingCalled)
     }
 
-    private func givenProductOwnedBySignedInAccount() {
+    private func givenProductOwnedBySignedInAccount(entitlements: [EntitlementPayload] = JWTAccessToken.mock.entitlements) {
         let accountToken = UUID()
         let mock = JWTAccessToken.mock
         let accessToken = JWTAccessToken(exp: mock.exp,
@@ -396,7 +386,7 @@ final class AppStorePurchaseFlowTests: XCTestCase {
                                          scope: mock.scope,
                                          api: mock.api,
                                          email: nil,
-                                         entitlements: mock.entitlements)
+                                         entitlements: entitlements)
         subscriptionManagerMock.resultTokenContainer = TokenContainer(accessToken: "accessToken",
                                                                       refreshToken: "refreshToken",
                                                                       decodedAccessToken: accessToken,

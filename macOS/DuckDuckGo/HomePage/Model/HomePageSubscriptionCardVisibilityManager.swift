@@ -103,13 +103,11 @@ final class HomePageSubscriptionCardVisibilityManager: HomePageSubscriptionCardV
     }
 
     private func observeSubscriptionChanges() {
-        return NotificationCenter.default
-            .publisher(for: .entitlementsDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.hasSubscriptionSubject.send(true)
-            }
-            .store(in: &cancellables)
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard case .entitlementsChanged = update.event else { return }
+            self?.hasSubscriptionSubject.send(true)
+        }
+        .store(in: &cancellables)
     }
 
     private func checkPurchaseEligibility() {

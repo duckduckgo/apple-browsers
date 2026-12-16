@@ -19,7 +19,7 @@
 import Foundation
 import os.log
 
-public extension Logger {
+extension Logger {
     private static let subscriptionSubsystem = "Subscription"
     static let subscription = Logger(subsystem: Self.subscriptionSubsystem, category: "")
     static let subscriptionAppStorePurchaseFlow = Logger(subsystem: Self.subscriptionSubsystem, category: "AppStorePurchaseFlow")

@@ -39,6 +39,16 @@ struct SubscriptionTransactionErrorAlertTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(
+        "A purchase that is still activating, or a state that may resolve later, shows no alert",
+        .timeLimit(.minutes(1)),
+        arguments: [SubscriptionPurchaseError.missingEntitlements, .failedToSetSubscription, .subscriptionExpired]
+    )
+    func noAlert(error: SubscriptionPurchaseError) {
+        #expect(SubscriptionTransactionErrorAlert.displayContent(for: error) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(
         "Other alerts keep their button whether or not the paywall came from onboarding",
         .timeLimit(.minutes(1)),
         arguments: [

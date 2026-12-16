@@ -476,6 +476,10 @@ struct SettingsSubscriptionView: View {
                     case (true, false, _, _):
                         missingSubscriptionOrEntitlementsView
 
+                    // Signed In, Subscription Present & Not Active, Purchase Waiting for Activation
+                    case (true, true, false, _) where settingsViewModel.state.subscription.isActivationPending:
+                        missingSubscriptionOrEntitlementsView
+
                     // Subscription Expired, Eligible for Win-back offer
                     case (true, true, false, _) where isWinBackEligible:
                         subscribeWithWinBackOfferView

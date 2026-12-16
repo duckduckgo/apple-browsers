@@ -211,7 +211,7 @@ final class SubscriptionExpirationReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(notificationCenter.removedIdentifiers.first, [identifier])
     }
 
-    // MARK: - Observer: .subscriptionDidChange
+    // MARK: - Observer: subscription changes
 
     func test_subscriptionDidChange_whenStatusBecomesExpired_cancelsPendingReminder() async {
         setSubscription(status: .autoRenewable)
@@ -219,7 +219,7 @@ final class SubscriptionExpirationReminderSchedulerTests: XCTestCase {
         let priorRemovalCount = notificationCenter.removedIdentifiers.count
 
         setSubscription(status: .expired)
-        observerNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        subscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         await waitUntil("reminder cancelled after subscriptionDidChange") {
             self.notificationCenter.removedIdentifiers.count > priorRemovalCount
@@ -232,7 +232,7 @@ final class SubscriptionExpirationReminderSchedulerTests: XCTestCase {
         await sut.scheduleReminder(timeBeforeCancel: days(7))
         let priorRemovalCount = notificationCenter.removedIdentifiers.count
 
-        observerNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        subscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         await assertNoActionWithinShortDelay()
         XCTAssertEqual(notificationCenter.removedIdentifiers.count, priorRemovalCount)
@@ -247,7 +247,7 @@ final class SubscriptionExpirationReminderSchedulerTests: XCTestCase {
         // Trial offer ends but status stays .autoRenewable (e.g. trial converted to a paid subscription).
         // The pending reminder is no longer applicable and should be cancelled.
         setSubscription(status: .autoRenewable, withTrialOffer: false)
-        observerNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        subscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         await waitUntil("reminder cancelled after trial offer ends") {
             self.notificationCenter.removedIdentifiers.count > priorRemovalCount
@@ -377,7 +377,7 @@ final class SubscriptionExpirationReminderSchedulerTests: XCTestCase {
         await sut.scheduleReminder(timeBeforeCancel: days(7))
 
         setSubscription(status: .autoRenewable, withTrialOffer: false)
-        observerNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        subscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         await waitUntil("cancelled pixel fired after trial offer ended") {
             self.pixelKitMock.actualFireCalls.contains { $0.pixel.name == Pixel.Event.subscriptionExpirationReminderCancelled.name }

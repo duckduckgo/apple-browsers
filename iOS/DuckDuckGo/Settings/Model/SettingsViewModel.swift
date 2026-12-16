@@ -133,7 +133,7 @@ final class SettingsViewModel: ObservableObject {
     let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
     private let wideEvent: WideEventManaging
     private let expirationReminderScheduler: SubscriptionExpirationReminderScheduling
-    private var subscriptionSignOutObserver: Any?
+    private var subscriptionSignOutObserver: AnyCancellable?
     var duckPlayerContingencyHandler: DuckPlayerContingencyHandler {
         DefaultDuckPlayerContingencyHandler(privacyConfigurationManager: privacyConfigurationManager)
     }
@@ -2005,14 +2005,32 @@ extension SettingsViewModel {
     /// Handles three outcomes: active subscription (populates entitlements), nil/no subscription, and no token (unauthenticated).
     @MainActor
     private func setupSubscriptionEnvironment() async {
+        Task { [subscriptionManager] in await subscriptionManager.activatePendingSubscriptionIfNeeded() }
+
+        let realState = await Self.loadSubscriptionState(startingFrom: subscriptionStateCache.get() ?? SettingsState.defaults.subscription,
+                                                         subscriptionManager: subscriptionManager,
+                                                         isWinBackEligible: winBackOfferVisibilityManager.isOfferAvailable)
+        applySubscriptionState(realState)
+    }
+
+    /// Reads the subscription state the settings show.
+    /// - Parameters:
+    ///   - cachedState: The state to start from. A transient fetch error keeps its subscription fields.
+    ///   - subscriptionManager: Where the sign-in state, the subscription and the entitlements are read.
+    ///   - isWinBackEligible: Whether the user can re-subscribe with the win-back offer.
+    /// - Returns: The updated state.
+    static func loadSubscriptionState(startingFrom cachedState: SettingsState.Subscription,
+                                      subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
+                                      isWinBackEligible: Bool) async -> SettingsState.Subscription {
         // 1. Start from cached state or defaults
-        var updatedSubscriptionState = subscriptionStateCache.get() ?? SettingsState.defaults.subscription
+        var updatedSubscriptionState = cachedState
 
         // 2. Set store availability, auth status, and offer eligibility (independent of backend subscription)
         updatedSubscriptionState.hasAppStoreProductsAvailable = subscriptionManager.hasAppStoreProductsAvailable
         updatedSubscriptionState.isSignedIn = subscriptionManager.isUserAuthenticated
-        updatedSubscriptionState.isEligibleForTrialOffer = await isUserEligibleForTrialOffer()
-        updatedSubscriptionState.isWinBackEligible = winBackOfferVisibilityManager.isOfferAvailable
+        updatedSubscriptionState.isActivationPending = subscriptionManager.isActivationPending
+        updatedSubscriptionState.isEligibleForTrialOffer = subscriptionManager.isUserEligibleForFreeTrial()
+        updatedSubscriptionState.isWinBackEligible = isWinBackEligible
 
         do {
             // 3. Fetch subscription from backend (returns nil if no subscription exists)
@@ -2021,8 +2039,7 @@ extension SettingsViewModel {
                 Logger.subscription.debug("No subscription data available")
                 applyNoSubscriptionState(&updatedSubscriptionState)
                 PixelKit.fire(Pixel.Event.settingsSubscriptionAccountWithNoSubscriptionFound, frequency: .dailyAndCount)
-                applySubscriptionState(updatedSubscriptionState)
-                return
+                return updatedSubscriptionState
             }
 
             // 4. Populate subscription details from backend response
@@ -2054,8 +2071,8 @@ extension SettingsViewModel {
             Logger.subscription.error("Failed to fetch Subscription: \(error, privacy: .public)")
         }
 
-        // 7. Persist updated state
-        applySubscriptionState(updatedSubscriptionState)
+        // 7. Return the updated state
+        return updatedSubscriptionState
     }
 
     /// Caches the real subscription state and publishes it, replaced by the simulated state when one is set.
@@ -2085,7 +2102,7 @@ extension SettingsViewModel {
     }
 
     /// Resets subscription-dependent fields to their "no subscription" defaults.
-    private func applyNoSubscriptionState(_ subscription: inout SettingsState.Subscription) {
+    private static func applyNoSubscriptionState(_ subscription: inout SettingsState.Subscription) {
         subscription.hasSubscription = false
         subscription.hasActiveSubscription = false
         subscription.entitlements = []
@@ -2095,13 +2112,18 @@ extension SettingsViewModel {
     }
     
     private func setupNotificationObservers() {
-        subscriptionSignOutObserver = NotificationCenter.default.addObserver(forName: .accountDidSignOut,
-                                                                             object: nil,
-                                                                             queue: .main) { [weak self] _ in
+        subscriptionSignOutObserver = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
             guard let strongSelf = self else { return }
-            Task {
-                strongSelf.subscriptionStateCache.reset()
-                await strongSelf.setupSubscriptionEnvironment()
+            switch update.event {
+            case .authenticationChanged where !update.isAuthenticated:
+                Task {
+                    strongSelf.subscriptionStateCache.reset()
+                    await strongSelf.setupSubscriptionEnvironment()
+                }
+            case .activationPendingChanged:
+                Task { await strongSelf.setupSubscriptionEnvironment() }
+            default:
+                break
             }
         }
         
@@ -2141,6 +2163,12 @@ extension SettingsViewModel {
         await restoreAccountPurchaseV2()
     }
 
+    /// Checks again whether the purchase waiting for activation is active, then updates the subscription state.
+    func refreshPendingSubscriptionActivation() async {
+        await subscriptionManager.activatePendingSubscriptionIfNeeded(userInitiated: true)
+        await setupSubscriptionEnvironment()
+    }
+
     func restoreAccountPurchaseV2() async {
         DispatchQueue.main.async { self.state.subscription.isRestoring = true }
 
@@ -2178,12 +2206,6 @@ extension SettingsViewModel {
                 PixelKit.fire(Pixel.Event.subscriptionActivatingRestoreErrorSubscriptionExpired, frequency: .dailyAndCount)
             }
         }
-    }
-
-    /// Checks if the user is eligible for a free trial subscription offer.
-    /// - Returns: `true` if free trials are available and the user is eligible for a free trial, `false` otherwise.
-    private func isUserEligibleForTrialOffer() async -> Bool {
-        return subscriptionManager.isUserEligibleForFreeTrial()
     }
 
 }

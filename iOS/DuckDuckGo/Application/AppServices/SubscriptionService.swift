@@ -52,6 +52,7 @@ final class SubscriptionService {
                                                    maxRefreshTokenAge: intervals.maxRefreshTokenAge,
                                                    retryInterval: intervals.retryInterval)
         tokenRefreshTask = SubscriptionTokenRefreshTask(keepAlive: keepAlive,
+                                                        subscriptionStatusProvider: subscriptionManager,
                                                         debugSettings: debugSettings,
                                                         retryInterval: intervals.retryInterval)
         tokenRefreshTask.register()
@@ -82,6 +83,7 @@ final class SubscriptionService {
     func resume() {
         Task { [subscriptionManager, tokenRefreshTask] in
             await subscriptionManager.restoreMissingTokenIfPossible()
+            await subscriptionManager.activatePendingSubscriptionIfNeeded()
             await tokenRefreshTask.refreshAndSchedule().value
         }
     }

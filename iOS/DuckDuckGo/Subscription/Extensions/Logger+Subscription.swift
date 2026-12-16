@@ -25,4 +25,8 @@ extension Logger {
     static var subscription: Logger = {
         Logger(subsystem: Bundle.main.bundleIdentifier ?? "DuckDuckGo", category: "SubscriptionPro")
     }()
+
+    static var subscriptionTokenKeepAlive: Logger = {
+        Logger(subsystem: "Subscription", category: "TokenKeepAlive")
+    }()
 }

@@ -108,7 +108,7 @@ final class VPNUpsellPromoSessionTests: XCTestCase {
         XCTAssertTrue(sut.isEligible)
         subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
 
-        notificationCenter.post(name: .entitlementsDidChange, object: nil)
+        subscriptionManager.sendUpdate(.entitlementsChanged(userInitiated: false))
 
         waitForEligibility(false)
         XCTAssertFalse(sut.isEligible)

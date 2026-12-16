@@ -51,6 +51,43 @@ final class WinBackOfferPromotionViewCoordinatorTests: XCTestCase {
         super.tearDown()
     }
 
+    // MARK: - Offer state updates
+
+    func testWhenTheOfferStateBecomesKnownAfterCreation_ThePromotionIsShownOnce() {
+        // Given a coordinator created before the subscription state is known
+        mockVisibilityManager.shouldShowUrgencyMessage = false
+        sut = WinBackOfferPromotionViewCoordinator(winBackOfferVisibilityManager: mockVisibilityManager,
+                                                   pixelHandler: { [weak self] pixel in self?.capturedPixels.append(pixel) },
+                                                   urlOpener: { _ in })
+        XCTAssertFalse(sut.isHomePagePromotionVisible)
+        XCTAssertNil(sut.viewModel)
+
+        // When the offer state changes to the last day, and is reported again
+        mockVisibilityManager.shouldShowUrgencyMessage = true
+        mockVisibilityManager.offerStateSubject.send()
+        mockVisibilityManager.offerStateSubject.send()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        // Then
+        XCTAssertTrue(sut.isHomePagePromotionVisible)
+        XCTAssertNotNil(sut.viewModel)
+        XCTAssertEqual(capturedPixels.count, 1)
+    }
+
+    func testWhenTheOfferEndsAfterThePromotionIsShown_ThePromotionIsHidden() {
+        // Given
+        XCTAssertTrue(sut.isHomePagePromotionVisible)
+
+        // When the user resubscribes, so the offer state changes
+        mockVisibilityManager.shouldShowUrgencyMessage = false
+        mockVisibilityManager.offerStateSubject.send()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        // Then
+        XCTAssertFalse(sut.isHomePagePromotionVisible)
+        XCTAssertNil(sut.viewModel)
+    }
+
     // MARK: - Pixel Tests
 
     func testWhenCreateViewModelCalled_ItFiresShownPixel() {

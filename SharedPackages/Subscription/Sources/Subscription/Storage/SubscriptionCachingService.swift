@@ -21,47 +21,37 @@ import Common
 import FoundationExtensions
 import os.log
 
-/// Manages caching of `DuckDuckGoSubscription` with thread-safe access and expiration logic.
+/// Manages caching of `DuckDuckGoSubscription` with expiration logic. Every member is synchronous and safe to call from any thread.
 protocol SubscriptionCachingService {
 
-    /// Returns `true` if a non-expired cached subscription exists. Safe to call synchronously.
+    /// Returns `true` if a non-expired cached subscription exists.
     var isPresent: Bool { get }
 
-    /// Returns the cached subscription's status, or `nil` if no non-expired subscription is cached. Safe to call synchronously.
+    /// Returns the cached subscription's status, or `nil` if no non-expired subscription is cached.
     var cachedSubscriptionStatus: DuckDuckGoSubscription.Status? { get }
 
     /// Returns the cached subscription if it exists and has not expired.
-    func get() async -> DuckDuckGoSubscription?
+    func get() -> DuckDuckGoSubscription?
 
     /// Stores a subscription in the cache with appropriate expiration.
-    func set(_ subscription: DuckDuckGoSubscription) async
+    func set(_ subscription: DuckDuckGoSubscription)
 
-    /// Clears the cached subscription. Synchronous: guaranteed complete on return.
+    /// Clears the cached subscription.
     func reset()
 }
 
 /// Default implementation backed by `UserDefaultsCache<DuckDuckGoSubscription>`.
 ///
-/// `set()` and `get()` are actor-isolated and serialized with each other.
-/// `reset()` is intentionally `nonisolated` to preserve the synchronous-clearing contract
-/// required by callers that cannot `await`. Because `UserDefaults` individual operations are
-/// atomic, concurrent `reset()` / `set()` calls produce a consistent (if arbitrarily ordered)
-/// result — the worst outcome is a stale clear removing data a concurrent set just wrote,
-/// leaving the cache empty until the next fetch.
-///
 /// Expiration is determined by:
 /// - In DEBUG builds: default 20-minute expiration (avoids immediate invalidation of short-lived test subscriptions)
 /// - In release builds: the subscription's `expiresOrRenewsAt` date if it is in the future, otherwise default expiration
-actor DefaultSubscriptionCachingService: SubscriptionCachingService {
+final class DefaultSubscriptionCachingService: SubscriptionCachingService, @unchecked Sendable {
 
-    // nonisolated(unsafe): UserDefaultsCache is backed by UserDefaults which is thread-safe.
-    // set() and get() are actor-isolated and serialized; reset() is nonisolated and may run
-    // concurrently with them (see class comment above).
-    nonisolated(unsafe) private let subscriptionCache: UserDefaultsCache<DuckDuckGoSubscription>
+    private let subscriptionCache: UserDefaultsCache<DuckDuckGoSubscription>
 
-    public nonisolated var isPresent: Bool { subscriptionCache.get() != nil }
+    public var isPresent: Bool { subscriptionCache.get() != nil }
 
-    public nonisolated var cachedSubscriptionStatus: DuckDuckGoSubscription.Status? { subscriptionCache.get()?.status }
+    public var cachedSubscriptionStatus: DuckDuckGoSubscription.Status? { subscriptionCache.get()?.status }
 
     public init(subscriptionCache: UserDefaultsCache<DuckDuckGoSubscription> = UserDefaultsCache<DuckDuckGoSubscription>(
         key: UserDefaultsCacheKey.subscription,
@@ -88,9 +78,7 @@ actor DefaultSubscriptionCachingService: SubscriptionCachingService {
         subscriptionCache.set(subscription)
     }
 
-    // nonisolated to preserve the synchronous-clearing contract for callers that cannot await.
-    // Callers that need strict ordering with set() must coordinate at a higher level.
-    public nonisolated func reset() {
+    public func reset() {
         subscriptionCache.reset()
     }
 }

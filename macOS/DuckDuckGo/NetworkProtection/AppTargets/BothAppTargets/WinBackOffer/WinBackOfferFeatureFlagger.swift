@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
 import PrivacyConfig
 import Subscription
@@ -28,6 +29,10 @@ final class WinBackOfferFeatureFlagger: WinBackOfferFeatureFlagProvider {
 
     public var isWinBackOfferFeatureEnabled: Bool {
         featureFlagger.isFeatureOn(.winBackOffer)
+    }
+
+    public var updatesPublisher: AnyPublisher<Void, Never> {
+        featureFlagger.updatesPublisher
     }
 
     public init(featureFlagger: FeatureFlagger) {

@@ -150,6 +150,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     private var previewsSource: TabPreviewsSource
     private let interactionStateSource: TabInteractionStateSource?
     private var subscriptionDataReporter: SubscriptionDataReporting
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
     private let contextualOnboardingPresenter: ContextualOnboardingPresenting
     private let contextualOnboardingLogic: ContextualOnboardingLogic
     private let onboardingPixelReporter: OnboardingPixelReporting
@@ -263,6 +264,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
          userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
          contentBlockingAssetsPublisher: AnyPublisher<ContentBlockingUpdating.NewContent, Never>,
          subscriptionDataReporter: SubscriptionDataReporting,
+         subscriptionStatusProvider: any SubscriptionStatusProviding,
          contextualOnboardingPresenter: ContextualOnboardingPresenting,
          contextualOnboardingLogic: ContextualOnboardingLogic,
          onboardingPixelReporter: OnboardingPixelReporting,
@@ -318,6 +320,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.userScriptsDependencies = userScriptsDependencies
         self.contentBlockingAssetsPublisher = contentBlockingAssetsPublisher
         self.subscriptionDataReporter = subscriptionDataReporter
+        self.subscriptionStatusProvider = subscriptionStatusProvider
         self.contextualOnboardingPresenter = contextualOnboardingPresenter
         self.contextualOnboardingLogic = contextualOnboardingLogic
         self.onboardingPixelReporter = onboardingPixelReporter
@@ -530,6 +533,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                               userScriptsDependencies: userScriptsDependencies,
                                                               contentBlockingAssetsPublisher: contentBlockingAssetsPublisher,
                                                               subscriptionDataReporter: subscriptionDataReporter,
+                                                              subscriptionStatusProvider: subscriptionStatusProvider,
                                                               contextualOnboardingPresenter: contextualOnboardingPresenter,
                                                               contextualOnboardingLogic: contextualOnboardingLogic,
                                                               onboardingPixelReporter: onboardingPixelReporter,
@@ -691,6 +695,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                               userScriptsDependencies: userScriptsDependencies,
                                                               contentBlockingAssetsPublisher: contentBlockingAssetsPublisher,
                                                               subscriptionDataReporter: subscriptionDataReporter,
+                                                              subscriptionStatusProvider: subscriptionStatusProvider,
                                                               contextualOnboardingPresenter: contextualOnboardingPresenter,
                                                               contextualOnboardingLogic: contextualOnboardingLogic,
                                                               onboardingPixelReporter: onboardingPixelReporter,

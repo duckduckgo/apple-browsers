@@ -353,6 +353,7 @@ public enum SubscriptionFactory {
                                                              userDefaults: userDefaults,
                                                              subscriptionEndpointService: subscriptionEndpointService,
                                                              subscriptionEnvironment: environment,
+                                                             process: role.subscriptionProcess,
                                                              pixelHandler: pixelHandler,
                                                              isInternalUserEnabled: features.isInternalUser,
                                                              wideEvent: configuration.wideEvent,
@@ -370,6 +371,7 @@ public enum SubscriptionFactory {
                                                              userDefaults: userDefaults,
                                                              subscriptionEndpointService: subscriptionEndpointService,
                                                              subscriptionEnvironment: environment,
+                                                             process: role.subscriptionProcess,
                                                              pixelHandler: pixelHandler,
                                                              isInternalUserEnabled: features.isInternalUser,
                                                              authV2TokenRefreshInstrumentation: refreshInstrumentation,
@@ -380,6 +382,7 @@ public enum SubscriptionFactory {
                                                              userDefaults: userDefaults,
                                                              subscriptionEndpointService: subscriptionEndpointService,
                                                              subscriptionEnvironment: environment,
+                                                             process: role.subscriptionProcess,
                                                              pixelHandler: pixelHandler,
                                                              initForPurchase: false,
                                                              wideEvent: configuration.wideEvent,
@@ -461,6 +464,16 @@ extension SubscriptionConfiguration.Role {
         switch self {
         case .mainApp: .browser
         case .vpnAppExtension, .vpnAgent, .vpnSystemExtension: .vpn
+        case .pirAgent: .pir
+        }
+    }
+
+    /// The process the subscription manager runs in. Only the main app signs the user out automatically.
+    var subscriptionProcess: SubscriptionProcess {
+        switch self {
+        case .mainApp: .browser
+        case .vpnAgent: .vpn
+        case .vpnAppExtension, .vpnSystemExtension: .vpnTunnel
         case .pirAgent: .pir
         }
     }

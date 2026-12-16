@@ -680,7 +680,7 @@ private extension SubscriptionOption {
     }
 }
 
-public extension UserDefaults {
+extension UserDefaults {
 
     enum Constants {
         static let storefrontRegionOverrideKey = "Subscription.debug.storefrontRegionOverride"

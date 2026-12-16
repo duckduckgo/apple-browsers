@@ -62,6 +62,7 @@ final class WinBackOfferPromotionViewCoordinator: ObservableObject {
 
         setUpViewModelRefreshing()
         setInitialPromotionVisibilityState()
+        observeOfferState()
     }
 }
 
@@ -117,6 +118,20 @@ extension WinBackOfferPromotionViewCoordinator {
                                   proceedButtonText: UserText.winBackCampaignLastDayMessageCTA,
                                   proceedAction: proceedAction,
                                   closeAction: closeAction)
+    }
+
+    /// Shows or hides the promotion when the offer state changes, for example once the subscription state is known.
+    private func observeOfferState() {
+        winBackOfferVisibilityManager.offerStateUpdates
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                let isVisible = !didDismissHomePagePromotion && winBackOfferVisibilityManager.shouldShowUrgencyMessage
+                if isVisible != isHomePagePromotionVisible {
+                    isHomePagePromotionVisible = isVisible
+                }
+            }
+            .store(in: &cancellables)
     }
 
     /// This method defines the entry point to updating `viewModel` which is every change to `isHomePagePromotionVisible`.

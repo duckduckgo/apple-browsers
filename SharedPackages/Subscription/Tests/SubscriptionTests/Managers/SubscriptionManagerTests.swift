@@ -60,6 +60,7 @@ class SubscriptionManagerTests: XCTestCase {
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionCachingService: mockSubscriptionCachingService,
             subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),
+            process: .browser,
             pixelHandler: mockPixelHandler,
             wideEvent: mockWideEvent,
             isAuthV2WideEventEnabled: { true },
@@ -251,7 +252,7 @@ class SubscriptionManagerTests: XCTestCase {
     func testGetTokenContainer_InvalidTokenRequest_RecoveryFailure_DoesNotCallServerLogout() async throws {
         mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
-        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = NSError(domain: "RecoveryError", code: 1)
+        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
 
         _ = try? await subscriptionManager.getTokenContainer(policy: .localValid)
 
@@ -283,7 +284,7 @@ class SubscriptionManagerTests: XCTestCase {
     func testGetTokenContainer_InvalidTokenRequest_RecoveryFailure_KeepsTheBackup() async throws {
         mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
-        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = NSError(domain: "RecoveryError", code: 1)
+        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
 
         _ = try? await subscriptionManager.getTokenContainer(policy: .localValid)
 
@@ -315,7 +316,7 @@ class SubscriptionManagerTests: XCTestCase {
         await subscriptionManager.signOut(notifyUI: false)
 
         XCTAssertEqual(mockOAuthClient.logoutCallCount, 1)
-        XCTAssertFalse(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
     }
 
     func testAutomaticSignOut_RemovesOnlyTheCurrentTokenWithoutLoggingOut() async throws {
@@ -338,7 +339,7 @@ class SubscriptionManagerTests: XCTestCase {
         let appStore = AppStoreTokenRecovery(purchasePlatform: purchasePlatform,
                                              restoreFlow: mockAppStoreRestoreFlowV2)
         if !appStoreSucceeds {
-            mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = NSError(domain: "AppStore", code: 1)
+            mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
         }
         subscriptionManager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [backup, appStore],
                                                                                 missingTokenStrategies: [backup])
@@ -418,23 +419,23 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertEqual(refreshData.backupOutcome, .notAttempted)
     }
 
-    func testInvalidToken_BackupFailsWithoutAppStoreRestore_KeepsNotAttemptedAndReportsTheBackupFailure() async throws {
+    func testInvalidToken_BackupFailsTemporarilyWithoutAppStoreRestore_KeepsTheSessionAndReportsTheBackupFailure() async throws {
         startPendingRecoveryFlow()
-        mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
+        let deadToken = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
+        mockOAuthClient.internalCurrentTokenContainer = deadToken
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         installCoordinator(backupResult: .failure(URLError(.timedOut)), appStoreSucceeds: false, purchasePlatform: .stripe)
 
         _ = try? await subscriptionManager.getTokenContainer(policy: .localValid)
 
-        let signOutData = try XCTUnwrap(automaticSignOutPixel()).data
-        XCTAssertEqual(signOutData.recoveryOutcome, .notAttempted)
-        XCTAssertEqual(signOutData.backupOutcome, .failed)
-        XCTAssertEqual(signOutData.parameters["backup_outcome"], "failed")
+        XCTAssertNil(automaticSignOutPixel())
+        XCTAssertEqual(mockOAuthClient.internalCurrentTokenContainer, deadToken)
         let refreshData = try completedRefreshData()
         XCTAssertEqual(refreshData.recoveryOutcome, .notAttempted)
         XCTAssertNil(refreshData.recoveryMethod)
         XCTAssertEqual(refreshData.backupOutcome, .failed)
         XCTAssertNil(refreshData.recoveryDuration)
+        XCTAssertFalse(refreshData.signedOut)
         XCTAssertEqual(refreshData.errorData?.code, OAuthClientError.invalidTokenRequest(.reused).errorCode)
     }
 
@@ -452,7 +453,7 @@ class SubscriptionManagerTests: XCTestCase {
         let refreshData = try completedRefreshData()
         XCTAssertEqual(refreshData.recoveryOutcome, .failed)
         XCTAssertEqual(refreshData.backupOutcome, .rejected)
-        XCTAssertEqual(refreshData.errorData?.domain, "AppStore")
+        XCTAssertEqual(refreshData.errorData?.domain, AppStoreRestoreFlowError.errorDomain)
     }
 
     func testInvalidToken_SessionChangedWithoutUsableSession_ReportsNotAttemptedAndSessionChanged() async throws {
@@ -537,7 +538,10 @@ class SubscriptionManagerTests: XCTestCase {
     }
 
     func testInvalidToken_SessionChangedWhileTheRejectedTokenIsStillStored_DoesNotReturnIt_AndKeepsTheSession() async throws {
-        mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
+        let storedToken = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
+        mockOAuthClient.internalCurrentTokenContainer = storedToken
+        mockOAuthClient.getTokensResponse = .success(storedToken)
+        _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         installCoordinator(backupResult: .failure(TokenBackupError.sessionChanged), appStoreSucceeds: true)
 
@@ -578,7 +582,7 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertEqual(result, restored)
         XCTAssertEqual(mockOAuthClient.restoreFromBackupCalls.count, 1)
         XCTAssertNil(mockOAuthClient.restoreFromBackupCalls.first?.expectedExternalID)
-        XCTAssertTrue(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
     }
 
     func testMissingPrimary_NeverRunsAppStoreRestore() async throws {
@@ -595,7 +599,7 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertFalse(mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenCalled)
     }
 
-    func testMissingPrimary_BackupRestoreFails_ThrowsReportsAndClearsEntitlementsWithoutSigningOut() async throws {
+    func testMissingPrimary_BackupRestoreFailsPermanently_ThrowsReportsAndSignsOutLocally() async throws {
         let signedIn = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockOAuthClient.internalCurrentTokenContainer = signedIn
         mockOAuthClient.getTokensResponse = .success(signedIn)
@@ -606,7 +610,7 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
         installCoordinator(backupResult: .failure(TokenBackupError.expired), appStoreSucceeds: true)
         mockPixelHandler.handledPixels = []
-        let entitlementsChanged = expectation(forNotification: .entitlementsDidChange, object: subscriptionManager)
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         do {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
@@ -615,7 +619,8 @@ class SubscriptionManagerTests: XCTestCase {
             XCTAssertEqual(error, .noTokenAvailable)
         }
 
-        await fulfillment(of: [entitlementsChanged], timeout: 1)
+        await recorder.settle()
+        XCTAssertGreaterThanOrEqual(recorder.entitlementChanges, 1)
         XCTAssertTrue(subscriptionManager.cachedUserEntitlements.isEmpty)
         XCTAssertEqual(mockPixelHandler.handledPixels, [.backupRestoreFailed(.missingToken, .expired, TokenBackupError.expired)])
         guard case .backupRestoreFailed(_, _, let reportedError) = mockPixelHandler.handledPixels.first else {
@@ -623,7 +628,7 @@ class SubscriptionManagerTests: XCTestCase {
         }
         XCTAssertEqual(reportedError as? TokenBackupError, .expired)
         XCTAssertEqual(mockOAuthClient.restoreFromBackupCalls.count, 1)
-        XCTAssertEqual(mockOAuthClient.removeLocalAccountCallCount, 0)
+        XCTAssertEqual(mockOAuthClient.removeLocalAccountCallCount, 1)
         XCTAssertEqual(mockOAuthClient.logoutCallCount, 0)
         XCTAssertFalse(mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenCalled)
     }
@@ -639,7 +644,7 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertTrue(mockOAuthClient.getTokensPolicies.isEmpty)
         XCTAssertEqual(mockPixelHandler.handledPixels, [.backupRestoreFailed(.missingToken, .temporary, URLError(.timedOut))])
         XCTAssertFalse(mockSubscriptionEndpointService.getSubscriptionCalled)
-        XCTAssertFalse(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
         XCTAssertEqual(mockOAuthClient.removeLocalAccountCallCount, 0)
     }
 
@@ -696,13 +701,14 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.getTokensResponse = .success(restored)
         mockSubscriptionEndpointService.getSubscriptionResult = .failure(.noData)
         installCoordinator(backupResult: .success(restored), appStoreSucceeds: true)
-        let signedIn = expectation(forNotification: .accountDidSignIn, object: subscriptionManager)
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         await subscriptionManager.restoreMissingTokenIfPossible()
 
-        await fulfillment(of: [signedIn], timeout: 1)
+        await recorder.settle()
+        XCTAssertEqual(recorder.signIns, 1)
         XCTAssertEqual(mockOAuthClient.restoreFromBackupCalls.count, 1)
-        XCTAssertTrue(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
         XCTAssertFalse(mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenCalled)
         XCTAssertTrue(mockSubscriptionEndpointService.getSubscriptionCalled)
     }
@@ -712,13 +718,14 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         installCoordinator(backupResult: .success(restored), appStoreSucceeds: false)
-        let entitlementsChanged = expectation(forNotification: .entitlementsDidChange, object: subscriptionManager)
-        let signedIn = expectation(forNotification: .accountDidSignIn, object: subscriptionManager)
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
 
-        await fulfillment(of: [entitlementsChanged, signedIn], timeout: 1)
-        XCTAssertTrue(subscriptionManager.cachedIsUserAuthenticated)
+        await recorder.settle()
+        XCTAssertGreaterThanOrEqual(recorder.entitlementChanges, 1)
+        XCTAssertEqual(recorder.signIns, 1)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
     }
 
     func testRestoreMissingTokenIfPossible_NoCoordinator_DoesNothing() async {
@@ -746,7 +753,7 @@ class SubscriptionManagerTests: XCTestCase {
         await subscriptionManager.loadInitialData()
 
         XCTAssertEqual(restoresBeforeFirstTokenRead, 1)
-        XCTAssertTrue(subscriptionManager.cachedIsUserAuthenticated)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
     }
 
     func testGetTokenContainer_InvalidTokenRequest_RecoverySuccess_Pixels() async throws {
@@ -768,7 +775,7 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         mockSubscriptionCachingService.cachedSubscription = SubscriptionMockFactory.appleSubscription
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
-        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = NSError(domain: "RecoveryError", code: 1)
+        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
 
         do {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
@@ -1129,11 +1136,11 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertTrue(result!.isActive)
     }
 
-    /// When the token is unavailable, the cache must be cleared but no `.subscriptionDidChange`
-    /// notification is posted — even if a subscription was previously cached.
-    /// This documents a known asymmetry: the `noData` path posts a notification on state change,
+    /// When the token is unavailable, the cache must be cleared but no `.subscriptionChanged`
+    /// update is delivered — even if a subscription was previously cached.
+    /// This documents a known asymmetry: the `noData` path delivers an update on state change,
     /// while the `noToken` path does not, which can leave the UI stale until the next refresh.
-    func testGetSubscription_NoToken_WithCachedSubscription_ClearsCacheButDoesNotPostNotification() async throws {
+    func testGetSubscription_NoToken_WithCachedSubscription_ClearsCacheButDoesNotDeliverAnUpdate() async throws {
         let cachedSubscription = DuckDuckGoSubscription(
             productId: "testProduct",
             name: "Test Subscription",
@@ -1152,19 +1159,15 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
         mockOAuthClient.internalCurrentTokenContainer = nil
 
-        let notificationExpectation = XCTestExpectation(description: "subscriptionDidChange must NOT fire")
-        notificationExpectation.isInverted = true
-        let observer = NotificationCenter.default.addObserver(forName: .subscriptionDidChange, object: nil, queue: nil) { _ in
-            notificationExpectation.fulfill()
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         do {
             _ = try await subscriptionManager.getSubscription(forceRefresh: true)
             XCTFail("Expected SubscriptionTokenError.noTokenAvailable")
         } catch SubscriptionTokenError.noTokenAvailable {}
 
-        await fulfillment(of: [notificationExpectation], timeout: 0.1)
+        await recorder.settle()
+        XCTAssertEqual(recorder.subscriptionChanges, 0)
         XCTAssertTrue(mockSubscriptionCachingService.resetCalled, "Cache must be cleared when token is unavailable")
         XCTAssertNil(mockSubscriptionCachingService.cachedSubscription, "Cached subscription must be nil after token loss")
     }
@@ -1312,6 +1315,7 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.getTokensResponse = .success(tokenContainer)
         let customerPortalURLString = "https://example.com/customer-portal"
         mockSubscriptionEndpointService.getCustomerPortalURLResult = .success(GetCustomerPortalURLResponse(customerPortalUrl: customerPortalURLString))
+        _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
 
         let url = try await subscriptionManager.getCustomerPortalURL()
         XCTAssertEqual(url.absoluteString, customerPortalURLString)
@@ -1327,6 +1331,7 @@ class SubscriptionManagerTests: XCTestCase {
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionCachingService: mockSubscriptionCachingService,
             subscriptionEnvironment: environment,
+            process: .browser,
             pixelHandler: MockPixelHandler()
         )
 
@@ -1420,6 +1425,7 @@ class SubscriptionManagerTests: XCTestCase {
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionCachingService: mockSubscriptionCachingService,
             subscriptionEnvironment: productionEnvironment,
+            process: .browser,
             pixelHandler: MockPixelHandler()
         )
 
@@ -1441,6 +1447,7 @@ class SubscriptionManagerTests: XCTestCase {
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionCachingService: mockSubscriptionCachingService,
             subscriptionEnvironment: stagingEnvironment,
+            process: .browser,
             pixelHandler: MockPixelHandler()
         )
 
@@ -1512,6 +1519,7 @@ class SubscriptionManagerTests: XCTestCase {
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionCachingService: mockSubscriptionCachingService,
             subscriptionEnvironment: stripeEnvironment,
+            process: .browser,
             pixelHandler: MockPixelHandler()
         )
 
@@ -1534,6 +1542,7 @@ class SubscriptionManagerTests: XCTestCase {
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionCachingService: mockSubscriptionCachingService,
             subscriptionEnvironment: appStoreEnvironment,
+            process: .browser,
             pixelHandler: MockPixelHandler()
         )
 
@@ -1556,6 +1565,7 @@ class SubscriptionManagerTests: XCTestCase {
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionCachingService: mockSubscriptionCachingService,
             subscriptionEnvironment: appStoreEnvironment,
+            process: .browser,
             pixelHandler: MockPixelHandler()
         )
 
@@ -1579,6 +1589,7 @@ class SubscriptionManagerTests: XCTestCase {
                 userDefaults: defaults,
                 subscriptionEndpointService: mockSubscriptionEndpointService,
                 subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),
+                process: .browser,
                 pixelHandler: mockPixelHandler
             )
             store.onUpdateAvailableProducts = { [weak manager, weak store] in
@@ -1711,14 +1722,9 @@ class SubscriptionManagerTests: XCTestCase {
 
 private final class MockSubscriptionPixelHandler: SubscriptionPixelHandling {
     var handledPixels: [SubscriptionPixelType] = []
-    var handledKeychainPixels: [KeychainManager.Pixel] = []
 
     func handle(pixel: SubscriptionPixelType) {
         handledPixels.append(pixel)
-    }
-
-    func handle(pixel: KeychainManager.Pixel) {
-        handledKeychainPixels.append(pixel)
     }
 }
 

@@ -409,6 +409,23 @@ final class PreferencesSidebarModelTests: XCTestCase {
         XCTAssertFalse(model.currentSubscriptionState.hasAnyEntitlement)
     }
 
+    func testCurrentSubscriptionStateWhenAPurchaseWaitsForActivationWithoutASubscriptionYet() async throws {
+        // Given a signed-in user whose purchase isn't on the backend yet
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        mockSubscriptionManager.resultSubscription = nil
+        mockSubscriptionManager.resultFeatures = []
+        mockSubscriptionManager.isActivationPending = true
+
+        // When
+        let model = createPreferencesSidebarModelWithDefaults()
+        model.onAppear()
+        try await Task.sleep(interval: 0.1)
+
+        // Then the subscription settings show, with the features still locked
+        XCTAssertTrue(model.currentSubscriptionState.hasSubscription)
+        XCTAssertFalse(model.currentSubscriptionState.hasAnyEntitlement)
+    }
+
     func testExpiredSubscriptionCacheDoesNotSkipRemoteFetch() async throws {
         // Regression: the outer gate in refreshSubscriptionStateAndSectionsIfNeeded must use
         // isUserAuthenticated, not isSubscriptionPresent(). isSubscriptionPresent() is backed by
@@ -650,24 +667,24 @@ final class PreferencesSidebarModelTests: XCTestCase {
         await fulfillment(of: [expectation], timeout: 1)
     }
 
-    func testModelReloadsSectionsOnNotificationForAccountDidSignIn() async throws {
-        try await testModelReloadsSections(on: .accountDidSignIn, timeout: .seconds(1))
+    func testModelReloadsSectionsWhenTheUserSignsIn() async throws {
+        try await testModelReloadsSections(on: SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: []))
     }
 
-    func testModelReloadsSectionsOnNotificationForAccountDidSignOut() async throws {
-        try await testModelReloadsSections(on: .accountDidSignOut, timeout: .seconds(1))
+    func testModelReloadsSectionsWhenTheUserSignsOut() async throws {
+        try await testModelReloadsSections(on: SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []))
     }
 
     func testModelReloadsSectionsOnNotificationForAvailableAppStoreProductsDidChange() async throws {
         try await testModelReloadsSections(on: .availableAppStoreProductsDidChange, timeout: .seconds(1))
     }
 
-    func testModelReloadsSectionsOnNotificationForSubscriptionDidChange() async throws {
-        try await testModelReloadsSections(on: .subscriptionDidChange, timeout: .seconds(1))
+    func testModelReloadsSectionsWhenTheSubscriptionChanges() async throws {
+        try await testModelReloadsSections(on: SubscriptionUpdate(event: .subscriptionChanged(nil), isAuthenticated: true, entitlements: []))
     }
 
-    func testModelReloadsSectionsOnNotificationForEntitlementsDidChange() async throws {
-        try await testModelReloadsSections(on: .entitlementsDidChange, timeout: .seconds(1))
+    func testModelReloadsSectionsWhenTheEntitlementsChange() async throws {
+        try await testModelReloadsSections(on: SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: true, entitlements: []))
     }
 
     func testModelReloadsSectionsOnNotificationForDBPLoginItemEnabled() async throws {
@@ -679,6 +696,18 @@ final class PreferencesSidebarModelTests: XCTestCase {
     }
 
     private func testModelReloadsSections(on notification: Notification.Name, timeout: TimeInterval) async throws {
+        try await testModelReloadsSections(timeout: timeout) {
+            self.testNotificationCenter.post(name: notification, object: self, userInfo: nil)
+        }
+    }
+
+    private func testModelReloadsSections(on update: SubscriptionUpdate) async throws {
+        try await testModelReloadsSections(timeout: .seconds(1)) {
+            self.mockSubscriptionManager.sendUpdate(update)
+        }
+    }
+
+    private func testModelReloadsSections(timeout: TimeInterval, after trigger: () -> Void) async throws {
         // Given
         var startProcessingFulfilment = false
         let expectation = expectation(description: "Load sections called")
@@ -699,7 +728,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
         // When
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
 
-        testNotificationCenter.post(name: notification, object: self, userInfo: nil)
+        trigger()
 
         // Then
         await fulfillment(of: [expectation], timeout: timeout)

@@ -118,7 +118,7 @@ final class HomePageSubscriptionCardVisibilityManagerTests: XCTestCase {
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            NotificationCenter.default.post(name: .entitlementsDidChange, object: nil)
+            self.subscriptionManager.sendUpdate(.entitlementsChanged(userInitiated: false))
         }
 
         wait(for: [expectation], timeout: 1.0)

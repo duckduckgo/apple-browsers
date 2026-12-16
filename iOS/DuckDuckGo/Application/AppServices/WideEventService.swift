@@ -160,6 +160,7 @@ extension WideEventService {
                                                              subscriptionManager: any SubscriptionStatusProviding) -> SubscriptionWideEventObserving {
         let observer = SubscriptionCancellationWideEventObserver(
             wideEvent: wideEvent,
+            subscriptionStatusProvider: subscriptionManager,
             subscriptionFetcher: { try await subscriptionManager.getSubscription() }
         )
         observer.startObservingSubscriptionChanges()
@@ -172,6 +173,7 @@ extension WideEventService {
         let observer = SubscriptionUndoCancellationWideEventObserver(
             wideEvent: wideEvent,
             pixelFiring: pixelFiring,
+            subscriptionStatusProvider: subscriptionManager,
             subscriptionFetcher: { try await subscriptionManager.getSubscription() }
         )
         observer.startObservingSubscriptionChanges()

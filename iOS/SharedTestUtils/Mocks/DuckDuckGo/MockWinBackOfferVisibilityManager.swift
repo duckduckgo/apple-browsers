@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
 import Subscription
 
@@ -25,6 +26,8 @@ final class MockWinBackOfferVisibilityManager: WinBackOfferVisibilityManaging {
     var shouldShowUrgencyMessage = false
     var shouldShowLaunchMessage = false
     var didDismissUrgencyMessage = false
+    let offerStateSubject = PassthroughSubject<Void, Never>()
+    var offerStateUpdates: AnyPublisher<Void, Never> { offerStateSubject.eraseToAnyPublisher() }
 
     var lastReceivedLaunchMessagePresented = false
     var lastReceivedOfferRedeemed = false

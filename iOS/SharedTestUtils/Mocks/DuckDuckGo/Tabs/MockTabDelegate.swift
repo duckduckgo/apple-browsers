@@ -260,6 +260,7 @@ extension TabViewController {
             userScriptsDependencies: DefaultScriptSourceProvider.Dependencies.makeMock(),
             contentBlockingAssetsPublisher: contentBlockingAssetsPublisher,
             subscriptionDataReporter: MockSubscriptionDataReporter(),
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             contextualOnboardingPresenter: contextualOnboardingPresenter,
             contextualOnboardingLogic: contextualOnboardingLogic,
             onboardingPixelReporter: contextualOnboardingPixelReporter,

@@ -38,6 +38,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
     private var subscriptionManager: SubscriptionManagerMock!
     private var subscriptionSuccessPixelHandler: SubscriptionAttributionPixelHandling!
     private var mockUIHandler: SubscriptionUIHandlerMock!
+    private var mockStripePurchaseFlow: StripePurchaseFlowMock!
     private var mockAIChatTabOpener: MockAIChatTabOpener!
     private var aiChatSourceHandler: AIChatConversationSourceHandler!
     private var mockSubscriptionFeatureAvailability: SubscriptionFeatureAvailabilityMock!
@@ -64,7 +65,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         subscriptionManager.resultStorePurchaseManager = mockStorePurchaseManager
         subscriptionManager.resultURL = URL(string: "https://duckduckgo.com/subscription/feature")!
         subscriptionSuccessPixelHandler = SubscriptionAttributionPixelHandler()
-        let mockStripePurchaseFlowV2 = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+        mockStripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
         mockUIHandler = SubscriptionUIHandlerMock { _ in }
         mockSubscriptionFeatureAvailability = SubscriptionFeatureAvailabilityMock(isSubscriptionPurchaseAllowed: true,
                                                                                   usesUnifiedFeedbackForm: false)
@@ -88,7 +89,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         aiChatSourceHandler = AIChatConversationSourceHandler()
         sut = SubscriptionPagesUseSubscriptionFeature(subscriptionManager: subscriptionManager,
                                                       subscriptionSuccessPixelHandler: subscriptionSuccessPixelHandler,
-                                                      stripePurchaseFlow: mockStripePurchaseFlowV2,
+                                                      stripePurchaseFlow: mockStripePurchaseFlow,
                                                       uiHandler: mockUIHandler,
                                                       subscriptionFeatureAvailability: mockSubscriptionFeatureAvailability,
                                                       freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
@@ -113,6 +114,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockStorePurchaseManager = nil
         mockSubscriptionFeatureAvailability = nil
         mockUIHandler = nil
+        mockStripePurchaseFlow = nil
         mockAIChatTabOpener = nil
         aiChatSourceHandler = nil
         mockWideEvent = nil
@@ -753,6 +755,90 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
             if case .purchaseFailed = error { return true }
             return false
         }, "Should report purchase failed error")
+    }
+
+    // MARK: - Complete Stripe payment
+
+    @MainActor
+    func testCompleteStripePayment_WhenTheSubscriptionIsActivated_CompletesThePurchaseWideEventWithoutAlert() async throws {
+        // Given a Stripe purchase in progress
+        try await startStripePurchase()
+        var shownAlerts: [SubscriptionAlertType] = []
+        mockUIHandler.setDidPerformActionCallback { action in
+            if case .didShowAlert(let alertType) = action { shownAlerts.append(alertType) }
+        }
+
+        // When
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: Constants.mockScriptMessage)
+
+        // Then
+        XCTAssertEqual(mockStripePurchaseFlow.completeSubscriptionPurchaseCallCount, 1)
+        XCTAssertEqual(shownAlerts, [])
+        let completion = try XCTUnwrap(mockWideEvent.completions.last)
+        XCTAssertTrue(completion.0 is SubscriptionPurchaseWideEventData)
+        XCTAssertEqual(completion.1, .success)
+    }
+
+    @MainActor
+    func testCompleteStripePayment_WhenActivationFails_ShowsNoAlertOpensSubscriptionSettingsAndLeavesThePurchaseWideEventOpen() async throws {
+        // Given a Stripe purchase in progress
+        try await startStripePurchase()
+        mockStripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        var shownAlerts: [SubscriptionAlertType] = []
+        var progressDismissals = 0
+        mockUIHandler.setDidPerformActionCallback { action in
+            if case .didShowAlert(let alertType) = action { shownAlerts.append(alertType) }
+            if case .didDismissProgressViewController = action { progressDismissals += 1 }
+        }
+        let opensSettings = expectation(forNotification: .subscriptionPageCloseAndOpenPreferences, object: nil, notificationCenter: mockNotificationCenter)
+
+        // When
+        let response = try await sut.completeStripePayment(params: [String: Any](), original: Constants.mockScriptMessage)
+
+        // Then
+        XCTAssertNotNil(response)
+        XCTAssertEqual(shownAlerts, [])
+        await fulfillment(of: [opensSettings], timeout: 2.0)
+        XCTAssertEqual(mockWideEvent.completions.count, 0)
+        let pending = try XCTUnwrap(mockWideEvent.updates.last as? SubscriptionPurchaseWideEventData)
+        XCTAssertNotNil(pending.activateAccountDuration?.start)
+        XCTAssertNil(pending.activateAccountDuration?.end)
+        XCTAssertEqual(progressDismissals, 1)
+    }
+
+    @MainActor
+    func testCompleteStripePayment_WhenPlanChangeActivationFails_ShowsNoAlertAndCompletesThePlanChangeWideEventWithMissingEntitlements() async throws {
+        // Given a Stripe plan change in progress
+        subscriptionManager.currentEnvironment = .init(serviceEnvironment: .staging, purchasePlatform: .stripe)
+        subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        _ = try await sut.subscriptionChangeSelected(params: ["id": "stripe-yearly-pro", "change": "upgrade"], original: Constants.mockScriptMessage)
+        XCTAssertNotNil(mockWideEvent.started.last as? SubscriptionPlanChangeWideEventData)
+        mockStripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        var shownAlerts: [SubscriptionAlertType] = []
+        mockUIHandler.setDidPerformActionCallback { action in
+            if case .didShowAlert(let alertType) = action { shownAlerts.append(alertType) }
+        }
+        let opensSettings = expectation(forNotification: .subscriptionPageCloseAndOpenPreferences, object: nil, notificationCenter: mockNotificationCenter)
+
+        // When
+        _ = try await sut.completeStripePayment(params: ["change": "upgrade"], original: Constants.mockScriptMessage)
+
+        // Then
+        XCTAssertEqual(shownAlerts, [])
+        await fulfillment(of: [opensSettings], timeout: 2.0)
+        let completion = try XCTUnwrap(mockWideEvent.completions.last)
+        XCTAssertTrue(completion.0 is SubscriptionPlanChangeWideEventData)
+        XCTAssertEqual(completion.1, .unknown(reason: SubscriptionPlanChangeWideEventData.StatusReason.missingEntitlements.rawValue))
+    }
+
+    /// Starts a Stripe purchase, so the purchase wide event is in progress.
+    @MainActor
+    private func startStripePurchase() async throws {
+        subscriptionManager.currentEnvironment = .init(serviceEnvironment: .staging, purchasePlatform: .stripe)
+        mockStripePurchaseFlow.prepareSubscriptionPurchaseResult = .success((purchaseUpdate: .redirect(withToken: "token"), accountCreationDuration: nil))
+        _ = try await sut.subscriptionSelected(params: ["id": "some-id"], original: Constants.mockScriptMessage)
+        XCTAssertNotNil(mockWideEvent.started.last as? SubscriptionPurchaseWideEventData)
+        XCTAssertEqual(mockWideEvent.completions.count, 0)
     }
 
     /// No current subscription; app environment is Stripe → effectivePlatform = .stripe from fallback.

@@ -30,7 +30,10 @@ public final class StripePurchaseFlowMock: StripePurchaseFlow {
         prepareSubscriptionPurchaseResult
     }
 
-    public func completeSubscriptionPurchase() async {
-
+    public var completeSubscriptionPurchaseResult: Result<DuckDuckGoSubscription, StripePurchaseFlowError> = .success(SubscriptionMockFactory.appleSubscription)
+    public private(set) var completeSubscriptionPurchaseCallCount = 0
+    public func completeSubscriptionPurchase() async -> Result<DuckDuckGoSubscription, StripePurchaseFlowError> {
+        completeSubscriptionPurchaseCallCount += 1
+        return completeSubscriptionPurchaseResult
     }
 }

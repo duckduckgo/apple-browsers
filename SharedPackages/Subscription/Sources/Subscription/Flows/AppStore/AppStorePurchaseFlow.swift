@@ -244,11 +244,7 @@ final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         case .failure(let error): return .failure(error)
         }
 
-        let result = await purchaseWithExistingAccount(subscriptionIdentifier, externalID: externalID)
-        if case .success = result {
-            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
-        }
-        return result
+        return await purchaseWithExistingAccount(subscriptionIdentifier, externalID: externalID)
     }
 
     @MainActor
@@ -331,8 +327,9 @@ final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         let result = await confirmPurchase(with: transactionJWS, experimentAttribution: experimentAttribution)
         if case .success = result {
             pendingTransactionHandler?.handleSubscriptionActivated()
-            let userInfo = isFreeTrial.map { [UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial: $0] }
-            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self, userInfo: userInfo)
+            subscriptionManager.reportPurchase(isFreeTrial: isFreeTrial)
+        } else if case .failure(.missingEntitlements) = result {
+            subscriptionManager.markActivationPending(isFreeTrial: isFreeTrial)
         }
         return result
     }

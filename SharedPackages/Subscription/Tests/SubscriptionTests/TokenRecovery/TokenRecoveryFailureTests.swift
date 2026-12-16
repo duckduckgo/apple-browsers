@@ -58,8 +58,14 @@ final class TokenRecoveryFailureTests: XCTestCase {
         XCTAssertEqual(TokenRecoveryFailure(TokenBackupError.readFailed(underlying: locked)), .temporary)
     }
 
-    func testWhenErrorIsUnknownThenFailureIsTemporary() {
-        XCTAssertEqual(TokenRecoveryFailure(NSError(domain: "test", code: 1)), .temporary)
-        XCTAssertEqual(TokenRecoveryFailure(AppStoreRestoreFlowError.pastTransactionAuthenticationError), .temporary)
+    func testWhenErrorIsUnknownThenFailureIsUnclassified() {
+        XCTAssertEqual(TokenRecoveryFailure(NSError(domain: "test", code: 1)), .unclassified)
+        XCTAssertEqual(TokenRecoveryFailure(AppStoreRestoreFlowError.pastTransactionAuthenticationError), .unclassified)
+        XCTAssertEqual(TokenRecoveryFailure(OAuthServiceError.invalidResponseCode(.badRequest)), .unclassified)
+    }
+
+    func testWhenTheBackupCantBeReadForAnotherReasonThenFailureIsUnclassified() {
+        let unreadable = NSError(domain: NSOSStatusErrorDomain, code: Int(errSecDecode))
+        XCTAssertEqual(TokenRecoveryFailure(TokenBackupError.readFailed(underlying: unreadable)), .unclassified)
     }
 }

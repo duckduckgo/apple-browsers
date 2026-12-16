@@ -167,6 +167,14 @@ struct TokenRecoveryReport {
         }
     }
 
+    /// Whether a strategy failed with an error that can't be classified.
+    public var hasUnclassifiedFailure: Bool {
+        attempts.contains { attempt in
+            guard case .failed(let error) = attempt.result else { return false }
+            return TokenRecoveryFailure(error) == .unclassified
+        }
+    }
+
     /// The method of the strategy that recovered the token container, or nil when none did.
     public var recoveredBy: TokenRecoveryMethod? {
         guard case .recovered = result else { return nil }

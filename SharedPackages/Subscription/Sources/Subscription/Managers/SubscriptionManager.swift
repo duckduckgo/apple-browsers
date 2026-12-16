@@ -207,6 +207,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     /// The shortest time between two pending activation checks the app starts on its own.
     static let automaticActivationCheckInterval: TimeInterval = 60
     private let activationCheckScheduler = SubscriptionActivationCheckScheduler(automaticCheckInterval: DefaultSubscriptionManager.automaticActivationCheckInterval)
+    /// How long token recoveries may keep failing with errors that can't be classified before the token counts as unrecoverable.
+    static let unclassifiedRecoveryFailureLimit: TimeInterval = .days(2)
+    private let now: () -> Date
 
     convenience init(storePurchaseManager: StorePurchaseManager? = nil,
                      oAuthClient: any OAuthClient,
@@ -253,8 +256,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
          authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting? = nil,
          isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
          tierOptionsProvider: SubscriptionTierOptionsProviding? = nil,
-         pendingTransactionHandler: (any PendingTransactionHandling)? = nil) {
+         pendingTransactionHandler: (any PendingTransactionHandling)? = nil,
+         now: @escaping () -> Date = { Date() }) {
         self._storePurchaseManager = storePurchaseManager
+        self.now = now
         self.oAuthClient = oAuthClient
         self.userDefaults = userDefaults
         self.subscriptionEndpointService = subscriptionEndpointService
@@ -784,6 +789,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                     stoppedWaitingForActivation = true
                     events.append(.activationPendingChanged)
                 }
+                if userDefaults.unclassifiedRecoveryFailureSince != nil {
+                    userDefaults.unclassifiedRecoveryFailureSince = nil
+                }
                 if !userDefaults.isUserAuthenticated {
                     userDefaults.isUserAuthenticated = true
                     signedIn = true
@@ -1145,21 +1153,51 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         guard tokenRecoveryCoordinator != nil else {
             return .unavailable
         }
+        let outcome: RecoveryAttemptOutcome
         do {
-            return .recovered(try await recoverToken(trigger: trigger, deadPrimary: deadPrimary, report: &report))
+            outcome = .recovered(try await recoverToken(trigger: trigger, deadPrimary: deadPrimary, report: &report))
         } catch TokenBackupError.sessionChanged {
-            return .sessionChanged
+            outcome = .sessionChanged
         } catch {
             guard let report else { return .unavailable }
             switch report.result {
             case .recovered:
                 // Success with no usable token is unrecoverable, but a token that can't be read may still be there
-                return (error as? SubscriptionTokenError) == .noTokenAvailable ? .unrecoverable(error) : .pending(error)
+                outcome = (error as? SubscriptionTokenError) == .noTokenAvailable ? .unrecoverable(error) : .pending(error)
             case .deferred:
-                return .pending(nil)
+                outcome = .pending(nil)
             case .notApplicable, .failed, .sessionChanged:
-                return report.isUnrecoverable ? .unrecoverable(error) : .pending(error)
+                outcome = report.isUnrecoverable ? .unrecoverable(error) : .pending(error)
             }
+        }
+        return limitingUnclassifiedFailures(outcome, report: report)
+    }
+
+    /// Tracks since when recoveries have failed with errors that can't be classified, and turns a pending outcome into an
+    /// unrecoverable one once that has lasted `unclassifiedRecoveryFailureLimit`.
+    /// - Parameters:
+    ///   - outcome: The outcome of the recovery attempt.
+    ///   - report: What the recovery did.
+    /// - Returns: `outcome`, or `.unrecoverable` with the recovery failure once the limit is reached.
+    private func limitingUnclassifiedFailures(_ outcome: RecoveryAttemptOutcome, report: TokenRecoveryReport?) -> RecoveryAttemptOutcome {
+        switch outcome {
+        case .recovered, .sessionChanged, .unrecoverable:
+            userDefaults.unclassifiedRecoveryFailureSince = nil
+            return outcome
+        case .unavailable:
+            return outcome
+        case .pending(let error):
+            guard report?.hasUnclassifiedFailure == true else { return outcome }
+            guard let since = userDefaults.unclassifiedRecoveryFailureSince else {
+                // A user who signed out while the recovery ran has nothing left to recover
+                if isUserAuthenticated {
+                    userDefaults.unclassifiedRecoveryFailureSince = now()
+                }
+                return outcome
+            }
+            guard now().timeIntervalSince(since) >= Self.unclassifiedRecoveryFailureLimit else { return outcome }
+            Logger.subscriptionTokensManagement.log("Token recovery has failed with unclassified errors since \(since, privacy: .public), treating the token as unrecoverable")
+            return .unrecoverable(error)
         }
     }
 
@@ -1396,6 +1434,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             }
         }
         subscriptionCachingService.reset()
+        if process == .browser {
+            userDefaults.unclassifiedRecoveryFailureSince = nil
+        }
 
         if notifyUI {
             setPendingActivation(externalID: nil)
@@ -1507,6 +1548,13 @@ fileprivate extension UserDefaults {
     var pendingActivationExternalID: String? {
         get { string(forKey: Self.pendingActivationExternalIDKey) }
         set { set(newValue, forKey: Self.pendingActivationExternalIDKey) }
+    }
+
+    private static let unclassifiedRecoveryFailureSinceKey = "com.duckduckgo.subscription.unclassifiedRecoveryFailureSince"
+    /// When token recoveries started failing with errors that can't be classified, or nil when the last one didn't.
+    var unclassifiedRecoveryFailureSince: Date? {
+        get { object(forKey: Self.unclassifiedRecoveryFailureSinceKey) as? Date }
+        set { set(newValue, forKey: Self.unclassifiedRecoveryFailureSinceKey) }
     }
 
     private static let userEntitlementsKey = "com.duckduckgo.subscription.userEntitlements"

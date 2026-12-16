@@ -399,6 +399,8 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
     public var forMainFrameOnly: Bool { Self.forMainFrameOnly }
     public var requiresRunInPageContentWorld: Bool { !self.scriptContext.isIsolated }
 
+    public var sharesWKUserScript: Bool { true }
+
     /// The `WKUserScript` shared by every script made from the same `ContentScopeScriptSource`.
     public func makeWKUserScript() async -> WKUserScriptBox {
         await sharedSource.userScript.makeWKUserScript()

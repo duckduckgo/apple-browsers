@@ -81,6 +81,10 @@ public protocol UserScript: WKScriptMessageHandler {
     @MainActor
     func makeWKUserScriptSync() -> WKUserScript
 
+    /// Whether the `WKUserScript` this script makes is shared with other instances, and so cached. A shared one can't
+    /// point back at any single instance through `WKUserScript.userScript`; ask the script for it to match the two.
+    var sharesWKUserScript: Bool { get }
+
 }
 
 extension UserScript {
@@ -90,6 +94,10 @@ extension UserScript {
     }
 
     public var requiresRunInPageContentWorld: Bool {
+        return false
+    }
+
+    public var sharesWKUserScript: Bool {
         return false
     }
 

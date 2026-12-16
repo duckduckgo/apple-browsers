@@ -410,7 +410,8 @@ struct Launching: LaunchingHandling {
                 subscriptionPromoExistingUserCoordinator: subscriptionPromoExistingUserCoordinator,
                 userScriptsDependencies: contentBlockingService.userScriptsDependencies,
                 omniBarFocuser: omniBarFocuser,
-                promptExposureReporter: promptExposureReporter
+                promptExposureReporter: promptExposureReporter,
+                lastBackgroundDateProvider: { (try? backgroundDateStorage.lastBackgroundDate) ?? nil }
             )
         )
 
@@ -494,9 +495,12 @@ struct Launching: LaunchingHandling {
         let inactivityStateStore = InactivityNotificationStateStore(
             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore
         )
+        let launchSourceManager = launchSourceManager
+        OpenedWithIntentSignal.handler = { launchSourceManager.markOpenedWithIntent() }
         let notificationServiceManager = NotificationServiceManager(
             mainCoordinator: mainCoordinator,
             inactivityStateStore: inactivityStateStore,
+            launchSourceManager: launchSourceManager,
             handleAppAction: { action in
                 (UIApplication.shared.delegate as? AppDelegate)?.appStateMachine.handle(action)
             }

@@ -778,7 +778,7 @@ final class MainCoordinator {
         controller.presentDataBrokerProtectionDashboard(freeScanEntryPoint: freeScanEntryPoint)
     }
 
-    func presentLaunchPromptsIfNeeded() {
+    func presentLaunchPromptsIfNeeded(in foreground: ForegroundID) {
         isReadyForLaunchPrompts = true
 
         // The age request takes the whole foreground, so a modal prompt never shares the screen with it.
@@ -786,7 +786,7 @@ final class MainCoordinator {
             return
         }
 
-        presentModalPromptIfNeeded()
+        presentModalPromptIfNeeded(in: foreground)
     }
 
     private func declaredAgeAnchor() -> UIViewController? {
@@ -804,8 +804,8 @@ final class MainCoordinator {
         return anchor
     }
 
-    private func presentModalPromptIfNeeded() {
-        promoCoordinationService.presentModalPromptIfNeeded(from: controller)
+    private func presentModalPromptIfNeeded(in foreground: ForegroundID) {
+        promoCoordinationService.presentModalPromptIfNeeded(from: controller, in: foreground)
         _ = runOnceModalPromptCloses {}
     }
 

@@ -2105,6 +2105,7 @@ extension MainViewController {
         unifiedToggleInputCoordinator?.handleNavigationCommit(
             tabUID: tab.tabModel.uid,
             didChangeChat: didChangeChat,
+            isExistingChat: tab.url?.duckAIChatID != nil,
             // Voice-mode documents assert hidden input natively before the FE can (`refreshAITab`).
             startsWithHiddenInput: tab.webView.url?.isDuckAIVoiceMode == true
         )

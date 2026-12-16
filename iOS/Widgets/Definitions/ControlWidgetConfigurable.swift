@@ -20,6 +20,7 @@
 import WidgetKit
 import SwiftUI
 import AppIntents
+import AppEnvironment
 import Common
 
 @available(iOS 18, *)
@@ -59,6 +60,7 @@ struct AIChatControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.openAIChat.appendingParameter(name: WidgetSourceType.sourceKey, value: WidgetSourceType.controlCenter.rawValue))
             return .result()
         }
@@ -79,6 +81,7 @@ struct FireButtonControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.fireButton)
             return .result()
         }
@@ -99,6 +102,7 @@ struct SearchControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.newSearch)
             return .result()
         }
@@ -119,6 +123,7 @@ struct PasswordsControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.openPasswords)
             return .result()
         }
@@ -139,6 +144,7 @@ struct FavoritesControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.favorites)
             return .result()
         }
@@ -159,6 +165,7 @@ struct VoiceSearchControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.voiceSearch)
             return .result()
         }
@@ -179,6 +186,7 @@ struct EmailProtectionControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.newEmail)
             return .result()
         }
@@ -199,6 +207,7 @@ struct DuckAIVoiceChatControlWidget: ControlWidgetConfigurable {
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
+            await OpenedWithIntentSignal.send()
             await EnvironmentValues().openURL(DeepLinks.openAIVoiceChat.appendingParameter(name: WidgetSourceType.sourceKey, value: WidgetSourceType.controlCenter.rawValue))
             return .result()
         }

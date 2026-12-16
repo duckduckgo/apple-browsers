@@ -74,6 +74,11 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/414709148257752/task/1219446662051332
     case webContentFreezeTelemetry
 
+    /// When a tab's terminations reach the error page's `terminationCount`, reload it once with only essential user scripts
+    /// in subframes before showing the error page.
+    /// https://app.asana.com/1/137249556945/task/1220371387171552
+    case tabTerminationReducedReload
+
     /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
     case startupFailureMetrics
 
@@ -88,6 +93,10 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
+
+    /// Skips launch modals when the user comes back soon after leaving. Setting: `minTimeAwaySeconds`.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221393140624580
+    case skipPromosOnQuickReturn
 
     case crashReportOptInStatusResetting
 
@@ -214,6 +223,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221089270250297
     case backgroundTabPreviews
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330688003504
+    case iPadHomeButton
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721465
     case offlineGames

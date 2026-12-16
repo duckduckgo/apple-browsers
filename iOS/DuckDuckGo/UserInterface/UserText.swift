@@ -117,6 +117,12 @@ public struct UserText {
     public static let actionCopy = NSLocalizedString("action.title.copy", value: "Copy", comment: "Copy action")
     public static let actionCopyMessage = NSLocalizedString("action.title.copy.message", value: "URL copied", comment: "Floating message indicating URL has been copied")
     public static let actionShare = NSLocalizedString("action.title.share", value: "Share", comment: "Share action")
+    static let actionSaveImageToPhotos = NSLocalizedString("action.title.saveImageToPhotos", value: "Save to Photos", comment: "Image menu action for saving to the photo library")
+    static let actionOpenImageInNewTab = NSLocalizedString("action.title.openImageInNewTab", value: "Open Image in New Tab", comment: "Image menu action for opening the image address in a new tab")
+    static let imageMenuLoading = NSLocalizedString("imageMenu.loading", value: "Loading image", comment: "Accessibility label for a loading image attachment from the image menu")
+    static let imageMenuAttachFailed = NSLocalizedString("imageMenu.attachFailed", value: "Couldn’t attach image", comment: "Message shown when Duck.ai cannot attach an image from the image menu")
+    static let imageMenuLoadFailed = NSLocalizedString("imageMenu.loadFailed", value: "Couldn’t load the image", comment: "Message shown when an image menu action cannot retrieve the image")
+    static let imageMenuSaveFailed = NSLocalizedString("imageMenu.saveFailed", value: "Couldn’t save the image to Photos", comment: "Message shown when saving an image to the photo library fails")
     public static let actionPrint = NSLocalizedString("action.title.print", value: "Print", comment: "Print action in the menu header")
     public static let actionPrintSite = NSLocalizedString("action.title.print.site", value: "Print", comment: "Print action in the menu list")
     public static let actionOpenAIChat = NSLocalizedString("action.title.duckai", value: "Duck.ai", comment: "Open AI Chat action in the menu list")
@@ -266,6 +272,34 @@ public struct UserText {
         "prompt.tab-termination-error-page.message",
         value: "This page stopped loading multiple times. Try reloading or send us feedback.",
         comment: "Error page message shown after repeated tab terminations")
+    public static let tabTerminationErrorPageKeepsCrashingTitle = NSLocalizedString(
+        "prompt.tab-termination-error-page.title-keeps-crashing",
+        value: "This page keeps crashing.",
+        comment: "Error page title shown after repeated tab terminations, when it offers to reload the page with our protection scripts off in embedded content")
+    public static let tabTerminationErrorPageTryReloadingMessage = NSLocalizedString(
+        "prompt.tab-termination-error-page.message-try-reloading-with-features-off",
+        value: "Try reloading with some browser features turned off.",
+        comment: "Error page message shown after repeated tab terminations, above the button that reloads the page with our protection scripts off in embedded content")
+    public static let tabTerminationErrorPageTrackerBlockingWillStayOn = NSLocalizedString(
+        "prompt.tab-termination-error-page.tracker-blocking-will-stay-on",
+        value: "Tracker blocking will stay on.",
+        comment: "Sentence appended to the error page message about reloading with some browser features turned off, shown only on sites where our protections are on")
+    public static let tabTerminationErrorPageReloadPageButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.reload-page",
+        value: "Reload Page",
+        comment: "Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations")
+    public static let tabTerminationErrorPageShareFeedbackButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.share-feedback",
+        value: "Share Feedback",
+        comment: "Error page button that opens site feedback, below the button that reloads the page with some browser features turned off")
+    public static let tabTerminationReloadSucceededToastMessage = NSLocalizedString(
+        "prompt.tab-termination.reload-succeeded-toast.message",
+        value: "Page load successful!",
+        comment: "Toast shown after a page that kept crashing was reloaded with our protection scripts off in embedded content")
+    public static let tabTerminationReloadSucceededToastDetailsButton = NSLocalizedString(
+        "prompt.tab-termination.reload-succeeded-toast.details",
+        value: "Details",
+        comment: "Toast button that opens the Privacy Dashboard after a page was reloaded with our protection scripts off in embedded content")
     public static let tabTerminationErrorPageReloadButton = NSLocalizedString(
         "prompt.tab-termination-error-page.reload",
         value: "Reload",
@@ -365,6 +399,7 @@ public struct UserText {
     public static let menuLastTab = NSLocalizedString("menuLastTab", value: "Last Tab", comment: "iPad menu bar command")
     public static let menuBack = NSLocalizedString("menuBack", value: "Back", comment: "iPad menu bar command")
     public static let menuForward = NSLocalizedString("menuForward", value: "Forward", comment: "iPad menu bar command")
+    public static let menuHome = NSLocalizedString("menuHome", value: "Home", comment: "iPad keyboard shortcut that opens the New Tab Page in the current tab")
     public static let menuClearTabsAndData = NSLocalizedString("menuClearTabsAndData", value: "Clear Tabs and Data", comment: "iPad menu bar command")
     public static let menuDuckAI = NotLocalizedString("menuDuckAI", value: "Duck.ai", comment: "iPad menu bar title. Feature name. Not translated")
     public static let menuOpenDuckAI = NSLocalizedString("menuOpenDuckAI", value: "Open Duck.ai", comment: "iPad Duck.ai menu bar command")
@@ -1753,6 +1788,7 @@ public struct UserText {
     public static let settingsText = NSLocalizedString("settings.text.size", value: "Default Text Zoom", comment: "Settings screen cell text for text size")
     public static let settingsAddressBarPosition = NSLocalizedString("settings.appearance.address.bar", value: "Address Bar Position", comment: "Settings screen cell text for addess bar position")
     public static let settingsHideTabBarWhileScrolling = NSLocalizedString("settings.appearance.hide.tab.bar.while.scrolling", value: "Hide Tab Bar While Scrolling", comment: "Settings screen toggle (iPad only) that hides the tab bar and address bar while scrolling")
+    public static let settingsShowHomeButton = NSLocalizedString("settings.appearance.show.home.button", value: "Show Home Button", comment: "Settings screen toggle (iPad only) that shows a Home button in the address bar, which opens a New Tab Page in the current tab")
     public static let settingsHideTabBarWhileScrollingFooter = NSLocalizedString("settings.appearance.hide.tab.bar.while.scrolling.footer", value: "Available on most websites. Duck.ai, maps, and games may keep the tab bar visible.", comment: "Footer (iPad only) shown below the Hide Tab Bar While Scrolling toggle, explaining where the behavior applies")
     public static let settingsFullURL = NSLocalizedString("settings.address.full.url", value: "Show Full Site Address", comment: "Settings screen cell title for toggling full URL visibility in address bar")
     public static let tabSwitcherShowTrackerCount = NSLocalizedString("settings.tab.switcher.show.tracker.count", value: "Show in Tabs Manager", comment: "Settings screen cell title for toggling tracker blocking animation in tabs manager")

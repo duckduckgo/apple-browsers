@@ -63,7 +63,7 @@ final class VerticalBarControlsView: UIView {
     private lazy var overflowCapsule = VerticalBarControlsView.makeCapsule(containing: overflowStack)
 
     /// The menu item that does what a bottom control does, for the overflow menu.
-    var overflowAction: ((UIView) -> UIAction?)?
+    var overflowAction: ((UIView) -> UIMenuElement?)?
 
     /// Ties layout to the keyboard guide, so the bottom capsule is re-checked as the keyboard moves.
     private let keyboardTracker = UIView()

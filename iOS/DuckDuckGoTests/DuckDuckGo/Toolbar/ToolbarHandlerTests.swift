@@ -150,6 +150,55 @@ class ToolbarHandlerTests: XCTestCase {
         XCTAssertTrue(views.top.elementsEqual([toolbarHandler.bookmarkButton, toolbarHandler.passwordsButton], by: ===))
     }
 
+    func testWhenVerticalBarButtonsAreOverriddenThenBarShowsThemAndToolbarKeepsItsOwn() {
+        let controls = VerticalBarControlsView()
+        toolbarHandler.verticalBarControls = controls
+        toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: mockNavigatable))
+        let top = UIButton()
+        let bottom = UIButton()
+
+        toolbarHandler.setVerticalBarButtonsOverride((top: [top], bottom: [bottom]))
+
+        XCTAssertTrue(top.isDescendant(of: controls))
+        XCTAssertTrue(bottom.isDescendant(of: controls))
+        XCTAssertFalse(toolbarHandler.backButton.isDescendant(of: controls))
+        XCTAssertEqual(mockToolbar.arrangedToolbarButtonViews.count, 5)
+    }
+
+    func testWhenVerticalBarButtonsOverrideIsClearedThenBarReturnsToBrowserButtons() {
+        let controls = VerticalBarControlsView()
+        toolbarHandler.verticalBarControls = controls
+        toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: mockNavigatable))
+        toolbarHandler.setHostsButtonsInVerticalBar(true)
+        let top = UIButton()
+        toolbarHandler.setVerticalBarButtonsOverride((top: [top], bottom: []))
+
+        toolbarHandler.setVerticalBarButtonsOverride(nil)
+
+        XCTAssertFalse(top.isDescendant(of: controls))
+        XCTAssertTrue(toolbarHandler.backButton.isDescendant(of: controls))
+        XCTAssertTrue(mockToolbar.arrangedToolbarButtonViews.isEmpty)
+    }
+
+    func testWhenOverflowedButtonOpensAMenuThenOverflowOffersThatMenu() {
+        let button = BrowserChromeButton.createToolbarButton(title: "Plus", image: UIImage())
+        button.menu = UIMenu(children: [UIAction(title: "Chat") { _ in }])
+        button.showsMenuAsPrimaryAction = true
+
+        let element = ToolbarHandler.overflowAction(for: button) as? UIMenu
+
+        XCTAssertEqual(element?.title, "Plus")
+        XCTAssertEqual(element?.children.map(\.title), ["Chat"])
+    }
+
+    func testWhenOverflowedTabSwitcherHasNoDelegateThenOverflowStillOffersIt() {
+        let tabSwitcher = TabSwitcherStaticButton(showMenuOnLongPress: false)
+
+        let action = ToolbarHandler.overflowAction(for: tabSwitcher) as? UIAction
+
+        XCTAssertEqual(action?.title, UserText.tabSwitcherAccessibilityLabel)
+    }
+
     func testWhenForwardIsUnavailableThenRegularToolbarStillShowsIt() {
         toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: MockNavigatable(canGoBack: true, canGoForward: false)))
 

@@ -55,6 +55,53 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
         XCTAssertFalse(header.titleHolder.isHidden, "Title holder must reappear when voice session ends")
     }
 
+    func testWhenVerticalBarHostsButtons_thenHeaderHidesThemAndBarGetsCloseChatsPlusAndTabs() {
+        header.hostsButtonsInVerticalBar = true
+
+        let buttons = header.verticalBarButtons
+        XCTAssertEqual(buttons.top.map(\.accessibilityLabel), [UserText.aiChatHeaderCloseTabAccessibilityLabel,
+                                                              UserText.aiChatHeaderRecentChatsAccessibilityLabel])
+        XCTAssertEqual(buttons.bottom.map(\.accessibilityLabel), [UserText.aiChatHeaderPlusMenuAccessibilityLabel,
+                                                                 UserText.tabSwitcherAccessibilityLabel])
+        XCTAssertEqual(header.leadingButtonPill.superview?.isHidden, true)
+        XCTAssertFalse(header.titleHolder.isHidden, "The title stays in the header")
+    }
+
+    func testWhenVerticalBarStopsHostingButtons_thenHeaderShowsThemAgain() {
+        header.hostsButtonsInVerticalBar = true
+        header.hostsButtonsInVerticalBar = false
+
+        XCTAssertEqual(header.leadingButtonPill.superview?.isHidden, false)
+    }
+
+    func testWhenVoiceSessionStartsWhileVerticalBarHostsButtons_thenBarDropsCloseAndChatsAndIsToldOfIt() {
+        var changeCount = 0
+        header.hostsButtonsInVerticalBar = true
+        header.verticalBarButtonsDidChange = { changeCount += 1 }
+
+        header.setVoiceSessionActive(true, backgroundColor: .black)
+
+        XCTAssertTrue(header.verticalBarButtons.top.isEmpty)
+        XCTAssertEqual(header.verticalBarButtons.bottom.count, 2)
+        XCTAssertEqual(changeCount, 1)
+    }
+
+    func testWhenVerticalBarDoesNotHostButtons_thenVoiceSessionDoesNotReportAChange() {
+        var changeCount = 0
+        header.verticalBarButtonsDidChange = { changeCount += 1 }
+
+        header.setVoiceSessionActive(true, backgroundColor: .black)
+
+        XCTAssertEqual(changeCount, 0)
+    }
+
+    func testSetTabIconState_updatesVerticalBarTabSwitcher() {
+        header.setTabIconState(count: 12, hasUnread: false, isFireMode: false)
+
+        let tabSwitcher = header.verticalBarButtons.bottom.last as? TabSwitcherStaticButton
+        XCTAssertEqual(tabSwitcher?.text, "12")
+    }
+
     func testSetTabIconState_zeroCount_clearsLabel() {
         header.setTabIconState(count: 0, hasUnread: false, isFireMode: false)
         XCTAssertNil(header.tabSwitcherView.label.text, "Count zero must render as a blank label")

@@ -197,6 +197,9 @@ final class AIChatTabChatHeaderView: UIView {
     func setTabIconState(count: Int, hasUnread: Bool, isFireMode: Bool) {
         tabIconState = TabIconState(count: count, hasUnread: hasUnread, isFireMode: isFireMode)
         tabIconState.apply(to: tabSwitcherView)
+        verticalBarTabSwitcherButton.tabCount = count
+        verticalBarTabSwitcherButton.hasUnread = hasUnread
+        verticalBarTabSwitcherButton.isFireMode = isFireMode
     }
 
     private struct TabIconState {
@@ -491,7 +494,11 @@ final class AIChatTabChatHeaderView: UIView {
 
     /// Paints the header the voice colour and hides the title/pills during voice; `nil` colour → the token.
     func setVoiceSessionActive(_ active: Bool, backgroundColor: UIColor? = nil) {
+        let wasActive = state.voiceBackgroundColor != nil
         state.voiceBackgroundColor = active ? (backgroundColor ?? UIColor(singleUseColor: .duckAIVoiceModeBackground)) : nil
+        if hostsButtonsInVerticalBar, wasActive != active {
+            verticalBarButtonsDidChange?()
+        }
     }
 
     /// Lock/unlock header controls during onboarding (close included — would otherwise let users escape via the NTP).
@@ -502,6 +509,9 @@ final class AIChatTabChatHeaderView: UIView {
         chatListButton.isEnabled = !locked
         tabSwitcherButton.isEnabled = !locked
         titleContainer.isUserInteractionEnabled = !locked
+        for button in verticalBarButtonsAll {
+            button.isEnabled = !locked
+        }
 
         let dimmedAlpha: CGFloat = locked ? 0.5 : 1
         leadingButtonPill.alpha = dimmedAlpha
@@ -528,6 +538,8 @@ final class AIChatTabChatHeaderView: UIView {
         leadingButtonPill.isHidden = voiceActive
         leadingButton?.isHidden = voiceActive
         titleSpacingConstraints.forEach { $0.isActive = !titleHolder.isHidden }
+        leftStack.isHidden = hostsButtonsInVerticalBar
+        rightStack.isHidden = hostsButtonsInVerticalBar
     }
 
     /// During voice, repaint with the voice `backgroundColor` (light-on-dark controls, no separator) so the
@@ -724,6 +736,75 @@ final class AIChatTabChatHeaderView: UIView {
             badge.widthAnchor.constraint(equalToConstant: Constants.tabBadgeSize),
             badge.heightAnchor.constraint(equalToConstant: Constants.tabBadgeSize),
         ])
+    }
+
+    // MARK: - Vertical bar
+
+    /// iPhone Duo's vertical bar takes over the header's buttons, so the header keeps only its title.
+    var hostsButtonsInVerticalBar = false {
+        didSet {
+            guard hostsButtonsInVerticalBar != oldValue else { return }
+            applyState()
+        }
+    }
+
+    /// Called while the vertical bar hosts the buttons and the ones it should show change, as voice chat hides some.
+    var verticalBarButtonsDidChange: (() -> Void)?
+
+    /// Back and chats at the top of the vertical bar, and the Plus menu and tabs at the bottom, where the browser
+    /// puts its navigation and its other controls. Voice chat leaves out the ones the header hides.
+    var verticalBarButtons: (top: [UIView], bottom: [UIView]) {
+        let top: [UIView] = state.voiceBackgroundColor != nil ? [] : [verticalBarLeadingButton, verticalBarChatListButton].compactMap { $0 }
+        return (top, [verticalBarNewChatButton, verticalBarTabSwitcherButton])
+    }
+
+    private var verticalBarButtonsAll: [UIButton] {
+        [verticalBarLeadingButton, verticalBarChatListButton, verticalBarNewChatButton, verticalBarTabSwitcherButton].compactMap { $0 }
+    }
+
+    private lazy var verticalBarLeadingButton: UIButton? = switch layout {
+    case .standard:
+        makeVerticalBarButton(image: DesignSystemImages.Glyphs.Size24.close,
+                              accessibilityLabel: UserText.aiChatHeaderCloseTabAccessibilityLabel,
+                              action: #selector(closeTapped))
+    case .newTabActionsWithHomeButton:
+        makeVerticalBarButton(image: DesignSystemImages.Glyphs.Size24.chevronLeft,
+                              accessibilityLabel: UserText.homeTabTitle,
+                              action: #selector(homeTapped))
+    case .newTabActions:
+        nil
+    }
+
+    private lazy var verticalBarChatListButton = makeVerticalBarButton(image: DesignSystemImages.Glyphs.Size24.chats,
+                                                                       accessibilityLabel: UserText.aiChatHeaderRecentChatsAccessibilityLabel,
+                                                                       action: #selector(chatListTapped))
+
+    private lazy var verticalBarNewChatButton: UIButton = {
+        let button = BrowserChromeButton.createToolbarButton(title: UserText.aiChatHeaderPlusMenuAccessibilityLabel, image: Self.plusIcon)
+        button.menu = makeNewChatPlusMenu()
+        button.showsMenuAsPrimaryAction = true
+        return button
+    }()
+
+    private lazy var verticalBarTabSwitcherButton: TabSwitcherStaticButton = {
+        let button = TabSwitcherStaticButton(showMenuOnLongPress: false)
+        button.addTarget(self, action: #selector(tabSwitcherTapped), for: .touchUpInside)
+        button.tintColor = UIColor(designSystemColor: .icons)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: BrowserChromeButton.toolbarButtonSize),
+            button.heightAnchor.constraint(equalToConstant: BrowserChromeButton.toolbarButtonSize),
+        ])
+        button.tabCount = tabIconState.count
+        button.hasUnread = tabIconState.hasUnread
+        button.isFireMode = tabIconState.isFireMode
+        return button
+    }()
+
+    private func makeVerticalBarButton(image: UIImage, accessibilityLabel: String, action: Selector) -> UIButton {
+        let button = BrowserChromeButton.createToolbarButton(title: accessibilityLabel, image: image)
+        button.addTarget(self, action: action, for: .touchUpInside)
+        return button
     }
 
     // MARK: - Right pair stand-in

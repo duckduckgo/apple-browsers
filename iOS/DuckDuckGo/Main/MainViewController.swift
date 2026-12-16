@@ -4254,6 +4254,7 @@ class MainViewController: UIViewController {
             applySmallWidth()
         }
         viewCoordinator.toolbarHandler.setHostsButtonsInVerticalBar(hostsControlsInVerticalBar)
+        updateAIChatControlsInVerticalBar()
 
         updateCompactToolbarForNewTabPage(for: size)
         updateNewTabPageLayoutForCurrentChromeMode()
@@ -4428,13 +4429,28 @@ class MainViewController: UIViewController {
     /// iPhone Duo hosts the toolbar's controls in the vertical status bar, leaving the address bar on its own,
     /// so it uses the minimal chrome layout without moving the controls into the address bar.
     private var shouldHostControlsInVerticalBar: Bool {
+        isVerticalBarHostingControls
+            // Duck.ai keeps its usual layout and puts its own controls in the vertical bar.
+            && !isCurrentTabUsingUnifiedInputAIChrome
+    }
+
+    /// Duck.ai's header moves its back, chats, Plus menu and tabs buttons into the vertical bar.
+    private var shouldHostAIChatControlsInVerticalBar: Bool {
+        isVerticalBarHostingControls && isCurrentTabUsingUnifiedInputAIChrome
+    }
+
+    private var isVerticalBarHostingControls: Bool {
         !AppWidthObserver.shared.isPad
             // The controller's traits update before its view's, so the vertical bar trait change handler sees the new state.
             && VerticalBarControlsView.hasVerticalBar(traits: traitCollection)
             && !VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings)
             && duoSupportSettings.hostsControlsInVerticalBar
-            // Duck.ai's header and input bar carry its controls, so it keeps its usual layout.
-            && !isCurrentTabUsingUnifiedInputAIChrome
+    }
+
+    func updateAIChatControlsInVerticalBar() {
+        let hosts = shouldHostAIChatControlsInVerticalBar
+        aiChatTabChatHeaderView?.hostsButtonsInVerticalBar = hosts
+        viewCoordinator.toolbarHandler.setVerticalBarButtonsOverride(hosts ? aiChatTabChatHeaderView?.verticalBarButtons : nil)
     }
 
     private func setMinimalChromeMode(_ enabled: Bool, expandsAddressBar: Bool = true) {

@@ -80,7 +80,7 @@ final class AddressBarTextField: NSTextField {
     private var windowFrameCancellable: AnyCancellable?
     private var sharedTextStateCancellable: AnyCancellable?
 
-    private var performanceCoordinator: AddressBarPerformanceCoordinator?
+    private(set) var performanceCoordinator: AddressBarPerformanceCoordinator?
     private var perfTerminatorCancellables: Set<AnyCancellable> = []
     private var perfAIModeTerminatorCancellable: AnyCancellable?
 
@@ -1262,7 +1262,7 @@ extension AddressBarTextField: NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        performanceCoordinator?.armCharRenderIfPending()
+        performanceCoordinator?.markTextChanged()
         handleTextDidChange()
         onboardingDelegate?.measureAddressBarTypedIn()
     }
@@ -1352,8 +1352,7 @@ extension AddressBarTextField: NSTextFieldDelegate {
             || commandSelector == Selector(("noop:")) && NSApp.isReturnOrEnterPressed {
             // The window-level key monitor should catch the common IME flow first; keep this guard for any input path that
             // reaches the delegate with marked text.
-            if Application.appDelegate.featureFlagger.isFeatureOn(.addressBarIMEConfirmFix),
-               textView.hasMarkedText() {
+            if textView.hasMarkedText() {
                 return false
             }
             self.addressBarEnterPressed()

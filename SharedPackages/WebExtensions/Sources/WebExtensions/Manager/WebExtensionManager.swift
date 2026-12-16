@@ -125,7 +125,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Provider for creating extension-specific message handlers.
     public private(set) var handlerProvider: WebExtensionHandlerProviding?
 
-    private let storedNativeMessagingHandler: WebExtensionNativeMessagingHandling?
+    let storedNativeMessagingHandler: WebExtensionNativeMessagingHandling?
     private let isNativeMessagingEnabled: @MainActor () -> Bool
 
     /// Talks to native messaging hosts. `nil` where hosts are unavailable, such as on iOS, or while native messaging is off.
@@ -380,7 +380,15 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                                                    isInspectable: configuration.isInspectable,
                                                    permissionController: permissionController,
                                                    isPermissionEnforcementEnabled: isPermissionEnforcementEnabled,
-                                                   baseURLProvider: baseURLPolicy.baseURL, installationStore: installationStore)
+                                                   baseURLProvider: { identifier, webExtension in
+                                                       // NordPass's server accepts sign-in only from Safari's origin.
+                                                       guard webExtension.chromeExtensionIdentifier == ChromeWebStoreID.nordPass.rawValue else {
+                                                           return baseURLPolicy.baseURL(for: identifier, webExtension: webExtension)
+                                                       }
+                                                       // `baseURL` rejects a scheme WebKit doesn't know.
+                                                       WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
+                                                       return URL(string: "\(URL.NavigationalScheme.safariWebExtension.separated())\(identifier.lowercased())/")
+                                                   }, installationStore: installationStore)
         self.lifecycleDelegate = lifecycleDelegate
         self.internalSiteHandler = internalSiteHandler
         self.pixelFiring = pixelFiring

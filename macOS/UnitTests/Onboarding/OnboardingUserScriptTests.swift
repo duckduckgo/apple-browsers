@@ -189,6 +189,31 @@ final class OnboardingUserScriptTests: XCTestCase {
     }
 
     @MainActor
+    func testRequestAIModels_ReturnsTheManagersModels() async throws {
+        let models = OnboardingUserScript.AIModels(models: [.init(id: "claude", name: "Claude"), .init(id: "chatgpt", name: "ChatGPT")])
+        mockManager.aiModelsToReturn = models
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestAIModels"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.AIModels, models)
+    }
+
+    @MainActor
+    func testSetAiModel_PassesThePickedModel_AndIgnoresAMissingOne() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setAiModel"))
+
+        let picked = try await handler(["model": "gemma"], WKScriptMessage.mock())
+        let missing = try await handler([String: String](), WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.pickedAIModels, ["gemma"])
+        // The page awaits this request, so it needs a reply; nil would fail it.
+        let reply = try XCTUnwrap(picked)
+        XCTAssertEqual(String(data: try JSONEncoder().encode(reply), encoding: .utf8), "{}")
+        XCTAssertNil(missing)
+    }
+
+    @MainActor
     func testPersonalizationMessage_WithoutEnabled_ChangesNothing() async throws {
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "setSearchAssist"))
 
@@ -253,6 +278,17 @@ final class OnboardingUserScriptTests: XCTestCase {
         let result = try await handler(params, WKScriptMessage.mock())
         XCTAssertEqual(mockManager.shownStep, randomStep)
         XCTAssertNil(result)
+    }
+
+    @MainActor
+    func testStepCompleted_PassesNextOn_IncludingTheEnd() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "stepCompleted"))
+
+        _ = try await handler(["id": "downloadReason", "next": "aiModel"], WKScriptMessage.mock())
+        _ = try await handler(["id": "searchOrChat", "next": NSNull()] as [String: Any], WKScriptMessage.mock())
+        _ = try await handler(["id": "welcome"], WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.nextSteps, ["aiModel", nil])
     }
 
     @MainActor

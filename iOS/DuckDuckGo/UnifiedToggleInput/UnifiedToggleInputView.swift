@@ -197,6 +197,9 @@ final class UnifiedToggleInputView: UIView {
     var isAITab: Bool = false {
         didSet {
             textEntryView.usesFloatingAIStopButtonSpacing = hasFloatingInputGlass && isAITab
+            if isAITab != oldValue {
+                updateFooterSurface()
+            }
         }
     }
 
@@ -255,6 +258,10 @@ final class UnifiedToggleInputView: UIView {
 
     var isPreparingInitialPrompt: Bool = false {
         didSet { toolsToolbar.isPreparingInitialPrompt = isPreparingInitialPrompt }
+    }
+
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        attachmentsStrip.setLongPressImageLoading(isLoading)
     }
 
     var isInputFrozenForInitialPromptPreparation = false {
@@ -545,7 +552,7 @@ final class UnifiedToggleInputView: UIView {
                 let row = existingRow ?? makeFooterRow(with: item.message)
                 row.accessibilityIdentifier = "AIChat.Footer.Card.\(item.id)"
                 row.isBelowAnotherCard = index > 0
-                row.usesGlassSurface = usesFooterGlassSurface
+                row.surface = footerSurface
                 if !previousMessages.contains(item) {
                     existingRow?.configure(with: item.message, animateIcon: true)
                 }
@@ -912,13 +919,21 @@ final class UnifiedToggleInputView: UIView {
         didSet {
             guard oldValue != usesNewTabPageCardBackground else { return }
             applyFireModeAppearance(isFireTab: handler.isFireTab)
-            footerCard.arrangedSubviews.compactMap { $0 as? UTIFooterCardView }.forEach { $0.usesGlassSurface = usesFooterGlassSurface }
+            updateFooterSurface()
         }
     }
 
-    /// Over the redesigned New Tab Page, the glass card casts no shadow around the footer, so the footer takes the same glass.
-    private var usesFooterGlassSurface: Bool {
-        usesNewTabPageCardBackground && hasFloatingInputGlass
+    private var footerSurface: UTIFooterCardView.Surface {
+        guard hasFloatingInputGlass else { return .standard }
+        if isAITab { return .contrasting }
+        return usesNewTabPageCardBackground ? .glass : .standard
+    }
+
+    private func updateFooterSurface() {
+        let surface = footerSurface
+        for case let row as UTIFooterCardView in footerCard.arrangedSubviews {
+            row.surface = surface
+        }
     }
 
     private func cardBackgroundColor(isFireTab: Bool) -> UIColor {
@@ -1048,6 +1063,8 @@ final class UnifiedToggleInputView: UIView {
         }
         // Show the voice button as cleanly disabled (design-system icon tint) rather than dimmed.
         aiTabCollapsedMenuButton.isEnabled = !dimmed
+        // The iPad Chats button opens the chats list, so it must not take taps.
+        aiTabCollapsedChatsButton.isEnabled = !dimmed
         // Block the text view from directly becoming first responder when the user taps the pill.
         textEntryView.isUserInteractionEnabled = !dimmed
         // Suppress the stop-generating button during onboarding — its red color is distracting even when dimmed.
@@ -1423,7 +1440,9 @@ final class UnifiedToggleInputView: UIView {
                        delay: Constants.aiTabCollapsedAccessoryFadeDelay,
                        options: .curveEaseOut) {
             for (accessory, button) in self.flankingButtons where appearing.contains(accessory) {
-                button.alpha = 1
+                // The Chats button stays dimmed while onboarding locks the input.
+                let isDimmed = button === self.aiTabCollapsedChatsButton && self.handler.isOnboardingLocked
+                button.alpha = isDimmed ? 0.5 : 1
             }
         }
     }
@@ -1958,6 +1977,7 @@ final class UnifiedToggleInputView: UIView {
 
     private func updateAttachmentsStripLayout() {
         let hasVisibleStripItems = !attachmentsStrip.attachments.isEmpty
+            || attachmentsStrip.showsLongPressImageLoading
             || attachmentsStrip.hasVisiblePageContext
             || attachmentsStrip.hasVisibleSelectionContext
         let showStrip = hasVisibleStripItems && isExpanded && handler.currentToggleState == .aiChat
@@ -1973,6 +1993,7 @@ final class UnifiedToggleInputView: UIView {
 
         toolsToolbar.isSubmitBlockedByMissingPromptText = tabAttachmentsRequirePromptText && isAIChatMode
             && !hasText && hasValidAttachment && attachmentsStrip.attachments.allSatisfy(\.isTab)
+        toolsToolbar.isSubmitBlockedByImageLoading = isAIChatMode && attachmentsStrip.showsLongPressImageLoading
         toolsToolbar.isSubmitEnabled = !hasInvalidAttachment && (hasText || hasValidAttachment)
         updateSubmitButtonStyle()
     }

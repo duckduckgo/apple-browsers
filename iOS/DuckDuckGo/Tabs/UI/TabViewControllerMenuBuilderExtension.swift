@@ -121,6 +121,10 @@ extension TabViewController {
             entries.append(buildReportBrokenSiteEntry())
         }
 
+        if let hideToolbarEntry = buildHideToolbarEntry(useSmallIcon: true) {
+            entries.append(hideToolbarEntry)
+        }
+
         if link != nil {
             entries.append(.separator)
             entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
@@ -415,6 +419,7 @@ extension TabViewController {
         if isFireproofed {
             return BrowsingMenuEntry.regular(name: UserText.disablePreservingLogins,
                                              image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireSolid : DesignSystemImages.Glyphs.Size24.fireproofSolid,
+                                             accessibilityIdentifier: "Browser.Menu.RemoveFireproofing",
                                              action: { [weak self] in
                                                 self?.disableFireproofingForDomain(domain)
                                              })
@@ -422,6 +427,7 @@ extension TabViewController {
 
         return BrowsingMenuEntry.regular(name: UserText.enablePreservingLogins,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireproofSolid : DesignSystemImages.Glyphs.Size24.fireproof,
+                                         accessibilityIdentifier: "Browser.Menu.FireproofSite",
                                          action: { [weak self] in
                                             self?.enableFireproofingForDomain(domain)
                                          })
@@ -527,6 +533,15 @@ extension TabViewController {
                                          action: { [weak self] in
             self?.onReportBrokenSiteAction()
         })
+    }
+
+    private func buildHideToolbarEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        guard canRequestHideToolbar else { return nil }
+        return .regular(name: UserText.actionHideToolbar,
+                        image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.expand : DesignSystemImages.Glyphs.Size24.expand,
+                        accessibilityIdentifier: "BrowsingMenu.HideToolbar") { [weak self] in
+            self?.requestHideToolbar()
+        }
     }
     
     private func buildClearDataEntry(clearTabsAndData: @escaping () -> Void, useSmallIcon: Bool = true) -> BrowsingMenuEntry {
@@ -996,7 +1011,7 @@ extension TabViewController {
                                showStatusStringInDetail: Bool = false,
                                showPromoBadge: Bool,
                                origin: SubscriptionFunnelOrigin) -> BrowsingMenuEntry {
-        let vpnPromoHelper = VPNSubscriptionPromotionHelper(origin: origin)
+        let vpnPromoHelper = VPNSubscriptionPromotionHelper()
         let promoStatus = vpnPromoHelper.subscriptionPromoStatus
         var image: UIImage = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOff : DesignSystemImages.Glyphs.Size24.vpnUnlocked
         var showNotificationDot: Bool = true
@@ -1039,7 +1054,9 @@ extension TabViewController {
                                          customDotColor: customDotColor,
                                          detailText: showStatusStringInDetail ? detailText : nil,
                                          detailBadge: detailBadge) { [weak self, pixelFiring] in
-            self?.onOpenVPNAction(with: vpnPromoHelper)
+            if let self {
+                delegate?.tabDidRequestSettingsToVPN(self, origin: origin)
+            }
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
@@ -1048,21 +1065,6 @@ extension TabViewController {
             case .subscribed:
                 break
             }
-        }
-    }
-
-    private func onOpenVPNAction(with vpnPromoHelper: VPNSubscriptionPromotionHelper) {
-        switch vpnPromoHelper.subscriptionPromoStatus {
-        case .promo, .noPromo:
-            let urlComponents = vpnPromoHelper.subscriptionURLComponents()
-            NotificationCenter.default.post(
-                name: .settingsDeepLinkNotification,
-                object: SettingsViewModel.SettingsDeepLinkSection.subscriptionFlow(redirectURLComponents: urlComponents),
-                userInfo: nil
-            )
-            return
-        case .subscribed:
-            delegate?.tabDidRequestSettingsToVPN(self)
         }
     }
 
@@ -1239,6 +1241,10 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry? {
         guard shouldShowReportBrokenSite else { return nil }
         return buildReportBrokenSiteEntry(useSmallIcon: false)
+    }
+
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? {
+        buildHideToolbarEntry(useSmallIcon: false)
     }
     
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? {

@@ -86,7 +86,7 @@ extension BrowsingMenuModel {
         if includesWebsiteInfo {
             websiteHeaderHeight = Metrics.websiteHeaderHeight
         } else if includesCloseButtonHeader {
-            websiteHeaderHeight = Metrics.closeButtonHeaderHeight
+            websiteHeaderHeight = usesRegularCloseButton ? Metrics.regularCloseButtonHeaderHeight : Metrics.closeButtonHeaderHeight
         } else {
             websiteHeaderHeight = 0
         }

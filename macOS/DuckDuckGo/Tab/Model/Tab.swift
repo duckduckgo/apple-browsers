@@ -1062,12 +1062,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
             // navigations) cancel it.
             let script = "location.replace('\(failingUrl.absoluteString.escapedJavaScriptString())')"
             self.content = .url(failingUrl, credential: nil, source: .reload)
-            if featureFlagger.isFeatureOn(.newErrorPageReload),
-               webView.evaluateJavaScriptWithoutUserGesture(script) {
+            if webView.evaluateJavaScriptWithoutUserGesture(script) {
                 return nil
             }
-            // Kill-switch fallback: legacy `javascript:` URL trampoline. Reintroduces the
-            // transient address-bar flash but preserves all the navigation semantics.
+            // Fall back to the legacy `javascript:` URL trampoline if the SPI is unavailable.
             if let redirectUrl = URL(string: "javascript:\(script)") {
                 webView.load(URLRequest(url: redirectUrl))
             }
@@ -1647,7 +1645,8 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
 
     @MainActor
     private func loadErrorHTML(_ error: WKError, header: String, forUnreachableURL url: URL, alternate: Bool) {
-        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeManager.theme.name)
+        let offersGames = featureFlagger.isFeatureOn(.offlineGames)
+        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeManager.theme.name, offersGames: offersGames)
 
         // Fire error page shown pixel when error page is actually loaded
         if error.code == WKError.Code.webContentProcessTerminated {
@@ -1673,7 +1672,8 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
 
         let processDidCrash = error.userInfo[WKProcessTerminationReason.userInfoKey] != nil
         let header = processDidCrash ? UserText.webProcessCrashPageHeader : UserText.errorPageHeader
-        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeName)
+        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeName,
+                                             offersGames: featureFlagger.isFeatureOn(.offlineGames))
 
         webView.setDocumentHtml(html)
     }

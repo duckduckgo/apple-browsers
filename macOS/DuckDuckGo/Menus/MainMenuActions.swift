@@ -36,6 +36,7 @@ import PixelKit
 import PrivacyConfig
 import PrivacyDashboard
 import SegmentSkipPrefixList
+import SERPSettings
 import Subscription
 import SwiftUI
 import Utilities
@@ -86,14 +87,6 @@ extension AppDelegate {
         DispatchQueue.main.async {
             WindowsManager.openNewWindow(burnerMode: BurnerMode(isBurner: true),
                                          isOpenedAutomatically: isFireWindowOpenedDueToDefaultPreferenceEnabled)
-        }
-    }
-
-    @objc func newAIChat(_ sender: Any?) {
-        DispatchQueue.main.async {
-            NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.mainMenuFileNewChat)
-            NSApp.delegateTyped.aiChatTabOpener.openNewAIChat(in: .newTab(selected: true))
-            PixelKit.fire(AIChatPixel.aichatApplicationMenuFileClicked, frequency: .dailyAndCount, includeAppVersionParameter: true)
         }
     }
 
@@ -871,7 +864,35 @@ extension AppDelegate {
          "aichat.showAIChatShortcutOnNewTabPage",
          "aichat.userDidSeeToggleOnboarding",
          "aichat.hasInteractedWithSearchDuckAIToggle",
-         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
+         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue,
+         UserDefaultsKeys.onboardingDownloadReason.rawValue,
+         UserDefaultsKeys.onboardingResumeStep.rawValue,
+         UserDefaultsKeys.onboardingAIModel.rawValue,
+         // The segmented onboarding's settings fall back to their defaults: Duck.ai, YouTube ad blocking, cookie pop-ups.
+         "aichat.enabled",
+         UserDefaultsKeys.youTubeAdBlockingEnabled.rawValue,
+         UserDefaultsWrapper<Any>.Key.autoconsentEnabled.rawValue,
+         UserDefaultsWrapper<Any>.Key.cookiePopupPreference.rawValue,
+         UserDefaultsWrapper<Any>.Key.didMigrateCookiePopupPreference.rawValue,
+         UserDefaultsKeys.youTubeAnalyticsEnabled.rawValue,
+         HomepageSearchModeSeedUserDefaultsPersistor.Key.pendingShowSearchModeToggle.rawValue,
+         // The classic steps' settings, the Duck Player default applied on finish and the contextual onboarding's flags.
+         UserDefaultsWrapper<Any>.Key.showBookmarksBar.rawValue,
+         UserDefaultsWrapper<Any>.Key.restorePreviousSession.rawValue,
+         UserDefaultsWrapper<Any>.Key.homeButtonPosition.rawValue,
+         UserDefaultsWrapper<Any>.Key.duckPlayerMode.rawValue,
+         UserDefaultsKeys.contextualOnboardingBlockedTrackers.rawValue,
+         "onboarding.website-visited"].forEach(UserDefaults.standard.removeObject(forKey:))
+        pinningManager.unpin(.homeButton)
+        let serpSettings = SERPSettingsProvider(keyValueStore: keyValueStore)
+        serpSettings.setSERPSetting(nil, forKey: SERPSettingsConstants.searchAssistKey)
+        serpSettings.setSERPSetting(nil, forKey: SERPSettingsConstants.hideAIGeneratedImagesKey)
+        try? keyValueStore.removeObject(forKey: NewTabPageOmnibarModeStore.key)
+        // Turning Duck.ai off hides its New Tab Page shortcut, which counts as a customization and hides the Next Steps card.
+        try? keyValueStore.removeObject(forKey: AppearancePreferencesUserDefaultsPersistor.Key.newTabPageDidChangeAnyCustomizationSetting.rawValue)
+        // Quits so live settings objects can't write their old values back; onboarding shows on the next launch.
+        // Not from a main queue block: quitting waits for main actor tasks, which that block would hold up.
+        RunLoop.main.perform { NSApp.terminate(nil) }
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {
@@ -1061,6 +1082,9 @@ extension AppDelegate {
     }
 
     @objc func resetInstallStatistics() {
+        // A private store, so that only the database changes. `LocalPixelDataStore.shared` keeps the values until the
+        // app quits. If it lost them now, `StatisticsLoader` would request install statistics again at the next page
+        // load, and the next launch would not be a first launch.
         let pixelDataStore = LocalPixelDataStore(database: Application.appDelegate.database.db)
         pixelDataStore.removeValue(forKey: "stats.atb.key")
         pixelDataStore.removeValue(forKey: "stats.installdate.key")
@@ -1461,6 +1485,11 @@ extension MainViewController {
             NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.mainMenuSidebar)
         }
         aiChatCoordinator.toggleSidebar()
+    }
+
+    /// The View menu and ⌘B unfurl the sidebar as the toolbar button does.
+    @objc func toggleTabSidebar(_ sender: Any?) {
+        tabSidebarViewController?.handle(.toggle, source: .mainMenu, animated: true)
     }
 
     /// Duck.ai → Ask About Page / Close Sidebar (⌥⌘L in menu-button layout): toggles the Duck.ai chat —
@@ -2016,6 +2045,11 @@ extension MainViewController: NSMenuItemValidation {
             return false
         }
         switch menuItem.action {
+        case #selector(MainViewController.toggleTabSidebar(_:)):
+            guard let tabSidebarViewController else { return false }
+            menuItem.title = tabSidebarViewController.presentation == .expanded ? UserText.collapseTabSidebar : UserText.expandTabSidebar
+            return true
+
         // Back/Forward
         case #selector(MainViewController.back(_:)):
             return activeTabViewModel?.canGoBack == true
@@ -2169,7 +2203,6 @@ extension AppDelegate: NSMenuItemValidation {
             return isUserInteractionAllowed || !isDisplayingOneOrMoreWindows
 
         case #selector(AppDelegate.newBurnerWindow(_:)),
-            #selector(AppDelegate.newAIChat(_:)),
             #selector(AppDelegate.openFile(_:)),
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),

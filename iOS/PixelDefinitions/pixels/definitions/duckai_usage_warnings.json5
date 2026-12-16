@@ -1,5 +1,4 @@
-// Duck.ai usage-warning footer pixels - the card under the Duck.ai input, gated by the
-// `utiDuckAIWarnings` feature flag.
+// Duck.ai usage-warning footer pixels - the card under the Duck.ai input.
 //
 // Which message the user saw is in the pixel name, so each of the three states is its own series:
 // `approaching` (50/75/90% of an allowance), `limit_reached` (the allowance is spent) and the

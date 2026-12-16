@@ -7,7 +7,7 @@ name: test_uti_duckai_warnings_approaching
 
 ---
 
-# The approaching-usage card behind `utiDuckAIWarnings`: what it renders, that Search mode
+# The approaching-usage card: what it renders, that Search mode
 # suppresses it, and that ✕ retires it for the rest of the window.
 #
 # `isInternalUser` is doing double duty — it unlocks the Debug menu that seeds the snapshot, and
@@ -24,7 +24,6 @@ name: test_uti_duckai_warnings_approaching
         isRunningUITests: true
         isInternalUser: "true"
         # Keep quoted — LaunchOptionsHandler silently ignores unquoted YAML booleans.
-        ff.utiDuckAIWarnings: "true"
         ff.aiChatNativeStorage: "true"
         # Pinned off: an unaccepted ToS consent card is required, so it would take the footer slot.
         ff.duckAINativeTermsOfService: "false"

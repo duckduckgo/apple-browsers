@@ -59,8 +59,7 @@ final class IPadOmnibarModelPickerController {
         updatedModelPickerFeature: UpdatedModelPickerFeatureProviding = UpdatedModelPickerFeature(),
         startsNewChatsOnDefault: Bool = false,
         duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
-        duckAiFireModeStorageHandler: DuckAiNativeStorageHandling? = nil,
-        featureFlagger: FeatureFlagger
+        duckAiFireModeStorageHandler: DuckAiNativeStorageHandling? = nil
     ) {
         self.duckAiNativeStorageHandler = duckAiNativeStorageHandler
         self.duckAiFireModeStorageHandler = duckAiFireModeStorageHandler
@@ -78,7 +77,7 @@ final class IPadOmnibarModelPickerController {
             subscriptionManager: subscriptionManager,
             isUpdatedModelPickerEnabled: isUpdatedModelPickerEnabled,
             startsNewChatsOnDefault: startsNewChatsOnDefault,
-            overLimitNewChatDefaults: Self.overLimitNewChatDefaults(from: duckAiNativeStorageHandler, featureFlagger: featureFlagger),
+            overLimitNewChatDefaults: Self.overLimitNewChatDefaults(from: duckAiNativeStorageHandler),
             userDefaultModelStorage: duckAiNativeStorageHandler
         )
         store.onModelsUpdated = { [weak self] in
@@ -93,11 +92,10 @@ final class IPadOmnibarModelPickerController {
 
     /// Over the usage limit, new chats start on the default web sends in the usage-limits snapshot.
     private static func overLimitNewChatDefaults(
-        from storageHandler: DuckAiNativeStorageHandling?,
-        featureFlagger: FeatureFlagger
+        from storageHandler: DuckAiNativeStorageHandling?
     ) -> AnyPublisher<AIChatOverLimitNewChatDefault, Never>? {
         storageHandler.map {
-            DuckAiUsageLimitsStore(storageHandler: $0, featureFlagger: featureFlagger)
+            DuckAiUsageLimitsStore(storageHandler: $0)
                 .overLimitNewChatDefaultPublisher(receivingUpdatesOn: DispatchQueue.main)
         }
     }

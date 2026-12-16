@@ -25,8 +25,7 @@ import Foundation
 import os.log
 import PrivacyConfig
 
-/// Owns the app-side flag gating so the shared decision logic stays flag-agnostic, and builds the
-/// view model that drives the footer. Mirrors macOS's file of the same name.
+/// Builds the view model that drives the footer. Mirrors macOS's file of the same name.
 struct DuckAiUsageLimitsStore {
 
 #if DEBUG || ALPHA
@@ -35,11 +34,9 @@ struct DuckAiUsageLimitsStore {
 
     private let storageHandler: DuckAiNativeStorageHandling?
     private let storageProvider: DuckAiUsageSnapshotProviding?
-    private let featureFlagger: FeatureFlagger
     private let dismissalStore: DuckAiUsageWarningDismissalStoring
 
     init(storageHandler: DuckAiNativeStorageHandling?,
-         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          dismissalStore: DuckAiUsageWarningDismissalStoring = DuckAiUsageWarningDismissalStore(),
          dateProvider: @escaping () -> Date = Date.init) {
         self.storageHandler = storageHandler
@@ -48,18 +45,13 @@ struct DuckAiUsageLimitsStore {
                                         pixelFiring: DuckAiNativeStoragePixelAdapter(),
                                         dateProvider: dateProvider)
         }
-        self.featureFlagger = featureFlagger
         self.dismissalStore = dismissalStore
     }
 
-    /// `nil` means inactive (flag off, or no storage bridge), which differs from having nothing to show.
+    /// `nil` means inactive (no storage bridge), which differs from having nothing to show.
     func makeWarningViewModel(modelSuggester: DuckAiModelSuggesting,
                               isTrialEligible: @escaping () -> Bool,
                               isFireMode: @escaping () -> Bool) -> DuckAiUsageWarningViewModel? {
-        guard featureFlagger.isFeatureOn(.utiDuckAIWarnings) else {
-            Logger.duckAIUsageWarnings.debug("[UsageWarnings] inactive: utiDuckAIWarnings flag is off")
-            return nil
-        }
         guard let limitsProvider = makeLimitsProvider() else {
             Logger.duckAIUsageWarnings.debug("[UsageWarnings] inactive: no native-storage bridge")
             return nil
@@ -76,11 +68,10 @@ struct DuckAiUsageLimitsStore {
     /// Lets an open input update instead of waiting for the next activation, and is what releases
     /// a message the user has already acted on.
     var snapshotUpdates: AnyPublisher<Void, Never>? {
-        guard featureFlagger.isFeatureOn(.utiDuckAIWarnings) else { return nil }
-        return usageLimitsEntryUpdates
+        usageLimitsEntryUpdates
     }
 
-    /// Not gated on the warnings flag: it only decides which model a new chat starts on.
+    /// Only decides which model a new chat starts on.
     var overLimitNewChatDefault: AIChatOverLimitNewChatDefault {
         makeLimitsProvider()?.currentSnapshot().overLimitNewChatDefault ?? .notOverLimit
     }
@@ -105,7 +96,7 @@ struct DuckAiUsageLimitsStore {
     /// the bypass header itself. A fire tab carries an isolated handler, so a write can't leak.
     @discardableResult
     func write(_ entries: [DuckAiNativeStorageEntry]) -> Bool {
-        guard featureFlagger.isFeatureOn(.utiDuckAIWarnings), let storageHandler else { return false }
+        guard let storageHandler else { return false }
 
         var didWriteAll = true
         for entry in entries {

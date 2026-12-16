@@ -1064,7 +1064,7 @@ final class SitePermissionsXCUITests: XCTestCase {
     }
 
     private func prepareVoiceSearchWithDeniedMicrophone() {
-        launchApp(additionalArguments: ["-ff.utiDuckAIWarnings", "false", "-ff.duckAINativeTermsOfService", "false"])
+        launchApp(additionalArguments: ["-ff.duckAINativeTermsOfService", "false"])
         enableDuckAIInput()
         openVoiceSearchSettings()
         XCTAssertEqual(voiceSearchSwitch.value as? String, "0")

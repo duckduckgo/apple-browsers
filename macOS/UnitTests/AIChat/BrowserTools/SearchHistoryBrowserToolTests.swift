@@ -56,12 +56,23 @@ final class SearchHistoryBrowserToolTests: XCTestCase {
         XCTAssertEqual(results.map(\.url), ["https://example.com/", "https://apple.com/mac"])
     }
 
-    func testWhenTheTermIsOnlyInAQueryOrFragmentThenNothingMatches() {
+    func testWhenTheTermIsOnlyInAQueryOrFragmentThenItMatches() {
         let visits = [visit("https://share.example/doc?token=abc123#key=xyz", title: "Doc", at: 1)]
 
-        XCTAssertTrue(SearchHistoryBrowserTool.search(visits: visits, query: "abc123", start: nil, end: nil, limit: 10).isEmpty)
-        XCTAssertTrue(SearchHistoryBrowserTool.search(visits: visits, query: "key=xyz", start: nil, end: nil, limit: 10).isEmpty)
+        XCTAssertEqual(SearchHistoryBrowserTool.search(visits: visits, query: "abc123", start: nil, end: nil, limit: 10).count, 1)
+        XCTAssertEqual(SearchHistoryBrowserTool.search(visits: visits, query: "key=xyz", start: nil, end: nil, limit: 10).count, 1)
         XCTAssertEqual(SearchHistoryBrowserTool.search(visits: visits, query: "share.example/doc", start: nil, end: nil, limit: 10).count, 1)
+    }
+
+    func testWhenVisitsDifferOnlyByQueryThenEachIsReturnedWithItsOwnURL() {
+        let visits = [
+            visit("https://www.youtube.com/watch?v=first", title: "Live set", at: 2),
+            visit("https://www.youtube.com/watch?v=second", title: "Live set", at: 1)
+        ]
+
+        let results = SearchHistoryBrowserTool.search(visits: visits, query: "live set", start: nil, end: nil, limit: 10)
+
+        XCTAssertEqual(results.map(\.url), ["https://www.youtube.com/watch?v=first", "https://www.youtube.com/watch?v=second"])
     }
 
     func testWhenTheTermIsOnlyInTheClippedPartOfTheTitleThenNothingMatches() {

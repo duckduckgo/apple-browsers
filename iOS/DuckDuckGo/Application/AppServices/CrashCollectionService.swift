@@ -30,8 +30,7 @@ final class CrashCollectionService {
     private let appSettings: AppSettings
     private let crashReportPrompt: CrashReportPrompt
 
-    private lazy var crashCollection = CrashCollection(crashReportSender: CrashReportSender(platform: .iOS,
-                                                                                            pixelEvents: CrashReportSender.pixelEvents),
+    private lazy var crashCollection = CrashCollection(crashReportSender: Self.makeCrashReportSender(),
                                                        crashCollectionStorage: UserDefaults())
     private lazy var crashReportUploaderOnboarding = CrashCollectionOnboarding(appSettings: appSettings)
 
@@ -80,6 +79,15 @@ final class CrashCollectionService {
                 self.crashReportUploaderOnboarding.presentOnboardingIfNeeded(for: payloads, prompt: self.crashReportPrompt, sendReport: sendReport)
             }
         }
+    }
+
+    /// Debug builds must not upload crash reports: `CrashReportSender` asserts in Debug, and the resulting
+    /// crash would be reported and sent on the next launch, crashing again.
+    static func makeCrashReportSender() -> CrashReportSending {
+        if isDebugBuild {
+            return DebugCrashReportSender(platform: .iOS, pixelEvents: nil)
+        }
+        return CrashReportSender(platform: .iOS, pixelEvents: CrashReportSender.pixelEvents)
     }
 
 }

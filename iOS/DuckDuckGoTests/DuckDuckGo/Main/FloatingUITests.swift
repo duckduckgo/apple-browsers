@@ -3677,3 +3677,36 @@ final class SwipeTabsNewTabDestinationTests: XCTestCase {
         return (sut, collection)
     }
 }
+
+final class WebViewViewportInsetRangeTests: XCTestCase {
+
+    func testNegativeInsetsAreRaisedToZero() {
+        let range = (minimum: UIEdgeInsets(top: -24, left: -1, bottom: 0, right: 0),
+                     maximum: UIEdgeInsets(top: -10, left: 0, bottom: 60, right: 84))
+
+        let fitted = TabViewController.fitting(range, in: CGSize(width: 400, height: 600))
+
+        XCTAssertEqual(fitted.minimum, .zero)
+        XCTAssertEqual(fitted.maximum, UIEdgeInsets(top: 0, left: 0, bottom: 60, right: 84))
+    }
+
+    func testInsetsLargerThanTheWebViewAreTrimmedToItsSize() {
+        let range = (minimum: UIEdgeInsets(top: 50, left: 0, bottom: 34, right: 84),
+                     maximum: UIEdgeInsets(top: 60, left: 0, bottom: 94, right: 84))
+
+        let fitted = TabViewController.fitting(range, in: CGSize(width: 50, height: 100))
+
+        XCTAssertEqual(fitted.maximum, UIEdgeInsets(top: 60, left: 0, bottom: 40, right: 50))
+        XCTAssertEqual(fitted.minimum, UIEdgeInsets(top: 50, left: 0, bottom: 34, right: 50))
+    }
+
+    func testRangeThatFitsIsUnchanged() {
+        let range = (minimum: UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84),
+                     maximum: UIEdgeInsets(top: 60, left: 0, bottom: 94, right: 84))
+
+        let fitted = TabViewController.fitting(range, in: CGSize(width: 470, height: 678))
+
+        XCTAssertEqual(fitted.minimum, range.minimum)
+        XCTAssertEqual(fitted.maximum, range.maximum)
+    }
+}

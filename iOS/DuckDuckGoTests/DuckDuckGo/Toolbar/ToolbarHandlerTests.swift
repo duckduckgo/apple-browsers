@@ -123,6 +123,38 @@ class ToolbarHandlerTests: XCTestCase {
         toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: mockNavigatable))
         XCTAssertFalse(toolbarHandler.forwardButton.isEnabled)
     }
+
+    func testWhenForwardIsUnavailableThenVerticalBarShowsOnlyBack() {
+        toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: MockNavigatable(canGoBack: true, canGoForward: false)))
+
+        let views = toolbarHandler.verticalBarButtonViews(showsNewTabPage: false)
+
+        XCTAssertTrue(views.top.elementsEqual([toolbarHandler.backButton], by: ===))
+        XCTAssertEqual(views.bottom.count, 3)
+    }
+
+    func testWhenForwardIsAvailableThenVerticalBarShowsBackAndForward() {
+        toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: MockNavigatable(canGoBack: true, canGoForward: true)))
+
+        let views = toolbarHandler.verticalBarButtonViews(showsNewTabPage: false)
+
+        XCTAssertTrue(views.top.elementsEqual([toolbarHandler.backButton, toolbarHandler.forwardButton], by: ===))
+        XCTAssertEqual(views.bottom.count, 3)
+    }
+
+    func testWhenOnNewTabPageThenVerticalBarKeepsBothShortcuts() {
+        toolbarHandler.updateToolbarWithState(.newTab)
+
+        let views = toolbarHandler.verticalBarButtonViews(showsNewTabPage: true)
+
+        XCTAssertTrue(views.top.elementsEqual([toolbarHandler.bookmarkButton, toolbarHandler.passwordsButton], by: ===))
+    }
+
+    func testWhenForwardIsUnavailableThenRegularToolbarStillShowsIt() {
+        toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: MockNavigatable(canGoBack: true, canGoForward: false)))
+
+        XCTAssertTrue(toolbarHandler.toolbarButtonViews(showsNewTabPage: false).contains { $0 === toolbarHandler.forwardButton })
+    }
 }
 
 // MARK: - MockNavigatable

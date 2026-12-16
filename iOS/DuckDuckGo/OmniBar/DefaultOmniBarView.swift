@@ -1053,6 +1053,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             removeMinimalChromeButtonGlass()
         }
         applyButtonContainersInterfaceStyle()
+        updateVerticalSpacing()
         makeGlass()
         applyPageGlassInterfaceStyle()
         setNeedsLayout()
@@ -1896,7 +1897,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
 private extension DefaultOmniBarView {
     var isTopFloatingField: Bool {
-        isFloatingUIEnabled && !isUsingSmallTopSpacing && !isExpandedPhoneLayout && layoutMode == .compact
+        isFloatingUIEnabled && (!isUsingSmallTopSpacing || isFloatingMinimalChromeBar) && !isExpandedPhoneLayout && layoutMode == .compact
     }
 
     /// True when the field itself is a glass surface: top position, or any position in minimal chrome.
@@ -1904,8 +1905,10 @@ private extension DefaultOmniBarView {
         isFloatingUIEnabled && (isFloatingMinimalChromeBar || !isUsingSmallTopSpacing)
     }
 
+    /// The field embedded in the floating bottom toolbar. A bottom bar that stands alone in minimal chrome, as it does
+    /// when iPhone Duo's vertical bar hosts the controls, is laid out like the top field instead.
     var isBottomFloatingField: Bool {
-        isFloatingUIEnabled && isUsingSmallTopSpacing && !isExpandedPhoneLayout && layoutMode == .compact
+        isFloatingUIEnabled && isUsingSmallTopSpacing && !isFloatingMinimalChromeBar && !isExpandedPhoneLayout && layoutMode == .compact
     }
 
     var restingFieldBackgroundColor: UIColor {

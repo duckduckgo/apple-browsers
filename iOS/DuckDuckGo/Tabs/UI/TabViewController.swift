@@ -1463,17 +1463,20 @@ class TabViewController: UIViewController {
                       bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
     }
 
-    /// WebKit throws if the maximum insets don't fit inside the web view. Mid-fold, the chrome can report insets for
-    /// the new screen while the web view still has the old frame, so the range is trimmed to the current frame.
-    private static func fitting(_ range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets),
-                                in size: CGSize) -> (minimum: UIEdgeInsets, maximum: UIEdgeInsets) {
+    /// WebKit throws if an inset is negative or the maximum insets don't fit inside the web view. Mid-fold, the chrome
+    /// can report insets for the new screen while the web view still has the old frame, and iPhone Duo's inner screen
+    /// can pull the top bar above the safe area, so the range is trimmed to the current frame.
+    static func fitting(_ range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets),
+                        in size: CGSize) -> (minimum: UIEdgeInsets, maximum: UIEdgeInsets) {
         var maximum = range.maximum
-        maximum.top = min(maximum.top, max(0, size.height))
-        maximum.bottom = min(maximum.bottom, max(0, size.height - maximum.top))
-        maximum.left = min(maximum.left, max(0, size.width))
-        maximum.right = min(maximum.right, max(0, size.width - maximum.left))
-        let minimum = UIEdgeInsets(top: min(range.minimum.top, maximum.top), left: min(range.minimum.left, maximum.left),
-                                   bottom: min(range.minimum.bottom, maximum.bottom), right: min(range.minimum.right, maximum.right))
+        maximum.top = min(max(0, maximum.top), max(0, size.height))
+        maximum.bottom = min(max(0, maximum.bottom), max(0, size.height - maximum.top))
+        maximum.left = min(max(0, maximum.left), max(0, size.width))
+        maximum.right = min(max(0, maximum.right), max(0, size.width - maximum.left))
+        let minimum = UIEdgeInsets(top: min(max(0, range.minimum.top), maximum.top),
+                                   left: min(max(0, range.minimum.left), maximum.left),
+                                   bottom: min(max(0, range.minimum.bottom), maximum.bottom),
+                                   right: min(max(0, range.minimum.right), maximum.right))
         return (minimum, maximum)
     }
 

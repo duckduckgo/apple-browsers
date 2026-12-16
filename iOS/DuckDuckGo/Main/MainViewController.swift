@@ -7268,7 +7268,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     private func launchSheetBrowsingMenu(in context: BrowsingMenuContext, tabController tab: TabViewController) {
-        guard let model = tab.buildSheetBrowsingMenu(
+        guard var model = tab.buildSheetBrowsingMenu(
             context: context,
             with: menuBookmarksViewModel,
             browsingMenuSheetCapability: browsingMenuSheetCapability,
@@ -7277,6 +7277,8 @@ extension MainViewController: OmniBarDelegate {
             viewCoordinator.menuToolbarButton.isEnabled = true
             return
         }
+        let usesRegularCloseButton = floatingUIManager.isFloatingUIEnabled
+        model.usesRegularCloseButton = usesRegularCloseButton
 
         let highlightTag = menuHighlightingTag
         func makeView(_ model: BrowsingMenuModel) -> BrowsingMenuSheetView {
@@ -7301,10 +7303,11 @@ extension MainViewController: OmniBarDelegate {
         if context == .website {
             refreshOpenBrowsingMenu = { [weak self, weak controller, weak tab] in
                 guard let self, let controller, let tab,
-                      let model = tab.buildSheetBrowsingMenu(context: context,
+                      var model = tab.buildSheetBrowsingMenu(context: context,
                                                              with: menuBookmarksViewModel,
                                                              browsingMenuSheetCapability: browsingMenuSheetCapability,
                                                              clearTabsAndData: onFirePressed) else { return }
+                model.usesRegularCloseButton = usesRegularCloseButton
                 controller.rootView = makeView(model)
             }
         }

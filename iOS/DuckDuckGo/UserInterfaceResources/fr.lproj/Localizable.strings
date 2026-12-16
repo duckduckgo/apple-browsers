@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "Alerte SwiftUI";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Supprimer les données du serveur";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Un nouvel appareil a été ajouté à Sync & Backup.";
 
@@ -6141,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Données du serveur supprimées";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Tous les appareils utilisant Sync & Backup seront déconnectés et vos données synchronisées seront supprimées du serveur.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Désactiver Sync & Backup et supprimer les données du serveur ?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Code de récupération copié";

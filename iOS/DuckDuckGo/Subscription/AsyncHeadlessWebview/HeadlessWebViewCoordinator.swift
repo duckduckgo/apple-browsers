@@ -182,9 +182,10 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
             return
         }
         
+        let allowedDomains = settings.allowedDomains ?? []
+
         // With an allowlist, subframes skip it but may only load https and about: pages
-        let hasAllowlist = !(settings.allowedDomains?.isEmpty ?? true)
-        guard !hasAllowlist || (navigationAction.targetFrame?.isMainFrame ?? true) else {
+        guard allowedDomains.isEmpty || (navigationAction.targetFrame?.isMainFrame ?? true) else {
             let isSubframeAllowed = Constants.subframeSchemes.contains(scheme)
             if !isSubframeAllowed {
                 Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) Subframe .cancel: \(url.shortDescription)")
@@ -206,7 +207,7 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
         lastURL = url
         
         // Validate the URL against allowed domains list, if present
-        if let allowedDomains = settings.allowedDomains, !allowedDomains.isEmpty {
+        if !allowedDomains.isEmpty {
             let isURLAllowed = allowedDomains.contains { domain in
                 url.isPart(ofDomain: domain)
             }

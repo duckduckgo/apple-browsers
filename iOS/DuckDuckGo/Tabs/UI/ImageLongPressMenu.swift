@@ -307,15 +307,16 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
 extension ImageLongPressMenu {
 
     private static func downloadImage(_ url: URL, from webView: WKWebView, pageURL: URL, fileLimits: AIChatAttachmentFileLimits?) async -> UIImage? {
-        let maxBytes: Int
-        if let fileLimits {
-            let (bytes, overflow) = fileLimits.maxFileSizeMB.multipliedReportingOverflow(by: 1_048_576)
-            maxBytes = overflow || bytes < 0 ? defaultDownloadMaxBytes : bytes
-        } else {
-            maxBytes = defaultDownloadMaxBytes
-        }
-        guard let data = await downloadData(url, from: webView, pageURL: pageURL, maxBytes: maxBytes) else { return nil }
+        guard let maxBytes = imageDownloadByteLimit(maxFileSizeMB: fileLimits?.maxFileSizeMB),
+              let data = await downloadData(url, from: webView, pageURL: pageURL, maxBytes: maxBytes) else { return nil }
         return decode(data)
+    }
+
+    static func imageDownloadByteLimit(maxFileSizeMB: Int?) -> Int? {
+        guard let maxFileSizeMB else { return defaultDownloadMaxBytes }
+        guard maxFileSizeMB != 0 else { return nil }
+        let (bytes, overflow) = maxFileSizeMB.multipliedReportingOverflow(by: 1_048_576)
+        return overflow || bytes < 0 ? defaultDownloadMaxBytes : bytes
     }
 
     private static func downloadData(_ url: URL, from webView: WKWebView, pageURL: URL, maxBytes: Int) async -> Data? {
@@ -343,7 +344,7 @@ extension ImageLongPressMenu {
 
     private static func readDownloadedData(from destination: URL, maxBytes: Int) -> Data? {
         guard let size = try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-              (1...maxBytes).contains(size),
+              size > 0, size <= maxBytes,
               let file = try? FileHandle(forReadingFrom: destination) else { return nil }
         defer { try? file.close() }
         guard let data = try? file.read(upToCount: size + 1), data.count == size else { return nil }

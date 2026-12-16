@@ -913,6 +913,28 @@ final class AIChatOmnibarController {
         checksFileTypesForModel && isHiddenByModel(attachment)
     }
 
+    /// The warning a model picker row shows when switching to `model` would drop staged attachments; address bar only.
+    func removedAttachmentsWarning(for model: AIChatModel) -> String? {
+        guard checksFileTypesForModel else { return nil }
+        var dropsFile = false
+        var dropsImage = false
+        for attachment in activePanelAttachments {
+            switch attachment {
+            case .file(let file):
+                dropsFile = dropsFile || !model.supportedFileTypes.contains(file.mimeType)
+            case .tab(let tab):
+                if let file = tab.pageRead?.file {
+                    dropsFile = dropsFile || !model.supportedFileTypes.contains(file.mimeType)
+                }
+            case .image:
+                dropsImage = dropsImage || !model.supportsImageUpload
+            case .pastedText:
+                break
+            }
+        }
+        return dropsFile || dropsImage ? UserText.aiChatAttachmentsRemovedByModel : nil
+    }
+
     /// The currently selected model, or `nil` when models haven't loaded.
     var selectedModel: AIChatModel? {
         models.first(where: { $0.id == persistedModelId })

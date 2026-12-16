@@ -3679,6 +3679,18 @@
         }
       }
     },
+    "aichat.attachment.removed.model" : {
+      "comment" : "Warning under a model in the Duck.ai model picker when switching to that model would remove attachments added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attachments will be removed"
+          }
+        }
+      }
+    },
     "aichat.attachment.tab.count.limit" : {
       "comment" : "Error message displayed when the user has added more open tabs than are allowed. Parameter is the maximum number of tabs.",
       "extractionState" : "extracted_with_value",

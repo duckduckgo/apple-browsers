@@ -622,8 +622,8 @@ struct IdleReturnForegroundScreenTests {
     @Test("A screen or page opened during the launch wait counts as the user acting", .timeLimit(.minutes(1)))
     func userActedDuringLaunchWait() {
         let screenLeftOpen = UIViewController()
-        let onNewTabPage = IdleReturnForegroundScreen(presented: nil, wasOnNewTabPage: true, isFirstForeground: false, isProtectionEnabled: true)
-        let withScreenLeftOpen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: false, isFirstForeground: false, isProtectionEnabled: true)
+        let onNewTabPage = IdleReturnForegroundScreen(presented: nil, wasOnNewTabPage: true, isProtectionEnabled: true)
+        let withScreenLeftOpen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: false, isProtectionEnabled: true)
 
         #expect(!onNewTabPage.userActed(presented: nil, isOnNewTabPage: true))
         #expect(onNewTabPage.userActed(presented: UIViewController(), isOnNewTabPage: true))
@@ -638,7 +638,7 @@ struct IdleReturnForegroundScreenTests {
     @Test("With the launch wait protection on, the screen left open is the one captured at foreground", .timeLimit(.minutes(1)))
     func screenLeftOpenWithProtectionOn() {
         let screenLeftOpen = UIViewController()
-        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isFirstForeground: false, isProtectionEnabled: true)
+        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isProtectionEnabled: true)
 
         #expect(screen.screenLeftOpen(current: UIViewController()) === screenLeftOpen)
         withExtendedLifetime(screenLeftOpen) {}
@@ -650,36 +650,10 @@ struct IdleReturnForegroundScreenTests {
     func protectionOff() {
         let screenLeftOpen = UIViewController()
         let openedDuringWait = UIViewController()
-        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isFirstForeground: false, isProtectionEnabled: false)
+        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isProtectionEnabled: false)
 
         #expect(!screen.userActed(presented: openedDuringWait, isOnNewTabPage: false))
         #expect(screen.screenLeftOpen(current: openedDuringWait) === openedDuringWait)
         withExtendedLifetime(screenLeftOpen) {}
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("On the first foreground, a screen the launch presented is kept and counts as the user acting",
-          .timeLimit(.minutes(1)))
-    func firstForegroundKeepsScreenPresentedByLaunch() {
-        let crashReportPrompt = UIViewController()
-        let screen = IdleReturnForegroundScreen(presented: crashReportPrompt, wasOnNewTabPage: true,
-                                                isFirstForeground: true, isProtectionEnabled: true)
-
-        #expect(screen.screenLeftOpen(current: crashReportPrompt) == nil)
-        #expect(screen.userActed(presented: crashReportPrompt, isOnNewTabPage: true))
-        withExtendedLifetime(crashReportPrompt) {}
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("With the launch wait protection off, a screen the launch presented is the one closed, as before",
-          .timeLimit(.minutes(1)))
-    func firstForegroundWithProtectionOff() {
-        let crashReportPrompt = UIViewController()
-        let screen = IdleReturnForegroundScreen(presented: crashReportPrompt, wasOnNewTabPage: true,
-                                                isFirstForeground: true, isProtectionEnabled: false)
-
-        #expect(screen.screenLeftOpen(current: crashReportPrompt) === crashReportPrompt)
-        #expect(!screen.userActed(presented: crashReportPrompt, isOnNewTabPage: true))
-        withExtendedLifetime(crashReportPrompt) {}
     }
 }

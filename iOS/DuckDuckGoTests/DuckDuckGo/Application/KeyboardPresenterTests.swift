@@ -90,7 +90,6 @@ final class KeyboardPresenterTests {
         mainViewController: target,
         foregroundScreen: IdleReturnForegroundScreen(presented: target.presentedViewController,
                                                      wasOnNewTabPage: true,
-                                                     isFirstForeground: false,
                                                      isProtectionEnabled: isProtectionEnabled),
         runOnceModalPromptCloses: { [unowned self] isValid, handler in
             guard promptPending else { return false }

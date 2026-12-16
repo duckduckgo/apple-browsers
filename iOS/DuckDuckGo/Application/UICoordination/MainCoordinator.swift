@@ -114,7 +114,7 @@ final class MainCoordinator {
 
     private var hasPresentedOnboarding = false
     private var isReadyForLaunchPrompts = false
-    private var idleReturnForegroundScreen = IdleReturnForegroundScreen(presented: nil, wasOnNewTabPage: false, isFirstForeground: false, isProtectionEnabled: false)
+    private var idleReturnForegroundScreen = IdleReturnForegroundScreen(presented: nil, wasOnNewTabPage: false, isProtectionEnabled: false)
 
     init(privacyConfigurationManager: PrivacyConfigurationManaging,
          syncService: SyncService,
@@ -817,10 +817,9 @@ final class MainCoordinator {
     // MARK: App Lifecycle handling
 
     /// Records what is on screen as the foreground begins, before the user can act during the launch wait.
-    func captureIdleReturnForegroundScreen(isFirstForeground: Bool) -> IdleReturnForegroundScreen {
+    func captureIdleReturnForegroundScreen() -> IdleReturnForegroundScreen {
         idleReturnForegroundScreen = IdleReturnForegroundScreen(presented: controller.presentedViewController,
                                                                 wasOnNewTabPage: tabManager.currentTabsModel.currentTab?.link == nil,
-                                                                isFirstForeground: isFirstForeground,
                                                                 isProtectionEnabled: featureFlagger.isFeatureOn(.idleReturnLaunchWaitProtection))
         return idleReturnForegroundScreen
     }

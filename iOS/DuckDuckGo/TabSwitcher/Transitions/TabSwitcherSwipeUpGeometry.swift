@@ -171,26 +171,9 @@ enum TabSwitcherSwipeUpGeometry {
         if velocity > 300 { return false }
         return travel > 70
     }
-}
 
-/// Where the current tab's cell landed the last time the tab switcher was laid out, so the card can head
-/// for it before the tab switcher has been built. The card moves on to the real cell once it is laid out.
-enum TabSwitcherCellFrameCache {
-
-    private struct Key: Hashable {
-        let row: Int
-        let screenWidth: CGFloat
-        let isGrid: Bool
-    }
-
-    private static var frames: [Key: CGRect] = [:]
-
-    /// The cell's last known frame, else roughly where a fresh grid or list would put it.
-    static func frame(forRow row: Int, in screen: CGRect, isGrid: Bool) -> CGRect {
-        if let frame = frames[Key(row: row, screenWidth: screen.width, isGrid: isGrid)] {
-            return frame
-        }
-
+    /// A fast flick can finish before the preview has measured the destination.
+    static func estimatedCellFrame(forRow row: Int, in screen: CGRect, isGrid: Bool) -> CGRect {
         let spacing = TabSwitcherGridLayoutGeometry.spacing
         let size: CGSize
         let columns: Int
@@ -210,16 +193,5 @@ enum TabSwitcherCellFrameCache {
         let y = min(unclampedY, max(top, screen.height / 2 - size.height / 2))
         let x = isGrid ? spacing + CGFloat(row % columns) * (size.width + spacing) : screen.midX - size.width / 2
         return CGRect(origin: CGPoint(x: x, y: y), size: size)
-    }
-
-    static func store(_ frame: CGRect, row: Int, in tabSwitcher: TabSwitcherViewController) {
-        store(frame,
-              row: row,
-              screenWidth: tabSwitcher.view.window?.bounds.width ?? tabSwitcher.view.bounds.width,
-              isGrid: DefaultTabSwitcherSettings().isGridViewEnabled)
-    }
-
-    static func store(_ frame: CGRect, row: Int, screenWidth: CGFloat, isGrid: Bool) {
-        frames[Key(row: row, screenWidth: screenWidth, isGrid: isGrid)] = frame
     }
 }

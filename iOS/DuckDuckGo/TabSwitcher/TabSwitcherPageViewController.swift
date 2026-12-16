@@ -107,7 +107,7 @@ class TabSwitcherPageViewController: UIViewController {
     private var fireModeEmptyStateHostingController: UIHostingController<FireModeEmptyStateView>?
     private var fireModeEmptyStateTopConstraint: NSLayoutConstraint?
     private var floatingTopClearance = FireModeEmptyStateMetrics.estimatedFloatingTopClearance
-    private var isPreparedForDisplay = false
+    private(set) var isPreparedForDisplay = false
     private let duckAIGridContentProvider: DuckAIGridContentProviding?
     private let duckAIVoiceSessionTracker: DuckAIVoiceSessionTracking?
     private var voiceSessionChangesCancellable: AnyCancellable?

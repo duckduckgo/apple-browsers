@@ -38,6 +38,16 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         static let fallbackMenuButtonSize: CGFloat = 44
     }
 
+    static func previewMargins(for presenter: UIViewController) -> NSDirectionalEdgeInsets {
+        // Until presentation, both the root view and the glass navigation bar lack their system insets.
+        var margins = presenter.systemMinimumLayoutMargins
+        if #available(iOS 26, *) {
+            margins.leading *= 2
+            margins.trailing *= 2
+        }
+        return margins
+    }
+
     private let navigationBar = UINavigationBar()
     let navigationItem = UINavigationItem()
     let toolbar = UIToolbar()
@@ -447,6 +457,8 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         self.interfaceMode = interfaceMode
         contentView.translatesAutoresizingMaskIntoConstraints = false
         toolbar.isHidden = interfaceMode.isLarge
+        navigationBar.setNeedsLayout()
+        toolbar.setNeedsLayout()
 
         guard layoutConstraints.isEmpty else { return }
 

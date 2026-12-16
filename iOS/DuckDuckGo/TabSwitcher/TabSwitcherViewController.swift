@@ -497,8 +497,6 @@ class TabSwitcherViewController: UIViewController {
         super.viewDidAppear(animated)
         productSurfaceTelemetry.tabManagerUsed()
         showFireButtonPulseIfNeeded()
-        // Prepare offscreen Fire content after presentation so it doesn't block the drag.
-        firePageController?.prepareForDisplay()
     }
 
     private func showFireButtonPulseIfNeeded() {
@@ -547,7 +545,6 @@ class TabSwitcherViewController: UIViewController {
     }
 
     func prepareForPresentation() {
-        prepareChromeForPresentation()
         view.layoutIfNeeded()
         syncPagingScrollViewToCurrentMode(animated: false)
         scrollToInitialTab()
@@ -784,6 +781,10 @@ extension TabSwitcherViewController: UIScrollViewDelegate {
         guard pageWidth > 0 else { return }
 
         let progress = max(0, min(1, scrollView.contentOffset.x / pageWidth))
+        // Accessibility paging can reveal Fire without a drag.
+        if progress > 0, progress < 1, firePageController?.isPreparedForDisplay == false {
+            firePageController?.prepareForDisplay()
+        }
         pickerViewModel.updateScrollProgress(progress)
     }
 

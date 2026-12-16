@@ -490,6 +490,29 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         XCTAssertEqual(recorder.signIns, 0)
     }
 
+    func testWhenTheUserSignsOutWhileARefreshThatIsRejectedRunsThenNoRecoverySignsThemBackIn() async throws {
+        let client = SuspendingOAuthClient(oAuthClient)
+        let manager = await makeSignedInManager(client: client)
+        installCoordinator(on: manager, backup: nil, appStoreError: nil)
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
+        // The App Store restore stores a new token of the purchase's account, as `activate` does
+        restoreFlow.restoreSubscriptionAfterExpiredRefreshTokenHandler = { [oAuthClient] in
+            oAuthClient?.internalCurrentTokenContainer = Self.makeRestoredToken()
+        }
+        client.beforeGetTokensReturns = { await manager.signOut(notifyUI: true, userInitiated: true) }
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        await assertThrowsNoTokenAvailable { try await manager.getTokenContainer(policy: .localForceRefresh) }
+
+        _ = await recordedUpdates(recorder, of: manager)
+        XCTAssertFalse(restoreFlow.restoreSubscriptionAfterExpiredRefreshTokenCalled)
+        XCTAssertNil(oAuthClient.internalCurrentTokenContainer)
+        XCTAssertFalse(manager.isUserAuthenticated)
+        XCTAssertEqual(recorder.signOuts, 1)
+        XCTAssertEqual(recorder.signIns, 0)
+        XCTAssertFalse(pixelHandler.handledPixels.contains(.invalidRefreshToken))
+    }
+
     // MARK: - Helpers
 
     /// What makes a token request start a recovery.

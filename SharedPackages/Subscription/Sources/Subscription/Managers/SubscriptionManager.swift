@@ -1011,6 +1011,16 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                     markSignedIn(with: stored)
                     return (stored, true)
                 }
+                // The user signed out while the refresh ran: recovering would sign them back in
+                if case .present = tokenBeforeAttempt, case .missing = localTokenSnapshot(), !isUserAuthenticated {
+                    Logger.subscriptionTokensManagement.log("Refresh was rejected after a sign-out, not recovering")
+                    authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(outcome: .notAttempted,
+                                                                                    method: nil,
+                                                                                    backupOutcome: .sessionChanged,
+                                                                                    error: nil,
+                                                                                    signedOut: true)
+                    throw .noTokenAvailable
+                }
                 // Only the browser recovers or signs out: other processes keep the token and stop
                 guard process == .browser else {
                     pixelHandler.handle(pixel: .invalidRefreshToken)

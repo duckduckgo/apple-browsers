@@ -146,10 +146,10 @@ Per sub-feature:
   name after `mark()`, so `mark()` after the step's `shown` pixel and before the click: a late `shown` then fails the
   `clicked` check instead of passing it. Skip on the Fire Button fires no `fire-button` pixel (`expect_no_pixel`).
   The values above come from `pixels.ndjson`.
-- Blocked: a relaunch mid-onboarding and the Duck.ai path's window restorer (the harness doesn't relaunch), macOS 12
-  (the older dialogs), completing a purchase, and `contextualOnboarding` off (can't be pinned). Not driven: pop-ups,
-  which show no dialog (`ContextualOnboardingDialogScheduler`), and Fire Windows, Settings, bookmarks and
-  bang-redirect pages. No XCUITest covers these dialogs.
+- Not tried yet: a relaunch while a dialog shows and the Duck.ai path's window restorer; `relaunch()` should reach both.
+- Blocked: macOS 12 (the older dialogs), completing a purchase, and `contextualOnboarding` off (can't be pinned). Not
+  driven: pop-ups, which show no dialog (`ContextualOnboardingDialogScheduler`), and Fire Windows, Settings, bookmarks
+  and bang-redirect pages. No XCUITest covers these dialogs.
 
 ## Gotchas
 

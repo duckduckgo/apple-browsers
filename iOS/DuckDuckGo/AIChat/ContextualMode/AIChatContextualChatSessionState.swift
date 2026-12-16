@@ -546,6 +546,15 @@ final class AIChatContextualChatSessionState {
         resolveSuggestionsIfLoading(from: lastCollectedContext)
     }
 
+    var standaloneImageAttachmentID: UUID? {
+        guard !hasActiveChat,
+              featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus),
+              intendedAttachedContext == nil,
+              attachedSelections.isEmpty,
+              !isDocumentChipLoading else { return nil }
+        return inputSingleImageAttachmentID()
+    }
+
     func refreshForAttachmentChange() {
         rebuildViewState()
     }
@@ -927,15 +936,6 @@ private extension AIChatContextualChatSessionState {
         let imageWithPage = featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
             && inputSingleImageAttachmentID() != nil && intendedAttachedContext != nil && attachedSelections.isEmpty
         return (attachmentCount > 1 && !imageWithPage) || isDocumentChipLoading
-    }
-
-    var standaloneImageAttachmentID: UUID? {
-        guard !hasActiveChat,
-              featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus),
-              intendedAttachedContext == nil,
-              attachedSelections.isEmpty,
-              !isDocumentChipLoading else { return nil }
-        return inputSingleImageAttachmentID()
     }
 
     private var shouldHidePageContextSuggestions: Bool {

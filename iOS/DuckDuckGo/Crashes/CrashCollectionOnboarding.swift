@@ -135,6 +135,11 @@ final class CrashCollectionOnboarding: NSObject {
     private var finish: ((CrashCollectionOptInStatus) -> Void)?
 }
 
+extension CrashCollectionOnboarding: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    }
+}
+
 @available(iOS 16.0, *)
 extension CrashCollectionOnboarding: UISheetPresentationControllerDelegate {
     func sheetPresentationControllerDidChangeSelectedDetentIdentifier(_ sheetPresentationController: UISheetPresentationController) {

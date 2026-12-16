@@ -283,7 +283,11 @@ class TabViewController: UIViewController {
     
     weak var delegate: TabDelegate?
     private(set) var isBrowserUiLocked = false
-    private(set) var showsHideToolbarMenuDot = false
+    private enum ToolbarMenuTipState {
+        case inactive, awaitingMenu, menuOpened
+    }
+    private var toolbarMenuTipState = ToolbarMenuTipState.inactive
+    var showsHideToolbarMenuDot: Bool { toolbarMenuTipState != .inactive }
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -2662,12 +2666,18 @@ class TabViewController: UIViewController {
     }
 
     func toolbarMenuTipDidPresent() {
-        showsHideToolbarMenuDot = true
+        toolbarMenuTipState = .awaitingMenu
+    }
+
+    func consumeToolbarMenuScrollRequest() -> Bool {
+        guard toolbarMenuTipState == .awaitingMenu else { return false }
+        toolbarMenuTipState = .menuOpened
+        return true
     }
 
     func clearToolbarMenuTip() {
         let hadDot = showsHideToolbarMenuDot
-        showsHideToolbarMenuDot = false
+        toolbarMenuTipState = .inactive
         delegate?.tabDidInvalidateToolbarMenuTip(self, hadDot: hadDot)
     }
 

@@ -149,10 +149,15 @@ final class ToolbarRevealTipPresenter {
 
     private static let resetKey = "resetToolbarRevealTip"
     private let history = ToolbarRevealTipHistory(defaults: .app)
+    private let hasCompletedOnboarding: () -> Bool
     private var presentationTask: Task<Void, Never>?
     private var presentingKind: Kind?
     private weak var popover: UIViewController?
     private var onPresentationCompleted: (() -> Void)?
+
+    init(hasCompletedOnboarding: @escaping () -> Bool) {
+        self.hasCompletedOnboarding = hasCompletedOnboarding
+    }
 
     static func requestReset(in defaults: UserDefaults = .app) {
         defaults.set(true, forKey: resetKey)
@@ -177,7 +182,7 @@ final class ToolbarRevealTipPresenter {
     }
 
     func show(_ kind: Kind, from presenter: UIViewController, anchoredTo anchor: UIView, onPresented: (() -> Void)? = nil) {
-        guard #available(iOS 26.0, *), !anchor.isHidden, anchor.window != nil,
+        guard #available(iOS 26.0, *), hasCompletedOnboarding(), !anchor.isHidden, anchor.window != nil,
               presenter.presentedViewController == nil, presentingKind != kind else { return }
 
         presentationTask?.cancel()
@@ -206,7 +211,7 @@ final class ToolbarRevealTipPresenter {
 
     @available(iOS 26.0, *)
     private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?, onPresented: (() -> Void)?) -> Bool {
-        guard let presenter, let anchor, !anchor.isHidden, let window = anchor.window, presenter.viewIfLoaded?.window === window,
+        guard hasCompletedOnboarding(), let presenter, let anchor, !anchor.isHidden, let window = anchor.window, presenter.viewIfLoaded?.window === window,
               window.windowScene?.activationState != .background, presenter.presentedViewController == nil else { return false }
         let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
         popover.imageSize = CGSize(width: 24, height: 24)

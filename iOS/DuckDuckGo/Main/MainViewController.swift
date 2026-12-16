@@ -439,7 +439,9 @@ class MainViewController: UIViewController {
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
-    private let toolbarRevealTipPresenter = ToolbarRevealTipPresenter()
+    private lazy var toolbarRevealTipPresenter = ToolbarRevealTipPresenter { [weak self] in
+        self?.hasCompletedBrowserOnboarding == true
+    }
     private weak var displayedTab: TabViewController?
     private let chromeMorphTraceRecorder = ProcessInfo.isRunningUITests ? ChromeMorphTraceRecorder() : nil
     /// The last true chrome-visibility fraction requested (1 = fully shown, 0 = hidden). Tracked
@@ -7300,6 +7302,11 @@ extension MainViewController: OmniBarDelegate {
             BrowsingMenuSheetView(model: model,
                                   headerDataSource: browsingMenuHeaderDataSource,
                                   highlightRowWithTag: highlightTag,
+                                  initialScrollTarget: {
+                                      guard let row = model.sections.lazy.flatMap(\.items).first(where: { $0.tag == .hideToolbar && $0.showNotificationDot }),
+                                            tab.consumeToolbarMenuScrollRequest() else { return nil }
+                                      return row.id
+                                  },
                                   dismissInstantly: isNewTabTransitionEnabled ? { [weak self] in
                                       self?.dismissPresentedSheetInstantly()
                                   } : nil,
@@ -10615,6 +10622,10 @@ extension MainViewController: OnboardingDelegate {
 
     func needsToShowOnboardingIntro() -> Bool {
         isStartupOnboardingPending || !tutorialSettings.hasSeenOnboarding
+    }
+
+    var hasCompletedBrowserOnboarding: Bool {
+        !isStartupOnboardingPending && daxDialogsManager.hasSeenOnboarding
     }
 
 }

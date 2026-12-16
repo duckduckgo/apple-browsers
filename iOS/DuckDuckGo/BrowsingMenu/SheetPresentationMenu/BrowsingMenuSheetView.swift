@@ -83,14 +83,13 @@ struct BrowsingMenuSheetView: View {
     @Environment(\.verticalSizeClass) var verticalSizeClass
 
     private var model: BrowsingMenuModel
+    private let initialScrollTarget: () -> BrowsingMenuModel.Entry.ID?
     private let onDismiss: (_ wasActionSelected: Bool) -> Void
     private let dismissInstantly: (() -> Void)?
 
     @State private var highlightTag: BrowsingMenuModel.Entry.Tag?
     @State private var actionToPerform: (() -> Void)?
     @State private var wasActionSelected = false
-    @State private var isScrolledBelowHeader: Bool = false
-    @State private var headerBottomY: CGFloat = 0
 
     private var isHeaderVisible: Bool {
         headerDataSource.isHeaderVisible || verticalSizeClass == .compact
@@ -101,9 +100,11 @@ struct BrowsingMenuSheetView: View {
     init(model: BrowsingMenuModel,
          headerDataSource: BrowsingMenuHeaderDataSource,
          highlightRowWithTag: BrowsingMenuModel.Entry.Tag? = nil,
+         initialScrollTarget: @escaping () -> BrowsingMenuModel.Entry.ID? = { nil },
          dismissInstantly: (() -> Void)? = nil,
          onDismiss: @escaping (_ wasActionSelected: Bool) -> Void) {
         self.model = model
+        self.initialScrollTarget = initialScrollTarget
         self.headerDataSource = headerDataSource
         self.dismissInstantly = dismissInstantly
         self.onDismiss = onDismiss
@@ -120,6 +121,31 @@ struct BrowsingMenuSheetView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            if isHeaderVisible {
+                websiteHeader
+                    .padding(.vertical, headerDataSource.isHeaderVisible ? 0 : -4)
+            }
+            ScrollViewReader { proxy in
+                menuList.onAppear {
+                    if let target = initialScrollTarget() {
+                        proxy.scrollTo(target)
+                    }
+                }
+            }
+            .clipped()
+            .contentShape(Rectangle())
+        }
+        .background(.thickMaterial)
+        .background(Color(designSystemColor: .background).opacity(0.1))
+        .tint(Color(designSystemColor: .textPrimary))
+        .onDisappear {
+            actionToPerform?()
+            onDismiss(wasActionSelected)
+        }
+    }
+
+    private var menuList: some View {
         List {
             headerSection
             menuSections
@@ -129,29 +155,8 @@ struct BrowsingMenuSheetView: View {
         .hideScrollContentBackground()
         .listStyle(.insetGrouped)
         .bounceBasedOnSizeIfAvailable()
-        .padding(.top, -Metrics.listTopPaddingAdjustment)
-        .background(.thickMaterial)
-        .background(Color(designSystemColor: .background).opacity(0.1))
-        .onDisappear(perform: {
-            actionToPerform?()
-            onDismiss(wasActionSelected)
-        })
-        .safeAreaInset(edge: .top, spacing: isHeaderVisible ? -Metrics.listTopPadding : 0, content: {
-            if isHeaderVisible {
-                websiteHeader
-                    .background(headerPositionTracker)
-                    .background {
-                        if isScrolledBelowHeader && headerDataSource.isHeaderVisible {
-                            Rectangle().fill(.thickMaterial)
-                                .ignoresSafeArea()
-                        }
-                    }
-                    .padding(.vertical, headerDataSource.isHeaderVisible ? 0 : -4)
-            }
-        })
-        .tint(Color(designSystemColor: .textPrimary))
+        .padding(.top, -(Metrics.listTopPaddingAdjustment + (isHeaderVisible ? Metrics.listTopPadding : 0)))
         .modifier(ScrollIndicatorsFlashOnAppearIfAvailable())
-
     }
 
     @ViewBuilder
@@ -165,32 +170,6 @@ struct BrowsingMenuSheetView: View {
         )
         .padding(.horizontal, 20)
         .padding(.top, verticalSizeClass == .compact ? 8 : 16)
-    }
-
-    /// Tracks the header's bottom Y position in global coordinates
-    private var headerPositionTracker: some View {
-        GeometryReader { geo in
-            Color.clear
-                .onAppear {
-                    headerBottomY = geo.frame(in: .global).maxY
-                }
-                .onChangeUniversal(of: geo.frame(in: .global).maxY) { newValue in
-                    headerBottomY = newValue
-                }
-        }
-    }
-
-    /// Invisible tracker that detects when content scrolls under the header
-    private var scrollPositionTracker: some View {
-        Color.clear
-            .frame(height: 1)
-            .background(
-                GeometryReader { geo in
-                    Color.clear.onChangeUniversal(of: geo.frame(in: .global).minY) { newValue in
-                        isScrolledBelowHeader = newValue < headerBottomY
-                    }
-                }
-            )
     }
 
     /// The action runs once the menu has disappeared, or straight away when the menu hides instantly.
@@ -223,11 +202,6 @@ struct BrowsingMenuSheetView: View {
         .listRowInsets(.init(top: 0, leading: 0, bottom: 0, trailing: 0))
         .listRowSeparatorTint(Color(designSystemColor: .lines))
         .listRowBackground(Color.clear)
-        .overlay(alignment: .top) {
-            if isHeaderVisible {
-                scrollPositionTracker
-            }
-        }
     }
 
     @ViewBuilder
@@ -242,6 +216,7 @@ struct BrowsingMenuSheetView: View {
                     }
                     .disabled(!item.isEnabled)
                     .listRowBackground(Color.rowBackgroundColor)
+                    .id(item.id)
                 }
             }
         }
@@ -596,19 +571,6 @@ private extension View {
             self.scrollBounceBehavior(.basedOnSize)
         } else {
             self
-        }
-    }
-
-    @ViewBuilder
-    func onChangeUniversal<V: Equatable>(of value: V, perform action: @escaping (V) -> Void) -> some View {
-        if #available(iOS 17.0, *) {
-            self.onChange(of: value) { _, newValue in
-                action(newValue)
-            }
-        } else {
-            self.onChange(of: value) { newValue in
-                action(newValue)
-            }
         }
     }
 }

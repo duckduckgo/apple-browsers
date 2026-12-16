@@ -1047,11 +1047,37 @@ class FloatingUIXCUITestCase: XCTestCase {
         let capsuleTip = app.staticTexts["Tap the address to show toolbars"]
         openPage(path: "/long-page", heading: Page.longHeading)
         XCTAssertFalse(menuTip.waitForExistence(timeout: 2))
+        let menuButton = element(withIdentifier: AccessibilityID.toolbarMenu)
+        let menuList = element(withIdentifier: "Browser.Menu.List")
+        let close = app.buttons["Close"].firstMatch
+        let bookmark = app.buttons["Add Bookmark"]
+        menuButton.tap()
+        XCTAssertTrue(bookmark.waitForHittable(timeout: timeout))
+        let defaultBookmarkFrame = bookmark.frame
+        let defaultCloseHeight = close.frame.height
+        close.tap()
+        XCTAssertTrue(menuList.waitForNonExistence(timeout: timeout))
 
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
         XCTAssertTrue(menuTipMessage.exists)
-        hideToolbarFromMenu()
+        menuButton.tap()
+        let hideToolbars = app.buttons["BrowsingMenu.HideToolbar"]
+        XCTAssertTrue(waitUntil(timeout: timeout) {
+            guard hideToolbars.exists, hideToolbars.isHittable else { return false }
+            let row = hideToolbars.frame
+            let fullRowHeight = defaultBookmarkFrame.height * close.frame.height / defaultCloseHeight
+            return row.height >= fullRowHeight - 0.01
+                && row.minY >= close.frame.maxY
+                && self.app.frame.intersection(menuList.frame).contains(row)
+        }, "The whole Hide Toolbars row should be visible without swiping.")
+        XCTAssertTrue(close.isHittable, "The Close button should remain usable after the automatic scroll.")
+        close.tap()
+        XCTAssertTrue(menuList.waitForNonExistence(timeout: timeout))
+        hideToolbarFromMenu {
+            XCTAssertTrue(bookmark.waitForHittable(timeout: self.timeout))
+            XCTAssertEqual(bookmark.frame.minY, defaultBookmarkFrame.minY, accuracy: 2, "Reopening should start at the normal position.")
+        }
         XCTAssertFalse(menuTip.exists)
         XCTAssertFalse(capsuleTip.waitForExistence(timeout: 2))
 
@@ -1148,12 +1174,13 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertEqual(domainCapsule.frame.midY < app.frame.midY, barPosition == .top)
     }
 
-    private func hideToolbarFromMenu(menuID: String = AccessibilityID.toolbarMenu) {
+    private func hideToolbarFromMenu(menuID: String = AccessibilityID.toolbarMenu, afterOpening: (() -> Void)? = nil) {
         let hideToolbar = app.buttons["BrowsingMenu.HideToolbar"]
         let menuList = element(withIdentifier: "Browser.Menu.List")
 
         element(withIdentifier: menuID).tap()
         XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
+        afterOpening?()
         for _ in 0..<4 where !hideToolbar.isHittable {
             menuList.swipeUp()
         }

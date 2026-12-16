@@ -642,6 +642,19 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(result)
     }
 
+    func testToolbarTipsWaitForLinearAndContextualOnboardingToFinish() throws {
+        let daxDialogs = try XCTUnwrap(sut.daxDialogsManager as? MockDaxDialogsManager)
+        daxDialogs.hasSeenOnboarding = true
+        XCTAssertFalse(sut.hasCompletedBrowserOnboarding)
+
+        daxDialogs.hasSeenOnboarding = false
+        sut.markOnboardingSeen()
+        XCTAssertFalse(sut.hasCompletedBrowserOnboarding)
+
+        daxDialogs.hasSeenOnboarding = true
+        XCTAssertTrue(sut.hasCompletedBrowserOnboarding)
+    }
+
     func testWhenAddFavouriteIsCalled_ThenItShouldEnableAddFavouriteFlowOnContextualOnboardingLogic() {
         // GIVEN
         contextualOnboardingLogicMock.canStartFavoriteFlow = true

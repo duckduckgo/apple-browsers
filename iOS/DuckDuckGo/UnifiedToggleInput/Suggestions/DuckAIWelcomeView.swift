@@ -127,6 +127,8 @@ struct DuckAIWelcomeStackView: View {
     var welcomeBand = DuckAIWelcomeBand()
     var cardRide = FocusedCardRide()
 
+    @State private var sectionHeights: [DuckAIWelcomeSection: CGFloat] = [:]
+
     var body: some View {
         if let messagesModel {
             MessagesPresence(model: messagesModel) { stack(hasMessages: $0) }
@@ -149,16 +151,20 @@ struct DuckAIWelcomeStackView: View {
         .ignoresSafeArea(.container, edges: .bottom)
     }
 
-    /// Scrolls once the sections outgrow the space between the top bar and the card; otherwise they rest on the card.
-    /// Starting below the band's top clips scrolled sections there instead of passing them under the top bar's buttons.
+    /// Shows only the sections that fit whole between the top bar and the card, counted up from the card.
+    /// Starting below the band's top keeps them clear of the top bar's buttons; the logo takes over when none fit.
     private func sections(_ sectionsBottomUp: [DuckAIWelcomeSection]) -> some View {
         GeometryReader { space in
             let topBarClearance = max(welcomeBand.top - space.frame(in: .global).minY, 0) + Metrics.gapBelowTopBar
+            let bottomClearance = inputBottomClearance + Metrics.gapAboveInput
+            let shown = sectionsThatFit(sectionsBottomUp, in: space.size.height - topBarClearance - bottomClearance)
             ScrollView {
-                VStack(spacing: Metrics.sectionSpacing) {
-                    ForEach(sectionsBottomUp.reversed(), id: \.self, content: section)
+                VStack(spacing: 0) {
+                    ForEach(sectionsBottomUp.reversed(), id: \.self) { section in
+                        measuredSection(section, isShown: shown.contains(section), isNearestCard: section == sectionsBottomUp.first)
+                    }
                 }
-                .padding(.bottom, inputBottomClearance + Metrics.gapAboveInput)
+                .padding(.bottom, bottomClearance)
                 .frame(maxWidth: .infinity, minHeight: space.size.height - topBarClearance, alignment: .bottom)
             }
             .defaultScrollAnchorBottomIfAvailable()
@@ -166,6 +172,42 @@ struct DuckAIWelcomeStackView: View {
             .clipped()
             .modifier(RidesWithFocusedCard(ride: cardRide))
             .padding(.top, topBarClearance)
+            .background(logoWhenNoSectionFits(isShown: shown.isEmpty && sectionHeights.count == sectionsBottomUp.count))
+            .onPreferenceChange(WelcomeSectionHeightsKey.self) { sectionHeights = $0 }
+        }
+    }
+
+    /// The longest run of sections, from the card up, whose measured heights fit in `height`.
+    private func sectionsThatFit(_ sectionsBottomUp: [DuckAIWelcomeSection], in height: CGFloat) -> Set<DuckAIWelcomeSection> {
+        var shown = Set<DuckAIWelcomeSection>()
+        var used: CGFloat = 0
+        for section in sectionsBottomUp {
+            guard let sectionHeight = sectionHeights[section] else { break }
+            used += sectionHeight + (shown.isEmpty ? 0 : Metrics.sectionSpacing)
+            guard used <= height else { break }
+            shown.insert(section)
+        }
+        return shown
+    }
+
+    /// Lays a section out at its full height even while it is left out, so its height stays known.
+    private func measuredSection(_ section: DuckAIWelcomeSection, isShown: Bool, isNearestCard: Bool) -> some View {
+        self.section(section)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(GeometryReader {
+                Color.clear.preference(key: WelcomeSectionHeightsKey.self, value: [section: $0.size.height])
+            })
+            .padding(.bottom, isShown && !isNearestCard ? Metrics.sectionSpacing : 0)
+            .frame(height: isShown ? nil : 0, alignment: .top)
+            .opacity(isShown ? 1 : 0)
+            .allowsHitTesting(isShown)
+            .accessibilityHidden(!isShown)
+    }
+
+    @ViewBuilder
+    private func logoWhenNoSectionFits(isShown: Bool) -> some View {
+        if isShown {
+            DuckAIWelcomeView(band: welcomeBand)
         }
     }
 
@@ -207,6 +249,14 @@ struct DuckAIWelcomeStackView: View {
         static let sectionSpacing: CGFloat = 16
         static let gapBelowTopBar: CGFloat = 10
         static let gapAboveInput: CGFloat = 8
+    }
+}
+
+private struct WelcomeSectionHeightsKey: PreferenceKey {
+    static let defaultValue: [DuckAIWelcomeSection: CGFloat] = [:]
+
+    static func reduce(value: inout [DuckAIWelcomeSection: CGFloat], nextValue: () -> [DuckAIWelcomeSection: CGFloat]) {
+        value.merge(nextValue()) { $1 }
     }
 }
 

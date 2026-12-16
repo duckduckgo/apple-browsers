@@ -779,8 +779,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     /// Stores the entitlements of a token that was just stored and marks the user as signed in, as one update that delivers
     /// `.authenticationChanged` when the user wasn't signed in, then `.entitlementsChanged` when the entitlements changed.
     /// Does nothing when `tokenContainer` is no longer the stored token, for example after a sign-out.
-    /// - Parameter tokenContainer: The stored token.
-    private func markSignedIn(with tokenContainer: TokenContainer) {
+    /// - Parameters:
+    ///   - tokenContainer: The stored token.
+    ///   - wasChecked: Whether `tokenContainer` was refreshed, restored or found unexpired, which ends any run of unclassified
+    ///     recovery failures. False for a token read from storage without checks, which can be one the server rejected.
+    private func markSignedIn(with tokenContainer: TokenContainer, wasChecked: Bool = true) {
         let newEntitlements = tokenContainer.decodedAccessToken.subscriptionEntitlements
         var sessionChanged = false
         var stoppedWaitingForActivation = false
@@ -806,7 +809,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                     stoppedWaitingForActivation = true
                     events.append(.activationPendingChanged)
                 }
-                if userDefaults.unclassifiedRecoveryFailureSince != nil {
+                if wasChecked, userDefaults.unclassifiedRecoveryFailureSince != nil {
                     userDefaults.unclassifiedRecoveryFailureSince = nil
                 }
                 if !userDefaults.isUserAuthenticated {
@@ -943,7 +946,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         do {
             // Get the token, refreshing it or creating an account as the policy requires, and update the cached state
             let resultTokenContainer = try await oAuthClient.getTokens(policy: policy)
-            markSignedIn(with: resultTokenContainer)
+            markSignedIn(with: resultTokenContainer, wasChecked: policy != .local)
             return (resultTokenContainer, false)
         } catch OAuthClientError.missingTokenContainer {
             // No token stored: restore it if possible. Only an unrecoverable token signs the user out

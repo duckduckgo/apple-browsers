@@ -403,6 +403,28 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         XCTAssertTrue(manager.isUserAuthenticated)
     }
 
+    func testWhenTheStoredTokenIsReadBetweenUnclassifiedFailuresThenTheUserIsStillSignedOutAfterTwoDays() async {
+        let manager = await makeSignedInManager()
+        let deadToken = oAuthClient.internalCurrentTokenContainer!
+        installCoordinator(on: manager, backup: nil, appStoreError: nil)
+        breakToken(.rejectedRefresh)
+        failRecoveries(with: Self.unclassifiedError)
+
+        for elapsed in [0, .hours(24), .hours(47) + .minutes(59)] {
+            clock.now = start + elapsed
+            await assertThrowsRetrievalFailure { try await manager.getTokenContainer(policy: .localValid) }
+            // Reading the account returns the stored token without refreshing it, as on app resume
+            oAuthClient.getTokensResponse = .success(deadToken)
+            _ = try? await manager.account(forceRefresh: false)
+            breakToken(.rejectedRefresh)
+        }
+
+        clock.now = start + .days(2) + .minutes(5)
+        await assertThrowsNoTokenAvailable { try await manager.getTokenContainer(policy: .localValid) }
+
+        XCTAssertFalse(manager.isUserAuthenticated)
+    }
+
     func testWhenRestoreKeepsFailingTemporarilyThenUserStaysSignedInForever() async {
         await assertTemporaryFailuresNeverSignOut(.missingToken)
     }

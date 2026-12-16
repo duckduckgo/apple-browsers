@@ -544,10 +544,25 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         }
 
         omniBarView.setLayoutMode(newMode, animated: isExpandedPhone)
+        updateHomeButtonLayout(for: state)
 
         let clearButtonHidden = shouldHideClearButton(for: state)
         omniBarView.isClearButtonHidden = clearButtonHidden
 
+        updateAccessorySeparator()
+        updateShadowAppearanceByApplyingLayerMask()
+    }
+
+    private func updateHomeButtonLayout(for state: any OmniBarState) {
+        let showsHome = shouldShowHomeButton(in: omniBarView.layoutMode, for: state)
+        omniBarView.isHomeButtonHidden = !showsHome
+
+        guard showsHome, state.showRefreshOutsideAddressBar else { return }
+        omniBarView.isExternalRefreshButtonHidden = true
+        omniBarView.isRefreshButtonHidden = !state.showRefresh
+    }
+
+    private func updateAccessorySeparator() {
         let hasTrailingAccessory = !omniBarView.isAIChatButtonHidden || !omniBarView.isModeToggleHidden
         let hasAdjacentButton = !omniBarView.isClearButtonHidden
             || !omniBarView.isVoiceSearchButtonHidden
@@ -555,8 +570,13 @@ final class DefaultOmniBarViewController: OmniBarViewController {
             || !omniBarView.isAbortButtonHidden
             || !omniBarView.isCustomizableButtonHidden
         omniBarView.isShowingSeparator = hasTrailingAccessory && hasAdjacentButton
+    }
 
-        updateShadowAppearanceByApplyingLayerMask()
+    func shouldShowHomeButton(in layoutMode: OmniBarLayoutMode, for state: any OmniBarState) -> Bool {
+        layoutMode == .expandedPad
+            && state.showBackButton
+            && dependencies.appSettings.showHomeButtonOnIPad
+            && dependencies.featureFlagger.isFeatureOn(.iPadHomeButton)
     }
 
     /// Whether the clear button should be hidden for `state`.

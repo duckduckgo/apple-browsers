@@ -202,6 +202,7 @@ class OmniBarViewController: UIViewController, OmniBar {
         barView.customizableButton.isPointerInteractionEnabled = true
         barView.clearButton.isPointerInteractionEnabled = true
         expandableBarView?.externalRefreshButtonView.isPointerInteractionEnabled = true
+        expandableBarView?.homeButtonView.isPointerInteractionEnabled = true
     }
 
     private func configureTextField() {
@@ -275,6 +276,9 @@ class OmniBarViewController: UIViewController, OmniBar {
         }
         barView.onBackPressed = { [weak self] in
             self?.onBackPressed()
+        }
+        expandableBarView?.onHomePressed = { [weak self] in
+            self?.onHomePressed()
         }
         barView.onForwardPressed = { [weak self] in
             self?.onForwardPressed()
@@ -1005,6 +1009,10 @@ class OmniBarViewController: UIViewController, OmniBar {
 
     private func onCustomizableButtonPressed() {
         omniDelegate?.onCustomizableButtonPressed()
+    }
+
+    func onHomePressed() {
+        omniDelegate?.onHomePressed()
     }
 
     private func onBackPressed() {

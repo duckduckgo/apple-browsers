@@ -58,8 +58,8 @@ extension MainViewController {
         state.passwordsEnabled = featureFlagger.isFeatureOn(.autofillAccessCredentialManagement)
         state.canHideTabs = tabSwitcherController.map { $0.canDismissOnEmpty || !$0.tabsModel.isEmpty } ?? true
         state.tabCount = tabManager.currentTabsModel.count
-        state.canGoBack = currentTab?.canGoBack == true
-        state.canGoForward = currentTab?.canGoForward == true
+        state.canGoBack = currentTab?.canGoBack == true || canGoBackInHomeButtonHistory
+        state.canGoForward = currentTab?.canGoForward == true || canGoForwardInHomeButtonHistory
         return MenuCommandAvailability(state: state, nextStepsItems: NextStepsItemsVisibility(keyValueStore: keyValueStore))
     }
 

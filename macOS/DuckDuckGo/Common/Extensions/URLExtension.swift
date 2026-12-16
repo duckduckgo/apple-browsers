@@ -349,8 +349,10 @@ extension URL {
         return filename
     }
 
+    /// A link that opens another app never loads in the tab, so its host isn't a useful title.
     var suggestedTitlePlaceholder: String? {
-        host?.droppingWwwPrefix()
+        guard !isExternalSchemeLink else { return nil }
+        return host?.droppingWwwPrefix()
     }
 
     var emailAddresses: [String] {

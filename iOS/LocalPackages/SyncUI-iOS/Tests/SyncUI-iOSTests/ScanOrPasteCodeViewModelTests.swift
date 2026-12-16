@@ -27,44 +27,18 @@ final class ScanOrPasteCodeViewModelTests {
 
     private let delegate = MockScanOrPasteCodeViewModelDelegate()
 
-    private func makeSUT(source: CodeCollectionSource = .connect,
-                         isImprovedPairingFlowEnabled: Bool = false) -> ScanOrPasteCodeViewModel {
+    private func makeSUT(source: CodeCollectionSource = .connect) -> ScanOrPasteCodeViewModel {
         let sut = ScanOrPasteCodeViewModel(codeForDisplayOrPasting: "code",
                                            qrCodeString: "qr",
-                                           source: source,
-                                           isImprovedPairingFlowEnabled: isImprovedPairingFlowEnabled)
+                                           source: source)
         sut.delegate = delegate
         return sut
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Intro animation completed requests camera permission for the view model", .timeLimit(.minutes(1)))
-    func introAnimationCompletedRequestsCameraPermission() {
-        // GIVEN
-        let sut = makeSUT()
-
-        // WHEN
-        sut.introAnimationCompleted()
-
-        // THEN
-        #expect(delegate.requestCameraPermissionModels.count == 1)
-        #expect(delegate.requestCameraPermissionModels.first === sut)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Asking for camera permission up front: intro animation completed doesn't request it again", .timeLimit(.minutes(1)))
-    func introAnimationCompletedDoesNotRequestCameraPermissionWhenAskedUpFront() {
-        let sut = makeSUT(isImprovedPairingFlowEnabled: true)
-
-        sut.introAnimationCompleted()
-
-        #expect(delegate.requestCameraPermissionModels.isEmpty)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("Asking for camera permission up front: scan tab appearing requests it", .timeLimit(.minutes(1)))
     func scanTabAppearedRequestsCameraPermissionWhenAskedUpFront() {
-        let sut = makeSUT(isImprovedPairingFlowEnabled: true)
+        let sut = makeSUT()
 
         sut.scanTabAppeared()
 
@@ -75,7 +49,7 @@ final class ScanOrPasteCodeViewModelTests {
     @available(iOS 16, macOS 13, *)
     @Test("Asking for camera permission up front: returning to the foreground checks it again", .timeLimit(.minutes(1)))
     func appWillEnterForegroundRequestsCameraPermissionWhenAskedUpFront() {
-        let sut = makeSUT(isImprovedPairingFlowEnabled: true)
+        let sut = makeSUT()
 
         sut.appWillEnterForeground()
 
@@ -84,31 +58,16 @@ final class ScanOrPasteCodeViewModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Asking for camera permission after the intro: appearing and returning to the foreground don't request it", .timeLimit(.minutes(1)))
-    func scanTabAppearedAndForegroundDoNotRequestCameraPermissionByDefault() {
-        let sut = makeSUT()
-
-        sut.scanTabAppeared()
-        sut.appWillEnterForeground()
-
-        #expect(delegate.requestCameraPermissionModels.isEmpty)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Intro animation plays only once camera access is granted when asking up front",
+    @Test("Intro animation plays only once camera access is granted",
           .timeLimit(.minutes(1)),
           arguments: [
-            (false, ScanOrPasteCodeViewModel.VideoPermission.unknown, true),
-            (false, .denied, true),
-            (false, .authorised, true),
-            (true, .unknown, false),
-            (true, .denied, false),
-            (true, .authorised, true)
+            (ScanOrPasteCodeViewModel.VideoPermission.unknown, false),
+            (.denied, false),
+            (.authorised, true)
           ])
-    func canPlayIntroAnimation(requestsUpFront: Bool,
-                               permission: ScanOrPasteCodeViewModel.VideoPermission,
+    func canPlayIntroAnimation(permission: ScanOrPasteCodeViewModel.VideoPermission,
                                expected: Bool) {
-        let sut = makeSUT(isImprovedPairingFlowEnabled: requestsUpFront)
+        let sut = makeSUT()
 
         sut.videoPermission = permission
 
@@ -116,20 +75,16 @@ final class ScanOrPasteCodeViewModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Scan instructions hide only when camera access is denied and asked up front",
+    @Test("Scan instructions hide only when camera access is denied",
           .timeLimit(.minutes(1)),
           arguments: [
-            (false, ScanOrPasteCodeViewModel.VideoPermission.unknown, true),
-            (false, .denied, true),
-            (false, .authorised, true),
-            (true, .unknown, true),
-            (true, .denied, false),
-            (true, .authorised, true)
+            (ScanOrPasteCodeViewModel.VideoPermission.unknown, true),
+            (.denied, false),
+            (.authorised, true)
           ])
-    func showsScanInstructions(requestsUpFront: Bool,
-                               permission: ScanOrPasteCodeViewModel.VideoPermission,
+    func showsScanInstructions(permission: ScanOrPasteCodeViewModel.VideoPermission,
                                expected: Bool) {
-        let sut = makeSUT(isImprovedPairingFlowEnabled: requestsUpFront)
+        let sut = makeSUT()
 
         sut.videoPermission = permission
 

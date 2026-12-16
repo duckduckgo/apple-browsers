@@ -33,6 +33,8 @@ extension OnboardingView {
         private let skipOnboardingView: AnyView?
         private let continueAction: () -> Void
         private let skipAction: () -> Void
+        private let routing: () -> ReturningUserIntroRouting
+        private let showQuickSetupAction: () -> Void
         private let onSkipOnboardingPresented: () -> Void
 
         @State private var showSkipOnboarding = false
@@ -52,6 +54,8 @@ extension OnboardingView {
             skipTypingAnimation: Binding<Bool>,
             continueAction: @escaping () -> Void,
             skipAction: @escaping () -> Void,
+            routing: @escaping () -> ReturningUserIntroRouting,
+            showQuickSetupAction: @escaping () -> Void,
             onSkipOnboardingPresented: @escaping () -> Void
         ) {
             self.content = content
@@ -60,6 +64,8 @@ extension OnboardingView {
             self._skipTypingAnimation = skipTypingAnimation
             self.continueAction = continueAction
             self.skipAction = skipAction
+            self.routing = routing
+            self.showQuickSetupAction = showQuickSetupAction
             self.onSkipOnboardingPresented = onSkipOnboardingPresented
         }
 
@@ -113,7 +119,7 @@ extension OnboardingView {
                         .buttonStyle(onboardingTheme.primaryButtonStyle.style)
 
                         if skipOnboardingView != nil {
-                            Button(action: showSkipOnboardingDialog) {
+                            Button(action: skipTapped) {
                                 Text(content.secondaryCTA)
                             }
                             .buttonStyle(onboardingTheme.secondaryButtonStyle.style)
@@ -134,6 +140,13 @@ extension OnboardingView {
                 typingStartDelay: OnboardingBubbleAnimationMetrics.bubbleResizeAnimationDuration
                                 + OnboardingBubbleAnimationMetrics.contentFadeInAnimationDuration
             )
+        }
+
+        private func skipTapped() {
+            switch routing() {
+            case .legacy: showSkipOnboardingDialog()
+            case .quickSetup: showQuickSetupAction()
+            }
         }
 
         /// Hide → resize → show swap. Deferred so the parent's tap-to-skip gesture fires

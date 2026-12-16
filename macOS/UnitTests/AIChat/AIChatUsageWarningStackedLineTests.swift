@@ -49,6 +49,19 @@ struct AIChatUsageWarningStackedLineTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A persistent error stacks only when no disclosure needs the row, and a temporary one beats it", .timeLimit(.minutes(1)))
+    func persistentErrorYieldsToPrivacy() {
+        #expect(Line.underTermsOfService(pageContextErrorsEnabled: true, temporaryError: nil, persistentError: "hidden",
+                                         showsAttachmentPrivacy: { false }) == .error("hidden"))
+        #expect(Line.underTermsOfService(pageContextErrorsEnabled: true, temporaryError: nil, persistentError: "hidden",
+                                         showsAttachmentPrivacy: { true }) == .attachmentPrivacy)
+        #expect(Line.underTermsOfService(pageContextErrorsEnabled: true, temporaryError: "boom", persistentError: "hidden",
+                                         showsAttachmentPrivacy: { false }) == .error("boom"))
+        #expect(Line.underTermsOfService(pageContextErrorsEnabled: false, temporaryError: nil, persistentError: "hidden",
+                                         showsAttachmentPrivacy: { false }) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("With the flag off the error stays hidden under Terms of Service", .timeLimit(.minutes(1)))
     func flagOff() {
         #expect(Line.underTermsOfService(pageContextErrorsEnabled: false, temporaryError: "boom", showsAttachmentPrivacy: { false }) == nil)

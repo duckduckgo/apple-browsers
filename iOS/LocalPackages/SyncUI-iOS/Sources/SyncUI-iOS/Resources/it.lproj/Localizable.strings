@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "Alcuni segnalibri non vengono sincronizzati perché il contenuto di alcuni campi è eccessivamente lungo.";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "Vai a Impostazioni";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "Fotocamera non disponibile";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "Vai alle impostazioni del tuo dispositivo e concedi a questa app l'autorizzazione ad accedere alla tua fotocamera.";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "È richiesta l'autorizzazione della fotocamera";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "Annulla";
@@ -114,12 +105,6 @@
 
 /* Remove Device View - Button */
 "remove.device.button" = "Rimuovi dispositivo";
-
-/* Remove Device View - Message */
-"remove.device.message" = "\"%@\" non potrà più accedere ai tuoi dati sincronizzati.";
-
-/* Remove Device View - Title */
-"remove.device.title" = "Rimuovere il dispositivo?";
 
 /* No comment provided by engineer. */
 "Switch to Production" = "Passa alla produzione";
@@ -250,12 +235,6 @@
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "Recupero";
 
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "Ti aiuteremo a sincronizzare i tuoi dispositivi.";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "Sincronizza questo dispositivo con un computer nelle vicinanze.";
-
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "Non hai un altro dispositivo al momento? Sincronizza solo questo dispositivo e sincronizzalo con un altro più tardi.";
 
@@ -291,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "Non puoi annullare questa azione.";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "Disattiva la sincronizzazione ed elimina i dati del server";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "Usa questo codice per ripristinare i tuoi dati se perdi l'accesso ai tuoi dispositivi. Conservalo in un luogo sicuro.";
@@ -352,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "Mantieni DuckDuckGo sincronizzato";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "Questo dispositivo non potrà più accedere ai tuoi dati sincronizzati se lo rimuovi.";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "\"%@\" non potrà più accedere ai tuoi dati sincronizzati su altri dispositivi.";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "Sincronizzato";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "Questo dispositivo non potrà più accedere ai tuoi dati sincronizzati se disattivi questa opzione.";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "\"%@\" non potrà più accedere ai tuoi dati sincronizzati sugli altri dispositivi se disattivi questa opzione.";
@@ -438,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "Su %@,\nvai su **Sync & Backup** › **Sincronizzazione con un altro dispositivo**";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "Apri %@";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "Sono pronto per la scansione";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "e vai su **Sync & Backup** › **Sincronizzazione con un altro dispositivo**";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "Inserisci il codice";

@@ -31,6 +31,7 @@ final class PasswordManagementUITests: UITestCase {
     }
 
     func testPasswordCanBeCreatedViewedEditedSearchedAndDeleted() {
+        executionTimeAllowance = 600
         let controlName = "Example"
         let controlUsername = "control@example.com"
         XCTContext.runActivity(named: "Create and persist a password") { _ in

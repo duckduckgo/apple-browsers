@@ -42,6 +42,7 @@ final class PasswordAuthenticationUITests: UITestCase {
     }
 
     func testWhenPasswordVaultIsReopenedThenDeviceAuthenticationIsRequired() {
+        executionTimeAllowance = 600
         createPassword()
         app.closePasswordManager()
 

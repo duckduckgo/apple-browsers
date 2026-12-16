@@ -4,7 +4,7 @@
         "owners": ["samsymons"],
         "meta": {
             "type": "ios-duckai-prompt",
-            "version": "8.0"
+            "version": "9.0"
         },
         "feature": {
             "name": "duckai-prompt",
@@ -102,6 +102,10 @@
                                     "tab_switcher",
                                     "tabs_bar_button",
                                     "new_tab_long_press_menu",
+                                    "image_long_press",
+                                    "link_long_press",
+                                    "tab_long_press",
+                                    "tab_multi_select",
                                     "chat_history_new_chat",
                                     "chat_history_open_chat",
                                     "chat_history_view_all",

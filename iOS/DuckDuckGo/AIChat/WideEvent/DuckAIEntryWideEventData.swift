@@ -31,7 +31,7 @@ final class DuckAIEntryWideEventData: WideEventData {
         mobileMetaType: "ios-duckai-entry",
         // API requires both; only mobileMetaType is read on iOS.
         desktopMetaType: "macos-duckai-entry",
-        version: "1.6.0"
+        version: "1.7.0"
     )
 
     enum StatusReason: String, Codable, CaseIterable {
@@ -51,9 +51,8 @@ final class DuckAIEntryWideEventData: WideEventData {
         /// The same contextual surface, beside the page on iPad.
         case contextualSidebar = "contextual_sidebar"
 
-        /// The contextual sheet and floating input report `contextual_chat` without opening a tab.
         init(source: AIChatEntryPointSource, opensNewTab: Bool, opensInSidebar: Bool = false) {
-            guard source == .contextualChat && !opensNewTab else {
+            guard !opensNewTab, source == .contextualChat || source == .imageLongPress else {
                 self = .duckAITab
                 return
             }

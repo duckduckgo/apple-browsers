@@ -48,7 +48,8 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
 `t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
 `t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
-from a local server) (see `features/`). The docstring is the claim
+from a local server), `t13_onboarding` (Reset Onboarding, the Welcome flow), `t14_contextual_onboarding` (the dialogs
+after it) (see `features/`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare

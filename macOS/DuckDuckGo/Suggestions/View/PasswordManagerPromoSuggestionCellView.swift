@@ -16,7 +16,6 @@
 //  limitations under the License.
 //
 
-import BrowserServicesKit
 import Cocoa
 import DesignResourcesKitIcons
 import RemoteMessaging
@@ -38,7 +37,7 @@ final class PasswordManagerPromoSuggestionCellView: NSTableCellView {
     private let cardView = ColorView(frame: .zero)
     private let iconImageView = NSImageView()
     private let titleTextField = NSTextField(labelWithString: "")
-    private let subtitleTextField = NSTextField(labelWithString: "")
+    private let subtitleTextField = NSTextField(labelWithString: UserText.extensionsPromoAddressBarSubtitle)
     private let openButton = NSButton(frame: .zero)
     private let closeButton = MouseOverButton(frame: .zero)
     private var cardLeadingConstraint: NSLayoutConstraint!
@@ -76,14 +75,8 @@ final class PasswordManagerPromoSuggestionCellView: NSTableCellView {
         closeButton.action = dismissAction
     }
 
-    func display(_ listing: ChromeWebStoreListing, detectedIn browser: DataImport.Source?) {
+    func display(_ listing: ChromeWebStoreListing) {
         titleTextField.stringValue = UserText.extensionsPromoAddressBarTitle(extensionName: listing.shortName)
-        if let browser {
-            subtitleTextField.stringValue = UserText.extensionsPromoInstallTitle(extensionName: listing.shortName, browserName: browser.importSourceName)
-        } else {
-            subtitleTextField.stringValue = UserText.extensionsPromoAddressBarSubtitle
-        }
-
         displayIcon(from: listing.iconURL)
         applyTheme()
     }

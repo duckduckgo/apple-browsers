@@ -154,8 +154,9 @@ class AutofillDebugViewController: UITableViewController {
             do {
                 let secureVault = try AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
                 try secureVault.deleteAllWebsiteCredentials()
-                AppDependencyProvider.shared.autofillLoginSession.endSession()
-                ActionMessageView.present(message: "All credentials deleted")
+                ActionMessageView.presentTracked(
+                    message: "All credentials deleted",
+                    messageAccessibilityIdentifier: "Debug.Autofill.CredentialsDeleted")
             } catch {
                 ActionMessageView.present(message: "Failed to delete all credentials")
             }

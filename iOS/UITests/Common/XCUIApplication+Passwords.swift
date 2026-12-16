@@ -45,36 +45,19 @@ extension XCUIApplication {
                 return
             }
 
-            let filter = searchFields.matching(
-                NSPredicate(format: "placeholderValue == %@", "Filter")
-            ).firstMatch
-            filter.tapWhenHittable(in: self, file: file, line: line)
-            filter.typeText("Autofill")
-
-            debugList.buttons["Autofill"]
-                .tapWhenHittable(in: self, file: file, line: line)
+            let autofillDebug = debugList.descendants(matching: .any)["Debug.Screen.Autofill"]
+            debugList.swipeUpToReveal(autofillDebug, timeout: UITestTimeouts.navigation, file: file, line: line)
+            autofillDebug.tapWhenHittable(in: self, file: file, line: line)
             descendants(matching: .any)["Debug.Autofill.DeleteAllCredentials"]
                 .tapWhenHittable(in: self, file: file, line: line)
             XCTAssertTrue(
-                staticTexts["All credentials deleted"].waitForExistence(timeout: UITestTimeouts.elementExistence),
+                staticTexts["Debug.Autofill.CredentialsDeleted"].waitForExistence(timeout: UITestTimeouts.elementExistence),
                 "The Debug menu did not confirm password deletion.", file: file, line: line)
 
-            let autofillNavigationBar = navigationBars["Autofill"]
-            autofillNavigationBar.buttons["BackButton"].tapWhenHittable(in: self, file: file, line: line)
+            navigationBars.buttons["BackButton"].firstMatch.tapWhenHittable(in: self, file: file, line: line)
             XCTAssertTrue(
                 debugList.waitForExistence(timeout: UITestTimeouts.elementExistence),
                 "Debug screen did not reappear after resetting passwords.", file: file, line: line)
-
-            if keyboards.firstMatch.exists {
-                buttons.matching(NSPredicate(format: "label == %@", "close"))
-                    .firstMatch
-                    .tapWhenHittable(in: self, file: file, line: line)
-                XCTAssertTrue(
-                    keyboards.firstMatch.wait(
-                        for: NSPredicate(format: "exists == false"),
-                        timeout: UITestTimeouts.elementExistence),
-                    "Keyboard did not dismiss after resetting passwords.", file: file, line: line)
-            }
 
             buttons["Debug.Close"].tapWhenHittable(in: self, file: file, line: line)
 
@@ -130,7 +113,7 @@ extension XCUIApplication {
     }
 
     func closePasswordManagerToBrowser(file: StaticString = #filePath, line: UInt = #line) {
-        navigationBars["Passwords"].buttons["Close"].tapWhenHittable(in: self, file: file, line: line)
+        buttons["Autofill.Passwords.Close"].tapWhenHittable(in: self, file: file, line: line)
         XCTAssertTrue(
             searchEntry.wait(
                 for: NSPredicate(format: "isHittable == true AND isEnabled == true"),

@@ -264,7 +264,7 @@ extension DebugScreensViewModel {
             .controller(title: "Keychain Items", { _ in
                 KeychainItemsDebugViewController()
             }),
-            .controller(title: "Autofill", { d in
+            .controller(title: "Autofill", accessibilityIdentifier: "Debug.Screen.Autofill", { d in
                 AutofillDebugViewController(keyValueStore: d.keyValueStore)
             }),
             .controller(title: "Logging", { _ in

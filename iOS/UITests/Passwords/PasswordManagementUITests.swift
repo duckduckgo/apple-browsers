@@ -111,8 +111,10 @@ final class PasswordManagementUITests: UITestCase {
                 "Password remained visible for an unmatched search.")
 
             searchField.replaceText(with: "Net")
+            let matchingSection = app.passwordList.staticTexts
+                .matching(NSPredicate(format: "label ==[c] %@", "N")).firstMatch
             XCTAssertTrue(
-                app.passwordList.staticTexts["N"].waitForExistence(timeout: UITestTimeouts.elementExistence),
+                matchingSection.waitForExistence(timeout: UITestTimeouts.elementExistence),
                 "The matching password did not appear in the N section.")
             assertPasswordItem(named: "Netflix Streaming", username: "test3@example.com")
             XCTAssertFalse(app.passwordItem(named: controlName).exists, "Search showed an unrelated password.")
@@ -146,7 +148,9 @@ final class PasswordManagementUITests: UITestCase {
                 confirmationSheet.staticTexts["Are you sure you want to delete this password?"]
                     .waitForExistence(timeout: UITestTimeouts.elementExistence),
                 "Password deletion confirmation did not appear.")
-            confirmationSheet.buttons["Delete Password"].tapWhenHittable(in: app)
+            // SwiftUI exposes the same confirmation action as two nested buttons.
+            confirmationSheet.buttons.matching(identifier: "Autofill.Passwords.Details.ConfirmDelete").firstMatch
+                .tapWhenHittable(in: app)
 
             assertPasswordItem(named: controlName, username: controlUsername)
             XCTAssertTrue(

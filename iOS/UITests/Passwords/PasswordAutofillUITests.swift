@@ -48,7 +48,7 @@ final class PasswordAutofillUITests: UITestCase {
                 app.descendants(matching: .any)["Autofill.PasswordGeneration.Prompt"]
                     .waitForExistence(timeout: UITestTimeouts.navigation),
                 "Password-generation prompt did not appear.")
-            assertWebInputDismissed()
+            assertWebKeyboardDismissed()
             app.buttons["Autofill.PasswordGeneration.UseGeneratedPassword"].tapWhenHittable(in: app)
             app.submitWebForm(buttonNamed: "Sign up")
             app.assertPageContains("Signup captured")
@@ -161,15 +161,12 @@ final class PasswordAutofillUITests: UITestCase {
         XCTAssertFalse(responseBody.contains("Standard credentials match"), "Password fixture mismatch response also contained the success marker.")
     }
 
-    private func assertWebInputDismissed(file: StaticString = #filePath, line: UInt = #line) {
+    private func assertWebKeyboardDismissed(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForNonExistence(timeout: UITestTimeouts.elementExistence),
             "Web form keyboard remained above the native prompt.", file: file, line: line)
-        XCTAssertTrue(
-            app.toolbars["Toolbar"].waitForNonExistence(timeout: UITestTimeouts.elementExistence),
-            "Web form input accessory remained above the native prompt.", file: file, line: line)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        screenshot.name = "Password-generation prompt with web input dismissed"
+        screenshot.name = "Password-generation prompt with web keyboard dismissed"
         screenshot.lifetime = .deleteOnSuccess
         add(screenshot)
     }

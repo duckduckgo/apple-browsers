@@ -4512,6 +4512,7 @@ class MainViewController: UIViewController {
                                                                                           style: .plain,
                                                                                           target: self,
                                                                                           action: #selector(closeAutofillModal))
+        autofillLoginListViewController.navigationItem.leftBarButtonItem?.accessibilityIdentifier = "Autofill.Passwords.Close"
         self.present(navigationController, animated: true, completion: nil)
 
         if selectedAccount == nil, let account = AppDependencyProvider.shared.autofillLoginSession.lastAccessedAccount {

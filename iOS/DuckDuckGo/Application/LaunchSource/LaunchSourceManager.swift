@@ -33,6 +33,10 @@ protocol LaunchSourceManaging {
     @MainActor var currentForeground: ForegroundID { get }
     /// Called when the app leaves the foreground: clears the intent mark and starts a new `ForegroundID`.
     @MainActor func endForeground()
+
+    /// When the current foreground began. Launch modal checks can wait on authentication, so time away is measured from here.
+    var foregroundStartDate: Date? { get }
+    func beginForeground(at date: Date)
 }
 
 enum LaunchSource: String {
@@ -50,6 +54,8 @@ final class LaunchSourceManager: LaunchSourceManaging {
 
     @MainActor private(set) var isOpenedWithIntent = false
     @MainActor private(set) var currentForeground = ForegroundID(value: 0)
+
+    private(set) var foregroundStartDate: Date?
 
     public init() { }
     
@@ -75,6 +81,10 @@ final class LaunchSourceManager: LaunchSourceManaging {
     func markOpenedWithIntent() {
         Logger.lifecycle.debug("Opened with intent")
         isOpenedWithIntent = true
+    }
+
+    func beginForeground(at date: Date) {
+        foregroundStartDate = date
     }
 
     @MainActor

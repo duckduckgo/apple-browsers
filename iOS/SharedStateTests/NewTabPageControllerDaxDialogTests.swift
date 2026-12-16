@@ -71,17 +71,18 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
             tab: Tab(),
             interactionModel: MockFavoritesListInteracting(),
             homePageMessagesConfiguration: homePageConfiguration,
-            newTabDialogFactory: dialogFactory,
-            daxDialogsManager: specProvider,
-            onboardingFlowProvider: flowProvider,
+            onboardingCoordinator: NewTabPageOnboardingCoordinator(newTabDialogFactory: dialogFactory,
+                                                                   daxDialogsManager: specProvider,
+                                                                   onboardingFlowProvider: flowProvider,
+                                                                   floatingUIManager: FloatingUIManager(isFloatingUIFeatureEnabled: false),
+                                                                   tutorialSettings: tutorialSettings),
             faviconLoader: EmptyFaviconLoading(),
             remoteMessagingActionHandler: MockRemoteMessagingActionHandler(),
             remoteMessagingImageLoader: MockRemoteMessagingImageLoader(),
             appSettings: AppSettingsMock(),
             faviconsCache: Favicons(),
             subscriptionManager: SubscriptionManagerMock(),
-            internalUserCommands: MockURLBasedDebugCommands(),
-            tutorialSettings: tutorialSettings,
+            internalUserCommands: MockURLBasedDebugCommands()
         )
 
         let window = UIWindow(frame: UIScreen.main.bounds)
@@ -570,17 +571,14 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
             tab: Tab(),
             interactionModel: MockFavoritesListInteracting(),
             homePageMessagesConfiguration: homePageMessagesConfiguration,
-            newTabDialogFactory: dialogFactory,
-            daxDialogsManager: specProvider,
-            onboardingFlowProvider: flowProvider,
+            onboardingCoordinator: nil,
             faviconLoader: EmptyFaviconLoading(),
             remoteMessagingActionHandler: MockRemoteMessagingActionHandler(),
             remoteMessagingImageLoader: MockRemoteMessagingImageLoader(),
             appSettings: AppSettingsMock(),
             faviconsCache: Favicons(),
             subscriptionManager: SubscriptionManagerMock(),
-            internalUserCommands: MockURLBasedDebugCommands(),
-            tutorialSettings: tutorialSettings)
+            internalUserCommands: MockURLBasedDebugCommands())
     }
 
     private func makeConfiguration() -> HomePageConfiguration {

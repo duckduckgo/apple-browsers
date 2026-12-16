@@ -1062,22 +1062,11 @@ class MainViewController: UIViewController {
 
     private var expandedOmniBarDismissTapGesture: UITapGestureRecognizer?
 
-    lazy var newTabDaxDialogFactory: NewTabDaxDialogFactory = {
-        NewTabDaxDialogFactory(
-            delegate: self,
-            daxDialogsFlowCoordinator: daxDialogsManager,
-            onboardingPixelReporter: contextualOnboardingPixelReporter
-        )
-    }()
-
     lazy var newTabPageDependencies: SuggestionTrayViewController.NewTabPageDependencies = {
         SuggestionTrayViewController.NewTabPageDependencies(
             favoritesModel: favoritesViewModel,
             homePageMessagesConfiguration: homePageConfiguration,
             subscriptionDataReporting: subscriptionDataReporter,
-            newTabDialogFactory: newTabDaxDialogFactory,
-            newTabDaxDialogManager: daxDialogsManager,
-            onboardingFlowProvider: onboardingManager,
             faviconLoader: faviconLoader,
             faviconsCache: favicons,
             remoteMessagingActionHandler: remoteMessagingActionHandler,

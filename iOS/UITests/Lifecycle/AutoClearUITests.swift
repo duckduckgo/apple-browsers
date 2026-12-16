@@ -111,10 +111,11 @@ final class AutoClearUITests: UITestCase {
 
         let toggle = app.switches.matching(identifier: "AutoclearEnabledToggle").firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: UITestTimeouts.elementExistence))
-        let nativeSwitch = toggle.switches.firstMatch
-        let autoClearSwitch = nativeSwitch.exists ? nativeSwitch : toggle
+        // SwiftUI can expose multiple switch descendants for the same control.
+        let autoClearSwitch = toggle.switches.allElementsBoundByIndex.last ?? toggle
         XCTAssertEqual(autoClearSwitch.value as? String, "0")
-        autoClearSwitch.tapWhenHittable(in: app)
+        XCTAssertTrue(autoClearSwitch.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence))
+        autoClearSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(autoClearSwitch.wait(for: \.value, equals: "1", timeout: UITestTimeouts.elementExistence))
 
         let fiveMinutes = app.buttons["App Exit, Inactive for 5 Minutes"]

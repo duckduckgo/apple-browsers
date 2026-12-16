@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
 
 /// A protocol for providing the win back offer feature flag.
@@ -23,4 +24,6 @@ import Foundation
 /// This protocol is required as BrowserServicesKit doesn't have access to FeatureFlagger.
 public protocol WinBackOfferFeatureFlagProvider {
     var isWinBackOfferFeatureEnabled: Bool { get }
+    /// Publishes when the feature flags may have changed, on any thread.
+    var updatesPublisher: AnyPublisher<Void, Never> { get }
 }

@@ -354,6 +354,7 @@ final class SettingsViewModel: ObservableObject {
     // Used to automatically navigate to a specific section
     // immediately after loading the Settings View
     @Published private(set) var deepLinkTarget: SettingsDeepLinkSection?
+    @MainActor var initialSubscriptionOrigin: SubscriptionFunnelOrigin?
     /// `deepLinkTarget` is cleared after navigating, so keep whether Settings opened straight to Data Clearing.
     private let opensAtDataClearing: Bool
 
@@ -1445,7 +1446,7 @@ extension SettingsViewModel {
         }
 
         setupSubscribers()
-        Task { await setupSubscriptionEnvironment() }
+        Task { await refreshSubscriptionAndNavigateIfNeeded(origin: initialSubscriptionOrigin) }
     }
 
     /// Forward an adapter's `objectWillChange` events so derived values (e.g. `afterInactivityOption`,
@@ -2038,8 +2039,9 @@ extension SettingsViewModel {
 extension SettingsViewModel {
 
     @MainActor
-    func openSubscriptionSettingsOrPurchaseFlow(origin: SubscriptionFunnelOrigin) async {
+    func refreshSubscriptionAndNavigateIfNeeded(origin: SubscriptionFunnelOrigin?) async {
         await setupSubscriptionEnvironment()
+        guard let origin else { return }
         triggerDeepLinkNavigation(to: .subscriptionDestination(for: state.subscription, origin: origin))
     }
 

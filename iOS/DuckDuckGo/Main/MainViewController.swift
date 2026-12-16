@@ -1755,8 +1755,13 @@ class MainViewController: UIViewController {
     }
 
     private func presentSubscriptionSettingsOrPurchaseFlow(origin: SubscriptionFunnelOrigin) {
+        var isNewPresentation = false
         launchSettings(completion: { settingsViewModel in
-            Task { await settingsViewModel.openSubscriptionSettingsOrPurchaseFlow(origin: origin) }
+            guard !isNewPresentation else { return }
+            Task { await settingsViewModel.refreshSubscriptionAndNavigateIfNeeded(origin: origin) }
+        }, configure: { settingsViewModel, _ in
+            isNewPresentation = true
+            settingsViewModel.initialSubscriptionOrigin = origin
         })
     }
 

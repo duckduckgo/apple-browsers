@@ -290,7 +290,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         let isNowActive = newSubscription.status.isActive
 
         switch (wasActive, isNowActive) {
-        case (false, true) where isFeatureEnabled && isOfferWindowOpen:
+        case (false, true) where isOfferWindowOpen:
             // User subscribed during the win-back offer
             completeOfferRedemption()
         case (false, true):

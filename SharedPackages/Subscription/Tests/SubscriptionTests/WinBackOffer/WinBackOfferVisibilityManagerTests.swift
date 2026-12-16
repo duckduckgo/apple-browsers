@@ -539,7 +539,7 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         XCTAssertEqual(mockStore.churnDate, expiryDate)
     }
 
-    func testWhenUserResubscribesWhileFlagIsOff_TheOfferIsNotAvailableOnceTheFlagIsBackOn() async {
+    func testWhenUserResubscribesDuringTheOfferWhileFlagIsOff_ItIsNotOfferedAgainAfterChurningWithinTheCooldown() async {
         // Given a lapsed user with the offer running and the flag on
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
         mockSubscriptionManager = SubscriptionManagerMock()
@@ -547,27 +547,46 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         manager = makeManager()
         await settle()
         mockStore.offerPresentationDate = Date().addingTimeInterval(-1 * .day)
-        mockStore.didDismissUrgencyMessage = true
         XCTAssertTrue(manager.isOfferAvailable)
 
         // When the flag turns off and the user resubscribes
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
         let activeSubscription = createMockSubscription(status: .autoRenewable)
-        mockSubscriptionManager.resultSubscription = .success(activeSubscription)
         mockSubscriptionManager.sendUpdate(.subscriptionChanged(activeSubscription))
         await settle()
 
-        // Then the offer state is cleared while the flag is off
+        // Then the redemption is recorded
+        XCTAssertTrue(mockStore.hasRedeemedOffer())
         XCTAssertNil(mockStore.offerPresentationDate)
-        XCTAssertFalse(mockStore.didDismissUrgencyMessage)
 
-        // When the flag turns back on
+        // When the flag turns back on and the user churns again within the cooldown
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        await settle()
+        let lapsedAgain = createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-5 * .day))
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(lapsedAgain))
+        await settle()
 
         // Then
         XCTAssertFalse(manager.isOfferAvailable)
         XCTAssertFalse(manager.shouldShowLaunchMessage)
         XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 1)
+    }
+
+    func testWhenUserResubscribesWithoutThePresentedOfferWhileFlagIsOff_NoRedemptionIsRecorded() async {
+        // Given a lapsed user who was never shown the offer
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-10 * .day)))
+        manager = makeManager()
+        await settle()
+
+        // When the flag turns off and the user resubscribes
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(createMockSubscription(status: .autoRenewable)))
+        await settle()
+
+        // Then
+        XCTAssertFalse(mockStore.hasRedeemedOffer())
     }
 
     // MARK: - Offer state updates

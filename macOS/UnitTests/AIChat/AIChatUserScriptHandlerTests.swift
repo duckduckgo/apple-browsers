@@ -425,6 +425,20 @@ struct AIChatUserScriptHandlerTests {
         #expect(response?.selections == [selection])
     }
 
+    /// With the skills flag off the store lists no user skills, yet Duck.ai can still show a chip it fetched earlier.
+    @available(iOS 16, macOS 13, *)
+    @Test("a selected suggestion sends only known IDs, with the skills flag off too", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatSelectedSuggestionPixelFailsClosed() {
+        handler.didReportMetric(.init(metricName: .userDidSelectSuggestion, suggestionId: "my-deleted-skill", pageType: "article"))
+        handler.didReportMetric(.init(metricName: .userDidSelectSuggestion, suggestionId: "key-takeaways", pageType: "article"))
+
+        #expect(pixelFiring.actualFireCalls.map(\.pixel.parameters) == [
+            ["suggestionId": "custom", "pageType": "article"],
+            ["suggestionId": "key-takeaways", "pageType": "article"]
+        ])
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("submitting a prompt clears the stored selections", .timeLimit(.minutes(1)))
     @MainActor

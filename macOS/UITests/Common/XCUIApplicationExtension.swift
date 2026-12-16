@@ -190,19 +190,30 @@ extension XCUIApplication {
         bundleID?.starts(with: "com.duckduckgo.mobile.ios") == true
     }
 
-    /// Enforces single a single window by:
-    ///  1. First, closing all windows
-    ///  2. Opening a new window
+    /// Close all existing windows before opening a new one.
     func enforceSingleWindow() {
-        let window = windows.firstMatch
-        while window.exists {
-            let closeButton = window.buttons["_XCUI:CloseWindow"]
+        let deadline = Date().addingTimeInterval(30)
+        var count = windows.count
+        while count > 0 {
+            guard deadline.timeIntervalSinceNow > 0 else {
+                XCTFail("Timed out closing windows. \(count) remaining.")
+                return
+            }
+
+            let closeButton = windows.firstMatch.buttons["_XCUI:CloseWindow"]
             if closeButton.isHittable {
                 closeButton.click()
             } else {
                 typeKey("w", modifierFlags: [.command, .option, .shift])
             }
-            _=window.waitForNonExistence(timeout: UITests.Timeouts.elementExistence)
+
+            // firstMatch can resolve to the next window as soon as the first closes.
+            let timeout = min(UITests.Timeouts.elementExistence, deadline.timeIntervalSinceNow)
+            guard timeout > 0, windows.wait(for: \.count, in: ..<count, timeout: timeout) else {
+                XCTFail("Expected fewer than \(count) windows after closing a window.")
+                return
+            }
+            count = windows.count
         }
         typeKey("n", modifierFlags: .command)
     }

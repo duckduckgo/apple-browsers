@@ -1174,7 +1174,10 @@ class FloatingUIXCUITestCase: XCTestCase {
     func verifyDelegateSessionLifecycle() throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("Experiment targets iOS 27") }
         app.terminate()
-        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true", "-ff.legacyFindInPageUIWithSystemFindEngine", "true"])
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true",
+                                        "-ff.legacyFindInPageUIWithSystemFindEngine", "true",
+                                        "-ff.hideToolbarsMenuItem", "true",
+                                        "-disableAnimations", "true"])
         openPage(path: "/delegate-find", heading: "Delegate Find Fixture")
         webView.buttons["Expand all sections"].tap()
         XCTAssertTrue(webView.staticTexts["Expanded content stays open"].waitForExistence(timeout: timeout))

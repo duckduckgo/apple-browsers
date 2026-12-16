@@ -908,6 +908,7 @@ extension DefaultOmniBarViewController {
                 currentModelIdProvider: { store.persistedModelId },
                 requirementsProvider: { [weak self] in self?.chatCapabilityRequirements ?? .plainText }
             ),
+            selectedModelId: { store.persistedModelId },
             isTrialEligible: { store.freeTrialEligibility == .eligible },
             isFireMode: { [weak self] in self?.isFireMode ?? false }
         )

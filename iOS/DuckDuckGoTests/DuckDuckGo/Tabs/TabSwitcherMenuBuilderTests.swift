@@ -19,6 +19,7 @@
 
 import XCTest
 import FeatureFlags_iOS
+@_spi(Testing) import PixelKit
 @testable import DuckDuckGo
 
 // MARK: - DefaultTabSwitcherMenuBuilder Tests
@@ -26,13 +27,15 @@ import FeatureFlags_iOS
 class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
 
     var builder: DefaultTabSwitcherMenuBuilder!
+    var pixels: PixelKitMock!
     var noopMultiSelectActions: TabSwitcherMultiSelectMenuActions!
     var noopEditActions: TabSwitcherEditMenuActions!
     var noopLongPressActions: TabSwitcherLongPressMenuActions!
 
     override func setUp() {
         super.setUp()
-        builder = DefaultTabSwitcherMenuBuilder()
+        pixels = PixelKitMock()
+        builder = DefaultTabSwitcherMenuBuilder(pixelFiring: pixels)
         noopMultiSelectActions = TabSwitcherMultiSelectMenuActions(
             onDeselectAll: {}, onSelectAll: {}, onShare: {},
             onBookmarkSelected: {}, onCloseOther: {}, onCloseSelected: {}, onBookmarkAll: {}
@@ -45,6 +48,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
 
     override func tearDown() {
         builder = nil
+        pixels = nil
         super.tearDown()
     }
 
@@ -150,8 +154,11 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         ]
         let offActions = flatActions(builder.multiSelectionMenuItems(state: state, actions: actions))
         XCTAssertEqual(offActions.map(\.title), existingTitles)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
 
         flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        _ = builder.multiSelectionMenu(state: state, actions: actions)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
         let onActions = flatActions(builder.multiSelectionMenuItems(state: state, actions: actions))
         XCTAssertEqual(onActions.map(\.title), [UserText.actionAskAIChat] + existingTitles)
         XCTAssertEqual(askCount, 0)
@@ -160,8 +167,15 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         XCTAssertEqual(askCount, 1)
 
         flags.enabledFeatureFlags = []
+        assertAskDuckAIPixels(["shown", "clicked"], surface: "more")
+
         let disabledAgain = flatActions(builder.multiSelectionMenuItems(state: state, actions: actions))
         XCTAssertEqual(disabledAgain.map(\.title), existingTitles)
+        assertAskDuckAIPixels(["shown", "clicked"], surface: "more")
+
+        flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        _ = builder.multiSelectionMenuItems(state: state, actions: actions)
+        assertAskDuckAIPixels(["shown", "clicked", "shown"], surface: "more")
     }
 
     func testMultiSelectMenu_whenFloatingAndAllBrowsingTabsSelected_hidesCloseOtherTabs() {
@@ -321,8 +335,10 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
 
         var askCount = 0
         var actions = noopLongPressActions!
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
         actions.onAskDuckAI = { askCount += 1 }
-        let onActions = flatActions(builder.longPressMenuItems(state: state, actions: actions))
+        let menu = builder.longPressMenu(state: state, actions: actions)
+        let onActions = flatActions(menu.children)
         XCTAssertEqual(onActions.map(\.title), [
             UserText.shareLinks(withCount: 1),
             UserText.bookmarkSelectedTabs(withCount: 1),
@@ -335,6 +351,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         let askAction = try XCTUnwrap(onActions.first(withTitle: UserText.actionAskAIChat))
         askAction.performWithSender(nil, target: nil)
         XCTAssertEqual(askCount, 1)
+        assertAskDuckAIPixels(["shown", "clicked"], surface: "tab_long_press")
     }
 
     func testLongPressMenu_homePageTab_hidesShareAndBookmarkButShowsSelect() {
@@ -375,6 +392,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         let askAction = try XCTUnwrap(items.first(withTitle: UserText.actionAskAIChat))
         askAction.performWithSender(nil, target: nil)
         XCTAssertEqual(askCount, 1)
+        assertAskDuckAIPixels(["shown", "clicked"], surface: "context_menu")
     }
 
     func testLongPressMenu_whenSelectionDraftIsUnavailable_preservesExistingActions() {
@@ -383,6 +401,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
             pressedContainsWebPages: true, isEditing: true, title: "example.com"
         )
         let menu = builder.longPressMenu(state: state, actions: noopLongPressActions)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
 
         XCTAssertEqual(flatActions(menu.children).map(\.title), [
             UserText.shareLinks(withCount: 1),
@@ -401,6 +420,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         actions.makeMultiSelectionAskDuckAIAction = { {} }
 
         let menu = builder.longPressMenu(state: state, actions: actions)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
 
         XCTAssertEqual(flatActions(menu.children).map(\.title), [
             UserText.shareLinks(withCount: 1),
@@ -483,6 +503,16 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private func assertAskDuckAIPixels(_ events: [String], surface: String, file: StaticString = #filePath, line: UInt = #line) {
+        let calls = pixels.actualFireCalls
+        XCTAssertEqual(calls.map { $0.pixel.name }, events.map { "tab_switcher_ask_duck_ai_\($0)" }, file: file, line: line)
+        for call in calls {
+            XCTAssertEqual(call.pixel.parameters, ["surface": surface], file: file, line: line)
+            XCTAssertEqual(call.frequency, .standard, file: file, line: line)
+            XCTAssertTrue(call.includeAppVersionParameter, file: file, line: line)
+        }
+    }
 
     private func floatingMenuActions(selectedCount: Int,
                                      totalCount: Int = 3,

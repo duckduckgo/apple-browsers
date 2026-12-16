@@ -1,0 +1,32 @@
+{
+    "long_press_ask_duck_ai_shown": {
+        "description": "Fires when an image context menu opens with the Ask Duck.ai action.",
+        "owners": ["pikorddg"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "target",
+                "type": "string",
+                "description": "Whether the menu was opened on a standalone image or an image inside a link.",
+                "enum": ["image", "image_link"]
+            }
+        ]
+    },
+    "long_press_ask_duck_ai_clicked": {
+        "description": "Fires when the user selects Ask Duck.ai in an image context menu.",
+        "owners": ["pikorddg"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "target",
+                "type": "string",
+                "description": "Whether the selected action was in the standalone image menu or the linked image menu.",
+                "enum": ["image", "image_link"]
+            }
+        ]
+    }
+}

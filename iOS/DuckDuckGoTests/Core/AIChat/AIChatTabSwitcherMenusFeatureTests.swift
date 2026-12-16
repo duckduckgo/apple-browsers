@@ -21,6 +21,7 @@ import XCTest
 @testable import DuckDuckGo
 import Core
 import FeatureFlags_iOS
+@_spi(Testing) import PixelKit
 
 final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
 
@@ -33,6 +34,48 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         XCTAssertTrue(feature.isAvailable)
         flags.enabledFeatureFlags = []
         XCTAssertFalse(feature.isAvailable)
+    }
+
+    @MainActor
+    func testStandaloneImageMenuReportsOneImpressionPerOpeningAndReportsSelection() {
+        let pixelKit = PixelKitMock()
+        let firstOpening = LongPressAskDuckAIMenuMeasurement(target: .image, pixelFiring: pixelKit)
+        XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
+
+        firstOpening.rowShown()
+        firstOpening.rowShown()
+        firstOpening.rowSelected()
+
+        let secondOpening = LongPressAskDuckAIMenuMeasurement(target: .image, pixelFiring: pixelKit)
+        secondOpening.rowShown()
+
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name), [
+            "long_press_ask_duck_ai_shown",
+            "long_press_ask_duck_ai_clicked",
+            "long_press_ask_duck_ai_shown"
+        ])
+        XCTAssertTrue(pixelKit.actualFireCalls.allSatisfy {
+            $0.pixel.parameters == ["target": "image"] && $0.frequency == .standard
+        })
+    }
+
+    @MainActor
+    func testLinkedImageMenuReportsLinkedImageTarget() {
+        let pixelKit = PixelKitMock()
+        let menu = LongPressAskDuckAIMenuMeasurement(target: .imageLink, pixelFiring: pixelKit)
+        XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
+
+        menu.rowShown()
+        menu.rowShown()
+        menu.rowSelected()
+
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name), [
+            "long_press_ask_duck_ai_shown",
+            "long_press_ask_duck_ai_clicked"
+        ])
+        XCTAssertTrue(pixelKit.actualFireCalls.allSatisfy {
+            $0.pixel.parameters == ["target": "image_link"] && $0.frequency == .standard
+        })
     }
 
     @MainActor

@@ -834,6 +834,12 @@ extension FeatureFlag: FeatureFlagDescribing {
         case treatment
     }
 
+    /// Cohorts for the `onboardingReinstallerQuickSetup` experiment.
+    public enum OnboardingReinstallerQuickSetupCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
     /// Cohorts for the `onboardingVPNDownloadReasonExperiment` ABN test.
     public enum OnboardingVPNDownloadReasonExperimentCohort: String, FeatureFlagCohortDescribing {
         case control
@@ -1087,7 +1093,7 @@ extension FeatureFlag: FeatureFlagDescribing {
             // To be removed in https://app.asana.com/1/137249556945/task/1220838451285071
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.customProductPageDuckAiOnboardingFlow))
         case .onboardingReinstallerQuickSetup:
-            Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.onboardingReinstallerQuickSetup))
+            Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.onboardingReinstallerQuickSetup), cohortType: OnboardingReinstallerQuickSetupCohort.self)
         case .onboardingDuckAIQueryTrackersDemoExperiment:
             Config(source: .remoteReleasable(AIChatSubfeature.onboardingDuckAIQueryTrackersDemoExperiment))
         case .standaloneMigration:

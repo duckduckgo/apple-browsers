@@ -568,38 +568,6 @@ final class AIChatUserScriptTests: XCTestCase {
         XCTAssertNil(result, "Expected result to be nil")
     }
 
-    @MainActor func testStoreMigrationData() async throws {
-        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.storeMigrationData.rawValue))
-        let result = try await handler([""], WKScriptMessage.mock())
-
-        XCTAssertTrue(mockHandler.didStoreMigrationData, "storeMigrationData should be called")
-        XCTAssertNil(result, "Expected result to be nil")
-    }
-
-    @MainActor func testGetMigrationDataByIndex() async throws {
-        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.getMigrationDataByIndex.rawValue))
-        let result = try await handler([""], WKScriptMessage.mock())
-
-        XCTAssertTrue(mockHandler.didGetMigrationDataByIndex, "getMigrationDataByIndex should be called")
-        XCTAssertNil(result, "Expected result to be nil")
-    }
-
-    @MainActor func testGetMigrationInfo() async throws {
-        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.getMigrationInfo.rawValue))
-        let result = try await handler([""], WKScriptMessage.mock())
-
-        XCTAssertTrue(mockHandler.didGetMigrationInfo, "getMigrationInfo should be called")
-        XCTAssertNil(result, "Expected result to be nil")
-    }
-
-    @MainActor func testClearMigrationData() async throws {
-        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.clearMigrationData.rawValue))
-        let result = try await handler([""], WKScriptMessage.mock())
-
-        XCTAssertTrue(mockHandler.didClearMigrationData, "clearMigrationData should be called")
-        XCTAssertNil(result, "Expected result to be nil")
-    }
-
     @MainActor func testGetAIChatOpenTabs() async throws {
         let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.getAIChatOpenTabs.rawValue))
         _ = try await handler([""], WKScriptMessage.mock())
@@ -890,10 +858,6 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
     var didReportMetric = false
 
     // Migration tracking flags
-    var didStoreMigrationData = false
-    var didGetMigrationDataByIndex = false
-    var didGetMigrationInfo = false
-    var didClearMigrationData = false
 
     // Sync tracking flags
     var didGetSyncStatus = false
@@ -1140,23 +1104,6 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
         return nil
     }
 
-    // Migration data mocks
-    func storeMigrationData(params: Any, message: UserScriptMessage) -> Encodable? {
-        didStoreMigrationData = true
-        return nil
-    }
-    func getMigrationDataByIndex(params: Any, message: UserScriptMessage) -> Encodable? {
-        didGetMigrationDataByIndex = true
-        return nil
-    }
-    func getMigrationInfo(params: Any, message: UserScriptMessage) -> Encodable? {
-        didGetMigrationInfo = true
-        return nil
-    }
-    func clearMigrationData(params: Any, message: UserScriptMessage) -> Encodable? {
-        didClearMigrationData = true
-        return nil
-    }
     func customizeResponsesModalClosed(params: Any, message: any UserScriptMessage) async -> (any Encodable)? {
         return nil
     }

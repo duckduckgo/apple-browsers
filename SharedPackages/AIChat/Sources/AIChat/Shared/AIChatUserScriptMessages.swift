@@ -56,10 +56,6 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     case getAIChatOpenTabs
     case getAIChatTabContent
     case openKeyboard
-    case storeMigrationData
-    case getMigrationDataByIndex
-    case getMigrationInfo
-    case clearMigrationData
 
     /// Requested by the duckduckgo.com homepage for the chats it lists under its chat box.
     case getAIChats

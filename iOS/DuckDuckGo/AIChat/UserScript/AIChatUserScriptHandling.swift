@@ -192,10 +192,6 @@ protocol AIChatUserScriptHandling: AnyObject {
     func responseReceived(params: Any, message: UserScriptMessage) async -> Encodable?
     func togglePageContextTelemetry(params: Any, message: UserScriptMessage) async -> Encodable?
     func openKeyboard(params: Any, message: UserScriptMessage, webView: WKWebView?) async -> Encodable?
-    func storeMigrationData(params: Any, message: UserScriptMessage) -> Encodable?
-    func getMigrationDataByIndex(params: Any, message: UserScriptMessage) -> Encodable?
-    func getMigrationInfo(params: Any, message: UserScriptMessage) -> Encodable?
-    func clearMigrationData(params: Any, message: UserScriptMessage) -> Encodable?
     func voiceSessionStarted(params: Any, message: UserScriptMessage) async -> Encodable?
     func voiceSessionEnded(params: Any, message: UserScriptMessage) async -> Encodable?
     func voiceModeOpened(params: Any, message: UserScriptMessage) async -> Encodable?
@@ -267,7 +263,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private var bonusRecordChangedHandler: (@MainActor (AIChatBonusRecordPayload) -> Void)?
     private let bonusMessageLog: AIChatBonusMessageLogging?
     private var cancellables = Set<AnyCancellable>()
-    private let migrationStore = AIChatMigrationStore()
     private let devicePlatform: DevicePlatformProviding.Type
     private let aichatContextualModeFeature: AIChatContextualModeFeatureProviding
     private var contextualModePixelHandler: AIChatContextualModePixelFiring?
@@ -856,33 +851,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     func cancelEdit(params: Any, message: UserScriptMessage) async -> Encodable? {
         inputBoxHandler?.cancelEdit()
         return nil
-    }
-
-    func storeMigrationData(params: Any, message: UserScriptMessage) -> Encodable? {
-        guard let dict = params as? [String: Any] else {
-            return AIChatErrorResponse(reason: "invalid_params")
-        }
-        guard dict.keys.contains(AIChatMigrationParamKeys.serializedMigrationFile) else {
-            return AIChatErrorResponse(reason: "invalid_params")
-        }
-        let serialized = dict[AIChatMigrationParamKeys.serializedMigrationFile] as? String
-        return migrationStore.store(serialized)
-    }
-
-    func getMigrationDataByIndex(params: Any, message: UserScriptMessage) -> Encodable? {
-        guard let dict = params as? [String: Any] else {
-            return migrationStore.item(at: nil)
-        }
-        let index = dict[AIChatMigrationParamKeys.index] as? Int
-        return migrationStore.item(at: index)
-    }
-
-    func getMigrationInfo(params: Any, message: UserScriptMessage) -> Encodable? {
-        return migrationStore.info()
-    }
-
-    func clearMigrationData(params: Any, message: UserScriptMessage) -> Encodable? {
-        return migrationStore.clear()
     }
 
     // MARK: - Voice Session

@@ -159,10 +159,6 @@ protocol AIChatUserScriptHandling: AnyObject {
     func togglePageContextTelemetry(params: Any, message: UserScriptMessage) -> Encodable?
     func responseReceived(params: Any, message: UserScriptMessage) -> Encodable?
     @MainActor func reportMetric(params: Any, message: UserScriptMessage) async -> Encodable?
-    func storeMigrationData(params: Any, message: UserScriptMessage) -> Encodable?
-    func getMigrationDataByIndex(params: Any, message: UserScriptMessage) -> Encodable?
-    func getMigrationInfo(params: Any, message: UserScriptMessage) -> Encodable?
-    func clearMigrationData(params: Any, message: UserScriptMessage) -> Encodable?
 
     // Sync
     func getSyncStatus(params: Any, message: UserScriptMessage) -> Encodable?
@@ -244,7 +240,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let syncErrorHandler: SyncErrorHandling
     private let featureFlagger: FeatureFlagger
     private let freeTrialConversionService: FreeTrialConversionInstrumentationService
-    private let migrationStore = AIChatMigrationStore()
     private let voiceChatFailureHandler: DuckAiVoiceChatFailureHandling
     private let browserTools: AIChatBrowserToolsService
     private let localModelService: AIChatLocalModelServing?
@@ -1009,33 +1004,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         }
 
         return nil
-    }
-
-    func storeMigrationData(params: Any, message: UserScriptMessage) -> Encodable? {
-        guard let dict = params as? [String: Any] else {
-            return AIChatErrorResponse(reason: "invalid_params")
-        }
-        guard dict.keys.contains(AIChatMigrationParamKeys.serializedMigrationFile) else {
-            return AIChatErrorResponse(reason: "invalid_params")
-        }
-        let serialized = dict[AIChatMigrationParamKeys.serializedMigrationFile] as? String
-        return migrationStore.store(serialized)
-    }
-
-    func getMigrationDataByIndex(params: Any, message: UserScriptMessage) -> Encodable? {
-        guard let dict = params as? [String: Any] else {
-            return migrationStore.item(at: nil)
-        }
-        let index = dict[AIChatMigrationParamKeys.index] as? Int
-        return migrationStore.item(at: index)
-    }
-
-    func getMigrationInfo(params: Any, message: UserScriptMessage) -> Encodable? {
-        return migrationStore.info()
-    }
-
-    func clearMigrationData(params: Any, message: UserScriptMessage) -> Encodable? {
-        return migrationStore.clear()
     }
 
     // MARK: - Bonus offer

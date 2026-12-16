@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
 import Networking
 import Persistence
@@ -215,6 +216,7 @@ public final class SimulatedWinBackOfferVisibilityManager: WinBackOfferVisibilit
 
     public var shouldShowUrgencyMessage: Bool { base.shouldShowUrgencyMessage }
     public var shouldShowLaunchMessage: Bool { base.shouldShowLaunchMessage }
+    public var offerStateUpdates: AnyPublisher<Void, Never> { base.offerStateUpdates }
 
     public var didDismissUrgencyMessage: Bool {
         get { base.didDismissUrgencyMessage }

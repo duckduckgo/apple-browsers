@@ -35,6 +35,9 @@ public protocol WinBackOfferVisibilityManaging {
     /// 
     /// Availability depends on feature flag, subscription status, and churn date.
     var isOfferAvailable: Bool { get }
+    /// Publishes on the main thread when `shouldShowUrgencyMessage`, `shouldShowLaunchMessage` or `isOfferAvailable` may have
+    /// changed: when the subscription state is known or changes, and when the feature flags change.
+    var offerStateUpdates: AnyPublisher<Void, Never> { get }
     /// Whether the urgency message has been dismissed.
     /// 
     /// Use this to update the storage when the urgency message is dismissed.
@@ -76,7 +79,14 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         case inactive
     }
 
-    private var subscriptionActivity: SubscriptionActivity = .unknown
+    private var subscriptionActivity: SubscriptionActivity = .unknown {
+        didSet {
+            if subscriptionActivity != oldValue {
+                offerStateSubject.send()
+            }
+        }
+    }
+    private let offerStateSubject = PassthroughSubject<Void, Never>()
     /// Incremented each time an update sets `subscriptionActivity`, so a check that started before it doesn't overwrite it.
     private var subscriptionActivityGeneration = 0
     private var hasRequestedSubscriptionCheck = false
@@ -103,6 +113,10 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         if isFeatureEnabled {
             checkSubscriptionIfNeeded()
         }
+    }
+
+    public var offerStateUpdates: AnyPublisher<Void, Never> {
+        offerStateSubject.eraseToAnyPublisher()
     }
 
     public var shouldShowUrgencyMessage: Bool {
@@ -176,6 +190,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
 
     /// Once the feature flag is on, starts the subscription check if it hasn't run yet and records the churn read while it was off.
     private func handleFeatureFlagUpdate() {
+        defer { offerStateSubject.send() }
         guard isFeatureEnabled else { return }
         checkSubscriptionIfNeeded()
         if let subscription = subscriptionAwaitingChurnCheck {

@@ -570,6 +570,48 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 1)
     }
 
+    // MARK: - Offer state updates
+
+    @MainActor
+    func testWhenTheCheckFindsTheOfferOnItsLastDay_AnUpdateIsDeliveredAfterWhichTheUrgencyMessageIsShown() async {
+        // Given the last day of a running offer, before the check has run
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        mockStore.churnDate = Date().addingTimeInterval(-7 * .day)
+        mockStore.offerPresentationDate = Date().addingTimeInterval(-3 * .day)
+        manager = makeManager()
+        var urgencyAtEachUpdate: [Bool] = []
+        let observation = manager.offerStateUpdates.sink { [unowned self] in urgencyAtEachUpdate.append(manager.shouldShowUrgencyMessage) }
+        XCTAssertFalse(manager.shouldShowUrgencyMessage)
+
+        // When the check finds no active subscription
+        await settle()
+
+        // Then
+        XCTAssertEqual(urgencyAtEachUpdate, [true])
+        observation.cancel()
+    }
+
+    func testWhenTheFlagChanges_AnUpdateIsDeliveredWithTheNewOfferState() async {
+        // Given a running offer
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-10 * .day)))
+        manager = makeManager()
+        await settle()
+        mockStore.offerPresentationDate = Date().addingTimeInterval(-1 * .day)
+        var availabilityAtEachUpdate: [Bool] = []
+        let observation = manager.offerStateUpdates.sink { [unowned self] in availabilityAtEachUpdate.append(manager.isOfferAvailable) }
+
+        // When the flag goes off, then on
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        await settle()
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        await settle()
+
+        // Then
+        XCTAssertEqual(availabilityAtEachUpdate, [false, true])
+        observation.cancel()
+    }
+
     func testWhenFlagTurnsOffWhileOfferIsRunning_TheOfferIsHiddenAndReturnsWhenTheFlagIsBackOn() async {
         // Given
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true

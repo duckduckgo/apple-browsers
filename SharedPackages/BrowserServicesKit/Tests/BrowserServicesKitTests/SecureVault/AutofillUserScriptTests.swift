@@ -26,6 +26,23 @@ import WebKit
 
 class AutofillUserScriptTests: XCTestCase {
 
+    func testSourceInjectsSecretMessageNamesAndTopFrame() {
+        let provider = MockAutofillUserScriptSourceProvider()
+        provider.source = """
+        let secret = "PLACEHOLDER_SECRET"; // ✅
+        // INJECT webkitMessageHandlerNames HERE
+        // INJECT isTopFrame HERE
+        """
+        let script = AutofillUserScript(scriptSourceProvider: provider)
+        script.isTopAutofillContext = true
+
+        XCTAssertEqual(script.source, """
+        let secret = "\(script.generatedSecret)"; // ✅
+        webkitMessageHandlerNames = \(script.messageNamesJson);
+        isTopFrame = true;
+        """)
+    }
+
     func testWhenUsernameIsEmpty_ThenAvailableInputTypesUsernameIsFalse() {
         let account = SecureVaultModels.WebsiteAccount(id: "id", username: "", domain: "domain.com", created: Date(), lastUpdated: Date())
         let credentials = SecureVaultModels.WebsiteCredentials(account: account, password: "password".data(using: .utf8)!)

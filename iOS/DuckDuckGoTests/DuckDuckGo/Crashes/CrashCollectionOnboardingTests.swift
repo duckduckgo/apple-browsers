@@ -50,4 +50,24 @@ struct CrashCollectionOnboardingTests {
         #expect(reportsSent == 0)
         #expect(settings.crashCollectionOptInStatus == .undetermined)
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A report waiting for launch prompts isn't shown once the user has decided", .timeLimit(.minutes(1)))
+    func waitingReportFollowsDecisionMadeMeanwhile() {
+        let settings = AppSettingsMock()
+        let onboarding = CrashCollectionOnboarding(appSettings: settings, featureFlagger: MockFeatureFlagger())
+        let anchor = UIViewController()
+        var isReady = false
+        let prompt = CrashReportPrompt()
+        prompt.anchorProvider = { isReady ? anchor : nil }
+        var reportsSent = 0
+
+        onboarding.presentOnboardingIfNeeded(for: [], prompt: prompt, sendReport: { reportsSent += 1 })
+        settings.crashCollectionOptInStatus = .optedIn
+        isReady = true
+
+        #expect(!prompt.presentIfNeeded())
+        #expect(!prompt.isPresenting)
+        #expect(reportsSent == 1)
+    }
 }

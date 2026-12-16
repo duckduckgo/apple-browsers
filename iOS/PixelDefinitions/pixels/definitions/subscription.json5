@@ -1458,7 +1458,7 @@
     },
     // Stripe
     "subscription_stripe-purchase_success": {
-        "description": "Fired once per completed Stripe checkout for a new purchase, including purchases through the win-back offer. The subscription page reports completion by handing the app the new account's tokens after an in-app Stripe Checkout. It can also confirm the payment directly, though on iOS it currently does so only for plan changes; a checkout that does both fires once. Not fired when the app fails to adopt the new account's tokens, even if the page later confirms the payment, and not fired for a later checkout on the same subscription screen after that failure. Not fired when the tokens arrive before the subscription is active and the page never confirms the payment; the subscription-purchase wide event records those as delayed activation. Plan changes fire subscription_stripe-plan-change_success instead.",
+        "description": "Fired once per completed new Stripe purchase, including win-back offers, when the subscription page hands the app the new account's tokens. Not fired if the app fails to adopt the tokens (or for later checkouts on the same screen), or if the subscription isn't active yet; the subscription-purchase wide event tracks those. Plan changes fire subscription_stripe-plan-change_success instead.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -1472,7 +1472,7 @@
         "parameters": ["appVersion", "pixelSource"]
     },
     "subscription_stripe-checkout_opened": {
-        "description": "Fired when the in-app subscription purchase page starts navigating to Stripe Checkout for a new purchase, including purchases through the win-back offer. Fires once per checkout, even if Checkout then fails to render. Plan changes do not fire it. After the app fails to adopt the new account's tokens, a later checkout on the same subscription screen does not fire it, matching subscription_stripe-purchase_success. Denominator for subscription_stripe-purchase_success.",
+        "description": "Fired once per Stripe Checkout opened for a new purchase, including win-back offers, even if Checkout fails to render. Not fired for plan changes, or for later checkouts on the same screen after the app fails to adopt the tokens. Denominator for subscription_stripe-purchase_success.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],

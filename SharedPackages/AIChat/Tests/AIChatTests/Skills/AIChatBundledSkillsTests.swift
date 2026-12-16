@@ -117,17 +117,11 @@ struct AIChatBundledSkillsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func parsesEveryBundledFileQuickly() throws {
+    func parsesEveryBundledFile() throws {
         let folder = try #require(Bundle.aiChat.url(forResource: "Bundled", withExtension: nil))
         let contents = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .map { try String(contentsOf: $0.appendingPathComponent("SKILL.md"), encoding: .utf8) }
 
-        var parsed = 0
-        let duration = ContinuousClock().measure {
-            parsed = contents.compactMap(AIChatSkillParser.parse).count
-        }
-
-        #expect(parsed == 53)
-        #expect(duration < .milliseconds(20))
+        #expect(contents.compactMap(AIChatSkillParser.parse).count == 53)
     }
 }

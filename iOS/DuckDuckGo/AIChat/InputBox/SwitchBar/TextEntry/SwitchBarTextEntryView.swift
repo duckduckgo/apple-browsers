@@ -631,7 +631,7 @@ class SwitchBarTextEntryView: UIView {
 
     private func placeholderText(for mode: TextEntryMode) -> String {
         placeholderText(for: mode, state: AIChatPlaceholderState(hasSubmittedPrompt: handler.hasSubmittedPrompt,
-                                                                 isImageGenerationSelected: handler.isImageGenerationSelected))
+                                                                 imageMode: handler.imagePromptMode))
     }
 
     private func placeholderText(for mode: TextEntryMode, state: AIChatPlaceholderState) -> String {
@@ -642,9 +642,11 @@ class SwitchBarTextEntryView: UIView {
             if state.hasSubmittedPrompt {
                 return UserText.aiChatFollowUpPlaceholder
             }
-            return state.isImageGenerationSelected
-                ? UserText.aiChatImageGenerationPlaceholder
-                : UserText.searchInputFieldPlaceholderDuckAI
+            switch state.imageMode {
+            case .none: return UserText.searchInputFieldPlaceholderDuckAI
+            case .create: return UserText.aiChatImageGenerationPlaceholder
+            case .edit: return UserText.aiChatImageEditPlaceholder
+            }
         }
     }
 

@@ -162,6 +162,5 @@ private struct NewChatHintAction: AIChatQuickActionType {
 
     var id: String { "NewChatHint.\(hint.pixelValue)" }
     var title: String { hint.title }
-    var prompt: String { "" }
     var icon: UIImage? { hint.icon }
 }

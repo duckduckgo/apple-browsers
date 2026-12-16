@@ -751,17 +751,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 attachMenuTools: { [weak self] in self?.attachMenuTools }
             ),
             callbacks: .init(
-                onDraftChanged: { [weak self] in
-                    guard let self else { return }
-                    if !isClearingAttachmentsForDismiss {
-                        attachmentsRetainedForDismiss = nil
-                    }
-                    persistDraftToStore()
-                    onAttachmentsChanged?()
-                    footerController?.refresh()
-                    promptLengthGate.refresh()
-                    refreshNewChatState()
-                },
+                onDraftChanged: { [weak self] in self?.attachmentDraftDidChange() },
                 onExpandIfNeeded: { [weak self] in self?.expandIfOnExpandedInputHost() },
                 updateFloatingReturnKey: { [weak self] in self?.updateFloatingReturnKeyState() },
                 onTabAttached: { [weak self] in
@@ -2427,6 +2417,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     var selectedModelSupportsFileUpload: Bool { modelStore.selectedModelSupportsFileUpload }
     var selectedModelSupportedFileTypes: [String] { modelStore.selectedModelSupportedFileTypes }
     var selectedTool: AIChatRAGTool? { toolsController.selectedTool }
+    private var imageEditAttachmentID: UUID?
 
     func fetchModels() {
         modelStore.fetchModels()
@@ -2481,6 +2472,20 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var attachmentCount: Int {
         attachmentController.attachmentCount
+    }
+
+    private func attachmentDraftDidChange() {
+        if !isClearingAttachmentsForDismiss {
+            attachmentsRetainedForDismiss = nil
+            if let imageEditAttachmentID, imageEditAttachmentID != singleImageAttachmentID {
+                resetToolsSelection()
+            }
+        }
+        persistDraftToStore()
+        onAttachmentsChanged?()
+        footerController?.refresh()
+        promptLengthGate.refresh()
+        refreshNewChatState()
     }
 
     var singleImageAttachmentID: UUID? {
@@ -2599,6 +2604,24 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         refreshToolsPresentation()
         recordUserChoiceToStore()
+    }
+
+    func prepareImageEdit(attachmentID: UUID) {
+        guard isContextualChatState, !hasSubmittedPrompt, !isOnboardingLocked,
+              !modelStore.models.isEmpty, singleImageAttachmentID == attachmentID else { return }
+
+        let previousTool = toolsController.selectedTool
+        selectImageGeneration(entryPoint: .contextualSuggestion)
+        guard toolsController.selectedTool == .imageGeneration, modelStore.selectedModelSupportsImageUpload,
+              singleImageAttachmentID == attachmentID else {
+            attachmentController.presentRejectionBanner(UserText.aiChatToolbarImageGenerationToolUnavailableSubtitle)
+            return
+        }
+
+        imageEditAttachmentID = attachmentID
+        fireToolToggleTransitionPixel(previous: previousTool, current: toolsController.selectedTool)
+        recordUserChoiceToStore()
+        showExpanded()
     }
 
     func clearSelectedTool() {
@@ -3052,8 +3075,8 @@ extension UnifiedToggleInputCoordinator {
             canSwitchModel: canSwitchModelForImageGeneration,
             entryPoint: entryPoint,
             applyModel: { modelId in
-                // A hint moves this chat only, like the photo and file hints.
-                if entryPoint == .newChatHint {
+                // A suggestion or hint moves this chat only.
+                if entryPoint == .newChatHint || entryPoint == .contextualSuggestion {
                     modelSelector.switchModelForThisChat(modelId)
                 } else {
                     modelSelector.updateSelectedModel(modelId)
@@ -3715,6 +3738,7 @@ private extension UnifiedToggleInputCoordinator {
         let wasSimplifiedPromptBox = viewController.usesSimplifiedPromptBox
         let presentation = toolsPresentation
         if toolsController.selectedTool != .imageGeneration {
+            imageEditAttachmentID = nil
             footerController?.clearModelSwitchNotice(reason: .imageCreation)
         }
         footerController?.clearSharedFilesModelSwitchNotice(ifNotUsing: selectedModel?.shortName)
@@ -3743,8 +3767,13 @@ private extension UnifiedToggleInputCoordinator {
         // Tool selection toggles the model-chip + reasoning-picker visibility. Route through the
         // canonical updaters so we don't clobber the other signals (`hasSubmittedPrompt`, `host`).
         modelSelector.updateModelChipVisibility()
-        // Reflect the image-generation tool in the input placeholder ("Create images privately").
-        viewController.handler.isImageGenerationSelected = toolsController.selectedTool == .imageGeneration
+        let imageMode: AIChatPlaceholderState.ImageMode
+        if imageEditAttachmentID != nil {
+            imageMode = .edit
+        } else {
+            imageMode = toolsController.selectedTool == .imageGeneration ? .create : .none
+        }
+        viewController.handler.imagePromptMode = imageMode
         viewController.refreshPlaceholderForCurrentMode()
         footerController?.setTermsOfServiceSendButton(termsOfServiceSendButton)
         syncTermsOfServiceSendButtonToHandler()

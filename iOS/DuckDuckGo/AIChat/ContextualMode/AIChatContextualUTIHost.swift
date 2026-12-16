@@ -615,6 +615,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.submitProgrammatic(text: prompt)
     }
 
+    func prepareImageEdit(attachmentID: UUID) {
+        coordinator.prepareImageEdit(attachmentID: attachmentID)
+    }
+
     func submitSuggestedPrompt(_ prompt: String) {
         coordinator.submitProgrammatic(text: prompt, trigger: .suggestedPrompt)
     }

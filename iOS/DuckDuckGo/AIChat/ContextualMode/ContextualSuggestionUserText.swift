@@ -43,6 +43,8 @@ extension UserText {
     public static let aiChatSuggestionDescribeImageLabel = NSLocalizedString("duckai.suggestion.describe-image.label", value: "Describe this image", comment: "Suggested prompt chip: describe the attached image")
     public static let aiChatSuggestionDescribeImagePrompt = NSLocalizedString("duckai.suggestion.describe-image.prompt", value: "Describe this image in detail.", comment: "Suggested prompt submitted text: describe the attached image")
 
+    public static let aiChatSuggestionEditImageLabel = NSLocalizedString("duckai.suggestion.edit-image.label", value: "Make a new version of this image", comment: "Suggested action chip: prepare the input to edit the attached image")
+
     public static let aiChatSuggestionExplainSimplyLabel = NSLocalizedString("duckai.suggestion.explain-simply.label", value: "Explain this simply", comment: "Suggested prompt chip: explain the content simply")
     public static let aiChatSuggestionExplainSimplyPrompt = NSLocalizedString("duckai.suggestion.explain-simply.prompt", value: "Explain this in simple, plain language.", comment: "Suggested prompt submitted text: explain the content simply")
 

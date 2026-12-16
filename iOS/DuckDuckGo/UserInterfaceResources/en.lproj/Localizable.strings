@@ -2392,6 +2392,9 @@
 /* Suggested prompt submitted text: describe the attached image */
 "duckai.suggestion.describe-image.prompt" = "Describe this image in detail.";
 
+/* Suggested action chip: prepare the input to edit the attached image */
+"duckai.suggestion.edit-image.label" = "Make a new version of this image";
+
 /* Suggested prompt chip: event details */
 "duckai.suggestion.event-details.label" = "What are the key details?";
 
@@ -3348,6 +3351,9 @@
 
 /* Placeholder text for the duck.ai input field when a chat is already active */
 "input.field.placeholder.duckai.followup" = "Reply...";
+
+/* Placeholder text when the user has selected the suggestion to edit an attached image */
+"input.field.placeholder.duckai.imageEdit" = "Describe the change you want";
 
 /* Placeholder text for the duck.ai input field when the image generation tool is selected */
 "input.field.placeholder.duckai.imageGeneration" = "Create images privately";

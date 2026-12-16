@@ -69,6 +69,8 @@ protocol OmniBarDelegate: AnyObject {
 
     func onCustomizableButtonPressed()
 
+    func onHomePressed()
+
     func onBackPressed()
     
     func onForwardPressed()
@@ -228,6 +230,9 @@ extension OmniBarDelegate {
     }
 
     func onAIChatPressed() {
+    }
+
+    func onHomePressed() {
     }
 
     func onBackPressed() {

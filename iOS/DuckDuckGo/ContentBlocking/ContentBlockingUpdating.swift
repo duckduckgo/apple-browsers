@@ -94,6 +94,8 @@ public final class ContentBlockingUpdating {
                                                              isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled)
             // Every tab shares these, so build them here, off the main thread, rather than when the first tab asks
             sourceProvider.buildContentScopeSources()
+            // The rest isn't needed by tabs, so it doesn't hold up this update
+            DispatchQueue.global(qos: .utility).async { sourceProvider.buildContentScopeSourcesForOtherWebViews() }
             return NewContent(rulesUpdate: rulesUpdate,
                               sourceProvider: sourceProvider,
                               duckAiNativeStorageHandler: duckAiNativeStorageHandler,

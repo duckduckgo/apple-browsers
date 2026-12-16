@@ -19,7 +19,6 @@
 import Combine
 import Foundation
 import PixelKit
-import PrivacyConfig
 import os.log
 
 @MainActor
@@ -28,7 +27,6 @@ final class WebsitePermissionDetailViewModel: ObservableObject {
     private(set) var viewState: WebsitePermissionDetailViewState
 
     private let permissionManager: PermissionManagerProtocol
-    private let featureFlagger: FeatureFlagger
     private let defaults: WebsitePermissionDefaultsProtocol
     private let pixelFiring: PixelFiring?
     private var permissionsCancellable: AnyCancellable?
@@ -36,13 +34,11 @@ final class WebsitePermissionDetailViewModel: ObservableObject {
     init(
         initialState: WebsitePermissionDetailViewState?,
         permissionManager: PermissionManagerProtocol,
-        featureFlagger: FeatureFlagger,
         defaults: WebsitePermissionDefaultsProtocol,
         pixelFiring: PixelFiring? = PixelKit.shared
     ) {
         viewState = initialState ?? .init()
         self.permissionManager = permissionManager
-        self.featureFlagger = featureFlagger
         self.defaults = defaults
         self.pixelFiring = pixelFiring
         viewState.availableDefaultDecisions = defaults.availableDecisions(for: viewState.category)
@@ -94,7 +90,7 @@ final class WebsitePermissionDetailViewModel: ObservableObject {
     private func changeDecision(_ decision: PersistedPermissionDecision, for rowID: WebsitePermissionDetailViewState.SiteRow.ID) {
         guard
             let siteRow = row(matchingID: rowID),
-            siteRow.permissionType.isUserEditable(forDomain: siteRow.domain, featureFlagger: featureFlagger),
+            siteRow.permissionType.isUserEditable(forDomain: siteRow.domain),
             siteRow.availableDecisions.contains(decision),
             siteRow.decision != decision
         else {
@@ -108,7 +104,7 @@ final class WebsitePermissionDetailViewModel: ObservableObject {
     private func remove(rowID: WebsitePermissionDetailViewState.SiteRow.ID) {
         guard
             let siteRow = row(matchingID: rowID),
-            siteRow.permissionType.isUserEditable(forDomain: siteRow.domain, featureFlagger: featureFlagger)
+            siteRow.permissionType.isUserEditable(forDomain: siteRow.domain)
         else {
             Logger.general.debug("WebsitePermissionDetailViewModel: Ignored permission removal for row \(rowID)")
             return
@@ -121,9 +117,9 @@ final class WebsitePermissionDetailViewModel: ObservableObject {
         guard permissionsCancellable == nil else { return }
 
         permissionsCancellable = permissionManager.persistedPermissionsPublisher
-            .combineLatest(featureFlagger.updatesPublisher.prepend(()), defaults.defaultsPublisher)
+            .combineLatest(defaults.defaultsPublisher)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] entries, _, defaultDecisions in
+            .sink { [weak self] entries, defaultDecisions in
                 self?.updateState(entries: entries, defaultDecisions: defaultDecisions)
             }
     }
@@ -135,8 +131,7 @@ final class WebsitePermissionDetailViewModel: ObservableObject {
             category: category,
             defaultDecision: defaultDecisions[category] ?? defaults.fallbackDecision,
             searchQuery: viewState.searchQuery,
-            entries: entries,
-            featureFlagger: featureFlagger
+            entries: entries
         )
         state.availableDefaultDecisions = defaults.availableDecisions(for: category)
         state.visibleSites = filteredSites(from: state.sites, matching: state.searchQuery)

@@ -337,8 +337,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         userScripts.append(identityTheftRestorationPagesUserScript)
 
         let homepageSeedPersistor = HomepageSearchModeSeedUserDefaultsPersistor()
-        if sourceProvider.featureFlagger.isFeatureOn(.aiChatOnboardingToggleAffectsNtpAndDdg),
-           let pendingShowSearchModeToggle = homepageSeedPersistor.pendingShowSearchModeToggle {
+        if let pendingShowSearchModeToggle = homepageSeedPersistor.pendingShowSearchModeToggle {
             userScripts.append(HomepageSearchModeToggleSeedUserScript(showSearchModeToggle: pendingShowSearchModeToggle, onApplied: { applied in
                 if homepageSeedPersistor.pendingShowSearchModeToggle == applied {
                     homepageSeedPersistor.pendingShowSearchModeToggle = nil

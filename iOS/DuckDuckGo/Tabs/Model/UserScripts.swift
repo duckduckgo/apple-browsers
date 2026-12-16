@@ -124,10 +124,23 @@ final class UserScripts: UserScriptsProvider {
                                                                    + [PrivacyFeature.aiChatBrowserTools.rawValue]),
             featureFlagger: featureFlagger
         )
-        contentScopeUserScript = ContentScopeUserScript(source: sourceProvider.contentScopeSource,
-                                                        allowedNonisolatedFeatures: [PageContextUserScript.featureName, PrintingSubfeature.featureNameValue,
-                                                                                     TrackerProtectionSubfeature.featureNameValue, SelectionFrameUserScript.featureName])
-        contentScopeUserScriptIsolated = ContentScopeUserScript(source: sourceProvider.contentScopeIsolatedSource)
+        // Site permission features run only when their settings are in the configuration, so only a web view that
+        // installs the scripts gets the sources that carry them. Every such web view of an update shares those sources.
+        var sitePermissionsScripts: SitePermissionsScripts = []
+        if mediaCaptureUserScript != nil {
+            sitePermissionsScripts.insert(.mediaCapture)
+        }
+        if self.geolocationUserScript != nil {
+            sitePermissionsScripts.insert(.geolocation)
+        }
+        contentScopeUserScript = ContentScopeUserScript(source: sourceProvider.contentScopeSource(sitePermissions: sitePermissionsScripts),
+                                                        allowedNonisolatedFeatures: [PageContextUserScript.featureName,
+                                                                                     PrintingSubfeature.featureNameValue,
+                                                                                     TrackerProtectionSubfeature.featureNameValue,
+                                                                                     SelectionFrameUserScript.featureName,
+                                                                                     MediaCaptureUserScript.featureNameValue,
+                                                                                     GeolocationUserScript.featureNameValue])
+        contentScopeUserScriptIsolated = ContentScopeUserScript(source: sourceProvider.contentScopeIsolatedSource(sitePermissions: sitePermissionsScripts))
         autoconsentUserScript = AutoconsentUserScript(
             config: sourceProvider.privacyConfigurationManager.privacyConfig,
             webExtensionAvailability: sourceProvider.webExtensionAvailability,
@@ -207,6 +220,8 @@ final class UserScripts: UserScriptsProvider {
         contentScopeUserScript.registerSubfeature(delegate: pageContextUserScript)
         contentScopeUserScript.registerSubfeature(delegate: trackerProtectionSubfeature)
         contentScopeUserScript.registerSubfeature(delegate: selectionFrameScript)
+        mediaCaptureUserScript.map { contentScopeUserScript.registerSubfeature(delegate: $0) }
+        self.geolocationUserScript.map { contentScopeUserScript.registerSubfeature(delegate: $0) }
 
         // Special pages - Such as Duck Player
         specialPages = SpecialPagesUserScript()
@@ -273,9 +288,6 @@ final class UserScripts: UserScriptsProvider {
     lazy var userScripts: [UserScript] = {
         var scripts: [UserScript?] = [
             findInPageScript,
-            mediaCaptureUserScript,
-            geolocationUserScript?.policyScript,
-            geolocationUserScript,
             autofillUserScript,
             loginFormDetectionScript,
             contentScopeUserScript,
@@ -290,6 +302,11 @@ final class UserScripts: UserScriptsProvider {
         return scripts.compactMap { $0 }
     }()
     
+    /// Scripts that stay in subframes during a reduced termination reload; all others run in the main frame only.
+    var essentialProtections: [UserScript] {
+        [contentScopeUserScript]
+    }
+
     // Initialize DuckPlayer scripts
     private func initializeDuckPlayer() {
         if let duckPlayer {

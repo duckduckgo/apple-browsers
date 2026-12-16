@@ -225,6 +225,27 @@ final class ContentScopeScriptSourceTests: XCTestCase {
         XCTAssertFalse(sources.contentScope.source.contains(marker))
     }
 
+    func testWhenNativeFeaturesAreAddedThenOnlyTheVariantsScriptsThatGetThemAreGeneratedAgain() {
+        let sources = ContentScopeScriptSources(privacyConfigurationManager: privacyConfigurationManager,
+                                                properties: properties,
+                                                surrogateTrackerData: nil,
+                                                contentScopeExcludedFeatures: [],
+                                                onFailure: { fatalError("Failed to build the source: \($0)") })
+
+        let pageWorldOnly = sources.addingNativeFeatures(contentScope: ["tabOnlyFeature": ["capability": "page-secret"]],
+                                                         contentScopeIsolated: [:])
+        XCTAssertTrue(pageWorldOnly.contentScope.source.contains("page-secret"))
+        XCTAssertFalse(sources.contentScope.source.contains("page-secret"))
+        XCTAssertTrue(pageWorldOnly.contentScopeIsolated === sources.contentScopeIsolated)
+        XCTAssertTrue(pageWorldOnly.contentScope === pageWorldOnly.contentScope)
+
+        let both = sources.addingNativeFeatures(contentScope: ["tabOnlyFeature": ["capability": "page-secret"]],
+                                                contentScopeIsolated: ["tabOnlyPolicy": ["capability": "isolated-secret"]])
+        XCTAssertTrue(both.contentScopeIsolated.source.contains("isolated-secret"))
+        XCTAssertFalse(both.contentScope.source.contains("isolated-secret"))
+        XCTAssertFalse(sources.contentScopeIsolated.source.contains("isolated-secret"))
+    }
+
     // MARK: - Helpers
 
     private struct PatchedConfig: CustomisedPrivacyConfigurationJSONGenerating {

@@ -3520,6 +3520,9 @@ https://duckduckgo.com/mac";
 /* iPad menu bar command */
 "menuHideTabs" = "Hide Tabs";
 
+/* iPad keyboard shortcut that opens the New Tab Page in the current tab */
+"menuHome" = "Home";
+
 /* iPad menu bar command */
 "menuImportBookmarks" = "Import Bookmarks...";
 
@@ -4268,13 +4271,13 @@ https://duckduckgo.com/mac";
 "onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Block video ads on YouTube";
 
 /* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
-"onboarding.personalization.addressBarToggle.cta.primary" = "Open tabs with AI chat";
+"onboarding.personalization.addressBarToggle.cta.primary" = "Open Tabs With AI Chat";
 
 /* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.cta.secondary" = "Not Now";
 
 /* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
-"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap";
+"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap.";
 
 /* Title of the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.title" = "Want new tabs to open with AI chat?";
@@ -4627,14 +4630,35 @@ https://duckduckgo.com/mac";
 /* Error page message shown after repeated tab terminations */
 "prompt.tab-termination-error-page.message" = "This page stopped loading multiple times. Try reloading or send us feedback.";
 
+/* Error page message shown after repeated tab terminations, above the button that reloads the page with our protection scripts off in embedded content */
+"prompt.tab-termination-error-page.message-try-reloading-with-features-off" = "Try reloading with some browser features turned off.";
+
 /* Button that reloads a page after repeated tab terminations */
 "prompt.tab-termination-error-page.reload" = "Reload";
+
+/* Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations */
+"prompt.tab-termination-error-page.reload-page" = "Reload Page";
 
 /* Button that opens site feedback after repeated tab terminations */
 "prompt.tab-termination-error-page.send-feedback" = "Send Feedback";
 
+/* Error page button that opens site feedback, below the button that reloads the page with some browser features turned off */
+"prompt.tab-termination-error-page.share-feedback" = "Share Feedback";
+
 /* Error page title shown after repeated tab terminations */
 "prompt.tab-termination-error-page.title" = "We couldn’t load this page";
+
+/* Error page title shown after repeated tab terminations, when it offers to reload the page with our protection scripts off in embedded content */
+"prompt.tab-termination-error-page.title-keeps-crashing" = "This page keeps crashing.";
+
+/* Sentence appended to the error page message about reloading with some browser features turned off, shown only on sites where our protections are on */
+"prompt.tab-termination-error-page.tracker-blocking-will-stay-on" = "Tracker blocking will stay on.";
+
+/* Toast button that opens the Privacy Dashboard after a page was reloaded with our protection scripts off in embedded content */
+"prompt.tab-termination.reload-succeeded-toast.details" = "Details";
+
+/* Toast shown after a page that kept crashing was reloaded with our protection scripts off in embedded content */
+"prompt.tab-termination.reload-succeeded-toast.message" = "Page load successful!";
 
 /* Default native error page message */
 "prompt.web-page-load-error.message" = "This website has an invalid security certificate and might not be safe to visit.";
@@ -4905,6 +4929,9 @@ Take back control of your personal information with the browser designed for dat
 
 /* Footer (iPad only) shown below the Hide Tab Bar While Scrolling toggle, explaining where the behavior applies */
 "settings.appearance.hide.tab.bar.while.scrolling.footer" = "Available on most websites. Duck.ai, maps, and games may keep the tab bar visible.";
+
+/* Settings screen toggle (iPad only) that shows a Home button in the address bar, which opens a New Tab Page in the current tab */
+"settings.appearance.show.home.button" = "Show Home Button";
 
 /* Settings screen cell for opening links in associated apps */
 "settings.associated.apps" = "Open Links in Associated Apps";
@@ -5614,6 +5641,12 @@ Take back control of your personal information with the browser designed for dat
 /* Help and support Section header */
 "subscription.help" = "Help and support";
 
+/* Button in the header of an expiring subscription that turns renewal back on */
+"subscription.keep.subscription" = "Keep Subscription";
+
+/* Accessibility label for the Keep Subscription button while turning renewal back on is in progress */
+"subscription.keep.subscription.loading" = "Loading";
+
 /* Manage Payment or cancel action title */
 "subscription.manage.payment" = "Manage Payment or Cancel";
 
@@ -5818,9 +5851,6 @@ Take back control of your personal information with the browser designed for dat
 /* Shown below the withdrawal confirmation. Parameter is the refunded amount with currency. */
 "subscription.withdrawn.refund.info" = "Your refund of %@ is being processed.";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Delete Server Data";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "A new device has been added to Sync & Backup.";
 
@@ -5857,9 +5887,6 @@ Take back control of your personal information with the browser designed for dat
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Sync bookmarks with your desktop app too?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "No account needed. End-to-end encryption means nobody but you can see your bookmarks, not even us.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "End-to-end encrypted. Nobody can see your bookmarks, not even us.";
 
@@ -5868,9 +5895,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Dismiss sync promotion";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Set Up Sync";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Sync & Back Up Your Credit Cards";
@@ -5883,9 +5907,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Sync passwords with your desktop app too?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "No account needed. End-to-end encryption means nobody but you can see your passwords, not even us.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "End-to-end encrypted. Nobody can see your passwords, not even us.";
@@ -5937,12 +5958,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Server Data Deleted";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Turn Off Sync & Backup and Delete Server Data?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Recovery code copied";

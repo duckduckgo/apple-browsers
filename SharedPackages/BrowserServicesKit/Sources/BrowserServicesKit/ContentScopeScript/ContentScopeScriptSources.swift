@@ -39,6 +39,10 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
     private let contentScopeIsolatedConfigPatch: ConfigPatch?
     private let isBlankFrameOptimized: Bool
     private let onFailure: FailureHandler
+    private let contentScopeNativeFeatures: [String: [String: Any]]
+    private let contentScopeIsolatedNativeFeatures: [String: [String: Any]]
+    /// The sources this variant was made from, which supply each script this variant adds no native features to.
+    private let base: ContentScopeScriptSources?
 
     private let lock = NSLock()
     private var builtContentScope: ContentScopeScriptSource?
@@ -71,25 +75,65 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
         self.contentScopeIsolatedConfigPatch = contentScopeIsolatedConfigPatch
         self.isBlankFrameOptimized = isBlankFrameOptimized
         self.onFailure = onFailure
+        self.contentScopeNativeFeatures = [:]
+        self.contentScopeIsolatedNativeFeatures = [:]
+        self.base = nil
+    }
+
+    private init(base: ContentScopeScriptSources,
+                 contentScopeNativeFeatures: [String: [String: Any]],
+                 contentScopeIsolatedNativeFeatures: [String: [String: Any]]) {
+        self.privacyConfigurationManager = base.privacyConfigurationManager
+        self.properties = base.properties
+        self.surrogateTrackerData = base.surrogateTrackerData
+        self.disableScriptSurrogateInjection = base.disableScriptSurrogateInjection
+        self.contentScopeExcludedFeatures = base.contentScopeExcludedFeatures
+        self.contentScopeIsolatedExcludedFeatures = base.contentScopeIsolatedExcludedFeatures
+        self.contentScopeIsolatedConfigPatch = base.contentScopeIsolatedConfigPatch
+        self.isBlankFrameOptimized = base.isBlankFrameOptimized
+        self.onFailure = base.onFailure
+        self.contentScopeNativeFeatures = contentScopeNativeFeatures
+        self.contentScopeIsolatedNativeFeatures = contentScopeIsolatedNativeFeatures
+        self.base = base
+    }
+
+    /// A variant of these sources for web views that run features native code owns, such as a tab's site permissions.
+    ///
+    /// Each feature is enabled, with the given settings, in the configuration its script embeds; see
+    /// `ContentScopeNativeFeaturesConfigurationJSONGenerator`. A script given no features is the same source as this
+    /// instance's, so only the scripts that differ are generated again.
+    ///
+    /// - Parameters:
+    ///   - contentScopeNativeFeatures: Settings for the page-world script, keyed by feature name. Values must be JSON types.
+    ///   - contentScopeIsolatedNativeFeatures: Settings for the isolated script, keyed by feature name. Values must be JSON types.
+    public func addingNativeFeatures(contentScope contentScopeNativeFeatures: [String: [String: Any]],
+                                     contentScopeIsolated contentScopeIsolatedNativeFeatures: [String: [String: Any]]) -> ContentScopeScriptSources {
+        ContentScopeScriptSources(base: self,
+                                  contentScopeNativeFeatures: contentScopeNativeFeatures,
+                                  contentScopeIsolatedNativeFeatures: contentScopeIsolatedNativeFeatures)
     }
 
     public var contentScope: ContentScopeScriptSource {
-        lock.withLock {
+        if let base, contentScopeNativeFeatures.isEmpty { return base.contentScope }
+        return lock.withLock {
             if let builtContentScope { return builtContentScope }
             let source = makeSource(scriptContext: .contentScope(surrogateTrackerData: surrogateTrackerData,
                                                                  disableScriptSurrogateInjection: disableScriptSurrogateInjection),
-                                    excludedFeatures: contentScopeExcludedFeatures)
+                                    excludedFeatures: contentScopeExcludedFeatures,
+                                    nativeFeatures: contentScopeNativeFeatures)
             builtContentScope = source
             return source
         }
     }
 
     public var contentScopeIsolated: ContentScopeScriptSource {
-        lock.withLock {
+        if let base, contentScopeIsolatedNativeFeatures.isEmpty { return base.contentScopeIsolated }
+        return lock.withLock {
             if let builtContentScopeIsolated { return builtContentScopeIsolated }
             let source = makeSource(scriptContext: .contentScopeIsolated,
                                     excludedFeatures: contentScopeIsolatedExcludedFeatures,
                                     configPatch: contentScopeIsolatedConfigPatch,
+                                    nativeFeatures: contentScopeIsolatedNativeFeatures,
                                     isBlankFrameOptimized: isBlankFrameOptimized)
             builtContentScopeIsolated = source
             return source
@@ -105,11 +149,18 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
     private func makeSource(scriptContext: ContentScopeScriptContext,
                             excludedFeatures: [String],
                             configPatch: ConfigPatch? = nil,
+                            nativeFeatures: [String: [String: Any]] = [:],
                             isBlankFrameOptimized: Bool = false) -> ContentScopeScriptSource {
         do {
             let baseGenerator = ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: privacyConfigurationManager,
                                                                               excludedFeatures: excludedFeatures)
-            let generator = configPatch?(baseGenerator) ?? baseGenerator
+            let patchedGenerator = configPatch?(baseGenerator) ?? baseGenerator
+            // Skipped when empty: the wrapper falls back to the whole configuration when its base produces none
+            let generator: CustomisedPrivacyConfigurationJSONGenerating = nativeFeatures.isEmpty
+                ? patchedGenerator
+                : ContentScopeNativeFeaturesConfigurationJSONGenerator(base: patchedGenerator,
+                                                                       fallbackConfiguration: privacyConfigurationManager.currentConfig,
+                                                                       features: nativeFeatures)
             return try ContentScopeScriptSource(privacyConfigurationManager: privacyConfigurationManager,
                                                 properties: properties,
                                                 scriptContext: scriptContext,

@@ -169,6 +169,19 @@ struct SelectionSkillActionsTests {
                 == .skill(name: "Explain-Selection", prompt: "Reply only with: override works. Reply in German."))
     }
 
+    // The context menu names the bundled skills in lowercase, so it must still find one a user skill spells its own way.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func findsTheItemOfAUserSkill_InAnyCase() {
+        userSkills.skills = [AIChatSkill(name: "Summarize-Selection", label: "Mine", icon: "Mine-16", order: 1, scope: .selection,
+                                         prompt: "Give me the gist.", origin: .user)]
+
+        let item = makeActions().item(for: SelectionAction(id: AIChatBundledSkills.summarizeSelection, options: nil))
+
+        #expect(item?.actionID == "Summarize-Selection")
+        #expect(item?.title == "Mine")
+    }
+
     // Whole-skill replacement, so a user skill of another scope takes the bundled action away, as on Windows.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))

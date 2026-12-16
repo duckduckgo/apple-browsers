@@ -671,7 +671,7 @@ private extension ContextMenuManager {
     /// An action with choices opens them beside it. Choices have no icon or shortcut.
     func selectionActionMenuItem(_ item: SelectionActionItem, in selection: SelectionContextMenu) -> NSMenuItem {
         let menuItem = item.choices.isEmpty
-            ? selectionActionRunItem(item, in: selection, keyEquivalent: Self.selectionActionKeyEquivalents[item.actionID] ?? [])
+            ? selectionActionRunItem(item, in: selection, keyEquivalent: Self.selectionActionKeyEquivalents[item.actionID.lowercased()] ?? [])
             : NSMenuItem(title: item.title, items: item.choices.map { selectionActionRunItem($0, in: selection, keyEquivalent: []) })
         let icon = item.actionID == SelectionAction.askID
             ? DesignSystemImages.Glyphs.Size12.textSelectedRight

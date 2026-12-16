@@ -146,7 +146,8 @@ final class SelectionSkillActions {
         allSkills.first { Self.isNamed($0.name, name) }
     }
 
-    private static func isNamed(_ name: String, _ other: String) -> Bool {
+    /// Skill names match whatever their case, as on Windows, so a user skill can spell a bundled one's name its own way.
+    static func isNamed(_ name: String, _ other: String) -> Bool {
         name.caseInsensitiveCompare(other) == .orderedSame
     }
 

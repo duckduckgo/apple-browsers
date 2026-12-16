@@ -113,7 +113,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
     
     var syncCredentialsPausedButtonTitle: String? {
-        UserText.bookmarksLimitExceededAction
+        UserText.credentialsLimitExceededAction
     }
 
     var syncCreditCardsPausedButtonTitle: String? {

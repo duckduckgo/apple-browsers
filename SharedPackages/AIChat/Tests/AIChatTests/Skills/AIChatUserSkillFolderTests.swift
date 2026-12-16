@@ -104,7 +104,8 @@ struct AIChatUserSkillFolderTests {
     func reportsTheStart_ThenABurstOfEditsOnce_AndCreatesTheRoot() async throws {
         let root = SkillFolderFixture.uniqueURL()
         defer { try? FileManager.default.removeItem(at: root) }
-        let folder = AIChatUserSkillFolder(root: root, debounce: 0.3)
+        // Above the 0.3 s FSEvents latency, as the 1 s default is, so one burst's events can't land in two debounce windows.
+        let folder = AIChatUserSkillFolder(root: root, debounce: 0.6)
         let changes = ChangeCounter()
         folder.startWatching { changes.increment() }
         defer { folder.stopWatching() }
@@ -118,7 +119,7 @@ struct AIChatUserSkillFolderTests {
         try SkillFolderFixture.write(SkillFolderFixture.skillFile(name: "two"), to: root, folder: "two")
 
         try await SkillFolderFixture.waitUntil(timeout: 3) { changes.count > started }
-        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try await Task.sleep(nanoseconds: 1_500_000_000)
         #expect(changes.count == started + 1)
     }
 

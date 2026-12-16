@@ -58,6 +58,23 @@
       "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
       "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
       "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
+    ],
+    "ApplicationLockUITests": [
+      "testWhenApplicationLockIsEnabledThenRelaunchRequiresAuthenticationUntilLockIsDisabled"
+    ],
+    "AddressBarSpoofingUITests": [
+      "testBasicAuthLineSeparatorShowsDestinationDomain",
+      "testBasicAuthParagraphSeparatorShowsDestinationDomain",
+      "testBasicAuthRepeatedWhitespaceShowsDestinationDomain",
+      "testAboutBlankRewriteKeepsBlankOrigin",
+      "testCancelledApplicationSchemeDoesNotSpoofContentOrAddress",
+      "testCancelledUnsupportedSchemeKeepsOriginalAddress",
+      "testBase64HTMLCannotOpenASpoofedTab",
+      "testCancelledDownloadKeepsRewrittenDocumentInBlankOrigin",
+      "testSavedDownloadKeepsRewrittenDocumentInBlankOrigin",
+      "testFormActionRedirectShowsDestinationWithoutSpoofedContent",
+      "testPageRewriteKeepsOriginalDomainWhileDestinationLoads",
+      "testCrossOriginRedirectAndHistoryShowFinalDomain"
     ]
   }
 }

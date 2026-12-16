@@ -263,6 +263,31 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         try super.tearDownWithError()
     }
 
+    func testTabManagerUsageIsRecordedOnceOnPresentationAndNeverDuringPreview() async throws {
+        let telemetry = try XCTUnwrap(sut.productSurfaceTelemetry as? MockProductSurfaceTelemetry)
+        let prepared = await sut.makeTabSwitcher()
+        let switcher = try XCTUnwrap(prepared)
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = sut
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        window.addSubview(switcher.view)
+        switcher.prepareForPresentation(centerCurrentTab: true)
+        switcher.view.removeFromSuperview()
+        XCTAssertEqual(telemetry.tabManagerUsedCallCount, 0)
+
+        sut.presentTabSwitcher(switcher)
+        let presented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in telemetry.tabManagerUsedCallCount == 1 }, object: nil)
+        await fulfillment(of: [presented], timeout: 5)
+        XCTAssertEqual(telemetry.tabManagerUsedCallCount, 1)
+        XCTAssertIdentical(sut.tabSwitcherController, switcher)
+        await withCheckedContinuation { continuation in
+            switcher.dismiss(animated: false) { continuation.resume() }
+        }
+        XCTAssertNil(sut.tabSwitcherController)
+    }
+
     func testWhenIPadInitialLayoutHasRemoteMessageThenSuggestionsStayHiddenWhileUnfocused() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         let configuration = HomePageConfiguration(

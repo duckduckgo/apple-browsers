@@ -166,6 +166,12 @@ enum TabSwitcherSwipeUpGeometry {
                       height: logoSize.height)
     }
 
+    static func shouldBegin(velocity: CGPoint, translation: CGPoint) -> Bool {
+        // A fast flick can cross the recognition threshold before UIKit has a velocity sample.
+        let direction = velocity == .zero ? translation : velocity
+        return -direction.y > abs(direction.x)
+    }
+
     static func shouldCommit(travel: CGFloat, velocity: CGFloat) -> Bool {
         if velocity < -300 { return true }
         if velocity > 300 { return false }

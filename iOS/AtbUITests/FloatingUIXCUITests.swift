@@ -69,6 +69,8 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let utiDismiss = "UnifiedToggleInput.Button.Dismiss"
         static let tabSwitcher = "Browser.Toolbar.Button.TabSwitcher"
         static let tabSwitcherDone = "TabSwitcher.Button.Done"
+        static let tabSwitcherViewStyle = "TabSwitcher.Button.ViewStyle"
+        static let tabSwitcherEdit = "TabSwitcher.Button.Edit"
         static let toolbarBack = "Browser.Toolbar.Button.Back"
         static let toolbarForward = "Browser.Toolbar.Button.Forward"
         static let toolbarFire = "Browser.Toolbar.Button.Fire"
@@ -204,6 +206,96 @@ class FloatingUIXCUITestCase: XCTestCase {
 
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
         assertConfiguredBarPosition()
+    }
+
+    func verifyTabSwitcherSwipeUpGesture(isEnabled: Bool) {
+        relaunchForSwipeTest(isEnabled: isEnabled)
+        openPage(path: "/page-one", heading: Page.oneHeading)
+
+        let doneButton = element(withIdentifier: AccessibilityID.tabSwitcherDone)
+        if isEnabled {
+            let viewStyleButton = element(withIdentifier: AccessibilityID.tabSwitcherViewStyle)
+            for style in ["Grid", "List"] {
+                tabSwitcherButton.tap()
+                XCTAssertTrue(viewStyleButton.waitForHittable(timeout: timeout))
+                viewStyleButton.tap()
+                let styleMenuButton = app.buttons.matching(NSPredicate(
+                    format: "label == %@ AND identifier != %@", style, AccessibilityID.tabSwitcherViewStyle)).firstMatch
+                XCTAssertTrue(styleMenuButton.waitForHittable(timeout: timeout))
+                styleMenuButton.tap()
+                XCTAssertTrue(doneButton.waitForHittable(timeout: timeout))
+                let chromeButtons = [
+                    viewStyleButton,
+                    doneButton,
+                    element(withIdentifier: AccessibilityID.tabSwitcherEdit),
+                ]
+                for button in chromeButtons {
+                    XCTAssertTrue(button.waitForHittable(timeout: timeout))
+                }
+                let buttonEntryFrames = chromeButtons.map { $0.frame }
+                doneButton.tap()
+                XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+                let start = searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                start.press(forDuration: 0.05, thenDragTo: end)
+
+                for (button, expectedFrame) in zip(chromeButtons, buttonEntryFrames) {
+                    XCTAssertTrue(button.waitForHittable(timeout: timeout))
+                    XCTAssertEqual(button.frame.minX, expectedFrame.minX, accuracy: 1,
+                                   "\(style) \(button.identifier) moved horizontally on swipe entry.")
+                    XCTAssertEqual(button.frame.width, expectedFrame.width, accuracy: 1,
+                                   "\(style) \(button.identifier) changed width on swipe entry.")
+                }
+                doneButton.tap()
+                XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+                XCTAssertTrue(app.staticTexts[Page.oneHeading].isHittable)
+                assertConfiguredBarPosition()
+            }
+        } else {
+            let start = searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            start.press(forDuration: 0.05, thenDragTo: end)
+
+            XCTAssertFalse(doneButton.exists)
+            XCTAssertTrue(app.staticTexts[Page.oneHeading].isHittable)
+        }
+
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        assertConfiguredBarPosition()
+        verifyTabSwitcherTransitions()
+    }
+
+    private func relaunchForSwipeTest(isEnabled: Bool) {
+        app.terminate()
+        // XCTest can wait a minute per action for web page animations to settle.
+        launchApp(additionalArguments: ["-ff.tabSwitcherSwipeUpGesture", String(isEnabled), "-disableAnimations", "true"])
+    }
+
+    func verifyTabSwitcherSwipeUpCancellationAndAdjacentTabs() {
+        relaunchForSwipeTest(isEnabled: true)
+        openPage(path: "/swipe-one", heading: Page.swipeOneHeading)
+        openNewTab()
+        openPage(path: "/swipe-two", heading: Page.swipeTwoHeading)
+
+        let start = searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05,
+                    thenDragTo: start.withOffset(CGVector(dx: 0, dy: -25)),
+                    withVelocity: .slow,
+                    thenHoldForDuration: 0)
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        XCTAssertTrue(app.staticTexts[Page.swipeTwoHeading].isHittable)
+        XCTAssertFalse(element(withIdentifier: AccessibilityID.tabSwitcherDone).exists)
+
+        for (xOffset, heading) in [(0.85, Page.swipeOneHeading), (0.15, Page.swipeTwoHeading)] {
+            let start = searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: xOffset, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            XCTAssertTrue(app.staticTexts[heading].waitForHittable(timeout: timeout))
+            XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+            XCTAssertFalse(element(withIdentifier: AccessibilityID.tabSwitcherDone).exists)
+            assertConfiguredBarPosition()
+        }
     }
 
     func verifyBrowserChromeLongPressMenus() {
@@ -2626,6 +2718,9 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testUnifiedToggleInputTransitions() { verifyUnifiedToggleInputTransitions() }
     func testCustomAIChatPageScrolling() { verifyCustomAIChatPageScrolling() }
     func testTabSwitcherTransitions() { verifyTabSwitcherTransitions() }
+    func testTabSwitcherSwipeUpGestureEnabled() { verifyTabSwitcherSwipeUpGesture(isEnabled: true) }
+    func testTabSwitcherSwipeUpGestureDisabled() { verifyTabSwitcherSwipeUpGesture(isEnabled: false) }
+    func testTabSwitcherSwipeUpCancellationAndAdjacentTabs() { verifyTabSwitcherSwipeUpCancellationAndAdjacentTabs() }
     func testBrowserChromeLongPressMenus() { verifyBrowserChromeLongPressMenus() }
     func testAddressBarButtonMenus() { verifyAddressBarButtonMenus() }
     func testBrowserChromeInLandscape() { verifyBrowserChromeInLandscape() }

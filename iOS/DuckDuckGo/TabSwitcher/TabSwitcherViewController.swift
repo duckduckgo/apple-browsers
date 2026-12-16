@@ -25,7 +25,6 @@ import DDGSync
 import WebKit
 import Bookmarks
 import Persistence
-import os.log
 import SwiftUI
 import Combine
 import DesignResourcesKit
@@ -93,6 +92,13 @@ class TabSwitcherViewController: UIViewController {
         }
 
     }
+
+    enum TransitionStyle {
+        case legacy
+        case modern
+    }
+
+    var transitionStyle: TransitionStyle = .legacy
 
     private(set) var chrome: TabSwitcherChrome!
 
@@ -172,8 +178,6 @@ class TabSwitcherViewController: UIViewController {
     
     private let appSettings: AppSettings
     private let initialTrackerCountState: TabSwitcherTrackerCountViewModel.State
-    
-    private let productSurfaceTelemetry: ProductSurfaceTelemetry
 
     private var pickerViewModel: ImageSegmentedPickerViewModel
     private let pickerItems: [ImageSegmentedPickerItem]
@@ -193,7 +197,6 @@ class TabSwitcherViewController: UIViewController {
          aiChatSettings: AIChatSettingsProvider,
          appSettings: AppSettings,
          privacyStats: PrivacyStatsProviding,
-         productSurfaceTelemetry: ProductSurfaceTelemetry,
          historyManager: HistoryManaging,
          fireproofing: Fireproofing,
          keyValueStore: ThrowingKeyValueStoring,
@@ -217,7 +220,6 @@ class TabSwitcherViewController: UIViewController {
         self.aiChatSettings = aiChatSettings
         self.appSettings = appSettings
         self.privacyStats = privacyStats
-        self.productSurfaceTelemetry = productSurfaceTelemetry
         self.historyManager = historyManager
         self.fireproofing = fireproofing
         self.tabSwitcherSettings = tabSwitcherSettings
@@ -495,7 +497,11 @@ class TabSwitcherViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        productSurfaceTelemetry.tabManagerUsed()
+        guard presentingViewController != nil else { return }
+        if transitionStyle == .modern {
+            chrome.layout(addressBarPosition: appSettings.currentAddressBarPosition, interfaceMode: interfaceMode)
+            view.layoutIfNeeded()
+        }
         showFireButtonPulseIfNeeded()
     }
 
@@ -544,10 +550,18 @@ class TabSwitcherViewController: UIViewController {
         
     }
 
-    func prepareForPresentation() {
+    func prepareForPresentation(centerCurrentTab: Bool = false) {
+        if centerCurrentTab {
+            prepareChromeForPresentation()
+        }
         view.layoutIfNeeded()
         syncPagingScrollViewToCurrentMode(animated: false)
-        scrollToInitialTab()
+        if centerCurrentTab {
+            // The swipe needs only its active destination, already at its final position.
+            activePageController.scrollToInitialTab(at: .centeredVertically)
+        } else {
+            scrollToInitialTab()
+        }
     }
 
     private func prepareChromeForPresentation() {

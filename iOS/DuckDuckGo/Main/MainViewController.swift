@@ -460,7 +460,8 @@ class MainViewController: UIViewController {
     }
 
     /// Call only once transition overlays are gone: glass snapshotted mid-morph samples the wrong background and lands dark.
-    func revealFloatingToolbarAfterTabSwitcherTransition() {
+    /// Pass `isAlreadyShowing` when the transition faded the toolbar in itself, to hand it back without a second entrance.
+    func revealFloatingToolbarAfterTabSwitcherTransition(isAlreadyShowing: Bool = false) {
         isTabSwitcherTransitionOwningToolbar = false
         // Non-floating transitions never conceal the toolbar or reset chrome, so forcing
         // alpha here would desync `lastChromeVisibilityPercent` and break tap-to-show-bars.
@@ -468,8 +469,9 @@ class MainViewController: UIViewController {
 
         let toolbar: BrowserToolbarView = viewCoordinator.toolbar
         _ = themeColorManager.updateThemeColor()
-        refreshSettledFloatingGlassAppearance()
+        refreshSettledFloatingGlassAppearance(animated: isAlreadyShowing)
         toolbar.layoutIfNeeded()
+        guard !isAlreadyShowing else { return }
 
         guard !UIAccessibility.isReduceMotionEnabled else {
             toolbar.transform = .identity
@@ -490,10 +492,10 @@ class MainViewController: UIViewController {
         }
     }
 
-    private func refreshSettledFloatingGlassAppearance() {
+    private func refreshSettledFloatingGlassAppearance(animated: Bool = false) {
         guard isFloatingUIEnabled else { return }
         let interfaceStyle = settledFloatingGlassInterfaceStyle
-        viewCoordinator.toolbar.refreshMaterialAppearance(interfaceStyle: interfaceStyle)
+        viewCoordinator.toolbar.refreshMaterialAppearance(interfaceStyle: interfaceStyle, animated: animated)
         // The toolbar only refreshes an omnibar it hosts. With a top address bar the omnibar sits
         // in the navigation bar container instead, so its glass keeps the style it was snapshotted
         // with and lands opaque before flipping translucent a frame later.
@@ -572,6 +574,7 @@ class MainViewController: UIViewController {
     let bookmarksCachingSearch: BookmarksCachingSearch
 
     lazy var tabSwitcherTransition = TabSwitcherTransitionDelegate()
+    lazy var tabSwitcherSwipeUpTransition = TabSwitcherSwipeUpTransition()
     var currentTab: TabViewController? {
         return tabManager.current(createIfNeeded: false)
     }
@@ -1472,6 +1475,7 @@ class MainViewController: UIViewController {
             viewCoordinator.toolbar,
         ]
         installTabSwipeOverlay()
+        installTabSwitcherSwipeUpGesture()
     }
 
     private func installTabSwipeOverlay() {
@@ -1498,7 +1502,9 @@ class MainViewController: UIViewController {
            self.tabManager.current()?.link == nil,
            let tab = self.tabManager.currentTabsModel.currentTab {
             // Preview is optional; run completion even if the snapshot fails so the switcher opens on the first tap.
-            if let image = viewCoordinator.logoContainer.createImageSnapshot(inBounds: viewCoordinator.contentContainer.frame) {
+            // Snapshotting stalls the swipe-up animation, and the grid draws this tab as a logo anyway.
+            if !tabSwitcherSwipeUpTransition.isActive,
+               let image = viewCoordinator.logoContainer.createImageSnapshot(inBounds: viewCoordinator.contentContainer.frame) {
                 previewsSource.update(preview: image, forTab: tab)
             }
             completion?()
@@ -1507,7 +1513,7 @@ class MainViewController: UIViewController {
             // Web view
             // A snapshot that never answers (a frozen page) must not keep a closed tab alive.
             currentTab.preparePreview(reportTimeout: reportingSnapshotTimeout, completion: { [weak currentTab] image in
-                if let image, let currentTab {
+                if let image, let currentTab, self.tabManager.allTabsModel.indexOf(tab: currentTab.tabModel) != nil {
                     self.previewsSource.update(preview: image,
                                                forTab: currentTab.tabModel)
                 }
@@ -1515,7 +1521,8 @@ class MainViewController: UIViewController {
             })
         } else if let tab = self.tabManager.currentTabsModel.currentTab {
             // Favorites, etc
-            if let image = viewCoordinator.contentContainer.createImageSnapshot() {
+            if !tabSwitcherSwipeUpTransition.isActive,
+               let image = viewCoordinator.contentContainer.createImageSnapshot() {
                 previewsSource.update(preview: image, forTab: tab)
             }
             completion?()
@@ -9878,6 +9885,10 @@ extension MainViewController: TabDelegate {
 extension MainViewController: TabSwitcherDelegate {
 
     func tabSwitcherDidDismiss(_ tabSwitcher: TabSwitcherViewController) {
+        // UIKit can retain the switcher after dismissal. A new gesture can start immediately.
+        if tabSwitcherController === tabSwitcher {
+            tabSwitcherController = nil
+        }
         remoteMessageImpressionReporter.scheduleCheck()
         recordPendingNewTabPagePresentationIfVisible()
 
@@ -10302,7 +10313,7 @@ extension MainViewController: TabSwitcherButtonDelegate {
     /// Fires the same counted/daily pixels and dismisses the active input state.
     /// Not `private` because the UTI extension in `MainViewController+UnifiedToggleInput`
     /// calls it from another file.
-    func requestTabSwitcher() {
+    func requestTabSwitcher(preparedForSwipe: TabSwitcherViewController? = nil) {
         PixelKit.fire(Pixel.Event.tabBarTabSwitcherOpened,
                       options: .parameters([PixelParameters.browsingMode: tabManager.currentBrowsingMode.pixelParamValue]))
         var openedDailyParams = TabSwitcherOpenDailyPixel().parameters(with: tabManager.allTabsModel.tabs)
@@ -10317,22 +10328,25 @@ extension MainViewController: TabSwitcherButtonDelegate {
         pendingTabSwitcherKeyboard = nil
         // A card resting above the keyboard under a top bar leaves as Back does; snapping it away would cross the screen.
         if let coordinator = unifiedToggleInputCoordinator, coordinator.placement == .aboveKeyboardUnderTopBar {
-            leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in self?.showTabSwitcher() }
+            leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in
+                self?.showTabSwitcher(preparedForSwipe: preparedForSwipe)
+            }
         } else {
             UIView.performWithoutAnimation {
                 performCancel(animated: false)
             }
-            showTabSwitcher()
+            showTabSwitcher(preparedForSwipe: preparedForSwipe)
         }
     }
 
-    func showTabSwitcher() {
+    func showTabSwitcher(preparedForSwipe: TabSwitcherViewController? = nil) {
         toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
-            self?.presentTabSwitcher()
+            self?.presentTabSwitcher(preparedForSwipe: preparedForSwipe)
         }
     }
 
-    private func presentTabSwitcher() {
+    private func presentTabSwitcher(preparedForSwipe: TabSwitcherViewController?) {
+        if let preparedForSwipe, !tabSwitcherSwipeUpTransition.presents(preparedForSwipe) { return }
         if !tabManager.currentTabsModel.allowsEmpty
             && tabManager.current(createIfNeeded: true) == nil {
             fatalError("Unable to get current tab")
@@ -10344,6 +10358,13 @@ extension MainViewController: TabSwitcherButtonDelegate {
         // Don't clear `openedAfterIdle` on switcher open — the after-idle session
         // ends on actual tab transition (see `transitionTo`), not on peeking.
         hideNotificationBarIfBrokenSitePromptShown()
+        if let preparedForSwipe {
+            // Visible cells observe preview updates. A slow web snapshot must not hold up the swipe.
+            updatePreviewForCurrentTab(reportingSnapshotTimeout: true)
+            ViewHighlighter.hideAll()
+            presentTabSwitcher(preparedForSwipe)
+            return
+        }
         updatePreviewForCurrentTab(reportingSnapshotTimeout: true) {
             ViewHighlighter.hideAll()
             Task { @MainActor in
@@ -10358,13 +10379,19 @@ extension MainViewController: TabSwitcherButtonDelegate {
 extension MainViewController: UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer is TabSwitcherSwipeUpGestureRecognizer || otherGestureRecognizer is TabSwitcherSwipeUpGestureRecognizer {
+            return false
+        }
         // A tab swipe owns its touch, so the input it starts on can't also read it as a tap.
-        !(gestureRecognizer is UnifiedInputSwipeTabsPanGestureRecognizer && featureFlagger.isAIChatSwipeChromeRefinementsEnabled)
+        return !(gestureRecognizer is UnifiedInputSwipeTabsPanGestureRecognizer && featureFlagger.isAIChatSwipeChromeRefinementsEnabled)
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if let pan = gestureRecognizer as? UnifiedInputSwipeTabsPanGestureRecognizer {
             return shouldBeginUnifiedInputSwipeTabsPan(pan)
+        }
+        if let pan = gestureRecognizer as? TabSwitcherSwipeUpGestureRecognizer {
+            return shouldBeginTabSwitcherSwipeUp(pan)
         }
         return true
     }

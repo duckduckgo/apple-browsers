@@ -144,7 +144,7 @@ final class NewTabPageInputCoordinatorTests: XCTestCase {
             let coordinator = MainViewFactory.createViewHierarchy(
                 parent,
                 aiChatSettings: settings,
-                aiChatAddressBarExperience: AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: settings),
+                aiChatAddressBarExperience: AIChatAddressBarExperience(aiChatSettings: settings),
                 voiceSearchHelper: MockVoiceSearchHelper(),
                 featureFlagger: featureFlagger,
                 floatingUIManager: manager,

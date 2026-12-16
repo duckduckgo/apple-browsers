@@ -627,13 +627,25 @@ final class AIChatUserScriptTests: XCTestCase {
         }
     }
 
-    func testWhenSkillsAreOnThenOnlyBundledSuggestionIDsAreReportedAsIs() {
-        let bundled: Set<String> = ["summarize-page"]
+    func testOnlyUserSkillSuggestionIDsAreReportedAsCustom() {
+        let userSkills: Set<String> = ["my-secret-project"]
 
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("summarize-page", isSkillsEnabled: true, bundledSkillNames: bundled), "summarize-page")
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("Summarize-Page", isSkillsEnabled: true, bundledSkillNames: bundled), "summarize-page")
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("my-secret-project", isSkillsEnabled: true, bundledSkillNames: bundled), "custom")
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("ask-about-page", isSkillsEnabled: false, bundledSkillNames: bundled), "ask-about-page")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("my-secret-project", userSkillNames: userSkills), "custom")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("My-Secret-Project", userSkillNames: userSkills), "custom")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("summarize-page", userSkillNames: userSkills), "summarize-page")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("ask-about-page", userSkillNames: userSkills), "ask-about-page")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("ask-about-page", userSkillNames: []), "ask-about-page")
+    }
+
+    @MainActor func testUserSkillNamesHoldOnlyTheUsersOwnSkillsAndOnlyWithTheFlagOn() {
+        let bundled = AIChatSkill(name: "summarize-page", label: "Summarize", description: nil, order: 1, scope: .page, prompt: "Summarize.")
+        for flag in [false, true] {
+            let flags = browserToolsFlags()
+            flags.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = flag
+            let service = makeBrowserToolsService(featureFlagger: flags, skillStore: SkillStoreFake(skills: [Self.userSkill, bundled]))
+
+            XCTAssertEqual(service.userSkillNames, flag ? ["page-poem"] : [], "flag: \(flag)")
+        }
     }
 
     private static let userSkill = AIChatSkill(name: "page-poem", label: "Poem", description: "Writes a poem", order: 1, scope: .page,

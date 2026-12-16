@@ -1462,7 +1462,7 @@ extension AIChatUserScriptHandler: AIChatMetricReportingHandling {
         case .userDidSelectSuggestion:
             pixelFiring?.fire(
                 AIChatPixel.aiChatSuggestionSelected(
-                    suggestionId: AIChatPixel.suggestionPixelID(metric.suggestionId ?? "", isSkillsEnabled: featureFlagger.isFeatureOn(.aiChatSidebarSkills)),
+                    suggestionId: AIChatPixel.suggestionPixelID(metric.suggestionId ?? "", userSkillNames: browserTools.userSkillNames),
                     pageType: metric.pageType ?? "none"
                 ),
                 frequency: .dailyAndStandard

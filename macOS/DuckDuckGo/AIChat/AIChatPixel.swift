@@ -1788,12 +1788,8 @@ enum AIChatVoiceChatStartFailedReason: String, CaseIterable {
 
 extension AIChatPixel {
 
-    /// With skills on, a chip can be a skill the user named, so only a bundled skill's name is reported as is.
-    static func suggestionPixelID(_ suggestionId: String, isSkillsEnabled: Bool,
-                                  bundledSkillNames: Set<String> = bundledSkillNames) -> String {
-        guard isSkillsEnabled else { return suggestionId }
-        return bundledSkillNames.contains(suggestionId.lowercased()) ? suggestionId.lowercased() : "custom"
+    /// A user skill's name is the user's own words, so it is reported as `custom`. Bundled skills and the FE's catalog keep their IDs.
+    static func suggestionPixelID(_ suggestionId: String, userSkillNames: Set<String>) -> String {
+        userSkillNames.contains(suggestionId.lowercased()) ? "custom" : suggestionId
     }
-
-    private static let bundledSkillNames = Set(AIChatBundledSkills.all.map { $0.name.lowercased() })
 }

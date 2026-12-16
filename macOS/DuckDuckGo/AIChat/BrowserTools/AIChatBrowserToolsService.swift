@@ -145,6 +145,12 @@ final class AIChatBrowserToolsService {
         return AIChatSkillsListResponse(publishing: skillStore.skills)
     }
 
+    /// Lowercased names of the user's own skills, which pixels report as `custom`. Empty when skills are off.
+    var userSkillNames: Set<String> {
+        guard let skillStore, isSkillsEnabled else { return [] }
+        return Set(skillStore.skills.filter { $0.origin == .user }.map { $0.name.lowercased() })
+    }
+
     /// The `userSkills/list` reply. Empty when skills are off or in Fire.
     func userSkillsList(isFireWindow: Bool) -> AIChatUserSkillsListResponse {
         guard let skillStore, isSkillsEnabled, !isFireWindow else { return .empty }

@@ -473,17 +473,21 @@ final class VRunner: XCTestCase {
         repeat {
             for root in roots where root.alerts.count > 0 {
                 let title = root.alerts.firstMatch.label
-                let buttons = root.alerts.buttons
-                let labels = (0..<buttons.count).map { buttons.element(boundBy: $0).label }
+                let query = root.alerts.buttons
+                var seen = Set<String>()
+                let buttons = (0..<query.count).map { query.element(boundBy: $0) }.filter {
+                    seen.insert("\($0.label)|\($0.frame)").inserted
+                }
+                let labels = buttons.map(\.label)
                 var target: XCUIElement?
                 if let want = body["button"] as? String {
-                    target = labels.contains(want) ? buttons[want] : nil
+                    target = buttons.first { $0.label == want }
                 } else if labels.count > 2 {
                     // e.g. "Allow Once / Allow While Using App / Don't Allow": "accept" would be a guess
                     return ["ok": false, "code": "AMBIGUOUS", "message": "alert has \(labels.count) buttons; name one with button=",
                             "alert": title, "buttons": labels]
                 } else if !labels.isEmpty {
-                    target = buttons.element(boundBy: (body["action"] as? String) == "dismiss" ? 0 : labels.count - 1)
+                    target = buttons[(body["action"] as? String) == "dismiss" ? 0 : buttons.count - 1]
                 }
                 guard let button = target else { return ["ok": false, "code": "NOT_FOUND", "message": "no button", "alert": title, "buttons": labels] }
                 if let err = actionable(button, timeout: 2) { return err.merging(["alert": title, "buttons": labels]) { old, _ in old } }

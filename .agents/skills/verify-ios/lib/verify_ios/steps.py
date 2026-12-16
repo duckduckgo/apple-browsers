@@ -515,7 +515,7 @@ BROWSING_MENU = {"iphone": "id=Browser.Toolbar.Button.Menu", "ipad": "id=Browser
 PASSCODE_FIELD = 'app=springboard id="Passcode field"'
 CAMERA_PROMPT = 'app=springboard role=alert contains="access your camera"'
 SYNC_DEV_PROFILE = {"debug.syncEnvironment": "Development"}
-SYNC_FLAGS = {"syncImprovedPairingFlow": True, "syncCanUseV2ConnectFlow": True, "syncCanShowV2ConnectCode": True}
+SYNC_FLAGS = {"syncCanUseV2ConnectFlow": True, "syncCanShowV2ConnectCode": True}
 
 
 def open_settings(ios):

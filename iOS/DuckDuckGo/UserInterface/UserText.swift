@@ -1424,7 +1424,6 @@ public struct UserText {
     public static let syncLoginNotificationPluralBody = NSLocalizedString("sync.login-notification.plural-body", value: "New devices have been added to Sync & Backup.", comment: "Notification for multiple new Sync logins in one poll")
 
     public static let syncUserUserAuthenticationReason = NSLocalizedString("sync.user.auth.reason", value: "Unlock device to set up Sync & Backup", comment: "Reason for auth when setting up Sync")
-    public static let syncDeleteAllConfirmAction = NSLocalizedString("sync.delete.all.confirm.action", value: "Delete Server Data", comment: "Caption for a button to delete Sync server data")
     public static let syncRemoveDeviceTitle = NSLocalizedString("sync.remove-device.title", value: "Remove Device?", comment: "Title of the dialog to remove device from Sync")
     public static func syncRemoveDeviceMessage(_ deviceName: String) -> String {
         let message = NSLocalizedString("sync.remove-device.message", value: "\"%@\" will no longer be able to access your synced data.", comment: "")
@@ -1452,8 +1451,6 @@ public struct UserText {
     public static let simplifiedSyncTurnOffAction = NSLocalizedString("sync.simplified.turn.off.action", value: "Turn Off", comment: "Alert button to confirm turning off sync")
     public static let simplifiedRecoveryCodeCopiedToast = NSLocalizedString("sync.simplified.recovery.code.copied.toast", value: "Recovery code copied", comment: "Toast message shown after copying recovery code to clipboard from settings")
     public static let simplifiedSyncSetupFailedToast = NSLocalizedString("sync.simplified.setup.failed.toast", value: "Couldn't enable Sync & Backup", comment: "Toast message shown when sync setup fails")
-    public static let simplifiedSyncDeleteAllConfirmTitle = NSLocalizedString("sync.simplified.delete.all.confirm.title", value: "Turn Off Sync & Backup and Delete Server Data?", comment: "Title of the dialog to confirm turning off sync and deleting server data")
-    public static let simplifiedSyncDeleteAllConfirmMessage = NSLocalizedString("sync.simplified.delete.all.confirm.message", value: "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server.", comment: "Message for the dialog to confirm turning off sync and deleting server data")
     public static let simplifiedSyncDataDeletedToast = NSLocalizedString("sync.simplified.data-deleted.toast", value: "Server Data Deleted", comment: "Toast message shown after synced server data is deleted")
 
     // MARK: Sync Errors
@@ -3081,6 +3078,18 @@ public struct UserText {
             public static let message = NSLocalizedString("onboarding.skip.message", value: "Remember: you can delete all your tabs, history, and browsing data in two taps with the Fire Button 🔥", comment: "The message of the skip onboarding dialog popup.")
             public static let confirmSkipOnboardingCTA = NSLocalizedString("onboarding.skip.cta.confirmSkip", value: "Start Browsing", comment: "The title of the button to skip the onboarding and start browsing.")
             public static let resumeOnboardingCTA = NSLocalizedString("onboarding.skip.cta.resumeOnboarding", value: "Show Tutorial", comment: "The title of the button to resume the onboarding.")
+        }
+
+        /// Not localized yet: these strings will be enabled for translation after copy review.
+        public enum QuickSetup {
+            public static let title = NotLocalizedString("onboarding.quickSetup.title", value: "Welcome back!", comment: "Title of the onboarding screen for returning users that offers a few settings before they start browsing.")
+            public static let message = NotLocalizedString("onboarding.quickSetup.message", value: "Want to customize anything?", comment: "Message below the title of the onboarding screen for returning users that offers a few settings.")
+            public static let defaultBrowserRow = NotLocalizedString("onboarding.quickSetup.row.defaultBrowser", value: "Set DuckDuckGo as default", comment: "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.")
+            public static let addToDockRow = NotLocalizedString("onboarding.quickSetup.row.addToDock", value: "Add App to Your Dock", comment: "Row on the returning-user onboarding screen that shows how to add the app to the dock.")
+            public static let addressBarPositionRow = NotLocalizedString("onboarding.quickSetup.row.addressBarPosition", value: "Address bar position", comment: "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.")
+            public static let addressBarModeRow = NotLocalizedString("onboarding.quickSetup.row.addressBarMode", value: "Address bar", comment: "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.")
+            public static let addressBarModeSearchAndAI = NotLocalizedString("onboarding.quickSetup.value.searchAndAI", value: "Search & AI", comment: "Value of the Address bar row when the address bar offers both search and Duck.ai.")
+            public static let addressBarModeSearchOnly = NotLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
         }
 
         public enum BrowsersComparison {

@@ -319,6 +319,26 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(pageContext.suppressCallCount, 2)
     }
 
+    /// The selection goes as selection context, cut at the page-context script's 9,500 characters like an attached
+    /// selection. Windows cuts it there too; the full length and word count still go along, so Duck.ai shows the real size.
+    func testSummarizeAndTranslateCutALongSelectionAsWindowsDoes_WithTheSidebarSkillsFlagOn() {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        let longText = String(repeating: "word ", count: 2_000)
+
+        makeSummarizer().summarize(.init(text: longText, websiteURL: nil, websiteTitle: nil, source: .contextMenu, prompt: nil))
+        makeTranslator().translate(.init(text: longText, websiteURL: nil, websiteTitle: nil, websiteTLD: nil,
+                                         sourceLanguage: nil, source: .contextMenu), into: "fr")
+
+        XCTAssertEqual(coordinator.revealedPrompts.count, 2)
+        for prompt in coordinator.revealedPrompts {
+            let selection = prompt.selections?.first
+            XCTAssertEqual(selection?.content, String(longText.prefix(9_500)))
+            XCTAssertEqual(selection?.truncated, true)
+            XCTAssertEqual(selection?.fullContentLength, 10_000)
+            XCTAssertEqual(selection?.wordCount, 2_000)
+        }
+    }
+
     /// The flag is read on every request, so turning it off brings the structured tools back without a restart.
     func testSummarizeAndTranslateFollowTheSidebarSkillsFlag() {
         let summarizer = makeSummarizer()

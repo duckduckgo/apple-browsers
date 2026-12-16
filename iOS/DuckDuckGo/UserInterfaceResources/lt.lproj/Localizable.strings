@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI įspėjimas";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Ištrinti serverio duomenis";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Prie „Sync & Backup“ pridėtas naujas įrenginys.";
 
@@ -6141,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Serverio duomenys ištrinti";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Visi įrenginiai, naudojantys „Sync & Backup“, bus atjungti, o tavo sinchronizuoti duomenys bus ištrinti iš serverio.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Išjungti „Sync & Backup“ ir ištrinti serverio duomenis?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Atkūrimo kodas nukopijuotas";

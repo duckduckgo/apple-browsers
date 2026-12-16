@@ -37,8 +37,8 @@ off, optionally deleting the account from the server.
   "sync another device" in the bookmarks and passwords lists once synced.
 
 There is one setup UI. The V1 UI and the `simplifiedSyncSetupV2` flag were removed from iOS in #6653 (September 2026);
-the former V2 screens are the only ones, and `FLAGS` can't select V1. Remote `syncImprovedPairingFlow` (on by default)
-picks between two versions of some texts and of when the passcode is asked; everything here was driven with it on.
+the former V2 screens are the only ones, and `FLAGS` can't select V1. The `syncImprovedPairingFlow` flag was removed
+in December 2026; its texts and its passcode timing (asked at the choice, not on the toggle) are the only ones.
 
 ## How to get to it (user POV)
 
@@ -90,10 +90,9 @@ Preconditions:
   ("Click to switch to Production"); `sync_backup_manage` checks both once. Declare
   `LIVE = ["sync-staging.duckduckgo.com"]`. A dev-server failure is environment, not a product bug. A build from
   before launch profiles (an old `--base`) ignores `PROFILE`; the launch then fails rather than run on production.
-- **Pin the setup UI and pairing protocol.** `FLAGS = {**steps.SYNC_FLAGS}` pins `syncImprovedPairingFlow` (remote,
-  on by default; off, texts differ and the synced screen offers the older delete action instead of Turn Off Sync &
-  Backup), and `syncCanUseV2ConnectFlow` and `syncCanShowV2ConnectCode` (remote, off by default; off, the app makes
-  a legacy code and neither device asks "Sync new device?"). Pass the same `FLAGS` to a peer.
+- **Pin the pairing protocol.** `FLAGS = {**steps.SYNC_FLAGS}` pins `syncCanUseV2ConnectFlow` and
+  `syncCanShowV2ConnectCode` (remote, off by default; off, the app makes a legacy code and neither device asks
+  "Sync new device?"). Pass the same `FLAGS` to a peer.
 - **Evidence holds dev recovery codes.** Transcripts, screenshots and recordings show recovery and pairing codes of
   dev accounts that stay active. Keep sync evidence private, or redact it before publishing it.
 - **Accounts.** Every backup creates a real dev account. They can stay on the dev server: proofs don't delete them

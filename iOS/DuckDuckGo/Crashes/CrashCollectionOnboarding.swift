@@ -74,7 +74,15 @@ final class CrashCollectionOnboarding: NSObject {
         }
 
         prompt.enqueue { [weak self] anchor, didClose in
-            self?.present(for: payloads, from: anchor, sendReport: sendReport, didClose: didClose) ?? false
+            guard let self else { return false }
+            // The user may have answered another report's sheet while this one waited.
+            guard shouldPresentOnboarding else {
+                if appSettings.crashCollectionOptInStatus == .optedIn {
+                    sendReport()
+                }
+                return false
+            }
+            return present(for: payloads, from: anchor, sendReport: sendReport, didClose: didClose)
         }
     }
 

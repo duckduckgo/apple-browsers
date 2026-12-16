@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "Upozornění SwiftUI";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Smazat data ze serveru";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Do Sync & Backup bylo přidáno nové zařízení.";
 
@@ -6070,9 +6067,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Synchronizovat záložky taky s aplikací pro počítač?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Není potřeba žádný účet. Šifrování end-to-end znamená, že tvoje záložky neuvidí nikdo jiný než ty – dokonce ani my.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "End-to-end šifrované. Nikdo kromě tebe tvoje záložky neuvidí, dokonce ani my.";
 
@@ -6081,9 +6075,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Zavřít propagační akci synchronizace";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Nastavit synchronizaci";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Synchronizace a zálohování platebních karet";
@@ -6096,9 +6087,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Synchronizovat hesla taky s aplikací pro počítač?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Není potřeba žádný účet. End-to-end šifrování znamená, že tvoje hesla neuvidí nikdo jiný než ty – dokonce ani my.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "End-to-end šifrované. Nikdo kromě tebe tvoje hesla neuvidí, dokonce ani my.";
@@ -6150,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Data byla smazána ze serveru";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Dojde k odpojení všech zařízení používajících Sync & Backup a smazání synchronizovaných dat ze serveru.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Vypnout Sync & Backup a smazat data ze serveru?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Kód pro obnovení je zkopírovaný";

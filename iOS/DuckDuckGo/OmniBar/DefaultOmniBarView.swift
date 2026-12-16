@@ -97,6 +97,14 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     // iPad elements
 
+    var isHomeButtonHidden: Bool {
+        get { homeButtonView.isHidden }
+        set {
+            homeButtonView.isHidden = newValue
+            homeButtonSeparatorView.isHidden = newValue
+        }
+    }
+
     var isBackButtonHidden: Bool {
         get { backButtonView.isHidden }
         set { backButtonView.isHidden = newValue }
@@ -317,6 +325,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     var onCancelPressed: (() -> Void)?
     var onRefreshPressed: (() -> Void)?
     var onCustomizableButtonPressed: (() -> Void)?
+    var onHomePressed: (() -> Void)?
     var onBackPressed: (() -> Void)?
     var onForwardPressed: (() -> Void)?
     var onBookmarksPressed: (() -> Void)?
@@ -359,6 +368,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     let menuButtonView = BrowserChromeButton()
     let forwardButtonView = BrowserChromeButton()
     let backButtonView = BrowserChromeButton()
+    let homeButtonView = BrowserChromeButton()
+    let homeButtonSeparatorView = URLSeparatorView()
     let externalRefreshButtonView = BrowserChromeButton()
     let fireButtonView = BrowserChromeButton()
     let tabSwitcherContainerView = UIView()
@@ -1147,6 +1158,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         stackView.addArrangedSubview(searchAreaAlignmentView)
         stackView.addArrangedSubview(trailingButtonsContainer)
 
+        leadingButtonsContainer.addArrangedSubview(homeButtonView)
+        leadingButtonsContainer.addArrangedSubview(homeButtonSeparatorView)
         leadingButtonsContainer.addArrangedSubview(backButtonView)
         leadingButtonsContainer.addArrangedSubview(forwardButtonView)
         leadingButtonsContainer.addArrangedSubview(externalRefreshButtonView)
@@ -1278,6 +1291,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             fieldContainerLayoutGuide.bottomAnchor.constraint(equalTo: chromeContentContainerView.bottomAnchor)
         ])
 
+        DefaultOmniBarView.activateItemSizeConstraints(for: homeButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: backButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: forwardButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: externalRefreshButtonView)
@@ -1333,6 +1347,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         trailingButtonsContainer.isHidden = true
 
         leadingButtonsContainer.isHidden = true
+
+        homeButtonView.setImage(DesignSystemImages.Glyphs.Size24.home)
+        DefaultOmniBarView.setUpCommonProperties(for: homeButtonView)
+        homeButtonSeparatorView.isHidden = true
 
         backButtonView.setImage(DesignSystemImages.Glyphs.Size24.arrowLeft)
         DefaultOmniBarView.setUpCommonProperties(for: backButtonView)
@@ -1394,6 +1412,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         searchAreaView.aiChatButton.addTarget(self, action: #selector(aiChatButtonTap), for: .touchUpInside)
 
         forwardButtonView.addTarget(self, action: #selector(forwardButtonTap), for: .touchUpInside)
+        homeButtonView.addTarget(self, action: #selector(homeButtonTap), for: .touchUpInside)
         backButtonView.addTarget(self, action: #selector(backButtonTap), for: .touchUpInside)
         settingsButtonView.addTarget(self, action: #selector(settingsButtonTap), for: .touchUpInside)
         bookmarksButtonView.addTarget(self, action: #selector(bookmarksButtonTap), for: .touchUpInside)
@@ -1487,6 +1506,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     private func setUpAccessibility() {
+
+        homeButtonView.accessibilityLabel = "Home"
+        homeButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.Home"
+        homeButtonView.accessibilityTraits = .button
 
         backButtonView.accessibilityLabel = "Browse back"
         backButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.BrowseBack"
@@ -1701,6 +1724,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     @objc private func forwardButtonTap() {
         onForwardPressed?()
+    }
+
+    @objc private func homeButtonTap() {
+        onHomePressed?()
     }
 
     @objc private func backButtonTap() {

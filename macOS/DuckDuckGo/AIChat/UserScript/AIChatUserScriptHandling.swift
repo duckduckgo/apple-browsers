@@ -1306,18 +1306,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     @MainActor
     func voiceChatStartFailed(params: Any, message: UserScriptMessage) async -> Encodable? {
-        // No-op when the feature flag is off — FE should never reach here in that case
-        // (it sees `supportsNativeVoicePermissionHandler: false` and keeps its tooltip),
-        // but stale clients or local-override misuse could fire it. Fail closed.
-        guard featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow) else { return nil }
         voiceChatFailureHandler.handleVoiceChatStartFailed(reason: Self.failureReason(from: params), sourceWebView: message.messageWebView)
         return nil
     }
 
     @MainActor
     func dictationStartFailed(params: Any, message: UserScriptMessage) async -> Encodable? {
-        // Unlike voice chat, the dictation flow ships without a feature flag, so it's always
-        // handled. The carried `reason` drives the same OS-mic-denied check as voice chat;
+        // The carried `reason` drives the same OS-mic-denied check as voice chat;
         // only the remediation copy differs.
         voiceChatFailureHandler.handleDictationStartFailed(reason: Self.failureReason(from: params), sourceWebView: message.messageWebView)
         return nil
@@ -1529,14 +1524,17 @@ extension AIChatUserScriptHandler: AIChatMetricReportingHandling {
             handleTermsAccepted()
             completion?()
         case .userDidSelectSuggestion:
-            pixelFiring?.fire(
-                AIChatPixel.aiChatSuggestionSelected(
-                    suggestionId: metric.suggestionId ?? "",
-                    pageType: metric.pageType ?? "none"
-                ),
-                frequency: .dailyAndStandard
-            )
-            completion?()
+            // The skill store lives on the main actor; this metric path isn't isolated.
+            Task { @MainActor [self] in
+                pixelFiring?.fire(
+                    AIChatPixel.aiChatSuggestionSelected(
+                        suggestionId: AIChatPixel.suggestionPixelID(metric.suggestionId ?? "", userSkillNames: browserTools.userSkillNames),
+                        pageType: metric.pageType ?? "none"
+                    ),
+                    frequency: .dailyAndStandard
+                )
+                completion?()
+            }
         case .userDidViewSuggestions:
             pixelFiring?.fire(
                 AIChatPixel.aiChatSuggestionsViewed(
@@ -1626,7 +1624,7 @@ extension AIChatUserScriptHandler {
             return ExecuteClientToolResponse.invalidRequest(rawParams: params)
         }
         // A name or version this app has never shipped; a known tool turned off remotely is not one.
-        guard (ClientToolCapability.browserTools + [.requestAccess]).contains(request.capability) else {
+        guard (ClientToolCapability.browserTools + [.requestAccess, .loadUserSkill]).contains(request.capability) else {
             if reportsProtocolErrors {
                 pixelFiring?.fire(BrowserToolsPixel.protocolError(.unknownCapability, tool: request.capability.name))
             }

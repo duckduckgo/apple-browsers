@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "特定のフィールドのコンテンツが長すぎるため、一部のブックマークが同期されません。";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "設定に移動";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "カメラは利用できません";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "デバイスの設定に移動し、このアプリがカメラにアクセスする許可を付与してください。";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "カメラの許可が必要です";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "キャンセル";
@@ -114,12 +105,6 @@
 
 /* Remove Device View - Button */
 "remove.device.button" = "デバイスを削除";
-
-/* Remove Device View - Message */
-"remove.device.message" = "「%@」は同期されたデータにアクセスできなくなります。";
-
-/* Remove Device View - Title */
-"remove.device.title" = "デバイスを削除しますか？";
 
 /* No comment provided by engineer. */
 "Switch to Production" = "本番環境に切り替え";
@@ -250,12 +235,6 @@
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "回復";
 
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "デバイスの同期をお手伝いします。";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "このデバイスを近くのコンピューターと同期します。";
-
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "今、手元に別のデバイスがありませんか？このデバイスのみを同期して、後で別のデバイスと同期できます。";
 
@@ -291,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "この操作は元に戻せません。";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "同期をオフにしてサーバーデータを削除";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "デバイスへのアクセスを失った場合、このコードを使用してデータを復元します。大切に保管してください。";
@@ -352,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "DuckDuckGoの同期を維持";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "このデバイスを削除すると、同期されたデータにアクセスできなくなります。";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "「%@」は、他のデバイスの同期データにアクセスできなくなります。";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "同期済み";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "これをオフにすると、このデバイスは同期されたデータにアクセスできなくなります。";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "これをオフにすると、「%@」は他のデバイスの同期データにアクセスできなくなります。";
@@ -438,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "%@で、\n**Sync & Backup** › **別のデバイスと同期**の順に移動します";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "%@を開く";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "スキャンの準備完了";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "そして **「Sync & Backup」** › **「別のデバイスと同期」** に移動";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "コードを入力";

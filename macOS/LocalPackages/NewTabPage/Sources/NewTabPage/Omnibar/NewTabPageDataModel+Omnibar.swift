@@ -264,9 +264,7 @@ public extension NewTabPageDataModel {
         let hasCustomization: Bool?
         /// Whether the stored customization is currently applied; drives the toggle's checked state.
         let customizationActive: Bool?
-        /// When true, the omnibar shows a 1-click voice-chat button. Driven by the native
-        /// `aiChatOmnibarVoiceChatAccess` feature flag and reactive over `omnibar_onConfigUpdate`
-        /// so the affordance appears/disappears without a page reload when the flag flips.
+        /// When true, the omnibar shows a 1-click voice-chat button.
         let enableVoiceChatAccess: Bool?
         /// When false, the omnibar must not render the inline "Ask Duck.ai: <query>" entry in
         /// the suggestions dropdown. Native sets this to the value of the user's "Autocomplete

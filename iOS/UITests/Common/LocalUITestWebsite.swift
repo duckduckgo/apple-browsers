@@ -46,7 +46,7 @@ final class LocalUITestWebsite {
     private let state: PageState
     let hostAndPort: String
 
-    init() throws {
+    init(hostname: String = "127.0.0.1") throws {
         let server = HttpServer()
         let state = PageState()
         let pages: [Page] = [.first, .second, .child] + (0..<4).map(Page.bookmark)
@@ -166,7 +166,7 @@ final class LocalUITestWebsite {
         server.listenAddressIPv4 = "127.0.0.1"
         try server.start(0, forceIPv4: true, priority: .userInitiated)
         do {
-            hostAndPort = "127.0.0.1:\(try server.port())"
+            hostAndPort = "\(hostname):\(try server.port())"
         } catch {
             server.stop()
             throw error

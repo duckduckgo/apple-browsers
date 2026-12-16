@@ -45,7 +45,8 @@ final class AutoClearUITests: UITestCase {
             enableAutoClear()
         }
 
-        let secondSite = try LocalUITestWebsite()
+        // Cookies share a hostname across ports, so give the second site a different hostname.
+        let secondSite = try LocalUITestWebsite(hostname: "localhost")
         let secondAddress = "\(secondSite.hostAndPort)\(LocalUITestWebsite.Page.second.path)"
         let originalTabs = XCTContext.runActivity(named: "Seed both counters and open a different site") { _ in
             site.open(.storage, in: app)

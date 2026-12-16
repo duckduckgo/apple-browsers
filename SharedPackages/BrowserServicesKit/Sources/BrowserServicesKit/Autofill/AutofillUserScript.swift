@@ -90,7 +90,7 @@ public class AutofillUserScript: NSObject, UserScript, UserScriptMessageEncrypti
         return AutofillDomainNameUrlMatcher()
     }()
 
-    // One UTF-8 pass: each replacingOccurrences built a full UTF-16 copy of the ~800 KB bundle and ran out of memory on low-memory devices.
+    // One UTF-8 pass: each replacingOccurrences built a full UTF-16 copy of the ~800 KB bundle; this lowers the peak when the process is already short on memory.
     public lazy var source: String = {
         scriptSourceProvider.source.applyingReplacements([
             "PLACEHOLDER_SECRET": generatedSecret,

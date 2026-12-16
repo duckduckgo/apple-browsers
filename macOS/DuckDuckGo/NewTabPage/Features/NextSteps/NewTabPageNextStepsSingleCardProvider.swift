@@ -133,7 +133,7 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
     func replacements(for card: NewTabPageDataModel.CardID) -> [String: String]? {
         guard card == .passwordManagerInstall, case .install(let listing, let browser) = passwordManagerOffer else { return nil }
         return [
-            PasswordManagerInstallPlaceholder.extensionName: listing.name,
+            PasswordManagerInstallPlaceholder.extensionName: listing.shortName,
             PasswordManagerInstallPlaceholder.browserName: browser.importSourceName
         ]
     }

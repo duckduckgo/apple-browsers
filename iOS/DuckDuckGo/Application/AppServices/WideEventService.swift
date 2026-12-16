@@ -68,7 +68,7 @@ actor WideEventService {
 
             await processCompletion(SubscriptionRestoreWideEventData.self, trigger: trigger)
             await processCompletion(VPNConnectionWideEventData.self, trigger: trigger)
-            await processSubscriptionPurchaseCompletion(trigger: trigger, unpaidStripeCheckouts: false)
+            await processSubscriptionPurchaseCompletion(trigger: trigger)
             await processCompletion(DataImportWideEventData.self, trigger: trigger)
             await processCompletion(PostIdleSessionWideEventData.self, trigger: trigger)
             await processCompletion(NewTabPageSessionWideEventData.self, trigger: trigger)
@@ -89,7 +89,7 @@ actor WideEventService {
         // Launch-only: only a cold launch proves a still-pending refresh is genuinely stalled.
         await processCompletion(AuthV2TokenRefreshWideEventData.self, trigger: trigger)
         await processCompletion(SyncSetupWideEventData.self, trigger: trigger, isEnabled: isSyncSetupWideEventEnabled())
-        await processSubscriptionPurchaseCompletion(trigger: trigger, unpaidStripeCheckouts: true)
+        await closeUnpaidStripeCheckouts(trigger: trigger)
         isProcessingLaunchOnlyEvents = false
     }
 
@@ -104,13 +104,20 @@ actor WideEventService {
         }
     }
 
-    private func processSubscriptionPurchaseCompletion(trigger: WideEventCompletionTrigger, unpaidStripeCheckouts: Bool) async {
-        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self)
-        where Self.isUnpaidStripeCheckout(data) == unpaidStripeCheckouts {
+    private func processSubscriptionPurchaseCompletion(trigger: WideEventCompletionTrigger) async {
+        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self) where !Self.isUnpaidStripeCheckout(data) {
             data.entitlementsChecker = { [weak self] in
                 await self?.checkForCurrentEntitlements() ?? false
             }
 
+            if case .complete(let status) = await data.completionDecision(for: trigger) {
+                _ = try? await wideEvent.completeFlow(data, status: status)
+            }
+        }
+    }
+
+    private func closeUnpaidStripeCheckouts(trigger: WideEventCompletionTrigger) async {
+        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self) where Self.isUnpaidStripeCheckout(data) {
             if case .complete(let status) = await data.completionDecision(for: trigger) {
                 _ = try? await wideEvent.completeFlow(data, status: status)
             }

@@ -66,7 +66,8 @@ struct DuckAIWelcomeView: View {
                 .resizable()
                 .frame(width: Metrics.logoSize, height: Metrics.logoSize)
             Text(Self.message)
-                .font(Self.messageFont)
+                .font(Font(Self.messageFont))
+                .lineSpacing(Self.messageLineSpacing)
                 .foregroundColor(Color(designSystemColor: .textPrimary))
                 .multilineTextAlignment(.center)
         }
@@ -75,9 +76,15 @@ struct DuckAIWelcomeView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private static var messageFont: Font {
-        let font = UIFont(name: "DuckSansProduct-Bold", size: Metrics.messageFontSize) ?? .daxTitle2()
-        return Font(UIFontMetrics(forTextStyle: .title2).scaledFont(for: font))
+    /// Duck.ai's own new chat heading: DuckSans Display, regular.
+    private static var messageFont: UIFont {
+        let font = UIFont(name: "DuckSansDisplay-Regular", size: Metrics.messageFontSize) ?? .daxTitle2()
+        return UIFontMetrics(forTextStyle: .title2).scaledFont(for: font)
+    }
+
+    private static var messageLineSpacing: CGFloat {
+        let lineHeight = UIFontMetrics(forTextStyle: .title2).scaledValue(for: Metrics.messageLineHeight)
+        return max(lineHeight - messageFont.lineHeight, 0)
     }
 
     /// Underlines only the inserted word, even where the translation repeats it.
@@ -91,7 +98,8 @@ struct DuckAIWelcomeView: View {
 
     private enum Metrics {
         static let logoSize: CGFloat = 64
-        static let messageFontSize: CGFloat = 22
+        static let messageFontSize: CGFloat = 24
+        static let messageLineHeight: CGFloat = 32
         static let logoToMessageSpacing: CGFloat = 16
         static let horizontalMargin: CGFloat = 16
         static let messageHorizontalPadding: CGFloat = 10

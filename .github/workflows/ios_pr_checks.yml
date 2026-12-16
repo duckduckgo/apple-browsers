@@ -478,6 +478,12 @@ jobs:
         IOS_SIZE_ARCHIVE_PATH: ${{ env.IOS_SIZE_ENABLED == 'true' && format('{0}/ios-app-size.xcarchive', runner.temp) || '' }}
       run: bash scripts/build_release_app.sh "$IOS_SIZE_ARCHIVE_PATH"
 
+    - name: Check that the String Catalogs have the strings in code
+      run: python3 ../scripts/smartling/string_catalogs.py check-extraction --platform iOS --derived-data DerivedData
+
+    - name: Check that the String Catalogs match their storyboards
+      run: python3 ../scripts/smartling/string_catalogs.py check-storyboards --platform iOS
+
     - name: Measure the iOS app size
       id: measure-size
       if: env.IOS_SIZE_ENABLED == 'true'

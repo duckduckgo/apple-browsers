@@ -89,14 +89,6 @@ extension AppDelegate {
         }
     }
 
-    @objc func newAIChat(_ sender: Any?) {
-        DispatchQueue.main.async {
-            NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.mainMenuFileNewChat)
-            NSApp.delegateTyped.aiChatTabOpener.openNewAIChat(in: .newTab(selected: true))
-            PixelKit.fire(AIChatPixel.aichatApplicationMenuFileClicked, frequency: .dailyAndCount, includeAppVersionParameter: true)
-        }
-    }
-
     @objc func newTab(_ sender: Any?) {
         DispatchQueue.main.async {
             WindowsManager.openNewWindow()
@@ -871,7 +863,9 @@ extension AppDelegate {
          "aichat.showAIChatShortcutOnNewTabPage",
          "aichat.userDidSeeToggleOnboarding",
          "aichat.hasInteractedWithSearchDuckAIToggle",
-         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
+         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue,
+         UserDefaultsKeys.onboardingDownloadReason.rawValue,
+         UserDefaultsKeys.onboardingResumeStep.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {
@@ -1061,6 +1055,9 @@ extension AppDelegate {
     }
 
     @objc func resetInstallStatistics() {
+        // A private store, so that only the database changes. `LocalPixelDataStore.shared` keeps the values until the
+        // app quits. If it lost them now, `StatisticsLoader` would request install statistics again at the next page
+        // load, and the next launch would not be a first launch.
         let pixelDataStore = LocalPixelDataStore(database: Application.appDelegate.database.db)
         pixelDataStore.removeValue(forKey: "stats.atb.key")
         pixelDataStore.removeValue(forKey: "stats.installdate.key")
@@ -1461,6 +1458,11 @@ extension MainViewController {
             NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.mainMenuSidebar)
         }
         aiChatCoordinator.toggleSidebar()
+    }
+
+    /// The View menu and ⌘B unfurl the sidebar as the toolbar button does.
+    @objc func toggleTabSidebar(_ sender: Any?) {
+        tabSidebarViewController?.handle(.toggle, source: .mainMenu, animated: true)
     }
 
     /// Duck.ai → Ask About Page / Close Sidebar (⌥⌘L in menu-button layout): toggles the Duck.ai chat —
@@ -2016,6 +2018,11 @@ extension MainViewController: NSMenuItemValidation {
             return false
         }
         switch menuItem.action {
+        case #selector(MainViewController.toggleTabSidebar(_:)):
+            guard let tabSidebarViewController else { return false }
+            menuItem.title = tabSidebarViewController.presentation == .expanded ? UserText.collapseTabSidebar : UserText.expandTabSidebar
+            return true
+
         // Back/Forward
         case #selector(MainViewController.back(_:)):
             return activeTabViewModel?.canGoBack == true
@@ -2169,7 +2176,6 @@ extension AppDelegate: NSMenuItemValidation {
             return isUserInteractionAllowed || !isDisplayingOneOrMoreWindows
 
         case #selector(AppDelegate.newBurnerWindow(_:)),
-            #selector(AppDelegate.newAIChat(_:)),
             #selector(AppDelegate.openFile(_:)),
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),

@@ -27,7 +27,6 @@ public protocol AutofillDatabaseProvider: SecureStorageDatabaseProvider {
 
     func accounts() throws -> [SecureVaultModels.WebsiteAccount]
     func accountsCount() throws -> Int
-    func hasAccountFor(username: String?, domain: String?) throws -> Bool
 
     @discardableResult
     func storeWebsiteCredentials(_ credentials: SecureVaultModels.WebsiteCredentials) throws -> Int64
@@ -174,16 +173,6 @@ public final class DefaultAutofillDatabaseProvider: GRDBSecureStorageDatabasePro
             try SecureVaultModels.WebsiteAccount.fetchCount($0)
         }
         return count
-    }
-
-    public func hasAccountFor(username: String?, domain: String?) throws -> Bool {
-        let account = try db.read {
-            try SecureVaultModels.WebsiteAccount
-                .filter(SecureVaultModels.WebsiteAccount.Columns.domain.like(domain) &&
-                        SecureVaultModels.WebsiteAccount.Columns.username.like(username))
-                .fetchOne($0)
-        }
-        return account != nil
     }
 
     public func websiteAccountsForDomain(_ domain: String) throws -> [SecureVaultModels.WebsiteAccount] {

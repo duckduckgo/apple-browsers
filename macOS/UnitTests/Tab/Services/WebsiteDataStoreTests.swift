@@ -17,7 +17,9 @@
 //
 
 import Common
+import FeatureFlags_macOS
 import FoundationExtensions
+import PrivacyConfig
 import SharedTestUtilities
 import WebKit
 import XCTest
@@ -204,6 +206,114 @@ final class WebCacheManagerTests: XCTestCase {
         wait(for: [expect], timeout: 5.0)
 
         XCTAssertEqual(dataStore.removeDataCalledCount, 2)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOnThenClearErasesGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        var eraseCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              eraseOfflineGamesData: { eraseCount += 1 })
+
+        await webCacheManager.clear()
+
+        XCTAssertEqual(eraseCount, 1)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOffThenClearDoesNotTouchGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: false])
+        var eraseCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              eraseOfflineGamesData: { eraseCount += 1 })
+
+        await webCacheManager.clear()
+
+        XCTAssertEqual(eraseCount, 0)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagTurnsOffBetweenClearsThenOnlyTheFirstClearErasesGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        var eraseCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              eraseOfflineGamesData: { eraseCount += 1 })
+
+        await webCacheManager.clear()
+        featureFlagger.featuresStub[FeatureFlag.offlineGames.rawValue] = false
+        await webCacheManager.clear()
+
+        XCTAssertEqual(eraseCount, 1)
+    }
+
+    @MainActor
+    func testWhenClearedThenCachedFilesAreGoneFromDiskWhenClearReturns() async throws {
+        let fm = FileManager.default
+        let cachesDir = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier!)
+        let cacheEntry = "Cache.\(UUID().uuidString)"
+        try fm.createDirectory(at: cachesDir.appendingPathComponent(cacheEntry), withIntermediateDirectories: true)
+        try Data("cached".utf8).write(to: cachesDir.appendingPathComponent(cacheEntry).appendingPathComponent("entry"))
+
+        await WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []), websiteDataStore: MockDataStore()).clear()
+
+        XCTAssertFalse(fm.fileExists(atPath: cachesDir.appendingPathComponent(cacheEntry).path))
+        XCTAssertEqual(try temporaryDirectories(containing: cacheEntry), [])
+    }
+
+    @MainActor
+    func testWhenClearedThenDeviceHashSaltsAreGoneFromDiskWhenClearReturns() async throws {
+        let fm = FileManager.default
+        let saltsDir = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("WebKit/\(Bundle.main.bundleIdentifier!)/WebsiteData/DeviceIdHashSalts/1")
+        let salt = UUID().uuidString
+        try fm.createDirectory(at: saltsDir, withIntermediateDirectories: true)
+        try Data("salt".utf8).write(to: saltsDir.appendingPathComponent(salt))
+
+        await WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []), websiteDataStore: MockDataStore()).clear()
+
+        XCTAssertFalse(fm.fileExists(atPath: saltsDir.appendingPathComponent(salt).path))
+        XCTAssertTrue(fm.fileExists(atPath: saltsDir.path))
+        XCTAssertEqual(try temporaryDirectories(containing: "1/\(salt)"), [])
+    }
+
+    @MainActor
+    func testWhenACachedFileCannotBeDeletedThenTheOtherCachedFilesAreStillDeleted() async throws {
+        let fm = FileManager.default
+        let cachesDir = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier!)
+        let cacheEntry = "Cache.\(UUID().uuidString)"
+        let entryDir = cachesDir.appendingPathComponent(cacheEntry)
+        try fm.createDirectory(at: entryDir, withIntermediateDirectories: true)
+        for name in ["a", "b", "locked", "x", "y"] {
+            try Data("cached".utf8).write(to: entryDir.appendingPathComponent(name))
+        }
+        try fm.setAttributes([.immutable: true], ofItemAtPath: entryDir.appendingPathComponent("locked").path)
+
+        await WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []), websiteDataStore: MockDataStore()).clear()
+
+        let leftovers = try temporaryDirectories(containing: cacheEntry)
+        addTeardownBlock {
+            for dir in leftovers + [cachesDir] {
+                let locked = dir.appendingPathComponent(cacheEntry).appendingPathComponent("locked")
+                try? fm.setAttributes([.immutable: false], ofItemAtPath: locked.path)
+            }
+            for dir in leftovers { try? fm.removeItem(at: dir) }
+            try? fm.removeItem(at: entryDir)
+        }
+        XCTAssertEqual(leftovers.count, 1)
+        let remaining = try leftovers.first.map { try fm.contentsOfDirectory(atPath: $0.appendingPathComponent(cacheEntry).path) }
+        XCTAssertEqual(remaining, ["locked"])
+    }
+
+    private func temporaryDirectories(containing relativePath: String) throws -> [URL] {
+        let fm = FileManager.default
+        return try fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)
+            .filter { fm.fileExists(atPath: $0.appendingPathComponent(relativePath).path) }
     }
 
     // MARK: Mocks

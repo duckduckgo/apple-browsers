@@ -59,7 +59,6 @@ struct ModalPromptProviders {
 }
 
 struct PromoCoordinationDiagnosticSnapshot: Equatable {
-    let mode: PromoCoordinationMode
     let owner: PromoQueueLeaseOwnerSnapshot?
     let cooldown: PromoQueueCooldownSnapshot
     let unredeemedAppRatingSlots: Int
@@ -88,33 +87,48 @@ final class PromoCoordinationService {
     private let appRatingPromptCoordinator: AppRatingPromptCoordinating
     private let promptExposureReporter: PromptExposureReporting
 
-    let mode: PromoCoordinationMode
+    private let isQuickReturn: () -> Bool
 
     init(
         launchSourceManager: LaunchSourceManaging,
         modalPromptCoordinationManager: ModalPromptCoordinationManaging,
-        mode: PromoCoordinationMode,
         promoQueueLeaseArbiter: PromoQueueLeaseArbitrating,
         promoQueueCooldownPolicy: PromoQueueCooldownPolicying,
         appRatingPromptCoordinator: AppRatingPromptCoordinating,
-        promptExposureReporter: PromptExposureReporting
+        promptExposureReporter: PromptExposureReporting,
+        isQuickReturn: @escaping () -> Bool = { false }
     ) {
+        self.isQuickReturn = isQuickReturn
         self.launchSourceManager = launchSourceManager
         self.modalPromptCoordinationManager = modalPromptCoordinationManager
-        self.mode = mode
         self.promoQueueLeaseArbiter = promoQueueLeaseArbiter
         self.promoQueueCooldownPolicy = promoQueueCooldownPolicy
         self.appRatingPromptCoordinator = appRatingPromptCoordinator
         self.promptExposureReporter = promptExposureReporter
     }
 
-    func presentModalPromptIfNeeded(from viewController: ModalPromptPresenter) {
-        if mode == .coordinated {
-            modalPromptCoordinationManager.reconcilePresentedModal()
-        }
+    /// `foreground` is the foreground that asked; a launch that waited on authentication or data clearing
+    /// can finish after the user already left it.
+    func presentModalPromptIfNeeded(from viewController: ModalPromptPresenter, in foreground: ForegroundID) {
+        modalPromptCoordinationManager.reconcilePresentedModal()
 
         guard launchSourceManager.source == .standard else {
             Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Launched from non-standard source.")
+            return
+        }
+
+        guard foreground == launchSourceManager.currentForeground else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Its foreground has ended.")
+            return
+        }
+
+        guard !launchSourceManager.isOpenedWithIntent else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Opened with intent.")
+            return
+        }
+
+        guard !isQuickReturn() else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Back soon after leaving.")
             return
         }
 
@@ -133,11 +147,6 @@ final class PromoCoordinationService {
         }
         Logger.modalPrompt.info("[Modal Prompt Coordination] - ✓ \(presentationStatusMessage, privacy: .public)")
 
-        guard mode == .coordinated else {
-            modalPromptCoordinationManager.presentModalPromptIfNeeded(from: viewController)
-            return
-        }
-
         switch promoQueueLeaseArbiter.acquireModalLease() {
         case .acquired(let lease):
             guard promoQueueCooldownPolicy.evaluateModalAdmission() == .eligible else {
@@ -146,7 +155,12 @@ final class PromoCoordinationService {
                 return
             }
 
-            modalPromptCoordinationManager.presentModalPromptIfNeeded(from: viewController, with: lease)
+            // A notification response or the end of the foreground can still arrive before the scheduled presentation.
+            modalPromptCoordinationManager.presentModalPromptIfNeeded(from: viewController, with: lease) { [launchSourceManager] in
+                launchSourceManager.source == .standard
+                    && foreground == launchSourceManager.currentForeground
+                    && !launchSourceManager.isOpenedWithIntent
+            }
         case .blockedByModal:
             Logger.modalPrompt.debug("[Modal Prompt Coordination] - Skipping modal prompt - A coordinated modal attempt already owns the slot.")
         case .blockedByRemoteMessage:
@@ -173,8 +187,6 @@ final class PromoCoordinationService {
 
 extension PromoCoordinationService: PromoGating {
     func tryAcquireRemoteMessageLease(for messageID: String) -> PromoQueueRemoteMessageLease? {
-        guard mode == .coordinated else { return nil }
-
         modalPromptCoordinationManager.reconcilePresentedModal()
         guard case .acquired(let arbiterLease) = promoQueueLeaseArbiter.acquireRemoteMessageLease(for: messageID) else {
             return nil
@@ -240,7 +252,6 @@ extension PromoCoordinationService: RecentModalPromptStatusProviding {
 extension PromoCoordinationService: PromoCoordinationDiagnosticsProviding {
     var diagnosticSnapshot: PromoCoordinationDiagnosticSnapshot {
         PromoCoordinationDiagnosticSnapshot(
-            mode: mode,
             owner: promoQueueLeaseArbiter.snapshot.owner,
             cooldown: promoQueueCooldownPolicy.snapshot,
             unredeemedAppRatingSlots: appRatingPromptCoordinator.unredeemedSlotCount

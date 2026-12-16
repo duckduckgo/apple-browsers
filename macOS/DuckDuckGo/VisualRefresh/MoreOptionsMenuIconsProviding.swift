@@ -26,7 +26,6 @@ protocol MoreOptionsMenuIconsProviding {
     var newTabIcon: NSImage { get }
     var newWindowIcon: NSImage { get }
     var newFireWindowIcon: NSImage { get }
-    var newAIChatIcon: NSImage { get }
     var zoomIcon: NSImage { get }
     var zoomInIcon: NSImage { get }
     var zoomOutIcon: NSImage { get }
@@ -36,6 +35,7 @@ protocol MoreOptionsMenuIconsProviding {
     var downloadsIcon: NSImage { get }
     var historyIcon: NSImage { get }
     var passwordsIcon: NSImage { get }
+    var passwordManagerExtensionsIcon: NSImage { get }
     var syncIcon: NSImage { get }
     var deleteBrowsingDataIcon: NSImage { get }
     var emailProtectionIcon: NSImage { get }
@@ -81,7 +81,6 @@ final class LegacyMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let newTabIcon: NSImage = NSImage(resource: .add)
     let newWindowIcon: NSImage = NSImage(resource: .newWindow)
     let newFireWindowIcon: NSImage = NSImage(resource: .newBurnerWindow)
-    let newAIChatIcon: NSImage = NSImage(resource: .aiChat)
     let zoomIcon: NSImage = NSImage(resource: .zoomIn)
     let zoomInIcon: NSImage = NSImage(resource: .zoomIn)
     let zoomOutIcon: NSImage = NSImage(resource: .zoomOut)
@@ -91,6 +90,7 @@ final class LegacyMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let downloadsIcon: NSImage = NSImage(resource: .downloads)
     let historyIcon: NSImage = NSImage(resource: .history)
     let passwordsIcon: NSImage = NSImage(resource: .passwordManagement)
+    let passwordManagerExtensionsIcon: NSImage = DesignSystemImages.Glyphs.Size16.extensions
     let deleteBrowsingDataIcon: NSImage = NSImage(resource: .burn)
     let emailProtectionIcon: NSImage = NSImage(resource: .optionsButtonMenuEmail)
     let subscriptionIcon: NSImage = NSImage(resource: .subscriptionIcon)
@@ -126,7 +126,6 @@ final class CurrentMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let newTabIcon: NSImage = DesignSystemImages.Glyphs.Size12.add
     let newWindowIcon: NSImage = DesignSystemImages.Glyphs.Size12.windowNew
     let newFireWindowIcon: NSImage = DesignSystemImages.Glyphs.Size12.fireWindow
-    let newAIChatIcon: NSImage = DesignSystemImages.Glyphs.Size12.aiChat
     let zoomIcon: NSImage = DesignSystemImages.Glyphs.Size12.zoomIn
     let zoomInIcon: NSImage = DesignSystemImages.Glyphs.Size12.zoomIn
     let zoomOutIcon: NSImage = DesignSystemImages.Glyphs.Size12.zoomOut
@@ -136,6 +135,7 @@ final class CurrentMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let downloadsIcon: NSImage = DesignSystemImages.Glyphs.Size12.download
     let historyIcon: NSImage = DesignSystemImages.Glyphs.Size12.history
     let passwordsIcon: NSImage = DesignSystemImages.Glyphs.Size12.keyLogin
+    let passwordManagerExtensionsIcon: NSImage = DesignSystemImages.Glyphs.Size16.extensions
     var syncIcon: NSImage = DesignSystemImages.Glyphs.Size12.sync
     let deleteBrowsingDataIcon: NSImage = DesignSystemImages.Glyphs.Size12.fire
     let emailProtectionIcon: NSImage = DesignSystemImages.Glyphs.Size12.email

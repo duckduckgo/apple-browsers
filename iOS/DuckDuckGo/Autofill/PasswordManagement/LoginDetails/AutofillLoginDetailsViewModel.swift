@@ -31,8 +31,6 @@ import PixelKit
 
 protocol AutofillLoginDetailsViewModelDelegate: AnyObject {
     func autofillLoginDetailsViewModelDidSave()
-    func autofillLoginDetailsViewModelDidAttemptToSaveDuplicateLogin()
-    func autofillLoginDetailsViewModelDidAttemptToSaveNoteWithoutDomain()
     func autofillLoginDetailsViewModelDelete(account: SecureVaultModels.WebsiteAccount, title: String)
     func autofillLoginDetailsViewModelDismiss()
 }
@@ -293,10 +291,6 @@ final class AutofillLoginDetailsViewModel: ObservableObject {
         }
     }
 
-    private var isNoteWithoutDomain: Bool {
-        username.isEmpty && (autofillDomainNameUrlMatcher.normalizeUrlForWeb(address).trimmingCharacters(in: .whitespaces).isEmpty)
-    }
-
     func save() {
         guard let vault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter()) else {
             return
@@ -332,7 +326,7 @@ final class AutofillLoginDetailsViewModel: ObservableObject {
 
                 }
             } catch let error {
-                handleSecureVaultError(error)
+                PixelKit.fire(Pixel.Event.secureVaultError.withError(error))
             }
         case .view:
             break
@@ -342,14 +336,6 @@ final class AutofillLoginDetailsViewModel: ObservableObject {
             let credentials = SecureVaultModels.WebsiteCredentials(account: account, password: passwordData)
 
             do {
-                guard try !vault.hasAccountFor(username: account.username, domain: account.domain) else {
-                    if isNoteWithoutDomain {
-                        delegate?.autofillLoginDetailsViewModelDidAttemptToSaveNoteWithoutDomain()
-                    } else {
-                        delegate?.autofillLoginDetailsViewModelDidAttemptToSaveDuplicateLogin()
-                    }
-                    return
-                }
                 let id = try vault.storeWebsiteCredentials(credentials)
                 
                 delegate?.autofillLoginDetailsViewModelDidSave()
@@ -361,20 +347,8 @@ final class AutofillLoginDetailsViewModel: ObservableObject {
                 
                 NotificationCenter.default.post(name: .autofillSaveEvent, object: nil)
             } catch let error {
-                handleSecureVaultError(error)
+                PixelKit.fire(Pixel.Event.secureVaultError.withError(error))
             }
-        }
-    }
-
-    private func handleSecureVaultError(_ error: Error) {
-        if case SecureStorageError.duplicateRecord = error {
-            if isNoteWithoutDomain {
-                delegate?.autofillLoginDetailsViewModelDidAttemptToSaveNoteWithoutDomain()
-            } else {
-                delegate?.autofillLoginDetailsViewModelDidAttemptToSaveDuplicateLogin()
-            }
-        } else {
-            PixelKit.fire(Pixel.Event.secureVaultError.withError(error))
         }
     }
 

@@ -40,6 +40,8 @@ struct BadgeNotificationContentView: View {
             eventCount: trackerCount,
             textGenerator: textGenerator
         )
+        // Before macOS 13.3 the hosting view can't drop the titlebar's safe area; see `BadgeNotificationContainerView`.
+        .ignoresSafeArea()
     }
 
     private var iconView: AnyView {

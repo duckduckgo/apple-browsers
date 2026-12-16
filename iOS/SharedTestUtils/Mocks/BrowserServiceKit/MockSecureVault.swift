@@ -248,10 +248,6 @@ final class MockSecureVault<T: AutofillDatabaseProvider>: AutofillSecureVault {
         return nil
     }
 
-    func hasAccountFor(username: String?, domain: String?) throws -> Bool {
-        storedAccounts.contains { $0.domain == domain && $0.username == username }
-    }
-
     // MARK: - Sync Support
 
     func storeWebsiteCredentials(_ credentials: SecureVaultModels.WebsiteCredentials, in database: Database, encryptedUsing l2Key: Data, hashedUsing salt: Data?) throws -> Int64 {
@@ -502,10 +498,6 @@ class MockDatabaseProvider: AutofillDatabaseProvider {
     }
 
     // MARK: - Sync Support
-
-    func hasAccountFor(username: String?, domain: String?) throws -> Bool {
-        _accounts.contains { $0.username == username && $0.domain == domain }
-    }
 
     func inTransaction(_ block: @escaping (GRDB.Database) throws -> Void) throws {
         try db.write { try block($0) }

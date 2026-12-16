@@ -48,6 +48,8 @@ public enum ChromeWebStoreID: String, CaseIterable, Codable {
 public struct ChromeWebStoreListing: Equatable, Identifiable {
     public let entry: ExtensionsCatalogSubfeature
     public let name: String
+    /// The brand name without the store's marketing suffix. Same as `name` when the catalog has none.
+    public let shortName: String
     public let publisher: String
     public let publisherURL: URL?
     public let iconURL: URL?
@@ -244,6 +246,7 @@ public final class ChromeWebStoreCatalog: ChromeWebStoreCatalogProviding {
 
         return ChromeWebStoreListing(entry: subfeature,
                                      name: name,
+                                     shortName: settings["shortName"] as? String ?? name,
                                      publisher: settings["publisher"] as? String ?? "",
                                      publisherURL: (settings["publisherUri"] as? String).flatMap(URL.init(string:)),
                                      iconURL: (settings["iconUri"] as? String).flatMap(URL.init(string:)),

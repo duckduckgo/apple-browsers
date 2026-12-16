@@ -109,7 +109,7 @@ final class CPMNetworkProcessRecovery {
         // Restarting a background can synchronously replace a watch or unload another context.
         for (identifier, watch) in watches {
             guard watches[identifier] === watch else { continue }
-            guard let background = watch.background, watch.isCurrent() else {
+            guard let background = watch.background else {
                 removeWatch(identifier: identifier, matching: watch)
                 continue
             }
@@ -119,6 +119,11 @@ final class CPMNetworkProcessRecovery {
                 continue
             }
             guard current != originalProcess else { continue }
+            // Ask the extension context only when there is something to recover, not on every check.
+            guard watch.isCurrent() else {
+                removeWatch(identifier: identifier, matching: watch)
+                continue
+            }
             guard isEnabled() else {
                 stopPeriodicCheck()
                 return recovered

@@ -54,27 +54,12 @@ internal class CreditCardsProviderTestsBase: XCTestCase {
         metadataDatabase.loadStore()
     }
 
-    func deleteDbFile() throws {
-        do {
-            let dbFileContainer = databaseLocation.deletingLastPathComponent()
-            for file in try FileManager.default.contentsOfDirectory(atPath: dbFileContainer.path) {
-                guard ["db", "bak"].contains((file as NSString).pathExtension) else { continue }
-                try FileManager.default.removeItem(atPath: dbFileContainer.appendingPathComponent(file).path)
-            }
-
-        } catch let error as NSError {
-            // File not found
-            if error.domain != NSCocoaErrorDomain || error.code != 4 {
-                throw error
-            }
-        }
-    }
-
     override func setUpWithError() throws {
         try super.setUpWithError()
 
-        databaseLocation = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".db")
-        databaseProvider = try DefaultAutofillDatabaseProvider(file: databaseLocation, key: simpleL1Key)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        databaseLocation = directory.appendingPathComponent("Vault.db")
+        databaseProvider = try DefaultAutofillDatabaseProvider.testProvider(file: databaseLocation, key: simpleL1Key)
         secureVaultFactory = AutofillVaultFactory.testFactory(databaseProvider: databaseProvider)
         try makeSecureVault()
 
@@ -92,7 +77,9 @@ internal class CreditCardsProviderTestsBase: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        try deleteDbFile()
+        if let databaseLocation {
+            try FileManager.default.removeItem(at: databaseLocation.deletingLastPathComponent())
+        }
 
         try? metadataDatabase.tearDown(deleteStores: true)
         metadataDatabase = nil

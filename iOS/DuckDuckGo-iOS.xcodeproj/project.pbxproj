@@ -333,6 +333,8 @@
 		7C9172E946301E0529CD4491 /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = F9B665277495005171C9219F /* PixelKit */; };
 		768A0E735E8C0FC697E63154 /* AppEnvironment in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 960B1E3F95F84FC43F9E8F8C /* AppEnvironment */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		73E709F3D658783C77499A9D /* VPNWidgetSupport in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 7B2CCBA42D11ABBA00FE5852 /* VPNWidgetSupport */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		1E21DF1076C618709DF99F47 /* AppStatistics in Frameworks */ = {isa = PBXBuildFile; productRef = D0E724CE05D23B2C90D656BF /* AppStatistics */; };
+		AA101BB88F51F6A86310C344 /* Suggestions in Frameworks */ = {isa = PBXBuildFile; productRef = A2AACD8ECB7301226DED126F /* Suggestions */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1064,6 +1066,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1E21DF1076C618709DF99F47 /* AppStatistics in Frameworks */,
 				23BC206940F65D65F8298A37 /* MaliciousSiteProtection in Frameworks */,
 				7D101EAF76C441869E3C6B39 /* Bookmarks in Frameworks */,
 				8058982E300088EF00A4EA69 /* AIChat in Frameworks */,
@@ -1121,6 +1124,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA101BB88F51F6A86310C344 /* Suggestions in Frameworks */,
 				E2DC79880661CC8D899CDF41 /* WKAbstractions in Frameworks */,
 				111650B991ED84E8468A4460 /* SpecialErrorPages in Frameworks */,
 				71008F6797333F2DF332D08B /* SecureStorage in Frameworks */,
@@ -1798,6 +1802,7 @@
 			);
 			name = PerformanceTests;
 			packageProductDependencies = (
+				D0E724CE05D23B2C90D656BF /* AppStatistics */,
 				AF11DE904BC37657EE547DFC /* MaliciousSiteProtection */,
 				94CFF13C90C49A0DE543F5F2 /* Bookmarks */,
 				F11595D02E854C7400CC0481 /* AttributedMetric */,
@@ -1903,6 +1908,7 @@
 			);
 			name = SharedStateTests;
 			packageProductDependencies = (
+				A2AACD8ECB7301226DED126F /* Suggestions */,
 				8B541E56054648571EBEE8E3 /* WKAbstractions */,
 				313C6C7361DAC09250CC0F1D /* SpecialErrorPages */,
 				72CF55CA0B79EBAD2B7E277D /* SecureStorage */,
@@ -6818,6 +6824,15 @@
 		F9B665277495005171C9219F /* PixelKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PixelKit;
+		};
+		D0E724CE05D23B2C90D656BF /* AppStatistics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2657A552C51B8D6237995F3D;
+			productName = AppStatistics;
+		};
+		A2AACD8ECB7301226DED126F /* Suggestions */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Suggestions;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

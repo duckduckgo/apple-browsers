@@ -221,7 +221,7 @@ final class CredentialsProviderTests: CredentialsProviderTestsBase {
 
     func testWhenDatabaseIsLockedDuringInitialSyncThenSyncResponseHandlingIsRetried() async throws {
 
-        let localDatabaseProvider = try DefaultAutofillDatabaseProvider(file: databaseLocation, key: simpleL1Key)
+        let localDatabaseProvider = try DefaultAutofillDatabaseProvider.testProvider(file: databaseLocation, key: simpleL1Key)
         let localSecureVaultFactory = AutofillVaultFactory.testFactory(databaseProvider: localDatabaseProvider)
         let localSecureVault = try localSecureVaultFactory.makeVault(reporter: nil)
         _ = try localSecureVault.authWith(password: "abcd".data(using: .utf8)!)
@@ -357,7 +357,7 @@ final class CredentialsProviderTests: CredentialsProviderTestsBase {
 
     func testWhenDatabaseIsLockedDuringRegularSyncThenSyncResponseHandlingIsRetried() async throws {
 
-        let localDatabaseProvider = try DefaultAutofillDatabaseProvider(file: databaseLocation, key: simpleL1Key)
+        let localDatabaseProvider = try DefaultAutofillDatabaseProvider.testProvider(file: databaseLocation, key: simpleL1Key)
         let localSecureVaultFactory = AutofillVaultFactory.testFactory(databaseProvider: localDatabaseProvider)
         let localSecureVault = try localSecureVaultFactory.makeVault(reporter: nil)
         _ = try localSecureVault.authWith(password: "abcd".data(using: .utf8)!)

@@ -20,6 +20,22 @@ import BrowserServicesKit
 import Foundation
 @_spi(Testing) import SecureStorage
 
+private struct TestDatabaseStorageManager: FileStorageManaging {
+    let file: URL
+
+    func migrateDatabaseToSharedStorageIfNeeded(from: URL, to: URL) -> URL {
+        file
+    }
+}
+
+extension DefaultAutofillDatabaseProvider {
+    static func testProvider(file: URL, key: Data) throws -> DefaultAutofillDatabaseProvider {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Keep iOS from redirecting tests to the shared vault.
+        return try DefaultAutofillDatabaseProvider(file: file, key: key, fileStorageManager: TestDatabaseStorageManager(file: file))
+    }
+}
+
 extension AutofillVaultFactory {
     static func testFactory(databaseProvider: DefaultAutofillDatabaseProvider) -> AutofillVaultFactory {
         AutofillVaultFactory(makeCryptoProvider: {

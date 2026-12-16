@@ -43,6 +43,10 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
     var showTabsAndBookmarksBarOnFullScreen: Bool
     var syncAppIconWithTheme: Bool
     var didChangeAnyNewTabPageCustomizationSetting: Bool
+    var showTabsInSidebar: Bool
+    var isTabSidebarCompact: Bool
+    var tabSidebarWidth: Double?
+    var tabSidebarExpandsOnHover: Bool
 
     init(
         showFullURL: Bool = false,
@@ -65,7 +69,11 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
         didDismissHomePagePromotion: Bool = true,
         showTabsAndBookmarksBarOnFullScreen: Bool = false,
         syncAppIconWithTheme: Bool = false,
-        didChangeAnyNewTabPageCustomizationSetting: Bool = false
+        didChangeAnyNewTabPageCustomizationSetting: Bool = false,
+        showTabsInSidebar: Bool = false,
+        isTabSidebarCompact: Bool = false,
+        tabSidebarWidth: Double? = nil,
+        tabSidebarExpandsOnHover: Bool = false
     ) {
         self.showFullURL = showFullURL
         self.themeAppearance = themeAppearance
@@ -88,6 +96,10 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
         self.showTabsAndBookmarksBarOnFullScreen = showTabsAndBookmarksBarOnFullScreen
         self.syncAppIconWithTheme = syncAppIconWithTheme
         self.didChangeAnyNewTabPageCustomizationSetting = didChangeAnyNewTabPageCustomizationSetting
+        self.showTabsInSidebar = showTabsInSidebar
+        self.isTabSidebarCompact = isTabSidebarCompact
+        self.tabSidebarWidth = tabSidebarWidth
+        self.tabSidebarExpandsOnHover = tabSidebarExpandsOnHover
     }
 }
 #endif

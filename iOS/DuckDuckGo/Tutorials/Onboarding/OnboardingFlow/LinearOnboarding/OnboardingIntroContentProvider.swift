@@ -42,6 +42,7 @@ protocol OnboardingIntroContentProviding {
     var tryVPNContent: OnboardingTryVPNContent { get }
     var vpnActivationContent: OnboardingVPNActivationContent { get }
     var subscriptionReminderContent: OnboardingSubscriptionReminderContent { get }
+    var quickSetupContent: OnboardingQuickSetupContent { get }
 }
 
 struct OnboardingIntroContentProvider: OnboardingIntroContentProviding {
@@ -75,8 +76,7 @@ struct OnboardingIntroContentProvider: OnboardingIntroContentProviding {
 
 private extension OnboardingIntroContentProvider {
 
-    /// Duck.ai CPP install with the AI chat reason preset. The reason is preset only on iPhone, so iPad is excluded.
-    var isDuckAICPPInstallWithAIChatReason: Bool {
+    var isDuckAICPPSourceWithAIChatReason: Bool {
         onboardingSourceProvider() == .duckAICPP && downloadReasonProvider() == .privateAIChat
     }
 }
@@ -129,7 +129,7 @@ extension OnboardingIntroContentProvider {
 
     var introStepContent: OnboardingIntroStepContent {
         let introMessage = switch flowType {
-        case .default where isDuckAICPPInstallWithAIChatReason: UserText.Onboarding.DuckAICPP.Intro.message
+        case .default where isDuckAICPPSourceWithAIChatReason: UserText.Onboarding.DuckAICPP.Intro.message
         case .default: UserText.Onboarding.Rebranding.Intro.message
         case .duckAI: UserText.Onboarding.DuckAICPP.Intro.message
         }
@@ -161,6 +161,31 @@ extension OnboardingIntroContentProvider {
             restorePromptStepContent: restoreOnboardingContent,
             skipFlowStepContent: skipOnboardingContent,
             daxAnimation: .thumbUp
+        )
+    }
+
+}
+
+// MARK: - Content Provider + Quick Setup (Welcome back!)
+
+struct OnboardingQuickSetupContent: Equatable {
+    let title: String
+    let primaryCTA: String
+    let daxAnimation: DaxAnimation
+}
+
+extension OnboardingIntroContentProvider {
+
+    var quickSetupContent: OnboardingQuickSetupContent {
+        let primaryCTA = switch flowType {
+        case .default: UserText.Onboarding.Skip.confirmSkipOnboardingCTA
+        case .duckAI: UserText.Onboarding.DuckAICPP.Skip.confirmSkipOnboardingCTA
+        }
+
+        return OnboardingQuickSetupContent(
+            title: "\(UserText.Onboarding.QuickSetup.title)\n\(UserText.Onboarding.QuickSetup.message)",
+            primaryCTA: primaryCTA,
+            daxAnimation: .wingBottom
         )
     }
 

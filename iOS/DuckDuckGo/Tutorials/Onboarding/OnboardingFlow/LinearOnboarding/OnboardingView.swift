@@ -35,6 +35,9 @@ private enum BubbleBackedDialogMetrics {
     /// iPhone uses 0.0 (relies on padding), iPad uses percentage of screen height
     static let dialogVerticalOffsetPercentage = MetricBuilder<CGFloat>(default: 0.0)
         .iPad(portrait: 0.15, landscape: 0.05)
+
+    /// Space below the dialog, on top of the bottom safe area, so the last element can scroll clear of the home indicator.
+    static let bottomContentInset: CGFloat = 16
 }
 
 /// Timing constants shared by step transitions and in-place sub-view swaps
@@ -265,9 +268,14 @@ extension OnboardingView {
             let isDuckAIQueryStep = if case .duckAIQueryDialog = state.type { true } else { false }
 
             return GeometryReader { geometry in
+                // The scroll view extends under the bottom safe area (see `ignoresSafeArea` below), so content
+                // scrolls off the screen edge instead of being clipped above it. `bottomSafeArea` keeps the last
+                // element reachable above the home indicator.
+                let bottomSafeArea = geometry.safeAreaInsets.bottom
                 let defaultTopPadding = onboardingTheme.linearOnboardingMetrics.minTopMargin + configuration.additionalTopMargin
                 // On iPad we reduce the gap between dialog and background illustration by adding extra padding to the dialog by a percentage of screen height based on orientation.
-                let platformSpecificTopPadding = geometry.size.height * BubbleBackedDialogMetrics.dialogVerticalOffsetPercentage.build(v: verticalSizeClass, h: horizontalSizeClass)
+                // Uses the height above the safe area, as before the scroll view extended under it.
+                let platformSpecificTopPadding = (geometry.size.height - bottomSafeArea) * BubbleBackedDialogMetrics.dialogVerticalOffsetPercentage.build(v: verticalSizeClass, h: horizontalSizeClass)
                 let topPadding = defaultTopPadding + platformSpecificTopPadding
 
                 ScrollView(.vertical, showsIndicators: false) {
@@ -279,6 +287,7 @@ extension OnboardingView {
                             .frame(width: geometry.size.width, alignment: .center)
                             .padding(.top, topPadding)
                     }
+                    .padding(.bottom, bottomSafeArea + BubbleBackedDialogMetrics.bottomContentInset)
                     .frame(minHeight: geometry.size.height, alignment: .top)
                     .background {
                         GeometryReader { proxy in
@@ -294,7 +303,8 @@ extension OnboardingView {
                     dialogContentHeight = height
                 }
             }
-            .padding()
+            .ignoresSafeArea(.container, edges: .bottom)
+            .padding([.horizontal, .top])
             .opacity(isDuckAIQueryExitTransitionActive && isDuckAIQueryStep ? 0 : 1)
         }
 
@@ -341,13 +351,15 @@ extension OnboardingView {
                     restoreAction: {
                         model.restoreSyncAccountAction()
                         animateContentTransition {
-                            model.startOnboardingAction(isResumingOnboarding: false)
+                            model.continueAfterRestoreAction()
                         }
                     },
                     skipAction: {
                         model.restorePromptSkipAction()
                         model.skipOnboardingAction()
                     },
+                    routing: model.returningUserIntroRouting,
+                    showQuickSetupAction: showQuickSetup,
                     onSkipOnboardingPresented: {
                         model.skipOnboardingPresented()
                     }
@@ -364,11 +376,28 @@ extension OnboardingView {
                         }
                     },
                     skipAction: model.skipOnboardingAction,
+                    routing: model.returningUserIntroRouting,
+                    showQuickSetupAction: showQuickSetup,
                     onSkipOnboardingPresented: {
                         model.skipOnboardingPresented()
                     }
                 )
             }
+        }
+
+        private func showQuickSetup() {
+            animateContentTransition {
+                model.showQuickSetupAction()
+            }
+        }
+
+        private func quickSetupView(content: OnboardingQuickSetupContent) -> some View {
+            QuickSetupContent(
+                content: content,
+                model: model.quickSetupViewModel,
+                isVisible: $showBubbleContent,
+                startBrowsingAction: model.confirmQuickSetupAction
+            )
         }
 
         private func setDefaultBrowserView(content: OnboardingComparisonContent) -> some View {
@@ -494,6 +523,8 @@ extension OnboardingView {
                 searchExperienceSelectionView(content: content)
             case let .duckAIQueryDialog(content):
                 duckAIQuerySelectionView(content: content)
+            case let .quickSetupDialog(content):
+                quickSetupView(content: content)
             }
         }
 
@@ -741,6 +772,8 @@ extension OnboardingView {
                 return content.daxAnimation
             case .duckAIQueryDialog(let content):
                 return content.daxAnimation
+            case .quickSetupDialog(let content):
+                return content.daxAnimation
             }
         }
 
@@ -907,6 +940,12 @@ private extension OnboardingView {
              .vpnActivationDialog, .subscriptionReminderDialog:
             return BubbleBackedDialogConfiguration(
                 tailOffset: tailLeadingOffset,
+                tailDirection: .leading,
+                isVisible: true
+            )
+        case .quickSetupDialog:
+            return BubbleBackedDialogConfiguration(
+                tailOffset: 0.27,
                 tailDirection: .leading,
                 isVisible: true
             )

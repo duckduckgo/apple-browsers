@@ -53,6 +53,14 @@ enum OnboardingSteps: String, CaseIterable {
     static let segmentedSteps: Set<OnboardingSteps> = [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode]
 }
 
+/// What the segmented onboarding saves: the reason the user picked, and where to restart after a relaunch
+struct OnboardingResumeSettings: StoringKeys {
+    /// Kept after onboarding ends, for features that tailor to the reason later
+    let downloadReason = StorageKey<String>(.onboardingDownloadReason)
+    /// The step the page showed last once a reason was picked, as the page names it
+    let step = StorageKey<String>(.onboardingResumeStep)
+}
+
 enum OnboardingRow: String, Decodable {
     case dock
     case dockInstructions = "dock-instructions"
@@ -126,6 +134,9 @@ protocol OnboardingActionsManaging {
     /// It is called every time the user ends an onboarding step with another step to show next
     func stepShown(step _: OnboardingSteps)
 
+    /// The step the page moves on to, or nil after the last one; saved so the segmented flow can resume there
+    func nextStep(_ next: String?)
+
     /// It is called in case of error loading the pages
     func reportException(with param: [String: String])
 
@@ -173,8 +184,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
-    /// The reason the user picked in the segmented onboarding, if any. Kept for this session only.
-    @MainActor private var downloadReason: OnboardingDownloadReason?
+    private let resumeStorage: any KeyedStoring<OnboardingResumeSettings>
+    /// The reason the user picked in the segmented onboarding, if any.
+    private var downloadReason: OnboardingDownloadReason? {
+        resumeStorage.downloadReason.flatMap(OnboardingDownloadReason.init(rawValue:))
+    }
     @MainActor private lazy var personalizationManager: OnboardingPersonalizationManaging = makePersonalizationManager()
     private var cancellables = Set<AnyCancellable>()
 
@@ -224,7 +238,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let flow = stepsAndPaths(for: resolveSegmentedCohort())
+        let cohort = resolveSegmentedCohort()
+        let flow = stepsAndPaths(for: cohort)
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
                                        steps: flow.steps.map(\.rawValue),
@@ -233,7 +248,22 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                                        locale: preferredLocale,
                                        region: regionCode(),
                                        platform: platform,
-                                       paths: flow.paths)
+                                       paths: flow.paths,
+                                       resume: resume(for: cohort))
+    }
+
+    /// Only treatment resumes: once the flag is off, for example, the saved step is dropped and onboarding starts over.
+    private func resume(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> OnboardingResume? {
+        guard cohort == .treatment else {
+            clearResumeStep()
+            return nil
+        }
+        guard let reason = downloadReason, let step = resumeStorage.step else { return nil }
+        return OnboardingResume(step: OnboardingSteps.downloadReason.rawValue, path: reason.rawValue, substep: step)
+    }
+
+    private func clearResumeStep() {
+        resumeStorage.step = nil
     }
 
     /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
@@ -390,6 +420,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
+        resumeStorage: any KeyedStoring<OnboardingResumeSettings> = UserDefaults.standard.keyedStoring(),
         makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
         self.navigation = navigationDelegate
@@ -409,6 +440,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
         self.chromeExtensionInstaller = chromeExtensionInstaller
+        self.resumeStorage = resumeStorage
         self.makePersonalizationManager = makePersonalizationManager
     }
 
@@ -566,7 +598,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @MainActor
     func setDownloadReason(_ reason: OnboardingDownloadReason) {
-        downloadReason = reason
+        resumeStorage.downloadReason = reason.rawValue
+        resumeStorage.step = nil
         personalizationManager.applyDefaults(for: reason)
         if reason == .privateAIChat {
             // As on iOS, private AI chat turns the address bar Search | Duck.ai toggle on.
@@ -618,6 +651,16 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         Logger.general.debug("Onboarding step completed: \("\(step)", privacy: .public)")
         fireStepCompletedPixel(for: step)
         fireSharedPixelOnStepCompletion(for: step)
+    }
+
+    func nextStep(_ next: String?) {
+        guard let next else {
+            clearResumeStep()
+            return
+        }
+        if downloadReason != nil {
+            resumeStorage.step = next
+        }
     }
 
     private func fireStepCompletedPixel(for step: OnboardingSteps) {
@@ -762,6 +805,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private func finishOnboarding() {
         guard !Self.isOnboardingFinished else { return }
         Self.isOnboardingFinished = true
+        clearResumeStep()
         navigation.updatePreventUserInteraction(prevent: false)
         Self.applyAdBlockingRolloutDuckPlayerDefaultIfNeeded(featureFlagger: featureFlagger)
         aiChatPreferencesStorage.userDidSeeToggleOnboarding = true

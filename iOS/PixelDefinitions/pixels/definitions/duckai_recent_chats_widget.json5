@@ -1,0 +1,17 @@
+// Duck.ai Recent Chats home-screen widget.
+{
+    "aichat_recent_chats_widget_chat_opened": {
+        "description": "Fires when the user taps a chat in the Duck.ai Recent Chats home-screen widget and the app opens that chat.",
+        "owners": ["Bunn"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "aichat_recent_chats_widget_new_chat_opened": {
+        "description": "Fires when the user taps the new chat button, or any other area outside a chat row, in the Duck.ai Recent Chats home-screen widget and the app opens Duck.ai for a new chat.",
+        "owners": ["Bunn"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    }
+}

@@ -42,6 +42,23 @@ enum OnboardingSteps: String, CaseIterable {
     case topSitesPicker
     case addressBarMode
     case searchOrChat
+    case downloadReason
+    case aiModel
+    case aiSearchSettings
+    case adBlocking
+    case keepDuckAI
+    case newTabMode
+
+    /// Steps only the segmented onboarding treatment shows.
+    static let segmentedSteps: Set<OnboardingSteps> = [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode]
+}
+
+/// What the segmented onboarding saves: the reason the user picked, and where to restart after a relaunch
+struct OnboardingResumeSettings: StoringKeys {
+    /// Kept after onboarding ends, for features that tailor to the reason later
+    let downloadReason = StorageKey<String>(.onboardingDownloadReason)
+    /// The step the page showed last once a reason was picked, as the page names it
+    let step = StorageKey<String>(.onboardingResumeStep)
 }
 
 enum OnboardingRow: String, Decodable {
@@ -117,6 +134,9 @@ protocol OnboardingActionsManaging {
     /// It is called every time the user ends an onboarding step with another step to show next
     func stepShown(step _: OnboardingSteps)
 
+    /// The step the page moves on to, or nil after the last one; saved so the segmented flow can resume there
+    func nextStep(_ next: String?)
+
     /// It is called in case of error loading the pages
     func reportException(with param: [String: String])
 
@@ -161,12 +181,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
-    private let pixelFiring: PixelFiring?
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
-    /// The reason the user picked in the segmented onboarding, if any. Kept for this session only.
-    @MainActor private var downloadReason: OnboardingDownloadReason?
+    private let resumeStorage: any KeyedStoring<OnboardingResumeSettings>
+    /// The reason the user picked in the segmented onboarding, if any.
+    private var downloadReason: OnboardingDownloadReason? {
+        resumeStorage.downloadReason.flatMap(OnboardingDownloadReason.init(rawValue:))
+    }
     @MainActor private lazy var personalizationManager: OnboardingPersonalizationManaging = makePersonalizationManager()
     private var cancellables = Set<AnyCancellable>()
 
@@ -216,18 +238,32 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let activeSteps = steps(for: resolveSegmentedCohort())
-        // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
-        let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
+        let cohort = resolveSegmentedCohort()
+        let flow = stepsAndPaths(for: cohort)
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
-                                       exclude: excludedSteps.map(\.rawValue),
-                                       steps: activeSteps.map(\.rawValue),
+                                       steps: flow.steps.map(\.rawValue),
                                        order: "v4",
                                        env: env,
                                        locale: preferredLocale,
                                        region: regionCode(),
-                                       platform: platform)
+                                       platform: platform,
+                                       paths: flow.paths,
+                                       resume: resume(for: cohort))
+    }
+
+    /// Only treatment resumes: once the flag is off, for example, the saved step is dropped and onboarding starts over.
+    private func resume(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> OnboardingResume? {
+        guard cohort == .treatment else {
+            clearResumeStep()
+            return nil
+        }
+        guard let reason = downloadReason, let step = resumeStorage.step else { return nil }
+        return OnboardingResume(step: OnboardingSteps.downloadReason.rawValue, path: reason.rawValue, substep: step)
+    }
+
+    private func clearResumeStep() {
+        resumeStorage.step = nil
     }
 
     /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
@@ -236,18 +272,49 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
     }
 
-    private func steps(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> [OnboardingSteps] {
+    /// The steps and paths the page gets for the segmented onboarding cohort.
+    private func stepsAndPaths(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> (steps: [OnboardingSteps], paths: OnboardingPaths?) {
         switch cohort {
         case .treatment:
             Logger.general.debug("Segmented onboarding cohort: treatment")
-            // Same steps as control until the download reason steps are added.
-            return OnboardingSteps.allCases.filter(isStepActive)
+            // The rest of the steps come from the path of the reason the user picks.
+            return ([.welcome, .getStarted, .downloadReason], downloadReasonPaths)
         case .control:
             Logger.general.debug("Segmented onboarding cohort: control")
-            return OnboardingSteps.allCases.filter(isStepActive)
+            return (standardSteps, nil)
         case nil:
             Logger.general.debug("Segmented onboarding cohort: not enrolled")
-            return OnboardingSteps.allCases.filter(isStepActive)
+            return (standardSteps, nil)
+        }
+    }
+
+    /// Today's onboarding steps.
+    private var standardSteps: [OnboardingSteps] {
+        OnboardingSteps.allCases.filter { !OnboardingSteps.segmentedSteps.contains($0) && isStepActive($0) }
+    }
+
+    /// The steps of each download reason macOS supports, without the ones this user can't be shown.
+    private var downloadReasonPaths: OnboardingPaths {
+        let reasons: [OnboardingDownloadReason] = [.browserPrivately, .privateAIChat, .noAI, .blockAds]
+        let paths = reasons.map { reason in
+            (reason.rawValue, OnboardingPath(steps: Self.steps(for: reason).filter(isStepActive).map(\.rawValue)))
+        }
+        return OnboardingPaths(downloadReason: Dictionary(uniqueKeysWithValues: paths))
+    }
+
+    private static func steps(for reason: OnboardingDownloadReason) -> [OnboardingSteps] {
+        switch reason {
+        case .browserPrivately:
+            return [.makeDefaultSingle, .systemSettings, .customize, .topSitesPicker, .addressBarMode, .searchOrChat]
+        case .privateAIChat:
+            return [.makeDefaultSingle, .aiModel, .systemSettings, .customize, .newTabMode, .searchOrChat]
+        case .noAI:
+            return [.makeDefaultSingle, .aiSearchSettings, .systemSettings, .customize, .topSitesPicker, .keepDuckAI, .searchOrChat]
+        case .blockAds:
+            return [.makeDefaultSingle, .adBlocking, .systemSettings, .customize, .topSitesPicker, .addressBarMode, .searchOrChat]
+        case .vpn:
+            // Not offered on macOS.
+            return []
         }
     }
 
@@ -264,6 +331,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             // The Duck.ai path's dialogs need the rebranded layout, which needs macOS 13.
             guard #available(macOS 13, *) else { return false }
             return featureFlagger.isFeatureOn(.onboardingSearchOrChat)
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            return true
         }
     }
 
@@ -350,8 +419,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
-        pixelFiring: PixelFiring? = PixelKit.shared,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
+        resumeStorage: any KeyedStoring<OnboardingResumeSettings> = UserDefaults.standard.keyedStoring(),
         makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
         self.navigation = navigationDelegate
@@ -370,8 +439,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
-        self.pixelFiring = pixelFiring
         self.chromeExtensionInstaller = chromeExtensionInstaller
+        self.resumeStorage = resumeStorage
         self.makePersonalizationManager = makePersonalizationManager
     }
 
@@ -479,16 +548,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
-        fireTopSitesPickerPixels(for: sites.map { TopSitesPickerSitePixel.Site(rawValue: $0.id) ?? .other })
-    }
-
-    /// The count always goes out; which sites were picked only while privacy allows it, one pixel per site.
-    private func fireTopSitesPickerPixels(for pickedSites: [TopSitesPickerSitePixel.Site]) {
-        guard !pickedSites.isEmpty else { return }
-        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: pickedSites.count)))
-        guard featureFlagger.isFeatureOn(.onboardingFavoritesStepSitePixels) else { return }
-        for site in pickedSites {
-            pixelFiring?.fire(TopSitesPickerSitePixel.sitePicked(site), frequency: .uniqueByNameAndParameters)
+        if !sites.isEmpty {
+            onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: sites.count)))
         }
     }
 
@@ -515,7 +576,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     func setDuckAiInAddressBar(enabled: Bool) {
         aiChatPreferencesStorage.showSearchAndDuckAIToggle = enabled
-        guard featureFlagger.isFeatureOn(.aiChatOnboardingToggleAffectsNtpAndDdg) else { return }
         aiChatPreferencesStorage.showShortcutOnNewTabPage = enabled
         homepageSearchModeSeedPersistor.pendingShowSearchModeToggle = enabled
     }
@@ -538,7 +598,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @MainActor
     func setDownloadReason(_ reason: OnboardingDownloadReason) {
-        downloadReason = reason
+        resumeStorage.downloadReason = reason.rawValue
+        resumeStorage.step = nil
         personalizationManager.applyDefaults(for: reason)
         if reason == .privateAIChat {
             // As on iOS, private AI chat turns the address bar Search | Duck.ai toggle on.
@@ -592,6 +653,16 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         fireSharedPixelOnStepCompletion(for: step)
     }
 
+    func nextStep(_ next: String?) {
+        guard let next else {
+            clearResumeStep()
+            return
+        }
+        if downloadReason != nil {
+            resumeStorage.step = next
+        }
+    }
+
     private func fireStepCompletedPixel(for step: OnboardingSteps) {
         let pixel: GeneralPixel?
         switch step {
@@ -607,14 +678,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .onboardingStepCompleteCleanerBrowsing
         case .customize:
             pixel = .onboardingStepCompleteCustomize
-        case .addressBarMode:
-            // No pixel for addressBarMode as it's the last step before final
-            pixel = nil
         case .topSitesPicker:
             // Measured with the shared onboarding pixel only, from addFavorites.
             pixel = nil
-        case .searchOrChat:
-            // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
+        case .addressBarMode, .searchOrChat, .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Newer steps have no step-complete pixel; the cross-platform onboarding pixels (`OnboardingSharedPixelEvent`) measure them.
             pixel = nil
         }
         if let pixel {
@@ -660,6 +728,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
             pixel = nil
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Added with the segmented onboarding pixels.
+            pixel = nil
         }
         if let pixel {
             onboardingSharedPixelHandler.fire(pixel)
@@ -690,6 +761,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .topSitesPicker(.shown)
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Added with the segmented onboarding pixels.
+            pixel = nil
         }
         if let pixel {
             onboardingSharedPixelHandler.fire(pixel)
@@ -731,6 +805,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private func finishOnboarding() {
         guard !Self.isOnboardingFinished else { return }
         Self.isOnboardingFinished = true
+        clearResumeStep()
         navigation.updatePreventUserInteraction(prevent: false)
         Self.applyAdBlockingRolloutDuckPlayerDefaultIfNeeded(featureFlagger: featureFlagger)
         aiChatPreferencesStorage.userDidSeeToggleOnboarding = true

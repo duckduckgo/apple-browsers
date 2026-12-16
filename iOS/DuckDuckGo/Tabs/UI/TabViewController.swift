@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import OfflineGames
 import WebKit
 import Core
 import Combine
@@ -233,8 +234,15 @@ class TabViewController: UIViewController {
     private enum ActionableErrorPage {
         case safariRedirectLoop(URL)
         case tabTermination
+        case offlineGame
     }
-    private var actionableErrorPage: ActionableErrorPage?
+    private var actionableErrorPage: ActionableErrorPage? {
+        didSet { errorReportBrokenSiteButton.setNeedsUpdateConfiguration() }
+    }
+    var isOfferingOfflineGame: Bool {
+        guard case .offlineGame = actionableErrorPage else { return false }
+        return true
+    }
     private var isAfterTabTermination: Bool {
         guard case .tabTermination = actionableErrorPage else { return false }
         return true
@@ -274,6 +282,7 @@ class TabViewController: UIViewController {
     }
     
     weak var delegate: TabDelegate?
+    private(set) var isBrowserUiLocked = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -835,7 +844,7 @@ class TabViewController: UIViewController {
     let devicePlatform: DevicePlatformProviding.Type
     let sharedSecureVault: (any AutofillSecureVault)?
     let privacyStats: PrivacyStatsProviding
-    private let pixelFiring: (any PixelKitFiring)?
+    let pixelFiring: (any PixelKitFiring)?
     private let tabTerminationErrorPageInstrumentation: any TabTerminationErrorPageInstrumenting
     private lazy var terminationReloadMonitor = TerminationReloadMonitor(pixelFiring: pixelFiring)
     private let freezeMonitor: WebContentFreezeMonitor
@@ -1847,10 +1856,8 @@ class TabViewController: UIViewController {
         let userContentController = UserContentController(
             assetsPublisher: makeTabContentBlockingAssetsPublisher(mediaCaptureUserScript: mediaCaptureUserScript),
             privacyConfigurationManager: privacyConfigurationManager,
-            earlyAccessHandlers: [mediaCaptureUserScript],
             replyToUnavailableHandlers: isSitePermissionsEnabled
         )
-        userContentController.addUserScript(mediaCaptureUserScript.makeWKUserScriptSync())
         configuration.userContentController = userContentController
         userContentController.delegate = self
 
@@ -2528,6 +2535,13 @@ class TabViewController: UIViewController {
         actionableErrorPage = nil
     }
 
+    private func showOfflineGameButton() {
+        actionableErrorPage = .offlineGame
+        errorReportBrokenSiteButton.setTitle(UserText.offlineGamesPlayButton, for: .normal)
+        errorReportBrokenSiteButton.isHidden = false
+        error.layoutIfNeeded()
+    }
+
     private func showSafariRedirectLoopError(for url: URL) {
         actionableErrorPage = .safariRedirectLoop(url)
         setNativeErrorPageVisible(true)
@@ -2617,6 +2631,19 @@ class TabViewController: UIViewController {
     private func showBars(animated: Bool = true) {
         // resetBars syncs BarsAnimator's state; setBarsHidden alone leaves it stale and the chrome can stick hidden.
         chromeDelegate?.resetBars(animated: animated)
+    }
+
+    var canRequestHideToolbar: Bool {
+        devicePlatform.isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
+            && url != nil && !isAITab && !isLoading && !isError
+            && !specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+            && chromeDelegate?.canHideBars != false
+            && chromeDelegate?.isChromeScrollInteractionDisabled != true
+    }
+
+    func requestHideToolbar() {
+        guard canRequestHideToolbar, delegate?.tabDidRequestHideToolbar(self) == true else { return }
+        pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
     }
 
     private func hideBars(animated: Bool = true) {
@@ -3351,7 +3378,7 @@ extension TabViewController: WKNavigationDelegate {
             isTranslating = true
             self?.translatePage(offer, entry: .banner)
         }
-        pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
+        pageTranslationInstrumentation?.fire(.bannerShown)
     }
 
     /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
@@ -3408,11 +3435,10 @@ extension TabViewController: WKNavigationDelegate {
             translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
                 guard let self, pageLoads == pageLoad else { return }
-                pageTranslationInstrumentation?.fire(.downloadSheetConfirmed(pair: offer.pairID))
                 self.startTranslation(offer, downloading: true, entry: entry)
             }
             present(sheet, animated: true)
-            pageTranslationInstrumentation?.fire(.downloadSheetShown(pair: offer.pairID))
+            pageTranslationInstrumentation?.fire(.downloadSheetShown)
         }
     }
 
@@ -4930,9 +4956,7 @@ extension TabViewController: WKNavigationDelegate {
             performBlobNavigation(navigationAction, completion: completion)
         
         case .duck:
-            if navigationAction.isTargetingMainFrame {
-                duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
-            }
+            handleDuckNavigation(navigationAction, to: url)
             completion(.cancel)
 
         case .unknown:
@@ -5082,6 +5106,9 @@ extension TabViewController: WKNavigationDelegate {
         if !(error.failedUrl?.isCustomURLScheme() ?? false) {
             url = error.failedUrl
             showError(message: error.localizedDescription)
+            if OfflineGame.isOffline(error), isOfflineGamesEnabled {
+                showOfflineGameButton()
+            }
             PixelKit.fire(Pixel.Event.webViewErrorPageShown)
         }
 
@@ -5759,15 +5786,16 @@ extension TabViewController: WKUIDelegate {
 // MARK: - UIGestureRecognizerDelegate
 extension TabViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if isShowBarsTap(gestureRecognizer) {
-            return true
-        }
-        return false
+        guard isShowBarsTap(gestureRecognizer) else { return false }
+        // The fallback reveal area can overlap page content, so let those taps reach the page.
+        gestureRecognizer.cancelsTouchesInView = isBottom(yPosition: gestureRecognizer.location(in: view).y)
+        return true
     }
 
     private func isShowBarsTap(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        let y = gestureRecognizer.location(in: self.view).y
-        return gestureRecognizer == showBarsTapGestureRecogniser && chromeDelegate?.isToolbarHidden == true && isBottom(yPosition: y)
+        guard gestureRecognizer === showBarsTapGestureRecogniser, chromeDelegate?.isToolbarHidden == true else { return false }
+        let y = gestureRecognizer.location(in: view).y
+        return isBottom(yPosition: y) || (chromeDelegate?.isToolbarHiddenByUser == true && y > view.bounds.maxY - 44)
     }
 
     private func isBottom(yPosition y: CGFloat) -> Bool {
@@ -5775,6 +5803,10 @@ extension TabViewController: UIGestureRecognizerDelegate {
         let bottomOfWebViewInTabView = webViewFrameInTabView.maxY - webView.scrollView.contentInset.bottom
 
         return y > bottomOfWebViewInTabView
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherRecognizer: UIGestureRecognizer) -> Bool {
+        isShowBarsTap(gestureRecognizer) && !isBottom(yPosition: gestureRecognizer.location(in: view).y)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherRecognizer: UIGestureRecognizer) -> Bool {
@@ -5787,7 +5819,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
         // the second tap of a quick two-tap sequence back while they arbitrate, and it is dropped
         // rather than delivered - so typing on an on-screen keyboard loses alternate keypresses.
         // Claim nothing unless this tap could actually fire.
-        guard isShowBarsTap(gestureRecognizer) else {
+        guard isShowBarsTap(gestureRecognizer), isBottom(yPosition: gestureRecognizer.location(in: view).y) else {
             return false
         }
 
@@ -5834,6 +5866,18 @@ extension TabViewController: UIGestureRecognizerDelegate {
     }
 
     func refresh() {
+        requeryLogic.onRefresh()
+        let url = reloadPage()
+
+        refreshCountSinceLoad += 1
+        if let url {
+            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
+        }
+    }
+
+    /// Reloads the page, or retries the failed one, without counting it as a user refresh.
+    @discardableResult
+    private func reloadPage() -> URL? {
         userDidRequestNavigation()
         let url: URL?
         if isError || webView.url == nil {
@@ -5841,19 +5885,14 @@ extension TabViewController: UIGestureRecognizerDelegate {
         } else {
             url = webView.url
         }
-        
-        requeryLogic.onRefresh()
+
         if isError || webView.url == nil, let url = url {
             let retriesInitialPrompt = initialAIChatPromptSession.willRetryFailedNavigation()
             load(url: url, shouldCancelPendingAIChatTabAttachmentPrompt: webView.url != nil && !retriesInitialPrompt)
         } else {
             reload()
         }
-
-        refreshCountSinceLoad += 1
-        if let url {
-            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
-        }
+        return url
     }
 
     func zoomIn() {
@@ -5949,6 +5988,9 @@ extension TabViewController: UserContentControllerDelegate {
                                                         presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
         }
         userScripts.aiChatUserScript.connectInitialPromptSession(initialAIChatPromptSession)
+        userScripts.aiChatUserScript.setTabSwitcherAttachmentChatProvider { [weak self] in
+            self?.tabModel.startedWithTabSwitcherAttachments == true
+        }
         aiChatContextualSheetCoordinator.pageContextHandler.resubscribe()
 
         // Setup DaxEasterEgg handler only for DuckDuckGo search pages
@@ -6005,9 +6047,42 @@ extension TabViewController: UserContentControllerDelegate {
         case .tabTermination:
             tabTerminationErrorPageInstrumentation.reloadSelected()
             refresh()
+        case .offlineGame:
+            presentOfflineGames { [weak self] in self?.reloadPage() }
         case nil:
             return
         }
+    }
+
+    private func handleDuckNavigation(_ navigationAction: WKNavigationAction, to url: URL) {
+        guard navigationAction.isTargetingMainFrame else { return }
+        guard url.host == OfflineGame.indexURL.host, isOfflineGamesEnabled else {
+            duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
+            return
+        }
+        // Only a load the app started (address bar, bookmark) opens the games, never a page navigating here.
+        guard pendingNativeLoadURL?.scheme == url.scheme, pendingNativeLoadURL?.host == url.host else { return }
+        pendingNativeLoadURL = nil
+        // Like a URL tabURLInterceptor cancels: keep the tab's page, or close a tab that has none.
+        self.url = webView.url
+        presentOfflineGames { [weak self] in
+            guard let self, self.currentlyLoadedURL == nil else { return }
+            self.delegate?.tabDidRequestClose(self)
+        }
+    }
+
+    // The games need BroadcastChannel, missing before iOS 15.4, and the app drops iOS 15 soon.
+    private var isOfflineGamesEnabled: Bool {
+        guard #available(iOS 16, *) else { return false }
+        return featureFlagger.isFeatureOn(.offlineGames)
+    }
+
+    private func presentOfflineGames(onClose: (() -> Void)? = nil) {
+        let games = OfflineGameViewController(dataStore: webView.configuration.websiteDataStore)
+        games.onClose = onClose
+        let navigation = UINavigationController(rootViewController: games)
+        navigation.modalPresentationStyle = .fullScreen
+        present(navigation, animated: true)
     }
 
     @objc
@@ -6020,6 +6095,9 @@ extension TabViewController: UserContentControllerDelegate {
         case .safariRedirectLoop:
             SafariRedirectPixel.reportBrokenSiteFromErrorPage.fireDailyAndCount()
             entryPoint = .errorPage
+        case .offlineGame:
+            presentOfflineGames { [weak self] in self?.reloadPage() }
+            return
         case nil:
             return
         }
@@ -6123,7 +6201,11 @@ extension TabViewController: TrackerProtectionSubfeatureDelegate {
 extension TabViewController: BrowserUiLockSubfeatureDelegate {
 
     func browserUiLockSubfeature(_ subfeature: BrowserUiLockSubfeature, didChangeLocked isLocked: Bool) {
-        pullToRefreshViewAdapter?.setContentLocked(isLocked)
+        let locksPullToRefresh = isLocked && privacyConfigurationManager.privacyConfig.isEnabled(featureKey: .browserUiLock)
+        pullToRefreshViewAdapter?.setContentLocked(locksPullToRefresh)
+        guard isBrowserUiLocked != isLocked else { return }
+        isBrowserUiLocked = isLocked
+        delegate?.tabDidChangeBrowserUiLock(self)
     }
 }
 

@@ -45,7 +45,8 @@ final class AutoClearUITests: UITestCase {
             enableAutoClear()
         }
 
-        let exampleURL = "https://example.com/"
+        let secondSite = try LocalUITestWebsite()
+        let secondAddress = "\(secondSite.hostAndPort)\(LocalUITestWebsite.Page.second.path)"
         let originalTabs = XCTContext.runActivity(named: "Seed both counters and open a different site") { _ in
             site.open(.storage, in: app)
             assertEmptyStorageCounters()
@@ -55,11 +56,7 @@ final class AutoClearUITests: UITestCase {
             app.assertPageContains("Storage Counter: 1")
 
             app.openNewTab()
-            app.enterSearchText("\(exampleURL)\r")
-            let examplePage = app.webViews.otherElements["Example Domain"].staticTexts.matching(
-                NSPredicate(format: "label BEGINSWITH %@", "This domain is for use in documentation examples")
-            ).firstMatch
-            XCTAssertTrue(examplePage.waitForExistence(timeout: UITestTimeouts.navigation))
+            secondSite.open(.second, in: app)
 
             app.openTabSwitcher()
             app.assertTabCount(2)
@@ -70,7 +67,7 @@ final class AutoClearUITests: UITestCase {
 
         XCTContext.runActivity(named: "Resume the backgrounded app and verify both tabs were replaced") { _ in
             backgroundAndActivate()
-            assertBlankBrowser(excluding: exampleURL)
+            assertBlankBrowser(excluding: secondAddress)
             app.openTabSwitcher()
             app.assertTabCount(1)
             let privateTabCount = app.browserWindow.descendants(matching: .any)

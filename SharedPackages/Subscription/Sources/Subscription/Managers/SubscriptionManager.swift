@@ -60,7 +60,8 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
     /// Confirm a purchase with a platform signature
     func confirmPurchase(signature: String, experimentAttribution: PurchaseExperimentAttribution?) async throws -> DuckDuckGoSubscription
 
-    /// Delivers a `.purchased` update to the update streams.
+    /// Delivers a `.purchased` update to the update streams, and ends any pending activation, so the activation check doesn't
+    /// report the same purchase again.
     /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown.
     func reportPurchase(isFreeTrial: Bool?)
 
@@ -577,7 +578,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     }
 
     public func reportPurchase(isFreeTrial: Bool?) {
-        updateBroadcaster.update { [.purchased(isFreeTrial: isFreeTrial)] }
+        updateBroadcaster.update {
+            guard process == .browser, userDefaults.pendingActivation != nil else { return [.purchased(isFreeTrial: isFreeTrial)] }
+            userDefaults.pendingActivation = nil
+            return [.activationPendingChanged, .purchased(isFreeTrial: isFreeTrial)]
+        }
     }
 
     // MARK: - Pending activation

@@ -78,7 +78,7 @@ final class ApplicationLockUITests: UITestCase {
 
     private func setApplicationLock(enabled: Bool, file: StaticString = #filePath, line: UInt = #line) {
         app.openBrowsingMenuItem("Browser.Menu.Settings", file: file, line: line)
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: UITestTimeouts.elementExistence),
+        XCTAssertTrue(app.buttons["Settings.Button.Done"].waitForExistence(timeout: UITestTimeouts.elementExistence),
                       "Settings did not appear.", file: file, line: line)
 
         let general = app.buttons["Settings.Main.General"]
@@ -88,12 +88,16 @@ final class ApplicationLockUITests: UITestCase {
         let identifiedSwitch = app.switches.matching(identifier: "Settings.General.ApplicationLock").firstMatch
         XCTAssertTrue(identifiedSwitch.waitForExistence(timeout: UITestTimeouts.elementExistence),
                       "The Application Lock switch did not appear.", file: file, line: line)
-        // SwiftUI can give the same identifier to the wrapper. Read and tap the native switch.
-        let nativeSwitch = identifiedSwitch.switches.matching(NSPredicate(format: "identifier == %@", "")).element
-        let applicationLock = nativeSwitch.exists ? nativeSwitch : identifiedSwitch
+        // SwiftUI can expose both a row-sized switch and the accessory itself.
+        let accessorySwitch = identifiedSwitch.switches.firstMatch
+        let applicationLock = accessorySwitch.exists ? accessorySwitch : identifiedSwitch
         XCTAssertEqual(applicationLock.value as? String, enabled ? "0" : "1",
                        "Unexpected Application Lock state before the tap.", file: file, line: line)
-        applicationLock.tapWhenHittable(in: app, file: file, line: line)
+        XCTAssertTrue(applicationLock.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence),
+                      "The Application Lock switch did not become tappable.", file: file, line: line)
+        // The switch's center tap can leave it on. Tap the thumb at its current position.
+        let thumb = CGVector(dx: enabled ? 0.25 : 0.75, dy: 0.5)
+        applicationLock.coordinate(withNormalizedOffset: thumb).tap()
         XCTAssertTrue(applicationLock.wait(for: \XCUIElement.value, equals: enabled ? "1" : "0", timeout: UITestTimeouts.elementExistence),
                       "Application Lock did not change state.", file: file, line: line)
     }

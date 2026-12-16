@@ -46,6 +46,11 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
     }
 
     @MainActor
+    func testImageDownloadRejectsZeroFileSizeLimit() {
+        XCTAssertNil(ImageLongPressMenu.imageDownloadByteLimit(maxFileSizeMB: 0))
+    }
+
+    @MainActor
     func testLongPressImageDecodesRasterAndRejectsUnsupportedPayloads() throws {
         let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQzVoFAAHBASrxXZm9AAAAAElFTkSuQmCC"))
         XCTAssertNotNil(ImageLongPressMenu.decode(png))

@@ -1,0 +1,6 @@
+/* Name of the action in the system share sheet that opens shared content in a new Duck.ai chat */
+"CFBundleDisplayName" = "Preguntar a Duck.ai";
+
+/* Bundle name */
+"CFBundleName" = "Extensión para compartir de AskDuckAi";
+

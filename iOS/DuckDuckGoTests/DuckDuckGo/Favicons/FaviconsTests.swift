@@ -42,8 +42,7 @@ class FaviconsTests: XCTestCase {
         mockObjectID = BookmarkUtils.fetchRootFolder(inMemoryStore.viewContext)?.objectID
         XCTAssertNotNil(mockObjectID)
 
-        favicons = Favicons(sourcesProvider: DefaultFaviconSourcesProvider(),
-                            downloader: NotFoundCachingDownloader())
+        favicons = Favicons(sourcesProvider: DefaultFaviconSourcesProvider())
 
         Favicons.Constants.tabsCache.clearDiskCache()
         Favicons.Constants.tabsCache.clearMemoryCache()
@@ -66,14 +65,6 @@ class FaviconsTests: XCTestCase {
         let options = favicons.kfOptions(forDomain: Constants.exampleDomain, usingCache: .tabs)
 
         switch options?[0] {
-        case .downloader(let downloader):
-            XCTAssertTrue(downloader === favicons.downloader)
-
-        default:
-            XCTFail("Unexpected option")
-        }
-        
-        switch options?[1] {
         case .requestModifier(let modifier):
             XCTAssertTrue(modifier as AnyObject === Favicons.Constants.requestModifier)
             
@@ -81,7 +72,7 @@ class FaviconsTests: XCTestCase {
             XCTFail("Unexpected option")
         }
 
-        switch options?[2] {
+        switch options?[1] {
         case .targetCache(let cache):
             XCTAssertTrue(cache === Favicons.Constants.caches[.tabs])
             
@@ -90,18 +81,16 @@ class FaviconsTests: XCTestCase {
         }
 
         // release builds will set an explicit 7 day, test builds use a smaller expiry
-        switch options?[3] {
+        switch options?[2] {
         case .diskCacheExpiration: break
 
         default:
             XCTFail("Unexpected option")
         }
         
-        switch options?[4] {
+        switch options?[3] {
         case .alternativeSources(let sources):
-            XCTAssertEqual(2, sources.count)
-            XCTAssertEqual(sources[0].url, URL(string: "https://example.com/favicon.ico")!)
-            XCTAssertEqual(sources[1].url, URL(string: "http://example.com/favicon.ico")!)
+            XCTAssertEqual(sources.map(\.url), [URL(string: "https://example.com/favicon.ico")!])
 
         default:
             XCTFail("Unexpected option")

@@ -46,10 +46,11 @@ final class UnifiedToggleInputAttachmentsStripView: UIView {
     func setLongPressImageLoading(_ isLoading: Bool) {
         guard isLoading != showsLongPressImageLoading else { return }
         if isLoading {
-            let chip = AIChatContextChipView(style: contextChipStyle)
+            let chip = AIChatContextChipView(
+                style: contextChipStyle,
+                loadingAccessibility: (label: UserText.imageMenuLoading, identifier: "AIChat.LongPressImage.Loading")
+            )
             chip.configure(state: .loading)
-            chip.accessibilityLabel = UserText.imageMenuLoading
-            chip.accessibilityIdentifier = "AIChat.LongPressImage.Loading"
             stackView.insertArrangedSubview(chip, at: 0)
             longPressImageLoadingChip = chip
         } else {

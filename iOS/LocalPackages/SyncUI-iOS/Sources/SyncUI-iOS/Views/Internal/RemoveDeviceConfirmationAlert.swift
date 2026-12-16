@@ -23,28 +23,15 @@ struct RemoveDeviceConfirmationAlert: ViewModifier {
 
     @Binding var isPresented: Bool
     let deviceName: String
-    let isImprovedPairingFlowEnabled: Bool
     let onConfirm: () -> Void
 
     func body(content: Content) -> some View {
-        content.alert(title, isPresented: $isPresented) {
+        content.alert(UserText.simplifiedRemoveDeviceConfirmTitle(deviceName), isPresented: $isPresented) {
             Button(UserText.cancelButton, role: .cancel) {}
-            Button(confirmButtonTitle, role: .destructive, action: onConfirm)
+            Button(UserText.simplifiedRemoveDeviceConfirmAction, role: .destructive, action: onConfirm)
         } message: {
-            Text(message)
+            Text(UserText.simplifiedRemoveDeviceConfirmMessage(deviceName))
         }
-    }
-
-    private var title: String {
-        isImprovedPairingFlowEnabled ? UserText.simplifiedRemoveDeviceConfirmTitle(deviceName) : UserText.removeDeviceTitle
-    }
-
-    private var message: String {
-        isImprovedPairingFlowEnabled ? UserText.simplifiedRemoveDeviceConfirmMessage(deviceName) : UserText.removeDeviceMessage(deviceName)
-    }
-
-    private var confirmButtonTitle: String {
-        isImprovedPairingFlowEnabled ? UserText.simplifiedRemoveDeviceConfirmAction : UserText.removeDeviceButton
     }
 }
 
@@ -52,11 +39,9 @@ extension View {
 
     func removeDeviceConfirmationAlert(isPresented: Binding<Bool>,
                                        deviceName: String,
-                                       isImprovedPairingFlowEnabled: Bool,
                                        onConfirm: @escaping () -> Void) -> some View {
         modifier(RemoveDeviceConfirmationAlert(isPresented: isPresented,
                                                deviceName: deviceName,
-                                               isImprovedPairingFlowEnabled: isImprovedPairingFlowEnabled,
                                                onConfirm: onConfirm))
     }
 }

@@ -3679,18 +3679,6 @@
         }
       }
     },
-    "aichat.attachment.removed.model" : {
-      "comment" : "Warning under a model in the Duck.ai model picker when switching to that model would remove attachments added to the prompt",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Attachments will be removed"
-          }
-        }
-      }
-    },
     "aichat.attachment.tab.count.limit" : {
       "comment" : "Error message displayed when the user has added more open tabs than are allowed. Parameter is the maximum number of tabs.",
       "extractionState" : "extracted_with_value",
@@ -3999,6 +3987,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Формат не поддерживается. Прикрепите файл в %@."
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.attachments" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attachments not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.files" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Files not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.images" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Images not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.pdfs" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "PDFs not supported"
           }
         }
       }

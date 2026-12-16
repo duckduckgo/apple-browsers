@@ -887,7 +887,7 @@ struct AIChatOmnibarTabReadTests {
         #expect(promptBar.hiddenFileError == nil)
     }
 
-    // MARK: - Model picker warning
+    // MARK: - Model picker notice
 
     @available(iOS 16, macOS 13, *)
     @Test("A staged PDF warns on a model that can't take PDFs, and not on one that can", .timeLimit(.minutes(1)))
@@ -895,9 +895,9 @@ struct AIChatOmnibarTabReadTests {
         await loadPDFModel()
         addFiles(1)
 
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.textModelId)) == UserText.aiChatAttachmentsRemovedByModel)
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.textFileModelId)) == UserText.aiChatAttachmentsRemovedByModel)
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.pdfModelId)) == nil)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatPDFsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textFileModelId)) == UserText.aiChatPDFsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -906,8 +906,8 @@ struct AIChatOmnibarTabReadTests {
         await loadPDFModel()
         try await pickTabPDF(Self.pdf(pages: 1))
 
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.textModelId)) == UserText.aiChatAttachmentsRemovedByModel)
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.pdfModelId)) == nil)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatPDFsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -916,7 +916,29 @@ struct AIChatOmnibarTabReadTests {
         await loadPDFModel()
         #expect(controller.addImageAttachmentToActiveTab(Self.image()))
 
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.pdfModelId)) == UserText.aiChatAttachmentsRemovedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatImagesNotSupportedByModel)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A staged file that isn't a PDF names files on a model that can't take it", .timeLimit(.minutes(1)))
+    func otherFileNamesFiles() async throws {
+        await loadPDFModel()
+        controller.addFileAttachmentToActiveTab(AIChatFileAttachment(data: Data("notes".utf8), fileName: "notes.txt", mimeType: "text/plain",
+                                                                     fileSizeBytes: 5, pageCount: nil))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatFilesNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textFileModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A staged PDF and image on a model that takes neither get the generic notice", .timeLimit(.minutes(1)))
+    func severalKindsGetGenericNotice() async throws {
+        await loadPDFModel()
+        addFiles(1)
+        #expect(controller.addImageAttachmentToActiveTab(Self.image()))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatAttachmentsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatImagesNotSupportedByModel)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -926,7 +948,7 @@ struct AIChatOmnibarTabReadTests {
         await loadPDFModel()
         #expect(controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000)))
 
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.textModelId)) == nil)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -934,7 +956,7 @@ struct AIChatOmnibarTabReadTests {
     func nothingStagedNeverWarns() async {
         await loadPDFModel()
 
-        #expect(controller.models.allSatisfy { controller.removedAttachmentsWarning(for: $0) == nil })
+        #expect(controller.models.allSatisfy { controller.unsupportedAttachmentsNotice(for: $0) == nil })
     }
 
     @available(iOS 16, macOS 13, *)
@@ -945,7 +967,7 @@ struct AIChatOmnibarTabReadTests {
         #expect(controller.addImageAttachmentToActiveTab(Self.image()))
         featureFlagger.enabledFeatureFlags = []
 
-        #expect(controller.removedAttachmentsWarning(for: try model(Self.textModelId)) == nil)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -971,7 +993,7 @@ struct AIChatOmnibarTabReadTests {
         promptBar.addFileAttachmentToActiveTab(Self.file(byteCount: 1_000))
 
         let textModel = try #require(promptBar.models.first { $0.id == Self.textModelId })
-        #expect(promptBar.removedAttachmentsWarning(for: textModel) == nil)
+        #expect(promptBar.unsupportedAttachmentsNotice(for: textModel) == nil)
     }
 
     // MARK: - Helpers

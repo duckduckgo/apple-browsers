@@ -3144,9 +3144,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         for item in items {
             switch item {
             case .model(let model, let subtitle, let isSelected):
-                let warning = isSelected ? nil : omnibarController.removedAttachmentsWarning(for: model)
-                menu.addItem(modelRow(for: model, subtitle: subtitle, warning: warning, isSelected: isSelected,
-                                      action: #selector(modelSelected(_:))))
+                // Disabled rather than picked and then dropping what the user staged.
+                let notice = isSelected ? nil : omnibarController.unsupportedAttachmentsNotice(for: model)
+                let row = modelRow(for: model, subtitle: notice ?? subtitle, isSelected: isSelected,
+                                   action: #selector(modelSelected(_:)))
+                row.isEnabled = notice == nil
+                menu.addItem(row)
             case .separator:
                 menu.addItem(.separator())
             case .sectionHeader(let title):
@@ -3171,21 +3174,21 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// Stock `NSMenuItem`: native checkmark gutter, icon and highlight; the rest is the attributed title.
     /// A gated row's name trails off, marking it as a locked preview rather than a choice.
-    private func modelRow(for model: AIChatModel, subtitle: String? = nil, warning: String? = nil, isSelected: Bool, isGated: Bool = false, action: Selector) -> NSMenuItem {
+    private func modelRow(for model: AIChatModel, subtitle: String? = nil, isSelected: Bool, isGated: Bool = false, action: Selector) -> NSMenuItem {
         let title = model.titleComponents
         let name = title.regular.isEmpty ? title.bold : "\(title.bold) \(title.regular)"
         let item = NSMenuItem(title: model.name, action: action, keyEquivalent: "")
         item.target = self
         item.withImage(model.menuIcon, visibleOnMacOS27: true)
         item.state = isSelected ? .on : .off
-        item.attributedTitle = Self.menuRowTitle(title: isGated ? name + "…" : name, subtitle: subtitle, warning: warning)
+        item.attributedTitle = Self.menuRowTitle(title: isGated ? name + "…" : name, subtitle: subtitle)
         item.representedObject = model
         return item
     }
 
-    /// Row title: name plus an optional grey subtitle and red warning. Shared by the model and
+    /// Row title: name plus an optional grey subtitle. Shared by the model and
     /// reasoning-effort pickers so their rows match.
-    private static func menuRowTitle(title: String, subtitle: String?, warning: String? = nil) -> NSAttributedString {
+    private static func menuRowTitle(title: String, subtitle: String?) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 2
 
@@ -3199,13 +3202,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             result.append(NSAttributedString(string: "\n\(subtitle)", attributes: [
                 .font: NSFont.systemFont(ofSize: 12),
                 .foregroundColor: NSColor.secondaryLabelColor,
-                .paragraphStyle: paragraph
-            ]))
-        }
-        if let warning {
-            result.append(NSAttributedString(string: "\n\(warning)", attributes: [
-                .font: NSFont.systemFont(ofSize: 12),
-                .foregroundColor: NSColor.systemRed,
                 .paragraphStyle: paragraph
             ]))
         }

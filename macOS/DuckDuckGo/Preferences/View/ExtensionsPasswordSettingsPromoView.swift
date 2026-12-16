@@ -24,12 +24,11 @@ import SwiftUI
 import SwiftUIExtensions
 import WebExtensions
 
-/// Card in Passwords & Autofill settings that offers to add a password manager extension, or points to the ones the catalog has.
+/// Card in Passwords & Autofill settings that links to the Extensions pane.
 struct ExtensionsPasswordSettingsPromoView: View {
 
     let offer: PasswordManagerPromoOffer
     let onViewExtensions: () -> Void
-    let onAddExtension: (ChromeWebStoreListing) -> Void
     let onDismiss: () -> Void
 
     @Environment(\.designSystemPalette) private var palette
@@ -116,15 +115,8 @@ struct ExtensionsPasswordSettingsPromoView: View {
         HStack(spacing: Metrics.buttonSpacing) {
             Button(UserText.extensionsPromoPasswordSettingsDismissButton, action: onDismiss)
                 .buttonStyle(DismissActionButtonStyle(stateColors: .themedDismissButton))
-            Button(UserText.extensionsPromoPasswordSettingsButton, action: performPrimaryAction)
+            Button(UserText.extensionsPromoPasswordSettingsButton, action: onViewExtensions)
                 .buttonStyle(DefaultActionButtonStyle(enabled: true, stateColors: .themedActionButton))
-        }
-    }
-
-    private func performPrimaryAction() {
-        switch offer {
-        case .install(let listing, _): onAddExtension(listing)
-        case .discover: onViewExtensions()
         }
     }
 

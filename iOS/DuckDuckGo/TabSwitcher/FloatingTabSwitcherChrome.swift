@@ -50,6 +50,14 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         return view
     }()
 
+    /// Holds the navigation bar and reaches the top of the screen, so the scroll edge effect also covers the strip
+    /// above the bar where a vertical bar leaves no top safe area.
+    private let topScrollEdgeContainerView: UIView = {
+        let view = PassthroughView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        return view
+    }()
+
     private weak var hostView: UIView?
     private weak var contentView: UIScrollView?
     /// The scroll view whose edges drive the system liquid glass effect. This is the active page's
@@ -273,7 +281,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
 
     func attachTopScrollViewInteraction() {
         guard #available(iOS 26, *) else { return }
-        scrollViewTopInteraction = attachScrollViewInteractionToView(navigationBar, onEdge: .top, removingExistingInteraction: scrollViewTopInteraction)
+        scrollViewTopInteraction = attachScrollViewInteractionToView(topScrollEdgeContainerView, onEdge: .top, removingExistingInteraction: scrollViewTopInteraction)
     }
 
     func attachBottomScrollViewInteraction() {
@@ -490,7 +498,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         NSLayoutConstraint.deactivate(layoutConstraints)
         layoutConstraints = []
 
-        [navigationBar, toolbar, fallbackTopBackgroundView, contentView, verticalBarControls].forEach { $0.removeFromSuperview() }
+        [navigationBar, toolbar, fallbackTopBackgroundView, topScrollEdgeContainerView, contentView, verticalBarControls].forEach { $0.removeFromSuperview() }
 
         // Content sits behind the glass bars so it scrolls under them.
         hostView.addSubview(contentView)
@@ -498,7 +506,12 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
             hostView.addSubview(fallbackTopBackgroundView)
         }
         hostView.addSubview(toolbar)
-        hostView.addSubview(navigationBar)
+        if #available(iOS 26.0, *) {
+            hostView.addSubview(topScrollEdgeContainerView)
+            topScrollEdgeContainerView.addSubview(navigationBar)
+        } else {
+            hostView.addSubview(navigationBar)
+        }
         hostView.addSubview(verticalBarControls)
         verticalBarControls.translatesAutoresizingMaskIntoConstraints = false
 
@@ -526,6 +539,12 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         ]
 
         if #available(iOS 26.0, *) {
+            constraints.append(contentsOf: [
+                topScrollEdgeContainerView.topAnchor.constraint(equalTo: hostView.topAnchor),
+                topScrollEdgeContainerView.leadingAnchor.constraint(equalTo: navigationBar.leadingAnchor),
+                topScrollEdgeContainerView.trailingAnchor.constraint(equalTo: navigationBar.trailingAnchor),
+                topScrollEdgeContainerView.bottomAnchor.constraint(equalTo: navigationBar.bottomAnchor),
+            ])
             let horizontalGuide = hostView.layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))
             let verticalGuide = hostView.layoutGuide(for: .safeArea(cornerAdaptation: .vertical))
             constraints.append(contentsOf: [
@@ -667,5 +686,13 @@ private extension FloatingTabSwitcherChrome {
             }
             self.interfaceMode = state.interfaceMode
         }
+    }
+}
+
+private final class PassthroughView: UIView {
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let view = super.hitTest(point, with: event)
+        return view === self ? nil : view
     }
 }

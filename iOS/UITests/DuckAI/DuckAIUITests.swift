@@ -44,11 +44,11 @@ final class DuckAIUITests: UITestCase {
 
         XCTContext.runActivity(named: "Open Duck.ai from the new-tab page") { _ in
             shortcut.tapWhenHittable(in: app)
-            app.buttons["New Chat"].tapWhenHittable(in: app)
+            app.buttons["AIChat.AddressBar.Menu.NewChat"].tapWhenHittable(in: app)
             dismissWebPrompts()
             assertChatHeader()
-            XCTAssertTrue(buttons["Recent chats"].exists)
-            XCTAssertTrue(buttons["New"].exists)
+            XCTAssertTrue(buttons["AIChat.Header.Button.RecentChats"].exists)
+            XCTAssertTrue(buttons["AIChat.Header.Button.New"].exists)
             XCTAssertTrue(buttons["AIChat.Toolbar.Button.ModelChip"].waitForExistence(timeout: UITestTimeouts.navigation))
         }
 
@@ -63,9 +63,11 @@ final class DuckAIUITests: UITestCase {
         websiteTab.buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
 
         let menu = app.descendants(matching: .any)["Browser.Menu.List"]
-        let menuChat = menu.buttons["Duck.ai"]
+        let menuChat = menu.buttons["Browser.Menu.DuckAI"]
         XCTContext.runActivity(named: "Open Duck.ai from the browsing menu and return to the website") { _ in
             buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
+            XCTAssertTrue(menuChat.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence))
+            XCTAssertEqual(menuChat.label, "Duck.ai")
             menuChat.tapWhenHittable(in: app)
             assertChatHeader()
             openChatTabSwitcher()
@@ -76,7 +78,7 @@ final class DuckAIUITests: UITestCase {
         XCTContext.runActivity(named: "Open Duck.ai from the tab switcher and return to the website") { _ in
             app.openTabSwitcher()
             buttons["TabSwitcher.Button.DuckChat"].tapWhenHittable(in: app)
-            app.buttons["New Chat"].tapWhenHittable(in: app)
+            app.buttons["TabSwitcher.DuckAI.Menu.NewChat"].tapWhenHittable(in: app)
             assertChatHeader()
             openChatTabSwitcher()
             websiteTab.buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
@@ -92,9 +94,9 @@ final class DuckAIUITests: UITestCase {
 
         buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
         XCTAssertTrue(menu.waitForExistence(timeout: UITestTimeouts.elementExistence))
-        XCTAssertTrue(menu.buttons["New Tab"].waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence))
+        XCTAssertTrue(menu.buttons["Browser.Menu.NewTab"].waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence))
         XCTAssertFalse(menuChat.exists, "The browsing menu still offers Duck.ai after disabling it.")
-        XCTAssertFalse(menu.buttons["New Chat"].exists, "The browsing menu still offers a new chat after disabling Duck.ai.")
+        XCTAssertFalse(menu.buttons["Browser.Menu.NewChat"].exists, "The browsing menu still offers a new chat after disabling Duck.ai.")
         app.openSettingsFromDuckAIMenu()
         app.closeDuckAISettings()
         app.openTabSwitcher()
@@ -132,7 +134,7 @@ final class DuckAIUITests: UITestCase {
         list.swipeUpToReveal(row, timeout: UITestTimeouts.navigation)
         row.tapWhenHittable(in: app)
 
-        XCTAssertTrue(app.navigationBars["AI Features"].waitForNonExistence(timeout: UITestTimeouts.elementExistence))
+        XCTAssertTrue(list.waitForNonExistence(timeout: UITestTimeouts.elementExistence))
         app.assertPageContains("Duck.ai Settings")
         openChatTabSwitcher()
         app.assertTabCount(2)
@@ -183,12 +185,12 @@ final class DuckAIUITests: UITestCase {
         let window = app.browserWindow
         XCTAssertTrue(window.staticTexts["Free Plan"].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         XCTAssertTrue(window.staticTexts["Upgrade"].exists, file: file, line: line)
-        XCTAssertFalse(window.buttons["Close tab"].exists, file: file, line: line)
+        XCTAssertFalse(window.buttons["AIChat.Header.Button.CloseTab"].exists, file: file, line: line)
     }
 
     private func openChatTabSwitcher(file: StaticString = #filePath, line: UInt = #line) {
         let buttons = app.browserWindow.buttons
-        buttons["Tab Switcher"].tapWhenHittable(in: app, file: file, line: line)
+        buttons["AIChat.Header.Button.TabSwitcher"].tapWhenHittable(in: app, file: file, line: line)
         XCTAssertTrue(buttons["TabSwitcher.Button.Done"].waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
                       file: file, line: line)
     }
@@ -239,44 +241,41 @@ private extension XCUIApplication {
 
     func openDuckAIFeaturesFromMenu(file: StaticString = #filePath, line: UInt = #line) throws -> XCUIElement {
         openSettingsFromDuckAIMenu(file: file, line: line)
-        let list = try duckAISettingsList("Settings", file: file, line: line)
-        let features = list.staticTexts["AI Features"]
+        let list = try duckAISettingsList("Settings.Root.List", file: file, line: line)
+        let features = list.buttons["Settings.ListItem.AIFeatures"]
         list.swipeUpToReveal(features, timeout: UITestTimeouts.navigation, file: file, line: line)
         features.tapWhenHittable(in: self, file: file, line: line)
-        return try duckAISettingsList("AI Features", file: file, line: line)
+        return try duckAISettingsList("Settings.AIFeatures.List", file: file, line: line)
     }
 
     func openSettingsFromDuckAIMenu(file: StaticString = #filePath, line: UInt = #line) {
-        let settings = browserWindow.buttons["Settings"]
-        if !settings.isHittable {
-            let menu = descendants(matching: .any)["Browser.Menu.List"]
-            menu.swipeUpToReveal(settings, timeout: UITestTimeouts.navigation, file: file, line: line)
-        }
+        let menu = descendants(matching: .any)["Browser.Menu.List"]
+        let settings = menu.buttons["Browser.Menu.Settings"]
+        menu.swipeUpToReveal(settings, timeout: UITestTimeouts.navigation, file: file, line: line)
         settings.tapWhenHittable(in: self, file: file, line: line)
     }
 
     func closeDuckAIFeatures(file: StaticString = #filePath, line: UInt = #line) {
-        navigationBars["AI Features"].buttons["Settings"].tapWhenHittable(in: self, file: file, line: line)
+        navigationBars.buttons["BackButton"].tapWhenHittable(in: self, file: file, line: line)
         closeDuckAISettings(file: file, line: line)
     }
 
     func closeDuckAISettings(file: StaticString = #filePath, line: UInt = #line) {
-        let settings = navigationBars["Settings"]
-        settings.buttons["Done"].tapWhenHittable(in: self, file: file, line: line)
+        navigationBars.buttons["Settings.Root.Button.Done"].tapWhenHittable(in: self, file: file, line: line)
+        let settings = collectionViews["Settings.Root.List"]
         XCTAssertTrue(settings.waitForNonExistence(timeout: UITestTimeouts.elementExistence), file: file, line: line)
     }
 
     func setDuckAIEnabled(_ enabled: Bool, file: StaticString = #filePath, line: UInt = #line) throws {
-        let list = try duckAISettingsList("AI Features", file: file, line: line)
+        let list = try duckAISettingsList("Settings.AIFeatures.List", file: file, line: line)
         let id = "Settings.AIFeatures.EnableToggle"
         let row = list.switches[id].firstMatch
         let deadline = Date().addingTimeInterval(UITestTimeouts.navigation)
         while !row.isHittable && Date() < deadline {
             list.swipeDown()
         }
-        // SwiftUI can give both wrappers the row identifier and leave the actual switch unlabelled.
-        let nativeSwitch = row.switches.matching(NSPredicate(format: "identifier == %@", "")).firstMatch
-        let toggle = nativeSwitch.exists ? nativeSwitch : row
+        // SwiftUI wraps the native switch in the identified toggle. The innermost switch is the tap target.
+        let toggle = row.switches.allElementsBoundByIndex.last ?? row
         XCTAssertEqual(toggle.value as? String, enabled ? "0" : "1", file: file, line: line)
         toggle.tapWhenHittable(in: self, file: file, line: line)
         XCTAssertTrue(toggle.wait(for: \XCUIElement.value, equals: enabled ? "1" : "0",
@@ -309,19 +308,22 @@ private extension XCUIApplication {
 
     func assertDuckAIShortcutSetting(in list: XCUIElement, onIPad: Bool,
                                      file: StaticString = #filePath, line: UInt = #line) throws {
-        // SwiftUI exposes the navigation row and its nested label as buttons with the same label.
-        let manage = list.buttons.matching(identifier: "Manage Duck.ai Shortcuts").firstMatch
+        let manage = list.buttons["Settings.AIFeatures.ManageShortcuts"]
         list.swipeUpToReveal(manage, timeout: UITestTimeouts.navigation, file: file, line: line)
         manage.tapWhenHittable(in: self, file: file, line: line)
 
-        let shortcuts = try duckAISettingsList("Duck.ai Shortcuts", file: file, line: line)
+        let shortcuts = try duckAISettingsList("Settings.AIChat.Shortcuts.List", file: file, line: line)
         let tabBar = shortcuts.switches["Settings.AIChat.TabBarToggle"].firstMatch
-        let addressBar = shortcuts.staticTexts["Address Bar"]
+        let addressBar = shortcuts.switches["Settings.AIChat.AddressBarToggle"].firstMatch
         let visible = onIPad ? tabBar : addressBar
         shortcuts.swipeUpToReveal(visible, timeout: UITestTimeouts.navigation, file: file, line: line)
         XCTAssertTrue(visible.exists, file: file, line: line)
         XCTAssertFalse((onIPad ? addressBar : tabBar).exists, file: file, line: line)
-        navigationBars["Duck.ai Shortcuts"].buttons["AI Features"].tapWhenHittable(in: self, file: file, line: line)
+        if !onIPad {
+            XCTAssertTrue(shortcuts.staticTexts["Address Bar"].exists, file: file, line: line)
+        }
+        navigationBars.buttons["BackButton"].tapWhenHittable(in: self, file: file, line: line)
+        XCTAssertTrue(list.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
     }
 
     func assertIPadModeControlsHidden(file: StaticString = #filePath, line: UInt = #line) {
@@ -330,12 +332,9 @@ private extension XCUIApplication {
         XCTAssertFalse(buttons["Browser.OmniBar.Button.ModeToggle.AIChat"].exists, file: file, line: line)
     }
 
-    func duckAISettingsList(_ title: String, file: StaticString = #filePath, line: UInt = #line) throws -> XCUIElement {
-        XCTAssertTrue(navigationBars[title].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
-        let frame = self.frame
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        // The iPad tab strip is still exposed as a collection behind the Settings sheet.
-        return try XCTUnwrap(collectionViews.allElementsBoundByIndex.first { $0.frame.contains(center) },
-                             "Settings list missing under \(title)", file: file, line: line)
+    func duckAISettingsList(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) throws -> XCUIElement {
+        let list = collectionViews[identifier]
+        return try XCTUnwrap(list.waitForExistence(timeout: UITestTimeouts.navigation) ? list : nil,
+                             "Settings list missing: \(identifier)", file: file, line: line)
     }
 }

@@ -247,6 +247,7 @@ extension TabViewController {
                         accessibilityLabel: UserText.keyCommandNewTab,
                         image: DesignSystemImages.Glyphs.Size24.add,
                         tag: .newTab,
+                        accessibilityIdentifier: "Browser.Menu.NewTab",
                         action: { [weak self] in
             self?.onNewTabAction()
         })
@@ -287,6 +288,7 @@ extension TabViewController {
     private func buildChatEntry(withSmallIcon smallIcon: Bool) -> BrowsingMenuEntry {
         .regular(name: UserText.actionOpenAIChat,
                  image: smallIcon ? DesignSystemImages.Glyphs.Size16.aiChat : DesignSystemImages.Glyphs.Size24.aiChat,
+                 accessibilityIdentifier: "Browser.Menu.DuckAI",
                  action: { [weak self] in
             self?.openAIChat()
             PixelKit.fire(Pixel.Event.browsingMenuAIChat)
@@ -296,6 +298,7 @@ extension TabViewController {
     private func buildSettingsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         .regular(name: UserText.actionSettings,
                  image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.settings : DesignSystemImages.Glyphs.Size24.settings,
+                 accessibilityIdentifier: "Browser.Menu.Settings",
                  action: { [weak self] in
             self?.onBrowsingSettingsAction()
         })
@@ -308,6 +311,7 @@ extension TabViewController {
             entries.append(BrowsingMenuEntry.regular(name: UserText.actionTabNew,
                                                      image: DesignSystemImages.Glyphs.Size16.add,
                                                      tag: .newTab,
+                                                     accessibilityIdentifier: "Browser.Menu.NewTab",
                                                      action: { [weak self] in
                 self?.onNewTabAction()
             }))
@@ -605,6 +609,7 @@ extension TabViewController {
         .regular(name: UserText.actionNewAIChat,
                  accessibilityLabel: UserText.actionNewAIChat,
                  image: smallIcon ? DesignSystemImages.Glyphs.Size16.aiChatAdd : DesignSystemImages.Glyphs.Size24.aiChatAdd,
+                 accessibilityIdentifier: "Browser.Menu.NewChat",
                  action: { [weak self] in
             PixelKit.fire(Pixel.Event.aiChatSettingsMenuNewChatTabTapped, frequency: .dailyAndCount)
             PixelKit.fire(Pixel.Event.browsingMenuAIChat)
@@ -618,6 +623,7 @@ extension TabViewController {
         .regular(name: UserText.duckAiFeatureName,
                  accessibilityLabel: UserText.duckAiFeatureName,
                  image: DesignSystemImages.Glyphs.Size24.duckAi,
+                 accessibilityIdentifier: "Browser.Menu.DuckAI",
                  action: { [weak self] in
             PixelKit.fire(Pixel.Event.aiChatSettingsMenuNewChatTabTapped, frequency: .dailyAndCount)
             PixelKit.fire(Pixel.Event.browsingMenuAIChat)

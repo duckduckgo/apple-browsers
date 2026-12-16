@@ -89,7 +89,8 @@ struct SettingsRootView: View {
         .navigationBarTitle(UserText.settingsTitle, displayMode: .inline)
         .navigationBarItems(trailing: Button(UserText.navigationTitleDone) {
             viewModel.onRequestDismissSettings?()
-        })
+        }
+        .accessibilityIdentifier("Settings.Root.Button.Done"))
         .accentColor(Color(designSystemColor: .textPrimary))
         .environmentObject(viewModel)
         .conditionalInsetGroupedListStyle()
@@ -98,6 +99,7 @@ struct SettingsRootView: View {
         } subsequently: {
             viewModel.onSubsequentAppear()
         }
+        .accessibilityIdentifier("Settings.Root.List")
 
         // MARK: Deeplink Modifiers
 

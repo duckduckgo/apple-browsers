@@ -775,7 +775,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     func firstHomeTab(in tabsModel: TabsModelManaging? = nil) -> Tab? {
         let model = tabsModel ?? currentTabsModel
-        return model.tabs.first(where: { $0.link == nil })
+        // A New Tab Page opened with Home still leads back to its pages, so it is not an empty tab to reuse.
+        return model.tabs.first(where: { $0.link == nil && $0.homeButtonHistory.isEmpty })
     }
 
     func first(withId id: String, in tabsModel: TabsModelManaging? = nil) -> Tab? {
@@ -1108,6 +1109,38 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         delegate?.tabDidRequestClose(tab,
                                      behavior: .createNewChat,
                                      clearTabHistory: clearTabHistory)
+    }
+
+    /// Replaces the tab's page with the New Tab Page and returns the page, with its back and forward list, to restore later.
+    @MainActor
+    func replacePageWithNewTabPage(in tab: Tab) -> HomeButtonHistory.Page? {
+        guard let controller = controller(for: tab), let link = controller.link else { return nil }
+        let page = HomeButtonHistory.Page(link: link,
+                                          interactionState: controller.webView.interactionState as? Data,
+                                          lastItem: controller.webView.backForwardList.lastItemPosition,
+                                          openingTab: controller.openingTab,
+                                          reopenableClosedTabURL: controller.reopenableClosedTabURL)
+        removeFromCache(controller)
+        interactionStateSource?.removeStateForTab(tab)
+        tab.link = nil
+        save()
+        return page
+    }
+
+    @MainActor
+    @discardableResult
+    func restorePage(_ page: HomeButtonHistory.Page, in tab: Tab) -> TabViewController {
+        // A controller built while the New Tab Page was showing holds no page.
+        if let blankController = controller(for: tab) {
+            removeFromCache(blankController)
+        }
+        tab.link = page.link
+        let controller = buildController(forTab: tab, inheritedAttribution: nil, interactionState: page.interactionState)
+        controller.openingTab = page.openingTab
+        controller.reopenableClosedTabURL = page.reopenableClosedTabURL
+        addToCache(controller)
+        save()
+        return controller
     }
 
     func cleanupTabsFaviconCache() {

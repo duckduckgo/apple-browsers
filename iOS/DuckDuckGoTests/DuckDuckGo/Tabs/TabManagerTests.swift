@@ -249,8 +249,73 @@ final class TabManagerTests: XCTestCase {
         let manager = try makeManager(tabsModel, historyManager: mockHistoryManager)
         
         let viewModel = manager.viewModel(for: tab)
-        
+
         XCTAssertEqual(viewModel.tab.uid, tab.uid)
+    }
+
+    func testWhenPageReplacedWithNewTabPageThenTabShowsNewTabPageAndReturnsPage() throws {
+        let url = URL(string: "https://example.com/page")!
+        let tab = Tab(link: Link(title: "Page", url: url))
+        let manager = try makeManager(TabsModel(tabs: [tab], desktop: false))
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+
+        let page = manager.replacePageWithNewTabPage(in: tab)
+
+        XCTAssertNil(tab.link)
+        XCTAssertNil(manager.controller(for: tab))
+        XCTAssertEqual(page?.link.url, url)
+    }
+
+    func testWhenTabShowsNewTabPageThenReplacingItReturnsNoPage() throws {
+        let tabsModel = TabsModel(desktop: false)
+        let tab = try XCTUnwrap(tabsModel.get(tabAt: 0))
+        let manager = try makeManager(tabsModel)
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+
+        XCTAssertNil(manager.replacePageWithNewTabPage(in: tab))
+    }
+
+    func testWhenNewTabPageControllerExistsThenRestoringPageReplacesIt() throws {
+        let url = URL(string: "https://example.com/page")!
+        let tab = Tab(link: Link(title: "Page", url: url))
+        let manager = try makeManager(TabsModel(tabs: [tab], desktop: false))
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let page = try XCTUnwrap(manager.replacePageWithNewTabPage(in: tab))
+        let newTabPageController = try XCTUnwrap(manager.current(createIfNeeded: true))
+
+        let controller = manager.restorePage(page, in: tab)
+
+        XCTAssertEqual(tab.link?.url, url)
+        XCTAssertFalse(controller === newTabPageController)
+        XCTAssertTrue(manager.controller(for: tab) === controller)
+    }
+
+    func testWhenPageRestoredThenItKeepsItsOpenerAndReopenableTab() throws {
+        let openerTab = Tab(link: Link(title: "Opener", url: URL(string: "https://example.com/opener")!))
+        let openedTab = Tab(link: Link(title: "Opened", url: URL(string: "https://example.com/opened")!))
+        let manager = try makeManager(TabsModel(tabs: [openerTab, openedTab], desktop: false))
+        let openerController = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let openedController = try XCTUnwrap(manager.select(openedTab))
+        let reopenableURL = URL(string: "https://example.com/closed")!
+        openedController.openingTab = openerController
+        openedController.reopenableClosedTabURL = reopenableURL
+        let page = try XCTUnwrap(manager.replacePageWithNewTabPage(in: openedTab))
+
+        let controller = manager.restorePage(page, in: openedTab)
+
+        XCTAssertTrue(controller.openingTab === openerController)
+        XCTAssertEqual(controller.reopenableClosedTabURL, reopenableURL)
+    }
+
+    func testWhenNewTabPageWasOpenedWithHomeThenItIsNotReusedAsAnEmptyTab() throws {
+        let homeTab = Tab(link: Link(title: "Page", url: URL(string: "https://example.com/page")!))
+        let emptyTab = Tab()
+        let manager = try makeManager(TabsModel(tabs: [homeTab, emptyTab], desktop: false))
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let page = try XCTUnwrap(manager.replacePageWithNewTabPage(in: homeTab))
+        homeTab.homeButtonHistory.navigate(leaving: .page(page))
+
+        XCTAssertTrue(manager.firstHomeTab() === emptyTab)
     }
 
     func testWhenFireModeResolvedAtLaunchThenMidSessionFlagChangeDoesNotAffectBrowsingMode() throws {

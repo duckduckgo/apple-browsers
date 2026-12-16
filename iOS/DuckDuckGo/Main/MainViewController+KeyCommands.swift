@@ -77,6 +77,10 @@ extension MainViewController {
             ]
         }
         
+        if newTabPageViewController != nil {
+            browsingCommands = homeButtonHistoryKeyCommands()
+        }
+
         var findInPageCommands = [UIKeyCommand]()
         if findInPageView?.isHidden == false, currentTab?.customFindInPage != nil {
             findInPageCommands = [
@@ -372,13 +376,35 @@ extension MainViewController {
         }
     }
 
+    /// Back and forward on a New Tab Page, which has no other browsing commands, while the Home button history allows them.
+    private func homeButtonHistoryKeyCommands() -> [UIKeyCommand] {
+        var commands = [UIKeyCommand]()
+        if canGoForwardInHomeButtonHistory {
+            commands += [
+                UIKeyCommand(title: "", action: #selector(keyboardBrowserForward), input: "]", modifierFlags: [.command],
+                             discoverabilityTitle: UserText.keyCommandBrowserForward),
+                UIKeyCommand(title: "", action: #selector(keyboardBrowserForward), input: UIKeyCommand.inputRightArrow, modifierFlags: [.command],
+                             discoverabilityTitle: UserText.keyCommandBrowserForward)
+            ]
+        }
+        if canGoBackInHomeButtonHistory {
+            commands += [
+                UIKeyCommand(title: "", action: #selector(keyboardBrowserBack), input: "[", modifierFlags: [.command],
+                             discoverabilityTitle: UserText.keyCommandBrowserBack),
+                UIKeyCommand(title: "", action: #selector(keyboardBrowserBack), input: UIKeyCommand.inputLeftArrow, modifierFlags: [.command],
+                             discoverabilityTitle: UserText.keyCommandBrowserBack)
+            ]
+        }
+        return commands
+    }
+
     @objc func keyboardBrowserForward() {
         KeyboardShortcutPixel.fireUsed(with: pixelFiring)
         guard isMenuCommandAllowed(.forward) else { return }
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
         
-        currentTab?.goForward()
+        goForwardIncludingHomeButtonHistory()
     }
     
     @objc func keyboardBrowserBack() {
@@ -387,8 +413,7 @@ extension MainViewController {
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
 
-        recordDuckAISessionPendingExit(.backOrClose)
-        currentTab?.goBack()
+        goBackIncludingHomeButtonHistory()
     }
     
     @objc func keyboardPrint() {

@@ -1488,6 +1488,7 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
 
     @MainActor
     func didCommit(_ navigation: Navigation) {
+        webView.pointerLockDidEnd()
         let securityOrigin = if !navigation.url.securityOrigin.isEmpty {
             navigation.url.securityOrigin
         } else {

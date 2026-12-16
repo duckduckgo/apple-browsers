@@ -22,6 +22,8 @@ import Combine
 import CommonObjCExtensions
 import FeatureFlags_macOS
 import PrivacyConfig
+import SwiftUI
+import SwiftUIExtensions
 import WebKit
 
 @MainActor
@@ -359,6 +361,7 @@ final class WebView: WKWebView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        updatePointerLockBanner()
         if shouldShowWebInspector {
             openDeveloperTools()
         }
@@ -406,6 +409,79 @@ final class WebView: WKWebView {
 
     @nonobjc func showPageResources() {
         inspectorPerform("showResources")
+    }
+
+    // MARK: - Pointer Lock
+
+    /// Set from WebKit's pointer lock callbacks only. WebKit moves the web view between windows for element
+    /// fullscreen while the lock stays on, so the banner follows this state instead of defining it.
+    private(set) var isPointerLocked = false
+    private var pointerLockBanner: NSView?
+    private var pointerLockBannerFadeOut: Task<Void, Never>?
+    /// Set when the message has faded out, so moving the web view to another window during the same lock does not bring it back.
+    private var hasFadedPointerLockBanner = false
+    /// How long the message stays before it fades out. Tests shorten it.
+    var pointerLockBannerDuration: TimeInterval = 3
+
+    var isShowingPointerLockBanner: Bool { pointerLockBanner != nil }
+
+    func pointerLockDidStart() {
+        isPointerLocked = true
+        hasFadedPointerLockBanner = false
+        updatePointerLockBanner()
+    }
+
+    func pointerLockDidEnd() {
+        isPointerLocked = false
+        updatePointerLockBanner()
+    }
+
+    private func updatePointerLockBanner() {
+        guard isPointerLocked, !hasFadedPointerLockBanner, window != nil else {
+            removePointerLockBanner()
+            return
+        }
+        guard pointerLockBanner == nil else { return }
+
+        // Host the message in the web view so a popover window cannot take focus away from the page.
+        let model = PopoverMessageViewModel(title: nil, message: UserText.pointerLockHint, shouldPresentMultiline: false)
+        let message = PopoverMessageView(viewModel: model)
+            .background(.regularMaterial, in: Capsule())
+        let banner = PointerLockBannerHostingView(rootView: message)
+        banner.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(banner)
+        NSLayoutConstraint.activate([
+            banner.centerXAnchor.constraint(equalTo: centerXAnchor),
+            banner.topAnchor.constraint(equalTo: topAnchor, constant: 16)
+        ])
+        pointerLockBanner = banner
+
+        let duration = pointerLockBannerDuration
+        pointerLockBannerFadeOut = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.fadeOutPointerLockBanner()
+        }
+    }
+
+    private func fadeOutPointerLockBanner() {
+        guard let banner = pointerLockBanner else { return }
+        hasFadedPointerLockBanner = true
+        pointerLockBanner = nil
+        pointerLockBannerFadeOut = nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.3
+            banner.animator().alphaValue = 0
+        } completionHandler: {
+            banner.removeFromSuperview()
+        }
+    }
+
+    private func removePointerLockBanner() {
+        pointerLockBannerFadeOut?.cancel()
+        pointerLockBannerFadeOut = nil
+        pointerLockBanner?.removeFromSuperview()
+        pointerLockBanner = nil
     }
 
     // MARK: - Fullscreen
@@ -597,4 +673,9 @@ private extension WebView {
         ControlClickFixCache.configIdentifier = currentIdentifier
         return domains
     }
+}
+
+/// Lets clicks through to the page: the hidden cursor stays where the user clicked, which can be under the banner.
+private final class PointerLockBannerHostingView<Content: View>: NSHostingView<Content> {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

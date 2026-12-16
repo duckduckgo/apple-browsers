@@ -127,6 +127,24 @@ struct SelectionSkillActionsTests {
 
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func fillsTheUsersLanguageIntoASummarizeOverride_ForTheOtherEntryPoints() {
+        userSkills.skills = [Self.skill("summarize-selection", "Summarize the selected text in {language}.")]
+
+        #expect(makeActions().summarizePrompt() == "Summarize the selected text in Deutsch.")
+    }
+
+    // The script picks the writing system, so Traditional Chinese users don't get Simplified Chinese back.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsTheScriptOfTheTargetLanguage() {
+        let actions = makeActions()
+
+        #expect(actions.translatePrompt(into: "zh-Hant-TW") == "Translate the selected text into 繁體中文.")
+        #expect(actions.translatePrompt(into: "sr-Latn") == "Translate the selected text into srpski (latinica).")
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func fallsBackToTheDefaultPrompts_WhenTheSkillsAreBlankOrMissing() {
         let blank = makeActions([Self.skill("summarize-selection", "  \n "), Self.skill("translate-selection", "")])
         let missing = makeActions([Self.explain])
@@ -157,6 +175,19 @@ struct SelectionSkillActionsTests {
         #expect(actions.skills.filter { $0.name.lowercased() == "explain-selection" }.count == 1)
         #expect(actions.request(for: "Explain-Selection", parameter: nil, text: Self.text, sourceLanguage: nil)
                 == .skill(name: "Explain-Selection", prompt: "Reply only with: override works. Reply in German."))
+    }
+
+    // The context menu names the bundled skills in lowercase, so it must still find one a user skill spells its own way.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func findsTheItemOfAUserSkill_InAnyCase() {
+        userSkills.skills = [AIChatSkill(name: "Summarize-Selection", label: "Mine", icon: "Mine-16", order: 1, scope: .selection,
+                                         prompt: "Give me the gist.", origin: .user)]
+
+        let item = makeActions().item(for: SelectionAction(id: AIChatBundledSkills.summarizeSelection, options: nil))
+
+        #expect(item?.actionID == "Summarize-Selection")
+        #expect(item?.title == "Mine")
     }
 
     // Whole-skill replacement, so a user skill of another scope takes the bundled action away, as on Windows.

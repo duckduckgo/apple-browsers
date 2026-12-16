@@ -26,15 +26,29 @@ final class AIChatService: NSObject {
     private let aiChatSettings: AIChatSettingsProvider
     private let aiChatBonusService: AIChatBonusService
     private let termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver?
+    private let sharedContentStores: AIChatSharedContentStoresProviding
+    private let recentChatsWidgetWriter: DuckAIRecentChatsWidgetWriter?
 
     init(aiChatSettings: AIChatSettingsProvider,
          aiChatBonusService: AIChatBonusService,
-         termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver? = nil) {
+         termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver? = nil,
+         sharedContentStores: AIChatSharedContentStoresProviding = AIChatSharedContentStores(),
+         recentChatsWidgetWriter: DuckAIRecentChatsWidgetWriter? = nil) {
         self.aiChatSettings = aiChatSettings
         self.aiChatBonusService = aiChatBonusService
         self.termsOfServiceChatsObserver = termsOfServiceChatsObserver
+        self.sharedContentStores = sharedContentStores
+        self.recentChatsWidgetWriter = recentChatsWidgetWriter
         super.init()
         termsOfServiceChatsObserver?.start()
+        recentChatsWidgetWriter?.start()
+        removeExpiredSharedContent()
+    }
+
+    private func removeExpiredSharedContent() {
+        DispatchQueue.global(qos: .utility).async { [sharedContentStores] in
+            sharedContentStores.stores.forEach { $0.removeExpired() }
+        }
     }
 
     // MARK: - Resume
@@ -48,7 +62,7 @@ final class AIChatService: NSObject {
     // MARK: - Suspend
 
     func suspend() {
-        // No-op
+        recentChatsWidgetWriter?.refresh()
     }
 
     func shortcutItem() -> UIApplicationShortcutItem? {

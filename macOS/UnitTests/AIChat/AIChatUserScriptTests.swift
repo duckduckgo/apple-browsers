@@ -1056,6 +1056,7 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
     var isFireWindowProvider: (() -> Bool)?
     var isSidebarProvider: (() -> Bool)?
     var attachmentPrivacyDisclosureProvider: (() -> AttachmentPrivacyDisclosure)?
+    var isLinkedPageLoadingProvider: (() -> Bool)?
     var directNavigationFallback: AIChatConversationSource?
 
     init(messageHandling: any AIChatMessageHandling = MockAIChatMessageHandling()) {

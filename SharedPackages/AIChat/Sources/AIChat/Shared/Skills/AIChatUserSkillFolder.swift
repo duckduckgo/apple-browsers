@@ -16,6 +16,8 @@
 //  limitations under the License.
 //
 
+#if os(macOS)
+
 import CoreServices
 import Foundation
 import os.log
@@ -84,19 +86,19 @@ public final class AIChatUserSkillFolder: @unchecked Sendable {
         let name = folder.lastPathComponent
         // A pipe or device would block the read forever.
         guard values.isRegularFile == true, let size = values.fileSize else {
-            Logger.aiChat.error("Skipping user skill \(name, privacy: .public): not a regular file")
+            Logger.aiChat.error("Skipping user skill \(name, privacy: .private): not a regular file")
             return nil
         }
         guard size <= maxSkillFileBytes else {
-            Logger.aiChat.error("Skipping user skill \(name, privacy: .public): \(size) bytes is over the \(maxSkillFileBytes) byte limit")
+            Logger.aiChat.error("Skipping user skill \(name, privacy: .private): \(size) bytes is over the \(maxSkillFileBytes) byte limit")
             return nil
         }
         guard let content = read(file) else {
-            Logger.aiChat.error("Skipping unreadable user skill \(name, privacy: .public)")
+            Logger.aiChat.error("Skipping unreadable user skill \(name, privacy: .private)")
             return nil
         }
         guard var skill = AIChatSkillParser.parse(content) else {
-            Logger.aiChat.error("Skipping invalid user skill \(name, privacy: .public)")
+            Logger.aiChat.error("Skipping invalid user skill \(name, privacy: .private)")
             return nil
         }
         skill.origin = .user
@@ -141,7 +143,7 @@ public final class AIChatUserSkillFolder: @unchecked Sendable {
         do {
             try createIfNeeded()
         } catch {
-            Logger.aiChat.error("Can't create the user skills folder: \(error.localizedDescription, privacy: .public)")
+            Logger.aiChat.error("Can't create the user skills folder: \(error.localizedDescription, privacy: .private)")
             return false
         }
 
@@ -229,3 +231,5 @@ public final class AIChatUserSkillFolder: @unchecked Sendable {
         }
     }
 }
+
+#endif

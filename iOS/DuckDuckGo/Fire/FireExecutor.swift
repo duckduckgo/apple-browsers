@@ -85,6 +85,13 @@ struct FireRequest {
         // Note: this case is not currently invoked in production code paths.
         case normalMode
         case all
+
+        var clearsSharedContent: Bool {
+            switch self {
+            case .all, .normalMode, .fireMode: return true
+            case .tab: return false
+            }
+        }
     }
     
     enum Source: String {
@@ -160,6 +167,7 @@ class FireExecutor: FireExecuting {
     private let idManager: DataStoreIDManaging
     private let fireModeStorageController: FireModeNativeStorageController?
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
+    private let sharedContentClearing: AIChatSharedContentClearing
 
     weak var delegate: FireExecutorDelegate?
     private(set) var burnInProgress = false
@@ -201,8 +209,10 @@ class FireExecutor: FireExecuting {
          backgroundTask: FireBackgroundTasking = FireBackgroundTask(),
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
-         }) {
+         },
+         sharedContentClearing: AIChatSharedContentClearing = AIChatSharedContentClearer()) {
         self.backgroundTask = backgroundTask
+        self.sharedContentClearing = sharedContentClearing
         self.tabManager = tabManager
         self.downloadManager = downloadManager
         self.favicons = favicons
@@ -369,6 +379,10 @@ class FireExecutor: FireExecuting {
         }
 
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
+
+        if shouldBurnData || request.options.contains(.aiChats), request.scope.clearsSharedContent {
+            sharedContentClearing.clear(for: request.trigger)
+        }
 
         // Notify delegate that we finished
         await didFinishBurning(fireRequest: request)

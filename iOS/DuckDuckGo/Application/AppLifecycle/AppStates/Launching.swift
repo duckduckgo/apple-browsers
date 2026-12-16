@@ -207,6 +207,7 @@ struct Launching: LaunchingHandling {
                                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
+                                                            featureFlagger: featureFlagger,
                                                             sync: syncService.sync,
                                                             fireproofing: fireproofing,
                                                             contentScopeExperimentsManager: contentScopeExperimentsManager,

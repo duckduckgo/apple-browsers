@@ -690,6 +690,11 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     @MainActor
+    func setTabSwitcherAttachmentChatProvider(_ provider: @escaping () -> Bool) {
+        handler.isTabSwitcherAttachmentChat = provider
+    }
+
+    @MainActor
     func connectInitialPromptSession(_ session: AIChatInitialPromptSession) {
         handler.connectInitialPromptSession(session)
     }

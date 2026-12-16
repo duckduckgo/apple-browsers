@@ -83,6 +83,7 @@ struct TabSwitcherLongPressMenuActions {
     var onSelect: () -> Void
     var onClose: () -> Void
     var onCloseOther: () -> Void
+    var onAskDuckAI: (() -> Void)?
 }
 
 struct TabSwitcherEditMenuActions {
@@ -204,6 +205,10 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
                                          DesignSystemImages.Glyphs.Size16.checkCircle,
                                          actions.onSelect,
                                          accessibilityIdentifier: "TabSwitcher.Menu.SelectTab") : nil,
+                actions.onAskDuckAI.map {
+                    action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, $0,
+                           accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
+                },
             ].compactMap { $0 }),
 
             UIMenu(title: "", options: .displayInline, children: [

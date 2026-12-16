@@ -61,6 +61,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     let appSettings = AppSettingsMock()
     let configManager = PrivacyConfigurationManagerMock()
     let rulesManager = ContentBlockerRulesManagerMock()
+    let featureFlagger = MockFeatureFlagger()
     var updating: ContentBlockingUpdating!
     let segmentSkipPreferences = SegmentSkipPreferences(store: InMemoryKeyValueStore())
 
@@ -77,6 +78,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                                                           webExtensionAvailability: nil,
                                                                           aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
                                                                           segmentSkipPrefixList: .makeMock()),
+                                           featureFlagger: featureFlagger,
                                            segmentSkipPreferences: segmentSkipPreferences)
     }
 
@@ -102,6 +104,31 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             waitForExpectations(timeout: 5, handler: nil)
             updating.stopUpdates()
         }
+    }
+
+    @MainActor
+    func testToolbarMenuFlagChangesPublishNewScriptAssets() async {
+        defer { updating.stopUpdates() }
+        rulesManager.updatesSubject.send(Self.testUpdate())
+        let initialAssets = expectation(description: "Initial script assets")
+        var updates = 0
+        let subscription = updating.userContentBlockingAssets.sink { _ in
+            updates += 1
+            if updates == 1 { initialAssets.fulfill() }
+        }
+        defer { subscription.cancel() }
+
+        await fulfillment(of: [initialAssets], timeout: 5)
+        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        featureFlagger.triggerUpdate()
+        XCTAssertEqual(updates, 2)
+
+        featureFlagger.triggerUpdate()
+        XCTAssertEqual(updates, 2)
+
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+        XCTAssertEqual(updates, 3)
     }
 
     func testNavigationWaitsForGeolocationOnlyWhenEnabledAndPreservesLegacyContentBlockingWaits() {

@@ -1261,6 +1261,7 @@ final class MockAIChatUserScriptHandling: AIChatUserScriptHandling {
 
     var displayMode: AIChatDisplayMode?
     var isFireModeProvider: (() -> Bool)?
+    var isTabSwitcherAttachmentChat: (() -> Bool)?
     var focusChatInputHandler: (@MainActor () -> Void)?
 
     func setPageContextProvider(_ provider: PageContextAsyncProvider?) {}

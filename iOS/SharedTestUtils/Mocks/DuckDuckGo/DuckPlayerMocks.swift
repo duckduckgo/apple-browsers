@@ -582,7 +582,10 @@ final class DuckPlayerBrowserChromeDelegateMock: BrowserChromeDelegate {
         setBarsHidden(hidden, animated: animated)
     }
 
-    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+    func setBarsVisibility(_ percent: CGFloat,
+                           animated: Bool,
+                           animationDuration: CGFloat?,
+                           hideTrigger: BrowserChromeHideTrigger?) {
         setBarsVisibility(percent, animated: animated)
     }
 

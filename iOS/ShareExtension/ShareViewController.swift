@@ -60,20 +60,29 @@ class ShareViewController: SLComposeServiceViewController {
     }
 
     /// Text too long for a search opens Duck.ai with the text instead of a search that fails.
+    /// A link shared as text still opens, however long.
     private func searchOrAskAIChat(_ providers: [NSItemProvider]) {
         guard getItemProvider(identifier: Identifier.url) == nil,
               let textProvider = getItemProvider(identifier: Identifier.text) else {
             openLinkOrSearch()
             return
         }
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
         textProvider.loadItem(forTypeIdentifier: Identifier.text, options: nil) { [weak self] item, _ in
-            let isTooLongToSearch = (item as? String).map(AIChatShareItem.isTooLongToSearch) ?? false
+            let query = item as? String
+            let url = query.map { SearchURLBuilder(isPad: isPad) { StatisticsUserDefaults().atbWithVariant }.makeSearchURL(query: $0) }
+            let asksAIChat = query.map { AIChatShareItem.isTooLongToSearch($0) && URLInputClassifier.webUrl(from: $0) == nil } ?? false
             DispatchQueue.main.async {
                 guard let self else { return }
-                if isTooLongToSearch {
+                if asksAIChat {
                     self.shareToAIChat(providers)
-                } else {
-                    self.openLinkOrSearch()
+                    return
+                }
+                if let url {
+                    self.open(url: url)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    self.cancel()
                 }
             }
         }

@@ -89956,7 +89956,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bloccato %1$# @popups@"
+            "value" : "Bloccato %#@popups@"
           },
           "substitutions" : {
             "popups" : {

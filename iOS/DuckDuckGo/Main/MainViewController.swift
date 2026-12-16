@@ -9295,7 +9295,7 @@ extension MainViewController: TabDelegate {
     }
 
     func openChatWithLongPressLink(from tab: TabViewController, pageContext: AIChatPageContextData?) {
-        guard tab === currentTab, tab.isLongPressLinkAskDuckAIAvailable, !clearInProgress,
+        guard tab === currentTab, tab.isLongPressAskDuckAIAvailable, !clearInProgress,
               unifiedToggleInputCoordinator != nil else { return }
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let attachment = pageContext.flatMap(UnifiedToggleInputTabAttachment.init(linkPreview:))

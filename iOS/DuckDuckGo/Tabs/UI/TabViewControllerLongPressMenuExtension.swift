@@ -31,10 +31,6 @@ import PixelKit
 
 extension TabViewController {
 
-    var isLongPressLinkAskDuckAIAvailable: Bool {
-        !tabModel.fireTab && isLongPressAskDuckAIAvailable
-    }
-
     static func makeLongPressAskDuckAIAction(_ action: @escaping () -> Void) -> UIAction {
         UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { _ in action() }
     }
@@ -141,7 +137,7 @@ extension TabViewController {
                 completionHandler(nil)
                 return
             }
-            let supportsPage = imageAction == nil && isLongPressLinkAskDuckAIAvailable && Self.isPageLink(url, from: pageURL)
+            let supportsPage = imageAction == nil && isLongPressAskDuckAIAvailable && Self.isPageLink(url, from: pageURL)
             completionHandler(makeLinkMenuConfiguration(for: url, imageAction: imageAction, linkPreview: supportsPage ? preview : nil))
         }
     }
@@ -181,7 +177,7 @@ extension TabViewController {
     }
 
     private func openChatWithLinkPreview(_ preview: LongPressLinkPreview) {
-        guard isTabCurrentlyPresented(), preview.isSourceCurrent, isLongPressLinkAskDuckAIAvailable else { return }
+        guard isTabCurrentlyPresented(), preview.isSourceCurrent, isLongPressAskDuckAIAvailable else { return }
         let controller = preview.controller
         let page = controller?.makeMultiTabAttachmentPage()
         let selected = page?.state()
@@ -197,7 +193,7 @@ extension TabViewController {
                 try? await Task.sleep(nanoseconds: 50_000_000)
             }
             guard let self, self.isTabCurrentlyPresented(), preview.isSourceCurrent,
-                  self.isLongPressLinkAskDuckAIAvailable, let main = self.parent as? MainViewController else { return }
+                  self.isLongPressAskDuckAIAvailable, let main = self.parent as? MainViewController else { return }
             main.openChatWithLongPressLink(from: self, pageContext: context)
         }
     }

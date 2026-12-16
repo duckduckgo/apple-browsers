@@ -76,7 +76,9 @@ final class NewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
             favicon: pageContext.favicon.first.map { NewTabPageDataModel.OmnibarTabFavicon(src: $0.href) },
             content: pageContext.content,
             truncated: pageContext.truncated,
-            fullContentLength: pageContext.fullContentLength
+            fullContentLength: pageContext.fullContentLength,
+            mimeType: pageContext.mimeType,
+            data: pageContext.data
         )
     }
 }

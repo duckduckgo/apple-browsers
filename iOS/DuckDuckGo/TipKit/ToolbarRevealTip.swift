@@ -87,6 +87,37 @@ private extension Tips.Status {
     }
 }
 
+@available(iOS 26.0, *)
+private struct ToolbarMenuTipView: View {
+    let tip: ToolbarRevealTip
+    let arrowEdge: Edge
+    let buttonWidth: CGFloat
+
+    init(tip: ToolbarRevealTip, pointingAt button: UIView, in host: UIView) {
+        self.tip = tip
+        arrowEdge = button.convert(button.bounds, to: host).midY > host.bounds.midY ? .bottom : .top
+        buttonWidth = button.bounds.width
+    }
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            if arrowEdge == .top { buttonAnchor }
+            TipView(tip, arrowEdge: arrowEdge, anchorID: tip.id)
+                .tipImageSize(CGSize(width: 24, height: 24))
+                .tipImageStyle(Color(designSystemColor: .accentPrimary))
+            if arrowEdge == .bottom { buttonAnchor }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var buttonAnchor: some View {
+        Color.clear.frame(width: buttonWidth, height: 1)
+            .tipAnchor(tip.id)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+}
+
 struct ToolbarRevealTipHistory {
     enum Round: CaseIterable {
         case initial
@@ -153,7 +184,11 @@ final class ToolbarRevealTipPresenter {
     private var presentationTask: Task<Void, Never>?
     private var presentingKind: Kind?
     private weak var popover: UIViewController?
-    private var onPresentationCompleted: (() -> Void)?
+    private weak var menuTipController: UIViewController?
+    private weak var menuTipAnchor: UIView?
+    private var menuTipAnchorConstraints: [NSLayoutConstraint] = []
+
+    var isMenuButtonTipPresented: Bool { menuTipController != nil }
 
     init(hasCompletedOnboarding: @escaping () -> Bool) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
@@ -181,13 +216,16 @@ final class ToolbarRevealTipPresenter {
         UserDefaults.app.removeObject(forKey: Self.resetKey)
     }
 
-    func show(_ kind: Kind, from presenter: UIViewController, anchoredTo anchor: UIView, onPresented: (() -> Void)? = nil) {
-        guard #available(iOS 26.0, *), hasCompletedOnboarding(), !anchor.isHidden, anchor.window != nil,
-              presenter.presentedViewController == nil, presentingKind != kind else { return }
+    func show(_ kind: Kind, from presenter: UIViewController, delayMilliseconds: Int = 0,
+              anchoredTo anchor: @escaping () -> UIView?, onPresented: (() -> Void)? = nil) {
+        guard #available(iOS 26.0, *), presentingKind != kind, hasCompletedOnboarding(), presenter.presentedViewController == nil,
+              let source = anchor(), !source.isHidden, source.window != nil else { return }
 
-        presentationTask?.cancel()
+        dismiss()
         presentingKind = kind
-        presentationTask = Task { @MainActor [weak self, weak presenter, weak anchor, history] in
+        presentationTask = Task { @MainActor [weak self, weak presenter, history] in
+            await WebPageTranslationSettings.waitForBannerDelay(milliseconds: delayMilliseconds)
+            guard !Task.isCancelled else { return }
             await self?.resetIfRequested()
             let tip = await ToolbarRevealTip.eligibleTip(for: kind, history: history)
             guard !Task.isCancelled else { return }
@@ -196,11 +234,12 @@ final class ToolbarRevealTipPresenter {
                 return
             }
             let statusUpdates = tip.statusUpdates
-            guard self?.present(tip, from: presenter, anchoredTo: anchor, onPresented: onPresented) == true else {
+            guard self?.present(tip, from: presenter, anchoredTo: anchor()) == true else {
                 self?.presentingKind = nil
                 return
             }
             history.recordPresentation(of: kind, round: tip.round, on: Date())
+            onPresented?()
             for await status in statusUpdates where status == .invalidated(.tipClosed) {
                 guard !Task.isCancelled else { return }
                 self?.dismiss()
@@ -210,35 +249,70 @@ final class ToolbarRevealTipPresenter {
     }
 
     @available(iOS 26.0, *)
-    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?, onPresented: (() -> Void)?) -> Bool {
+    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?) -> Bool {
         guard hasCompletedOnboarding(), let presenter, let anchor, !anchor.isHidden, let window = anchor.window, presenter.viewIfLoaded?.window === window,
               window.windowScene?.activationState != .background, presenter.presentedViewController == nil else { return false }
+        if tip.kind == .menuButton {
+            guard anchor.isDescendant(of: presenter.view) else { return false }
+            presentMenuTip(tip, from: presenter, anchoredTo: anchor)
+            return true
+        }
         let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
         popover.imageSize = CGSize(width: 24, height: 24)
         popover.imageStyle = Color(designSystemColor: .accentPrimary)
         popover.popoverPresentationController?.passthroughViews = [presenter.view]
         self.popover = popover
-        onPresentationCompleted = onPresented
-        presenter.present(popover, animated: true) { [weak self, weak popover] in
-            guard let self, let popover, self.popover === popover else { return }
-            let completion = onPresentationCompleted
-            onPresentationCompleted = nil
-            if popover.viewIfLoaded?.window != nil, !popover.isBeingDismissed {
-                completion?()
-            }
-        }
+        presenter.present(popover, animated: true)
         return true
     }
 
-    func invalidateMenuButtonTipForPageChange() {
-        guard presentingKind == .menuButton else { return }
-        // The popover can finish appearing after navigation has cleared the old page's dot.
-        onPresentationCompleted = nil
-        dismissMenuButtonTip(onlyIfPending: true)
+    @available(iOS 26.0, *)
+    private func presentMenuTip(_ tip: ToolbarRevealTip, from presenter: UIViewController, anchoredTo anchor: UIView) {
+        let host: UIView = presenter.view
+        let content = ToolbarMenuTipView(tip: tip, pointingAt: anchor, in: host)
+        let controller = UIHostingController(rootView: content)
+        controller.sizingOptions = [.intrinsicContentSize]
+        controller.safeAreaRegions = []
+        controller.view.backgroundColor = .clear
+        controller.view.translatesAutoresizingMaskIntoConstraints = false
+        presenter.addChild(controller)
+        let card: UIView = controller.view
+        host.addSubview(card)
+        let width = card.widthAnchor.constraint(equalToConstant: 350)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            width,
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: host.safeAreaLayoutGuide.leadingAnchor, constant: 8)
+        ])
+        menuTipController = controller
+        updateMenuTipAnchor(anchor)
+        controller.didMove(toParent: presenter)
+    }
+
+    func updateMenuTipAnchor(_ anchor: UIView?) {
+        guard #available(iOS 26.0, *), let controller = menuTipController as? UIHostingController<ToolbarMenuTipView>,
+              let card = controller.viewIfLoaded, let host = card.superview else { return }
+        guard let anchor, anchor.isDescendant(of: host), !anchor.isHidden else {
+            card.isHidden = true
+            return
+        }
+        card.isHidden = false
+        let content = ToolbarMenuTipView(tip: controller.rootView.tip, pointingAt: anchor, in: host)
+        let geometryChanged = content.arrowEdge != controller.rootView.arrowEdge || content.buttonWidth != controller.rootView.buttonWidth
+        guard anchor !== menuTipAnchor || geometryChanged || menuTipAnchorConstraints.contains(where: { !$0.isActive }) else { return }
+        menuTipAnchor = anchor
+        if geometryChanged { controller.rootView = content }
+        NSLayoutConstraint.deactivate(menuTipAnchorConstraints)
+        menuTipAnchorConstraints = [
+            card.trailingAnchor.constraint(equalTo: anchor.trailingAnchor),
+            content.arrowEdge == .bottom ? card.bottomAnchor.constraint(equalTo: anchor.topAnchor, constant: -4)
+                                        : card.topAnchor.constraint(equalTo: anchor.bottomAnchor, constant: 4)
+        ]
+        NSLayoutConstraint.activate(menuTipAnchorConstraints)
     }
 
     func dismissMenuButtonTip(onlyIfPending: Bool = false) {
-        if presentingKind == .menuButton, !onlyIfPending || popover == nil {
+        if presentingKind == .menuButton, !onlyIfPending || !isMenuButtonTipPresented {
             dismiss()
         }
     }
@@ -253,7 +327,13 @@ final class ToolbarRevealTipPresenter {
         presentationTask?.cancel()
         presentationTask = nil
         presentingKind = nil
-        onPresentationCompleted = nil
+        let menuTip = menuTipController
+        menuTipController = nil
+        menuTipAnchor = nil
+        menuTipAnchorConstraints = []
+        menuTip?.willMove(toParent: nil)
+        menuTip?.view.removeFromSuperview()
+        menuTip?.removeFromParent()
         popover?.dismiss(animated: false)
         popover = nil
     }

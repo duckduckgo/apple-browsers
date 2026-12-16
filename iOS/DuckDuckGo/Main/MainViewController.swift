@@ -1158,6 +1158,9 @@ class MainViewController: UIViewController {
                     self.updateToolbarMenuTip()
                 } else {
                     self.toolbarRevealTipPresenter.dismiss()
+                    if let tab = self.currentTab, tab.showsHideToolbarMenuDot {
+                        tab.clearToolbarMenuTip()
+                    }
                     if self.isToolbarHiddenByUser {
                         self.chromeManager.reset(animated: false)
                     }
@@ -1989,17 +1992,18 @@ class MainViewController: UIViewController {
     }
 
     private var shouldShowMenuAlert: Bool {
-        downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true
+        downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true || currentTab?.showsHideToolbarMenuDot == true
     }
 
     private func refreshMenuAlertState(animated: Bool) {
         let isVisible = shouldShowMenuAlert
-        let shouldAnimate = animated && isMenuAlertVisible != isVisible
+        // Preserve any site permission animation when the dot is unchanged.
+        guard !animated || isMenuAlertVisible != isVisible else { return }
         isMenuAlertVisible = isVisible
 
-        viewCoordinator.menuToolbarButton.setMenuAlertVisible(isVisible, animated: shouldAnimate)
-        viewCoordinator.omniBar.barView.menuButton.setMenuAlertVisible(isVisible, animated: shouldAnimate)
-        unifiedToggleInputCoordinator?.viewController.setMenuAlertVisible(isVisible, animated: shouldAnimate)
+        viewCoordinator.menuToolbarButton.setMenuAlertVisible(isVisible, animated: animated)
+        viewCoordinator.omniBar.barView.menuButton.setMenuAlertVisible(isVisible, animated: animated)
+        unifiedToggleInputCoordinator?.viewController.setMenuAlertVisible(isVisible, animated: animated)
     }
 
     private func registerForPageRefreshPatterns() {
@@ -2212,8 +2216,9 @@ class MainViewController: UIViewController {
             toolbarRevealTipPresenter.dismissCapsuleTip()
         }
         if barsVisibilityPercent < 1 {
-            toolbarRevealTipPresenter.dismissMenuButtonTip()
+            toolbarRevealTipPresenter.dismissMenuButtonTip(onlyIfPending: true)
         }
+        updatePresentedToolbarMenuTip(for: barsVisibilityPercent)
         bringFindInPageToFrontIfNeeded()
     }
 
@@ -4600,6 +4605,7 @@ class MainViewController: UIViewController {
         updateWindowControlsRowMetricsIfNeeded()
         ViewHighlighter.updatePositions()
         omniBar.refreshCustomizableButton()
+        updatePresentedToolbarMenuTip(for: currentBarsVisibility)
         reanchorAITabCollapsedFooterIfNeeded()
         browserTabMentionSuggestionsController?.updateLayout()
         updateWindowedAddressBarCorners()
@@ -6240,6 +6246,8 @@ extension MainViewController: BrowserChromeDelegate {
         guard percent == 0 || findInPageView?.isHidden != false else { return }
         if percent > 0 {
             toolbarRevealTipPresenter.dismissCapsuleTip()
+        } else if hideTrigger == .menu {
+            toolbarRevealTipPresenter.dismissMenuButtonTip()
         }
         applyBarsVisibility(percent, animated: animated, animationDuration: animationDuration, hideTrigger: hideTrigger)
     }
@@ -6324,26 +6332,53 @@ extension MainViewController: BrowserChromeDelegate {
 
     private func showToolbarRevealTip(for trigger: BrowserChromeHideTrigger?, transitionFinished: Bool = true) {
         guard devicePlatform.isIphone, transitionFinished, let trigger, lastChromeVisibilityPercent == 0,
+              !toolbarRevealTipPresenter.isMenuButtonTipPresented,
               !floatingDomainCapsuleController.button.isHidden,
               featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
-        toolbarRevealTipPresenter.show(trigger == .scroll ? .scroll : .menu, from: self, anchoredTo: floatingDomainCapsuleController.button)
+        let button = floatingDomainCapsuleController.button
+        toolbarRevealTipPresenter.show(trigger == .scroll ? .scroll : .menu, from: self, anchoredTo: { [weak button] in button })
     }
 
     private func updateToolbarMenuTip() {
+        if toolbarRevealTipPresenter.isMenuButtonTipPresented {
+            updatePresentedToolbarMenuTip(for: currentBarsVisibility)
+            return
+        }
         guard let tab = currentTab,
               currentBarsVisibility == 1, !isAddressBarFocused, tab.viewIfLoaded?.window != nil else {
             toolbarRevealTipPresenter.dismissMenuButtonTip()
             return
         }
-        guard tab.isBrowserUiLocked, tab.canRequestHideToolbar,
-              let menuButton = isInMinimalChromeLayout ? omniBar.barView.menuButton : viewCoordinator.menuToolbarButton,
-              menuButton.isEnabled else {
+        guard toolbarMenuTipAnchor(for: tab) != nil else {
             toolbarRevealTipPresenter.dismissMenuButtonTip(onlyIfPending: true)
             return
         }
-        toolbarRevealTipPresenter.show(.menuButton, from: self, anchoredTo: menuButton) { [weak tab] in
+        let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
+        toolbarRevealTipPresenter.show(.menuButton, from: self, delayMilliseconds: delay, anchoredTo: { [weak self, weak tab] in
+            guard let self, let tab, tab === currentTab, tab.viewIfLoaded?.window != nil,
+                  currentBarsVisibility == 1, !isAddressBarFocused else { return nil }
+            return toolbarMenuTipAnchor(for: tab)
+        }) { [weak tab] in
             tab?.toolbarMenuTipDidPresent()
         }
+    }
+
+    private var toolbarMenuButton: UIButton? {
+        isInMinimalChromeLayout ? omniBar.barView.menuButton : viewCoordinator.menuToolbarButton
+    }
+
+    private func updatePresentedToolbarMenuTip(for barsVisibility: CGFloat) {
+        guard toolbarRevealTipPresenter.isMenuButtonTipPresented else { return }
+        let hasAnchor = barsVisibility >= 1 && !isAddressBarFocused && !isBottomAddressBarHiddenForWebKeyboard
+            && currentTab?.isTranslationBannerVisible == false
+        toolbarRevealTipPresenter.updateMenuTipAnchor(hasAnchor ? toolbarMenuButton : nil)
+    }
+
+    private func toolbarMenuTipAnchor(for tab: TabViewController) -> UIButton? {
+        guard tab.isBrowserUiLocked, tab.canRequestHideToolbar, !isBottomAddressBarHiddenForWebKeyboard,
+              !tab.isTranslationBannerVisible, !tabIsShowingOtherPrompt(tab),
+              let button = toolbarMenuButton, button.isEnabled else { return nil }
+        return button
     }
 
     /// Applies the chrome layout/alpha/capsule state for a given visibility `percent`. Extracted so
@@ -7162,7 +7197,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     @objc func onMenuPressed() {
-        toolbarRevealTipPresenter.dismissMenuButtonTip()
+        toolbarRevealTipPresenter.dismissMenuButtonTip(onlyIfPending: true)
         viewCoordinator.menuToolbarButton.isEnabled = false
         omniBar.cancel()
 
@@ -7965,6 +8000,7 @@ extension MainViewController: OmniBarDelegate {
 
     func onDidBeginEditing() {
         finishNewTabPageInputHandoff()
+        updateToolbarMenuTip()
         // Omnibar got focus. Lift minimal chrome bar above keyboard.
         dismissFloatingContextualInputIfPresented()
         refreshMinimalChromeBottomAnchor()
@@ -7972,6 +8008,7 @@ extension MainViewController: OmniBarDelegate {
 
     func onDidEndEditing() {
         finishNewTabPageInputHandoff()
+        updateToolbarMenuTip()
         // Restore the tab's committed mode — the user may have toggled without submitting.
         if let tab = tabManager.currentTabsModel.currentTab {
             viewCoordinator.omniBar.setSelectedTextEntryMode(initialOmnibarToggleMode(for: tab))
@@ -8568,16 +8605,19 @@ extension MainViewController: TabDelegate {
     /// Seeing the menu once is enough for its translation dots.
     private func browsingMenuDidClose(on tab: TabViewController) {
         tab.browsingMenuDidClose()
-        guard tab === currentTab, shouldShowMenuAlert != isMenuAlertVisible else { return }
+        guard tab === currentTab else { return }
         refreshMenuAlertState(animated: true)
     }
 
     func tabDidChangePageTranslationState(_ tab: TabViewController) {
         guard tab === currentTab else { return }
         refreshOpenBrowsingMenu?()
-        // Refreshing the button cancels its site permission animation, so only when the dot changes.
-        guard shouldShowMenuAlert != isMenuAlertVisible else { return }
         refreshMenuAlertState(animated: true)
+    }
+
+    func tabDidChangeTranslationBannerVisibility(_ tab: TabViewController) {
+        guard tab === currentTab, tab === displayedTab else { return }
+        updateToolbarMenuTip()
     }
 
     func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool {
@@ -8860,10 +8900,17 @@ extension MainViewController: TabDelegate {
         }
     }
 
+    func tabDidPresentToolbarMenuTip(_ tab: TabViewController) {
+        guard tab === displayedTab else { return }
+        refreshMenuAlertState(animated: true)
+    }
+
     func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool) {
         guard tab === displayedTab else { return }
-        toolbarRevealTipPresenter.invalidateMenuButtonTipForPageChange()
-        if hadDot, let menu = presentedViewController as? BrowsingMenuSheetViewController {
+        toolbarRevealTipPresenter.dismissMenuButtonTip()
+        guard hadDot else { return }
+        refreshMenuAlertState(animated: true)
+        if let menu = presentedViewController as? BrowsingMenuSheetViewController {
             menu.rootView.clearNotificationDot(for: .hideToolbar)
         }
     }

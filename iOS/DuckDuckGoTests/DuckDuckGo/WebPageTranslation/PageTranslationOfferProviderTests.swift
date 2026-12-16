@@ -128,7 +128,7 @@ final class PageTranslationOfferProviderTests: XCTestCase {
 
     func testAZeroBannerDelayShowsTheBannerAtOnce() async {
         // The sleep helper asserts a positive interval, so a zero delay must not reach it.
-        await TabViewController.waitBeforeTranslationBanner(milliseconds: 0)
+        await WebPageTranslationSettings.waitForBannerDelay(milliseconds: 0)
     }
 
     func testTheTranslatedPageMarkStaysInOurScriptWorldUntilThePageLoadsAgain() async throws {

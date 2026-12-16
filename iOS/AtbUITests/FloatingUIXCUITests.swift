@@ -1105,9 +1105,48 @@ class FloatingUIXCUITestCase: XCTestCase {
         app.buttons["Accept notice"].tap()
         XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
         XCTAssertTrue(menuTip.exists)
+
+        let menuButton = element(withIdentifier: AccessibilityID.toolbarMenu)
+        menuButton.tap()
+        let closeMenu = app.buttons["Close"].firstMatch
+        XCTAssertTrue(closeMenu.waitForHittable(timeout: timeout))
+        closeMenu.tap()
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+        searchField.tap()
+        let dismissAddressBar = element(withIdentifier: AccessibilityID.utiDismiss)
+        XCTAssertTrue(dismissAddressBar.waitForHittable(timeout: timeout))
+        XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+        dismissAddressBar.tap()
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
         app.buttons["xmark.circle.fill"].tap()
         XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
         XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
+    }
+
+    func verifyPendingToolbarTipIsCancelledWhenLeavingPage() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/delayed-toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        let tip = app.staticTexts["Hide the toolbars"]
+        let lockedHeading = app.staticTexts[Page.viewportHeightHeading]
+        openPage(path: "/long-page", heading: Page.longHeading)
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertFalse(tip.exists)
+        element(withIdentifier: AccessibilityID.toolbarBack).tap()
+        XCTAssertTrue(app.staticTexts[Page.longHeading].waitForExistence(timeout: timeout))
+        XCTAssertFalse(tip.waitForExistence(timeout: 9))
+
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertFalse(tip.exists)
+        app.typeKey("t", modifierFlags: .command)
+        XCTAssertTrue(lockedHeading.waitForNonExistence(timeout: timeout))
+        XCTAssertFalse(tip.waitForExistence(timeout: 9))
+
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout), "Leaving the page during the delay must preserve the initial presentation.")
     }
 
     func verifyHideToolbarsIsUnavailableOnIPad() {
@@ -1981,6 +2020,12 @@ class FloatingUIXCUITestCase: XCTestCase {
     }
 
     private func startServer() throws {
+        server["/delayed-toolbar-tip-config"] = { _ in
+            .ok(.text("""
+                {"version":2,"features":{"browserUiLock":{"state":"disabled","exceptions":[]},
+                "pageTranslation":{"state":"enabled","settings":{"bannerDelayMilliseconds":8000},"exceptions":[]}},"unprotectedTemporary":[]}
+                """))
+        }
         server["/toolbar-tip-config"] = { _ in
             .ok(.text(#"{"version":1,"features":{"browserUiLock":{"state":"disabled","exceptions":[]}},"unprotectedTemporary":[]}"#))
         }
@@ -2377,6 +2422,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires iPad")
         verifyHideToolbarsIsUnavailableOnIPad()
     }
+    func testPendingToolbarTipIsCancelledWhenLeavingPage() { verifyPendingToolbarTipIsCancelledWhenLeavingPage() }
     func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks() }
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }

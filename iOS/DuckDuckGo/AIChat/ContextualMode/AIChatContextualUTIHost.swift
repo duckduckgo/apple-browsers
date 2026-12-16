@@ -246,6 +246,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.attachmentCount
     }
 
+    var singleImageAttachmentID: UUID? {
+        coordinator.singleImageAttachmentID
+    }
+
     var hasAttachedTabs: Bool {
         coordinator.hasAttachedTabs
     }

@@ -325,9 +325,9 @@
             },
             {
                 "key": "suggestion_scope",
-                "description": "What the shown suggestions act on. page is the current page; selection is one attached text selection.",
+                "description": "What the shown suggestions act on: the current page, one attached text selection, or one attached image.",
                 "type": "string",
-                "enum": ["page", "selection"]
+                "enum": ["page", "selection", "image"]
             },
             {
                 "key": "surface",

@@ -2386,6 +2386,12 @@
 /* Suggested prompt submitted text: draft a cover letter */
 "duckai.suggestion.cover-letter.prompt" = "Draft a cover letter for this job.";
 
+/* Suggested prompt chip: describe the attached image */
+"duckai.suggestion.describe-image.label" = "Describe this image";
+
+/* Suggested prompt submitted text: describe the attached image */
+"duckai.suggestion.describe-image.prompt" = "Describe this image in detail.";
+
 /* Suggested prompt chip: event details */
 "duckai.suggestion.event-details.label" = "What are the key details?";
 

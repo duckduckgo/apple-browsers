@@ -335,6 +335,24 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         XCTAssertEqual(recorder.signOuts, 0)
     }
 
+    // MARK: - Recovery across retry windows
+
+    func testWhenRestoreFailsTemporarilyThenSucceedsAfterTheRetryWindowThenUserStaysSignedInWithTheRestoredEntitlements() async throws {
+        try await assertRecoveryAfterTemporaryFailureSucceedsLater(.missingToken)
+    }
+
+    func testWhenRejectedRefreshRecoveryFailsTemporarilyThenSucceedsAfterTheRetryWindowThenUserStaysSignedInWithTheRestoredEntitlements() async throws {
+        try await assertRecoveryAfterTemporaryFailureSucceedsLater(.rejectedRefresh)
+    }
+
+    func testWhenRestoreFailsTemporarilyThenPermanentlyAfterTheRetryWindowThenUserIsSignedOutOnceAndTheBackupIsKept() async {
+        await assertRecoveryAfterTemporaryFailureFailsPermanentlyLater(.missingToken)
+    }
+
+    func testWhenRejectedRefreshRecoveryFailsTemporarilyThenPermanentlyAfterTheRetryWindowThenUserIsSignedOutAndTheBackupIsKept() async {
+        await assertRecoveryAfterTemporaryFailureFailsPermanentlyLater(.rejectedRefresh)
+    }
+
     // MARK: - Limit on unclassified recovery failures
 
     func testWhenRestoreKeepsFailingWithUnclassifiedErrorsThenUserIsSignedOutAfterTwoDays() async {
@@ -508,6 +526,53 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
                                          entitlements: [EntitlementPayload(product: .networkProtection, name: "subscriber")])
         return TokenContainer(accessToken: "restoredAccessToken", refreshToken: "restoredRefreshToken",
                               decodedAccessToken: accessToken, decodedRefreshToken: JWTRefreshToken.mock)
+    }
+
+    private func assertRecoveryAfterTemporaryFailureSucceedsLater(_ trigger: Trigger, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let manager = await makeSignedInManager()
+        installCoordinator(on: manager, backup: nil, appStoreError: nil)
+        breakToken(trigger)
+        failRecoveries(with: URLError(.timedOut))
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        await assertThrowsRetrievalFailure({ try await manager.getTokenContainer(policy: .localValid) }, file: file, line: line)
+        XCTAssertTrue(manager.isUserAuthenticated, file: file, line: line)
+
+        clock.now = start + .minutes(6)
+        let restored = Self.makeRestoredToken()
+        oAuthClient.restoreFromBackupResponse = .success(restored)
+        let result = try await manager.getTokenContainer(policy: .localValid)
+
+        let restoredEntitlements = restored.decodedAccessToken.subscriptionEntitlements
+        await recorder.wait { $0.contains { $0.entitlements == restoredEntitlements } }
+        let updates = await recordedUpdates(recorder, of: manager)
+        XCTAssertEqual(result, restored, file: file, line: line)
+        XCTAssertTrue(manager.isUserAuthenticated, file: file, line: line)
+        XCTAssertEqual(manager.cachedUserEntitlements, restoredEntitlements, file: file, line: line)
+        XCTAssertEqual(updates, [SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: true, entitlements: restoredEntitlements)],
+                       file: file, line: line)
+    }
+
+    private func assertRecoveryAfterTemporaryFailureFailsPermanentlyLater(_ trigger: Trigger, file: StaticString = #filePath, line: UInt = #line) async {
+        let manager = await makeSignedInManager()
+        installCoordinator(on: manager, backup: nil, appStoreError: nil)
+        breakToken(trigger)
+        failRecoveries(with: URLError(.timedOut))
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        await assertThrowsRetrievalFailure({ try await manager.getTokenContainer(policy: .localValid) }, file: file, line: line)
+        XCTAssertTrue(manager.isUserAuthenticated, file: file, line: line)
+
+        clock.now = start + .minutes(6)
+        oAuthClient.restoreFromBackupResponse = .failure(TokenBackupError.expired)
+        restoreFlow.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
+        await assertThrowsNoTokenAvailable({ try await manager.getTokenContainer(policy: .localValid) }, file: file, line: line)
+
+        let updates = await recordedUpdates(recorder, of: manager)
+        XCTAssertFalse(manager.isUserAuthenticated, file: file, line: line)
+        XCTAssertEqual(manager.cachedUserEntitlements, [], file: file, line: line)
+        assertSignOutUpdates(updates, for: trigger, file: file, line: line)
+        assertBackupKept(file: file, line: line)
     }
 
     private func assertUnclassifiedFailuresSignOutAfterTwoDays(_ trigger: Trigger, file: StaticString = #filePath, line: UInt = #line) async {

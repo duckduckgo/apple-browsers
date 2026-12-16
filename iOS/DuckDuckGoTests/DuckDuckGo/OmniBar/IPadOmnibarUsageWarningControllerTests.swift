@@ -159,6 +159,7 @@ final class IPadOmnibarUsageWarningControllerTests: XCTestCase {
             snapshotProvider: limitsProvider,
             dismissalStore: InMemoryDuckAiUsageWarningDismissalStore(),
             modelSuggester: StubSuggester(),
+            selectedModelId: { nil },
             isTrialEligible: { false },
             dateProvider: { [unowned self] in now }
         )

@@ -43,28 +43,52 @@
     "crashCode": {
         "key": "code",
         "type": "string",
+        "pattern": "^-?[0-9]{1,20}$",
         "description": "MXCrashDiagnostic exception code; '-1' when unavailable"
     },
     "crashType": {
         "key": "type",
         "type": "string",
+        "pattern": "^-?[0-9]{1,20}$",
         "description": "MXCrashDiagnostic Mach exception type; '-1' when unavailable"
     },
     "crashSignal": {
         "key": "signal",
         "type": "string",
+        "pattern": "^-?[0-9]{1,20}$",
         "description": "MXCrashDiagnostic POSIX signal number; '-1' when unavailable"
     },
     "crashTerminationReason": {
         "key": "terminationReason",
         "type": "string",
-        "description": "MXCrashDiagnostic termination reason reduced to '<namespace>_<code>', e.g. 'springboard_0x8badf00d' for a watchdog kill, or to 'domain<domain>_<code>' for the RunningBoard format, e.g. 'domain10_0x8badf00d'; '-1' when the crash has none, 'unknown' when it can't be parsed"
+        "enum": [
+            "domain10_0x8badf00d",
+            "domain10_0x2bad45ec",
+            "domain10_0x4badca11",
+            "domain10_0xc00010ff",
+            "springboard_0x8badf00d",
+            "runningboard_0xdead10cc",
+            "runningboard_0xd00d2bad",
+            "foundation_0x1",
+            "codesigning_0x2",
+            "libsystem_0x2",
+            "objc_0x1",
+            "signal_0x4",
+            "signal_0x5",
+            "signal_0x6",
+            "signal_0xa",
+            "signal_0xb",
+            "other",
+            "-1",
+            "unknown"
+        ],
+        "description": "MXCrashDiagnostic termination reason reduced to '<namespace>_<code>', e.g. 'runningboard_0xdead10cc', or to 'domain<domain>_<code>' for the RunningBoard format, e.g. 'domain10_0x8badf00d' for a watchdog kill; 'other' when it parses to a value not in this list, '-1' when the crash has none, 'unknown' when it can't be parsed"
     },
     "crashWatchdogEvent": {
         "key": "watchdogEvent",
         "type": "string",
-        "pattern": "^(-1|[a-z-]{1,32})$",
-        "description": "The WatchdogEvent from a RunningBoard termination reason, e.g. 'scene-create', 'scene-update' or 'process-exit'; '-1' when the termination reason has none, 'unknown' when it isn't 1-32 lowercase letters and hyphens"
+        "enum": ["scene-create", "scene-update", "process-exit", "process-launch", "other", "-1", "unknown"],
+        "description": "The WatchdogEvent from a RunningBoard termination reason, e.g. 'scene-create', 'scene-update' or 'process-exit'; '-1' when the termination reason has none, 'unknown' when it isn't 1-32 lowercase letters and hyphens, 'other' for any other value"
     },
     "crashWatchdogLimit": {
         "key": "watchdogLimit",
@@ -75,14 +99,14 @@
     "crashProcessVisibility": {
         "key": "processVisibility",
         "type": "string",
-        "pattern": "^(-1|[a-z]{1,32})$",
-        "description": "The ProcessVisibility from a RunningBoard termination reason, e.g. 'background', 'foreground' or 'unknown'; '-1' when the termination reason has none, 'unknown' when it can't be parsed"
+        "enum": ["background", "foreground", "unknown", "other", "-1"],
+        "description": "The ProcessVisibility from a RunningBoard termination reason, e.g. 'background', 'foreground' or 'unknown'; '-1' when the termination reason has none, 'unknown' when the OS reports it as unknown or it can't be parsed, 'other' for any other value"
     },
     "crashWatchdogVisibility": {
         "key": "watchdogVisibility",
         "type": "string",
-        "pattern": "^(-1|[a-z]{1,32})$",
-        "description": "The WatchdogVisibility from a RunningBoard termination reason, e.g. 'background'; '-1' when the termination reason has none, 'unknown' when it can't be parsed"
+        "enum": ["background", "foreground", "unknown", "other", "-1"],
+        "description": "The WatchdogVisibility from a RunningBoard termination reason, e.g. 'background'; '-1' when the termination reason has none, 'unknown' when it can't be parsed, 'other' for any other value"
     },
     "ui_version": {
         "key": "ui_version",

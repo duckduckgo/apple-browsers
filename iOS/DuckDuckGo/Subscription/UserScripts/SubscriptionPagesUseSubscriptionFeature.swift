@@ -436,6 +436,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             }
             markEmailAddressRestoreWideEventFlowAsSuccess()
         } catch {
+            Logger.subscription.error("Failed to fetch subscription after token adoption: \(error, privacy: .public)")
             setTransactionError(.failedToSetSubscription)
             markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
         }

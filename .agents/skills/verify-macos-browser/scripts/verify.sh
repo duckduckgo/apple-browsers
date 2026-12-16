@@ -168,7 +168,7 @@ kill_pidfile() {
 }
 # Killing ssh leaves the VM's log stream running: on a pid that's gone it never writes, so never gets SIGPIPE.
 PIXEL_STREAM_KILL='pkill -f "^/usr/bin/log stream .*PixelKit" || true'
-stop_pixel_stream() { kill_pidfile pixel_stream.pid; [[ -z "$VM" ]] || on_target "$PIXEL_STREAM_KILL"; }
+stop_pixel_stream() { kill_pidfile pixel_stream.pid; [[ -z "$VM" ]] || on_target "$PIXEL_STREAM_KILL" || true; }
 stop_stream() { stop_pixel_stream; kill_pidfile wide_stream.pid; kill_pidfile tunnel.pid; }
 
 # Stop the screen recorder with SIGINT, the signal screencapture finalizes the movie on; 1 if it had to be killed.

@@ -22,7 +22,7 @@ def after_relaunch(mac, before, pid, how):
     mac.check(f"{how}: relaunch() returned the running pid", pid == now[0])
     mac.expect_tab_count(1)
     mac.check(f"{how}: the bookmarks bar is still shown", bool(mac.find(BAR)))
-    token = mac.token("t11")
+    token = mac.token("t15")
     mac.navigate(mac.fixture_url(token))
     mac.expect_url_contains(token)   # url() answers: the new process got the automation port and token
     mac.eventually(f"{how}: the page's stored value survived", lambda: mac.find("stored: present"))
@@ -37,7 +37,7 @@ def after_relaunch(mac, before, pid, how):
 
 def run(mac):
     first = process(mac)
-    mac.navigate(mac.fixture_url(mac.token("t11")))
+    mac.navigate(mac.fixture_url(mac.token("t15")))
     mac.eventually("a first load finds nothing stored", lambda: mac.find("stored: empty"))
     mac.check("no bookmarks bar yet", not mac.find(BAR))
     mac.key("shift+cmd+b")

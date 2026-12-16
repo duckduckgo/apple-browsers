@@ -77,8 +77,8 @@ What `mac` gives you (`scripts/harness.py`):
 - **Telemetry:** `mark()` right before the action, then `expect_pixel(name, params=)`, `expect_no_pixel(name)`,
   `expect_wide_event(feature, status=)`. Name a pixel as it fires: a `.daily` one fires as `<name>_daily`, so a
   negative check on the plain name can't fail. Pick a negative check the action could plausibly trigger.
-- **Relaunch:** `relaunch()` quits via the app menu (`force=True`: SIGKILL) and reopens the same build, settings and
-  data; returns the pid. Pixels and `app.log` follow it; `mark()` again after. Onboarding isn't skipped again.
+- **Relaunch:** `relaunch()` quits via the app menu (`force=True`: SIGKILL), reopens the same build, settings and
+  data; returns the pid. Pixels (not launch ones) and `app.log` follow it; `mark()` after. Onboarding isn't skipped.
   VM only: on `mac` the recording stops at quit.
 - **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
   (bring the app back to the front after another app took it, such as a page it opened in the default browser).

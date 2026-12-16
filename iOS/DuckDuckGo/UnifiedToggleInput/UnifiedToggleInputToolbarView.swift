@@ -96,6 +96,13 @@ final class UnifiedToggleInputToolbarView: UIView {
         }
     }
 
+    var isSubmitBlockedByImageLoading = false {
+        didSet {
+            guard oldValue != isSubmitBlockedByImageLoading else { return }
+            updateSubmitButtonAppearance()
+        }
+    }
+
     var isSubmitBlockedByPromptLength: Bool = false {
         didSet {
             guard oldValue != isSubmitBlockedByPromptLength else { return }
@@ -886,9 +893,14 @@ private extension UnifiedToggleInputToolbarView {
         updateSubmitButtonAppearance()
     }
 
+    private var isSubmitBlockedByPreparationOrLoading: Bool {
+        isPreparingInitialPrompt || isSubmitBlockedByImageLoading
+    }
+
     /// The "Ask" or "Create" label replaces the voice button too, disabled until the user types.
     private var showsVoiceButton: Bool {
-        voiceButton != .hidden && !isSubmitEnabled && !isEditing && !isSubmitBlockedByMissingPromptText && !isPreparingInitialPrompt
+        voiceButton != .hidden && !isSubmitEnabled && !isEditing
+            && !isSubmitBlockedByMissingPromptText && !isSubmitBlockedByPreparationOrLoading
             && (preservedTermsOfServiceSendButton ?? termsOfServiceSendButton) == nil
     }
 
@@ -914,12 +926,13 @@ private extension UnifiedToggleInputToolbarView {
         } ?? Constants.toolButtonSize
         let submitAllowed = isSubmitEnabled && !isSubmitBlockedByRecoveryCard
             && !isSubmitBlockedByMissingPromptText && !isSubmitBlockedByPromptLength
-        let isActive = (submitAllowed || showVoice) && !isInputBlockedByUsageLimit && !isPreparingInitialPrompt
+        let isActive = (submitAllowed || showVoice) && !isInputBlockedByUsageLimit && !isSubmitBlockedByPreparationOrLoading
         submitButton.isEnabled = isActive
         submitButton.alpha = 1
         // The blocked button and a disabled "Ask" take the inactive submit fill: the voice and
         // return-key styles have no disabled state of their own.
-        if isPreparingInitialPrompt || isInputBlockedByUsageLimit || isSubmitBlockedByMissingPromptText || isSubmitBlockedByPromptLength || (labelTitle != nil && !isActive) {
+        if isSubmitBlockedByPreparationOrLoading || isInputBlockedByUsageLimit || isSubmitBlockedByMissingPromptText
+            || isSubmitBlockedByPromptLength || (labelTitle != nil && !isActive) {
             submitButton.applySubmitStyle(isActive: false, isFireTab: isFireTab, activeForeground: .white)
         } else if labelTitle != nil {
             // An enabled "Ask" is the disclaimer's call to action, so it keeps the primary fill in every style.
@@ -1003,7 +1016,7 @@ private extension UnifiedToggleInputToolbarView {
         onReasoningPickerShown?()
     }
     @objc private func submitTapped() {
-        guard !isSubmitBlockedByMissingPromptText, !isPreparingInitialPrompt else { return }
+        guard !isSubmitBlockedByMissingPromptText, !isSubmitBlockedByPreparationOrLoading else { return }
         if showsVoiceButton {
             onVoiceTapped?()
         } else {

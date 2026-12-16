@@ -28,6 +28,7 @@ final class CriticalPathsTests: XCTestCase {
         static let syncThisDeviceToggle = "SyncSettings.syncThisDeviceToggle"
         static let currentDeviceRow = "SyncSettings.deviceRow.current"
         static let mobileDeviceRow = "SyncSettings.deviceRow.mobile"
+        static let deviceDetailsDestructiveButton = "SyncSettings.deviceDetails.destructiveButton"
         static let successCopyCodeButton = "SyncSuccessCopyCodeButton"
         static let successDoneButton = "SyncSuccessDoneButton"
         static let turnOffSyncDeleteServerDataButton = "SyncSettings.turnOffSync.deleteServerDataButton"
@@ -60,7 +61,6 @@ final class CriticalPathsTests: XCTestCase {
     override func setUp() {
         app = XCUIApplication(bundleIdentifier: "com.duckduckgo.macos.browser.review")
         app.launchEnvironment["UITEST_MODE"] = "1"
-        app.launchEnvironment["FEATURE_FLAGS"] = "syncImprovedPairingFlow=true"
         app.launch()
         ensureMainWindowOpen()
         selectDevelopmentEnvironment()
@@ -307,7 +307,9 @@ final class CriticalPathsTests: XCTestCase {
         let sheetsQuery = settingsWindow.sheets
 
         openCurrentDeviceDetails()
-        sheetsQuery.buttons[Titles.removeDevice].assertExists().click()
+        let removeDeviceButton = sheetsQuery.buttons[Identifiers.deviceDetailsDestructiveButton].assertExists()
+        XCTAssertEqual(removeDeviceButton.label, Titles.removeDevice)
+        removeDeviceButton.click()
         sheetsQuery.buttons[Titles.remove].assertExists().click()
     }
 
@@ -338,8 +340,6 @@ final class CriticalPathsTests: XCTestCase {
                 .withOffset(CGVector(dx: -45.0, dy: 0.0))
                 .click()
         }
-
-        settingsWindow.sheets.buttons[Titles.removeDevice].assertExists()
     }
 
     private func assertSyncIsEnabled() {

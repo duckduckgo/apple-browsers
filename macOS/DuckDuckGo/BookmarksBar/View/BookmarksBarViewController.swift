@@ -259,6 +259,8 @@ final class BookmarksBarViewController: NSViewController {
         bookmarksBarScrollView.usesPredominantAxisScrolling = false
         bookmarksBarScrollView.horizontalScrollElasticity = .none
         bookmarksBarScrollView.verticalScrollElasticity = .none
+        // With the tab sidebar the bar sits under the titlebar; left automatic, leaving full screen shifts its items by the titlebar's height.
+        bookmarksBarScrollView.automaticallyAdjustsContentInsets = false
         bookmarksBarScrollView.contentView = clipView
 
         clippedItemsIndicator = MouseOverButton(frame: .zero)
@@ -641,7 +643,8 @@ final class BookmarksBarViewController: NSViewController {
     private(set) var syncButtonZeroWidthConstraint: NSLayoutConstraint!
 
     @objc func syncClicked(_ sender: Any) {
-        syncButtonModel.syncButtonAction()
+        let isBarEmpty = bookmarkManager.list?.topLevelEntities.isEmpty ?? true
+        syncButtonModel.syncButtonAction(entryPoint: isBarEmpty ? .bookmarksBarEmpty : .bookmarksBarNonEmpty)
     }
 
     @objc private func dismissSyncClicked(_ sender: Any) {

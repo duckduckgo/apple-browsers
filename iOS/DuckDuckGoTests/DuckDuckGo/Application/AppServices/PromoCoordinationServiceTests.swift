@@ -64,7 +64,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(!managerMock.didCallPresentModalPromptIfNeeded)
@@ -85,7 +85,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(managerMock.didCallPresentModalPromptIfNeeded)
@@ -110,7 +110,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(!managerMock.didCallPresentModalPromptIfNeeded)
@@ -131,7 +131,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(managerMock.didCallPresentModalPromptIfNeeded)
@@ -154,7 +154,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(managerMock.didCallPresentModalPromptIfNeeded)
@@ -175,7 +175,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(!managerMock.didCallPresentModalPromptIfNeeded)
@@ -227,7 +227,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN All providers up to and including the target should be checked
         for providerPriority in ProviderPriority.allCases {

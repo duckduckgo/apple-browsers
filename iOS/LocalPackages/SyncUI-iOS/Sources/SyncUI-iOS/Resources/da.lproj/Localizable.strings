@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "Nogle bogmærker synkroniseres ikke på grund af for langt indhold i visse felter.";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "Gå til Indstillinger";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "Kameraet er ikke tilgængeligt";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "Gå til din enheds indstillinger, og giv denne app tilladelse til at få adgang til dit kamera.";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "Kameratilladelse er påkrævet";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "Annullér";
@@ -115,14 +106,38 @@
 /* Remove Device View - Button */
 "remove.device.button" = "Fjern enhed";
 
-/* Remove Device View - Message */
-"remove.device.message" = "\"%@ \" kan ikke længere få adgang til dine synkroniserede data.";
-
-/* Remove Device View - Title */
-"remove.device.title" = "Fjern enhed?";
-
 /* No comment provided by engineer. */
 "Switch to Production" = "Skift til produktion";
+
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Du har ingen nylig aktivitet";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Enheder, der for nylig er blevet synkroniseret eller fjernet:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Lige nu";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Enhedsaktivitet er midlertidigt utilgængelig";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Ikke gennemgået endnu";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Kun denne enhed er synkroniseret";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Fjernet";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Synkroniseret";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Enhedsaktivitet";
 
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Del downloadlink";
@@ -139,6 +154,75 @@
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Installer DuckDuckGo-browseren på dine enheder for at begynde at synkronisere dine bogmærker og data til automatisk udfyldning på en sikker måde:";
 
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ er blevet føjet til Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d mere";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ er blevet føjet til Sync & Backup.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Nye synkroniserede enheder";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Gennemgå aktivitet";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Ny synkroniseret enhed";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Få besked, hver gang en ny enhed føjes til Sync & Backup.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Aktivér notifikationer";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Giv besked om nye forbindelser";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Aktivér notifikationer for DuckDuckGo i systemets Indstillinger for at slå notifikationer om nye enheder til.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Gå til Indstillinger …";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Kræver tilladelse til notifikationer for DuckDuckGo";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Giv besked om nye forbindelser";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "gå til %@ og kopiér tekstkoden.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Indtast synkroniseringskoden";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Åbn en anden %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Scan QR-kode for at synkronisere";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "gå til %@ for at hente QR-koden.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Åbn %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Scan fra en anden enhed";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "gå til %@ og scan denne kode:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR-kode";
+
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Gå til Indstillinger";
 
@@ -150,12 +234,6 @@
 
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "Gendannelse";
-
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "Vi hjælper dig med at synkronisere dine enheder.";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "Synkroniser denne enhed med en computer i nærheden.";
 
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "Har du ikke en anden enhed lige nu? Synkroniser kun denne enhed, og synkroniser med en anden senere.";
@@ -192,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "Denne handling kan ikke fortrydes.";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "Slå Sync og slet serverdata fra";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "Brug denne kode til at gendanne dine data, hvis du mister adgangen til din enhed. Opbevar den sikkert.";
@@ -253,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "Hold DuckDuckGo synkroniseret";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "Denne enhed vil ikke længere have adgang til dine synkroniserede data, hvis du fjerner den.";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "\"%@\" vil ikke længere have adgang til dine synkroniserede data på andre enheder.";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "Synkroniseret";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "Denne enhed vil ikke længere have adgang til dine synkroniserede data, hvis dette slås fra.";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "\"%@\" vil ikke længere have adgang til dine synkroniserede data på andre enheder, hvis dette slås fra.";
@@ -339,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "På %@,\ngå til **Sync & Backup** › **Synkroniser med en anden enhed**";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "Åbn %@";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "Jeg er klar til at scanne";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "og gå til **Sync & Backup** › **Synkroniser med en anden enhed**";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "Indtast kode";

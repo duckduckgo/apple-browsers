@@ -3,7 +3,7 @@
 Everything is keyed to the git worktree the caller runs from, so two worktrees never share simulators, ports,
 build products, recorded pids or evidence. Build products live inside the worktree; the rest lives under HOME.
 """
-import contextlib, fcntl, hashlib, hmac, json, os, secrets, socket, subprocess, time
+import contextlib, fcntl, hashlib, hmac, json, os, secrets, socket, subprocess, sys, time
 from dataclasses import dataclass
 from typing import Optional
 
@@ -77,7 +77,26 @@ class Busy(Exception):
 
 
 def run(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+    """A command's result. Inside a traced device run it is a `process` span with its argv, exit code and stderr tail."""
+    vtrace = sys.modules.get("vtrace")   # loaded by vt.py; looked up here because vt.py imports this module
+    if vtrace is None or vtrace.current() is None:
+        return subprocess.run(cmd, capture_output=True, text=True, **kw)
+    with vtrace.span("process", process_name(cmd), cmd=[str(a) for a in cmd],
+                     **({"timeout": kw["timeout"]} if "timeout" in kw else {})) as out:
+        p = subprocess.run(cmd, capture_output=True, text=True, **kw)
+        out.update(exit=p.returncode, **({"stderr_tail": (p.stderr or "")[-200:]} if p.returncode else {}))
+        out["_ok"] = p.returncode == 0
+        return p
+
+
+def process_name(cmd):
+    """`simctl boot`, `git rev-parse`, `ios_identity.sh`: the tool and its subcommand, for trace span names."""
+    parts = [os.path.basename(str(a)) for a in cmd[:3]]
+    if parts[:1] == ["xcrun"]:
+        parts = parts[1:]
+    if parts and parts[0] == "simctl" and len(parts) > 1 or parts and parts[0] == "git":
+        return " ".join(parts[:2])
+    return parts[0] if parts else "?"
 
 
 def git_root():

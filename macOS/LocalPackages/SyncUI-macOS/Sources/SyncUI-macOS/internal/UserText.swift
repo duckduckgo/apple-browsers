@@ -39,10 +39,8 @@ enum UserText {
     static let recoverCodeButton = NSLocalizedString("preferences.recover-synced-data-v2.button", bundle: Bundle.module, value: "I Have a Recovery Code", comment: "Button to recover synced data with a recovery code in sync settings")
 
     // Device selection prompt shown after enabling Sync.
-    static let syncAnotherDevicePromptTitle = NSLocalizedString("preferences.sync.another-device-prompt-v2.title", bundle: Bundle.module, value: "Sync this device with a nearby phone.", comment: "Title of the prompt asking whether to sync with another device or just this device")
     static let syncAnotherDevicePromptTitleImproved = NSLocalizedString("preferences.sync.another-device-prompt-v3.title", bundle: Bundle.module, value: "Do you have another device nearby? Sync your devices.", comment: "Title of the prompt asking whether to sync with another device or just this device")
     static let syncAnotherDevicePromptSubtitleImproved = NSLocalizedString("preferences.sync.another-device-prompt-v3.subtitle", bundle: Bundle.module, value: "Don’t have another device right now? Sync this device only and sync with another one later.", comment: "Subtitle of the prompt explaining that the user can sync this device only and pair another device later")
-    static let syncAnotherDevicePromptSubtitle = NSLocalizedString("preferences.sync.another-device-prompt-v2.subtitle", bundle: Bundle.module, value: "We’ll help you sync your devices.", comment: "Subtitle of the prompt asking whether to sync with another device or just this device")
     static let syncThisDeviceOnlyButton = NSLocalizedString("preferences.sync.another-device-prompt-v2.this-device-only-button", bundle: Bundle.module, value: "Sync This Device Only", comment: "Button to enable Sync & Backup on the current device only, without pairing another device")
     static let syncWithAnotherDeviceButton = NSLocalizedString("preferences.sync.another-device-prompt-v2.another-device-button", bundle: Bundle.module, value: "Sync With Another Device", comment: "Button to continue to the pairing screen to sync with another device")
 
@@ -116,26 +114,15 @@ enum UserText {
     static let recoveryInstructions = NSLocalizedString("preferences.sync.recovery-instructions-v2", bundle: Bundle.module, value: "Use this code to restore your data if you lose access to this device.", comment: "Instructions on how to restore synced data in sync settings")
     static let downloadRecoveryCodeButton = NSLocalizedString("preferences.sync.download-recovery-code-v2", bundle: Bundle.module, value: "Download Recovery Code", comment: "Button to download the recovery code in sync settings")
     static let recoveryInstructionsFooter = NSLocalizedString("preferences.sync.recovery-instructions-footer-v2", bundle: Bundle.module, value: "Sync & Backup data can’t be recovered after 18 months of inactivity. [Learn more](https://duckduckgo.com/duckduckgo-help-pages/sync-and-backup/recovery-codes-and-troubleshooting)", comment: "Footer on the recovery code section in sync settings. The [text](url) markdown is a link and must be preserved.")
-    static let turnOffAndDeleteServerData = NSLocalizedString("preferences.sync.turn-off-and-delete-data-v2", bundle: Bundle.module, value: "Turn Off and Delete Server Data", comment: "Disable and delete data sync button caption")
 
     // Device details dialogs.
     static let deviceDetailsSyncedStatus = NSLocalizedString("preferences.sync.device-details-v2.synced-status", bundle: Bundle.module, value: "Synced", comment: "Status shown under the device name on the device details dialog")
     static let deviceDetailsNameLabel = NSLocalizedString("preferences.sync.device-details-v2.name-label", bundle: Bundle.module, value: "Name", comment: "Label of the editable device name field on the device details dialog")
     static let deviceDetailsDoneButton = NSLocalizedString("preferences.sync.device-details-v2.done-button", bundle: Bundle.module, value: "Done", comment: "Button that saves the device name and dismisses the device details dialog")
     static let deviceDetailsCloseButton = NSLocalizedString("preferences.sync.device-details-v2.close-button", bundle: Bundle.module, value: "Close", comment: "Button that dismisses the details dialog of another synced device")
-    static let deviceDetailsTurnOffSyncButton = NSLocalizedString("preferences.sync.device-details-v2.turn-off-sync-button", bundle: Bundle.module, value: "Turn Off Sync & Backup", comment: "Button that turns Sync & Backup off for the current device, on the device details dialog")
-    static let deviceDetailsRemoveDeviceButton = NSLocalizedString("preferences.sync.device-details-v2.remove-device-button", bundle: Bundle.module, value: "Remove Device", comment: "Button that removes another synced device, on the device details dialog")
+    static let deviceDetailsRemoveDeviceButton = NSLocalizedString("preferences.sync.device-details-v2.remove-device-button", bundle: Bundle.module, value: "Remove Device", comment: "Button on the device details dialog that removes the selected device from Sync & Backup")
 
     // Remove device confirmation dialog.
-    static let removeDeviceConfirmTitle = NSLocalizedString("preferences.sync.remove-device-v2.title", bundle: Bundle.module, value: "Remove Device?", comment: "Title of the confirmation shown before removing a synced device")
-    static let removeDeviceConfirmButton = NSLocalizedString("preferences.sync.remove-device-v2.button", bundle: Bundle.module, value: "Remove Device", comment: "Button that confirms removing a synced device")
-    static func removeDeviceConfirmMessage(_ deviceName: String) -> String {
-        let format = NSLocalizedString("preferences.sync.remove-device-v2.message",
-                                       bundle: Bundle.module,
-                                       value: "**%@** will no longer be able to access your synced data.\n\nYour autofill data, bookmarks, and duck.ai chats won’t sync across your other devices with DuckDuckGo.",
-                                       comment: "Message of the confirmation shown before removing a synced device. The device name is inserted in place of %@ and the ** markers around it indicate bold styling, which should be preserved.")
-        return String(format: format, deviceName)
-    }
     static func removeDeviceConfirmTitleImproved(_ deviceName: String) -> String {
         let format = NSLocalizedString("preferences.sync.remove-device-v3.title", bundle: Bundle.module, value: "Remove %@ from Sync & Backup?", comment: "Title of the confirmation shown before removing a device from Sync & Backup. The device name is inserted in place of %@")
         return String(format: format, deviceName)
@@ -146,7 +133,7 @@ enum UserText {
     }
     static let removeDeviceConfirmButtonImproved = NSLocalizedString("preferences.sync.remove-device-v3.button", bundle: Bundle.module, value: "Remove", comment: "Button that confirms removing a device from Sync & Backup")
 
-    // Turn off Sync & Backup dialog (syncImprovedPairingFlow).
+    // Turn off Sync & Backup dialog.
     static let turnOffSyncButtonImproved = NSLocalizedString("preferences.sync.turn-off-sync-v3.settings-button", bundle: Bundle.module, value: "Turn Off Sync & Backup", comment: "Sync settings button that opens the options to turn off Sync & Backup")
     static let turnOffSyncDeleteServerDataTitle = NSLocalizedString("preferences.sync.turn-off-sync-v3.delete.title", bundle: Bundle.module, value: "Turn Off Sync & Backup?", comment: "Title of the turn off Sync & Backup dialog when deleting server data is selected")
     static let turnOffSyncDeleteServerDataMessage = NSLocalizedString("preferences.sync.turn-off-sync-v3.delete.message", bundle: Bundle.module, value: "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server.", comment: "Message of the turn off Sync & Backup dialog when deleting server data is selected, also shown on the final confirmation")
@@ -155,11 +142,6 @@ enum UserText {
     static let turnOffSyncRemoveDeviceButton = NSLocalizedString("preferences.sync.turn-off-sync-v3.remove-device.button", bundle: Bundle.module, value: "Remove Device", comment: "Button on the turn off Sync & Backup dialog that turns off Sync & Backup on this device only")
     static let turnOffSyncDeleteServerDataButton = NSLocalizedString("preferences.sync.turn-off-sync-v3.delete.button", bundle: Bundle.module, value: "Turn Off and Delete Server Data", comment: "Button on the turn off Sync & Backup dialog that turns off Sync & Backup on all devices and deletes the server data")
     static let deleteServerDataConfirmTitle = NSLocalizedString("preferences.sync.delete-server-data-v3.confirm.title", bundle: Bundle.module, value: "You can’t undo this action.", comment: "Title of the final confirmation before turning off Sync & Backup and deleting the server data")
-
-    // Turn off and delete server data confirmation dialog.
-    static let deleteAccountConfirmTitle = NSLocalizedString("preferences.sync.delete-account-v2.title", bundle: Bundle.module, value: "Stop Sync & Backup and Delete Server Data?", comment: "Title of the confirmation shown before turning Sync off and deleting the server data")
-    static let deleteAccountConfirmMessage = NSLocalizedString("preferences.sync.delete-account-v2.message", bundle: Bundle.module, value: "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server.", comment: "Message of the confirmation shown before turning Sync off and deleting the server data")
-    static let deleteAccountConfirmButton = NSLocalizedString("preferences.sync.delete-account-v2.button", bundle: Bundle.module, value: "Delete Server Data", comment: "Button that confirms turning Sync off and deleting the server data")
 
     // Preparing to sync dialog.
     static let preparingToSyncDialogTitle = NSLocalizedString("preferences.preparing-to-sync-v2.dialog-title", bundle: Bundle.module, value: "Sync & Backup is end-to-end encrypted on all your devices.", comment: "Preparing to sync dialog title during two-device sync set up")
@@ -188,18 +170,10 @@ enum UserText {
     static let recoverSyncedDataDialogTitleImproved = NSLocalizedString("preferences.recover-synced-data-v3.dialog-title", bundle: Bundle.module, value: "Recover your synced data", comment: "Title of the dialog shown before entering a Sync recovery code")
     static let recoverSyncedDataDialogSubtitleImproved = NSLocalizedString("preferences.recover-synced-data-v3.dialog-subtitle", bundle: Bundle.module, value: "You’ll need the Recovery Code you got when you set up Sync & Backup. You may have saved it as a PDF on the device you used.", comment: "Subtitle of the dialog shown before entering a Sync recovery code")
     static let recoverSyncedDataDialogButtonImproved = NSLocalizedString("preferences.recover-synced-data-v3.dialog-button", bundle: Bundle.module, value: "Recover Synced Data", comment: "Button on the dialog shown before entering a Sync recovery code that continues to the recovery code screen")
-    static let reciverSyncedDataDialogTitle = NSLocalizedString("preferences.recover-synced-data.dialog-title", bundle: Bundle.module, value: "Recover Synced Data", comment: "Sync recover synced data dialog title")
-    static let reciverSyncedDataDialogSubitle = NSLocalizedString("preferences.recover-synced-data.dialog-subtitle", bundle: Bundle.module, value: "To restore your synced data, you'll need the Recovery Code you saved when you first set up Sync. This code may have been saved as a PDF on the device you originally used to set up Sync.", comment: "Recover synced data during Sync recovery process dialog subtitle")
-    static let reciverSyncedDataDialogButton = NSLocalizedString("preferences.recover-synced-data.dialog-button", bundle: Bundle.module, value: "Get Started", comment: "Sync recover synced data dialog button")
 
     // Sync Title
     static let sync = NSLocalizedString("preferences.sync", bundle: Bundle.module, value: "Sync & Backup", comment: "Show sync preferences")
 
-    static let turnOff = NSLocalizedString("preferences.sync.turn-off", bundle: Bundle.module, value: "Turn Off", comment: "Turn off sync confirmation dialog button title")
-
-    // Turn off sync dialog
-    static let turnOffSyncConfirmTitle = NSLocalizedString("preferences.sync.turn-off.confirm.title", bundle: Bundle.module, value: "Turn off sync?", comment: "Turn off sync confirmation dialog title")
-    static let turnOffSyncConfirmMessage = NSLocalizedString("preferences.sync.turn-off.confirm.message", bundle: Bundle.module, value: "This device will no longer be able to access your synced data.", comment: "Turn off sync confirmation dialog message")
     static let thisDevice = NSLocalizedString("preferences.sync.this-device", bundle: Bundle.module, value: "This Device", comment: "Indicator of a current user's device on the list")
     static let currentDeviceDetails = NSLocalizedString("preferences.sync.current-device-details", bundle: Bundle.module, value: "Details...", comment: "Sync Settings device details button")
 

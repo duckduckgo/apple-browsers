@@ -39,6 +39,10 @@ private final class MockUserAuthenticator: UserAuthenticating {
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool {
         false
     }
+
+    func canAuthenticate() -> Bool {
+        true
+    }
 }
 
 class MockSyncFeatureFlagger: FeatureFlagger {

@@ -29,11 +29,10 @@ struct WebPageTranslationPixelTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func usageNames() {
-        #expect(WebPageTranslationPixel.bannerShown(pair: "es-en").name == "page-translation_offer_banner-shown")
+        #expect(WebPageTranslationPixel.bannerShown.name == "page-translation_offer_banner-shown")
         #expect(WebPageTranslationPixel.notOffered(reason: .missingLanguage, sourceLanguage: "pl").name == "page-translation_offer_not-offered")
         #expect(WebPageTranslationPixel.translateStarted(entry: .menu, pair: "es-en", downloaded: false).name == "page-translation_translate_started")
-        #expect(WebPageTranslationPixel.downloadSheetShown(pair: "es-en").name == "page-translation_download-sheet_shown")
-        #expect(WebPageTranslationPixel.downloadSheetConfirmed(pair: "es-en").name == "page-translation_download-sheet_confirmed")
+        #expect(WebPageTranslationPixel.downloadSheetShown.name == "page-translation_download-sheet_shown")
         #expect(WebPageTranslationPixel.showOriginal.name == "page-translation_show-original")
         #expect(WebPageTranslationPixel.askToggled(enabled: true).name == "page-translation_settings_ask-toggled")
     }
@@ -41,7 +40,9 @@ struct WebPageTranslationPixelTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func usageParameters() {
-        #expect(WebPageTranslationPixel.bannerShown(pair: "es-en").parameters == ["pair": "es-en"])
+        #expect(WebPageTranslationPixel.bannerShown.parameters == nil)
+        #expect(WebPageTranslationPixel.bannerShown.frequency == .daily)
+        #expect(WebPageTranslationPixel.downloadSheetShown.parameters == nil)
         #expect(WebPageTranslationPixel.notOffered(reason: .missingLanguage, sourceLanguage: "pl").parameters
                 == ["reason": "missing-language", "source_language": "pl"])
         #expect(WebPageTranslationPixel.notOffered(reason: .unreliable, sourceLanguage: nil).parameters == ["reason": "unreliable"])

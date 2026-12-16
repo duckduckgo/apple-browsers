@@ -24,6 +24,7 @@ import FoundationExtensions
 import BrowserServicesKit
 import History
 import NewTabPage
+import Onboarding
 import Persistence
 import PrivacyConfig
 import UserScript
@@ -99,6 +100,7 @@ final class UserContentUpdating {
          featureFlagger: FeatureFlagger,
          onboardingNavigationDelegate: OnboardingNavigating,
          onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
+         onboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching,
          appearancePreferences: AppearancePreferences,
          themeManager: ThemeManaging,
          startupPreferences: StartupPreferences,
@@ -151,6 +153,7 @@ final class UserContentUpdating {
                                                           featureFlagger: featureFlagger,
                                                           onboardingNavigationDelegate: onboardingNavigationDelegate,
                                                           onboardingPathStarter: onboardingPathStarter,
+                                                          onboardingAIModelsPrefetcher: onboardingAIModelsPrefetcher,
                                                           appearancePreferences: appearancePreferences,
                                                           themeManager: themeManager,
                                                           startupPreferences: startupPreferences,

@@ -55,10 +55,11 @@ final class LocalModelAccessSettingsViewModelTests {
                                                                            storage: storage,
                                                                            engine: engine,
                                                                            downloadableModel: AIChatDownloadableLocalModel(engine: llama, installer: installer),
-                                                                           notificationCenter: notificationCenter)
+                                                                           notificationCenter: notificationCenter,
+                                                                           instrumentation: LocalModelPixelInstrumentation(pixelFiring: pixelFiring))
 
-    private func selectedInSettings(_ model: AIChatPageSummariesModel) -> ExpectedFireCall {
-        ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: .selected(model, source: .settings)), frequency: .standard)
+    private func selectedInSettings(_ selection: AIChatLocalModelPixel.Selection) -> ExpectedFireCall {
+        ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: .selected(selection, source: .settings)), frequency: .standard)
     }
 
     /// The service also sends its daily state, which these tests don't look at.
@@ -194,6 +195,28 @@ final class LocalModelAccessSettingsViewModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Install, Cancel and Uninstall send selected from Settings, and Uninstall sends removed", .timeLimit(.minutes(1)))
+    func rowActionsSendSelectedAndRemoved() {
+        engine.availability = .deviceNotEligible
+        let viewModel = LocalModelAccessSettingsViewModel(service: serviceWithDownloadableModel)
+
+        viewModel.installDownloadableModel()
+        viewModel.cancelDownloadableModelInstall()
+        installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
+        viewModel.uninstallDownloadableModel()
+
+        let choices = pixelFiring.actualFireCalls.filter { $0.pixel.name != "aichat_local_model_state" }
+        #expect(choices.map(\.pixel.name) == ["aichat_local_model_selected",
+                                              "aichat_local_model_selected",
+                                              "aichat_local_model_removed",
+                                              "aichat_local_model_selected"])
+        #expect(choices.map { $0.pixel.parameters ?? [:] } == [["engine": "downloaded", "source": "settings"],
+                                                              ["engine": "cloud", "source": "settings"],
+                                                              ["engine": "downloaded", "model": "gemma-4-e2b"],
+                                                              ["engine": "cloud", "source": "settings"]])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Download progress reaches the row", .timeLimit(.minutes(1)))
     func progressReachesTheRow() async {
         engine.availability = .deviceNotEligible
@@ -219,11 +242,11 @@ final class LocalModelAccessSettingsViewModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Only the Apple Intelligence card counts as its offer; the Install card sends no promo pixels",
+    @Test("Showing and closing the card without accepting sends promo_shown and promo_closed for its engine",
           .timeLimit(.minutes(1)),
-          arguments: [AIChatLocalModelAccessRequest.connect(AIChatLocalModelInfo(id: "apple", name: "Apple Intelligence")),
-                      .install(AIChatLocalModelSpec.gemma4E2B.info, bytes: AIChatLocalModelSpec.gemma4E2B.bytes)])
-    func promoPixelsOnlyForAppleIntelligence(request: AIChatLocalModelAccessRequest) async {
+          arguments: [(AIChatLocalModelAccessRequest.connect(AIChatLocalModelInfo(id: "apple-foundation-models", name: "Apple Intelligence")), "system"),
+                      (.install(AIChatLocalModelSpec.gemma4E2B.info, bytes: AIChatLocalModelSpec.gemma4E2B.bytes), "downloaded")])
+    func promoPixelsNameTheEngine(request: AIChatLocalModelAccessRequest, engine: String) async {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = UIViewController()
         window.makeKeyAndVisible()
@@ -236,10 +259,9 @@ final class LocalModelAccessSettingsViewModelTests {
         window.rootViewController?.dismiss(animated: false)
 
         #expect(await answer.value == .declined)
-        let expected = request == .connect(AIChatLocalModelInfo(id: "apple", name: "Apple Intelligence"))
-            ? ["aichat_local_model_promo_shown", "aichat_local_model_promo_closed"]
-            : []
-        #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == expected)
+        #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == ["aichat_local_model_promo_shown", "aichat_local_model_promo_closed"])
+        #expect(pixelFiring.actualFireCalls.map { $0.pixel.parameters ?? [:] } == [["surface": "duckai", "engine": engine],
+                                                                                    ["surface": "duckai", "engine": engine]])
     }
 
     // MARK: - Pixels
@@ -253,7 +275,7 @@ final class LocalModelAccessSettingsViewModelTests {
         viewModel.confirmTurnOn()
         viewModel.isOnBinding.wrappedValue = false
 
-        #expect(selectedPixels == [selectedInSettings(.appleIntelligence), selectedInSettings(.duckAI)])
+        #expect(selectedPixels == [selectedInSettings(.local(.appleIntelligence)), selectedInSettings(.cloud)])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -271,29 +293,38 @@ final class LocalModelAccessSettingsViewModelTests {
     @Test("Each local-model pixel goes out under AIChat's name, parameters and frequency", .timeLimit(.minutes(1)))
     func instrumentationUsesTheSharedDefinition() {
         let instrumentation = LocalModelPixelInstrumentation(pixelFiring: pixelFiring)
+        let gemma = AIChatLocalModelSpec.gemma4E2B.info
         let pixels: [AIChatLocalModelPixel] = [
-            .state(selected: .appleIntelligence, state: .ready, availability: .available),
-            .promoShown,
-            .promoClosed,
-            .selected(.appleIntelligence, source: .duckAIPromo),
-            .runStarted(engine: .appleIntelligence, task: .summarize)
+            .availability(engine: .llama, systemModel: .deviceNotEligible, physicalMemory: 8 * 1_073_741_824),
+            .state(selected: .local(.llama), state: .ready, availability: .deviceNotEligible),
+            .promoShown(engine: .llama),
+            .promoClosed(engine: .appleIntelligence),
+            .selected(.local(.appleIntelligence), source: .duckAIPromo),
+            .runStarted(engine: .llama, model: gemma, task: .summarize),
+            .setupStarted(model: gemma),
+            .setupFinished(model: gemma, duration: 300),
+            .setupFailed(model: gemma, error: .network),
+            .removed(model: gemma)
         ]
 
         pixels.forEach(instrumentation.fire)
 
-        #expect(pixelFiring.actualFireCalls == [
-            ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: pixels[0]), frequency: .daily),
-            ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: pixels[1]), frequency: .dailyAndCount),
-            ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: pixels[2]), frequency: .dailyAndCount),
-            ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: pixels[3]), frequency: .standard),
-            ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: pixels[4]), frequency: .daily)
-        ])
+        let frequencies: [PixelKit.Frequency] = [.daily, .daily, .dailyAndCount, .dailyAndCount, .standard,
+                                                 .daily, .standard, .standard, .dailyAndCount, .standard]
+        #expect(pixelFiring.actualFireCalls == zip(pixels, frequencies).map {
+            ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: $0), frequency: $1)
+        })
         #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == [
+            "aichat_local_model_availability",
             "aichat_local_model_state",
             "aichat_local_model_promo_shown",
             "aichat_local_model_promo_closed",
             "aichat_local_model_selected",
-            "aichat_local_model_run_started"
+            "aichat_local_model_run_started",
+            "aichat_local_model_setup_started",
+            "aichat_local_model_setup_finished",
+            "aichat_local_model_setup_failed",
+            "aichat_local_model_removed"
         ])
     }
 }

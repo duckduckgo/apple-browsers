@@ -28,6 +28,7 @@ import Persistence
 extension IOSLaunchSettings {
 
     static func settingsScreen(_ settings: AppSettings,
+                               appDefaults: UserDefaults,
                                keyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
                                syncNotifications: SyncNotificationSettings) -> [LaunchSetting] {
         [addressBarPosition(settings),
@@ -36,8 +37,10 @@ extension IOSLaunchSettings {
          fireAnimation(settings),
          autoClearOptions(settings),
          autoClearTiming(settings),
+         keyboardOnNewTab(appDefaults),
          segmentSkip(keyValueStore),
          askToTranslatePages(settings),
+         showHomeButtonOnIPad(settings),
          syncNotificationsEnabled(syncNotifications),
          syncNotificationPermissionCardDismissed(syncNotifications)]
     }
@@ -87,6 +90,14 @@ extension IOSLaunchSettings {
                        name: { String(describing: $0) }) { settings.autoClearTiming = $0 }
     }
 
+    static func keyboardOnNewTab(_ appDefaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("settings.keyboard.onNewTab",
+                      summary: "true shows the keyboard when a new tab opens; false doesn't.") { (isOn: Bool) in
+            var keyboardSettings = KeyboardSettings(defaults: appDefaults)
+            keyboardSettings.onNewTab = isOn
+        }
+    }
+
     static func segmentSkip(_ keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {
         .choice("settings.segmentSkip",
                 summary: "Skip Sponsored Content: skip automatically, show a Skip button, or never skip.",
@@ -97,6 +108,12 @@ extension IOSLaunchSettings {
     static func askToTranslatePages(_ settings: AppSettings) -> LaunchSetting {
         LaunchSetting("settings.askToTranslatePages", summary: "Ask to Translate Pages") { (isOn: Bool) in
             settings.askToTranslatePages = isOn
+        }
+    }
+
+    static func showHomeButtonOnIPad(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("settings.showHomeButtonOnIPad", summary: "Shows the Home button in the iPad address bar.") { (isOn: Bool) in
+            settings.showHomeButtonOnIPad = isOn
         }
     }
 

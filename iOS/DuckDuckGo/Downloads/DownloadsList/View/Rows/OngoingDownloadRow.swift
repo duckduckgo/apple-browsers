@@ -74,6 +74,7 @@ struct OngoingDownloadRow: View {
 
 struct ProgressCircle: View {
     var progress: Float
+    var lineCap: CGLineCap = .butt
     
     var body: some View {
         ZStack {
@@ -83,7 +84,7 @@ struct ProgressCircle: View {
             
             Circle()
                 .trim(from: 0.0, to: CGFloat(min(self.progress, 1.0)))
-                .stroke(style: StrokeStyle(lineWidth: Const.Size.progressStrokeWidth, lineCap: .butt, lineJoin: .miter))
+                .stroke(style: StrokeStyle(lineWidth: Const.Size.progressStrokeWidth, lineCap: lineCap, lineJoin: .miter))
                 .foregroundColor(.progressFill)
                 .rotationEffect(Angle(degrees: 270.0))
                 .animation(.linear, value: self.progress)

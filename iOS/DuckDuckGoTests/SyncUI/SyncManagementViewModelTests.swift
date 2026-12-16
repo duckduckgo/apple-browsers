@@ -161,6 +161,8 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
 
     func syncSetupDeviceAuthWillAppear() {}
 
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool) {}
+
     func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {}
 
     func authenticateUser() async throws {
@@ -215,11 +217,6 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
 
     func showSyncWithAnotherDevice() {
         monitor.incrementCalls(function: #function.cleaningFunctionName())
-    }
-
-    func confirmAndDeleteAllData() async -> Bool {
-        monitor.incrementCalls(function: #function.cleaningFunctionName())
-        return true
     }
 
     func deleteAllData() async -> Bool {

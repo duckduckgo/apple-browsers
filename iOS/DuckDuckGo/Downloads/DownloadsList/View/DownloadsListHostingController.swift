@@ -25,8 +25,8 @@ class DownloadsListHostingController: UIHostingController<DownloadsList> {
         fatalError("init(coder:) has not been implemented")
     }
 
-    init() {
-        let dataSource = DownloadsListDataSource()
+    init(downloadManager: DownloadManaging, metadataStore: DownloadMetadataStore?) {
+        let dataSource = DownloadsListDataSource(downloadManager: downloadManager, metadataStore: metadataStore)
         let viewModel = DownloadsListViewModel(dataSource: dataSource)
         
         super.init(rootView: DownloadsList(viewModel: viewModel))

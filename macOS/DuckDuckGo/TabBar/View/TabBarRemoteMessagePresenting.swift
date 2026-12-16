@@ -26,14 +26,14 @@ import Combine
 ///
 /// Properties:
 /// - `tabBarRemoteMessageViewModel`: The view model responsible for managing the state and data of the tab bar remote message.
-/// - `rightSideStackView`: The stack view that contains the UI elements on the right side of the tab bar.
+/// - `trailingButtonsStackView`: The stack view holding the Duck.ai and Fire buttons: the tab bar's, or the navigation bar's while tabs show in the sidebar.
 /// - `tabBarRemoteMessagePopover`: An optional popover that displays additional information related to the remote message.
 /// - `tabBarRemoteMessagePopoverHoverTimer`: An optional timer that controls the display of the popover based on user interaction.
 /// - `feedbackBarButtonHostingController`: An optional hosting controller that manages the view for the feedback button associated with the remote message.
 /// - `tabBarRemoteMessageCancellable`: An optional cancellable for the Combine publisher that listens for changes in the remote message state.
 protocol TabBarRemoteMessagePresenting: AnyObject {
     var tabBarRemoteMessageViewModel: TabBarRemoteMessageViewModel { get }
-    var rightSideStackView: NSStackView! { get }
+    var trailingButtonsStackView: NSStackView { get }
     var fireButton: MouseOverAnimationButton! { get }
     var duckAISplitButtonContainer: NSView? { get }
     var tabBarRemoteMessagePopover: NSPopover? { get set }
@@ -85,8 +85,8 @@ extension TabBarRemoteMessagePresenting {
         guard let hostingController = feedbackBarButtonHostingController,
               let window = hostingController.view.window,
               let foregroundBrowserWindowObserver,
-              window === rightSideStackView.window,
-              rightSideStackView.arrangedSubviews.contains(hostingController.view),
+              window === trailingButtonsStackView.window,
+              trailingButtonsStackView.arrangedSubviews.contains(hostingController.view),
               hostingController.view.superview != nil,
               !hostingController.view.isHiddenOrHasHiddenAncestor else { return false }
         return foregroundBrowserWindowObserver.isEligible
@@ -96,7 +96,7 @@ extension TabBarRemoteMessagePresenting {
     ///
     /// This method creates a `TabBarRemoteMessageView` with the provided remote message and sets up
     /// actions for closing the message, tapping on it, and handling hover events.
-    /// The view is then inserted into the `rightSideStackView`.
+    /// The view is then inserted into the `trailingButtonsStackView`.
     ///
     /// - Parameter tabBarRemotMessage: The remote message to be displayed.
     private func showTabBarRemoteMessage(_ tabBarRemotMessage: TabBarRemoteMessage) {
@@ -135,20 +135,20 @@ extension TabBarRemoteMessagePresenting {
 
         // Insert before the fire button group (Duck.ai split button + fire button)
         let anchorView: NSView? = duckAISplitButtonContainer ?? fireButton
-        let index = anchorView.flatMap { rightSideStackView.arrangedSubviews.firstIndex(of: $0) }
-            ?? max(0, rightSideStackView.arrangedSubviews.count - 1)
-        rightSideStackView.insertArrangedSubview(feedbackBarButtonHostingController.view, at: index)
+        let index = anchorView.flatMap { trailingButtonsStackView.arrangedSubviews.firstIndex(of: $0) }
+            ?? max(0, trailingButtonsStackView.arrangedSubviews.count - 1)
+        trailingButtonsStackView.insertArrangedSubview(feedbackBarButtonHostingController.view, at: index)
 
         // Match the custom spacing used between Duck.ai and fire button
         if let duckAISplitButtonContainer {
-            let customSpacing = rightSideStackView.customSpacing(after: duckAISplitButtonContainer)
+            let customSpacing = trailingButtonsStackView.customSpacing(after: duckAISplitButtonContainer)
             if customSpacing > 0 {
-                rightSideStackView.setCustomSpacing(customSpacing, after: feedbackBarButtonHostingController.view)
+                trailingButtonsStackView.setCustomSpacing(customSpacing, after: feedbackBarButtonHostingController.view)
             }
         }
 
         NSLayoutConstraint.activate([
-            feedbackBarButtonHostingController.view.centerYAnchor.constraint(equalTo: rightSideStackView.centerYAnchor)
+            feedbackBarButtonHostingController.view.centerYAnchor.constraint(equalTo: trailingButtonsStackView.centerYAnchor)
         ])
         reconcileTabBarRemoteMessageImpression()
     }
@@ -216,13 +216,13 @@ extension TabBarRemoteMessagePresenting {
 
     /// Removes the feedback button from the UI.
     ///
-    /// This method removes the feedback button's view from the `rightSideStackView` and cleans up
+    /// This method removes the feedback button's view from the `trailingButtonsStackView` and cleans up
     /// the associated hosting controller.
     private func removeFeedbackButton() {
         guard let hostingController = feedbackBarButtonHostingController else { return }
 
         dismissTabBarRemoteMessagePopover()
-        rightSideStackView.removeArrangedSubview(hostingController.view)
+        trailingButtonsStackView.removeArrangedSubview(hostingController.view)
         hostingController.view.removeFromSuperview()
         hostingController.removeFromParent()
         feedbackBarButtonHostingController = nil

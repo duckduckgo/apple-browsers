@@ -84,11 +84,11 @@ final class CrashCollectionOnboarding: NSObject {
                          sendReport: @escaping () -> Void,
                          didClose: @escaping () -> Void) -> Bool {
         let controller = CrashCollectionOnboardingViewController(rootView: CrashCollectionOnboardingView(model: viewModel))
+        controller.presentationController?.delegate = self
 
         if #available(iOS 16.0, *) {
             let identifier = UISheetPresentationController.Detent.Identifier("crashReportHidden")
             controller.sheetPresentationController?.detents = [.custom(identifier: identifier, resolver: { _ in return 560 }), .large()]
-            controller.sheetPresentationController?.delegate = self
 
             detailsCancellable = viewModel.$isViewExpanded
                 .dropFirst()
@@ -136,7 +136,9 @@ final class CrashCollectionOnboarding: NSObject {
 }
 
 extension CrashCollectionOnboarding: UIAdaptivePresentationControllerDelegate {
+    /// UIKit calls this only when the user swipes the sheet down, which counts as the close button.
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        finish?(.undetermined)
     }
 }
 

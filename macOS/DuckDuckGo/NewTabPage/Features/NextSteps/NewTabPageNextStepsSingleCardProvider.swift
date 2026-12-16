@@ -108,8 +108,8 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         LeveledCard(cardID: .youtubeAdBlocking, level: .level2),
         LeveledCard(cardID: .addAppToDockMac, level: .level2),
         LeveledCard(cardID: .bringStuff, level: .level2),
-        LeveledCard(cardID: .passwordManagerDiscover, level: .level2),
         LeveledCard(cardID: .sync, level: .level1),
+        LeveledCard(cardID: .passwordManagerDiscover, level: .level1),
         LeveledCard(cardID: .subscription, level: .level2)
     ]
 
@@ -550,7 +550,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
 private extension NewTabPageNextStepsSingleCardProvider {
 
     /// The saved card order, or the default one. An order saved before the password manager cards existed
-    /// gets them where the default order has them: install first, discover right after `bringStuff`.
+    /// gets them where the default order has them: install first, discover right after `sync`.
     func savedCardOrder() -> [NewTabPageDataModel.CardID] {
         guard var order = persistor.orderedCardIDs else {
             return defaultAdvancedCards.map(\.cardID)
@@ -559,7 +559,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
             order.insert(.passwordManagerInstall, at: 0)
         }
         if !order.contains(.passwordManagerDiscover) {
-            order.insert(.passwordManagerDiscover, after: .bringStuff)
+            order.insert(.passwordManagerDiscover, after: .sync)
         }
         return order
     }

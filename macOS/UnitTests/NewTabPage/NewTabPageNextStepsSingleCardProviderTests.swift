@@ -807,7 +807,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         triggerNewTabPageView(on: testProvider)
 
         XCTAssertEqual(testProvider.cards, [.sync, .emailProtection, .defaultApp])
-        XCTAssertEqual(persistor.orderedCardIDs, [.sync, .emailProtection, .defaultApp, .passwordManagerInstall, .addAppToDockMac, .passwordManagerDiscover, .personalizeBrowser])
+        XCTAssertEqual(persistor.orderedCardIDs, [.sync, .emailProtection, .defaultApp, .passwordManagerInstall, .passwordManagerDiscover, .addAppToDockMac, .personalizeBrowser])
         XCTAssertEqual(persistor.dailyVisibleStack, [.sync, .emailProtection, .defaultApp])
     }
 
@@ -823,7 +823,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         triggerNewTabPageView(on: testProvider)
 
         XCTAssertEqual(testProvider.cards, [.emailProtection, .defaultApp])
-        XCTAssertEqual(persistor.orderedCardIDs, [.emailProtection, .defaultApp, .passwordManagerInstall, .personalizeBrowser, .passwordManagerDiscover, .sync])
+        XCTAssertEqual(persistor.orderedCardIDs, [.emailProtection, .defaultApp, .passwordManagerInstall, .passwordManagerDiscover, .personalizeBrowser, .sync])
     }
 
     @MainActor
@@ -997,7 +997,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
 
         triggerNewTabPageView(on: testProvider)
 
-        let expectedCards: [NewTabPageDataModel.CardID] = [.passwordManagerInstall, .defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .passwordManagerDiscover, .subscription, .personalizeBrowser, .emailProtection, .sync]
+        let expectedCards: [NewTabPageDataModel.CardID] = [.passwordManagerInstall, .defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .subscription, .personalizeBrowser, .emailProtection, .sync, .passwordManagerDiscover]
 
         XCTAssertEqual(persistor.orderedCardIDs, expectedCards, "Order should be persisted after swap")
         XCTAssertEqual(testProvider.cards, [.defaultApp, .youtubeAdBlocking, .addAppToDockMac])
@@ -1139,11 +1139,11 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
     @MainActor
     func testWhenSyncIsDisconnectedAndThereIsADiscoverOfferThenBothCardsAreVisible() {
         passwordManagerPromoOfferDecider.offer = .discover
-        persistor.orderedCardIDs = [.passwordManagerDiscover, .sync]
+        persistor.orderedCardIDs = [.bringStuff, .sync]
         let testProvider = createProvider(syncConnected: false)
         triggerNewTabPageView(on: testProvider)
 
-        XCTAssertEqual(testProvider.cards, [.passwordManagerDiscover, .sync])
+        XCTAssertEqual(testProvider.cards, [.bringStuff, .sync, .passwordManagerDiscover])
     }
 
     // MARK: - Helper Functions
@@ -1310,5 +1310,5 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
 }
 
 extension NewTabPageNextStepsSingleCardProvider {
-    static let defaultAdvancedCards: [NewTabPageDataModel.CardID] = [.passwordManagerInstall, .personalizeBrowser, .emailProtection, .defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .passwordManagerDiscover, .sync, .subscription]
+    static let defaultAdvancedCards: [NewTabPageDataModel.CardID] = [.passwordManagerInstall, .personalizeBrowser, .emailProtection, .defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .sync, .passwordManagerDiscover, .subscription]
 }

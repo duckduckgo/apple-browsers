@@ -334,6 +334,11 @@ jobs:
 
     - name: Run UI Tests
       id: run-ui-tests
+      env:
+        UI_TEST_APP: ${{ env.app-name }}
+        UI_TEST_ID: ${{ env.result-marker-job }}
+        UI_TEST_RUNNER: ${{ inputs.runner }}
+        UI_TEST_XCODE: ${{ inputs.xcode-version }}
       working-directory: macOS
       run: |
         defaults write ${{ env.app-bundle-id }} moveToApplicationsFolderAlertSuppress 1
@@ -341,7 +346,7 @@ jobs:
         if [[ -n "$TEST_PLAN" ]]; then
           test_plan_args=(-testPlan "$TEST_PLAN")
         fi
-        set -o pipefail && xcodebuild test-without-building \
+        set -o pipefail && python3 scripts/ui_test_watchdog.py xcodebuild test-without-building \
           -scheme "${{ env.scheme }}" \
           "${test_plan_args[@]}" \
           -derivedDataPath DerivedData \
@@ -364,6 +369,14 @@ jobs:
         if [ -f log_stream.pid ]; then
           kill $(cat log_stream.pid) || true
         fi
+
+    - name: Upload UI test stall diagnostics
+      if: always() && steps.run-ui-tests.outputs.stalled == 'true'
+      uses: ./.github/actions/upload-artifact-with-retry
+      with:
+        name: stall-${{ env.result-marker-job }}-attempt${{ github.run_attempt }}
+        path: macOS/ui-test-stalls/
+        retention-days: 45
 
     - name: Check for test failures
       id: check-failures

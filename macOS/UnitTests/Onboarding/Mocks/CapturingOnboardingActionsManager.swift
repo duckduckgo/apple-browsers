@@ -22,7 +22,7 @@ import Onboarding
 
 class CapturingOnboardingActionsManager: OnboardingActionsManaging {
 
-    var configuration: OnboardingConfiguration = OnboardingConfiguration(
+    var configurationStub = OnboardingConfiguration(
         stepDefinitions: StepDefinitions(
             systemSettings: SystemSettings(rows: []),
             getStarted: GetStarted(options: [])
@@ -33,6 +33,13 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
         locale: "en",
         platform: .init(name: "")
     )
+
+    var configuration: OnboardingConfiguration {
+        isConfigurationRead = true
+        return configurationStub
+    }
+    private var isConfigurationRead = false
+    var configurationReadBeforeOnboardingStarted: Bool?
 
     var goToAddressBarCalled = false
     var goToSettingsCalled = false
@@ -60,6 +67,7 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
 
     func onboardingStarted() {
         onboardingStartedCalled = true
+        configurationReadBeforeOnboardingStarted = isConfigurationRead
     }
 
     func goToAddressBar() {

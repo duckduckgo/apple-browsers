@@ -554,6 +554,18 @@
         "description": "Whether the user searched or chatted at the onboarding 'Try a search or AI chat' step, whatever their Search & Duck.ai choice (the search_plus_duckai prefix is historical). Sent on that step's own pixel and the contextual onboarding pixels after it, never on linear step pixels.",
         "enum": ["search_plus_duckai-search", "search_plus_duckai-chat"]
     },
+    "onboardingFlow": {
+        "key": "flow",
+        "type": "string",
+        "description": "Version of the onboarding flow the user entered. Sent on every onboarding pixel in the segmented onboarding's treatment cohort.",
+        "enum": ["tailored_by_download_reason"]
+    },
+    "onboardingVariantDownloadReason": {
+        "key": "variant_download_reason",
+        "type": "string",
+        "description": "The download reason the user picked in the segmented onboarding. Sent on every onboarding pixel once it is picked.",
+        "enum": ["download_reason_search", "download_reason_ai-chat", "download_reason_no-ai", "download_reason_ad-blocking"]
+    },
     "nextStepsDaysSinceInstall": {
         "key": "daysSinceInstall",
         "type": "integer",

@@ -1113,6 +1113,91 @@ class OnboardingManagerTests: XCTestCase {
         }
     }
 
+    // MARK: - Segmented onboarding pixels
+
+    func testStepShown_SegmentedSteps_FireTheirShownPixels() {
+        for step: OnboardingSteps in [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode] {
+            manager.stepShown(step: step)
+        }
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [
+            .downloadChoice(.shown),
+            .preferencesAIModel(.shown),
+            .preferencesAISearch(.shown),
+            .preferencesAdBlocking(.shown),
+            .preferencesDuckAI(.shown),
+            .preferencesAIToggleMode(.shown)
+        ])
+    }
+
+    @MainActor
+    func testSetDownloadReason_FiresTheReasonClick() {
+        let expected: [OnboardingDownloadReason: OnboardingSharedPixelEvent.DownloadChoiceEvent.Value] = [
+            .browserPrivately: .search, .privateAIChat: .aiChat, .noAI: .noAI, .blockAds: .adBlocking
+        ]
+        for (reason, value) in expected {
+            onboardingSharedPixelHandler.reset()
+
+            manager.setDownloadReason(reason)
+
+            XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.downloadChoice(.clicked(value))], "\(reason)")
+        }
+    }
+
+    @MainActor
+    func testSetAIModel_FiresTheSavedModelsProvider_OrUnknown() {
+        aiModelsPrefetcher.resolvedModel = OnboardingAIModelResponse(models: [Self.resolvedModels.models[0]], defaultModelId: nil)
+
+        for (pick, provider) in [("claude", "anthropic"), ("gemma", "unknown"), ("somethingNew", "unknown")] {
+            onboardingSharedPixelHandler.reset()
+
+            manager.setAIModel(pick)
+
+            XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.preferencesAIModel(.clicked(model: provider))], pick)
+        }
+    }
+
+    @MainActor
+    func testKeepDuckAIAndNewTabModeChoices_FireTheirClicks() {
+        manager.setPersonalization(.duckAI, enabled: false)
+        manager.setPersonalization(.duckAI, enabled: true)
+        manager.setPersonalization(.newTabOpensDuckAI, enabled: true)
+        manager.setPersonalization(.newTabOpensDuckAI, enabled: false)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [
+            .preferencesDuckAI(.clicked(.off)),
+            .preferencesDuckAI(.clicked(.on)),
+            .preferencesAIToggleMode(.clicked(openNewTabsWithAIChat: true)),
+            .preferencesAIToggleMode(.clicked(openNewTabsWithAIChat: false))
+        ])
+    }
+
+    @MainActor
+    func testSettingsToggles_FireNothing_CompletingTheStepFiresTheFinalValues() {
+        manager.setPersonalization(.searchAssist, enabled: false)
+        manager.setPersonalization(.hideAIImages, enabled: true)
+        manager.setPersonalization(.youTubeAdBlocking, enabled: true)
+        manager.setPersonalization(.cookiePopUpProtection, enabled: false)
+        manager.setPersonalization(.acceptSomeCookies, enabled: true)
+        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
+
+        manager.stepCompleted(step: .aiSearchSettings)
+        manager.stepCompleted(step: .adBlocking)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [
+            .preferencesAISearch(.clicked(searchAssistEnabled: false, aiGeneratedImagesEnabled: false)),
+            .preferencesAdBlocking(.clicked(youTubeAdBlockingEnabled: true, cookiePopUpProtectionEnabled: false, popUpsWithoutOptOutsEnabled: true))
+        ])
+    }
+
+    func testCompletingChoiceSteps_FiresNoSecondClick() {
+        for step: OnboardingSteps in [.downloadReason, .aiModel, .keepDuckAI, .newTabMode] {
+            manager.stepCompleted(step: step)
+        }
+
+        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
+    }
+
     @MainActor
     func testSetDownloadReason_FetchesTheModelsOnlyForPrivateAIChat() {
         for reason in OnboardingDownloadReason.allCases where reason != .privateAIChat {

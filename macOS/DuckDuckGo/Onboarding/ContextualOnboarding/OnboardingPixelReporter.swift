@@ -70,7 +70,7 @@ final class OnboardingPixelReporter {
                 DefaultReinstallUserDetection(keyValueStore: Application.appDelegate.keyValueStore).isReinstallingUser ? .reinstall : .newInstall
             },
             installDateProvider: { AppDelegate.firstLaunchDate }
-         ))) {
+         ), isSegmentedTreatment: { Application.appDelegate.featureFlagger.isOnboardingSegmentedTreatment })) {
         self.onboardingStateProvider = onboardingStateProvider
         self.fire = fireAction
         self.userDefaults = userDefaults

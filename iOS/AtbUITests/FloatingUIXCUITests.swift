@@ -973,6 +973,30 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
         XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
         XCTAssertFalse(searchField.isHittable)
+
+        app.terminate()
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        let timestamp = ISO8601DateFormatter().string(from: yesterday)
+        // Backdate the first showing and keep TipKit's dismissal.
+        launchApp(clearAllDefaults: false, additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-ToolbarRevealTip.menu.firstPresented", "<plist version=\"1.0\"><date>\(timestamp)</date></plist>",
+            "-launchProfile", #"{"tabs":["\#(serverBaseURL)/long-page"]}"#
+        ])
+        XCTAssertTrue(app.staticTexts[Page.longHeading].waitForExistence(timeout: timeout))
+
+        hideToolbarFromMenu()
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout))
+        let reminder = XCTAttachment(screenshot: app.screenshot())
+        reminder.name = "Hide Toolbars reminder on a later day"
+        reminder.lifetime = .keepAlways
+        add(reminder)
+        closeButton.tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        hideToolbarFromMenu()
+        XCTAssertFalse(tip.waitForExistence(timeout: 2))
     }
 
     func verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: Bool) {
@@ -1014,6 +1038,7 @@ class FloatingUIXCUITestCase: XCTestCase {
     func verifyScrollLockToolbarTip() {
         app.terminate()
         launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
             "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
@@ -1690,9 +1715,8 @@ class FloatingUIXCUITestCase: XCTestCase {
         app.webViews.firstMatch
     }
 
-    private func launchApp(toggleEnabled: Bool? = nil, additionalArguments: [String] = []) {
+    private func launchApp(toggleEnabled: Bool? = nil, clearAllDefaults: Bool = true, additionalArguments: [String] = []) {
         app.launchArguments = [
-            "-clearAllDefaults",
             "isRunningUITests",
             "-isOnboardingCompleted", "true",
             "-isInternalUser", "true",
@@ -1704,6 +1728,9 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_GB",
         ]
+        if clearAllDefaults {
+            app.launchArguments.append("-clearAllDefaults")
+        }
         if let toggleEnabled {
             app.launchArguments += [
                 "-aichat.settings.isEnabled", "true",

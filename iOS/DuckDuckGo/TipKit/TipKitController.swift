@@ -71,6 +71,7 @@ final class TipKitController {
     private func resetTipKit() {
         do {
             try Tips.resetDatastore()
+            ToolbarRevealTipHistory(defaults: userDefaults).reset()
 
             logger.debug("TipKit reset")
         } catch {

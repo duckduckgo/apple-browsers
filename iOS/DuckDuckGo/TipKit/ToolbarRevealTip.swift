@@ -28,8 +28,31 @@ import UIKit
 @available(iOS 26.0, *)
 private struct ToolbarRevealTip: Tip {
     let kind: ToolbarRevealTipPresenter.Kind
+    let round: ToolbarRevealTipHistory.Round
 
-    var id: String { "ToolbarRevealTip.\(kind.rawValue)" }
+    var id: String {
+        let initialID = "ToolbarRevealTip.\(kind.rawValue)"
+        return round == .initial ? initialID : initialID + ".reminder"
+    }
+
+    private func resolvedStatus() async -> Tips.Status {
+        await statusUpdates.first { $0 != .pending } ?? .pending
+    }
+
+    @MainActor
+    static func eligibleTip(for kind: ToolbarRevealTipPresenter.Kind, history: ToolbarRevealTipHistory) async -> Self? {
+        let initial = Self(kind: kind, round: .initial)
+        let initialStatus = await initial.resolvedStatus()
+        let menuButtonInvalidated = kind == .menu ? await Self(kind: .menuButton, round: .initial).resolvedStatus().isInvalidated : false
+        guard !Task.isCancelled,
+              let round = history.round(for: kind, on: Date(), initialTipInvalidated: initialStatus.isInvalidated,
+                                        initialMenuButtonInvalidated: menuButtonInvalidated) else { return nil }
+        if round == .initial {
+            return initialStatus == .available ? initial : nil
+        }
+        let reminder = Self(kind: kind, round: .reminder)
+        return await reminder.resolvedStatus() == .available ? reminder : nil
+    }
 
     var title: Text {
         switch kind {
@@ -56,15 +79,76 @@ private struct ToolbarRevealTip: Tip {
     }
 }
 
+@available(iOS 26.0, *)
+private extension Tips.Status {
+    var isInvalidated: Bool {
+        if case .invalidated = self { return true }
+        return false
+    }
+}
+
+struct ToolbarRevealTipHistory {
+    enum Round: CaseIterable {
+        case initial
+        case reminder
+    }
+
+    private let defaults: UserDefaults
+    private let calendar: Calendar
+    private static let menuButtonLastPresentedKey = "ToolbarRevealTip.menuButton.lastPresented"
+
+    init(defaults: UserDefaults, calendar: Calendar = .autoupdatingCurrent) {
+        self.defaults = defaults
+        self.calendar = calendar
+    }
+
+    func round(for kind: ToolbarRevealTipPresenter.Kind, on date: Date,
+               initialTipInvalidated: Bool, initialMenuButtonInvalidated: Bool = false) -> Round? {
+        // The menu-button tip already explains how to reveal the toolbars.
+        if kind == .menu, let lastPresented = defaults.object(forKey: Self.menuButtonLastPresentedKey) as? Date,
+           calendar.isDate(lastPresented, inSameDayAs: date) {
+            return nil
+        }
+        if let firstPresentation = defaults.object(forKey: kind.firstPresentationKey) as? Date {
+            return calendar.compare(firstPresentation, to: date, toGranularity: .day) == .orderedAscending ? .reminder : nil
+        }
+        if initialTipInvalidated {
+            // TipKit has no display date for older installations.
+            defaults.set(date, forKey: kind.firstPresentationKey)
+            return nil
+        }
+        return kind == .menu && initialMenuButtonInvalidated ? nil : .initial
+    }
+
+    func recordPresentation(of kind: ToolbarRevealTipPresenter.Kind, round: Round, on date: Date) {
+        if round == .initial {
+            defaults.set(date, forKey: kind.firstPresentationKey)
+        }
+        if kind == .menuButton {
+            defaults.set(date, forKey: Self.menuButtonLastPresentedKey)
+        }
+    }
+
+    func reset() {
+        for kind in ToolbarRevealTipPresenter.Kind.allCases {
+            defaults.removeObject(forKey: kind.firstPresentationKey)
+        }
+        defaults.removeObject(forKey: Self.menuButtonLastPresentedKey)
+    }
+}
+
 @MainActor
 final class ToolbarRevealTipPresenter {
     enum Kind: String, CaseIterable {
         case scroll
         case menu
         case menuButton
+
+        fileprivate var firstPresentationKey: String { "ToolbarRevealTip.\(rawValue).firstPresented" }
     }
 
     private static let resetKey = "resetToolbarRevealTip"
+    private let history = ToolbarRevealTipHistory(defaults: .app)
     private var presentationTask: Task<Void, Never>?
     private var presentingKind: Kind?
     private weak var popover: UIViewController?
@@ -77,23 +161,31 @@ final class ToolbarRevealTipPresenter {
         defaults.bool(forKey: resetKey)
     }
 
+    @available(iOS 26.0, *)
+    private func resetIfRequested() async {
+        guard Self.isResetRequested() else { return }
+        for kind in Kind.allCases {
+            for round in ToolbarRevealTipHistory.Round.allCases {
+                guard !Task.isCancelled else { return }
+                await ToolbarRevealTip(kind: kind, round: round).resetEligibility()
+            }
+        }
+        guard !Task.isCancelled else { return }
+        history.reset()
+        UserDefaults.app.removeObject(forKey: Self.resetKey)
+    }
+
     func show(_ kind: Kind, from presenter: UIViewController, anchoredTo anchor: UIView) {
         guard #available(iOS 26.0, *), !anchor.isHidden, anchor.window != nil,
               presenter.presentedViewController == nil, presentingKind != kind else { return }
 
         presentationTask?.cancel()
         presentingKind = kind
-        presentationTask = Task { @MainActor [weak self, weak presenter, weak anchor] in
-            if Self.isResetRequested() {
-                for kind in Kind.allCases {
-                    await ToolbarRevealTip(kind: kind).resetEligibility()
-                }
-                UserDefaults.app.removeObject(forKey: Self.resetKey)
-            }
-
+        presentationTask = Task { @MainActor [weak self, weak presenter, weak anchor, history] in
+            await self?.resetIfRequested()
+            let tip = await ToolbarRevealTip.eligibleTip(for: kind, history: history)
             guard !Task.isCancelled else { return }
-            let tip = ToolbarRevealTip(kind: kind)
-            if kind == .menu, case .invalidated = ToolbarRevealTip(kind: .menuButton).status {
+            guard let tip else {
                 self?.presentingKind = nil
                 return
             }
@@ -102,6 +194,7 @@ final class ToolbarRevealTipPresenter {
                 self?.presentingKind = nil
                 return
             }
+            history.recordPresentation(of: kind, round: tip.round, on: Date())
             for await status in statusUpdates where status == .invalidated(.tipClosed) {
                 guard !Task.isCancelled else { return }
                 self?.dismiss()
@@ -112,8 +205,8 @@ final class ToolbarRevealTipPresenter {
 
     @available(iOS 26.0, *)
     private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?) -> Bool {
-        guard let presenter, let anchor, !anchor.isHidden, anchor.window != nil,
-              presenter.presentedViewController == nil, tip.shouldDisplay else { return false }
+        guard let presenter, let anchor, !anchor.isHidden, let window = anchor.window, presenter.viewIfLoaded?.window === window,
+              window.windowScene?.activationState != .background, presenter.presentedViewController == nil else { return false }
         let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
         popover.imageSize = CGSize(width: 24, height: 24)
         popover.imageStyle = Color(designSystemColor: .accentPrimary)
@@ -123,8 +216,8 @@ final class ToolbarRevealTipPresenter {
         return true
     }
 
-    func dismissMenuButtonTip() {
-        if presentingKind == .menuButton {
+    func dismissMenuButtonTip(onlyIfPending: Bool = false) {
+        if presentingKind == .menuButton, !onlyIfPending || popover == nil {
             dismiss()
         }
     }

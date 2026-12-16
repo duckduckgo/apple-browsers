@@ -3782,7 +3782,7 @@ class MainViewController: UIViewController {
 
     private func attachTab(tab: TabViewController) {
         interruptToolbarRevealAttempt()
-        toolbarRevealTipPresenter.dismissMenuButtonTip()
+        toolbarRevealTipPresenter.dismiss()
         // Navigating away from the NTP ends this page's lifetime; switching to another tab does not.
         newTabPageControllerStore.removePage(for: tab.tabModel)
         reportDuckAISessionVisibleTab(tab.tabModel)
@@ -6330,7 +6330,10 @@ extension MainViewController: BrowserChromeDelegate {
         }
         guard tab.isBrowserUiLocked, tab.canRequestHideToolbar,
               let menuButton = isInMinimalChromeLayout ? omniBar.barView.menuButton : viewCoordinator.menuToolbarButton,
-              menuButton.isEnabled else { return }
+              menuButton.isEnabled else {
+            toolbarRevealTipPresenter.dismissMenuButtonTip(onlyIfPending: true)
+            return
+        }
         toolbarRevealTipPresenter.show(.menuButton, from: self, anchoredTo: menuButton)
     }
 

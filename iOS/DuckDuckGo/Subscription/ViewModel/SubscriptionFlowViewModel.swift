@@ -341,8 +341,9 @@ final class SubscriptionFlowViewModel: ObservableObject {
             Task { await strongSelf.requestOnboardingIfNeeded() }
         }
 
-         subFeature.onFeatureSelected = { feature in
+         subFeature.onFeatureSelected = { [weak self] feature in
              DispatchQueue.main.async {
+                 guard let self else { return }
                  switch feature {
                  case .networkProtection:
                      PixelKit.fire(Pixel.Event.subscriptionWelcomeVPN, frequency: .uniqueByName)
@@ -517,6 +518,7 @@ final class SubscriptionFlowViewModel: ObservableObject {
     }
     
     deinit {
+        Task { [subFeature] in await subFeature.cancelUnpaidStripePurchaseWideEvent() }
         cleanUp()
         transactionStatusTimer = nil
         canGoBackCancellable = nil

@@ -157,7 +157,8 @@ protocol SubscriptionPagesUseSubscriptionFeature: Subfeature, ObservableObject {
     func requestNotificationsPermission(params: Any, original: WKScriptMessage) async -> Encodable?
 
     func pushPurchaseUpdate(originalMessage: WKScriptMessage, purchaseUpdate: PurchaseUpdate) async
-    @MainActor func webViewDidNavigate(to url: URL)
+    func webViewDidNavigate(to url: URL) async
+    func cancelUnpaidStripePurchaseWideEvent() async
     func pushNotificationsPermissionChanged(into webView: WKWebView?) async -> DefaultSubscriptionPagesUseSubscriptionFeature.NotificationsPermissionStatus?
     func restoreAccountFromAppStorePurchase(wideEventData: SubscriptionRestoreWideEventData?) async throws
     func cleanup()
@@ -181,7 +182,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     private var purchaseWideEventData: SubscriptionPurchaseWideEventData?
     private var subscriptionRestoreWideEventData: SubscriptionRestoreWideEventData?
     private var planChangeWideEventData: SubscriptionPlanChangeWideEventData?
-    @MainActor private var stripeCheckout: StripeCheckout = .idle
+    private let stripePurchaseInstrumentation: StripePurchaseInstrumentation
     private var subscriptionPlatform: SubscriptionEnvironment.PurchasePlatform { subscriptionManager.currentEnvironment.purchasePlatform }
     private let requestValidator: any ScriptRequestValidator
     private let userNotificationCenter: UNUserNotificationCenterRepresentable
@@ -232,6 +233,10 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         self.isExpirationReminderFeatureEnabled = isExpirationReminderFeatureEnabled
         self.subscriptionExperimentAttributionProvider = subscriptionExperimentAttributionProvider
         self.pixelFiring = pixelFiring
+        self.stripePurchaseInstrumentation = StripePurchaseInstrumentation(
+            wideEvent: wideEvent,
+            pixelFiring: pixelFiring,
+            entryPoint: SubscriptionFunnelOrigin.purchaseWideEventEntryPoint(for: subscriptionAttributionOrigin ?? planChangeEntry))
     }
 
     // Transaction Status and errors are observed from ViewModels to handle errors in the UI
@@ -387,7 +392,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             Logger.subscription.fault("SubscriptionPagesUserScript: expected JSON representation of SubscriptionValues")
             assertionFailure("SubscriptionPagesUserScript: expected JSON representation of SubscriptionValues")
             setTransactionError(.generalError)
-            await failStripeCheckoutActivation(with: UseSubscriptionError.generalError)
+            await stripePurchaseInstrumentation.failActivation(with: UseSubscriptionError.generalError)
             markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.generalError)
             return nil
         }
@@ -397,17 +402,19 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
         guard !subscriptionValues.accessToken.isEmpty, !subscriptionValues.refreshToken.isEmpty else {
             Logger.subscription.fault("Empty access token or refresh token provided")
-            await failStripeCheckoutActivation(with: UseSubscriptionError.generalError)
+            await stripePurchaseInstrumentation.failActivation(with: UseSubscriptionError.generalError)
             markEmailAddressRestoreWideEventFlowAsFailed(with: nil)
             return nil
         }
+
+        await stripePurchaseInstrumentation.startActivation()
 
         do {
             try await subscriptionManager.adopt(accessToken: subscriptionValues.accessToken, refreshToken: subscriptionValues.refreshToken)
         } catch {
             Logger.subscription.error("Failed to adopt V2 tokens: \(error, privacy: .public)")
             setTransactionError(.failedToSetSubscription)
-            await failStripeCheckoutActivation(with: error)
+            await stripePurchaseInstrumentation.failActivation(with: error)
             markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
             return nil
         }
@@ -416,22 +423,20 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             guard let subscription = try await subscriptionManager.getSubscription(forceRefresh: true) else {
                 Logger.subscription.error("No subscription found after token adoption")
                 setTransactionError(.failedToSetSubscription)
-                await awaitStripeCheckoutActivation()
                 markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
                 return nil
             }
             Logger.subscription.log("Subscription retrieved: \(subscription.isActive ? "active" : "inactive", privacy: .public)")
             if subscription.platform == .stripe {
                 if subscription.isActive {
-                    await completeStripeCheckoutFromAuthTokens()
-                } else {
-                    await awaitStripeCheckoutActivation()
+                    await stripePurchaseInstrumentation.purchaseCompletedFromAuthTokens()
                 }
+            } else {
+                await stripePurchaseInstrumentation.cancelWideEvent()
             }
             markEmailAddressRestoreWideEventFlowAsSuccess()
         } catch {
             setTransactionError(.failedToSetSubscription)
-            await awaitStripeCheckoutActivation()
             markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
         }
         return nil
@@ -763,6 +768,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     func activateSubscription(params: Any, original: WKScriptMessage) async -> Encodable? {
         Logger.subscription.log("Activating Subscription")
         PixelKit.fire(Pixel.Event.subscriptionRestorePurchaseOfferPageEntry, frequency: .debounce(seconds: 2))
+        await cancelUnpaidStripePurchaseWideEvent()
         onActivateSubscription?()
         return nil
     }
@@ -812,6 +818,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         return nil
     }
 
+    // On iOS, the subscription page currently sends this only for plan changes.
     func completeStripePayment(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         struct StripePaymentCompletion: Decodable {
             let change: String?
@@ -820,7 +827,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         if let changeType = completion?.change {
             Logger.subscription.log("[TierChange] Stripe \(changeType, privacy: .public) completed successfully")
         } else {
-            await awaitStripeCheckoutActivation()
+            await stripePurchaseInstrumentation.startActivation()
         }
 
         setTransactionError(nil)
@@ -831,10 +838,10 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
         if completion?.change == nil {
-            await completeStripeCheckout()
+            await stripePurchaseInstrumentation.purchaseCompleted()
         } else {
             pixelFiring?.fire(SubscriptionPixel.subscriptionStripePlanChangeSuccess, frequency: .dailyAndCount)
-            await discardStripeCheckout()
+            await stripePurchaseInstrumentation.discardWideEvent()
         }
 
         if let data = planChangeWideEventData {
@@ -1092,78 +1099,17 @@ private extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
 extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
-    private enum StripeCheckout {
-        case idle
-        case opened(SubscriptionPurchaseWideEventData)
-        case completed
-        case failed
-    }
-
-    @MainActor
-    func webViewDidNavigate(to url: URL) {
-        guard url.host == AsyncHeadlessWebViewSettings.stripeCheckoutHost, planChangeWideEventData == nil else { return }
-        switch stripeCheckout {
-        case .opened, .failed: return
-        case .idle, .completed: break
-        }
-
-        let data = SubscriptionPurchaseWideEventData(purchasePlatform: .stripe,
-                                                     subscriptionIdentifier: nil,
-                                                     freeTrialEligible: true,
-                                                     entryPoint: SubscriptionFunnelOrigin.purchaseWideEventEntryPoint(for: wideEventOrigin))
-        wideEvent.startFlow(data)
-        pixelFiring?.fire(SubscriptionPixel.subscriptionStripeCheckoutOpened, frequency: .dailyAndCount)
-        stripeCheckout = .opened(data)
-    }
-
-    @MainActor
-    private func completeStripeCheckoutFromAuthTokens() {
-        guard case .opened = stripeCheckout else { return }
-        completeStripeCheckout()
-    }
-
-    @MainActor
-    private func completeStripeCheckout() {
-        switch stripeCheckout {
-        case .completed, .failed:
+    func webViewDidNavigate(to url: URL) async {
+        if SubscriptionRestoreWideEventData.EmailAddressRestoreURL.from(url) != nil {
+            await stripePurchaseInstrumentation.cancelUnpaidWideEvent()
             return
-        case .idle:
-            break
-        case .opened(let data):
-            if data.activateAccountDuration == nil {
-                data.activateAccountDuration = WideEvent.MeasuredInterval.startingNow()
-            }
-            data.activateAccountDuration?.complete()
-            wideEvent.completeFlow(data, status: .success, onComplete: { _, _ in })
         }
-
-        pixelFiring?.fire(SubscriptionPixel.subscriptionStripePurchaseSuccess, frequency: .dailyAndCount)
-        stripeCheckout = .completed
+        guard url.host == AsyncHeadlessWebViewSettings.stripeCheckoutHost, planChangeWideEventData == nil else { return }
+        await stripePurchaseInstrumentation.checkoutOpened()
     }
 
-    @MainActor
-    private func failStripeCheckoutActivation(with error: Error) {
-        guard case .opened(let data) = stripeCheckout else { return }
-
-        data.markAsFailed(at: .accountActivation, error: error)
-        wideEvent.completeFlow(data, status: .failure, onComplete: { _, _ in })
-        stripeCheckout = .failed
-    }
-
-    @MainActor
-    private func awaitStripeCheckoutActivation() {
-        guard case .opened(let data) = stripeCheckout, data.activateAccountDuration == nil else { return }
-
-        data.activateAccountDuration = WideEvent.MeasuredInterval.startingNow()
-        wideEvent.updateFlow(data)
-    }
-
-    @MainActor
-    private func discardStripeCheckout() {
-        guard case .opened(let data) = stripeCheckout else { return }
-
-        wideEvent.discardFlow(data)
-        stripeCheckout = .idle
+    func cancelUnpaidStripePurchaseWideEvent() async {
+        await stripePurchaseInstrumentation.cancelUnpaidWideEvent()
     }
 }
 

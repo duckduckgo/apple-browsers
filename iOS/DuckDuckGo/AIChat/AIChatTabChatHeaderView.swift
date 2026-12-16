@@ -47,6 +47,7 @@ final class AIChatTabChatHeaderView: UIView {
     /// Tells the header when a new tab comes in over the page, which shared chrome has to look right for.
     weak var newTabOpening: NewTabOpeningObserving?
     static var preferredHeight: CGFloat { Constants.headerHeight }
+    static var buttonSize: CGFloat { Constants.buttonSize }
 
     enum Layout {
         /// Close button, and a Plus menu that starts chats in this tab or opens new tabs.

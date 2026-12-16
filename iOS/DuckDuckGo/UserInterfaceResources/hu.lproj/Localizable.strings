@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "A böngésző menüjéből is lefordíthatod az oldalakat.";
 
 /* Translations settings header description */
-"settings.translations.description" = "A DuckDuckGo privát módon, az eszközödön fordítja le az oldalakat néhány nyelvre.";
+"settings.translations.description.accuracy" = "A DuckDuckGo privát módon, az eszközödön fordítja le az oldalakat néhány nyelvre. Előfordulhat, hogy a fordítások nem mindig pontosak.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Nyelvi csomagok";
@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI-figyelmeztetés";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Szerveradatok törlése";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Új eszköz hozzáadva a Sync & Backup szolgáltatáshoz.";
 
@@ -6070,9 +6067,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "A könyvjelzőket is szinkronizálod az asztali alkalmazással?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Nincs szükség fiókra. A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a könyvjelzőidet, még mi sem.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Végpontok közötti titkosítás. Senki sem láthatja a könyvjelzőidet, még mi sem.";
 
@@ -6081,9 +6075,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Szinkronizálási promóció bezárása";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Szinkronizálás beállítása";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Hitelkártyák szinkronizálása és biztonsági mentése";
@@ -6096,9 +6087,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "A jelszavakat is szinkronizálod az asztali alkalmazással?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Nincs szükség fiókra. A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a jelszavaidat, még mi sem.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Végpontok közötti titkosítás. Senki sem láthatja a jelszavaidat, még mi sem.";
@@ -6150,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Szerveradatok törölve";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "A Sync & Backup szolgáltatást használó összes eszköz le lesz választva, és a szinkronizált adataid törlődnek a szerverről.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Kikapcsolod a Sync & Backup funkciót és törlöd a szerveradatokat?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Helyreállítási kód másolva";
@@ -6357,6 +6339,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Fordítás folyamatban…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Oldal lefordítása";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

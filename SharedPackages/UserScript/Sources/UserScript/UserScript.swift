@@ -104,18 +104,38 @@ extension UserScript {
 
     public func makeWKUserScript() async -> WKUserScriptBox {
         let source = await Task.detached { [source] in Self.prepareScriptSource(from: source) }.result.get()
-        return await Self.makeWKUserScript(from: source,
-                                           injectionTime: injectionTime,
-                                           forMainFrameOnly: forMainFrameOnly,
-                                           requiresRunInPageContentWorld: requiresRunInPageContentWorld)
+        let box = await Self.makeWKUserScript(from: source,
+                                              injectionTime: injectionTime,
+                                              forMainFrameOnly: forMainFrameOnly,
+                                              requiresRunInPageContentWorld: requiresRunInPageContentWorld)
+        box.wkUserScript.userScript = self
+        return box
     }
 
     @MainActor
     public func makeWKUserScriptSync() -> WKUserScript {
-        return Self.makeWKUserScript(from: Self.prepareScriptSource(from: source),
-                                     injectionTime: injectionTime,
-                                     forMainFrameOnly: forMainFrameOnly,
-                                     requiresRunInPageContentWorld: requiresRunInPageContentWorld).wkUserScript
+        let wkUserScript = Self.makeWKUserScript(from: Self.prepareScriptSource(from: source),
+                                                 injectionTime: injectionTime,
+                                                 forMainFrameOnly: forMainFrameOnly,
+                                                 requiresRunInPageContentWorld: requiresRunInPageContentWorld).wkUserScript
+        wkUserScript.userScript = self
+        return wkUserScript
+    }
+
+}
+
+extension WKUserScript {
+
+    private struct UserScriptRef {
+        weak var userScript: UserScript?
+    }
+
+    nonisolated(unsafe) private static let userScriptKey = UnsafeRawPointer(bitPattern: "userScript".hashValue)!
+
+    /// The user script this was made from by `UserScript.makeWKUserScript()` or `makeWKUserScriptSync()`.
+    public internal(set) var userScript: UserScript? {
+        get { (objc_getAssociatedObject(self, Self.userScriptKey) as? UserScriptRef)?.userScript }
+        set { objc_setAssociatedObject(self, Self.userScriptKey, UserScriptRef(userScript: newValue), .OBJC_ASSOCIATION_RETAIN) }
     }
 
 }

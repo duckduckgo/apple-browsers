@@ -1228,19 +1228,17 @@ final class AddressBarButtonsViewController: NSViewController {
         DuckAiVoiceChatShieldScope.isOnlyMicInPlay(
             domain: domain,
             usedPermissions: tabViewModel.usedPermissions,
-            persistedPermissionTypes: permissionManager.persistedPermissionTypes(forDomain: domain).filter { !$0.isBrowserTool },
-            featureFlagger: featureFlagger
+            persistedPermissionTypes: permissionManager.persistedPermissionTypes(forDomain: domain).filter { !$0.isBrowserTool }
         )
     }
 
-    /// While the OS denies mic access on duck.ai under the voice-chat flag, keep the shield
+    /// While the OS denies mic access on duck.ai, keep the shield
     /// in the address bar so it can anchor `systemDisabledInfoPopover` and the user can
     /// re-open the remediation message after dismissing it. The check is derived from
     /// current OS state (no stored flag), so it clears the moment the user grants access in
     /// System Settings or navigates away from duck.ai.
     private func isDuckAiVoiceChatSystemMicDenied(forDomain domain: String) -> Bool {
-        guard featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow),
-              domain == URL.duckAi.host else {
+        guard domain == URL.duckAi.host else {
             return false
         }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {

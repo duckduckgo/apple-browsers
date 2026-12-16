@@ -57,6 +57,28 @@ final class NewTabPageOnboardingCoordinatorTests: XCTestCase {
         super.tearDown()
     }
 
+    // MARK: - Address bar mode after the end-of-journey dialog
+
+    func testWhenIPadDuckAIPathEndOfJourneyIsCompletedThenAddressBarOpensInDuckAIMode() {
+        let modes = textEntryModesAfterEndOfJourney(.completeAndActivateSearch, isToggleShown: true, tryASearchSeen: false)
+        XCTAssertEqual(modes, [.aiChat])
+    }
+
+    func testWhenIPadDuckAIPathEndOfJourneyIsClosedThenAddressBarOpensInDuckAIMode() {
+        let modes = textEntryModesAfterEndOfJourney(.manualDismiss, isToggleShown: true, tryASearchSeen: false)
+        XCTAssertEqual(modes, [.aiChat])
+    }
+
+    func testWhenIPadSearchPathEndOfJourneyIsCompletedThenAddressBarOpensInSearchMode() {
+        let modes = textEntryModesAfterEndOfJourney(.completeAndActivateSearch, isToggleShown: true, tryASearchSeen: true)
+        XCTAssertEqual(modes, [nil])
+    }
+
+    func testWhenToggleIsNotShownThenEndOfJourneyOpensAddressBarInSearchMode() {
+        let modes = textEntryModesAfterEndOfJourney(.manualDismiss, isToggleShown: false, tryASearchSeen: false)
+        XCTAssertEqual(modes, [nil])
+    }
+
     func testWhenLinearOnboardingIsIncompleteThenNoDialogIsPresented() {
         tutorial.hasSeenOnboarding = false
         dialogs.specToReturn = .initial
@@ -246,6 +268,34 @@ final class NewTabPageOnboardingCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(welcome.viewController.view.alpha, 0)
         XCTAssertEqual(surfaceChanges, 0)
+    }
+
+    /// Shows the end-of-journey dialog, runs `action` and returns the modes the address bar opened in.
+    private func textEntryModesAfterEndOfJourney(_ action: OnboardingEndOfJourneyAction,
+                                                 isToggleShown: Bool,
+                                                 tryASearchSeen: Bool) -> [TextEntryMode?] {
+        let input = MockOmniBar()
+        let chrome = DuckPlayerBrowserChromeDelegateMock()
+        chrome.omniBar = input
+        dialogs.tryAnonymousSearchMessageSeen = tryASearchSeen
+        coordinator = NewTabPageOnboardingCoordinator(newTabDialogFactory: factory,
+                                                      daxDialogsManager: dialogs,
+                                                      onboardingFlowProvider: flow,
+                                                      floatingUIManager: FloatingUIManager(isFloatingUIFeatureEnabled: false),
+                                                      tutorialSettings: tutorial,
+                                                      unifiedToggleInputFeature: InputFeature(),
+                                                      isAddressBarModeToggleShown: { _ in isToggleShown })
+        page = RedesignedNewTabPageViewController(blocks: [], returnSettings: .makeForTests(), onboardingCoordinator: coordinator)
+        page.loadViewIfNeeded()
+        page.chromeDelegate = chrome
+        dialogs.specToReturn = .final
+        page.showNextDaxDialog()
+        dialogs.specToReturn = nil
+        let modesBeforeAction = input.beginEditingTextEntryModes.count
+
+        factory.onEndOfJourneyAction?(action)
+
+        return Array(input.beginEditingTextEntryModes.dropFirst(modesBeforeAction))
     }
 
     private final class FlowProvider: OnboardingFlowProviding {

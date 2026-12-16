@@ -24,6 +24,8 @@ import PixelKit
 
 protocol AIChatDeepLinkPresenting: UIViewController {
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource)
+    func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource)
+    func openAIChatFromDeepLink(chatID: String, source: AIChatEntryPointSource)
     func openAIChat(
         source: AIChatEntryPointSource,
         _ query: String?,
@@ -67,6 +69,8 @@ extension AIChatDeepLinkPresenting {
 
 struct AIChatDeepLinkHandler {
 
+    var pixelFiring: (any PixelKitFiring)? = PixelKit.shared
+
     /// Handles AI Chat deep links (text and voice), dismissing any presented modal first.
     func handleDeepLink(_ url: URL, on mainViewController: AIChatDeepLinkPresenting, voiceMode: Bool = false) {
         if voiceMode {
@@ -78,9 +82,15 @@ struct AIChatDeepLinkHandler {
         // Widget, Control Center and lock-screen entries carry their own source, so they land on
         // `m_aichat_entry_point` as themselves rather than collapsing into `deep_link_other`.
         let source = AIChatEntryPointSource.forDeepLink(url)
+        let sharedContentID = voiceMode ? nil : AIChatShareDeepLink.contentID(from: url)
+        let chatID = voiceMode ? nil : DuckAIRecentChatsDeepLink.chatID(from: url)
         mainViewController.dismiss(animated: true) {
-            if voiceMode {
+            if let sharedContentID {
+                mainViewController.openAIChat(sharedContentID: sharedContentID, source: source)
+            } else if voiceMode {
                 mainViewController.openAIVoiceChatFromDeepLink(source: source)
+            } else if let chatID {
+                mainViewController.openAIChatFromDeepLink(chatID: chatID, source: source)
             } else {
                 mainViewController.openAIChat(fromDeepLink: true, source: source)
             }
@@ -109,6 +119,9 @@ struct AIChatDeepLinkHandler {
                 PixelKit.fire(Pixel.Event.openAIChatFromWidgetLockScreenComplication, frequency: .dailyAndCount)
             case WidgetSourceType.controlCenter.rawValue:
                 PixelKit.fire(Pixel.Event.openAIChatFromWidgetControlCenter, frequency: .dailyAndCount)
+            case WidgetSourceType.recentChats.rawValue:
+                let pixel: DuckAIRecentChatsWidgetPixel = DuckAIRecentChatsDeepLink.chatID(from: url) == nil ? .newChatOpened : .chatOpened
+                pixelFiring?.fire(pixel, frequency: .dailyAndCount)
             default:
                 break
             }

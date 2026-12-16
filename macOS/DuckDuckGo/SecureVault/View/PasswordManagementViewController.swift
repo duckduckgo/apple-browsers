@@ -805,7 +805,7 @@ final class PasswordManagementViewController: NSViewController {
         pixelFiring?.fire(SyncPromoPixelKitEvent.syncPromoConfirmed, options: .parameters(["source": source.rawValue]))
         guard let deviceSyncCoordinator = DeviceSyncCoordinator() else { return }
         emptyStatePromo.syncSetupStarted()
-        deviceSyncCoordinator.startDeviceSyncFlow(source: source, completion: { [emptyStatePromo] in
+        deviceSyncCoordinator.startDeviceSyncFlow(source: source, entryPoint: SyncSetupEntryPoint(passwordManagerEmptyState: listModel?.sortDescriptor.category ?? .allItems), completion: { [emptyStatePromo] in
             emptyStatePromo.syncSetupFinished()
         })
     }

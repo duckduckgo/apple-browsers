@@ -780,6 +780,19 @@ struct PageContextCollectionResultDeliveryTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A failed automatic collect doesn't answer the read the user is waiting on, the user's own collect does", .timeLimit(.minutes(1)))
+    func failedAutomaticCollectDuringUserRead() {
+        for trigger in [PageContextExtractionTrigger.auto, .navigation, .tabContent] {
+            #expect(PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: true, trigger: trigger))
+            #expect(PageContextTabExtension.isFailedAutomaticCollect(context(content: ""), wasForced: true, trigger: trigger))
+            #expect(!PageContextTabExtension.isFailedAutomaticCollect(context(content: "body"), wasForced: true, trigger: trigger))
+            #expect(!PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: false, trigger: trigger))
+        }
+        #expect(!PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: true, trigger: .userRequest))
+        #expect(!PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: true, trigger: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("An automatic document collect is skipped while the webview still displays the previous document", .timeLimit(.minutes(1)))
     func documentCollectSkippedOnDocumentMismatch() {
         let old = URL(string: "https://old.com/a.pdf")!
@@ -815,6 +828,29 @@ struct PageContextCollectionResultDeliveryTests {
         #expect(PageContextTabExtension.shouldDeliverCollectionResult(document, wasForced: false, cached: nil))
         #expect(!PageContextTabExtension.shouldDeliverCollectionResult(context(content: ""), wasForced: true, cached: document),
                 "An empty markdown result must not replace an attached document")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A collect the user asked for fails when it comes back without a page to attach", .timeLimit(.minutes(1)))
+    func failedCollectionIsOnlyAForcedEmptyResult() {
+        #expect(PageContextTabExtension.isFailedCollection(nil, wasForced: true))
+        #expect(PageContextTabExtension.isFailedCollection(context(content: ""), wasForced: true))
+        #expect(!PageContextTabExtension.isFailedCollection(context(content: "body"), wasForced: true))
+        #expect(!PageContextTabExtension.isFailedCollection(document, wasForced: true))
+        #expect(!PageContextTabExtension.isFailedCollection(nil, wasForced: false), "An unforced result has nobody waiting on it")
+        let nonAttachable = AIChatPageContextData(title: "NTP", favicon: [], url: "", content: "", truncated: false, fullContentLength: 0, attachable: false)
+        #expect(!PageContextTabExtension.isFailedCollection(nonAttachable, wasForced: true), "A non-attachable page says what the page is")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A read the user asked for that never ran tells Duck.ai it failed, unless a page is already attached", .timeLimit(.minutes(1)))
+    func userIsToldWhenTheirReadNeverRan() {
+        let metadataOnly = AIChatPageContextData.document(title: "Spec", url: "https://example.com/spec.pdf", mimeType: AIChatPageContextData.pdfMIMEType, data: nil, attachable: true, attached: false)
+        #expect(PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: false, cached: nil))
+        #expect(!PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: false, cached: context(content: "body")))
+        #expect(PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: false, cached: metadataOnly))
+        #expect(!PageContextTabExtension.shouldReportFailedRead(wasForced: false, isLinkedPageInSlot: false, cached: nil))
+        #expect(!PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: true, cached: nil))
     }
 
     @available(iOS 16, macOS 13, *)

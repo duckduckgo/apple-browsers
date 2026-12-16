@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Puslapius taip pat gali išversti naršyklės meniu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "„DuckDuckGo“ privačiai verčia puslapius tavo įrenginyje keliomis kalbomis.";
+"settings.translations.description.accuracy" = "„DuckDuckGo“ privačiai verčia puslapius tavo įrenginyje keliomis kalbomis. Vertimai gali būti ne visada tikslūs.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Kalbų rinkiniai";
@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI įspėjimas";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Ištrinti serverio duomenis";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Prie „Sync & Backup“ pridėtas naujas įrenginys.";
 
@@ -6070,9 +6067,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Sinchronizuoti žymes ir su kompiuterio programa?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Paskyros nereikia. Galutinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų žymių, net mes.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Naudojamas ištisinis šifravimas. Niekas negali matyti jūsų žymių, net mes.";
 
@@ -6081,9 +6075,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Uždaryti sinchronizavimo pasiūlymą";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Nustatykite sinchronizavimą";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Sinchronizuokite ir kurkite savo kreditinių kortelių atsargines kopijas";
@@ -6096,9 +6087,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Sinchronizuoti slaptažodžius ir su kompiuterio programa?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Paskyros nereikia. Galutinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų slaptažodžių, net mes.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Apsaugota ištisiniu šifravimu. Tavo slaptažodžių negali matyti niekas – net ir mes.";
@@ -6150,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Serverio duomenys ištrinti";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Visi įrenginiai, naudojantys „Sync & Backup“, bus atjungti, o tavo sinchronizuoti duomenys bus ištrinti iš serverio.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Išjungti „Sync & Backup“ ir ištrinti serverio duomenis?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Atkūrimo kodas nukopijuotas";
@@ -6357,6 +6339,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Verčiama…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Išversti puslapį";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

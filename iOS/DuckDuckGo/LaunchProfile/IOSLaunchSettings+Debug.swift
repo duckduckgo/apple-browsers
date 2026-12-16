@@ -28,6 +28,7 @@ import Foundation
 import LaunchProfile
 import Onboarding
 import Persistence
+import Subscription
 
 /// Debug menu options, written through the same stores the Debug menu writes. They persist like a Debug menu change.
 extension IOSLaunchSettings {
@@ -41,13 +42,16 @@ extension IOSLaunchSettings {
                           keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
+         onboardingForceRestorePromptEligible(appSettings),
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
-         daysSinceInstall(statistics)]
+         daysSinceInstall(statistics),
+         resetToolbarRevealTip(appDefaults)]
         + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
+        + [subscriptionSimulatedState(appKeyValueStore)]
         + segmentSkipAnalytics(keyValueStore)
     }
 
@@ -61,6 +65,15 @@ extension IOSLaunchSettings {
                        summary: "Pins the Segment Skip analytics disclaimer hidden (true) or shown (false).") { (isHidden: Bool) in
             SegmentSkipPreferences(store: try keyValueStore()).shouldHideDisclosure = isHidden
         }]
+    }
+
+    static func resetToolbarRevealTip(_ appDefaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("debug.resetToolbarRevealTip",
+                      summary: "Resets the toolbar reveal tip before the next eligible toolbar hide.") { (shouldReset: Bool) in
+            if shouldReset {
+                ToolbarRevealTipPresenter.requestReset(in: appDefaults)
+            }
+        }
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {
@@ -81,6 +94,14 @@ extension IOSLaunchSettings {
                        name: \.rawValue) { flow in
             var settings = settings
             settings.onboardingFlowType = flow
+        }
+    }
+
+    static func onboardingForceRestorePromptEligible(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("debug.onboarding.forceRestorePromptEligible",
+                      summary: "Shows the sync restore prompt to returning users without a preserved sync account.") { (isOn: Bool) in
+            var settings = settings
+            settings.onboardingForceRestorePromptEligible = isOn
         }
     }
 
@@ -210,6 +231,23 @@ extension IOSLaunchSettings {
                        write: { (seconds: Int) in
             SubscriptionTokenRefreshDebugSettings(keyValueStore: try store()).retryIntervalOverride = TimeInterval(seconds)
         })]
+    }
+
+    /// Only internal users see the simulated state; see `SubscriptionStateSimulator`.
+    static func subscriptionSimulatedState(_ store: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {
+        let names = SimulatedSubscriptionState.allCases.map(\.rawValue) + ["none"]
+        return LaunchSetting("debug.subscription.simulatedState",
+                             summary: "Shows this fake subscription state in Settings instead of the real one. One of: \(names.joined(separator: ", ")).",
+                             requires: requiresInternalUser,
+                             parse: { (name: String) -> SimulatedSubscriptionState? in
+            guard name != "none" else { return nil }
+            guard let state = SimulatedSubscriptionState(rawValue: name) else {
+                throw LaunchSettingInvalidValue("use one of \(names.joined(separator: ", ")).")
+            }
+            return state
+        }, write: { state in
+            SubscriptionStateSimulator(keyValueStore: try store(), isAllowed: { true }).simulatedState = state
+        })
     }
 
     private static func requirePositiveSeconds(_ seconds: Int) throws {

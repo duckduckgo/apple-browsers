@@ -22,6 +22,7 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import Foundation
+import OfflineGames
 import os.log
 import Persistence
 import URLPredictor
@@ -194,6 +195,10 @@ extension URL {
 
     var isHistory: Bool {
         return navigationalScheme == .duck && host == URL.history.host
+    }
+
+    var isOfflineGames: Bool {
+        return navigationalScheme == .duck && host == OfflineGame.indexURL.host
     }
 
     var isNTP: Bool {
@@ -394,8 +399,10 @@ extension URL {
         return filename
     }
 
+    /// A link that opens another app never loads in the tab, so its host isn't a useful title.
     var suggestedTitlePlaceholder: String? {
-        host?.droppingWwwPrefix()
+        guard !isExternalSchemeLink else { return nil }
+        return host?.droppingWwwPrefix()
     }
 
     var emailAddresses: [String] {
@@ -413,11 +420,12 @@ extension URL {
     }
 
     var isExternalSchemeLink: Bool {
-        return ![.https, .http, .about, .file, .blob, .data, .ftp, .javascript, .duck, .debug, .webkitExtension].contains(navigationalScheme)
+        return ![.https, .http, .about, .file, .blob, .data, .ftp, .javascript, .duck, .debug, .webkitExtension, .safariWebExtension]
+            .contains(navigationalScheme)
     }
 
     var isWebExtensionUrl: Bool {
-        return navigationalScheme == .webkitExtension
+        return navigationalScheme?.isWebExtension == true
     }
 
     /// Raw value of ``NavigationalScheme/debug``.

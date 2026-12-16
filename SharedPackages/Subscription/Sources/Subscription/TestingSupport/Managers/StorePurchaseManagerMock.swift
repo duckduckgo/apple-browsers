@@ -23,6 +23,8 @@ import Foundation
 public final class StorePurchaseManagerMock: StorePurchaseManager {
 
     public var purchasedProductIDs: [String] = []
+    public var purchasedProductIDsAfterUpdate: [String]?
+    public var purchasedProductAppAccountTokens: [String: UUID] = [:]
     public var purchaseQueue: [String] = []
     public var areProductsAvailable: Bool = false
     public let areProductsAvailableSubject = PassthroughSubject<Bool, Never>()
@@ -64,7 +66,11 @@ public final class StorePurchaseManagerMock: StorePurchaseManager {
         onUpdateAvailableProducts?()
     }
 
-    public func updatePurchasedProducts() async { }
+    public func updatePurchasedProducts() async {
+        if let purchasedProductIDsAfterUpdate {
+            purchasedProductIDs = purchasedProductIDsAfterUpdate
+        }
+    }
 
     public func mostRecentTransaction() async -> String? {
         mostRecentTransactionCalled = true

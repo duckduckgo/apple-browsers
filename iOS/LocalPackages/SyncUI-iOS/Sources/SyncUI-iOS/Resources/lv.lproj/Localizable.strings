@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "Dažas grāmatzīmes netiek sinhronizētas, jo dažos laukos ir pārāk garš saturs.";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "Doties uz Iestatījumiem";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "Kamera nav pieejama";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "Lūdzu, dodies uz ierīces iestatījumiem un piešķir atļauju šai lietotnei piekļūt kamerai.";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "Nepieciešama kameras atļauja";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "Atcelt";
@@ -114,12 +105,6 @@
 
 /* Remove Device View - Button */
 "remove.device.button" = "Noņemt ierīci";
-
-/* Remove Device View - Message */
-"remove.device.message" = "\"%@\" vairs nevarēs piekļūt taviem sinhronizētajiem datiem.";
-
-/* Remove Device View - Title */
-"remove.device.title" = "Noņemt ierīci?";
 
 /* No comment provided by engineer. */
 "Switch to Production" = "Pārslēgties uz ražošanu";
@@ -250,12 +235,6 @@
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "Atgūšana";
 
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "Palīdzēsim sinhronizēt tavas ierīces.";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "Sinhronizē šo ierīci ar tuvumā esošu datoru.";
-
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "Pašlaik nav citas ierīces? Sinhronizē tikai šo ierīci un vēlāk sinhronizē ar citu.";
 
@@ -291,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "Šo darbību nevar atsaukt.";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "Izslēgt sinhronizāciju un dzēst servera datus";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "Izmanto šo kodu, lai atjaunotu datus, ja zaudē piekļuvi savām ierīcēm. Glabā to drošībā.";
@@ -352,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "Sinhronizēt DuckDuckGo";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "Ja noņemsi šo ierīci, tā vairs nevarēs piekļūt taviem sinhronizētajiem datiem.";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "\"%@\" vairs nevarēs piekļūt taviem sinhronizētajiem datiem citās ierīcēs.";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "Sinhronizēts";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "Ja šī opcija tiks izslēgta, šī ierīce vairs nevarēs piekļūt taviem sinhronizētajiem datiem.";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "Ja šī opcija tiks izslēgta, \"%@\" vairs nevarēs piekļūt taviem sinhronizētajiem datiem citās ierīcēs.";
@@ -438,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "Lietotnē %@,\ndodies uz **Sync & Backup** › **Sinhronizēt ar citu ierīci**";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "Atver %@";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "Esmu gatavs skenēt";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "un dodies uz **Sync & Backup** › **Sinhronizēt ar citu ierīci**";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "Ievadi kodu";

@@ -203,10 +203,14 @@ final class OnboardingUserScriptTests: XCTestCase {
     func testSetAiModel_PassesThePickedModel_AndIgnoresAMissingOne() async throws {
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "setAiModel"))
 
-        _ = try await handler(["model": "gemma"], WKScriptMessage.mock())
-        _ = try await handler([String: String](), WKScriptMessage.mock())
+        let picked = try await handler(["model": "gemma"], WKScriptMessage.mock())
+        let missing = try await handler([String: String](), WKScriptMessage.mock())
 
         XCTAssertEqual(mockManager.pickedAIModels, ["gemma"])
+        // The page awaits this request, so it needs a reply; nil would fail it.
+        let reply = try XCTUnwrap(picked)
+        XCTAssertEqual(String(data: try JSONEncoder().encode(reply), encoding: .utf8), "{}")
+        XCTAssertNil(missing)
     }
 
     @MainActor

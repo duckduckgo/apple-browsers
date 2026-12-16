@@ -361,7 +361,7 @@ extension OnboardingUserScript {
     private func setAiModel(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let params = params as? [String: String], let model = params["model"] else { return nil }
         await onboardingActionsManager.setAIModel(model)
-        return nil
+        return Result()
     }
 
     @MainActor

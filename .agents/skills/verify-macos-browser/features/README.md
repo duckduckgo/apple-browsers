@@ -81,6 +81,9 @@ Keep implementation details out; name user paths, stable handles, required state
     Duck.ai mode (example `t6_duckai_tab`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
+- [Subscription](./subscription.md): the offer for users without a subscription in Settings, the More options menu,
+  the address bar, Duck.ai and promos, the purchase and activation pages, and what's blocked while no proof can start
+  signed in (example `t13_subscription_purchase_page`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
 - [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
@@ -107,7 +110,7 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 
 - [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the
   background agent (broker runs: the `ddg-check-pir` skill).
-- [Subscriptions](./subscriptions.md): buying, signing in, restoring and managing the subscription, and everything
-  it unlocks.
+- [Signed-in subscription](./subscriptions.md): completing a purchase, signing in, restoring and managing the
+  subscription, and everything it unlocks.
 - [Touch ID and password prompts](./device-authentication.md): the prompt before passwords, cards, export and some
   Sync settings.

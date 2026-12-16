@@ -15,7 +15,7 @@ evidence, no verdict.
 
 ## 0. Before you start
 
-- **Check that the skill can verify it.** Not verifiable yet: Personal Information Removal, Subscriptions,
+- **Check that the skill can verify it.** Not verifiable yet: Personal Information Removal, Signed-in subscription,
   Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
   file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
 - **Ask the user where to run it**, unless they already said:
@@ -48,7 +48,8 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
 `t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
 `t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
-from a local server) (see `features/`). The docstring is the claim
+from a local server), `t13_subscription_purchase_page` (Settings pane, a live page in a new tab) (see `features/`).
+The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare

@@ -65,7 +65,7 @@ struct AsyncHeadlessWebViewSettings {
         // Allow navigation to baseURLs domain
         allowedDomains.insert(baseURL.host ?? "duckduckgo.com")
 
-        // Allow Stripe (checkout and billing)
+        // Allow Stripe (checkout, billing and Stripe.js)
         allowedDomains.insert(stripeCheckoutHost)
         allowedDomains.insert("billing.stripe.com")
         allowedDomains.insert("js.stripe.com")

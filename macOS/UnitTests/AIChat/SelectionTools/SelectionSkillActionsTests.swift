@@ -125,6 +125,16 @@ struct SelectionSkillActionsTests {
         #expect(actions.translatePrompt(into: "fr") == "Translate the selected text into français.")
     }
 
+    // The script picks the writing system, so Traditional Chinese users don't get Simplified Chinese back.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsTheScriptOfTheTargetLanguage() {
+        let actions = makeActions()
+
+        #expect(actions.translatePrompt(into: "zh-Hant-TW") == "Translate the selected text into 繁體中文.")
+        #expect(actions.translatePrompt(into: "sr-Latn") == "Translate the selected text into srpski (latinica).")
+    }
+
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func fallsBackToTheDefaultPrompts_WhenTheSkillsAreBlankOrMissing() {

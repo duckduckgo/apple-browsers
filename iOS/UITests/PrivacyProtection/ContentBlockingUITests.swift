@@ -74,6 +74,10 @@ final class ContentBlockingUITests: UITestCase {
             assertVisibleInDashboard(dashboard.staticTexts["Site not working? Let us know."])
             tapDashboardControl(dashboard.buttons["Don't Send"], assertingLabel: "Don't Send")
             XCTAssertTrue(dashboard.waitForNonExistence(timeout: UITestTimeouts.navigation))
+            let disabledMessage = app.descendants(matching: .any).matching(identifier: "Browser.ActionMessage")
+                .containing(.staticText, identifier: "Privacy Protection disabled for \(fixtureDomain)").firstMatch
+            XCTAssertTrue(disabledMessage.waitForExistence(timeout: UITestTimeouts.elementExistence),
+                          "Expected confirmation that protections were disabled.")
         }
 
         try await assertVisibleFixtureBody()

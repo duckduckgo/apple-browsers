@@ -49,7 +49,7 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 `t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
 `t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
 from a local server), `t13_onboarding` (Reset Onboarding, the Welcome flow), `t14_contextual_onboarding` (the dialogs
-after it) (see `features/`), `t15_relaunch` (`relaunch()`, data kept). The docstring is the claim
+after it) (see `features/`), `t15_relaunch` (`relaunch()`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
@@ -77,10 +77,9 @@ What `mac` gives you (`scripts/harness.py`):
 - **Telemetry:** `mark()` right before the action, then `expect_pixel(name, params=)`, `expect_no_pixel(name)`,
   `expect_wide_event(feature, status=)`. Name a pixel as it fires: a `.daily` one fires as `<name>_daily`, so a
   negative check on the plain name can't fail. Pick a negative check the action could plausibly trigger.
-- **Relaunch:** `relaunch(force=False)` quits through DuckDuckGo → Quit (`force=True`: SIGKILL, as a crash), opens
-  the same build with the same launch settings and its data kept, and returns the new pid. The pixel stream follows
-  the new process and `app.log` keeps both; call `mark()` again after it. Onboarding isn't skipped again. On
-  `--target mac` the recording stops when the app quits: only VM runs are verified.
+- **Relaunch:** `relaunch()` quits via the app menu (`force=True`: SIGKILL) and reopens the same build, settings and
+  data; returns the pid. Pixels and `app.log` follow it; `mark()` again after. Onboarding isn't skipped again.
+  VM only: on `mac` the recording stops at quit.
 - **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
   (bring the app back to the front after another app took it, such as a page it opened in the default browser).
 

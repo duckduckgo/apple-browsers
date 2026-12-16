@@ -681,6 +681,9 @@ jobs:
           | tee release-xcodebuild.log \
           | xcbeautify
 
+    - name: Check that the String Catalogs have the strings in code
+      run: python3 ../scripts/smartling/string_catalogs.py check-extraction --platform macOS --derived-data DerivedData
+
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
       id: compilation-cache-hash

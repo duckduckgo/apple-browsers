@@ -39,7 +39,7 @@ extension SelectionSkillActions {
     /// The item for the skill `action` names, with the choices the page left it, or `nil` for a skill that isn't
     /// there or has no choice left: an empty submenu would do nothing.
     func item(for action: SelectionAction) -> SelectionActionItem? {
-        guard let skill = skills.first(where: { $0.name == action.id }) else { return nil }
+        guard let skill = skills.first(where: { Self.isNamed($0.name, action.id) }) else { return nil }
 
         guard let parameter = parameter(of: skill), action.parameter == nil else {
             return SelectionActionItem(actionID: skill.name, parameter: action.parameter, title: skill.displayLabel, iconName: skill.icon, choices: [])

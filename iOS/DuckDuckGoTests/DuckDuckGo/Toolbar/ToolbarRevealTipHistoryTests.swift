@@ -79,7 +79,7 @@ final class ToolbarRevealTipHistoryTests {
         let today = date(day: 2, hour: 12)
         #expect(history.round(for: .menuButton, on: today, initialTipInvalidated: true) == .reminder)
         #expect(history.round(for: .scroll, on: today, initialTipInvalidated: true) == nil)
-        #expect(history.round(for: .menu, on: today, initialTipInvalidated: false, initialMenuButtonInvalidated: true) == nil)
+        #expect(history.round(for: .menu, on: today, initialTipInvalidated: false) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -103,6 +103,8 @@ final class ToolbarRevealTipHistoryTests {
 
         let relaunched = makeHistory()
         #expect(relaunched.round(for: .menu, on: date(day: 3, hour: 23), initialTipInvalidated: true, initialMenuButtonInvalidated: true) == nil)
+        #expect(relaunched.round(for: .menuButton, on: date(day: 3, hour: 23), initialTipInvalidated: false) == nil)
+        #expect(relaunched.round(for: .menuButton, on: date(day: 5), initialTipInvalidated: false) == nil)
         #expect(relaunched.round(for: .menu, on: date(day: 5), initialTipInvalidated: true, initialMenuButtonInvalidated: true) == .reminder)
     }
 

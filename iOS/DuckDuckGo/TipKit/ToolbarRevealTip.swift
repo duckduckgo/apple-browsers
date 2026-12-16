@@ -75,7 +75,7 @@ private struct ToolbarRevealTip: Tip {
     }
 
     var options: [TipOption] {
-        Tips.MaxDisplayCount(1)
+        if kind != .menuButton { Tips.MaxDisplayCount(1) }
     }
 }
 
@@ -84,37 +84,6 @@ private extension Tips.Status {
     var isInvalidated: Bool {
         if case .invalidated = self { return true }
         return false
-    }
-}
-
-@available(iOS 26.0, *)
-private struct ToolbarMenuTipView: View {
-    let tip: ToolbarRevealTip
-    let arrowEdge: Edge
-    let buttonWidth: CGFloat
-
-    init(tip: ToolbarRevealTip, pointingAt button: UIView, in host: UIView) {
-        self.tip = tip
-        arrowEdge = button.convert(button.bounds, to: host).midY > host.bounds.midY ? .bottom : .top
-        buttonWidth = button.bounds.width
-    }
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            if arrowEdge == .top { buttonAnchor }
-            TipView(tip, arrowEdge: arrowEdge, anchorID: tip.id)
-                .tipImageSize(CGSize(width: 24, height: 24))
-                .tipImageStyle(Color(designSystemColor: .accentPrimary))
-            if arrowEdge == .bottom { buttonAnchor }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var buttonAnchor: some View {
-        Color.clear.frame(width: buttonWidth, height: 1)
-            .tipAnchor(tip.id)
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
     }
 }
 
@@ -136,11 +105,13 @@ struct ToolbarRevealTipHistory {
     func round(for kind: ToolbarRevealTipPresenter.Kind, on date: Date,
                initialTipInvalidated: Bool, initialMenuButtonInvalidated: Bool = false) -> Round? {
         // The menu-button tip already explains how to reveal the toolbars.
-        if kind == .menu, let lastPresented = defaults.object(forKey: Self.menuButtonLastPresentedKey) as? Date,
+        let lastMenuTip = defaults.object(forKey: Self.menuButtonLastPresentedKey) as? Date
+        if kind == .menu, let lastPresented = lastMenuTip,
            calendar.isDate(lastPresented, inSameDayAs: date) {
             return nil
         }
         if let firstPresentation = defaults.object(forKey: kind.firstPresentationKey) as? Date {
+            if kind == .menuButton, let lastMenuTip, lastMenuTip != firstPresentation { return nil }
             return calendar.compare(firstPresentation, to: date, toGranularity: .day) == .orderedAscending ? .reminder : nil
         }
         if initialTipInvalidated {
@@ -148,7 +119,7 @@ struct ToolbarRevealTipHistory {
             defaults.set(date, forKey: kind.firstPresentationKey)
             return nil
         }
-        return kind == .menu && initialMenuButtonInvalidated ? nil : .initial
+        return kind == .menu && (lastMenuTip != nil || initialMenuButtonInvalidated) ? nil : .initial
     }
 
     func recordPresentation(of kind: ToolbarRevealTipPresenter.Kind, round: Round, on date: Date) {
@@ -181,20 +152,17 @@ final class ToolbarRevealTipPresenter {
     private static let resetKey = "resetToolbarRevealTip"
     private let history = ToolbarRevealTipHistory(defaults: .app)
     private let hasCompletedOnboarding: () -> Bool
-    private let menuTipChrome: (UIView) -> UIView
     private var presentationTask: Task<Void, Never>?
     private var presentingKind: Kind?
-    private weak var popover: UIViewController?
-    private weak var menuTipController: UIViewController?
-    private weak var menuTipAnchor: UIView?
-    private weak var menuTipChromeAnchor: UIView?
-    private var menuTipAnchorConstraints: [NSLayoutConstraint] = []
+    private var popover: UIViewController?
+    private weak var menuTipPresenter: UIViewController?
+    private weak var menuTipPassthroughView: UIView?
+    private var isMenuTipSuspended = false
 
-    var isMenuButtonTipPresented: Bool { menuTipController != nil }
+    var isMenuButtonTipPresented: Bool { presentingKind == .menuButton && popover != nil }
 
-    init(hasCompletedOnboarding: @escaping () -> Bool, menuTipChrome: @escaping (UIView) -> UIView) {
+    init(hasCompletedOnboarding: @escaping () -> Bool) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
-        self.menuTipChrome = menuTipChrome
     }
 
     static func requestReset(in defaults: UserDefaults = .app) {
@@ -219,14 +187,14 @@ final class ToolbarRevealTipPresenter {
         UserDefaults.app.removeObject(forKey: Self.resetKey)
     }
 
-    func show(_ kind: Kind, from presenter: UIViewController, delayMilliseconds: Int = 0,
+    func show(_ kind: Kind, from presenter: UIViewController, passthroughView: UIView? = nil, delayMilliseconds: Int = 0,
               anchoredTo anchor: @escaping () -> UIView?, onPresented: (() -> Void)? = nil) {
         guard #available(iOS 26.0, *), presentingKind != kind, hasCompletedOnboarding(), presenter.presentedViewController == nil,
               let source = anchor(), !source.isHidden, source.window != nil else { return }
 
         dismiss()
         presentingKind = kind
-        presentationTask = Task { @MainActor [weak self, weak presenter, history] in
+        presentationTask = Task { @MainActor [weak self, weak presenter, weak passthroughView, history] in
             await WebPageTranslationSettings.waitForBannerDelay(milliseconds: delayMilliseconds)
             guard !Task.isCancelled else { return }
             await self?.resetIfRequested()
@@ -237,7 +205,7 @@ final class ToolbarRevealTipPresenter {
                 return
             }
             let statusUpdates = tip.statusUpdates
-            guard self?.present(tip, from: presenter, anchoredTo: anchor()) == true else {
+            guard self?.present(tip, from: presenter, passthroughView: passthroughView, anchoredTo: anchor()) == true else {
                 self?.presentingKind = nil
                 return
             }
@@ -252,73 +220,64 @@ final class ToolbarRevealTipPresenter {
     }
 
     @available(iOS 26.0, *)
-    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?) -> Bool {
+    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, passthroughView: UIView?, anchoredTo anchor: UIView?) -> Bool {
         guard hasCompletedOnboarding(), let presenter, let anchor, !anchor.isHidden, let window = anchor.window, presenter.viewIfLoaded?.window === window,
               window.windowScene?.activationState != .background, presenter.presentedViewController == nil else { return false }
-        if tip.kind == .menuButton {
-            guard visibleMenuTipChrome(for: anchor, in: presenter.view) != nil else { return false }
-            presentMenuTip(tip, from: presenter, anchoredTo: anchor)
-            return true
-        }
         let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
         popover.imageSize = CGSize(width: 24, height: 24)
         popover.imageStyle = Color(designSystemColor: .accentPrimary)
-        popover.popoverPresentationController?.passthroughViews = [presenter.view]
+        popover.popoverPresentationController?.passthroughViews = [passthroughView ?? presenter.view]
         self.popover = popover
+        if tip.kind == .menuButton {
+            updateMenuTipWidth(popover, anchoredTo: anchor)
+            menuTipPresenter = presenter
+            menuTipPassthroughView = passthroughView
+        }
         presenter.present(popover, animated: true)
         return true
     }
 
-    @available(iOS 26.0, *)
-    private func presentMenuTip(_ tip: ToolbarRevealTip, from presenter: UIViewController, anchoredTo anchor: UIView) {
-        let host: UIView = presenter.view
-        let content = ToolbarMenuTipView(tip: tip, pointingAt: anchor, in: host)
-        let controller = UIHostingController(rootView: content)
-        controller.sizingOptions = [.intrinsicContentSize]
-        controller.safeAreaRegions = []
-        controller.view.backgroundColor = .clear
-        controller.view.translatesAutoresizingMaskIntoConstraints = false
-        presenter.addChild(controller)
-        let card: UIView = controller.view
-        host.addSubview(card)
-        let width = card.widthAnchor.constraint(equalToConstant: 350)
-        width.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            width,
-            card.leadingAnchor.constraint(greaterThanOrEqualTo: host.safeAreaLayoutGuide.leadingAnchor, constant: 8)
-        ])
-        menuTipController = controller
-        updateMenuTipAnchor(anchor)
-        controller.didMove(toParent: presenter)
-    }
-
     func updateMenuTipAnchor(_ anchor: UIView?) {
-        guard #available(iOS 26.0, *), let controller = menuTipController as? UIHostingController<ToolbarMenuTipView>,
-              let card = controller.viewIfLoaded, let host = card.superview else { return }
-        guard let anchor, let chrome = visibleMenuTipChrome(for: anchor, in: host) else {
-            card.isHidden = true
+        guard #available(iOS 26.0, *), isMenuButtonTipPresented, let presenter = menuTipPresenter,
+              let popover = popover as? TipUIPopoverViewController else { return }
+        guard let anchor, anchor.window != nil, !anchor.isHidden else {
+            suspendMenuTip()
             return
         }
-        card.isHidden = false
-        let content = ToolbarMenuTipView(tip: controller.rootView.tip, pointingAt: anchor, in: host)
-        let geometryChanged = content.arrowEdge != controller.rootView.arrowEdge || content.buttonWidth != controller.rootView.buttonWidth
-        guard anchor !== menuTipAnchor || chrome !== menuTipChromeAnchor || geometryChanged || menuTipAnchorConstraints.contains(where: { !$0.isActive }) else { return }
-        menuTipAnchor = anchor
-        menuTipChromeAnchor = chrome
-        if geometryChanged { controller.rootView = content }
-        NSLayoutConstraint.deactivate(menuTipAnchorConstraints)
-        menuTipAnchorConstraints = [
-            card.trailingAnchor.constraint(equalTo: anchor.trailingAnchor),
-            content.arrowEdge == .bottom ? card.bottomAnchor.constraint(equalTo: chrome.topAnchor, constant: -4)
-                                        : card.topAnchor.constraint(equalTo: chrome.bottomAnchor, constant: 4)
-        ]
-        NSLayoutConstraint.activate(menuTipAnchorConstraints)
+        updateMenuTipWidth(popover, anchoredTo: anchor)
+        if popover.sourceItem !== anchor { popover.sourceItem = anchor }
+        if isMenuTipSuspended, presenter.presentedViewController == nil, popover.presentingViewController == nil {
+            isMenuTipSuspended = false
+            popover.popoverPresentationController?.passthroughViews = [menuTipPassthroughView ?? presenter.view]
+            presenter.present(popover, animated: false)
+        }
     }
 
-    private func visibleMenuTipChrome(for button: UIView, in host: UIView) -> UIView? {
-        let chrome = menuTipChrome(button)
-        guard button.isDescendant(of: host), !button.isHidden, chrome.isDescendant(of: host), !chrome.isHidden else { return nil }
-        return chrome
+    private func updateMenuTipWidth(_ popover: UIViewController, anchoredTo button: UIView) {
+        guard let window = button.window, let presentation = popover.popoverPresentationController else { return }
+        let bounds = window.bounds.inset(by: window.safeAreaInsets)
+        let width = min(320, max(0, bounds.width - 20))
+        let center = button.convert(button.bounds, to: window).midX
+        let left = max(bounds.minX + 10, min(center - width / 2, bounds.maxX - 10 - width))
+        var margins = presentation.popoverLayoutMargins
+        margins.left = left - bounds.minX
+        margins.right = bounds.maxX - left - width
+        if margins != presentation.popoverLayoutMargins { presentation.popoverLayoutMargins = margins }
+    }
+
+    func suspendMenuTip(completion: (() -> Void)? = nil) {
+        guard isMenuButtonTipPresented, let popover, popover.presentingViewController != nil else {
+            completion?()
+            return
+        }
+        isMenuTipSuspended = true
+        if popover.isBeingDismissed {
+            if let completion, popover.transitionCoordinator?.animate(alongsideTransition: nil, completion: { _ in completion() }) != true {
+                completion()
+            }
+        } else {
+            popover.dismiss(animated: false, completion: completion)
+        }
     }
 
     func dismissMenuButtonTip(onlyIfPending: Bool = false) {
@@ -337,15 +296,10 @@ final class ToolbarRevealTipPresenter {
         presentationTask?.cancel()
         presentationTask = nil
         presentingKind = nil
-        let menuTip = menuTipController
-        menuTipController = nil
-        menuTipAnchor = nil
-        menuTipChromeAnchor = nil
-        menuTipAnchorConstraints = []
-        menuTip?.willMove(toParent: nil)
-        menuTip?.view.removeFromSuperview()
-        menuTip?.removeFromParent()
-        popover?.dismiss(animated: false)
+        menuTipPresenter = nil
+        menuTipPassthroughView = nil
+        isMenuTipSuspended = false
+        if popover?.presentingViewController != nil { popover?.dismiss(animated: false) }
         popover = nil
     }
 }

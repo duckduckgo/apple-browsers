@@ -439,13 +439,9 @@ class MainViewController: UIViewController {
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
-    private lazy var toolbarRevealTipPresenter = ToolbarRevealTipPresenter(
-        hasCompletedOnboarding: { [weak self] in self?.hasCompletedBrowserOnboarding == true },
-        menuTipChrome: { [weak self] button in
-            guard let self, isInMinimalChromeLayout || viewCoordinator.addressBarPosition.isBottom else { return button }
-            return addressBarChromeView
-        }
-    )
+    private lazy var toolbarRevealTipPresenter = ToolbarRevealTipPresenter { [weak self] in
+        self?.hasCompletedBrowserOnboarding == true
+    }
     private weak var displayedTab: TabViewController?
     private let chromeMorphTraceRecorder = ProcessInfo.isRunningUITests ? ChromeMorphTraceRecorder() : nil
     /// The last true chrome-visibility fraction requested (1 = fully shown, 0 = hidden). Tracked
@@ -6358,8 +6354,8 @@ extension MainViewController: BrowserChromeDelegate {
             return
         }
         let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
-        toolbarRevealTipPresenter.show(.menuButton, from: self, delayMilliseconds: delay, anchoredTo: { [weak self, weak tab] in
-            guard let self, let tab, tab === currentTab, tab.viewIfLoaded?.window != nil,
+        toolbarRevealTipPresenter.show(.menuButton, from: tab, passthroughView: view, delayMilliseconds: delay, anchoredTo: { [weak self, weak tab] in
+            guard let self, let tab, tab === currentTab, tab.viewIfLoaded?.window != nil, presentedViewController == nil,
                   currentBarsVisibility == 1, !isAddressBarFocused else { return nil }
             return toolbarMenuTipAnchor(for: tab)
         }) { [weak tab] in
@@ -6375,7 +6371,7 @@ extension MainViewController: BrowserChromeDelegate {
         guard toolbarRevealTipPresenter.isMenuButtonTipPresented else { return }
         let hasAnchor = barsVisibility >= 1 && !isAddressBarFocused && !isBottomAddressBarHiddenForWebKeyboard
             && currentTab?.isTranslationBannerVisible == false
-        toolbarRevealTipPresenter.updateMenuTipAnchor(hasAnchor ? toolbarMenuButton : nil)
+        toolbarRevealTipPresenter.updateMenuTipAnchor(hasAnchor && viewCoordinator.menuToolbarButton.isEnabled ? toolbarMenuButton : nil)
     }
 
     private func toolbarMenuTipAnchor(for tab: TabViewController) -> UIButton? {
@@ -7215,7 +7211,9 @@ extension MainViewController: OmniBarDelegate {
         }
         performCancel()
         ActionMessageView.dismissAllMessages()
-        launchBrowsingMenu()
+        toolbarRevealTipPresenter.suspendMenuTip { [weak self] in
+            self?.launchBrowsingMenu()
+        }
     }
 
     private func launchBrowsingMenu() {
@@ -7298,6 +7296,7 @@ extension MainViewController: OmniBarDelegate {
             self.browsingMenuDidClose(on: tab)
             self.showMenuHighlighterIfNeeded()
             self.viewCoordinator.menuToolbarButton.isEnabled = true
+            self.view.setNeedsLayout()
             if !wasActionSelected {
                 PixelKit.fire(Pixel.Event.browsingMenuDismissed)
             }
@@ -7354,6 +7353,7 @@ extension MainViewController: OmniBarDelegate {
                                       self.browsingMenuDidClose(on: tab)
                                       self.showMenuHighlighterIfNeeded()
                                       self.viewCoordinator.menuToolbarButton.isEnabled = true
+                                      self.view.setNeedsLayout()
                                       if !wasActionSelected {
                                           PixelKit.fire(Pixel.Event.browsingMenuDismissed)
                                       }

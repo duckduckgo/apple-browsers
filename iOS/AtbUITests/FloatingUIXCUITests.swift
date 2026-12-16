@@ -1105,22 +1105,38 @@ class FloatingUIXCUITestCase: XCTestCase {
         app.buttons["Accept notice"].tap()
         XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
         XCTAssertTrue(menuTip.exists)
-
         let menuButton = element(withIdentifier: AccessibilityID.toolbarMenu)
+        let popover = app.popovers.containing(.staticText, identifier: "Hide the toolbars").firstMatch
+        XCTAssertTrue(popover.exists)
+        XCTAssertEqual(popover.frame.width, 320, accuracy: 1)
+        XCTAssertEqual(popover.frame.maxY, menuButton.frame.minY, accuracy: 2)
+        XCTAssertTrue((popover.frame.minX...popover.frame.maxX).contains(menuButton.frame.midX))
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Toolbar tip and menu button"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
         menuButton.tap()
         let closeMenu = app.buttons["Close"].firstMatch
         XCTAssertTrue(closeMenu.waitForHittable(timeout: timeout))
         closeMenu.tap()
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
-        searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let dismissAddressBar = element(withIdentifier: AccessibilityID.utiDismiss)
-        XCTAssertTrue(dismissAddressBar.waitForHittable(timeout: timeout))
-        XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
-        dismissAddressBar.tap()
-        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+        if barPosition == .top {
+            searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let dismissAddressBar = element(withIdentifier: AccessibilityID.utiDismiss)
+            XCTAssertTrue(dismissAddressBar.waitForHittable(timeout: timeout))
+            XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+            dismissAddressBar.tap()
+            XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+        }
         app.buttons["xmark.circle.fill"].tap()
         XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
         XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
+        if barPosition == .bottom {
+            searchField.tap()
+            XCTAssertTrue(element(withIdentifier: AccessibilityID.utiDismiss).waitForHittable(timeout: timeout))
+        }
     }
 
     func verifyPendingToolbarTipIsCancelledWhenLeavingPage() {
@@ -2478,7 +2494,7 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
 
     override var barPosition: FloatingUIBarPosition { .bottom }
 
-    func testMenuTipLeavesBottomAddressFieldUsable() { verifyMenuTipStaysVisibleWhenPageUnlocks() }
+    func testMenuTipPointsToBottomMenuButton() { verifyMenuTipStaysVisibleWhenPageUnlocks() }
 
     func testMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
         try verifyMapViewportWhenToolbarsHide(in: .portrait, checksKeyboard: true)

@@ -1479,13 +1479,14 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             setPendingActivation(nil)
             updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
         } else {
-            // Clear the state without notifications or update events
+            // Clear the state without authentication updates. Ending a pending activation is still delivered
             if process == .browser {
                 updateBroadcaster.update {
+                    let wasActivationPending = userDefaults.pendingActivation != nil
                     userDefaults.isUserAuthenticated = false
                     userDefaults.userEntitlements = []
                     userDefaults.pendingActivation = nil
-                    return []
+                    return wasActivationPending ? [.activationPendingChanged] : []
                 }
             } else if process == .vpnTunnel {
                 isTunnelAuthenticated = false

@@ -106,6 +106,20 @@ final class SubscriptionManagerPendingActivationTests: XCTestCase {
         XCTAssertFalse(manager.isActivationPending)
     }
 
+    func testWhenTheUserStartsAnotherStripePurchaseThenTheEndOfThePendingActivationIsDelivered() async throws {
+        try await completeStripePurchaseWithoutEntitlements()
+        let newAccount = makeTokenContainer(externalID: "new-account")
+        oAuthClient.getTokensResponse = .success(newAccount)
+        oAuthClient.onGetTokens = { [oAuthClient] in oAuthClient?.internalCurrentTokenContainer = newAccount }
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        _ = await DefaultStripePurchaseFlow(subscriptionManager: manager).prepareSubscriptionPurchase(emailAccessToken: nil)
+
+        await recorder.settle()
+        XCTAssertFalse(manager.isActivationPending)
+        XCTAssertEqual(recorder.updates.last { $0.event == .activationPendingChanged }?.isActivationPending, false)
+    }
+
     func testWhenAnotherAccountSignsInThenNoActivationIsPending() async throws {
         try await completeStripePurchaseWithoutEntitlements()
 

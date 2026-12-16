@@ -71,6 +71,7 @@ extension OnboardingIntroViewState.Intro {
         case tryVPNDialog(content: OnboardingTryVPNContent)
         case vpnActivationDialog(content: OnboardingVPNActivationContent)
         case subscriptionReminderDialog(content: OnboardingSubscriptionReminderContent)
+        case quickSetupDialog(content: OnboardingQuickSetupContent)
     }
 
     struct StepInfo: Equatable {

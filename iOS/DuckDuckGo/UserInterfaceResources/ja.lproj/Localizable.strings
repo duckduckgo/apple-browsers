@@ -154,6 +154,9 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "タブとデータがクリアされました";
 
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "ツールバーを非表示";
+
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "バックグラウンドで開く";
 
@@ -502,6 +505,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "チャットを非表示";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "新規";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "チャットを表示";
 
@@ -579,6 +585,12 @@
 
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "推論";
+
+/* Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read */
+"aichat.shareSheet.filesNotAttached" = "ファイルを添付できませんでした";
+
+/* Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma' */
+"aichat.shareSheet.modelSwitch.privacyPreserving.subtitle" = "%@はこれらのファイルを読み取れません。 切り替えを元に戻すまで、「プロバイダーの可視性がゼロ」は適用されません。";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "別のデバイスと同期";
@@ -6031,9 +6043,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUIアラート";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "サーバーデータを削除";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Sync & Backupに新しいデバイスが追加されました。";
 
@@ -6070,9 +6079,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "デスクトップアプリともブックマークを同期しますか？";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "アカウントは必要ありません。エンドツーエンドの暗号化により、お客様以外は誰もブックマークを見ることができません。当社ですらアクセスできません。";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "エンドツーエンドで暗号化されています。 お客様以外は誰もブックマークを見ることができません。当社ですら見ることはできません。";
 
@@ -6081,9 +6087,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "同期プロモーションを閉じる";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "同期を設定";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "クレジットカードを同期・バックアップ";
@@ -6096,9 +6099,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "デスクトップアプリともパスワードを同期しますか？";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "アカウントは必要ありません。エンドツーエンドの暗号化により、お客様以外は誰もパスワードを見ることができません。当社ですらアクセスできません。";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "エンドツーエンドで暗号化されています。 誰にもパスワードを見ることはできません。私たちにも見えません。";
@@ -6150,12 +6150,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "サーバーデータが削除されました";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Sync & Backupを使用しているすべてのデバイスが切断され、同期されたデータがサーバーから削除されます。";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Sync & Backupをオフにしてサーバーデータを削除しますか？";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "リカバリーコードをコピーしました";
@@ -6352,14 +6346,14 @@
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "元のページを表示";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "ページを翻訳";
+
+/* What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
 "translation.menu.translate-page.language" = "ページを翻訳（%@）";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "翻訳中…";
-
-/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
-"translation.menu.translate-page" = "ページを翻訳";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

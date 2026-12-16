@@ -90,14 +90,6 @@ extension AppDelegate {
         }
     }
 
-    @objc func newAIChat(_ sender: Any?) {
-        DispatchQueue.main.async {
-            NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.mainMenuFileNewChat)
-            NSApp.delegateTyped.aiChatTabOpener.openNewAIChat(in: .newTab(selected: true))
-            PixelKit.fire(AIChatPixel.aichatApplicationMenuFileClicked, frequency: .dailyAndCount, includeAppVersionParameter: true)
-        }
-    }
-
     @objc func newTab(_ sender: Any?) {
         DispatchQueue.main.async {
             WindowsManager.openNewWindow()
@@ -1495,6 +1487,11 @@ extension MainViewController {
         aiChatCoordinator.toggleSidebar()
     }
 
+    /// The View menu and ⌘B unfurl the sidebar as the toolbar button does.
+    @objc func toggleTabSidebar(_ sender: Any?) {
+        tabSidebarViewController?.handle(.toggle, source: .mainMenu, animated: true)
+    }
+
     /// Duck.ai → Ask About Page / Close Sidebar (⌥⌘L in menu-button layout): toggles the Duck.ai chat —
     /// closes it if presented (sidebar or floating), otherwise opens the sidebar with the current page
     /// attached. Routed through the responder chain so it targets the key window reliably.
@@ -2048,6 +2045,11 @@ extension MainViewController: NSMenuItemValidation {
             return false
         }
         switch menuItem.action {
+        case #selector(MainViewController.toggleTabSidebar(_:)):
+            guard let tabSidebarViewController else { return false }
+            menuItem.title = tabSidebarViewController.presentation == .expanded ? UserText.collapseTabSidebar : UserText.expandTabSidebar
+            return true
+
         // Back/Forward
         case #selector(MainViewController.back(_:)):
             return activeTabViewModel?.canGoBack == true
@@ -2201,7 +2203,6 @@ extension AppDelegate: NSMenuItemValidation {
             return isUserInteractionAllowed || !isDisplayingOneOrMoreWindows
 
         case #selector(AppDelegate.newBurnerWindow(_:)),
-            #selector(AppDelegate.newAIChat(_:)),
             #selector(AppDelegate.openFile(_:)),
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),

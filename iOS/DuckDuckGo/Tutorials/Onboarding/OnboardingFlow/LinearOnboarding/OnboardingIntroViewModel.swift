@@ -19,6 +19,7 @@
 
 import class UIKit.UIApplication
 import AIChat
+import class UIKit.UIDevice
 import Common
 import FoundationExtensions
 import Core
@@ -126,6 +127,24 @@ final class OnboardingIntroViewModel: ObservableObject {
     /// reason is chosen so the options are ready by the time that step appears.
     private let aiModelsPrefetcher: OnboardingAIModelsPrefetching
     private let tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding
+    private let isIphone: Bool
+    private let nextStepsItems: NextStepsItemsVisibility
+
+    private(set) lazy var quickSetupViewModel = QuickSetupViewModel(
+        context: QuickSetupContext(
+            isIPhone: isIphone,
+            selectsSearchAndAI: onboardingManager.selectsSearchAndAI,
+            isDuckAIAvailable: personalizationManager.isDuckAIEnabled
+        ),
+        addressBarPositionProvider: addressBarPositionProvider,
+        searchExperienceProvider: onboardingSearchExperienceProvider,
+        defaultBrowserManager: defaultBrowserManager,
+        store: onboardingResumeStepStore,
+        nextStepsItems: nextStepsItems,
+        openDefaultBrowserSettings: { [systemSettingsPiPTutorialManager] in
+            systemSettingsPiPTutorialManager.playPiPTutorialAndNavigateTo(destination: .defaultBrowser)
+        }
+    )
 
     private var pendingOnboardingIntroActions: (() -> Void)?
 
@@ -136,6 +155,7 @@ final class OnboardingIntroViewModel: ObservableObject {
                      onboardingManager: OnboardingManaging,
                      personalizationManager: OnboardingPersonalizationManaging,
                      tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
+                     nextStepsItems: NextStepsItemsVisibility,
                      onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil) {
         let defaultBrowserInfoStore = DefaultBrowserInfoStore()
         let defaultBrowserEventMapper = DefaultBrowserPromptManagerDebugPixelHandler()
@@ -171,6 +191,7 @@ final class OnboardingIntroViewModel: ObservableObject {
                 })
             ),
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
+            nextStepsItems: nextStepsItems,
             onboardingResumeStepStore: onboardingResumeStepStore
         )
     }
@@ -192,7 +213,9 @@ final class OnboardingIntroViewModel: ObservableObject {
         personalizationManager: OnboardingPersonalizationManaging,
         aiModelsPrefetcher: OnboardingAIModelsPrefetching,
         tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
-        onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil
+        nextStepsItems: NextStepsItemsVisibility,
+        onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil,
+        isIphone: Bool = UIDevice.current.userInterfaceIdiom == .phone
     ) {
         self.defaultBrowserManager = defaultBrowserManager
         self.contextualDaxDialogs = contextualDaxDialogs
@@ -209,6 +232,8 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.personalizationManager = personalizationManager
         self.aiModelsPrefetcher = aiModelsPrefetcher
         self.tryVPNFollowUpProvider = tryVPNFollowUpProvider
+        self.isIphone = isIphone
+        self.nextStepsItems = nextStepsItems
         self.onboardingResumeStepStore = if let onboardingResumeStepStore { onboardingResumeStepStore } else { UserDefaults.app.keyedStoring() }
 
         introSteps = onboardingManager.onboardingSteps
@@ -248,6 +273,36 @@ final class OnboardingIntroViewModel: ObservableObject {
         OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
         contextualDaxDialogs.disableContextualDaxDialogs()
         onCompletingOnboardingIntro?()
+    }
+
+    /// Determines where a returning user is routed from the intro dialog.
+    func returningUserIntroRouting() -> ReturningUserIntroRouting {
+        featureFlagger.isFeatureOn(.onboardingReinstallerQuickSetup) ? .quickSetup : .legacy
+    }
+
+    /// Replaces the default tutorial steps with the Quick Setup step.
+    func showQuickSetupAction() {
+        guard case .renderable(.introDialog) = currentIntroStep,
+              let introIndex = introSteps.firstIndex(of: currentIntroStep) else { return }
+        introSteps.replaceSubrange((introIndex + 1)..., with: [.quickSetup])
+        makeNextViewState()
+    }
+
+    func continueAfterRestoreAction() {
+        switch returningUserIntroRouting() {
+        case .quickSetup:
+            showQuickSetupAction()
+        case .legacy:
+            startOnboardingAction(isResumingOnboarding: false)
+        }
+    }
+
+    func confirmQuickSetupAction() {
+        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: true)
+        tutorialSettings.hasSkippedOnboarding = true
+        OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
+        contextualDaxDialogs.disableContextualDaxDialogs()
+        completeOnboardingIntro()
     }
 
     func setDefaultBrowserAction() {
@@ -614,6 +669,13 @@ private extension OnboardingIntroViewModel {
                         step: stepInfo()
                     )
                 )
+            case .quickSetup:
+                return .onboarding(
+                    .init(
+                        type: .quickSetupDialog(content: contentProvider.quickSetupContent),
+                        step: .hidden
+                    )
+                )
             case .duckAIQuerySelection:
                 // Duck.ai Tailored flow shows the step counter; the default flow hides it.
                 let progressStep: OnboardingIntroViewState.Intro.StepInfo = onboardingManager.currentOnboardingFlow == .duckAI ? stepInfo() : .hidden
@@ -746,6 +808,9 @@ private extension OnboardingIntroViewModel {
             break // handled separately by restorePendingDuckAIAnswerStepIfNeeded in MainViewController
         case .interludeDuckAI where introSteps.contains(.interlude(.duckAI)):
             currentIntroStep = .interlude(.duckAI)
+        case .quickSetup where returningUserIntroRouting() == .quickSetup:
+            introSteps = Array(introSteps.prefix(1)) + [.quickSetup]
+            currentIntroStep = .quickSetup
 
         default:
             // Stored step is not available in the current flow — clear and start from the beginning.
@@ -799,6 +864,8 @@ private extension OnboardingIntroViewModel {
             pixelReporter.measureVPNActivationImpression()
         case .subscriptionReminderDialog:
             pixelReporter.measureSubscriptionReminderImpression()
+        case .quickSetupDialog:
+            break
         }
     }
 

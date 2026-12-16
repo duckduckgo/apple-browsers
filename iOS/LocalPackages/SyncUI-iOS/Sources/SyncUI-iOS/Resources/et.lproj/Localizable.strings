@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "Mõned järjehoidjad ei sünkroonita teatud väljade liiga pika sisu tõttu.";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "Ava Sätted";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "Kaamera ei ole saadaval";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "Ava oma seadme seaded ja anna sellele rakendusele luba juurdepääsuks kaamerale.";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "Kaamera luba on vajalik";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "Tühista";
@@ -114,12 +105,6 @@
 
 /* Remove Device View - Button */
 "remove.device.button" = "Eemalda seade";
-
-/* Remove Device View - Message */
-"remove.device.message" = "%@ ei pääse enam sinu sünkroonitud andmetele juurde.";
-
-/* Remove Device View - Title */
-"remove.device.title" = "Kas seade eemaldada?";
 
 /* No comment provided by engineer. */
 "Switch to Production" = "Lülitu töökeskkonnale";
@@ -250,12 +235,6 @@
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "Taastamine";
 
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "Aitame sul seadmed sünkroonida.";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "Sünkrooni see seade lähedalasuva arvutiga.";
-
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "Kas sul pole praegu teist seadet? Sünkrooni ainult see seade ja sünkrooni hiljem mõne teise seadmega.";
 
@@ -291,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "Sa ei saa seda toimingut tagasi võtta.";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "Lülita sünkroonimine välja ja kustuta serveri andmed";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "Kasuta seda koodi oma andmete taastamiseks, kui kaotad juurdepääsu oma seadmetele. Hoia seda kindlas kohas.";
@@ -352,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "Hoia DuckDuckGo sünkroonis";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "See seade ei pääse enam sinu sünkroonitud andmetele ligi, kui selle eemaldad.";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "„%@“ ei pääse enam ligi sinu sünkroonitud andmetele teistes seadmetes.";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "Sünkroonitud";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "See seade ei pääse enam sinu sünkroonitud andmetele ligi, kui see on välja lülitatud.";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "„%@“ ei pääse enam sinu teistes seadmetes sünkroonitud andmetele ligi, kui see on välja lülitatud.";
@@ -438,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "Rakenduses %@,\nava **Sync & Backup** › **Sünkrooni teise seadmega**";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "Ava %@";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "Olen skannimiseks valmis";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "ja ava **Sync & Backup** › **Sünkrooni teise seadmega**";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "Sisesta kood";

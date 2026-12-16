@@ -137,7 +137,8 @@ extension TabViewController {
                 completionHandler(nil)
                 return
             }
-            let supportsPage = imageAction == nil && isLongPressAskDuckAIAvailable && Self.isPageLink(url, from: pageURL)
+            let supportsPage = imageAction == nil && AppUserDefaults().longPressPreviews
+                && isLongPressAskDuckAIAvailable && Self.isPageLink(url, from: pageURL)
             completionHandler(makeLinkMenuConfiguration(for: url, imageAction: imageAction, linkPreview: supportsPage ? preview : nil))
         }
     }

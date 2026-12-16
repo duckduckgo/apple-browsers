@@ -139,6 +139,9 @@
 /* Open action */
 "action.title.open" = "Open";
 
+/* Image menu action for opening the image address in a new tab */
+"action.title.openImageInNewTab" = "Open Image in New Tab";
+
 /* Button: Open passwords list */
 "action.title.passwords" = "Passwords";
 
@@ -177,6 +180,9 @@
 
 /* Add to Favorites action */
 "action.title.save.favorite" = "Add Favorite";
+
+/* Image menu action for saving to the photo library */
+"action.title.saveImageToPhotos" = "Save to Photos";
 
 /* Edit-menu action shown on text selected in the browser; opens a DuckDuckGo search for the selected text in a new tab */
 "action.title.searchWithDuckDuckGo" = "Search";
@@ -3300,6 +3306,18 @@
 
 /* Toast shown after the user successfully adds an event from a .ics calendar link to their Apple Calendar */
 "ics.event-added-to-calendar" = "Event added to Apple Calendar";
+
+/* Message shown when Duck.ai cannot attach an image from the image menu */
+"imageMenu.attachFailed" = "Couldn’t attach image";
+
+/* Message shown when an image menu action cannot retrieve the image */
+"imageMenu.loadFailed" = "Couldn’t load the image";
+
+/* Accessibility label for a loading image attachment from the image menu */
+"imageMenu.loading" = "Loading image";
+
+/* Message shown when saving an image to the photo library fails */
+"imageMenu.saveFailed" = "Couldn’t save the image to Photos";
 
 /* Title for button of the Import Passwords Promotion banner */
 "import.passwords.promo.button.title" = "Import Passwords";

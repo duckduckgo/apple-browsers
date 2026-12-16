@@ -914,6 +914,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     @MainActor
     private func removeFromCache(_ controller: TabViewController) {
+        controller.imageLongPressMenu?.cancelPhotoSaves()
         controller.detachBrowserTools()
         if controllerPendingTerminationRecovery === controller {
             controllerPendingTerminationRecovery = nil

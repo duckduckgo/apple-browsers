@@ -9294,6 +9294,47 @@ extension MainViewController: TabDelegate {
         return view.convert(card, to: nil).minY
     }
 
+    func openChatWithLongPressImage(from tab: TabViewController,
+                                    isImageDocument: Bool,
+                                    isCurrentDocument: @escaping @MainActor () -> Bool,
+                                    load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
+        guard isImageDocument, UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
+            openLongPressImageInNewChat(from: tab, load: load)
+            return
+        }
+
+        Task { @MainActor [weak self, weak tab] in
+            guard let self, let tab else { return }
+            let canPresent: @MainActor () -> Bool = { [weak self, weak tab] in
+                guard let self, let tab else { return false }
+                return tab === self.currentTab && !self.clearInProgress && isCurrentDocument()
+            }
+            guard canPresent() else { return }
+            if await tab.presentContextualAIChat(withLongPressImage: load, from: self, canPresent: canPresent) {
+                return
+            }
+            guard canPresent() else { return }
+            self.openLongPressImageInNewChat(from: tab, load: load)
+        }
+    }
+
+    private func openLongPressImageInNewChat(from tab: TabViewController, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        guard let input = unifiedToggleInputCoordinator else { return }
+        let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+        let mode = tab.tabModel.mode
+        let sourceID = tab.tabModel.uid
+        loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input] recipient in
+            // Opening a tab clears animations in the shared input before revealing the new page.
+            self?.newTabTransitions.afterNewTabOpens { [weak self, weak input] in
+                guard let self, let input, !self.clearInProgress,
+                      self.currentTab?.tabModel === recipient, recipient.mode == mode,
+                      self.tabManager.tabsModel(for: mode).tabs.contains(where: { $0.uid == sourceID }) else { return }
+                input.prepareLongPressImage(for: recipient.uid, load: load)
+            }
+        }
+    }
+
     func tab(_ tab: TabViewController, didRequestAIChatForSelectedText text: String) {
         // The sheet bypasses `openAIChat`, so fire the entry pixel directly.
         fireAIChatEntryPointPixel(source: .contextualChat, opensNewTab: false, hasPrompt: true)

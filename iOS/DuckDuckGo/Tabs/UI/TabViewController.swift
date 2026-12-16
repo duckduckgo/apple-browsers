@@ -263,6 +263,7 @@ class TabViewController: UIViewController {
     let tabInteractionStateSource: TabInteractionStateSource?
 
     var isLinkPreview = false
+    var imageLongPressMenu: ImageLongPressMenu?
     var linkPreviewNavigationCancellable: AnyCancellable?
 
     // A workaround for an issue when in some cases webview reports `isLoading == true` when it was stoppped.
@@ -1263,6 +1264,13 @@ class TabViewController: UIViewController {
         setupErrorActionButton()
         setupErrorReportBrokenSiteButton()
         addTextZoomObserver()
+        if !isLinkPreview {
+            featureFlagger.updatesPublisher
+                .merge(with: NotificationCenter.default.publisher(for: .aiChatSettingsChanged).map { _ in () })
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] in self?.updateImageLongPressMenu() }
+                .store(in: &cancellables)
+        }
 
         subscribeToEmailProtectionSignOutNotification()
         registerForDownloadsNotifications()
@@ -1911,6 +1919,8 @@ class TabViewController: UIViewController {
         pageContextProcessTerminated = false
         let isReplacingWebView = webView != nil
         if isReplacingWebView {
+            imageLongPressMenu?.detach()
+            imageLongPressMenu = nil
             userScripts?.aiChatUserScript.detachBrowserTools()
             cancelPendingAIChatTabAttachmentPrompt()
         }
@@ -3376,6 +3386,9 @@ extension TabViewController: WKNavigationDelegate {
         lastCommittedDuckAIChatID = committedChatID
 
         url = webView.url
+        if webView === self.webView {
+            updateImageLongPressMenu(documentChanged: true)
+        }
 
         // Before any of the new page's scripts run: its load messages can arrive after its first promo report.
         userScripts?.aiChatUserScript.isAIChatPromoVisible = nil
@@ -3727,6 +3740,11 @@ extension TabViewController: WKNavigationDelegate {
     /// `nil` unless the last observed main-frame response was for this URL.
     private func lastMainFramePageContextMIMEType(for url: URL) -> String? {
         lastMainFramePageContextResponse.flatMap { $0.url == url ? $0.mimeType : nil }
+    }
+
+    func isTopLevelImageDocument(at url: URL) -> Bool {
+        !pageContextNavigationInProgress && webView?.url == url
+            && lastMainFramePageContextMIMEType(for: url)?.lowercased().hasPrefix("image/") == true
     }
 
     private func handleNavigationResponse(_ navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {

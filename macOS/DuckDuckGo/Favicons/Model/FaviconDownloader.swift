@@ -29,17 +29,16 @@ import WebKit
 @MainActor
 final class FaviconDownloader: NSObject {
 
-    private struct FaviconDownloadTask {
-        let url: URL
-        let continuation: CheckedContinuation<Data, Error>
-        var destinationURL: URL?
+    private struct PendingDownload {
+        let task: FaviconDownloadTask
+        let progressObservation: NSKeyValueObservation
     }
 
     /// Maximum allowed size for favicon downloads (1MB)
-    private static nonisolated let maxFaviconSize: Int64 = 1024 * 1024
+    static nonisolated let maxFaviconSize: Int64 = 1024 * 1024
     private static nonisolated let faviconDownloadTimeout: TimeInterval = 15
 
-    private var pendingDownloads: [WKDownload: FaviconDownloadTask] = [:]
+    private var pendingDownloads: [WKDownload: PendingDownload] = [:]
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private lazy var faviconURLSession = URLSession(configuration: .ephemeral)
 
@@ -73,23 +72,31 @@ final class FaviconDownloader: NSObject {
             "FaviconDownloader: Started WKDownload \(downloadDescription, privacy: .public) for \(url.shortDescription)"
         )
 
-        // Observe progress to cancel if download exceeds size limit
-        let progressObserver = download.progress.observe(\.completedUnitCount) { [weak self, weak download] progress, _ in
-            if progress.completedUnitCount > Self.maxFaviconSize, let self, let download {
-                Logger.favicons.debug("FaviconDownloader: Cancelling favicon download - \(progress.completedUnitCount) bytes exceeds limit of \(Self.maxFaviconSize) bytes")
-                self.cancel(download)
-            }
-        }
-        defer { withExtendedLifetime(progressObserver) {} }
-
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                let task = FaviconDownloadTask(url: url, continuation: continuation)
-                pendingDownloads[download] = task
+                let task = FaviconDownloadTask(url: url, completion: continuation.resume(with:)) { didCancel in
+                    download.delegate = nil
+                    download.cancel { _ in didCancel() }
+                }
+                // Observe progress to track the first received bytes and to cancel if download exceeds size limit
+                let progressObservation = download.progress.observe(\.completedUnitCount) { [weak self, weak download] progress, _ in
+                    let completedUnitCount = progress.completedUnitCount
+                    DispatchQueue.main.asyncOrNow {
+                        guard let self, let download else { return }
+                        self.progressDidChange(for: download, completedUnitCount: completedUnitCount)
+                    }
+                }
+                pendingDownloads[download] = PendingDownload(task: task, progressObservation: progressObservation)
                 download.delegate = self
+
+                if Task.isCancelled {
+                    updateTask(for: download) { $0.requestCancellation() }
+                }
             }
         } onCancel: {
-            self.cancel(download)
+            DispatchQueue.main.asyncOrNow {
+                self.updateTask(for: download) { $0.requestCancellation() }
+            }
         }
     }
 
@@ -101,32 +108,33 @@ final class FaviconDownloader: NSObject {
         return webView
     }
 
-    nonisolated private func cancel(_ download: WKDownload) {
-        DispatchQueue.main.asyncOrNow {
-            let task = self.pendingDownloads.removeValue(forKey: download)
-            defer {
-                // continuation is always called after removing the FaviconDownloadTask from the store on MainActor.
-                // it should guarantee the continuation is only called once.
-                task?.continuation.resume(with: .failure(URLError(.cancelled)))
-            }
-            download.delegate = nil
-            download.cancel { _ in
-                try? task?.destinationURL.map(FileManager.default.removeItem(at:))
+    private func progressDidChange(for download: WKDownload, completedUnitCount: Int64) {
+        updateTask(for: download) { task in
+            task.progressDidChange(completedUnitCount: completedUnitCount)
+            if completedUnitCount > Self.maxFaviconSize {
+                Logger.favicons.debug("FaviconDownloader: Cancelling favicon download - \(completedUnitCount) bytes exceeds limit of \(Self.maxFaviconSize) bytes")
+                task.requestCancellation()
             }
         }
     }
 
-    deinit {
-        let pendingDownloads = self.pendingDownloads
-        self.pendingDownloads.removeAll()
+    /// Runs `body` on the download's task and forgets the download once the task is finished.
+    @discardableResult
+    private func updateTask<T>(for download: WKDownload, _ body: (FaviconDownloadTask) -> T) -> T? {
+        guard let task = pendingDownloads[download]?.task else { return nil }
+        let result = body(task)
+        if task.state == .finished {
+            pendingDownloads[download] = nil
+        }
+        return result
+    }
 
-        for (download, task) in pendingDownloads {
-            DispatchQueue.main.asyncOrNow {
-                download.cancel { _ in
-                    try? task.destinationURL.map(FileManager.default.removeItem(at:))
-                }
+    deinit {
+        let tasks = pendingDownloads.values.map(\.task)
+        DispatchQueue.main.asyncOrNow {
+            for task in tasks {
+                task.requestCancellation()
             }
-            task.continuation.resume(with: .failure(URLError(.cancelled)))
         }
     }
 }
@@ -155,61 +163,152 @@ extension FaviconDownloader: WKDownloadDelegate {
 
         // Create a temporary file URL for the download
         let tempDirectory = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-        let fileName = UUID().uuidString
-        let destinationURL = tempDirectory.appendingPathComponent(fileName)
+        let destinationURL = tempDirectory.appendingPathComponent(UUID().uuidString)
 
-        // Store the destination URL so we can read the file later
-        guard var task = pendingDownloads[download] else { return nil }
-        task.destinationURL = destinationURL
-        pendingDownloads[download] = task
-
-        return destinationURL
+        return updateTask(for: download) { $0.provideDestination(destinationURL) } ?? nil
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        guard let task = pendingDownloads.removeValue(forKey: download) else { return }
-        let result: Result<Data, Error>
-        defer {
-            task.continuation.resume(with: result)
-        }
-
-        // Read the downloaded file
-        do {
-            guard let destinationURL = task.destinationURL else { throw CocoaError(.fileNoSuchFile) }
-            defer {
-                // Clean up the temporary file
-                try? FileManager.default.removeItem(at: destinationURL)
-            }
-
-            // Check actual file size
-            let attributes = try FileManager.default.attributesOfItem(atPath: destinationURL.path)
-            if let fileSize = attributes[.size] as? Int64, fileSize > Self.maxFaviconSize {
-                Logger.favicons.debug("FaviconDownloader: Rejecting downloaded favicon - size \(fileSize) exceeds limit of \(Self.maxFaviconSize) bytes")
-                throw URLError(.dataLengthExceedsMaximum, userInfo: [NSURLErrorKey: task.url])
-            }
-
-            let data = try Data(contentsOf: destinationURL)
-            result = .success(data)
-        } catch {
-            Logger.favicons.error("FaviconDownloader: Failed to read downloaded file: \(error.localizedDescription)")
-            result = .failure(error)
-        }
+        updateTask(for: download) { $0.didFinish() }
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        guard let task = pendingDownloads.removeValue(forKey: download) else { return }
-        let result: Result<Data, Error>
-        defer {
-            task.continuation.resume(with: result)
+        updateTask(for: download) { $0.didFail(with: error) }
+    }
+}
+
+/// Tracks one favicon `WKDownload` from start to finish.
+///
+/// The caller is completed exactly once. `cancel()` is only sent to WebKit once data is arriving:
+/// after WebKit gets a destination URL, the Network process creates the file and reports it back to the
+/// UI process. If the download was cancelled in between, that report arrives for a download the UI process
+/// no longer knows, and WebKit terminates the Network process. So an earlier cancellation completes the
+/// caller straight away and either declines the destination or waits for the first bytes before cancelling.
+@MainActor
+final class FaviconDownloadTask {
+
+    enum State: Equatable {
+        case awaitingDestination
+        case destinationProvided(URL)
+        case receivingData(URL)
+        case finished
+    }
+
+    let url: URL
+    private(set) var state: State = .awaitingDestination
+    private(set) var isCancellationRequested = false
+    private var completion: ((Result<Data, Error>) -> Void)?
+    /// Cancels the underlying download and calls the passed closure when WebKit has cancelled it.
+    private let cancelDownload: (_ didCancel: @escaping () -> Void) -> Void
+
+    init(url: URL,
+         completion: @escaping (Result<Data, Error>) -> Void,
+         cancelDownload: @escaping (_ didCancel: @escaping () -> Void) -> Void) {
+        self.url = url
+        self.completion = completion
+        self.cancelDownload = cancelDownload
+    }
+
+    /// Completes the caller with `error` and cancels the download as soon as it is safe to.
+    func requestCancellation(with error: Error = URLError(.cancelled)) {
+        complete(with: .failure(error))
+        isCancellationRequested = true
+
+        switch state {
+        case .receivingData:
+            cancelNow()
+        case .awaitingDestination:
+            // The destination decision will decline the download.
+            break
+        case .destinationProvided:
+            // WebKit may still be creating the destination file: cancel when the first bytes arrive.
+            break
+        case .finished:
+            break
         }
+    }
 
-        Logger.favicons.debug("FaviconDownloader: Download failed for \(task.url.shortDescription): \(error.localizedDescription)")
+    /// Returns the destination to hand to WebKit, or `nil` to decline the download when cancellation was requested.
+    func provideDestination(_ destinationURL: URL) -> URL? {
+        guard state == .awaitingDestination else { return nil }
+        guard !isCancellationRequested else {
+            state = .finished
+            return nil
+        }
+        state = .destinationProvided(destinationURL)
+        return destinationURL
+    }
 
-        // Clean up temporary file if it exists
-        if let destinationURL = task.destinationURL {
+    func progressDidChange(completedUnitCount: Int64) {
+        guard completedUnitCount > 0, case .destinationProvided(let destinationURL) = state else { return }
+        state = .receivingData(destinationURL)
+        if isCancellationRequested {
+            cancelNow()
+        }
+    }
+
+    func didFinish() {
+        let previousState = state
+        state = .finished
+
+        let destinationURL: URL
+        switch previousState {
+        case .destinationProvided(let url), .receivingData(let url):
+            destinationURL = url
+        case .awaitingDestination:
+            complete(with: .failure(CocoaError(.fileNoSuchFile)))
+            return
+        case .finished:
+            return
+        }
+        defer {
+            // Clean up the temporary file
             try? FileManager.default.removeItem(at: destinationURL)
         }
+        guard !isCancellationRequested else { return }
 
-        result = .failure(error)
+        do {
+            // Check actual file size
+            let attributes = try FileManager.default.attributesOfItem(atPath: destinationURL.path)
+            if let fileSize = attributes[.size] as? Int64, fileSize > FaviconDownloader.maxFaviconSize {
+                Logger.favicons.debug("FaviconDownloader: Rejecting downloaded favicon - size \(fileSize) exceeds limit of \(FaviconDownloader.maxFaviconSize) bytes")
+                throw URLError(.dataLengthExceedsMaximum, userInfo: [NSURLErrorKey: url])
+            }
+            complete(with: .success(try Data(contentsOf: destinationURL)))
+        } catch {
+            Logger.favicons.error("FaviconDownloader: Failed to read downloaded file: \(error.localizedDescription)")
+            complete(with: .failure(error))
+        }
+    }
+
+    func didFail(with error: Error) {
+        let previousState = state
+        state = .finished
+
+        switch previousState {
+        case .destinationProvided(let destinationURL), .receivingData(let destinationURL):
+            // Clean up temporary file if it exists
+            try? FileManager.default.removeItem(at: destinationURL)
+        case .awaitingDestination:
+            break
+        case .finished:
+            return
+        }
+        Logger.favicons.debug("FaviconDownloader: Download failed for \(self.url.shortDescription): \(error.localizedDescription)")
+        complete(with: .failure(error))
+    }
+
+    private func cancelNow() {
+        guard case .receivingData(let destinationURL) = state else { return }
+        state = .finished
+        cancelDownload {
+            try? FileManager.default.removeItem(at: destinationURL)
+        }
+    }
+
+    private func complete(with result: Result<Data, Error>) {
+        guard let completion else { return }
+        self.completion = nil
+        completion(result)
     }
 }

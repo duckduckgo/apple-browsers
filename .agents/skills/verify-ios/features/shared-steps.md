@@ -58,8 +58,8 @@ Duck.ai contextual chat (details in [Duck.ai: contextual chat](./duck-ai-context
 
 Sync & Backup (details in [Sync & Backup](./sync.md)):
 
-- `SYNC_FLAGS`: the `FLAGS` a sync proof pins: the setup UI (`syncImprovedPairingFlow`) and the V2 pairing protocol
-  (`syncCanUseV2ConnectFlow`, `syncCanShowV2ConnectCode`), all on.
+- `SYNC_FLAGS`: the `FLAGS` a sync proof pins: the V2 pairing protocol (`syncCanUseV2ConnectFlow`,
+  `syncCanShowV2ConnectCode`), both on.
 - `SYNC_DEV_PROFILE`: the `PROFILE` a sync proof sets, `{"debug.syncEnvironment": "Development"}`. Debug builds talk
   to the production sync server otherwise.
 - `open_settings`, `open_sync_settings`: the browsing menu (`Browser.Toolbar.Button.Menu` on iPhone,

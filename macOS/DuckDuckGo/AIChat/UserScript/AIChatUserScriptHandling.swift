@@ -142,6 +142,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     var isFireWindowProvider: (() -> Bool)? { get set }
     var isSidebarProvider: (() -> Bool)? { get set }
     var attachmentPrivacyDisclosureProvider: (() -> AttachmentPrivacyDisclosure)? { get set }
+    var isLinkedPageLoadingProvider: (() -> Bool)? { get set }
     var directNavigationFallback: AIChatConversationSource? { get set }
 
     func submitAIChatNativePrompt(_ prompt: AIChatNativePrompt)
@@ -222,6 +223,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let aiChatNativePromptSubject = PassthroughSubject<AIChatNativePrompt, Never>()
     private let pageContextSubject = PassthroughSubject<PageContextResponse, Never>()
     private var pageContextError: PageContextResponse.PageContextError?
+    /// Duck.ai pulls once per document, then takes pushes live.
+    private var hasPulledPageContext = false
     private let selectionContextSubject = PassthroughSubject<AIChatSelectionContextData, Never>()
     private let pageContextRequestedSubject = PassthroughSubject<Void, Never>()
     private let pageContextConsumedSubject = PassthroughSubject<Void, Never>()
@@ -259,6 +262,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     var isFireWindowProvider: (() -> Bool)?
     var isSidebarProvider: (() -> Bool)?
     var attachmentPrivacyDisclosureProvider: (() -> AttachmentPrivacyDisclosure)?
+    var isLinkedPageLoadingProvider: (() -> Bool)?
 
     /// Surface that opened this chat, consumed once per document and retained for its pixels.
     private var conversationSource: AIChatConversationSource?
@@ -477,6 +481,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         conversationSource = nil
         directNavigationFallback = nil
         hasPendingNativePrompt = false
+        hasPulledPageContext = false
     }
 
     func closeAIChat(params: Any, message: UserScriptMessage) async -> Encodable? {
@@ -516,6 +521,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         guard let payload: GetPageContext = DecodableHelper.decode(from: params) else {
             return nil
         }
+        hasPulledPageContext = true
 
         let pageContext = messageHandling.getDataForMessageType(.pageContext) as? AIChatPageContextData
         let pageContextError = pageContextError
@@ -531,8 +537,11 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             if !hasAttachedContent {
                 // The user asked for this page, so coming back empty-handed is a failed read: say so,
                 // rather than a bare nil Duck.ai can't tell from "no page".
-                guard let collected = await requestPageContextAndWait(),
-                      collected.pageContext != nil || collected.pageContextError != nil else {
+                guard let collected = await requestPageContextAndWait() else {
+                    // A linked page still loading answers later with its own push.
+                    return isLinkedPageLoadingProvider?() == true ? PageContextResponse(pageContext: nil) : .collectionFailed(.unavailable)
+                }
+                guard collected.pageContext != nil || collected.pageContextError != nil else {
                     return PageContextResponse.collectionFailed(.unavailable)
                 }
                 return collected
@@ -693,8 +702,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     func submitAIChatPageContext(_ response: PageContextResponse) {
         messageHandling.setData(response.pageContext, forMessageType: .pageContext)
-        // A failed collect answers the attach that asked for it; kept, it would resurface on a later pull.
-        pageContextError = response.isCollectionFailure ? nil : response.pageContextError
+        // After its first pull Duck.ai has the failure from this push; keeping it would replay it on a later pull.
+        pageContextError = response.isCollectionFailure && hasPulledPageContext ? nil : response.pageContextError
         hasAttachedPageContext = response.pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
         pageContextSubject.send(response)
     }
@@ -769,7 +778,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         }
 
         guard let origin = AIChatTabPickerSource.originTabCollectionViewModel(for: message.messageWebView, in: windowControllersManager) else {
-            return AIChatTabContentResponse(pageContext: nil)
+            return AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)
         }
 
         // Wakes the tab if it's suspended so its content can be extracted instead of being dropped.
@@ -778,6 +787,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         // discriminator and treats it as "additional context", not "current page".
         switch await Self.readPageContext(forTabId: params.tabId, origin: origin, in: windowControllersManager) {
         case .read(let context):
+            guard !PageContextTabExtension.isFailedCollection(context, wasForced: true) else {
+                return AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)
+            }
             return AIChatTabContentResponse(pageContext: context.withTabId(params.tabId))
         case .tooLarge:
             return AIChatTabContentResponse(pageContext: nil, pageContextError: .tooLarge)
@@ -1294,18 +1306,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     @MainActor
     func voiceChatStartFailed(params: Any, message: UserScriptMessage) async -> Encodable? {
-        // No-op when the feature flag is off — FE should never reach here in that case
-        // (it sees `supportsNativeVoicePermissionHandler: false` and keeps its tooltip),
-        // but stale clients or local-override misuse could fire it. Fail closed.
-        guard featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow) else { return nil }
         voiceChatFailureHandler.handleVoiceChatStartFailed(reason: Self.failureReason(from: params), sourceWebView: message.messageWebView)
         return nil
     }
 
     @MainActor
     func dictationStartFailed(params: Any, message: UserScriptMessage) async -> Encodable? {
-        // Unlike voice chat, the dictation flow ships without a feature flag, so it's always
-        // handled. The carried `reason` drives the same OS-mic-denied check as voice chat;
+        // The carried `reason` drives the same OS-mic-denied check as voice chat;
         // only the remediation copy differs.
         voiceChatFailureHandler.handleDictationStartFailed(reason: Self.failureReason(from: params), sourceWebView: message.messageWebView)
         return nil

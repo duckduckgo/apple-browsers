@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "Neke se oznake ne sinkroniziraju zbog pretjerano dugog sadržaja u određenim poljima.";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "Idi na Postavke";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "Kamera nije dostupna";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "Idi na postavke svog uređaja i dopusti ovoj aplikaciji pristup tvojoj kameri.";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "Potrebna je dozvola za kameru";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "Otkaži";
@@ -114,12 +105,6 @@
 
 /* Remove Device View - Button */
 "remove.device.button" = "Ukloni uređaj";
-
-/* Remove Device View - Message */
-"remove.device.message" = "\"%@\" više neće moći pristupiti tvojim sinkroniziranim podacima.";
-
-/* Remove Device View - Title */
-"remove.device.title" = "Želiš li ukloniti uređaj?";
 
 /* No comment provided by engineer. */
 "Switch to Production" = "Prijeđi na proizvodnju";
@@ -250,12 +235,6 @@
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "Oporavak";
 
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "Pomoći ćemo ti sinkronizirati uređaje.";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "Sinkroniziraj ovaj uređaj s obližnjim računalom.";
-
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "Trenutačno nemaš drugi uređaj? Sinkroniziraj samo ovaj uređaj, a s drugim se možeš sinkronizirati kasnije.";
 
@@ -291,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "Ovu radnju ne možeš poništiti.";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "Isključi sinkronizaciju i izbriši podatke poslužitelja";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "Upotrijebi ovaj kôd za vraćanje podataka ako izgubiš pristup svojim uređajima. Čuvaj ga na sigurnom.";
@@ -352,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "Održavaj DuckDuckGo sinkroniziranim";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "Ovaj uređaj više neće moći pristupiti tvojim sinkroniziranim podacima ako ga ukloniš.";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "\"%@\" više neće moći pristupiti tvojim sinkroniziranim podacima na drugim uređajima.";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "Sinkronizirano";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "Ovaj uređaj više neće moći pristupiti tvojim sinkroniziranim podacima ako se ovo isključi.";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "\"%@\" više neće moći pristupiti tvojim sinkroniziranim podacima na drugim uređajima ako se ovo isključi.";
@@ -438,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "U aplikaciji %@\nidi na **Sync & Backup** › **Sinkroniziraj s drugim uređajem**";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "Otvori %@";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "Spreman sam za skeniranje";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "i idi na **Sync & Backup** › **Sinkroniziraj s drugim uređajem**";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "Unesi kôd";

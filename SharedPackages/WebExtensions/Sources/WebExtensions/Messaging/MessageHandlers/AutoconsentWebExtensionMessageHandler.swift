@@ -49,6 +49,12 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
     private weak var delegate: AutoconsentMessageHandlerDelegate?
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
 
+    // The raw config is large and messages arrive concurrently from many frames, so it's parsed
+    // once per config and shared. The lock is held while parsing so concurrent requests wait for
+    // that one parse instead of each running their own.
+    private let parsedConfigLock = NSLock()
+    private var parsedConfig: (rawData: Data, data: PrivacyConfigurationData)?
+
     public var handledFeatureName: String { "autoconsent" }
 
     /// - Parameter isAppleSurrogateRedirectionEnabled: The app's answer for `trackerProtection.appleSurrogateRedirection`.
@@ -277,7 +283,7 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
             ])
         }
 
-        guard let privacyConfigData = try? PrivacyConfigurationData(data: privacyConfigurationManager.currentConfig),
+        guard let privacyConfigData = parsedCurrentConfig(),
               let currentVersion = privacyConfigData.version else {
             Logger.webExtensions.error("❌ Failed to read privacy config data or version is missing")
             return .failure(WebExtensionMessageHandlerError.configurationError("Failed to read privacy config data or version is missing"))
@@ -294,6 +300,22 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
                 "version": currentVersion
             ])
         }
+    }
+
+    private func parsedCurrentConfig() -> PrivacyConfigurationData? {
+        let rawData = privacyConfigurationManager.currentConfig
+
+        parsedConfigLock.lock()
+        defer { parsedConfigLock.unlock() }
+
+        if let parsedConfig, parsedConfig.rawData == rawData {
+            return parsedConfig.data
+        }
+        guard let data = try? PrivacyConfigurationData(data: rawData) else {
+            return nil
+        }
+        parsedConfig = (rawData, data)
+        return data
     }
 
     private func handleIsAutoconsentSettingEnabled(_ params: [String: Any]?) -> WebExtensionMessageResult {

@@ -561,7 +561,7 @@ enum AIChatPixel: PixelKit.Event {
                                            firstPromptNewInstall: Bool)
 
     /// Event Trigger: User taps a sidebar page-suggestion chip (a tailored prompt or "Ask about this page").
-    /// `suggestionId` is the FE's catalog key, or `custom` for a user's own skill (see `suggestionPixelID`);
+    /// `suggestionId` is a known catalog key or bundled skill name, else `custom` (see `suggestionPixelID`);
     /// `pageType` is the FE's coarse page classification.
     case aiChatSuggestionSelected(suggestionId: String, pageType: String)
 
@@ -1807,8 +1807,26 @@ enum AIChatVoiceChatStartFailedReason: String, CaseIterable {
 
 extension AIChatPixel {
 
-    /// A user skill's name is the user's own words, so it is reported as `custom`. Bundled skills and the FE's catalog keep their IDs.
-    static func suggestionPixelID(_ suggestionId: String, userSkillNames: Set<String>) -> String {
-        userSkillNames.contains(suggestionId.lowercased()) ? "custom" : suggestionId
+    /// Fails closed: a chip can carry a user skill's name, and Duck.ai can still show it after the skill is renamed or
+    /// deleted or the flag turns off. So only IDs we ship or Duck.ai ships are sent; anything else is `custom`.
+    static func suggestionPixelID(_ suggestionId: String) -> String {
+        let id = suggestionId.lowercased()
+        guard !id.isEmpty else { return id }
+        return knownSuggestionIDs.contains(id) ? id : "custom"
     }
+
+    /// Duck.ai's own page-suggestion catalog keys, plus its "Ask about this page" chip. A key missing here is
+    /// reported as `custom`, so a new one only loses detail until it is added.
+    private static let duckAISuggestionIDs: Set<String> = [
+        "ask-about-page",
+        "cast-crew", "counterarguments", "course-learn", "course-worth", "cover-letter", "event-details",
+        "explain-answer", "explain-paper", "explain-repo", "explain-simply", "faq-answer", "faq-summary",
+        "find-alternatives", "howto-materials", "howto-steps", "interview-prep", "key-takeaways", "menu-highlights",
+        "paper-contributions", "person-background", "place-hours", "place-reviews", "product-pros-cons",
+        "recipe-nutrition", "related-articles", "review-summary", "review-verdict", "scale-recipe", "shopping-list",
+        "similar-books", "similar-titles", "summarize-book", "summarize-page", "summarize-thread", "summarize-video",
+        "tailor-resume", "translate-page", "video-key-points", "who-is-this", "worth-watching"
+    ]
+
+    private static let knownSuggestionIDs = duckAISuggestionIDs.union(AIChatBundledSkills.all.map { $0.name.lowercased() })
 }

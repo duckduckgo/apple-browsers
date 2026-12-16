@@ -627,25 +627,25 @@ final class AIChatUserScriptTests: XCTestCase {
         }
     }
 
-    func testOnlyUserSkillSuggestionIDsAreReportedAsCustom() {
-        let userSkills: Set<String> = ["my-secret-project"]
-
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("my-secret-project", userSkillNames: userSkills), "custom")
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("My-Secret-Project", userSkillNames: userSkills), "custom")
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("summarize-page", userSkillNames: userSkills), "summarize-page")
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("ask-about-page", userSkillNames: userSkills), "ask-about-page")
-        XCTAssertEqual(AIChatPixel.suggestionPixelID("ask-about-page", userSkillNames: []), "ask-about-page")
+    func testSuggestionIDsWeOrDuckAIShipArePassedThrough() {
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("ask-about-page"), "ask-about-page")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("summarize-page"), "summarize-page")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("Explain-Simply"), "explain-simply")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("who-is-this"), "who-is-this")
     }
 
-    @MainActor func testUserSkillNamesHoldOnlyTheUsersOwnSkillsAndOnlyWithTheFlagOn() {
-        let bundled = AIChatSkill(name: "summarize-page", label: "Summarize", description: nil, order: 1, scope: .page, prompt: "Summarize.")
-        for flag in [false, true] {
-            let flags = browserToolsFlags()
-            flags.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = flag
-            let service = makeBrowserToolsService(featureFlagger: flags, skillStore: SkillStoreFake(skills: [Self.userSkill, bundled]))
-
-            XCTAssertEqual(service.userSkillNames, flag ? ["page-poem"] : [], "flag: \(flag)")
+    func testEveryBundledSkillNameIsPassedThrough() {
+        XCTAssertFalse(AIChatBundledSkills.all.isEmpty)
+        for skill in AIChatBundledSkills.all {
+            XCTAssertEqual(AIChatPixel.suggestionPixelID(skill.name), skill.name.lowercased())
         }
+    }
+
+    /// A deleted or renamed user skill is no longer in any store, so only failing closed keeps its name out of the pixel.
+    func testAnyOtherSuggestionIDIsReportedAsCustomAndAMissingOneStaysEmpty() {
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("my-secret-project"), "custom")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("My-Secret-Project"), "custom")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID(""), "")
     }
 
     private static let userSkill = AIChatSkill(name: "page-poem", label: "Poem", description: "Writes a poem", order: 1, scope: .page,

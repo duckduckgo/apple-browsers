@@ -112,6 +112,107 @@ struct IPadHomeButtonTests {
         #expect(homeButtonView(of: sut)?.isHidden == true)
     }
 
+    // MARK: - Refresh placement
+
+    private func barView(of sut: DefaultOmniBarViewController) -> DefaultOmniBarView? {
+        sut.barView as? DefaultOmniBarView
+    }
+
+    private func refreshedFullWidthBarView(of sut: DefaultOmniBarViewController) -> DefaultOmniBarView? {
+        sut.loadViewIfNeeded()
+        sut.view.frame = CGRect(x: 0, y: 0, width: 1376, height: 60)
+        sut.refreshState(largeState(for: sut))
+        return barView(of: sut)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Showing Home moves refresh into the address field", .timeLimit(.minutes(1)))
+    func homeMovesRefreshIntoAddressField() {
+        appSettings.showHomeButtonOnIPad = true
+        let view = refreshedFullWidthBarView(of: makeSUT())
+
+        #expect(view?.isExternalRefreshButtonHidden == true)
+        #expect(view?.isRefreshButtonHidden == false)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Refresh stays beside the address field when Home is off", .timeLimit(.minutes(1)))
+    func homeOffKeepsRefreshBesideAddressField() {
+        appSettings.showHomeButtonOnIPad = false
+        let view = refreshedFullWidthBarView(of: makeSUT())
+
+        #expect(view?.isExternalRefreshButtonHidden == false)
+        #expect(view?.isRefreshButtonHidden == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Refresh stays beside the address field when the flag is off", .timeLimit(.minutes(1)))
+    func flagOffKeepsRefreshBesideAddressField() {
+        appSettings.showHomeButtonOnIPad = true
+        let view = refreshedFullWidthBarView(of: makeSUT(enabledFlags: []))
+
+        #expect(view?.isExternalRefreshButtonHidden == false)
+        #expect(view?.isRefreshButtonHidden == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Nothing moves when refresh is in the menu", .timeLimit(.minutes(1)))
+    func refreshInMenuDoesNotMove() {
+        appSettings.showHomeButtonOnIPad = true
+        appSettings.currentRefreshButtonPosition = .menu
+        let view = refreshedFullWidthBarView(of: makeSUT())
+
+        #expect(view?.isExternalRefreshButtonHidden == true)
+        #expect(view?.isRefreshButtonHidden == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning Home on and off moves refresh", .timeLimit(.minutes(1)))
+    func togglingHomeMovesRefresh() {
+        let sut = makeSUT()
+        sut.loadViewIfNeeded()
+        sut.view.frame = CGRect(x: 0, y: 0, width: 1376, height: 60)
+        let state = largeState(for: sut)
+        let view = barView(of: sut)
+
+        sut.refreshState(state)
+        #expect(view?.isExternalRefreshButtonHidden == false)
+        #expect(view?.isRefreshButtonHidden == true)
+
+        appSettings.showHomeButtonOnIPad = true
+        sut.refreshState(state)
+        #expect(view?.isHomeButtonHidden == false)
+        #expect(view?.isExternalRefreshButtonHidden == true)
+        #expect(view?.isRefreshButtonHidden == false)
+
+        appSettings.showHomeButtonOnIPad = false
+        sut.refreshState(state)
+        #expect(view?.isHomeButtonHidden == true)
+        #expect(view?.isExternalRefreshButtonHidden == false)
+        #expect(view?.isRefreshButtonHidden == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning reload off and on keeps the Home separator visible", .timeLimit(.minutes(1)))
+    func togglingReloadKeepsHomeSeparator() {
+        appSettings.showHomeButtonOnIPad = true
+        let sut = makeSUT()
+        sut.loadViewIfNeeded()
+        sut.view.frame = CGRect(x: 0, y: 0, width: 1376, height: 60)
+        let separator = barView(of: sut)?.homeButtonSeparatorView
+
+        sut.refreshState(largeState(for: sut))
+        #expect(separator?.isHidden == false)
+
+        appSettings.currentRefreshButtonPosition = .menu
+        sut.refreshState(largeState(for: sut))
+        #expect(separator?.isHidden == false)
+
+        appSettings.currentRefreshButtonPosition = .addressBar
+        sut.refreshState(largeState(for: sut))
+        #expect(separator?.isHidden == false)
+    }
+
     // MARK: - Tap
 
     @available(iOS 16, macOS 13, *)
@@ -128,5 +229,37 @@ struct IPadHomeButtonTests {
 
         #expect(delegate.homePressedCount == 1)
         #expect(pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    // MARK: - Settings toggle
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning the Settings toggle on saves the preference and fires the daily on pixel", .timeLimit(.minutes(1)))
+    func settingsToggleOnSavesAndFiresOnPixel() {
+        let pixelFiring = PixelKitMock()
+
+        SettingsViewModel.setShowHomeButtonOnIPad(true, appSettings: appSettings, pixelFiring: pixelFiring)
+
+        #expect(appSettings.showHomeButtonOnIPad)
+        #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: AddressBarHomeButtonPixel.settingOn, frequency: .daily)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning the Settings toggle off saves the preference and fires the daily off pixel", .timeLimit(.minutes(1)))
+    func settingsToggleOffSavesAndFiresOffPixel() {
+        let pixelFiring = PixelKitMock()
+        appSettings.showHomeButtonOnIPad = true
+
+        SettingsViewModel.setShowHomeButtonOnIPad(false, appSettings: appSettings, pixelFiring: pixelFiring)
+
+        #expect(!appSettings.showHomeButtonOnIPad)
+        #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: AddressBarHomeButtonPixel.settingOff, frequency: .daily)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Settings toggle pixels use their defined names", .timeLimit(.minutes(1)))
+    func settingsTogglePixelNames() {
+        #expect(AddressBarHomeButtonPixel.settingOn.name == "address-bar_home-button_setting_on")
+        #expect(AddressBarHomeButtonPixel.settingOff.name == "address-bar_home-button_setting_off")
     }
 }

@@ -172,6 +172,11 @@ enum TabSwitcherSwipeUpGeometry {
         return -direction.y > abs(direction.x)
     }
 
+    /// At recognition UIKit can still report zero velocity even after a large first movement.
+    static func isFastSwipe(travel: CGFloat, velocity: CGFloat) -> Bool {
+        travel >= 30 || velocity <= -1_000
+    }
+
     static func shouldCommit(travel: CGFloat, velocity: CGFloat) -> Bool {
         if velocity < -300 { return true }
         if velocity > 300 { return false }

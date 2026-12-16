@@ -115,7 +115,6 @@ final class TabSwitcherSwipeUpTransition: NSObject {
     private var previewCell: (row: Int, frame: CGRect)?
     private var cardTarget: CGRect?
 
-    private var transitionContext: UIViewControllerContextTransitioning?
     private var commitAnimators: [UIViewPropertyAnimator] = []
     private weak var hiddenCell: UICollectionViewCell?
     private weak var landingTouchObserver: UIGestureRecognizer?
@@ -130,7 +129,7 @@ final class TabSwitcherSwipeUpTransition: NSObject {
                 installNeighboringTabs(in: window)
             }
             updateDrag(gesture)
-            prepareTabSwitcherPreview()
+            prepareTabSwitcherPreview(for: gesture)
         case .changed:
             guard phase == .dragging else { return }
             updateDrag(gesture)
@@ -325,33 +324,47 @@ final class TabSwitcherSwipeUpTransition: NSObject {
 
     // MARK: - Destination preview
 
-    private func prepareTabSwitcherPreview() {
+    private func prepareTabSwitcherPreview(for gesture: TabSwitcherSwipeUpGestureRecognizer) {
         guard let mainViewController, let cardView else { return }
+        let isFlick = TabSwitcherSwipeUpGeometry.isFastSwipe(travel: gesture.upwardTravel, velocity: gesture.velocity(in: gesture.view).y)
         previewTask = Task { @MainActor [weak self, weak mainViewController, weak cardView] in
             guard let controller = await mainViewController?.makeTabSwitcher(),
                   !Task.isCancelled,
-                  let self, let mainViewController, let cardView, self.cardView === cardView, self.isActive else { return nil }
+                  let self, let cardView, self.cardView === cardView, self.isActive else { return nil }
 
-            self.previewLayoutMargins = controller.view.directionalLayoutMargins
-            controller.view.directionalLayoutMargins = FloatingTabSwitcherChrome.previewMargins(for: mainViewController)
-            controller.view.frame = self.previewContainer.bounds
-            self.previewContainer.addSubview(controller.view)
-            controller.prepareForPresentation(centerCurrentTab: true)
-            self.previewCell = self.positionCurrentCell(in: controller)
             self.previewedTabSwitcher = controller
-
-            if !UIAccessibility.isReduceTransparencyEnabled, self.phase == .dragging {
-                let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) {
-                    self.previewBlur.effect = UIBlurEffect(style: .systemMaterial)
+            // Let a flick start its spring before laying out the grid. A held drag still needs a preview.
+            if isFlick {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self, weak controller] in
+                    guard let self, let controller, self.previewedTabSwitcher === controller else { return }
+                    self.showPreview(controller)
                 }
-                animator.pausesOnCompletion = true
-                animator.startAnimation()
-                animator.pauseAnimation()
-                self.blurAnimator = animator
+            } else {
+                self.showPreview(controller)
             }
-            self.setRevealProgress(self.revealProgress)
             return controller
         }
+    }
+
+    private func showPreview(_ controller: TabSwitcherViewController) {
+        guard phase == .dragging, let mainViewController else { return }
+        previewLayoutMargins = controller.view.directionalLayoutMargins
+        controller.view.directionalLayoutMargins = FloatingTabSwitcherChrome.previewMargins(for: mainViewController)
+        controller.view.frame = previewContainer.bounds
+        previewContainer.addSubview(controller.view)
+        controller.prepareForPresentation(centerCurrentTab: true)
+        previewCell = positionCurrentCell(in: controller)
+
+        if !UIAccessibility.isReduceTransparencyEnabled {
+            let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) {
+                self.previewBlur.effect = UIBlurEffect(style: .systemMaterial)
+            }
+            animator.pausesOnCompletion = true
+            animator.startAnimation()
+            animator.pauseAnimation()
+            blurAnimator = animator
+        }
+        setRevealProgress(revealProgress)
     }
 
     private func setRevealProgress(_ progress: CGFloat) {
@@ -413,8 +426,10 @@ final class TabSwitcherSwipeUpTransition: NSObject {
                 self.cardView?.setPage(visible: false)
             }
         }
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseOut]) {
-            self.previewCover.alpha = 0
+        if previewLayoutMargins != nil {
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseOut]) {
+                self.previewCover.alpha = 0
+            }
         }
         blurAnimator?.isReversed = true
         blurAnimator?.continueAnimation(withTimingParameters: nil, durationFactor: 0.15)
@@ -428,7 +443,7 @@ final class TabSwitcherSwipeUpTransition: NSObject {
 
         // The presentation can be refused (another one is in flight, say); don't strand the card on screen.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak cardView] in
-            guard let self, let cardView, self.cardView === cardView, self.phase == .committing, self.transitionContext == nil else { return }
+            guard let self, let cardView, self.cardView === cardView, self.phase == .committing else { return }
             self.commitAnimators.forEach { $0.stopAnimation(true) }
             self.commitAnimators = []
             self.tearDownOverlay()
@@ -452,27 +467,26 @@ final class TabSwitcherSwipeUpTransition: NSObject {
         animator.startAnimation()
     }
 
-    private func installTabSwitcher() {
-        guard phase == .committing,
-              let context = transitionContext,
-              let tabSwitcher = context.viewController(forKey: .to) as? TabSwitcherViewController else { return }
-
+    private func installTabSwitcher(_ tabSwitcher: TabSwitcherViewController, using context: UIViewControllerContextTransitioning) {
         let previewSize = tabSwitcher.view.bounds.size
         tabSwitcher.view.frame = context.finalFrame(for: tabSwitcher)
         context.containerView.insertSubview(tabSwitcher.view, aboveSubview: backdrop)
         if let previewLayoutMargins {
             tabSwitcher.view.directionalLayoutMargins = previewLayoutMargins
+        } else {
+            // The grid wasn't visible during the flick. Fade it in as the card lands.
+            previewCover.alpha = 1
+            UIView.animate(withDuration: 0.15) {
+                self.previewCover.alpha = 0
+            }
         }
-        if previewSize != tabSwitcher.view.bounds.size {
+        if previewLayoutMargins == nil || previewSize != tabSwitcher.view.bounds.size {
             tabSwitcher.prepareForPresentation(centerCurrentTab: true)
         } else {
             tabSwitcher.view.layoutIfNeeded()
         }
 
-        guard let (row, cellFrame) = positionCurrentCell(in: tabSwitcher) else {
-            completeCommit()
-            return
-        }
+        guard let (row, cellFrame) = positionCurrentCell(in: tabSwitcher) else { return }
         let indexPath = IndexPath(row: row, section: 0)
         if cellFrame != cardTarget {
             springCard(to: cellFrame)
@@ -488,23 +502,20 @@ final class TabSwitcherSwipeUpTransition: NSObject {
                 self.cardView?.setFace(visible: true)
             }
         }
-        completeCommit()
     }
 
     /// The presentation completes as soon as the tab switcher is in place so it takes taps straight away;
     /// the card finishes landing on top of it without intercepting touches.
-    private func completeCommit() {
+    private func completeCommit(using context: UIViewControllerContextTransitioning) {
         if let mainViewController {
             mainViewController.viewCoordinator.toolbar.alpha = 0
             mainViewController.endTabSwitcherToolbarOwnership()
         }
-        let context = transitionContext
-        transitionContext = nil
         phase = .landing
         host.isUserInteractionEnabled = false
-        observeTouchesWhileLanding(on: context?.viewController(forKey: .to)?.view)
-        context?.finishInteractiveTransition()
-        context?.completeTransition(true)
+        observeTouchesWhileLanding(on: context.viewController(forKey: .to)?.view)
+        context.finishInteractiveTransition()
+        context.completeTransition(true)
         finishLandingIfSettled()
     }
 
@@ -691,8 +702,6 @@ extension TabSwitcherSwipeUpTransition: UIViewControllerAnimatedTransitioning, U
             return
         }
 
-        self.transitionContext = transitionContext
-
         // The page must stay hidden behind the backdrop, but the tab switcher has to fade in above it,
         // so the backdrop moves under the (not yet installed) tab switcher while the card stays on top.
         let containerView = transitionContext.containerView
@@ -704,6 +713,8 @@ extension TabSwitcherSwipeUpTransition: UIViewControllerAnimatedTransitioning, U
             mainViewController.beginTabSwitcherToolbarOwnership()
             mainViewController.viewCoordinator.toolbar.alpha = 0
         }
-        DispatchQueue.main.async { self.installTabSwitcher() }
+        // Install before UIKit lays out the detached preview again on the next run loop.
+        installTabSwitcher(controller, using: transitionContext)
+        completeCommit(using: transitionContext)
     }
 }

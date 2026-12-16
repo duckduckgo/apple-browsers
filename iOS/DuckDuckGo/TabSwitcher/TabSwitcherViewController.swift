@@ -524,7 +524,12 @@ class TabSwitcherViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        prepareChromeForPresentation()
+        // Attaching the swipe preview to the window also triggers this callback.
+        refreshTitleViews()
+        currentSelection = tabsModel.currentIndex
+        updateUIForSelectionMode()
+        chrome.layout(addressBarPosition: appSettings.currentAddressBarPosition, interfaceMode: interfaceMode)
+        firePageController?.updateEmptyStateVisibility()
     }
 
     override func viewDidLayoutSubviews() {
@@ -551,9 +556,6 @@ class TabSwitcherViewController: UIViewController {
     }
 
     func prepareForPresentation(centerCurrentTab: Bool = false) {
-        if centerCurrentTab {
-            prepareChromeForPresentation()
-        }
         view.layoutIfNeeded()
         syncPagingScrollViewToCurrentMode(animated: false)
         if centerCurrentTab {
@@ -562,14 +564,6 @@ class TabSwitcherViewController: UIViewController {
         } else {
             scrollToInitialTab()
         }
-    }
-
-    private func prepareChromeForPresentation() {
-        refreshTitleViews()
-        currentSelection = tabsModel.currentIndex
-        updateUIForSelectionMode()
-        chrome.layout(addressBarPosition: appSettings.currentAddressBarPosition, interfaceMode: interfaceMode)
-        firePageController?.updateEmptyStateVisibility()
     }
 
     private func syncPagingScrollViewToCurrentMode(animated: Bool) {

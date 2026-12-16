@@ -39,6 +39,14 @@ struct TabSwitcherSwipeUpGeometryTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A flick can be recognized by its speed or its first movement", .timeLimit(.minutes(1)))
+    func fastSwipe() {
+        #expect(TabSwitcherSwipeUpGeometry.isFastSwipe(travel: 12, velocity: -1_500))
+        #expect(TabSwitcherSwipeUpGeometry.isFastSwipe(travel: 47, velocity: 0))
+        #expect(!TabSwitcherSwipeUpGeometry.isFastSwipe(travel: 12, velocity: -200))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("The card fills the screen before the finger moves", .timeLimit(.minutes(1)))
     func cardFillsScreenAtRest() {
         #expect(TabSwitcherSwipeUpGeometry.cardFrame(forTravel: 0, in: screen) == screen)

@@ -52,10 +52,9 @@ final class CrashCollectionOnboarding: NSObject {
     // increment this value by 1
     private let crashCollectionShouldRevertOptedInStatusTriggerTargetValue: Int = 1
 
+    /// Sends the report when the user opted in. While they haven't decided, the opt-in sheet waits for `prompt`.
     @MainActor
-    func presentOnboardingIfNeeded(for payloads: [Data], from viewController: UIViewController, sendReport: @escaping () -> Void) {
-        let isCurrentlyPresenting = viewController.presentedViewController != nil
-        
+    func presentOnboardingIfNeeded(for payloads: [Data], prompt: CrashReportPrompt, sendReport: @escaping () -> Void) {
         // Note: DO NOT TURN THIS ON until updated screens for the opt-in prompt and screen for reviewing the kinds of data
         // we collect are updated (project coming soon)
         if featureFlagger.isFeatureOn(.crashReportOptInStatusResetting) {
@@ -66,14 +65,24 @@ final class CrashCollectionOnboarding: NSObject {
                 appSettings.crashCollectionShouldRevertOptedInStatusTrigger = crashCollectionShouldRevertOptedInStatusTriggerTargetValue
             }
         }
-        
-        guard shouldPresentOnboarding, !isCurrentlyPresenting else {
+
+        guard shouldPresentOnboarding else {
             if appSettings.crashCollectionOptInStatus == .optedIn {
                 sendReport()
             }
             return
         }
 
+        prompt.enqueue { [weak self] anchor, didClose in
+            self?.present(for: payloads, from: anchor, sendReport: sendReport, didClose: didClose) ?? false
+        }
+    }
+
+    @MainActor
+    private func present(for payloads: [Data],
+                         from anchor: UIViewController,
+                         sendReport: @escaping () -> Void,
+                         didClose: @escaping () -> Void) -> Bool {
         let controller = CrashCollectionOnboardingViewController(rootView: CrashCollectionOnboardingView(model: viewModel))
 
         if #available(iOS 16.0, *) {
@@ -98,15 +107,21 @@ final class CrashCollectionOnboarding: NSObject {
         }
 
         viewModel.setReportDetails(with: payloads)
-        viewModel.onDismiss = { [weak self, weak viewController] optInStatus in
+        finish = { [weak self] optInStatus in
             if optInStatus == .optedIn {
                 sendReport()
             }
-            viewController?.dismiss(animated: true)
             self?.detailsCancellable = nil
+            self?.finish = nil
+            didClose()
+        }
+        viewModel.onDismiss = { [weak self, weak controller] optInStatus in
+            controller?.dismiss(animated: true)
+            self?.finish?(optInStatus)
         }
 
-        viewController.present(controller, animated: true)
+        anchor.present(controller, animated: true)
+        return true
     }
 
     private var shouldPresentOnboarding: Bool {
@@ -116,6 +131,8 @@ final class CrashCollectionOnboarding: NSObject {
     private let appSettings: AppSettings
     private let viewModel: CrashCollectionOnboardingViewModel
     private var detailsCancellable: AnyCancellable?
+    /// Set while the sheet is up; runs once, however it closes.
+    private var finish: ((CrashCollectionOptInStatus) -> Void)?
 }
 
 @available(iOS 16.0, *)

@@ -31,20 +31,52 @@ final class CrashReportPrompt {
     var anchorProvider: (() -> UIViewController?)?
 
     private(set) var isPresenting = false
+    private var pendingPresentation: Presentation?
+    private var closeActions: [() -> Void] = []
 
     /// Shows the sheet now if launch prompts can be shown, otherwise with the next launch prompts.
     func enqueue(_ presentation: @escaping Presentation) {
+        pendingPresentation = presentation
+        presentIfNeeded()
     }
 
     /// Returns whether the sheet is on screen, or was just presented.
     @discardableResult
     func presentIfNeeded() -> Bool {
-        false
+        guard !isPresenting else {
+            return true
+        }
+
+        guard let presentation = pendingPresentation, let anchor = anchorProvider?() else {
+            return false
+        }
+
+        pendingPresentation = nil
+        isPresenting = presentation(anchor) { [weak self] in
+            self?.didClose()
+        }
+        return isPresenting
     }
 
     /// Runs `action` once the sheet on screen closes. Returns false, keeping nothing, when none is.
     func runOnceClosed(_ action: @escaping () -> Void) -> Bool {
-        false
+        guard isPresenting else {
+            return false
+        }
+
+        closeActions.append(action)
+        return true
+    }
+
+    private func didClose() {
+        guard isPresenting else {
+            return
+        }
+
+        isPresenting = false
+        let actions = closeActions
+        closeActions = []
+        actions.forEach { $0() }
     }
 
 }

@@ -17,7 +17,11 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
+import Persistence
+import SetDefaultBrowserCore
+import class UIKit.UIApplication
 
 /// Where the intro's returning-user buttons ("I've been here before", "Skip", "Restore My Stuff") lead, read at the tap.
 enum ReturningUserIntroRouting: Equatable {
@@ -54,7 +58,28 @@ struct QuickSetupContext: Equatable {
     }
 }
 
+/// Saved in the onboarding resume store, so a check the user asked for survives a relaunch.
+enum DefaultBrowserStatus: String {
+    case assumedOff
+    /// The user tapped the row; check once on the next return to the app.
+    case checkPending
+    case off
+    case on
+    /// No answer: below iOS 18.3, rate-limited, or an error.
+    case unknown
+
+    init(_ result: DefaultBrowserInfoResult) {
+        switch result {
+        case let .success(info):
+            self = info.isDefaultBrowser ? .on : .off
+        case .failure:
+            self = .unknown
+        }
+    }
+}
+
 enum QuickSetupRowStatus: Equatable {
+    case on
     case off
 }
 
@@ -62,6 +87,7 @@ struct QuickSetupRow: Equatable, Identifiable {
     let item: QuickSetupItem
     let value: String?
     var status: QuickSetupRowStatus?
+    let isTappable: Bool
 
     var id: QuickSetupItem { item }
 }
@@ -71,35 +97,121 @@ final class QuickSetupViewModel: ObservableObject {
 
     @Published private(set) var rows: [QuickSetupRow] = []
 
+    private let visibleItems: [QuickSetupItem]
     private let addressBarPositionProvider: () -> AddressBarPosition
     private let searchExperienceProvider: OnboardingSearchExperienceProvider
+    private let defaultBrowserManager: DefaultBrowserManaging
+    private let store: any KeyedStoring<OnboardingStoringKeys>
+    private let nextStepsItems: NextStepsItemsVisibility
+    private let openDefaultBrowserSettings: () -> Void
+    private var foregroundCancellable: AnyCancellable?
+
+    /// The status the row shows. While a check is pending, it keeps the previous status.
+    private var defaultBrowserStatus: DefaultBrowserStatus {
+        didSet { rows = makeRows() }
+    }
 
     init(
         context: QuickSetupContext,
         addressBarPositionProvider: @escaping () -> AddressBarPosition,
-        searchExperienceProvider: OnboardingSearchExperienceProvider
+        searchExperienceProvider: OnboardingSearchExperienceProvider,
+        defaultBrowserManager: DefaultBrowserManaging,
+        store: any KeyedStoring<OnboardingStoringKeys>,
+        nextStepsItems: NextStepsItemsVisibility,
+        openDefaultBrowserSettings: @escaping () -> Void,
+        isDefaultBrowserCheckSupported: Bool = SystemCheckDefaultBrowserService.isSupported,
+        notificationCenter: NotificationCenter = .default
     ) {
+        self.visibleItems = context.visibleItems
         self.addressBarPositionProvider = addressBarPositionProvider
         self.searchExperienceProvider = searchExperienceProvider
-        rows = context.visibleItems.map { QuickSetupRow(item: $0, value: value(for: $0), status: $0 == .defaultBrowser ? .off : nil) }
+        self.defaultBrowserManager = defaultBrowserManager
+        self.store = store
+        self.nextStepsItems = nextStepsItems
+        self.openDefaultBrowserSettings = openDefaultBrowserSettings
+        self.defaultBrowserStatus = store.quickSetupDefaultBrowserStatus ?? (isDefaultBrowserCheckSupported ? .assumedOff : .unknown)
+        rows = makeRows()
+
+        checkDefaultBrowserIfPending()
+        // Not didBecomeActive: that also fires after Control Center or a system alert, when the user never left the app.
+        foregroundCancellable = notificationCenter.publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.checkDefaultBrowserIfPending()
+                }
+            }
     }
 
-    private func value(for item: QuickSetupItem) -> String? {
+    func rowTapped(_ item: QuickSetupItem) {
         switch item {
         case .defaultBrowser:
-            // A static "Off" until the row checks the default browser in a follow-up change.
-            return UserText.settingsOff
-        case .addToDock:
-            return nil
-        case .addressBarPosition:
-            switch addressBarPositionProvider() {
-            case .top: return UserText.Onboarding.AddressBarPosition.topTitle
-            case .bottom: return UserText.Onboarding.AddressBarPosition.bottomTitle
-            }
-        case .addressBarMode:
-            return searchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding
-                ? UserText.Onboarding.QuickSetup.addressBarModeSearchAndAI
-                : UserText.Onboarding.QuickSetup.addressBarModeSearchOnly
+            guard defaultBrowserStatus != .on else { return }
+            store.quickSetupDefaultBrowserStatus = .checkPending
+            openDefaultBrowserSettings()
+        case .addToDock, .addressBarPosition, .addressBarMode:
+            // Each opens its sheet in a follow-up change.
+            break
         }
     }
+
+    /// iOS rate-limits the default browser check, so check once per tap on the row.
+    private func checkDefaultBrowserIfPending() {
+        guard store.quickSetupDefaultBrowserStatus == .checkPending else { return }
+        // Saved before the check, which saves its own answer, so a kill in between can't lead to a second check.
+        store.quickSetupDefaultBrowserStatus = .unknown
+        let status = DefaultBrowserStatus(defaultBrowserManager.defaultBrowserInfo())
+        store.quickSetupDefaultBrowserStatus = status
+        if status == .on {
+            nextStepsItems.dismissSetAsDefault()
+        }
+        defaultBrowserStatus = status
+    }
+
+    private func makeRows() -> [QuickSetupRow] {
+        visibleItems.map { item in
+            switch item {
+            case .defaultBrowser:
+                QuickSetupRow(item: item, value: defaultBrowserStatus.value, status: defaultBrowserStatus.status, isTappable: defaultBrowserStatus != .on)
+            case .addToDock:
+                QuickSetupRow(item: item, value: nil, isTappable: true)
+            case .addressBarPosition:
+                QuickSetupRow(item: item, value: addressBarPositionValue, isTappable: true)
+            case .addressBarMode:
+                QuickSetupRow(item: item, value: addressBarModeValue, isTappable: true)
+            }
+        }
+    }
+
+    private var addressBarPositionValue: String {
+        switch addressBarPositionProvider() {
+        case .top: UserText.Onboarding.AddressBarPosition.topTitle
+        case .bottom: UserText.Onboarding.AddressBarPosition.bottomTitle
+        }
+    }
+
+    private var addressBarModeValue: String {
+        searchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding
+            ? UserText.Onboarding.QuickSetup.addressBarModeSearchAndAI
+            : UserText.Onboarding.QuickSetup.addressBarModeSearchOnly
+    }
+}
+
+private extension DefaultBrowserStatus {
+
+    var value: String? {
+        switch self {
+        case .assumedOff, .checkPending, .off: UserText.settingsOff
+        case .on: UserText.settingsOn
+        case .unknown: nil
+        }
+    }
+
+    var status: QuickSetupRowStatus? {
+        switch self {
+        case .assumedOff, .checkPending, .off: .off
+        case .on: .on
+        case .unknown: nil
+        }
+    }
+
 }

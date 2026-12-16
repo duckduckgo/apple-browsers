@@ -89,7 +89,7 @@ extension OnboardingView {
                             .frame(height: QuickSetupMetrics.dividerHeight)
                             .padding(.vertical, QuickSetupMetrics.dividerSpacing)
                     }
-                    QuickSetupRowView(row: row)
+                    QuickSetupRowView(row: row, action: row.isTappable ? { model.rowTapped(row.item) } : nil)
                 }
             }
         }
@@ -112,8 +112,20 @@ private struct QuickSetupRowView: View {
     @Environment(\.onboardingTheme) private var onboardingTheme
 
     let row: QuickSetupRow
+    let action: (() -> Void)?
 
     var body: some View {
+        if let action {
+            Button(action: action) {
+                content
+            }
+            .buttonStyle(.plain)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         HStack(spacing: QuickSetupMetrics.contentSpacing) {
             Image(uiImage: row.item.icon)
                 .resizable()
@@ -143,14 +155,17 @@ private struct QuickSetupRowView: View {
                     }
                 }
 
-                Image(systemName: "chevron.forward")
-                    .font(Font.system(.footnote).weight(.bold))
-                    .foregroundColor(Color(designSystemColor: .iconsTertiary))
-                    .accessibilityHidden(true)
+                if action != nil {
+                    Image(systemName: "chevron.forward")
+                        .font(Font.system(.footnote).weight(.bold))
+                        .foregroundColor(Color(designSystemColor: .iconsTertiary))
+                        .accessibilityHidden(true)
+                }
             }
         }
         .padding(.vertical, QuickSetupMetrics.verticalPadding)
         .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
@@ -159,6 +174,7 @@ private extension QuickSetupRowStatus {
 
     var dotColor: Color {
         switch self {
+        case .on: Color(designSystemColor: .alertGreen)
         case .off: Color(singleUseColor: .rebranding(.decorationPrimary))
         }
     }

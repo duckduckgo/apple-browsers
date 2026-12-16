@@ -327,14 +327,54 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         XCTAssertEqual(recorder.signOuts, 0)
     }
 
+    // MARK: - Sign-out during a token request
+
+    func testWhenTheUserSignsOutWhileARefreshRunsThenTheUserStaysSignedOut() async throws {
+        let client = SuspendingOAuthClient(oAuthClient)
+        let manager = await makeSignedInManager(client: client)
+        let refreshed = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        oAuthClient.getTokensResponse = .success(refreshed)
+        // The refresh stores its token, then the user signs out before it returns
+        oAuthClient.onGetTokens = { [oAuthClient] in oAuthClient?.internalCurrentTokenContainer = refreshed }
+        client.beforeGetTokensReturns = { await manager.signOut(notifyUI: true, userInitiated: true) }
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        _ = try? await manager.getTokenContainer(policy: .localForceRefresh)
+
+        let updates = await recordedUpdates(recorder, of: manager)
+        XCTAssertFalse(manager.isUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [])
+        XCTAssertEqual(recorder.signOuts, 1)
+        let afterSignOut = updates.drop { !($0.event == .authenticationChanged && !$0.isAuthenticated) }.dropFirst()
+        XCTAssertFalse(afterSignOut.contains { $0.isAuthenticated || !$0.entitlements.isEmpty }, "\(Array(afterSignOut))")
+    }
+
+    func testWhenTheUserSignsOutDuringARejectedRefreshRecoveryThatFailsTemporarilyThenNoTokenIsAvailable() async throws {
+        let manager = await makeSignedInManager()
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
+        manager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [ClosureStrategy { [weak manager] _ in
+            await manager?.signOut(notifyUI: true, userInitiated: true)
+            return .failed(URLError(.timedOut))
+        }], missingTokenStrategies: [])
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        await assertThrowsNoTokenAvailable { try await manager.getTokenContainer(policy: .localValid) }
+
+        _ = await recordedUpdates(recorder, of: manager)
+        XCTAssertFalse(manager.isUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [])
+        XCTAssertEqual(recorder.signOuts, 1)
+        XCTAssertEqual(recorder.signIns, 0)
+    }
+
     // MARK: - Helpers
 
     /// Signs in through a successful token request with a token that carries entitlements.
-    private func makeSignedInManager(process: SubscriptionProcess = .browser) async -> DefaultSubscriptionManager {
+    private func makeSignedInManager(process: SubscriptionProcess = .browser, client: (any OAuthClient)? = nil) async -> DefaultSubscriptionManager {
         let token = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         oAuthClient.internalCurrentTokenContainer = token
         oAuthClient.getTokensResponse = .success(token)
-        let manager = makeManager(process: process)
+        let manager = makeManager(process: process, client: client)
         _ = try? await manager.getTokenContainer(policy: .localValid)
         return manager
     }
@@ -374,8 +414,16 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         }
     }
 
-    private func makeManager(process: SubscriptionProcess = .browser) -> DefaultSubscriptionManager {
-        DefaultSubscriptionManager(oAuthClient: oAuthClient,
+    /// Sends an update and waits until `recorder` reads it, so every update delivered before it has been recorded.
+    /// - Returns: The updates recorded before it.
+    private func recordedUpdates(_ recorder: SubscriptionUpdateRecorder, of manager: DefaultSubscriptionManager) async -> [SubscriptionUpdate] {
+        manager.reportPurchase(isFreeTrial: nil)
+        await recorder.wait { $0.last?.event == .purchased(isFreeTrial: nil) }
+        return Array(recorder.updates.dropLast())
+    }
+
+    private func makeManager(process: SubscriptionProcess = .browser, client: (any OAuthClient)? = nil) -> DefaultSubscriptionManager {
+        DefaultSubscriptionManager(oAuthClient: client ?? oAuthClient,
                                    userDefaults: userDefaults,
                                    subscriptionEndpointService: SubscriptionEndpointServiceMock(),
                                    subscriptionCachingService: cachingService,
@@ -417,4 +465,42 @@ private struct ClosureStrategy: TokenRecoveryStrategy {
     func recover(_ context: TokenRecoveryContext) async -> TokenRecoveryResult {
         await block(context)
     }
+}
+
+/// Forwards to a `MockOAuthClient`, and runs `beforeGetTokensReturns` once a `getTokens` call has its result.
+private final class SuspendingOAuthClient: OAuthClient {
+    private let base: MockOAuthClient
+    /// Runs before the next `getTokens` call returns, then is cleared.
+    var beforeGetTokensReturns: (() async -> Void)?
+
+    init(_ base: MockOAuthClient) {
+        self.base = base
+    }
+
+    var isUserAuthenticated: Bool { base.isUserAuthenticated }
+    func currentTokenContainer() throws -> TokenContainer? { try base.currentTokenContainer() }
+    func setCurrentTokenContainer(_ tokenContainer: TokenContainer?) throws { try base.setCurrentTokenContainer(tokenContainer) }
+
+    func getTokens(policy: AuthTokensCachePolicy, trigger: TokenRefreshTrigger) async throws -> TokenContainer {
+        let result = await Result { try await base.getTokens(policy: policy, trigger: trigger) }
+        if let hook = beforeGetTokensReturns {
+            beforeGetTokensReturns = nil
+            await hook()
+        }
+        return try result.get()
+    }
+
+    func adopt(tokenContainer: TokenContainer) throws { base.adopt(tokenContainer: tokenContainer) }
+    func decode(accessToken: String, refreshToken: String, refreshID: String?) async throws -> TokenContainer {
+        try await base.decode(accessToken: accessToken, refreshToken: refreshToken, refreshID: refreshID)
+    }
+    func activate(withPlatformSignature signature: String) async throws -> TokenContainer {
+        try await base.activate(withPlatformSignature: signature)
+    }
+    func logout() async throws { try await base.logout() }
+    func removeLocalAccount(includingBackup: Bool) throws { try base.removeLocalAccount(includingBackup: includingBackup) }
+    func restoreFromBackup(expectedExternalID: String?) async throws -> TokenContainer {
+        try await base.restoreFromBackup(expectedExternalID: expectedExternalID)
+    }
+    func waitForBackupRenewal() async { await base.waitForBackupRenewal() }
 }

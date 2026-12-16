@@ -110,6 +110,7 @@ final class SubscriptionManagerPendingActivationTests: XCTestCase {
         try await completeStripePurchaseWithoutEntitlements()
 
         let otherAccount = makeTokenContainer(externalID: "other-account")
+        oAuthClient.internalCurrentTokenContainer = otherAccount
         oAuthClient.getTokensResponse = .success(otherAccount)
         _ = try await manager.getTokenContainer(policy: .localValid)
 

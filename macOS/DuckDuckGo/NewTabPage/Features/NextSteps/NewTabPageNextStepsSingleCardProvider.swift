@@ -210,6 +210,7 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         self.syncService = syncService
         self.adBlockingAvailability = adBlockingAvailability
         self.passwordManagerPromoOfferDecider = passwordManagerPromoOfferDecider
+        self.passwordManagerOffer = MainActor.assumeMainThread(passwordManagerPromoOfferDecider.decideOffer)
         self.scheduler = scheduler
 
         observeCardVisibilityChanges()
@@ -259,8 +260,9 @@ private extension NewTabPageNextStepsSingleCardProvider {
     ///   - updateOrder: When true, refreshes the full visible stack (NTP appear only). Mid-session refreshes prune the current stack without reordering.
     ///   - recordNewCardImpression: Whether to record an impression for the newly visible card if the first card in the list has changed after the refresh. Defaults to true.
     func refreshCardList(updateOrder: Bool = false, recordNewCardImpression: Bool = true) {
-        passwordManagerOffer = MainActor.assumeMainThread(passwordManagerPromoOfferDecider.decideOffer)
-        let cards = visibleCards(updateOrder: updateOrder)
+        let didOfferChange = refreshPasswordManagerOffer()
+        var cards = visibleCards(updateOrder: updateOrder)
+        showPasswordManagerInstallCardFirst(in: &cards, ifOfferChanged: didOfferChange)
 
         if cards.isEmpty && !hasRemainingEligibleCards() {
             appearancePreferences.continueSetUpCardsClosed = true
@@ -292,7 +294,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
     /// the updated stack and order back to the persistor.
     func refreshVisibleStackWithAdvancedOrdering() -> [NewTabPageDataModel.CardID] {
         let currentDayIdentifier = appearancePreferences.nextStepsCardsDemonstrationDays
-        var resolvedOrder = persistor.orderedCardIDs ?? defaultAdvancedCards.map(\.cardID)
+        var resolvedOrder = savedCardOrder()
         let didLevelSwap = applyLevelSwapIfNeeded(to: &resolvedOrder)
 
         let isNewDay = persistor.visibleStackDayIdentifier != currentDayIdentifier
@@ -446,7 +448,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
     }
 
     func hasRemainingEligibleCards() -> Bool {
-        let ordered = persistor.orderedCardIDs ?? defaultAdvancedCards.map(\.cardID)
+        let ordered = savedCardOrder()
         return ordered.contains(where: shouldShowCard)
     }
 
@@ -541,6 +543,45 @@ private extension NewTabPageNextStepsSingleCardProvider {
                 self?.cardList = []
             }
             .store(in: &cancellables)
+    }
+}
+
+// MARK: Password manager cards
+
+private extension NewTabPageNextStepsSingleCardProvider {
+
+    /// The saved card order, or the default one. An order saved before the password manager cards existed
+    /// gets them where the default order has them: install first, discover right after `bringStuff`.
+    func savedCardOrder() -> [NewTabPageDataModel.CardID] {
+        guard var order = persistor.orderedCardIDs else {
+            return defaultAdvancedCards.map(\.cardID)
+        }
+        if !order.contains(.passwordManagerInstall) {
+            order.insert(.passwordManagerInstall, at: 0)
+        }
+        if !order.contains(.passwordManagerDiscover) {
+            order.insert(.passwordManagerDiscover, after: .bringStuff)
+        }
+        return order
+    }
+
+    /// Decides the offer again, and returns whether it changed.
+    func refreshPasswordManagerOffer() -> Bool {
+        let previousOffer = passwordManagerOffer
+        passwordManagerOffer = MainActor.assumeMainThread(passwordManagerPromoOfferDecider.decideOffer)
+        return passwordManagerOffer != previousOffer
+    }
+
+    /// Puts the install card first in today's stack when the offer changed, so a new offer doesn't wait for the next day's refill.
+    func showPasswordManagerInstallCardFirst(in visibleStack: inout [NewTabPageDataModel.CardID], ifOfferChanged didOfferChange: Bool) {
+        guard didOfferChange,
+              shouldShowCard(.passwordManagerInstall),
+              !visibleStack.isEmpty,
+              !visibleStack.contains(.passwordManagerInstall) else {
+            return
+        }
+        visibleStack = Array(([.passwordManagerInstall] + visibleStack).prefix(Constants.maxVisibleCards))
+        persistor.dailyVisibleStack = visibleStack
     }
 }
 

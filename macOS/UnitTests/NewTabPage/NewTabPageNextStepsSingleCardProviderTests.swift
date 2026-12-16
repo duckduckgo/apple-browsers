@@ -807,7 +807,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         triggerNewTabPageView(on: testProvider)
 
         XCTAssertEqual(testProvider.cards, [.sync, .emailProtection, .defaultApp])
-        XCTAssertEqual(persistor.orderedCardIDs, [.sync, .emailProtection, .defaultApp, .addAppToDockMac, .personalizeBrowser])
+        XCTAssertEqual(persistor.orderedCardIDs, [.sync, .emailProtection, .defaultApp, .passwordManagerInstall, .addAppToDockMac, .passwordManagerDiscover, .personalizeBrowser])
         XCTAssertEqual(persistor.dailyVisibleStack, [.sync, .emailProtection, .defaultApp])
     }
 
@@ -823,7 +823,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         triggerNewTabPageView(on: testProvider)
 
         XCTAssertEqual(testProvider.cards, [.emailProtection, .defaultApp])
-        XCTAssertEqual(persistor.orderedCardIDs, [.emailProtection, .defaultApp, .personalizeBrowser, .sync])
+        XCTAssertEqual(persistor.orderedCardIDs, [.emailProtection, .defaultApp, .passwordManagerInstall, .personalizeBrowser, .passwordManagerDiscover, .sync])
     }
 
     @MainActor

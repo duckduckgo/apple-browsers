@@ -43,15 +43,14 @@ struct UserText {
     static let autofillManagedByExtensionTitle = NSLocalizedString("webExtensions.autofill.managed-by-extension.title", value: "Extensions are managing your passwords", comment: "Title of the notice shown in Passwords & Autofill settings when a password manager extension has taken over autofill")
     static let autofillManagedByExtensionMessage = NSLocalizedString("webExtensions.autofill.managed-by-extension.message", value: "DuckDuckGo's built-in autofill is turned off when password manager extensions are in use.", comment: "Body of the notice shown in Passwords & Autofill settings when a password manager extension has taken over autofill")
     static let autofillManagedByExtensionManageButton = NSLocalizedString("webExtensions.autofill.managed-by-extension.manage-button", value: "Manage Extensions", comment: "Button in Passwords & Autofill settings that opens the Extensions settings pane")
-    static let extensionsPromoDiscoverTitle = NSLocalizedString("webExtensions.promo.discover.title", value: "Add your password manager", comment: "Title of the promo that points to the password manager extensions DuckDuckGo supports")
-    static let extensionsPromoDiscoverMessage = NSLocalizedString("webExtensions.promo.discover.message", value: "Extensions like 1Password now work in DuckDuckGo.", comment: "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name")
-    static let extensionsPromoDiscoverButton = NSLocalizedString("webExtensions.promo.discover.button", value: "View Extensions", comment: "Button in the extensions promo that opens the Extensions settings pane")
-    static func extensionsPromoInstallTitle(extensionName: String, browserName: String) -> String {
-        let format = NSLocalizedString("webExtensions.promo.install.title", value: "You used %1$@ in %2$@", comment: "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome")
-        return String.localizedStringWithFormat(format, extensionName, browserName)
+    static let extensionsPromoPasswordSettingsTitle = NSLocalizedString("webExtensions.promo.passwordSettings.title", value: "Add a password manager", comment: "Title of the password manager extension promo in Passwords & Autofill settings")
+    static let extensionsPromoPasswordSettingsButton = NSLocalizedString("webExtensions.promo.passwordSettings.button", value: "View Extensions", comment: "Primary button in the password manager extension promo in Passwords & Autofill settings")
+    static let extensionsPromoPasswordSettingsDismissButton = NSLocalizedString("webExtensions.promo.passwordSettings.dismissButton", value: "No thanks", comment: "Button that dismisses the password manager extension promo in Passwords & Autofill settings")
+    static let extensionsPromoPasswordSettingsDiscoverMessage = NSLocalizedString("webExtensions.promo.passwordSettings.discover.message", value: "Extensions like 1Password now work in DuckDuckGo", comment: "Body of the discovery promo in Passwords & Autofill settings. 1Password is a product name")
+    static func extensionsPromoPasswordSettingsInstallMessage(extensionName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.passwordSettings.install.message", value: "Extensions like %@ now work in DuckDuckGo", comment: "Body of the promo in Passwords & Autofill settings. %@ is the name of a password manager, e.g. 1Password")
+        return String.localizedStringWithFormat(format, extensionName)
     }
-    static let extensionsPromoInstallMessage = NSLocalizedString("webExtensions.promo.install.message", value: "Want to install it here too?", comment: "Body of the promo that offers to add the password manager extension the user had in another browser")
-    static let extensionsPromoInstallButton = NSLocalizedString("webExtensions.promo.install.button", value: "Add Extension", comment: "Button in the extensions promo that opens the extension's Chrome Web Store page")
     static func extensionsPromoImportSummaryTitle(extensionName: String) -> String {
         let format = NSLocalizedString("webExtensions.promo.importSummary.title", value: "Keep using %@ in DuckDuckGo?", comment: "Title of the Import Summary promo. %@ is the password manager detected in the imported browser, e.g. 1Password")
         return String.localizedStringWithFormat(format, extensionName)

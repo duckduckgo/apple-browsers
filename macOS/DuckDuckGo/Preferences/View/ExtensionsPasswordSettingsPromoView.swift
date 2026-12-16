@@ -42,7 +42,7 @@ struct ExtensionsPasswordSettingsPromoView: View {
             illustration
 
             VStack(alignment: .leading, spacing: Metrics.textSpacing) {
-                Text(title)
+                Text(UserText.extensionsPromoPasswordSettingsTitle)
                     .font(.system(size: Metrics.fontSize, weight: .semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                     .multilineText()
@@ -71,19 +71,12 @@ struct ExtensionsPasswordSettingsPromoView: View {
 
     // MARK: - Text
 
-    private var title: String {
-        switch offer {
-        case .install(let listing, let browser):
-            UserText.extensionsPromoInstallTitle(extensionName: listing.name, browserName: browser.importSourceName)
-        case .discover:
-            UserText.extensionsPromoDiscoverTitle
-        }
-    }
-
     private var message: String {
         switch offer {
-        case .install: UserText.extensionsPromoInstallMessage
-        case .discover: UserText.extensionsPromoDiscoverMessage
+        case .install(let listing, _):
+            UserText.extensionsPromoPasswordSettingsInstallMessage(extensionName: listing.shortName)
+        case .discover:
+            UserText.extensionsPromoPasswordSettingsDiscoverMessage
         }
     }
 
@@ -119,25 +112,20 @@ struct ExtensionsPasswordSettingsPromoView: View {
 
     // MARK: - Buttons
 
-    @ViewBuilder
     private var buttons: some View {
-        switch offer {
-        case .install(let listing, _):
-            HStack(spacing: Metrics.buttonSpacing) {
-                Button(UserText.notNow, action: onDismiss)
-                    .buttonStyle(DismissActionButtonStyle(stateColors: .themedDismissButton))
-                primaryButton(UserText.extensionsPromoInstallButton) {
-                    onAddExtension(listing)
-                }
-            }
-        case .discover:
-            primaryButton(UserText.extensionsPromoDiscoverButton, action: onViewExtensions)
+        HStack(spacing: Metrics.buttonSpacing) {
+            Button(UserText.extensionsPromoPasswordSettingsDismissButton, action: onDismiss)
+                .buttonStyle(DismissActionButtonStyle(stateColors: .themedDismissButton))
+            Button(UserText.extensionsPromoPasswordSettingsButton, action: performPrimaryAction)
+                .buttonStyle(DefaultActionButtonStyle(enabled: true, stateColors: .themedActionButton))
         }
     }
 
-    private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(DefaultActionButtonStyle(enabled: true, stateColors: .themedActionButton))
+    private func performPrimaryAction() {
+        switch offer {
+        case .install(let listing, _): onAddExtension(listing)
+        case .discover: onViewExtensions()
+        }
     }
 
     private enum Metrics {

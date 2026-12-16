@@ -2,7 +2,7 @@
 """Generate local GitHub Actions comparisons and one self-contained PR artifact."""
 
 import argparse
-from graphlib import TopologicalSorter
+import base64
 from html import escape
 import json
 import os
@@ -45,143 +45,87 @@ def compare(path, base, head, output):
         }
         config.write_text(json.dumps(definition))
         document = output / f"{name}.json"
+        image = output / f"{name}.png"
         subprocess.run([
             "projections", "compare", f"{base}..{head}" if head else base,
             "-p", projection.name, "--definition-revision", "working-tree",
-            "--output", document,
+            "--output", document, "--html", output / f"{name}.html", "--png", image, "--fit",
         ], check=True)
     finally:
         config.unlink(missing_ok=True)
         projection.rmdir()
-    return json.loads(document.read_text())
+    return json.loads(document.read_text()), image
 
 
-def workflow(extraction):
-    items = {item["id"]: item for item in extraction["entities"]}
-    needs = {key: [] for key in items}
-    for edge in extraction["relationships"]:
-        if edge["kind"] == "precedes":
-            needs[edge["to"]].append(edge["from"])
+def trigger_changes(before, after):
+    def events(extraction):
+        trigger = next((item["data"] for item in extraction["entities"] if item["kind"] == "trigger"), {})
+        return {event["event"]: {f["key"]: f["values"] for f in event.get("filters", [])}
+                for event in trigger.get("events", [])}
 
-    levels = {}
-    for key in TopologicalSorter(needs).static_order():
-        levels[key] = 1 + max((levels[parent] for parent in needs[key]), default=0)
-    return items, needs, levels
-
-
-def fields(item, needs):
-    if not item:
-        return {}
-    data = item["data"].copy()
-    if item["kind"] == "trigger":
-        events = {}
-        for event in data.pop("events", []):
-            name = event["event"]
-            events[name] = None
-            for entry in event.get("filters", []):
-                events[f'{name} · {entry["key"]}'] = entry["values"]
-        return {**events, **data}
-
-    values = {}
-    if needs:
-        values["Needs"] = sorted(key.removeprefix("job:") for key in needs)
-    steps = data.pop("steps", {})
-    labels = {"if": "Condition", "name": "Run name", "uses": "Calls", "runsOn": "Runs on",
-              "timeoutMinutes": "Timeout in minutes"}
-    for key, value in data.items():
-        values[labels.get(key, key)] = value
-    if steps:
-        count = steps.get("run", 0)
-        values["Steps"] = f'{steps["total"]} total · {count} run step{"s" if count != 1 else ""}'
-        for action in steps.get("actions", []):
-            ref = "@" + action["ref"] if action.get("ref") else ""
-            values[f'Action · {action["action"]}{ref}'] = f'{action["count"]}×'
-    return values
+    old, new = events(before), events(after)
+    for event in sorted(old.keys() | new.keys()):
+        if event not in old:
+            yield f"Added {event}"
+        elif event not in new:
+            yield f"Removed {event}"
+        elif old[event] != new[event]:
+            left, right = old[event], new[event]
+            for key in sorted(left.keys() | right.keys()):
+                if key not in left:
+                    yield f"Added {event} {key} filter"
+                elif key not in right:
+                    yield f"Removed {event} {key} filter"
+                elif left[key] != right[key]:
+                    yield f"{event} {key} · {', '.join(left[key])} → {', '.join(right[key])}"
 
 
-def format_value(value):
-    if isinstance(value, list) and all(isinstance(v, str) for v in value):
-        value = ", ".join(value)
-    elif not isinstance(value, str):
-        value = json.dumps(value, ensure_ascii=False)
-    return value
-
-
-def row(label, value, style):
-    return f'<div class="{style}"><b>{label}</b><code>{escape(format_value(value))}</code></div>'
-
-
-def differences(before, after):
-    for key in before:
-        if key in after and before[key] != after[key]:
-            yield f"<p>{escape(key)}</p>"
-            yield row("Before", before[key], "was")
-            yield row("After", after[key], "now")
-
-    for source, other, label, style in [(before, after, "Removed", "was"), (after, before, "Added", "now")]:
-        lines = []
-        for key, value in source.items():
-            if key not in other:
-                lines.append(key if value is None else f"{key} · {format_value(value)}")
-        if lines:
-            yield row(label, "\n".join(lines), style)
-
-
-def timeline(before, after):
-    old, old_needs, old_level = workflow(before)
-    new, new_needs, new_level = workflow(after)
-    groups = {}
-    for key in sorted(old.keys() | new.keys()):
-        item = new.get(key) or old[key]
-        left = fields(old.get(key), old_needs.get(key))
-        right = fields(new.get(key), new_needs.get(key))
-        if left == right and key in old and key in new:
-            continue
-
-        identifier = ""
-        if item["kind"] == "trigger":
-            level, title = 0, "Triggers"
-            if not left or not right:
-                left.pop("workflow", None)
-                right.pop("workflow", None)
-        else:
-            level = new_level[key] if key in new else old_level[key]
-            status = "Added" if key not in old else "Removed" if key not in new else "Modified"
-            title = f'{status} · {item["label"]}'
-            job_id = key.removeprefix("job:")
-            if job_id != item["label"]:
-                identifier = f"<small>{escape(job_id)}</small>"
-            if status != "Modified" and item["data"].get("name") == item["label"]:
-                left.pop("Run name", None)
-                right.pop("Run name", None)
-
-        changes = "".join(differences(left, right))
-        card = f"<article><h4>{escape(title)}</h4>{identifier}{changes}</article>"
-        groups.setdefault(level, []).append(card)
-    return "".join(f'<li>{"".join(groups[level])}</li>' for level in sorted(groups))
-
-
-def section(path, comparison):
+def describe_changes(comparison):
     before = comparison["before"]["extraction"]
     after = comparison["after"]["extraction"]
-    workflow_name = next((item["data"].get("workflow") for side in (after, before)
-                          for item in side["entities"] if item["kind"] == "trigger"), None)
-    if not comparison["comparison"]["changes"]:
-        status = "Review YAML"
-        content = "<p>The file changed, but Projections found no change to the workflow graph.</p>"
+    entities = {item["id"]: item for side in (before, after) for item in side["entities"]}
+    workflow = entities.get("trigger:on", {}).get("data", {}).get("workflow")
+    if before["presence"] == "absent":
+        status = "Added"
+    elif after["presence"] == "absent":
+        status = "Removed"
     else:
         status = "Modified"
-        if before["presence"] == "absent":
-            status = "Added"
-        elif after["presence"] == "absent":
-            status = "Removed"
-        cards = timeline(before, after)
-        content = f"<ol>{cards}</ol>" if cards else "<p>Review the YAML for changes outside the displayed fields.</p>"
+
+    changes = comparison["comparison"]["changes"]
+    if not changes:
+        return workflow, "Review YAML", "The file changed, but Projections found no change to the workflow graph."
+
+    triggers = "".join(f"<p>{escape(line)}</p>" for line in trigger_changes(before, after))
+    lines = []
+    for change in changes:
+        if change["collection"] != "entities":
+            continue
+        item = entities[change["id"]]
+        if item["kind"] != "trigger":
+            lines.append(f'<li class="{change["status"]}">{change["status"].title()} · {escape(item["label"])}</li>')
+    dependencies = sum(c["id"].startswith("precedes:") for c in changes)
+    if dependencies:
+        lines.append(f'<li>Changed dependencies · {dependencies}</li>')
+    return workflow, status, triggers + "<ul>" + "".join(lines) + "</ul>"
+
+
+def section(path, comparison, image):
+    workflow, status, summary = describe_changes(comparison)
+    graph = ""
+    if comparison["comparison"]["changes"]:
+        data = base64.b64encode(image.read_bytes()).decode("ascii")
+        graph = f"""
+        <label>
+          <input type="checkbox"> View at full size
+          <span><img src="data:image/png;base64,{data}" alt="Workflow changes for {escape(path)}"></span>
+        </label>"""
     return f"""
     <section>
-      <header><h3>{escape(workflow_name or Path(path).stem)}</h3><b>{status}</b></header>
-      <small>{escape(path)}</small>
-      {content}
+      <header><h3>{escape(workflow or Path(path).stem)}</h3><b>{status}</b></header>
+      <code>{escape(path)}</code>
+      <div>{summary}</div>
+      {graph}
     </section>"""
 
 
@@ -190,9 +134,9 @@ def workflow_sections(paths, base, head, output):
     unmodeled = []
     for path in paths:
         print(f"Comparing {path}", flush=True)
-        comparison = compare(path, base, head, output)
+        comparison, image = compare(path, base, head, output)
         group = sections if comparison["comparison"]["changes"] else unmodeled
-        group.append(section(path, comparison))
+        group.append(section(path, comparison, image))
     return "".join(sections + unmodeled)
 
 
@@ -206,7 +150,7 @@ def demo(output):
         base = git("rev-parse", "--verify", f"{head}^")
         directory = output / f"pr-{number}"
         directory.mkdir()
-        sections.append(f"<h2>PR #{number} · {title}</h2><small>{base[:12]} → {head[:12]}</small>")
+        sections.append(f"<h2>PR #{number} · {title}</h2><code>{base[:12]} → {head[:12]}</code>")
         sections.append(workflow_sections(changed_workflows(base, head), base, head, directory))
     return "".join(sections)
 
@@ -226,7 +170,7 @@ def main():
     if args.demo:
         output = Path(tempfile.mkdtemp(dir=root, prefix="demo-"))
         title = "CI projections demo"
-        subtitle = "Two examples from merged pull requests."
+        subtitle = "Two examples from merged pull requests. The diagrams show the original workflow changes."
         sections = demo(output)
     else:
         head = git("rev-parse", "--verify", "--end-of-options", f"{args.head}^{{commit}}") if args.head else None

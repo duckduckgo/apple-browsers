@@ -5513,6 +5513,7 @@ class MainViewController: UIViewController {
             // from appearing during user-initiated sign-out.
             tunnelDefaults.suppressEntitlementMessaging = true
 
+            await networkProtectionTunnelController.prepareForVPNRemoval()
             await networkProtectionTunnelController.stop()
             await networkProtectionTunnelController.removeVPN(reason: .signedOut)
 

@@ -16,6 +16,8 @@
 //  limitations under the License.
 //
 
+#if os(macOS)
+
 import Combine
 import Foundation
 import os.log
@@ -176,3 +178,5 @@ private final class Locked<Value>: @unchecked Sendable {
         return body(&value)
     }
 }
+
+#endif

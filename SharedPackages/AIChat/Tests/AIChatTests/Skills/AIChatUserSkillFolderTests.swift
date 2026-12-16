@@ -16,6 +16,8 @@
 //  limitations under the License.
 //
 
+#if os(macOS)
+
 import Foundation
 import Testing
 @testable import AIChat
@@ -219,3 +221,5 @@ enum SkillFolderFixture {
         }
     }
 }
+
+#endif

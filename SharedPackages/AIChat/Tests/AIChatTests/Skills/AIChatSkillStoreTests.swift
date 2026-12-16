@@ -16,6 +16,8 @@
 //  limitations under the License.
 //
 
+#if os(macOS)
+
 import Combine
 import Foundation
 import Testing
@@ -240,3 +242,5 @@ private final class FlagState: @unchecked Sendable {
 private extension Array where Element == AIChatSkill {
     var sortedByName: [AIChatSkill] { sorted { $0.name < $1.name } }
 }
+
+#endif

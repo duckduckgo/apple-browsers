@@ -16,6 +16,8 @@
 //  limitations under the License.
 //
 
+#if os(macOS)
+
 import CoreServices
 import Foundation
 import os.log
@@ -229,3 +231,5 @@ public final class AIChatUserSkillFolder: @unchecked Sendable {
         }
     }
 }
+
+#endif

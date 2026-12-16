@@ -111,7 +111,7 @@ final class AutoClearUITests: UITestCase {
 
         let toggle = app.switches.matching(identifier: "AutoclearEnabledToggle").firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: UITestTimeouts.elementExistence))
-        let nativeSwitch = toggle.switches.matching(identifier: "").element
+        let nativeSwitch = toggle.switches.firstMatch
         let autoClearSwitch = nativeSwitch.exists ? nativeSwitch : toggle
         XCTAssertEqual(autoClearSwitch.value as? String, "0")
         autoClearSwitch.tapWhenHittable(in: app)

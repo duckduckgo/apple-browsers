@@ -566,11 +566,11 @@ extension AIChatUserScript: AIChatBrowserToolsPushing {
             return
         }
         guard isClientToolsPage(webView.url) else {
-            Logger.aiChat.info("Skills list_changed not pushed: page host \(webView.url?.host ?? "nil", privacy: .public) is not Duck.ai")
+            Logger.aiChat.info("Skills list_changed not pushed: page host \(webView.url?.host ?? "nil", privacy: .private) is not Duck.ai")
             return
         }
         broker.push(method: AIChatUserScriptMessages.skillsListChanged.rawValue, params: [String: String](), for: self, into: webView)
-        Logger.aiChat.info("Skills list_changed pushed to \(webView.url?.host ?? "nil", privacy: .public)")
+        Logger.aiChat.info("Skills list_changed pushed to \(webView.url?.host ?? "nil", privacy: .private)")
     }
 
     @MainActor

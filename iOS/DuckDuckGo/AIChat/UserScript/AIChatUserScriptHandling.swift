@@ -257,7 +257,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private var openLinkHandler: ((URL) -> Void)?
     private var chatStatusHandler: (@MainActor (AIChatStatusValue) -> Void)?
     private weak var metricReportingHandler: (any AIChatMetricReportingHandling)?
-    private let experimentalAIChatManager: ExperimentalAIChatManager
     private let syncHandler: AIChatSyncHandling
     private let bonusHandler: AIChatBonusHandling
     private let featureFlagger: FeatureFlagger
@@ -326,8 +325,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     /// Parameter is the request reason (e.g., `.userAction` for manual attach).
     private var pageContextProvider: PageContextAsyncProvider?
 
-    init(experimentalAIChatManager: ExperimentalAIChatManager,
-         syncHandler: AIChatSyncHandling,
+    init(syncHandler: AIChatSyncHandling,
          bonusHandler: AIChatBonusHandling,
          featureFlagger: FeatureFlagger,
          keyValueStore: KeyValueStoring = UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults(),
@@ -348,7 +346,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
          },
          homepageAiChatsProvider: HomepageAiChatsProvider? = nil,
          bonusMessageLog: AIChatBonusMessageLogging? = nil) {
-        self.experimentalAIChatManager = experimentalAIChatManager
         self.syncHandler = syncHandler
         self.bonusHandler = bonusHandler
         self.bonusMessageLog = bonusMessageLog
@@ -611,7 +608,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             supportsClosingAIChat: defaults.supportsClosingAIChat,
             supportsOpeningSettings: defaults.supportsOpeningSettings,
             supportsNativePrompt: supportsNativePrompt,
-            supportsStandaloneMigration: experimentalAIChatManager.isStandaloneMigrationSupported,
             supportsNativeChatInput: supportsNativeChatInput,
             supportsURLChatIDRestoration: defaults.supportsURLChatIDRestoration,
             supportsFullChatRestoration: defaults.supportsFullChatRestoration,

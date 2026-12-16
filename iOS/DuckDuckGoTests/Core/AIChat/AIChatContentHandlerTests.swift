@@ -685,7 +685,6 @@ final class AIChatContentHandlerTests: XCTestCase {
     private func connectedScript(_ session: AIChatInitialPromptSession) -> AIChatUserScript {
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatContextualAttachMoreTabs])
         let nativeHandler = AIChatUserScriptHandler(
-            experimentalAIChatManager: ExperimentalAIChatManager(featureFlagger: featureFlagger),
             syncHandler: MockAIChatSyncHandling(), bonusHandler: MockAIChatBonusHandling(), featureFlagger: featureFlagger)
         let script = AIChatUserScript(handler: nativeHandler, debugSettings: MockAIChatDebugSettingsForTests())
         script.connectInitialPromptSession(session)

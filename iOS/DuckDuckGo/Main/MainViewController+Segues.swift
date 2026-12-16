@@ -615,7 +615,7 @@ extension MainViewController {
                                                   serpSettings: serpSettingsProvider,
                                                   maliciousSiteProtectionPreferencesManager: maliciousSiteProtectionPreferencesManager,
                                                   themeManager: themeManager,
-                                                  experimentalAIChatManager: ExperimentalAIChatManager(featureFlagger: featureFlagger),
+                                                  experimentalAIChatManager: ExperimentalAIChatManager(),
                                                   privacyConfigurationManager: privacyConfigurationManager,
                                                   keyValueStore: keyValueStore,
                                                   contentBlockingAssetsPublisher: contentBlockingAssetsPublisher,

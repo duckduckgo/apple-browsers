@@ -165,7 +165,6 @@ final class AIChatNativeConfigValuesTests: XCTestCase {
             supportsClosingAIChat: true,
             supportsOpeningSettings: true,
             supportsNativePrompt: true,
-            supportsStandaloneMigration: false,
             supportsNativeChatInput: false,
             supportsURLChatIDRestoration: false,
             supportsFullChatRestoration: false,

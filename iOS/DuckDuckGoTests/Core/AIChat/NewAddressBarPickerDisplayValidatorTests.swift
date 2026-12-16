@@ -46,9 +46,7 @@ final class NewAddressBarPickerDisplayValidatorTests: XCTestCase {
         mockAppSettings = AppSettingsMock()
         mockKeyValueStore = MockKeyValueStore()
 
-        experimentalAIChatManager = ExperimentalAIChatManager(
-            featureFlagger: mockFeatureFlagger
-        )
+        experimentalAIChatManager = ExperimentalAIChatManager()
         pickerStorage = NewAddressBarPickerStore(keyValueStore: mockKeyValueStore)
         mockOnboardingSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
         mockStatisticsStore = MockStatisticsStore()

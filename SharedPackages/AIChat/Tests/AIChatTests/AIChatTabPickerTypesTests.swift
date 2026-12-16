@@ -159,7 +159,6 @@ final class AIChatTabPickerTypesTests: XCTestCase {
             supportsClosingAIChat: true,
             supportsOpeningSettings: true,
             supportsNativePrompt: true,
-            supportsStandaloneMigration: false,
             supportsNativeChatInput: false,
             supportsURLChatIDRestoration: false,
             supportsFullChatRestoration: false,

@@ -547,9 +547,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
                                              termsOfServiceWebRecordSource: DuckAiNativeStorageHandling? = nil,
                                              installDateProvider: @escaping () -> Date? = { nil },
                                              installTypeProvider: @escaping () -> AIChatInstallType = { .new }) -> AIChatUserScriptHandler {
-        let experimentalAIChatManager = ExperimentalAIChatManager(featureFlagger: mockFeatureFlagger)
         return AIChatUserScriptHandler(
-            experimentalAIChatManager: experimentalAIChatManager,
             syncHandler: mockAIChatSyncHandler,
             bonusHandler: mockBonusHandler,
             featureFlagger: mockFeatureFlagger,

@@ -17,22 +17,11 @@
 //  limitations under the License.
 //
 
-import Core
-import FeatureFlags_iOS
-import PrivacyConfig
-
 struct ExperimentalAIChatManager {
-    private let featureFlagger: FeatureFlagger
     private let aiChatContextualModeFeature: AIChatContextualModeFeatureProviding
 
-    init(featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
-         aiChatContextualModeFeature: AIChatContextualModeFeatureProviding = AIChatContextualModeFeature()) {
-        self.featureFlagger = featureFlagger
+    init(aiChatContextualModeFeature: AIChatContextualModeFeatureProviding = AIChatContextualModeFeature()) {
         self.aiChatContextualModeFeature = aiChatContextualModeFeature
-    }
-
-    var isStandaloneMigrationSupported: Bool {
-        featureFlagger.isFeatureOn(.standaloneMigration)
     }
 
     var isContextualDuckAIModeEnabled: Bool {

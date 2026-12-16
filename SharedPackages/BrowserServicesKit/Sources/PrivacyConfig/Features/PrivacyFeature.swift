@@ -385,9 +385,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Allows user to clear AI Chat history with the fire button or auto-clear
     case clearAIChatHistory
 
-    /// Enables native-side support for standalone migration flows in AI Chat
-    case standaloneMigration
-
     /// Enables Duck.ai query experiment during onboarding
     case onboardingDuckAIQueryExperiment
 

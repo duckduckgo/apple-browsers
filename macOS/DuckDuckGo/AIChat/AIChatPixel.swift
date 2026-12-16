@@ -561,7 +561,8 @@ enum AIChatPixel: PixelKit.Event {
                                            firstPromptNewInstall: Bool)
 
     /// Event Trigger: User taps a sidebar page-suggestion chip (a tailored prompt or "Ask about this page").
-    /// `suggestionId` is the FE's fixed catalog key; `pageType` is the FE's coarse page classification.
+    /// `suggestionId` is the FE's catalog key, or `custom` for a user's own skill (see `suggestionPixelID`);
+    /// `pageType` is the FE's coarse page classification.
     case aiChatSuggestionSelected(suggestionId: String, pageType: String)
 
     /// Event Trigger: The Duck.ai sidebar presents page-suggestion chips to the user.
@@ -1802,4 +1803,12 @@ enum AIChatVoiceChatStartFailedReason: String, CaseIterable {
     case micOsDenied = "mic_os_denied"
     /// Any other reason (transient WebKit error, hardware unavailable, etc.) — no action taken.
     case other
+}
+
+extension AIChatPixel {
+
+    /// A user skill's name is the user's own words, so it is reported as `custom`. Bundled skills and the FE's catalog keep their IDs.
+    static func suggestionPixelID(_ suggestionId: String, userSkillNames: Set<String>) -> String {
+        userSkillNames.contains(suggestionId.lowercased()) ? "custom" : suggestionId
+    }
 }

@@ -1223,7 +1223,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                               windowControllersManager: windowControllersManager,
                                                               historyCoordinator: historyCoordinator,
                                                               bookmarkManager: bookmarkManager,
-                                                              permissionManager: permissionManager)
+                                                              permissionManager: permissionManager,
+                                                              skillStore: aiChatSkillStore)
         notificationService = UserNotificationAuthorizationService()
 
         webCacheManager = WebCacheManager(fireproofDomains: fireproofDomains,

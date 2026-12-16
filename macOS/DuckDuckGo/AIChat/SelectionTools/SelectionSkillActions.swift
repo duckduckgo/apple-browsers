@@ -67,9 +67,12 @@ final class SelectionSkillActions {
         self.userLanguage = userLanguage
     }
 
-    /// The prompt the Summarize context menu item and shortcut send, whatever the skill's scope, as on Windows.
+    /// The prompt the Summarize context menu item and shortcut send, whatever the skill's scope, as on Windows. These
+    /// entry points offer no language choice, so a user prompt's `{language}` names the user's own, as the toolbar's
+    /// first choice does; Windows sends the placeholder as it is.
     func summarizePrompt() -> String {
-        promptOr(skill(named: AIChatBundledSkills.summarizeSelection)?.prompt, Self.defaultSummarizePrompt)
+        let prompt = promptOr(skill(named: AIChatBundledSkills.summarizeSelection)?.prompt, Self.defaultSummarizePrompt)
+        return AIChatSkillTemplate.applyingLanguage(userLanguage(), to: prompt)
     }
 
     /// The prompt every Translate entry point sends, whatever the skill's scope, as on Windows.

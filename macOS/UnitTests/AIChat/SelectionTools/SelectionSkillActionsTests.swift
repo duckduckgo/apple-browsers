@@ -125,6 +125,14 @@ struct SelectionSkillActionsTests {
         #expect(actions.translatePrompt(into: "fr") == "Translate the selected text into français.")
     }
 
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func fillsTheUsersLanguageIntoASummarizeOverride_ForTheOtherEntryPoints() {
+        userSkills.skills = [Self.skill("summarize-selection", "Summarize the selected text in {language}.")]
+
+        #expect(makeActions().summarizePrompt() == "Summarize the selected text in Deutsch.")
+    }
+
     // The script picks the writing system, so Traditional Chinese users don't get Simplified Chinese back.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))

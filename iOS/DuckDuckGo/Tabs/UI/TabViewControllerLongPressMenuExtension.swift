@@ -211,22 +211,20 @@ extension TabViewController {
 
     private func collectLongPressLinkPage(_ page: MultiTabAttachmentPage,
                                           selected: MultiTabAttachmentPage.State) async -> AIChatPageContextData? {
-        var navigation = selected.isInitialRequestPending ? nil : selected.identity
+        // Follow redirects while the preview is loading. Keep a preview that was already loaded when selected.
+        let selectedNavigation = selected.isLoaded && !selected.isLoading ? selected.identity : nil
         func matchesSelection(_ state: MultiTabAttachmentPage.State) -> Bool {
-            guard state.identity.webView == selected.identity.webView, !state.hasTerminatedProcess else { return false }
-            if navigation == nil, !state.isInitialRequestPending {
-                navigation = state.identity
-            }
-            return navigation == nil || state.identity == navigation
+            state.identity.webView == selected.identity.webView && !state.hasTerminatedProcess
+                && (selectedNavigation == nil || state.identity == selectedNavigation)
         }
 
         guard let state = page.state(), matchesSelection(state) else { return nil }
-        if !state.isLoaded {
+        if !state.isLoaded || state.isLoading {
             let ready = page.changes.compactMap { page.state() }
-                .filter { !matchesSelection($0) || $0.isLoaded }.eraseToAnyPublisher()
+                .filter { !matchesSelection($0) || ($0.isLoaded && !$0.isLoading) }.eraseToAnyPublisher()
             _ = await MultiTabAttachmentWaiter.firstValue(from: ready, timeout: 5)
         }
-        guard let state = page.state(), matchesSelection(state), state.isLoaded, state.isAttachable,
+        guard let state = page.state(), matchesSelection(state), state.isLoaded, !state.isLoading, state.isAttachable,
               !isBackgroundLinkAttachment || !specialErrorPageNavigationHandler.isSpecialErrorPageVisible,
               let url = state.url else { return nil }
         let result = await page.collect(url) {

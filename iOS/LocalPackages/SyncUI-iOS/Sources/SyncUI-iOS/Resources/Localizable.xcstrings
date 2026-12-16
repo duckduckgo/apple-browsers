@@ -656,7 +656,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Resume your Sync & Backup session to restore your bookmarks, passwords, and more, or continue with a new setup."
           }
         },
@@ -818,7 +818,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Resume Sync & Backup"
           }
         },
@@ -980,7 +980,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Continue Setup"
           }
         },
@@ -1142,7 +1142,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Your previous Sync & Backup session is ready."
           }
         },
@@ -1304,7 +1304,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "If you reinstall the DuckDuckGo app, we'll ask if you want to restore your data on this device."
           }
         },
@@ -1466,7 +1466,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Restore on App Reinstall"
           }
         },
@@ -1628,7 +1628,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Restore on App Reinstall"
           }
         },
@@ -1790,7 +1790,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Off"
           }
         },
@@ -1952,7 +1952,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "On"
           }
         },
@@ -2114,7 +2114,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Back"
           }
         },
@@ -3243,7 +3243,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Some bookmarks are not syncing due to excessively long content in certain fields."
           }
         },
@@ -3405,7 +3405,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Camera is Unavailable"
           }
         },
@@ -3567,7 +3567,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Cancel"
           }
         },
@@ -3729,7 +3729,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Copy"
           }
         },
@@ -4858,7 +4858,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Some passwords are not syncing due to excessively long content in certain fields."
           }
         },
@@ -5020,7 +5020,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Some credit cards are not syncing due to excessively long content in certain fields."
           }
         },
@@ -6149,7 +6149,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Done"
           }
         },
@@ -6311,7 +6311,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Keep Bookmarks Icons Updated"
           }
         },
@@ -6473,7 +6473,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Do you want this device to automatically download icons for any new bookmarks synced from your other devices? This will expose the download to your network any time a bookmark is synced."
           }
         },
@@ -6635,7 +6635,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Download Missing Icons?"
           }
         },
@@ -6797,7 +6797,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Not Now"
           }
         },
@@ -6959,7 +6959,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Manage Bookmarks"
           }
         },
@@ -7121,7 +7121,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Manage passwords…"
           }
         },
@@ -7283,7 +7283,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Manage Credit Cards…"
           }
         },
@@ -7445,7 +7445,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recover Synced Data"
           }
         },
@@ -7607,7 +7607,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "You’ll need the Recovery Code you got when you set up Sync & Backup. You may have saved it as a PDF on the device you used."
           }
         },
@@ -7769,7 +7769,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recover your synced data"
           }
         },
@@ -7931,7 +7931,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Reconnecting to sync your bookmarks, saved logins, and other devices."
           }
         },
@@ -8093,7 +8093,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Connecting..."
           }
         },
@@ -8255,7 +8255,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recovering Data"
           }
         },
@@ -8417,7 +8417,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Remove Device"
           }
         },
@@ -8579,7 +8579,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "You have no recent activity"
           }
         },
@@ -8741,7 +8741,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recently synced or removed devices:"
           }
         },
@@ -8903,7 +8903,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Just now"
           }
         },
@@ -9065,7 +9065,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Device activity is temporarily unavailable"
           }
         },
@@ -9227,7 +9227,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Not yet reviewed"
           }
         },
@@ -9389,7 +9389,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Only this device is synced"
           }
         },
@@ -9551,7 +9551,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Removed"
           }
         },
@@ -9713,7 +9713,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "%1$@ - %2$@"
           }
         },
@@ -9875,7 +9875,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Synced"
           }
         },
@@ -10037,7 +10037,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Device Activity"
           }
         },
@@ -10199,7 +10199,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Share Download Link"
           }
         },
@@ -10361,7 +10361,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "To download DuckDuckGo on desktop or another mobile device, visit:"
           }
         },
@@ -10523,7 +10523,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Get DuckDuckGo on other devices to sync with this one"
           }
         },
@@ -10685,7 +10685,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Get DuckDuckGo"
           }
         },
@@ -10847,7 +10847,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Install the DuckDuckGo browser on your devices to start securely syncing your bookmarks and autofill data:"
           }
         },
@@ -11009,7 +11009,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "%@ has been added to Sync & Backup."
           }
         },
@@ -11171,7 +11171,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "%d more"
           }
         },
@@ -11333,7 +11333,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "%@ have been added to Sync & Backup."
           }
         },
@@ -11495,7 +11495,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "New synced devices"
           }
         },
@@ -11657,7 +11657,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Review Activity"
           }
         },
@@ -11819,7 +11819,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "New synced device"
           }
         },
@@ -11981,7 +11981,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Get notified whenever a new device is added to Sync & Backup."
           }
         },
@@ -12143,7 +12143,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Enable Notifications"
           }
         },
@@ -12305,7 +12305,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Notify on New Connections"
           }
         },
@@ -12467,7 +12467,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Enable notifications for DuckDuckGo in system Settings to turn on New Device Notifications."
           }
         },
@@ -12629,7 +12629,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Go to Settings…"
           }
         },
@@ -12791,7 +12791,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Requires notification permission for DuckDuckGo"
           }
         },
@@ -12953,7 +12953,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Notify on New Connections"
           }
         },
@@ -13115,7 +13115,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "go to %@ and Copy Text Code."
           }
         },
@@ -13277,7 +13277,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Enter the Sync code"
           }
         },
@@ -13439,7 +13439,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open another %@"
           }
         },
@@ -13601,7 +13601,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Scan QR Code to Sync"
           }
         },
@@ -13763,7 +13763,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "go to %@ to get the QR Code."
           }
         },
@@ -13925,7 +13925,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open %@,"
           }
         },
@@ -14087,7 +14087,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo"
           }
         },
@@ -14249,7 +14249,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Scan from another device"
           }
         },
@@ -14411,7 +14411,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "go to %@ and scan this code:"
           }
         },
@@ -14573,7 +14573,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "QR code"
           }
         },
@@ -14735,7 +14735,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Go to Settings"
           }
         },
@@ -14897,7 +14897,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "A device password is required to use Sync & Backup."
           }
         },
@@ -15059,7 +15059,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Secure Your Device to Use Sync & Backup"
           }
         },
@@ -15221,7 +15221,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recovery"
           }
         },
@@ -15383,7 +15383,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Don’t have another device right now? Sync this device only and sync with another one later."
           }
         },
@@ -15545,7 +15545,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Do you have another device nearby? Sync your devices."
           }
         },
@@ -15707,7 +15707,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Loads icons from websites you've bookmarked. Icon downloads are exposed to your network."
           }
         },
@@ -15869,7 +15869,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Load Bookmark Icons"
           }
         },
@@ -16031,7 +16031,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Bookmarks"
           }
         },
@@ -16193,7 +16193,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Use the same favorite bookmarks on mobile and desktop."
           }
         },
@@ -16355,7 +16355,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Share Favorites Across Devices"
           }
         },
@@ -16517,7 +16517,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Check your other device."
           }
         },
@@ -16679,7 +16679,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync & Backup is end-to-end encrypted on all your devices."
           }
         },
@@ -16841,7 +16841,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Copy Recovery Code"
           }
         },
@@ -17003,7 +17003,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Permanently Delete"
           }
         },
@@ -17165,7 +17165,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "You Can’t Undo This Action."
           }
         },
@@ -17327,7 +17327,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Use this code to restore your data if you lose access to your devices. Keep it safe."
           }
         },
@@ -17489,7 +17489,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "This device"
           }
         },
@@ -17651,7 +17651,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "%@ has been added to Sync & Backup."
           }
         },
@@ -17813,7 +17813,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Download Recovery Code"
           }
         },
@@ -17975,7 +17975,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Download"
           }
         },
@@ -18137,7 +18137,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Download Your Recovery Code"
           }
         },
@@ -18299,7 +18299,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Your bookmarks, autofill data, and Duck.ai chats are being synced and backed up with end-to-end encryption."
           }
         },
@@ -18461,7 +18461,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Your bookmarks and autofill data are being synced with end-to-end encryption."
           }
         },
@@ -18623,7 +18623,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo is in sync"
           }
         },
@@ -18785,7 +18785,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Example Code:"
           }
         },
@@ -18947,7 +18947,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open your other %@"
           }
         },
@@ -19109,7 +19109,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Paste Sync Code"
           }
         },
@@ -19271,7 +19271,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Go to **Sync & Backup** › **Sync With Another Device** › **Copy Text Code**."
           }
         },
@@ -19433,7 +19433,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Enter the Sync code."
           }
         },
@@ -19595,7 +19595,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Get Our Desktop Browser"
           }
         },
@@ -19757,7 +19757,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "I Have a Recovery Code"
           }
         },
@@ -19919,7 +19919,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync your autofill data and bookmarks, end-to-end encrypted across your DuckDuckGo apps."
           }
         },
@@ -20081,7 +20081,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync and back up your autofill data, bookmarks, and Duck.ai chats, end-to-end encrypted across your DuckDuckGo apps."
           }
         },
@@ -20243,7 +20243,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Keep DuckDuckGo in sync"
           }
         },
@@ -20405,7 +20405,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "\"%@\" will no longer be able to access your synced data on other devices."
           }
         },
@@ -20567,7 +20567,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Synced"
           }
         },
@@ -20729,7 +20729,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "\"%@\" will no longer be able to access your synced data on other devices if this is turned off."
           }
         },
@@ -20891,7 +20891,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "My Devices"
           }
         },
@@ -21053,7 +21053,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recover Synced Data"
           }
         },
@@ -21215,7 +21215,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recovering data"
           }
         },
@@ -21377,7 +21377,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Recovery Code"
           }
         },
@@ -21539,7 +21539,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "End-to-end encrypted on all your devices."
           }
         },
@@ -21701,7 +21701,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync & Backup enabled"
           }
         },
@@ -21863,7 +21863,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Use this code to restore your data if you lose access to this device. Sync & Backup data can’t be recovered after 18 months of inactivity. [Learn More](%@)"
           }
         },
@@ -22025,7 +22025,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Remove"
           }
         },
@@ -22187,7 +22187,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "\"%@\" will no longer be able to access your synced data. Bookmarks, Autofill data and Duck.ai chats will remain on your devices."
           }
         },
@@ -22349,7 +22349,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Remove %@ from Sync & Backup?"
           }
         },
@@ -22511,7 +22511,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo App"
           }
         },
@@ -22673,7 +22673,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Connecting…"
           }
         },
@@ -22835,7 +22835,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Come back to this device after pasting the code."
           }
         },
@@ -22997,7 +22997,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Paste the code on your other device"
           }
         },
@@ -23159,7 +23159,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Verifying code"
           }
         },
@@ -23321,7 +23321,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Share Code"
           }
         },
@@ -23483,7 +23483,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Change Permissions"
           }
         },
@@ -23645,7 +23645,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Camera permissions are needed if you want to sync scanning the QR code."
           }
         },
@@ -23807,7 +23807,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo needs to access your camera."
           }
         },
@@ -23969,7 +23969,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Close"
           }
         },
@@ -24131,7 +24131,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo for Desktop"
           }
         },
@@ -24293,7 +24293,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Got It"
           }
         },
@@ -24455,7 +24455,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Scan QR code to sync."
           }
         },
@@ -24617,7 +24617,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "On %@,\ngo to **Sync & Backup** › **Sync With Another Device**"
           }
         },
@@ -24779,7 +24779,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Enter Code"
           }
         },
@@ -24941,7 +24941,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Scan QR"
           }
         },
@@ -25103,7 +25103,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Off"
           }
         },
@@ -25265,7 +25265,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "On"
           }
         },
@@ -25427,7 +25427,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Copy Text Code"
           }
         },
@@ -25589,7 +25589,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "On another device, open %@"
           }
         },
@@ -25751,7 +25751,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Go to **Sync & Backup** › **Sync With Another Device** and scan this code:"
           }
         },
@@ -25913,7 +25913,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Scan or Copy Code"
           }
         },
@@ -26075,7 +26075,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync This Device Only"
           }
         },
@@ -26237,7 +26237,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync This Device"
           }
         },
@@ -26399,7 +26399,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Turn Off and Delete Server Data"
           }
         },
@@ -26561,7 +26561,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server."
           }
         },
@@ -26723,7 +26723,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Also delete server data?"
           }
         },
@@ -26885,7 +26885,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Turn off Sync & Backup and delete all synced data from the server and deactivate your recovery code."
           }
         },
@@ -27047,7 +27047,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Turns off Sync & Backup and deletes your synced data from the server."
           }
         },
@@ -27209,7 +27209,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Turn Off Sync & Backup?"
           }
         },
@@ -27371,7 +27371,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Turn Off Sync & Backup"
           }
         },
@@ -27533,7 +27533,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync With Another Device"
           }
         },
@@ -27695,7 +27695,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync & Backup"
           }
         },
@@ -27857,7 +27857,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sorry, but Sync & Backup is currently unavailable. Please try again later."
           }
         },
@@ -28019,7 +28019,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sorry, but Sync & Backup is no longer available in this app version. Please update DuckDuckGo to the latest version to continue."
           }
         },
@@ -28181,7 +28181,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Sync & Backup is Unavailable"
           }
         },
@@ -28343,7 +28343,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "This Device"
           }
         },

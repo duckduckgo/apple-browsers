@@ -37,7 +37,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Allow Once"
           }
         },
@@ -199,7 +199,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Allow While Using Site"
           }
         },
@@ -361,7 +361,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "“%@” website wants to access your camera and microphone"
           }
         },
@@ -523,7 +523,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "“%@” website wants to access your camera"
           }
         },
@@ -685,7 +685,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Deny"
           }
         },
@@ -847,7 +847,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "We’ll anonymize your location and use it to deliver better results, closer to you."
           }
         },
@@ -1009,7 +1009,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "“duckduckgo.com” wants to access your location"
           }
         },
@@ -1171,7 +1171,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "“%@” website wants to access your location"
           }
         },
@@ -1333,7 +1333,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "“%@” website wants to access your microphone"
           }
         },
@@ -1495,7 +1495,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Never Allow"
           }
         },
@@ -1657,7 +1657,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "%@, in use"
           }
         },
@@ -1819,7 +1819,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "%@, paused"
           }
         },
@@ -1981,7 +1981,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Always Allow"
           }
         },
@@ -2143,7 +2143,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Ask Each Time"
           }
         },
@@ -2305,7 +2305,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Camera"
           }
         },
@@ -2467,7 +2467,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Close"
           }
         },
@@ -2629,7 +2629,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Go to System Settings"
           }
         },
@@ -2791,7 +2791,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Location"
           }
         },
@@ -2953,7 +2953,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Microphone"
           }
         },
@@ -3115,7 +3115,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Never Allow"
           }
         },
@@ -3277,7 +3277,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Reload the page for changes to take effect."
           }
         },
@@ -3439,7 +3439,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo needs to access your %@, if you want to use related features on this site."
           }
         },
@@ -3601,7 +3601,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "camera"
           }
         },
@@ -3763,7 +3763,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "location"
           }
         },
@@ -3925,7 +3925,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "microphone"
           }
         },
@@ -4087,7 +4087,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Remove Permissions"
           }
         },
@@ -4249,7 +4249,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Permissions for “%@”"
           }
         },
@@ -4411,7 +4411,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Camera and microphone permissions are needed if you want to use related features on this site."
           }
         },
@@ -4573,7 +4573,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo needs to access your camera and microphone"
           }
         },
@@ -4735,7 +4735,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Camera permissions are needed if you want to use camera features on this site."
           }
         },
@@ -4897,7 +4897,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo needs to access your camera"
           }
         },
@@ -5059,7 +5059,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Cancel"
           }
         },
@@ -5221,7 +5221,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Change Permissions"
           }
         },
@@ -5383,7 +5383,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Location permissions are needed if you want to use location features on this site."
           }
         },
@@ -5545,7 +5545,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo needs to access your location"
           }
         },
@@ -5707,7 +5707,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Microphone permissions are needed if you want to use microphone features on this site."
           }
         },
@@ -5869,7 +5869,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo needs to access your microphone"
           }
         },
@@ -6031,7 +6031,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo couldn’t give camera access to this site"
           }
         },
@@ -6193,7 +6193,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo couldn’t give camera and microphone access to this site"
           }
         },
@@ -6355,7 +6355,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo couldn’t share location with this site"
           }
         },
@@ -6517,7 +6517,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo couldn’t give microphone access to this site"
           }
         },
@@ -6679,7 +6679,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Microphone permissions are needed if you want to use Voice Chat in Duck.ai."
           }
         },
@@ -6841,7 +6841,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Microphone permissions are needed if you want to use our Private Voice Search."
           }
         },
@@ -7003,7 +7003,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Hide Voice Search"
           }
         },
@@ -7165,7 +7165,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo needs to access your microphone"
           }
         },
@@ -7327,7 +7327,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Microphone permissions are needed if you want to use our private voice features."
           }
         },

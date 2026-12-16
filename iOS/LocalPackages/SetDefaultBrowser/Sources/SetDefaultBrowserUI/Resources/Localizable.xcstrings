@@ -37,7 +37,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Set As Default Browser"
           }
         },
@@ -199,7 +199,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Don’t Ask Again"
           }
         },
@@ -522,7 +522,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open Links With DuckDuckGo"
           }
         },
@@ -684,7 +684,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Maybe Later"
           }
         },
@@ -846,7 +846,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo has protections other browsers don’t."
           }
         },
@@ -1008,7 +1008,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Make us your default browser so all site links open in DuckDuckGo."
           }
         },
@@ -1170,7 +1170,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Let DuckDuckGo protect more of what you do online"
           }
         },

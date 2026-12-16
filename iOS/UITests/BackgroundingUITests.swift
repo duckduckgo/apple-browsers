@@ -41,9 +41,7 @@ final class BackgroundingUITests: UITestCase {
                 .matching(NSPredicate(format: "identifier IN %@", ["PrivacyIcon", "privacy-icon-shield.button"]))
                 .firstMatch
             privacyShield.tapWhenHittable(in: app)
-            let privacyDashboard = app.otherElements
-                .matching(NSPredicate(format: "label == %@", "DuckDuckGo"))
-                .firstMatch
+            let privacyDashboard = app.webViews["PrivacyDashboard.WebView"]
             let initialProtectionsStatus = privacyDashboard.textFields
                 .matching(NSPredicate(format: "value == %@ OR value == %@", protectionsEnabledStatus, protectionsDisabledStatus))
                 .firstMatch
@@ -54,16 +52,14 @@ final class BackgroundingUITests: UITestCase {
                 privacyDashboard.switches["Enable Protections"].tapWhenHittable(in: app)
                 privacyShield.tapWhenHittable(in: app)
             }
-            let enabledPrivacyDashboard = app.otherElements
-                .matching(NSPredicate(format: "label == %@", "DuckDuckGo"))
-                .firstMatch
+            let enabledPrivacyDashboard = app.webViews["PrivacyDashboard.WebView"]
             let enabledProtectionsStatus = enabledPrivacyDashboard.textFields
                 .matching(NSPredicate(format: "value == %@", protectionsEnabledStatus))
                 .firstMatch
             XCTAssertTrue(
                 enabledProtectionsStatus.waitForExistence(timeout: timeout),
                 "Privacy protections could not be enabled for the page.")
-            app.buttons["Done"].tapWhenHittable(in: app)
+            privacyDashboard.buttons["Done"].tapWhenHittable(in: app)
             backgroundAndResumeApp()
             app.assertPageContains(pageTitle)
         }
@@ -74,16 +70,14 @@ final class BackgroundingUITests: UITestCase {
                 .matching(NSPredicate(format: "identifier IN %@", ["PrivacyIcon", "privacy-icon-shield.button"]))
                 .firstMatch
             privacyShield.tapWhenHittable(in: app)
-            let privacyDashboard = app.otherElements
-                .matching(NSPredicate(format: "label == %@", "DuckDuckGo"))
-                .firstMatch
+            let privacyDashboard = app.webViews["PrivacyDashboard.WebView"]
             let protectionsStatus = privacyDashboard.textFields
                 .matching(NSPredicate(format: "value == %@", protectionsEnabledStatus))
                 .firstMatch
             XCTAssertTrue(
                 protectionsStatus.waitForExistence(timeout: timeout),
                 "Privacy protections were not shown as enabled for the page.")
-            app.buttons["Done"].tapWhenHittable(in: app)
+            privacyDashboard.buttons["Done"].tapWhenHittable(in: app)
         }
 
         XCTContext.runActivity(named: "Background from a new tab and check Settings") { _ in
@@ -91,13 +85,13 @@ final class BackgroundingUITests: UITestCase {
             backgroundAndResumeApp()
             app.dismissAddressBarEditing()
             app.browserWindow.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
-            app.buttons["Settings"].tapWhenHittable(in: app)
-            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: timeout))
+            app.buttons["Browser.Menu.Settings"].tapWhenHittable(in: app)
+            XCTAssertTrue(app.buttons["Settings.Button.Done"].waitForExistence(timeout: timeout))
             XCTAssertTrue(
                 app.descendants(matching: .any)["Settings.ListItem.Field_DefaultBrowser"]
                     .waitForExistence(timeout: timeout),
                 "The Default Browser setting was not shown.")
-            app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
+            app.buttons["Settings.Button.Done"].tapWhenHittable(in: app)
         }
 
         XCTContext.runActivity(named: "Verify the saved bookmark and both tabs") { _ in

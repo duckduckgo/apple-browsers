@@ -152,7 +152,7 @@ final class DefaultStripePurchaseFlow: StripePurchaseFlow {
             return .success(subscription)
         }
         Logger.subscriptionStripePurchaseFlow.error("Subscription not active or entitlements missing after the purchase, marking activation as pending")
-        subscriptionManager.markActivationPending()
+        subscriptionManager.markActivationPending(isFreeTrial: nil)
         return .failure(.missingEntitlements)
     }
 

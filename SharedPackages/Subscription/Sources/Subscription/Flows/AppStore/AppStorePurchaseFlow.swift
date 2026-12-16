@@ -328,6 +328,8 @@ final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         if case .success = result {
             pendingTransactionHandler?.handleSubscriptionActivated()
             subscriptionManager.reportPurchase(isFreeTrial: isFreeTrial)
+        } else if case .failure(.missingEntitlements) = result {
+            subscriptionManager.markActivationPending(isFreeTrial: isFreeTrial)
         }
         return result
     }
@@ -345,7 +347,6 @@ final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
             if subscription.isActive {
                 if refreshedToken.decodedAccessToken.subscriptionEntitlements.isEmpty {
                     Logger.subscriptionAppStorePurchaseFlow.error("Missing entitlements")
-                    subscriptionManager.markActivationPending()
                     return .failure(.missingEntitlements)
                 } else {
                     return .success(.completed)

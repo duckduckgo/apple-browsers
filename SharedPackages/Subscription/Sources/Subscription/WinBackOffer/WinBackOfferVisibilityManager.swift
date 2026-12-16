@@ -83,6 +83,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     /// The latest subscription read while the feature flag was off. Its churn is recorded once the flag is on.
     private var subscriptionAwaitingChurnCheck: DuckDuckGoSubscription?
     private var subscriptionObservation: AnyCancellable?
+    private var featureFlagObservation: AnyCancellable?
 
     public init(subscriptionManager: any SubscriptionStatusProviding,
                 winbackOfferStore: any WinbackOfferStoring,
@@ -98,7 +99,8 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         self.timeBeforeOfferAvailability = timeBeforeOfferAvailability
 
         observeSubscriptionDidChange()
-        if isWinBackOfferFeatureFlagOn {
+        observeFeatureFlagUpdates()
+        if isFeatureEnabled {
             checkSubscriptionIfNeeded()
         }
     }
@@ -160,19 +162,26 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         set { winbackOfferStore.didDismissUrgencyMessage = newValue }
     }
 
-    private var isWinBackOfferFeatureFlagOn: Bool {
+    private var isFeatureEnabled: Bool {
         winbackOfferFeatureFlagProvider.isWinBackOfferFeatureEnabled
     }
 
-    /// Whether the feature flag is on. When it is, starts the subscription check if it hasn't run yet.
-    private var isFeatureEnabled: Bool {
-        guard isWinBackOfferFeatureFlagOn else { return false }
+    private func observeFeatureFlagUpdates() {
+        featureFlagObservation = winbackOfferFeatureFlagProvider.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                self?.handleFeatureFlagUpdate()
+            }
+    }
+
+    /// Once the feature flag is on, starts the subscription check if it hasn't run yet and records the churn read while it was off.
+    private func handleFeatureFlagUpdate() {
+        guard isFeatureEnabled else { return }
         checkSubscriptionIfNeeded()
         if let subscription = subscriptionAwaitingChurnCheck {
             subscriptionAwaitingChurnCheck = nil
             storeChurnDateIfNeeded(subscription: subscription)
         }
-        return true
     }
 
     public func setLaunchMessagePresented(_ newValue: Bool) {
@@ -239,7 +248,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
                 subscriptionActivity = .unknown
                 subscriptionAwaitingChurnCheck = nil
                 hasRequestedSubscriptionCheck = false
-                if isWinBackOfferFeatureFlagOn {
+                if isFeatureEnabled {
                     checkSubscriptionIfNeeded()
                 }
             case .authenticationChanged:
@@ -266,7 +275,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         let isNowActive = newSubscription.status.isActive
 
         switch (wasActive, isNowActive) {
-        case (false, true) where isWinBackOfferFeatureFlagOn && isOfferWindowOpen:
+        case (false, true) where isFeatureEnabled && isOfferWindowOpen:
             // User subscribed during the win-back offer
             completeOfferRedemption()
         case (false, true):
@@ -283,7 +292,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
 
     /// Records the churn of `subscription` now when the feature flag is on, otherwise the next time the flag is read as on.
     private func recordChurnWhenFlagIsOn(subscription: DuckDuckGoSubscription) {
-        if isWinBackOfferFeatureFlagOn {
+        if isFeatureEnabled {
             subscriptionAwaitingChurnCheck = nil
             storeChurnDateIfNeeded(subscription: subscription)
         } else {

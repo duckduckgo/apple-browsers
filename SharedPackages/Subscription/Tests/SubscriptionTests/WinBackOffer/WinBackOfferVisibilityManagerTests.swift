@@ -492,6 +492,28 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         XCTAssertTrue(manager.shouldShowLaunchMessage)
     }
 
+    func testWhenTheFlagIsReadAsOnWithoutAnUpdate_ReadingTheOfferStateStartsNoCheckAndRecordsNothing() async {
+        // Given a lapsed user, with the flag off at launch
+        let expiryDate = Date().addingTimeInterval(-10 * .day)
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: expiryDate))
+        manager = makeManager()
+        await settle()
+
+        // When the flag reads as on before its update arrives, and the offer state is read
+        mockFeatureFlagProvider.publishesChanges = false
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        _ = manager.isOfferAvailable
+        _ = manager.shouldShowLaunchMessage
+        _ = manager.shouldShowUrgencyMessage
+        await settle()
+
+        // Then
+        XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 0)
+        XCTAssertNil(mockStore.churnDate)
+    }
+
     func testWhenSubscriptionExpiresWhileFlagIsOff_ItRecordsTheChurnOnceTheFlagTurnsOn() async {
         // Given
         let expiryDate = Date().addingTimeInterval(-10 * .day)
@@ -510,12 +532,11 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
 
         // When the flag turns on
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        await settle()
 
-        // Then the update already told it the subscription is inactive
+        // Then the update already told it the subscription is inactive, so no check is needed
         XCTAssertTrue(manager.shouldShowLaunchMessage)
         XCTAssertEqual(mockStore.churnDate, expiryDate)
-        await settle()
-        XCTAssertTrue(manager.shouldShowLaunchMessage)
     }
 
     func testWhenUserResubscribesWhileFlagIsOff_TheOfferIsNotAvailableOnceTheFlagIsBackOn() async {
@@ -615,6 +636,7 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
 
         // When the flag turns back on
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        await settle()
 
         // Then the churn is recorded without another fetch
         XCTAssertTrue(manager.shouldShowLaunchMessage)
@@ -642,6 +664,7 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
 
         // When the flag turns back on
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        await settle()
 
         // Then
         XCTAssertTrue(manager.shouldShowLaunchMessage)
@@ -676,7 +699,7 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 2)
     }
 
-    func testWhenTheCheckFails_NothingIsShownUntilALaterCheckSucceeds() async {
+    func testWhenTheCheckFails_NothingIsShownUntilASubscriptionUpdateArrives() async {
         // Given
         mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
         mockSubscriptionManager = SubscriptionManagerMock()
@@ -689,9 +712,11 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         XCTAssertFalse(manager.shouldShowLaunchMessage)
         await settle()
 
-        // When the next check finds a lapsed subscription
-        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-4 * .day)))
+        // When a subscription update reports a lapsed subscription
+        let lapsedSubscription = createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-4 * .day))
+        mockSubscriptionManager.resultSubscription = .success(lapsedSubscription)
         XCTAssertFalse(manager.shouldShowLaunchMessage)
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(lapsedSubscription))
         await settle()
 
         // Then
@@ -783,5 +808,11 @@ class MockWinbackOfferStore: WinbackOfferStoring {
 }
 
 class MockWinBackOfferFeatureFlagProvider: WinBackOfferFeatureFlagProvider {
-    var isWinBackOfferFeatureEnabled: Bool = true
+    private let updates = PassthroughSubject<Void, Never>()
+    /// Whether changing `isWinBackOfferFeatureEnabled` publishes an update, as `FeatureFlagger` does.
+    var publishesChanges = true
+    var isWinBackOfferFeatureEnabled: Bool = true {
+        didSet { if publishesChanges { updates.send() } }
+    }
+    var updatesPublisher: AnyPublisher<Void, Never> { updates.eraseToAnyPublisher() }
 }

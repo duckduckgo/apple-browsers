@@ -649,10 +649,11 @@ class FloatingUIXCUITestCase: XCTestCase {
 
     func verifyMapViewportWhenToolbarsHide(in orientation: UIDeviceOrientation, checksKeyboard: Bool) throws {
         app.terminate()
-        launchApp(additionalArguments: ["-ff.hideToolbarsMenuItem", "true"])
+        launchApp(additionalArguments: ["-ff.hideToolbarsMenuItem", "true", "-disableAnimations", String(orientation.isLandscape)])
         openPage(path: "/map", heading: "Map viewport")
         if orientation.isLandscape {
             rotateToolbarTest(to: orientation)
+            app.typeKey("r", modifierFlags: .command)
         }
         let windowHeight = Int(app.windows.firstMatch.frame.height.rounded(.up))
         let metrics = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Map height '")).firstMatch

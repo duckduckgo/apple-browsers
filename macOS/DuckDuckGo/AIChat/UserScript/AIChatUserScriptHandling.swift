@@ -1460,14 +1460,17 @@ extension AIChatUserScriptHandler: AIChatMetricReportingHandling {
             handleTermsAccepted()
             completion?()
         case .userDidSelectSuggestion:
-            pixelFiring?.fire(
-                AIChatPixel.aiChatSuggestionSelected(
-                    suggestionId: AIChatPixel.suggestionPixelID(metric.suggestionId ?? "", userSkillNames: browserTools.userSkillNames),
-                    pageType: metric.pageType ?? "none"
-                ),
-                frequency: .dailyAndStandard
-            )
-            completion?()
+            // The skill store lives on the main actor; this metric path isn't isolated.
+            Task { @MainActor [self] in
+                pixelFiring?.fire(
+                    AIChatPixel.aiChatSuggestionSelected(
+                        suggestionId: AIChatPixel.suggestionPixelID(metric.suggestionId ?? "", userSkillNames: browserTools.userSkillNames),
+                        pageType: metric.pageType ?? "none"
+                    ),
+                    frequency: .dailyAndStandard
+                )
+                completion?()
+            }
         case .userDidViewSuggestions:
             pixelFiring?.fire(
                 AIChatPixel.aiChatSuggestionsViewed(

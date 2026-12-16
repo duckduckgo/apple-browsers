@@ -3750,10 +3750,10 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
-            clearToolbarMenuTip()
             chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
+            clearToolbarMenuTip()
             cancelPageTranslation()
             pageTranslationOffer = nil
             translatedPageID = nil

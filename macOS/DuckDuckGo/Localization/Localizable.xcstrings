@@ -3092,7 +3092,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "We can't read the files attached because at least one of them is encrypted."
+            "value" : "We can't read the files added because at least one of them is encrypted."
           }
         },
         "es" : {
@@ -3752,7 +3752,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Attachments are temporarily unavailable. Please try again later."
+            "value" : "This feature is temporarily unavailable. Please try again later."
           }
         },
         "es" : {
@@ -3855,6 +3855,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Формат не поддерживается."
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.file.type.model" : {
+      "comment" : "Error shown when a file added to the Duck.ai prompt is hidden because the selected model does not accept its type",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This file type is not supported for the selected model."
           }
         }
       }
@@ -3992,7 +4004,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only add 3 images at a time"
+            "value" : "You can only add 3 images at a time."
           }
         },
         "es" : {
@@ -71581,126 +71593,6 @@
         }
       }
     },
-    "import.summary.bookmarks.imported" : {
-      "comment" : "Summary text showing number of bookmarks successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Lesezeichen: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bookmarks Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores importados: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signets importés : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnalibri importati: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bladwijzers geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane zakładki: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores Importados: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано закладок: %d"
-          }
-        }
-      }
-    },
-    "import.summary.bookmarks.imported.partial" : {
-      "comment" : "Summary text showing number of bookmarks successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Lesezeichen: %1$d / %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bookmarks Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores importados: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signets importés : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnalibri importati: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bladwijzers geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane zakładki: %1$d/%2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores Importados: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано закладок: %1$d из %2$d"
-          }
-        }
-      }
-    },
     "import.summary.bookmarks.partial" : {
       "comment" : "Summary text showing number of bookmarks successfully imported out of total attempted",
       "extractionState" : "extracted_with_value",
@@ -71817,126 +71709,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импортировано платежных карт: %d"
-          }
-        }
-      }
-    },
-    "import.summary.credit.cards.imported" : {
-      "comment" : "Summary text showing number of credit cards successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Kreditkarten: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Credit Cards Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tarjetas de crédito importadas: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartes bancaires importées : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte di credito importate: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creditcards geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane karty kredytowe: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartões de crédito importados: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано кредитных карт: %d"
-          }
-        }
-      }
-    },
-    "import.summary.credit.cards.imported.partial" : {
-      "comment" : "Summary text showing number of credit cards successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Kreditkarten: %1$d von %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Credit Cards Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tarjetas de crédito importadas: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartes bancaires importées : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte di credito importate: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creditcards geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane karty kredytowe: %1$d / %2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartões de crédito importados: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано кредитных карт: %1$d из %2$d"
           }
         }
       }
@@ -72908,126 +72680,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Паролей: %d"
-          }
-        }
-      }
-    },
-    "import.summary.passwords.imported" : {
-      "comment" : "Summary text showing number of passwords successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Passwörter: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Passwords Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contraseñas importadas: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mots de passe importés : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password importate: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wachtwoorden geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane hasła: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palavras-passe importadas: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано паролей: %d"
-          }
-        }
-      }
-    },
-    "import.summary.passwords.imported.partial" : {
-      "comment" : "Summary text showing number of passwords successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Passwörter: %1$d / %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Passwords Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contraseñas importadas: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mots de passe importés : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password importate: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wachtwoorden geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane hasła: %1$d z %2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palavras-passe importadas: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано паролей: %1$d из %2$d"
           }
         }
       }
@@ -90304,7 +89956,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bloccato %1$# @popups@"
+            "value" : "Bloccato %#@popups@"
           },
           "substitutions" : {
             "popups" : {
@@ -104142,126 +103794,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настроить фон"
-          }
-        }
-      }
-    },
-    "preferences.appearance.force-dark-mode-on-websites" : {
-      "comment" : "Toggle to force dark mode on websites using DarkReader",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erzwinge den Dunkelmodus für Webseiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Force dark mode for websites"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forzar Modo Oscuro para sitios web"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forcer le mode sombre pour les sites web"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forzare la modalità scura sui siti web"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donkere modus forceren voor websites"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wymuszaj tryb ciemny witryn internetowych"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forçar o Modo Escuro para Websites"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переводить сайты на темный режим"
-          }
-        }
-      }
-    },
-    "preferences.appearance.force-dark-mode-on-websites.footer" : {
-      "comment" : "Footer shown below the force dark mode toggle explaining its behavior",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verleiht Webseiten ein dunkles Aussehen, wenn du ein dunkles Design verwendest."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Gives websites a dark appearance if you're using dark theme."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Da a los sitios web un aspecto oscuro si utilizas un tema oscuro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donne aux sites Web une apparence sombre si vous utilisez le thème sombre."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea un effetto scuro sui siti web se stai usando un tema scuro"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geeft websites een donker uiterlijk als je een donker thema gebruikt."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nadaje witrynom ciemny wygląd, jeśli używasz ciemnego motywu."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dá aos sites um aspeto escuro se estiveres a usar um tema escuro."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если у вас включена темная тема, она применится к сайтам."
           }
         }
       }

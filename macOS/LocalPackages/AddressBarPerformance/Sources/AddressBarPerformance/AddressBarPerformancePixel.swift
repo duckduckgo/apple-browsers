@@ -51,7 +51,7 @@ struct AddressBarPerformancePixel: PixelKit.Event {
     /// Names which halves of this pixel carry real data.
     let stages: Stages
 
-    var name: String { "m_mac_address-bar_render-perf" }
+    var name: String { "m_mac_address-bar_render-perf_v2" }
 
     var parameters: [String: String]? {
         var result = Self.histogramParameters(prefix: "character_", basisPoints: charBasisPoints)

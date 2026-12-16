@@ -172,9 +172,9 @@ final class MainMenu: NSMenu {
     private let toggleTabSidebarMenuItem = NSMenuItem(
         title: UserText.collapseTabSidebar,
         action: #selector(MainViewController.toggleTabSidebar(_:)),
-        keyEquivalent: [.command, .shift, "l"]
+        keyEquivalent: [.command, "b"]
     ).withAccessibilityIdentifier("MainMenu.toggleTabSidebar")
-    /// Hidden items don't match key equivalents, so ⌘⇧L follows the setting as it changes, not only when the menu opens.
+    /// Hidden items don't match key equivalents, so ⌘B follows the setting as it changes, not only when the menu opens.
     private var tabSidebarMenuItemCancellable: AnyCancellable?
 
     var homeButtonMenuItem = NSMenuItem(title: "HomeButtonPlaceholder")
@@ -294,7 +294,7 @@ final class MainMenu: NSMenu {
         self.aiChatMenuConfig = aiChatMenuConfig
         self.aiChatSuggestionsReader = aiChatSuggestionsReader
         self.aiChatHistoryCleaner = aiChatHistoryCleaner
-        self.historyMenu = HistoryMenu(historyGroupingDataSource: historyCoordinator, recentlyClosedCoordinator: recentlyClosedCoordinator, featureFlagger: featureFlagger)
+        self.historyMenu = HistoryMenu(historyGroupingDataSource: historyCoordinator, recentlyClosedCoordinator: recentlyClosedCoordinator)
         self.configurationURLProvider = configurationURLProvider
         self.contentScopePreferences = contentScopePreferences
         self.quitSurveyPersistor = quitSurveyPersistor
@@ -1229,7 +1229,8 @@ final class MainMenu: NSMenu {
                                                                                   { refreshToken in try await invalidator.invalidate(refreshToken: refreshToken) }
                                                                               },
                                                                               vpnSystemExtensionBundleID: vpnSystemExtensionBundleID)
-                                  })
+                                  },
+                                  subscriptionStateSimulator: Application.appDelegate.subscriptionStateSimulator)
 
             NSMenuItem(title: "TipKit") {
                 NSMenuItem(title: "Reset", action: #selector(AppDelegate.resetTipKit))

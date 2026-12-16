@@ -116,7 +116,9 @@ final class WebExtensionManagerTests: XCTestCase {
                              bundledExtensionURL: @escaping (EmbeddedWebExtensionDescriptor) -> URL? = { _ in
                                  XCTFail("Unexpected bundled extension lookup")
                                  return nil
-                             }) -> WebExtensionManager {
+                             },
+                             nativeMessagingHandler: WebExtensionNativeMessagingHandling? = nil,
+                             isNativeMessagingEnabled: @escaping @MainActor () -> Bool = { true }) -> WebExtensionManager {
         let manager = WebExtensionManager(
             configuration: configurationMock,
             controllerConfiguration: controllerConfiguration,
@@ -131,6 +133,8 @@ final class WebExtensionManagerTests: XCTestCase {
             backgroundLoadRecoveryCooldown: backgroundLoadRecoveryCooldown,
             isApplicationInBackground: isApplicationInBackground,
             isCPMStableBaseURLEnabled: isCPMStableBaseURLEnabled,
+            nativeMessagingHandler: nativeMessagingHandler,
+            isNativeMessagingEnabled: isNativeMessagingEnabled,
             scriptletConfiguration: scriptletConfiguration,
             bundledExtensionURL: bundledExtensionURL,
             now: now
@@ -2450,6 +2454,48 @@ final class WebExtensionManagerTests: XCTestCase {
 
     // MARK: - Native messaging ports
 
+    /// WebKit doesnt close an extensions native ports when it unloads the extension, so the host
+    /// process would keep running after the user or the kill switch disabled it.
+    @MainActor
+    func testWhenAnExtensionIsDisabled_ThenItsNativeMessagingPortsAreClosed() async throws {
+        let host = PortClosingNativeMessagingHandler()
+        let manager = makeManager(nativeMessagingHandler: host)
+        let identifier = "extension1"
+        installedExtensionStoringMock.installedExtensions = [makeInstalledWebExtension(uniqueIdentifier: identifier)]
+        try await loadRealContext(identifier: identifier, into: manager.controller)
+
+        try await manager.disableExtension(identifier: identifier)
+
+        XCTAssertEqual(host.closedIdentifiers, [identifier])
+    }
+
+    @MainActor
+    func testWhenAnExtensionIsUninstalled_ThenItsNativeMessagingPortsAreClosed() throws {
+        let host = PortClosingNativeMessagingHandler()
+        let manager = makeManager(nativeMessagingHandler: host)
+        let identifier = "extension1"
+        installedExtensionStoringMock.installedExtensions = [makeInstalledWebExtension(uniqueIdentifier: identifier)]
+
+        try manager.uninstallExtension(identifier: identifier)
+
+        XCTAssertEqual(host.closedIdentifiers, [identifier])
+    }
+
+    /// Turning native messaging off hides the handler from new connections, but ports opened before
+    /// still belong to it.
+    @MainActor
+    func testWhenNativeMessagingIsOffAndAnExtensionIsDisabled_ThenItsNativeMessagingPortsAreStillClosed() async throws {
+        let host = PortClosingNativeMessagingHandler()
+        let manager = makeManager(nativeMessagingHandler: host, isNativeMessagingEnabled: { false })
+        let identifier = "extension1"
+        installedExtensionStoringMock.installedExtensions = [makeInstalledWebExtension(uniqueIdentifier: identifier)]
+        try await loadRealContext(identifier: identifier, into: manager.controller)
+
+        try await manager.disableExtension(identifier: identifier)
+
+        XCTAssertEqual(host.closedIdentifiers, [identifier])
+    }
+
     /// iCloud Passwords posts its hello in the same JS turn as `connectNative()`. WebKit drops every port
     /// message posted before the connect delegate calls its completion handler, so the hello must reach
     /// the host even though the host takes a while to start.
@@ -3714,6 +3760,8 @@ private final class ScriptedOpenPortsNativeMessagingHandler: WebExtensionNativeM
         answers.count > 1 ? answers.removeFirst() : answers.first ?? false
     }
 
+    func closePorts(forExtensionWithIdentifier identifier: String) {}
+
     func sendMessage(_ message: Any,
                      applicationIdentifier: String?,
                      for context: WKWebExtensionContext) async throws -> Any? {
@@ -3747,6 +3795,8 @@ private final class RefusingNativeMessagingHandler: WebExtensionNativeMessagingH
     func hasOpenPorts(for context: WKWebExtensionContext) -> Bool {
         false
     }
+
+    func closePorts(forExtensionWithIdentifier identifier: String) {}
 
     func sendMessage(_ message: Any,
                      applicationIdentifier: String?,
@@ -3785,6 +3835,33 @@ private final class SlowStartingNativeMessagingHandler: WebExtensionNativeMessag
 
     func hasOpenPorts(for context: WKWebExtensionContext) -> Bool {
         false
+    }
+
+    func closePorts(forExtensionWithIdentifier identifier: String) {}
+
+    func sendMessage(_ message: Any,
+                     applicationIdentifier: String?,
+                     for context: WKWebExtensionContext) async throws -> Any? {
+        nil
+    }
+}
+
+/// Records the extensions whose native messaging ports the manager closed.
+@available(macOS 15.4, iOS 18.4, *)
+@MainActor
+private final class PortClosingNativeMessagingHandler: WebExtensionNativeMessagingHandling {
+    private(set) var closedIdentifiers: [String] = []
+
+    func connect(_ port: WKWebExtension.MessagePort,
+                 applicationIdentifier: String?,
+                 for context: WKWebExtensionContext) async throws {}
+
+    func hasOpenPorts(for context: WKWebExtensionContext) -> Bool {
+        false
+    }
+
+    func closePorts(forExtensionWithIdentifier identifier: String) {
+        closedIdentifiers.append(identifier)
     }
 
     func sendMessage(_ message: Any,

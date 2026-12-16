@@ -54,24 +54,21 @@ struct AIChatTabAttachment: Identifiable {
 enum AIChatTabReadFailure: Error, Equatable {
     case unreadable(PageContextExtractionOutcome.FailureReason)
     case tooLarge
+    /// The tab is a PDF that a picked file with the same bytes would fail with this error.
+    case invalidFile(AIChatAttachmentValidator.FileValidationError)
 }
 
 extension AIChatTabReadFailure {
-    var pixelError: String {
-        switch self {
-        case .unreadable: "cant_read_page"
-        case .tooLarge: "file_too_large"
-        }
-    }
-
+    /// The `page_context_error_shown` values for the failure. Nil for a PDF that fails the picked-file checks: those report `fileValidationFailed`, and the pixel's `error` enum has no value for them.
     /// Script and post failures are reported as `deserialize_failed`, the one value the Windows pixel has for a read that came back unusable.
-    var pixelReason: String {
+    var pageErrorPixel: (error: AIChatPageErrorPixelValue, reason: String)? {
         switch self {
-        case .tooLarge: "document_too_large"
+        case .invalidFile: nil
+        case .tooLarge: (.fileTooLarge, "document_too_large")
         case .unreadable(let reason):
             switch reason {
-            case .timeout, .emptyContent, .noWebView, .tabEvicted, .documentUnavailable: reason.rawValue
-            default: PageContextExtractionOutcome.FailureReason.deserializeFailed.rawValue
+            case .timeout, .emptyContent, .noWebView, .tabEvicted, .documentUnavailable: (.cantReadPage, reason.rawValue)
+            default: (.cantReadPage, PageContextExtractionOutcome.FailureReason.deserializeFailed.rawValue)
             }
         }
     }
@@ -88,6 +85,8 @@ final class AIChatTabPageRead {
     let pickOrder: Int?
     /// The user removed this tab, so Send ignores how its read ends.
     var isCancelled = false
+    /// The PDF this read returned, which counts as a file; set before the read reports.
+    var file: AIChatAttachmentValidator.FileDescriptor?
     private var task: Task<Outcome, Never>!
 
     init(pickOrder: Int? = nil, _ read: @escaping @MainActor (AIChatTabPageRead) async -> Outcome) {

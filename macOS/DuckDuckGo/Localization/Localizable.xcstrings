@@ -137691,6 +137691,30 @@
         }
       }
     },
+    "webExtensions.promo.importSummary.message" : {
+      "comment" : "Body of the Import Summary promo that links to the detected password manager’s install page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "DuckDuckGo now supports password manager extensions."
+          }
+        }
+      }
+    },
+    "webExtensions.promo.importSummary.title" : {
+      "comment" : "Title of the Import Summary promo. %@ is the password manager detected in the imported browser, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep using %@ in DuckDuckGo?"
+          }
+        }
+      }
+    },
     "webExtensions.promo.install.button" : {
       "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
       "extractionState" : "extracted_with_value",

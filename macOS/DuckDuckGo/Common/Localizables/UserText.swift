@@ -52,6 +52,11 @@ struct UserText {
     }
     static let extensionsPromoInstallMessage = NSLocalizedString("webExtensions.promo.install.message", value: "Want to install it here too?", comment: "Body of the promo that offers to add the password manager extension the user had in another browser")
     static let extensionsPromoInstallButton = NSLocalizedString("webExtensions.promo.install.button", value: "Add Extension", comment: "Button in the extensions promo that opens the extension's Chrome Web Store page")
+    static func extensionsPromoImportSummaryTitle(extensionName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.importSummary.title", value: "Keep using %@ in DuckDuckGo?", comment: "Title of the Import Summary promo. %@ is the password manager detected in the imported browser, e.g. 1Password")
+        return String.localizedStringWithFormat(format, extensionName)
+    }
+    static let extensionsPromoImportSummaryMessage = NSLocalizedString("webExtensions.promo.importSummary.message", value: "DuckDuckGo now supports password manager extensions.", comment: "Body of the Import Summary promo that links to the detected password manager’s install page")
     static let extensionsPromoEmptyStateDiscoverButton = NSLocalizedString("webExtensions.promo.emptyState.discover.button", value: "Add Your Password Manager", comment: "Button under the Passwords panel empty state that opens the Extensions settings pane, where password manager extensions can be added")
     static func extensionsPromoEmptyStateInstallCaption(extensionName: String, browserName: String) -> String {
         let format = NSLocalizedString("webExtensions.promo.emptyState.install.caption", value: "You used %1$@ in %2$@.", comment: "Caption under the Passwords panel empty state, above the button that adds the password manager extension the user had in another browser. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome")

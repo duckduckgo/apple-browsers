@@ -1112,7 +1112,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(closeMenu.waitForHittable(timeout: timeout))
         closeMenu.tap()
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
-        searchField.tap()
+        searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let dismissAddressBar = element(withIdentifier: AccessibilityID.utiDismiss)
         XCTAssertTrue(dismissAddressBar.waitForHittable(timeout: timeout))
         XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
@@ -2477,6 +2477,8 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
 
     override var barPosition: FloatingUIBarPosition { .bottom }
+
+    func testMenuTipLeavesBottomAddressFieldUsable() { verifyMenuTipStaysVisibleWhenPageUnlocks() }
 
     func testMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
         try verifyMapViewportWhenToolbarsHide(in: .portrait, checksKeyboard: true)

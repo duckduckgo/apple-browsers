@@ -439,9 +439,13 @@ class MainViewController: UIViewController {
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
-    private lazy var toolbarRevealTipPresenter = ToolbarRevealTipPresenter { [weak self] in
-        self?.hasCompletedBrowserOnboarding == true
-    }
+    private lazy var toolbarRevealTipPresenter = ToolbarRevealTipPresenter(
+        hasCompletedOnboarding: { [weak self] in self?.hasCompletedBrowserOnboarding == true },
+        menuTipChrome: { [weak self] button in
+            guard let self, isInMinimalChromeLayout || viewCoordinator.addressBarPosition.isBottom else { return button }
+            return addressBarChromeView
+        }
+    )
     private weak var displayedTab: TabViewController?
     private let chromeMorphTraceRecorder = ProcessInfo.isRunningUITests ? ChromeMorphTraceRecorder() : nil
     /// The last true chrome-visibility fraction requested (1 = fully shown, 0 = hidden). Tracked

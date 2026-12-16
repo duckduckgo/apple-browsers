@@ -181,17 +181,20 @@ final class ToolbarRevealTipPresenter {
     private static let resetKey = "resetToolbarRevealTip"
     private let history = ToolbarRevealTipHistory(defaults: .app)
     private let hasCompletedOnboarding: () -> Bool
+    private let menuTipChrome: (UIView) -> UIView
     private var presentationTask: Task<Void, Never>?
     private var presentingKind: Kind?
     private weak var popover: UIViewController?
     private weak var menuTipController: UIViewController?
     private weak var menuTipAnchor: UIView?
+    private weak var menuTipChromeAnchor: UIView?
     private var menuTipAnchorConstraints: [NSLayoutConstraint] = []
 
     var isMenuButtonTipPresented: Bool { menuTipController != nil }
 
-    init(hasCompletedOnboarding: @escaping () -> Bool) {
+    init(hasCompletedOnboarding: @escaping () -> Bool, menuTipChrome: @escaping (UIView) -> UIView) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
+        self.menuTipChrome = menuTipChrome
     }
 
     static func requestReset(in defaults: UserDefaults = .app) {
@@ -253,7 +256,7 @@ final class ToolbarRevealTipPresenter {
         guard hasCompletedOnboarding(), let presenter, let anchor, !anchor.isHidden, let window = anchor.window, presenter.viewIfLoaded?.window === window,
               window.windowScene?.activationState != .background, presenter.presentedViewController == nil else { return false }
         if tip.kind == .menuButton {
-            guard anchor.isDescendant(of: presenter.view) else { return false }
+            guard visibleMenuTipChrome(for: anchor, in: presenter.view) != nil else { return false }
             presentMenuTip(tip, from: presenter, anchoredTo: anchor)
             return true
         }
@@ -292,23 +295,30 @@ final class ToolbarRevealTipPresenter {
     func updateMenuTipAnchor(_ anchor: UIView?) {
         guard #available(iOS 26.0, *), let controller = menuTipController as? UIHostingController<ToolbarMenuTipView>,
               let card = controller.viewIfLoaded, let host = card.superview else { return }
-        guard let anchor, anchor.isDescendant(of: host), !anchor.isHidden else {
+        guard let anchor, let chrome = visibleMenuTipChrome(for: anchor, in: host) else {
             card.isHidden = true
             return
         }
         card.isHidden = false
         let content = ToolbarMenuTipView(tip: controller.rootView.tip, pointingAt: anchor, in: host)
         let geometryChanged = content.arrowEdge != controller.rootView.arrowEdge || content.buttonWidth != controller.rootView.buttonWidth
-        guard anchor !== menuTipAnchor || geometryChanged || menuTipAnchorConstraints.contains(where: { !$0.isActive }) else { return }
+        guard anchor !== menuTipAnchor || chrome !== menuTipChromeAnchor || geometryChanged || menuTipAnchorConstraints.contains(where: { !$0.isActive }) else { return }
         menuTipAnchor = anchor
+        menuTipChromeAnchor = chrome
         if geometryChanged { controller.rootView = content }
         NSLayoutConstraint.deactivate(menuTipAnchorConstraints)
         menuTipAnchorConstraints = [
             card.trailingAnchor.constraint(equalTo: anchor.trailingAnchor),
-            content.arrowEdge == .bottom ? card.bottomAnchor.constraint(equalTo: anchor.topAnchor, constant: -4)
-                                        : card.topAnchor.constraint(equalTo: anchor.bottomAnchor, constant: 4)
+            content.arrowEdge == .bottom ? card.bottomAnchor.constraint(equalTo: chrome.topAnchor, constant: -4)
+                                        : card.topAnchor.constraint(equalTo: chrome.bottomAnchor, constant: 4)
         ]
         NSLayoutConstraint.activate(menuTipAnchorConstraints)
+    }
+
+    private func visibleMenuTipChrome(for button: UIView, in host: UIView) -> UIView? {
+        let chrome = menuTipChrome(button)
+        guard button.isDescendant(of: host), !button.isHidden, chrome.isDescendant(of: host), !chrome.isHidden else { return nil }
+        return chrome
     }
 
     func dismissMenuButtonTip(onlyIfPending: Bool = false) {
@@ -330,6 +340,7 @@ final class ToolbarRevealTipPresenter {
         let menuTip = menuTipController
         menuTipController = nil
         menuTipAnchor = nil
+        menuTipChromeAnchor = nil
         menuTipAnchorConstraints = []
         menuTip?.willMove(toParent: nil)
         menuTip?.view.removeFromSuperview()

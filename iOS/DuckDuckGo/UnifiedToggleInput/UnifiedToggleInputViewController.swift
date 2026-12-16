@@ -557,10 +557,6 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.switchKeyboardAhead(to: mode)
     }
 
-    func cancelKeyboardAhead() {
-        inputBarView.cancelKeyboardAhead()
-    }
-
     func performInputModeChanges(_ changes: () -> Void) {
         inputBarView.performInputModeChanges(changes)
         notifyHeightDidChange()
@@ -599,10 +595,6 @@ final class UnifiedToggleInputViewController: UIViewController {
     func updateToggleEnabled(_ enabled: Bool, showsToolbar: Bool) {
         handler.isToggleEnabled = enabled
         inputBarView.updateToggleEnabled(enabled, showsToolbar: showsToolbar)
-    }
-
-    func restartToggleSlideFromCurrentPosition() {
-        inputBarView.restartToggleSlideFromCurrentPosition()
     }
 
     func setInactiveCardAppearance(_ inactive: Bool) {

@@ -1882,9 +1882,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// Fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
     var onModeChangeStarted: ((TextEntryMode) -> Void)?
 
-    /// Whether the keys switch to a picked mode first, and the input changes once the new keyboard is in.
-    var switchesKeyboardBeforeModeChange: ((TextEntryMode) -> Bool)?
-    private var pendingModeChange: AnyCancellable?
+    /// Runs a mode change that swaps the keyboard's keys, so its motion can wait for the new keys.
+    var performKeyboardSwappingChange: ((_ change: () -> Void) -> Void)?
 
     /// Places a focused omnibar card for `mode`, before anything moves it there. The content takes the mode
     /// first, so it never shows the old mode's empty state at the new placement.
@@ -1905,10 +1904,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// on the same timing as it moves; returns the card's new editing height.
     func commitModeForCardMove(_ inputMode: TextEntryMode) -> CGFloat {
         guard isOmnibarSession else { return editingHeight() }
-        viewController.restartToggleSlideFromCurrentPosition()
+        let c0 = CACurrentMediaTime()
         notifyingFloatingReturnKeyAvailability { updateInputMode(inputMode, animated: true) }
+        let c1 = CACurrentMediaTime()
         viewController.apply(computeRenderState().viewConfig, animated: false)
+        let c2 = CACurrentMediaTime()
         viewController.view.layoutIfNeeded()
+        let c3 = CACurrentMediaTime()
+        defer { ModeSyncDebug.log.debug("commit updateInputMode=\((c1 - c0) * 1000, privacy: .public) apply=\((c2 - c1) * 1000, privacy: .public) layout=\((c3 - c2) * 1000, privacy: .public) height=\((CACurrentMediaTime() - c3) * 1000, privacy: .public)") }
         return editingHeight()
     }
 
@@ -1997,7 +2000,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     func completeOmnibarDeactivation(resetView: Bool = true) -> Bool {
         guard isOmnibarSession else { return false }
         cancelPendingOmnibarFocus()
-        cancelPendingModeChange()
         inputMode = committedInputMode
         keyboardMonitor.disarm()
         displayState = .hidden
@@ -3327,44 +3329,18 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             onNewTabPageRestingModePicked?()
             return
         }
-        pendingModeChange = nil
-        guard switchesKeyboardBeforeModeChange?(mode) == true, vc.switchKeyboardAhead(to: mode) else {
+        ModeSyncDebug.startKeyboardLog()
+        let swapsKeys = vc.switchKeyboardAhead(to: mode)
+        ModeSyncDebug.log.debug("didChangeMode \(String(describing: mode), privacy: .public) swapsKeys=\(swapsKeys, privacy: .public)")
+        if swapsKeys, let performKeyboardSwappingChange {
+            performKeyboardSwappingChange { changeInputMode(to: mode, in: vc) }
+        } else {
             changeInputMode(to: mode, in: vc)
-            return
         }
-        pendingModeChange = Self.keyboardSwitched.sink { [weak self, weak vc] didShow in
-            guard let self, let vc else { return }
-            guard didShow else { return cancelPendingModeChange() }
-            pendingModeChange = nil
-            Self.withAnimationsEnabled { self.changeInputMode(to: mode, in: vc) }
-        }
-    }
-
-    /// True once the reloaded keyboard shows, false if it goes away first.
-    private static var keyboardSwitched: AnyPublisher<Bool, Never> {
-        NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification).map { _ in true }
-            .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification).map { _ in false })
-            .first()
-            .eraseToAnyPublisher()
-    }
-
-    /// Drops a picked mode whose keyboard never came in, putting the keys and the toggle back on the current mode.
-    private func cancelPendingModeChange() {
-        guard pendingModeChange != nil else { return }
-        pendingModeChange = nil
-        viewController.cancelKeyboardAhead()
-        viewController.setInputMode(inputMode, animated: false)
-    }
-
-    /// UIKit can post keyboard notifications with animations off, which would make the mode change snap.
-    private static func withAnimationsEnabled(_ work: () -> Void) {
-        let wereEnabled = UIView.areAnimationsEnabled
-        UIView.setAnimationsEnabled(true)
-        defer { UIView.setAnimationsEnabled(wereEnabled) }
-        work()
     }
 
     private func changeInputMode(to mode: TextEntryMode, in vc: UnifiedToggleInputViewController) {
+        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("changeInputMode \(String(describing: mode), privacy: .public)")
         onModeChangeStarted?(mode)
         contentViewController.performInputModeChange(to: mode, onResizeStarted: { [weak vc] in
             guard let vc else { return }
@@ -4225,4 +4201,24 @@ extension UnifiedToggleInputCoordinator {
 
 private struct PendingImageGeneration {
     let entryPoint: CreateImageEntryPoint?
+}
+
+enum ModeSyncDebug {
+    static let log = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle")
+    private static var observers: [NSObjectProtocol] = []
+    static func startKeyboardLog() {
+        guard observers.isEmpty else { return }
+        let names: [Notification.Name] = [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification,
+                                          UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidHideNotification,
+                                          UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification]
+        observers = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+                let begin = (note.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect) ?? .zero
+                let dur = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? -1
+                let curve = (note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int) ?? -1
+                log.debug("kb \(name.rawValue.replacingOccurrences(of: "UIKeyboard", with: ""), privacy: .public) beginY=\(begin.minY, privacy: .public) endY=\(end.minY, privacy: .public) h=\(end.height, privacy: .public) dur=\(dur, privacy: .public) curve=\(curve, privacy: .public) animEnabled=\(UIView.areAnimationsEnabled, privacy: .public) inAnim=\(UIView.inheritedAnimationDuration, privacy: .public)")
+            }
+        }
+    }
 }

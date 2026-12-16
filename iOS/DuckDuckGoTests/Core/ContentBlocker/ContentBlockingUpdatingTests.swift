@@ -18,6 +18,7 @@
 //
 
 import XCTest
+import WebExtensions
 import WebKit
 import Combine
 import Common
@@ -61,6 +62,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     let configManager = PrivacyConfigurationManagerMock()
     let rulesManager = ContentBlockerRulesManagerMock()
     let featureFlagger = MockFeatureFlagger()
+    private let webExtensionAvailability = MainThreadCheckingWebExtensionAvailability()
     var updating: ContentBlockingUpdating!
     let segmentSkipPreferences = SegmentSkipPreferences(store: InMemoryKeyValueStore())
 
@@ -74,11 +76,16 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                                                           contentScopeExperimentsManager: MockContentScopeExperimentManager(),
                                                                           internalUserDecider: MockInternalUserDecider(),
                                                                           syncErrorHandler: CapturingAdapterErrorHandler(),
-                                                                          webExtensionAvailability: nil,
+                                                                          webExtensionAvailability: webExtensionAvailability,
                                                                           aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
                                                                           segmentSkipPrefixList: .makeMock()),
                                            featureFlagger: featureFlagger,
+                                           devicePlatform: PhonePlatform.self,
                                            segmentSkipPreferences: segmentSkipPreferences)
+    }
+
+    private enum PhonePlatform: DevicePlatformProviding {
+        static let isIphone = true
     }
 
     override static func setUp() {
@@ -105,30 +112,71 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         }
     }
 
+    // Every tab of an update shares the isolated source, so the flag reaches pages through an update of its own
     @MainActor
-    func testToolbarMenuFlagChangesPublishNewScriptAssets() async {
+    func testToolbarMenuFlagChangesRebuildTheIsolatedSourceWithBrowserUiLockDetection() async throws {
         defer { updating.stopUpdates() }
-        rulesManager.updatesSubject.send(Self.testUpdate())
-        let initialAssets = expectation(description: "Initial script assets")
-        var updates = 0
-        let subscription = updating.userContentBlockingAssets.sink { _ in
-            updates += 1
-            if updates == 1 { initialAssets.fulfill() }
+        configManager.currentConfig = Data(#"{"features":{"browserUiLock":{"state":"disabled"}},"unprotectedTemporary":[]}"#.utf8)
+        // As it reads inside the string literal the config is embedded in
+        let enabledState = #"\"state\":\"enabled\""#
+
+        let initial = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) }, skippingBuffered: false)
+        XCTAssertFalse(initial.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+
+        let flagOn = try await assets(after: {
+            featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+            featureFlagger.triggerUpdate()
+        })
+        XCTAssertTrue(flagOn.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+        XCTAssertFalse(flagOn.sourceProvider.contentScopeSource.source.contains(enabledState))
+
+        let unchangedFlag = expectation(description: "No assets for an unchanged flag")
+        unchangedFlag.isInverted = true
+        let subscription = updating.userContentBlockingAssets.dropFirst().sink { _ in unchangedFlag.fulfill() }
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [unchangedFlag], timeout: 0.5)
+        subscription.cancel()
+
+        let flagOff = try await assets(after: {
+            featureFlagger.enabledFeatureFlags = []
+            featureFlagger.triggerUpdate()
+        })
+        XCTAssertFalse(flagOff.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+    }
+
+    @MainActor
+    func testSurrogateRedirectionIsReadOnTheMainThreadAndBuiltIntoThePageWorldSource() async throws {
+        defer { updating.stopUpdates() }
+        let disabledInjection = try NSRegularExpression(pattern: #"disableScriptSurrogateInjection\\?":true"#)
+        func disablesInjection(_ source: String) -> Bool {
+            disabledInjection.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) != nil
+        }
+
+        let initial = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) }, skippingBuffered: false)
+        XCTAssertFalse(disablesInjection(initial.sourceProvider.contentScopeSource.source))
+
+        webExtensionAvailability.isAppleSurrogateRedirectionEnabled = true
+        let redirecting = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) })
+        XCTAssertTrue(disablesInjection(redirecting.sourceProvider.contentScopeSource.source))
+
+        XCTAssertFalse(webExtensionAvailability.wasReadOffMainThread)
+    }
+
+    /// The assets published after `change`, skipping the ones already buffered.
+    @MainActor
+    private func assets(after change: () -> Void, skippingBuffered: Bool = true) async throws -> ContentBlockingUpdating.NewContent {
+        let published = expectation(description: "Script assets")
+        var content: ContentBlockingUpdating.NewContent?
+        let subscription = updating.userContentBlockingAssets.dropFirst(skippingBuffered ? 1 : 0).first().sink {
+            content = $0
+            published.fulfill()
         }
         defer { subscription.cancel() }
-
-        await fulfillment(of: [initialAssets], timeout: 5)
-        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
-        featureFlagger.triggerUpdate()
-        XCTAssertEqual(updates, 2)
-
-        featureFlagger.triggerUpdate()
-        XCTAssertEqual(updates, 2)
-
-        featureFlagger.enabledFeatureFlags = []
-        featureFlagger.triggerUpdate()
-        XCTAssertEqual(updates, 3)
+        change()
+        await fulfillment(of: [published], timeout: 5)
+        return try XCTUnwrap(content)
     }
+
 
     func testNavigationWaitsForGeolocationOnlyWhenEnabledAndPreservesLegacyContentBlockingWaits() {
         for assetsInstalled in [false, true] {
@@ -1039,4 +1087,35 @@ extension WKContentRuleList {
     @objc
     func swizzled_dealloc() { }
 
+}
+
+/// Records whether surrogate redirection was ever read off the main thread, as WebKit's extension state must not be.
+private final class MainThreadCheckingWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    private let lock = NSLock()
+    private var enabled = false
+    private var offMainThreadRead = false
+
+    var isAvailable: Bool { true }
+    var isAutoconsentExtensionAvailable: Bool { false }
+    var isExtensionManagementAvailable: Bool { false }
+
+    var isAppleSurrogateRedirectionEnabled: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            if !Thread.isMainThread { offMainThreadRead = true }
+            return enabled
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            enabled = newValue
+        }
+    }
+
+    var wasReadOffMainThread: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return offMainThreadRead
+    }
 }

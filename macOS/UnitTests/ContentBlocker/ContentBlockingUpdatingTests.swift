@@ -29,6 +29,7 @@ import Onboarding
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import TrackerRadarKit
+import WebExtensions
 import SharedTestUtilities
 import WebKit
 import XCTest
@@ -41,7 +42,9 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     var preferences: WebTrackingProtectionPreferences! = WebTrackingProtectionPreferences(persistor: MockWebTrackingProtectionPreferencesPersistor(), windowControllersManager: WindowControllersManagerMock())
     var rulesManager: ContentBlockerRulesManagerMock! = ContentBlockerRulesManagerMock()
     var updating: UserContentUpdating!
+    var privacyConfigurationManager: MockPrivacyConfigurationManaging!
     var selectionToolsAvailability: CurrentValueSubject<SelectionToolsAvailability, Never>! = CurrentValueSubject(.unavailable)
+    private var webExtensionAvailability: MainThreadCheckingWebExtensionAvailability! = MainThreadCheckingWebExtensionAvailability()
 
     @MainActor
     override func setUp() async throws {
@@ -74,6 +77,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                               historyProvider: MockHistoryViewDataProvider())
 
         let privacyConfigurationManager = MockPrivacyConfigurationManaging()
+        self.privacyConfigurationManager = privacyConfigurationManager
         updating = UserContentUpdating(contentBlockerRulesManager: rulesManager,
                                        privacyConfigurationManager: privacyConfigurationManager,
                                        trackerDataManager: TrackerDataManager(etag: configStore.loadEtag(for: .trackerDataSet),
@@ -103,7 +107,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                        contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
                                        syncErrorHandler: SyncErrorHandler(),
                                        aiChatBonusOffer: AIChatBonusOfferDependencies(handler: AIChatBonusHandler(service: AIChatBonusService(), factsProvider: AIChatBonusFactsProvider()), messageLog: AIChatBonusMessageLog()),
-                                       webExtensionAvailability: nil,
+                                       webExtensionAvailability: webExtensionAvailability,
                                        dockCustomization: DockCustomizerMock(),
                                        reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: MockKeyValueStore()),
                                        installDateProvider: { Date() },
@@ -118,7 +122,9 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         preferences = nil
         rulesManager = nil
         updating = nil
+        privacyConfigurationManager = nil
         selectionToolsAvailability = nil
+        webExtensionAvailability = nil
     }
 
     override static func setUp() {
@@ -241,34 +247,57 @@ final class ContentBlockingUpdatingTests: XCTestCase {
 
     // C-S-S runs selectionTools in the isolated script, so its config carries the user's availability. Every other
     // script gets the feature off by default, the page-world one included, so nothing relies on that one.
+    // Every tab of an update shares the sources, so each availability reaches pages through an update of its own.
     @MainActor
-    func testIsolatedScriptIsInjectedWithTheSelectionToolsAvailability() throws {
-        let sourceProvider = try firstAssets().sourceProvider
-        let privacyConfigurationManager = try XCTUnwrap(sourceProvider.privacyConfigurationManager as? MockPrivacyConfigurationManaging)
+    func testIsolatedSourceIsBuiltWithTheSelectionToolsAvailabilityOfItsUpdate() throws {
         privacyConfigurationManager.currentConfig = AppPrivacyConfigurationDataProvider().embeddedData
-        let featureFlagger = MockFeatureFlagger()
-        let aiChatConfig = MockAIChatConfig()
-        aiChatConfig.shouldDisplayAnyAIChatFeature = true
-        let preferences = MockAIChatPreferencesStorage()
-        let configs = SelectionToolsConfigs(featureFlagger: featureFlagger, aiChatMenuConfiguration: aiChatConfig, preferences: preferences,
-                                            privacyConfigurationManager: MockPrivacyConfigurationManager(),
-                                            skillActions: SelectionSkillActions(skills: [], aiChatMenuConfiguration: aiChatConfig))
-        let properties = ContentScopeProperties(gpcEnabled: false, sessionKey: "", messageSecret: "",
-                                                featureToggles: .allTogglesOn)
+        let cases: [(availability: SelectionToolsAvailability, state: String, showToolbar: Bool)] = [
+            (.unavailable, "disabled", false), (.toolbar, "enabled", true), (.contextMenuOnly, "enabled", false)
+        ]
 
-        for (flag, showToolbar, state, injectedShowToolbar) in [(true, true, "enabled", true), (true, false, "enabled", false), (false, true, "disabled", false)] {
-            featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = flag
-            preferences.showSelectionTools = showToolbar
+        for (index, expected) in cases.enumerated() {
+            let sourceProvider = index == 0
+                ? try firstAssets().sourceProvider
+                : try nextAssets { selectionToolsAvailability.send(expected.availability) }.sourceProvider
 
-            let scripts = try UserScripts.makeContentScopeUserScripts(sourceProvider: sourceProvider, properties: properties,
-                                                                      selectionToolsConfigs: configs)
-
-            let isolated = try XCTUnwrap(Self.selectionToolsEntry(injectedInto: scripts.isolated.source))
-            XCTAssertEqual(isolated["state"] as? String, state)
-            XCTAssertEqual((isolated["settings"] as? [String: Any])?["showToolbar"] as? Bool, injectedShowToolbar)
-            let pageWorld = try XCTUnwrap(Self.selectionToolsEntry(injectedInto: scripts.pageWorld.source))
+            let isolated = try XCTUnwrap(Self.selectionToolsEntry(injectedInto: sourceProvider.contentScopeIsolatedSource.source))
+            XCTAssertEqual(isolated["state"] as? String, expected.state)
+            XCTAssertEqual((isolated["settings"] as? [String: Any])?["showToolbar"] as? Bool, expected.showToolbar)
+            let pageWorld = try XCTUnwrap(Self.selectionToolsEntry(injectedInto: sourceProvider.contentScopeSource.source))
             XCTAssertEqual(pageWorld["state"] as? String, "disabled")
         }
+    }
+
+    @MainActor
+    func testSurrogateRedirectionIsReadOnTheMainThreadAndBuiltIntoThePageWorldSource() throws {
+        let disabledInjection = try NSRegularExpression(pattern: #"disableScriptSurrogateInjection\\?":true"#)
+        func disablesInjection(_ source: String) -> Bool {
+            disabledInjection.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) != nil
+        }
+
+        XCTAssertFalse(disablesInjection(try firstAssets().sourceProvider.contentScopeSource.source))
+
+        webExtensionAvailability.isAppleSurrogateRedirectionEnabled = true
+        let redirecting = try nextAssets { rulesManager.updatesSubject.send(Self.testUpdate()) }
+        XCTAssertTrue(disablesInjection(redirecting.sourceProvider.contentScopeSource.source))
+
+        XCTAssertFalse(webExtensionAvailability.wasReadOffMainThread)
+    }
+
+    /// The assets published after `change`, skipping the ones already buffered.
+    @MainActor
+    private func nextAssets(after change: () -> Void) throws -> UserContentUpdating.NewContent {
+        let e = expectation(description: "should publish new assets")
+        var content: UserContentUpdating.NewContent?
+        let c = updating.userContentBlockingAssets.dropFirst().first().sink {
+            content = $0
+            e.fulfill()
+        }
+        change()
+        withExtendedLifetime(c) {
+            waitForExpectations(timeout: 5, handler: nil)
+        }
+        return try XCTUnwrap(content)
     }
 
     @MainActor
@@ -386,4 +415,35 @@ extension WKContentRuleList {
     func swizzled_dealloc() {
     }
 
+}
+
+/// Records whether surrogate redirection was ever read off the main thread, as WebKit's extension state must not be.
+private final class MainThreadCheckingWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    private let lock = NSLock()
+    private var enabled = false
+    private var offMainThreadRead = false
+
+    var isAvailable: Bool { true }
+    var isAutoconsentExtensionAvailable: Bool { false }
+    var isExtensionManagementAvailable: Bool { false }
+
+    var isAppleSurrogateRedirectionEnabled: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            if !Thread.isMainThread { offMainThreadRead = true }
+            return enabled
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            enabled = newValue
+        }
+    }
+
+    var wasReadOffMainThread: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return offMainThreadRead
+    }
 }

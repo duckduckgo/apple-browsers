@@ -201,6 +201,7 @@ struct Launching: LaunchingHandling {
                                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
+                                                            featureFlagger: featureFlagger,
                                                             sync: syncService.sync,
                                                             fireproofing: fireproofing,
                                                             contentScopeExperimentsManager: contentScopeExperimentsManager,
@@ -503,13 +504,23 @@ struct Launching: LaunchingHandling {
                                     onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(
                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore),
                                     onboardingVPNExperimentMetrics: .live)
+        // Built before `AIChatService` so its closure captures locals, not `self`, which isn't initialized yet.
+        var recentChatsWidgetWriter: DuckAIRecentChatsWidgetWriter?
+        if let location = DuckAIWidgetsLocation.appGroup() {
+            let availability = DuckAIRecentChatsWidgetAvailability(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+            recentChatsWidgetWriter = DuckAIRecentChatsWidgetWriter(chatsObserver: duckAiNativeStorageHandler as? DuckAiNativeChatsObserving,
+                                                                    readFile: { try? duckAiNativeStorageHandler?.getFile(uuid: $0)?.data },
+                                                                    isAvailable: { availability.isAvailable },
+                                                                    location: location)
+        }
         let aiChatService = AIChatService(
             aiChatSettings: aiChatSettings,
             aiChatBonusService: aiChatBonusService,
             termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver(
                 storageHandler: duckAiNativeStorageHandler,
                 feature: DuckAiNativeTermsOfServiceFeature(featureFlagger: featureFlagger)
-            )
+            ),
+            recentChatsWidgetWriter: recentChatsWidgetWriter
         )
         let applicationShortcutItemsService = ApplicationShortcutItemsService(shortcutItemProviders: [
             { aiChatService.shortcutItem() },

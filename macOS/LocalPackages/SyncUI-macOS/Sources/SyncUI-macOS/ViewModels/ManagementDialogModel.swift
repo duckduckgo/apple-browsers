@@ -106,6 +106,7 @@ public final class ManagementDialogModel: ObservableObject {
     @MainActor
     public func endFlow() {
         if shouldShowSwitchAccountsMessage {
+            shouldShowSwitchAccountsMessage = false
             delegate?.switchAccountsCancelled()
         }
         doEndFlow()
@@ -113,6 +114,7 @@ public final class ManagementDialogModel: ObservableObject {
 
     @MainActor
     public func userConfirmedSwitchAccounts(recoveryCode: String) {
+        shouldShowSwitchAccountsMessage = false
         delegate?.userConfirmedSwitchAccounts(recoveryCode: recoveryCode)
     }
 

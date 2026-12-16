@@ -38,6 +38,13 @@ final class TabBackgroundShapeView: NSView {
         }
     }
 
+    var displaysRamps = true {
+        didSet {
+            guard oldValue != displaysRamps else { return }
+            refreshShapePath()
+        }
+    }
+
     var tabRampSize: NSSize? {
         didSet {
             guard oldValue != tabRampSize else { return }
@@ -60,12 +67,13 @@ final class TabBackgroundShapeView: NSView {
         return output
     }()
 
+    /// Dragged and rampless tabs are plain rounded rects.
     private var displaysTopRoundedCorners: Bool {
-        !isDragged
+        displaysRamps && !isDragged
     }
 
     private var shouldDisplayRamps: Bool {
-        !isDragged
+        displaysRamps && !isDragged
     }
 
     override init(frame frameRect: NSRect) {

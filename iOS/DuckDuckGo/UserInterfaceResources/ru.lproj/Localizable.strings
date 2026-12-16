@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Также ты можешь переводить страницы через меню браузера.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo конфиденциально переводит страницы на вашем устройстве на несколько языков.";
+"settings.translations.description.accuracy" = "DuckDuckGo конфиденциально переводит страницы на вашем устройстве на несколько языков. Переводы не всегда бывают точными.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Языковые пакеты";
@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "Оповещение SwiftUI";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Удалить данные с сервера";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Новое устройство подключено к Sync & Backup.";
 
@@ -6070,9 +6067,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Синхронизировать закладки с приложением для компьютера тоже?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Учетная запись не требуется. Сквозное шифрование означает, что ваши закладки видны только вам. Даже у нас нет к ним доступа.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Защита сквозным шифрованием. Никто не может видеть твои закладки. Даже мы.";
 
@@ -6081,9 +6075,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Закрыть предложение синхронизации";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Настройка синхронизации";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Синхронизация и резервное копирование данных карт";
@@ -6096,9 +6087,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Синхронизировать пароли с приложением для компьютера тоже?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Учетная запись не требуется. Сквозное шифрование означает, что ваши пароли видны только вам. Даже у нас нет к ним доступа.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Защита сквозным шифрованием. Твои пароли никто не увидит, даже мы.";
@@ -6150,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Серверные данные удалены";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "На всех устройствах, использующих Sync & Backup, синхронизация будет отключена, а ваши синхронизированные данные будут удалены с сервера.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Отключить Sync & Backup и удалить данные с сервера?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Код восстановления скопирован";
@@ -6357,6 +6339,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Перевод…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Перевести страницу";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

@@ -140,6 +140,7 @@
                     "widget_favorite",
                     "widget_lock_screen",
                     "widget_control_center",
+                    "widget_recent_chats",
                     "address_bar_custom_button",
                     "toolbar_custom_button",
                     "onboarding_completion_promo",
@@ -153,6 +154,7 @@
                     "tab_switcher_existing_chat",
                     "tabs_bar_existing_chat",
                     "return_to_chat_card",
+                    "share_sheet",
                     "ddg_homepage",
                     "unattributed"
                 ]

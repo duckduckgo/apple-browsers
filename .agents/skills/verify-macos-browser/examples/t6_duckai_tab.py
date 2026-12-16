@@ -1,5 +1,5 @@
 """Duck.ai opens as a full tab: New Chat (opt+cmd+N) opens duck.ai in a new tab, and Duck.ai mode in the address bar (shift+Return) sends the typed prompt to duck.ai in the current tab."""
-FLAGS = {"aiChatMainMenuShortcut": True}   # the Duck.ai menu and its New Chat key equivalent
+FLAGS = {}   # the Duck.ai menu and its New Chat key equivalent have no flag
 LIVE = ["duck.ai", "improving.duckduckgo.com"]   # the live Duck.ai web app and the page's own telemetry host; no
 # check here waits for a streamed answer
 AUTOMATION = True    # for url()

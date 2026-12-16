@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Sayfaları tarayıcı menüsünden de çevirebilirsin.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo, sayfaları cihazında birkaç dilde gizliliğini koruyarak çevirir.";
+"settings.translations.description.accuracy" = "DuckDuckGo, sayfaları cihazında birkaç dilde gizliliğini koruyarak çevirir. Çeviriler her zaman doğru olmayabilir.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Dil Paketleri";
@@ -6031,9 +6031,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI Uyarısı";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Sunucu Verilerini Sil";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Sync & Backup'a yeni bir cihaz eklendi.";
 
@@ -6070,9 +6067,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Yer işaretlerin masaüstü uygulamanızla da senkronize edilsin mi?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Hesaba gerek yok. Uçtan uca şifreleme, yer işaretlerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Uçtan uca şifrelenmiş. Yer işaretlerinizi kimse göremez. Biz bile.";
 
@@ -6081,9 +6075,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Senkronizasyon promosyonunu kapat";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Senkronizasyonu Ayarla";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Kredi Kartlarınızı Senkronize Edin ve Yedekleyin";
@@ -6096,9 +6087,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Şifreler masaüstü uygulamanla da senkronize edilsin mi?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Hesaba gerek yok. Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Uçtan uca şifrelenmiş. Şifrelerinizi kimse göremez. Biz bile.";
@@ -6150,12 +6138,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Sunucu verileri silindi";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Sync & Backup kullanan tüm cihazların bağlantısı kesilecek ve senkronize edilen verileriniz sunucudan silinecektir.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Sync & Backup Kapatılsın ve Sunucu Verileri Silinsin mi?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Kurtarma Kodu Kopyalandı";
@@ -6357,6 +6339,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Çevriliyor…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Sayfayı Çevir";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

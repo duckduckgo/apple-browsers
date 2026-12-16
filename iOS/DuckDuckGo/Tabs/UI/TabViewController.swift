@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import OfflineGames
 import WebKit
 import Core
 import Combine
@@ -136,12 +137,46 @@ struct HTTPSUpgradeNavigationTracker {
 
 class TabViewController: UIViewController {
 
-    private struct Constants {
+    enum Constants {
         static let frameLoadInterruptedErrorCode = 102
         static let trackerNetworksAnimationDelay: TimeInterval = 0.7
         static let secGPCHeader = "Sec-GPC"
         static let navigationExpectationInterval = 3.0
         static let floatingRefreshControlClearance: CGFloat = 12
+
+        /// Layout of the native error page.
+        enum ErrorPage {
+            static let tabTerminationImageSize = CGSize(width: 128, height: 96)
+
+            /// Every error page except the one that offers the Reload Page reload.
+            enum Standard {
+                static let headerFont = UIFont.systemFont(ofSize: 20, weight: .semibold)
+                static let messageFont = UIFont.systemFont(ofSize: 16)
+                static let spacingAfterHeader: CGFloat = 11
+                static let labelsMaxWidth: CGFloat = 400
+                static let spacingAfterMessage: CGFloat = 21
+                static let spacingAfterImage: CGFloat = 24
+                static let spacingAfterLabels: CGFloat = 8
+            }
+
+            /// "This page keeps crashing.", which offers the Reload Page reload. Fonts follow Dynamic Type, and
+            /// `errorPageText` scales the line heights with them.
+            enum KeepsCrashing {
+                static var headerFont: UIFont { .daxTitle2() }
+                static var messageFont: UIFont { .daxCallout() }
+                static var feedbackButtonFont: UIFont { .daxHeadline() }
+                static let headerLineHeight: CGFloat = 28
+                static let headerKern: CGFloat = 0.35
+                static let messageLineHeight: CGFloat = 21
+                static let spacingAfterHeader: CGFloat = 24
+                static let labelsMaxWidth: CGFloat = 350
+                static let spacingAfterMessage: CGFloat = 17
+                static let spacingAfterImage: CGFloat = 23
+                static let spacingAfterLabels: CGFloat = 32
+                static let spacingAfterReloadButton: CGFloat = 24
+                static let reloadButtonImagePadding: CGFloat = 8
+            }
+        }
     }
 
     /// Set by `loadVoiceMode()` so that `refreshUnifiedToggleInput` can suppress
@@ -154,12 +189,19 @@ class TabViewController: UIViewController {
 
     var privacyDashboardAnchor: UIView!
     var error: UIView!
+    /// Keep the error page clear of the floating chrome, set by `updateErrorPageInsets(for:)`.
+    var errorTopConstraint: NSLayoutConstraint!
+    var errorBottomConstraint: NSLayoutConstraint!
     
     var errorInfoImage: UIImageView!
     var errorInfoImageWidthConstraint: NSLayoutConstraint!
     var errorInfoImageHeightConstraint: NSLayoutConstraint!
     var errorHeader: UILabel!
     var errorMessage: UILabel!
+    var errorLabelsStack: UIStackView!
+    var errorLabelsStackWidthConstraint: NSLayoutConstraint!
+    var errorContentStack: UIStackView!
+    var errorPageOffersReloadWithoutProtections = false
     
     var containerStackView: UIStackView!
     /// Driven by `applyContextualOnboardingTopInset(_:)` to clear the floating chrome.
@@ -232,9 +274,18 @@ class TabViewController: UIViewController {
     private var shouldUseSafariOnlyUserAgentForNextMainFrameNavigation = false
     private enum ActionableErrorPage {
         case safariRedirectLoop(URL)
-        case tabTermination
+        /// Kill that showed error page, sent with result pixel of the Reload Page reload.
+        /// `recovery`: `immediate`(foreground)/`deferred`(background). `termination`: `1`/`2`/`3-plus` kills in time window.
+        case tabTermination(recovery: TerminationReloadMonitor.Recovery, termination: TerminationReloadMonitor.Termination)
+        case offlineGame
     }
-    private var actionableErrorPage: ActionableErrorPage?
+    private var actionableErrorPage: ActionableErrorPage? {
+        didSet { errorReportBrokenSiteButton.setNeedsUpdateConfiguration() }
+    }
+    var isOfferingOfflineGame: Bool {
+        guard case .offlineGame = actionableErrorPage else { return false }
+        return true
+    }
     private var isAfterTabTermination: Bool {
         guard case .tabTermination = actionableErrorPage else { return false }
         return true
@@ -252,6 +303,13 @@ class TabViewController: UIViewController {
         button.translatesAutoresizingMaskIntoConstraints = false
         button.isHidden = true
         button.addTarget(self, action: #selector(onReportBrokenSiteFromErrorPage), for: .touchUpInside)
+        return button
+    }()
+    lazy var errorReloadWithoutProtectionsButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.isHidden = true
+        button.addTarget(self, action: #selector(onReloadWithoutProtectionsFromErrorPage), for: .touchUpInside)
         return button
     }()
     var jsAlertContainerView: UIView!
@@ -274,6 +332,7 @@ class TabViewController: UIViewController {
     }
     
     weak var delegate: TabDelegate?
+    private(set) var isBrowserUiLocked = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -835,9 +894,19 @@ class TabViewController: UIViewController {
     let devicePlatform: DevicePlatformProviding.Type
     let sharedSecureVault: (any AutofillSecureVault)?
     let privacyStats: PrivacyStatsProviding
-    private let pixelFiring: (any PixelKitFiring)?
+    let pixelFiring: (any PixelKitFiring)?
     private let tabTerminationErrorPageInstrumentation: any TabTerminationErrorPageInstrumenting
-    private lazy var terminationReloadMonitor = TerminationReloadMonitor(pixelFiring: pixelFiring)
+    private(set) lazy var terminationReloadMonitor = TerminationReloadMonitor(
+        pixelFiring: pixelFiring,
+        isReducedReloadOn: { [featureFlagger] in featureFlagger.isFeatureOn(.tabTerminationReducedReload) },
+        blankFrameOptimizations: { [featureFlagger] in BlankFrameOptimizationsCohort(featureFlagger: featureFlagger) }
+    )
+    /// Which frames get our user scripts after a web content process termination.
+    private(set) lazy var userScriptScope = TabUserScriptScope(
+        isSameSite: Self.isSameSite,
+        onLimitsSubframesChange: { [weak self] in self?.reloadGeolocationDelegateMethods() },
+        apply: { [weak self] scope in self?.userContentController.setUserScriptFrameScope(scope) }
+    )
     private let freezeMonitor: WebContentFreezeMonitor
     private let previewSnapshotCapturer = WebViewPreviewSnapshotCapturer()
 
@@ -1534,6 +1603,7 @@ class TabViewController: UIViewController {
         webViewTopAnchorConstraint?.constant = webViewLayout.topAnchorConstant
         webViewBottomAnchorConstraint?.constant = webViewLayout.bottomAnchorConstant
         obscuredInsets = webViewLayout.obscuredContentInsets
+        updateErrorPageInsets(for: obscuredInsets)
 
         let refreshControlTopOffset = appSettings.currentAddressBarPosition == .top
             ? max(0, obscuredInsets.top - webViewContainer.safeAreaInsets.top) + Constants.floatingRefreshControlClearance
@@ -1827,6 +1897,7 @@ class TabViewController: UIViewController {
                        consumeCookies: Bool,
                        loadingInitiatedByParentTab: Bool = false,
                        customWebView: ((WKWebViewConfiguration) -> WKWebView)? = nil) {
+        userScriptScope.webViewReplaced()
         lastDuckAIInnerScrollInsets = nil
         scrollingBeforeFloatingAIChrome = nil
         cancelWebExtensionNavigationWait()
@@ -1847,10 +1918,8 @@ class TabViewController: UIViewController {
         let userContentController = UserContentController(
             assetsPublisher: makeTabContentBlockingAssetsPublisher(mediaCaptureUserScript: mediaCaptureUserScript),
             privacyConfigurationManager: privacyConfigurationManager,
-            earlyAccessHandlers: [mediaCaptureUserScript],
             replyToUnavailableHandlers: isSitePermissionsEnabled
         )
-        userContentController.addUserScript(mediaCaptureUserScript.makeWKUserScriptSync())
         configuration.userContentController = userContentController
         userContentController.delegate = self
 
@@ -2506,6 +2575,8 @@ class TabViewController: UIViewController {
         errorMessage.text = formattedErrorMessage(message)
         errorActionButton.isHidden = true
         errorReportBrokenSiteButton.isHidden = true
+        errorReloadWithoutProtectionsButton.isHidden = true
+        applyErrorPageStyle(offersReloadWithoutProtections: false)
         actionableErrorPage = nil
         error.layoutIfNeeded()
     }
@@ -2525,7 +2596,16 @@ class TabViewController: UIViewController {
         errorHeader.text = defaultErrorHeaderText
         errorActionButton.isHidden = true
         errorReportBrokenSiteButton.isHidden = true
+        errorReloadWithoutProtectionsButton.isHidden = true
+        applyErrorPageStyle(offersReloadWithoutProtections: false)
         actionableErrorPage = nil
+    }
+
+    private func showOfflineGameButton() {
+        actionableErrorPage = .offlineGame
+        errorReportBrokenSiteButton.setTitle(UserText.offlineGamesPlayButton, for: .normal)
+        errorReportBrokenSiteButton.isHidden = false
+        error.layoutIfNeeded()
     }
 
     private func showSafariRedirectLoopError(for url: URL) {
@@ -2538,24 +2618,57 @@ class TabViewController: UIViewController {
         errorActionButton.isHidden = false
         errorReportBrokenSiteButton.setTitle(UserText.actionReportBrokenSite, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
+        errorReloadWithoutProtectionsButton.isHidden = true
+        applyErrorPageStyle(offersReloadWithoutProtections: false)
         error.layoutIfNeeded()
         webpageDidFailToLoad()
     }
 
-    func showTabTerminationErrorPage() {
-        actionableErrorPage = .tabTermination
+    func showTabTerminationErrorPage(recovery: TerminationReloadMonitor.Recovery, termination: TerminationReloadMonitor.Termination) {
+        actionableErrorPage = .tabTermination(recovery: recovery, termination: termination)
         setNativeErrorPageVisible(true)
-        setErrorInfoImage(resource: .webAlert128, size: CGSize(width: 128, height: 96))
-        errorHeader.text = UserText.tabTerminationErrorPageTitle
-        errorMessage.text = UserText.tabTerminationErrorPageMessage
+        let offersReloadWithoutProtections = shouldOfferReloadWithoutProtections
+        setErrorInfoImage(resource: offersReloadWithoutProtections ? .pageCrash128 : .webAlert128, size: Constants.ErrorPage.tabTerminationImageSize)
+        applyErrorPageStyle(offersReloadWithoutProtections: offersReloadWithoutProtections)
+        if offersReloadWithoutProtections {
+            errorHeader.attributedText = errorPageText(UserText.tabTerminationErrorPageKeepsCrashingTitle, font: errorHeader.font,
+                                                     lineHeight: Constants.ErrorPage.KeepsCrashing.headerLineHeight,
+                                                     kern: Constants.ErrorPage.KeepsCrashing.headerKern)
+            errorMessage.attributedText = errorPageText(reloadWithoutProtectionsMessage, font: Constants.ErrorPage.KeepsCrashing.messageFont,
+                                                      lineHeight: Constants.ErrorPage.KeepsCrashing.messageLineHeight)
+        } else {
+            errorHeader.text = UserText.tabTerminationErrorPageTitle
+            errorMessage.text = UserText.tabTerminationErrorPageMessage
+        }
         errorActionButton.setTitle(UserText.tabTerminationErrorPageReloadButton, for: .normal)
-        errorActionButton.isHidden = false
-        errorReportBrokenSiteButton.setTitle(UserText.tabTerminationErrorPageSendFeedbackButton, for: .normal)
+        errorActionButton.isHidden = offersReloadWithoutProtections
+        let feedbackTitle = offersReloadWithoutProtections ? UserText.tabTerminationErrorPageShareFeedbackButton : UserText.tabTerminationErrorPageSendFeedbackButton
+        errorReportBrokenSiteButton.setTitle(feedbackTitle, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
+        errorReloadWithoutProtectionsButton.setTitle(UserText.tabTerminationErrorPageReloadPageButton, for: .normal)
+        errorReloadWithoutProtectionsButton.isHidden = !offersReloadWithoutProtections
         error.layoutIfNeeded()
         hideProgressIndicator()
         webpageDidFailToLoad(preservePrivacyInfo: true)
-        tabTerminationErrorPageInstrumentation.errorPageShown()
+        let isReducedReloadOn = featureFlagger.isFeatureOn(.tabTerminationReducedReload)
+        let blankFrameOptimizations = BlankFrameOptimizationsCohort(featureFlagger: featureFlagger)
+        tabTerminationErrorPageInstrumentation.errorPageShown(reducedReload: isReducedReloadOn,
+                                                              blankFrameOptimizations: blankFrameOptimizations,
+                                                              lastReload: terminationReloadMonitor.takeLastReload())
+    }
+
+    /// Says tracker blocking stays on only where our protections are on.
+    private var reloadWithoutProtectionsMessage: String {
+        let message = UserText.tabTerminationErrorPageTryReloadingMessage
+        guard privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host) else { return message }
+        return message + " " + UserText.tabTerminationErrorPageTrackerBlockingWillStayOn
+    }
+
+    /// Users with the reduced reload get the Reload Page reload, whether or not our protections are on for the site:
+    /// other user scripts run in subframes either way. Not offered again for a page that already crashed with user scripts
+    /// in the main frame only.
+    private var shouldOfferReloadWithoutProtections: Bool {
+        featureFlagger.isFeatureOn(.tabTerminationReducedReload) && userScriptScope.canOfferMainFrameOnly
     }
 
     private func setNativeErrorPageVisible(_ isVisible: Bool) {
@@ -2617,6 +2730,19 @@ class TabViewController: UIViewController {
     private func showBars(animated: Bool = true) {
         // resetBars syncs BarsAnimator's state; setBarsHidden alone leaves it stale and the chrome can stick hidden.
         chromeDelegate?.resetBars(animated: animated)
+    }
+
+    var canRequestHideToolbar: Bool {
+        devicePlatform.isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
+            && url != nil && !isAITab && !isLoading && !isError
+            && !specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+            && chromeDelegate?.canHideBars != false
+            && chromeDelegate?.isChromeScrollInteractionDisabled != true
+    }
+
+    func requestHideToolbar() {
+        guard canRequestHideToolbar, delegate?.tabDidRequestHideToolbar(self) == true else { return }
+        pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
     }
 
     private func hideBars(animated: Bool = true) {
@@ -2693,6 +2819,10 @@ class TabViewController: UIViewController {
     private func resetDashboardInfo() {
         if let url = url {
             if didGoBackForward, let privacyInfo = previousPrivacyInfosByURL[url] {
+                // The cache is per URL, while the user scripts a page runs belong to its history entry.
+                if let host = url.host {
+                    privacyInfo.update(protectionStatus: makeProtectionStatus(for: host))
+                }
                 self.privacyInfo = privacyInfo
                 didGoBackForward = false
             } else {
@@ -2728,7 +2858,7 @@ class TabViewController: UIViewController {
         return privacyInfo
     }
 
-    private func makeProtectionStatus(for host: String) -> ProtectionStatus {
+    func makeProtectionStatus(for host: String) -> ProtectionStatus {
         let config = privacyConfigurationManager.privacyConfig
         
         let isTempUnprotected = config.isTempUnprotected(domain: host)
@@ -2743,7 +2873,8 @@ class TabViewController: UIViewController {
         return ProtectionStatus(unprotectedTemporary: isTempUnprotected,
                                 enabledFeatures: enabledFeatures,
                                 allowlisted: isAllowlisted,
-                                denylisted: false)
+                                denylisted: false,
+                                userScriptsMainFrameOnly: userScriptScope.isMainFrameOnly)
     }
  
     private func onPrivacyInfoChanged() {
@@ -3180,8 +3311,30 @@ extension TabViewController: WKNavigationDelegate {
         firstPaintCover.renderingProgressDidChange(progressEvents)
     }
 
+    /// Called for `pushState`, `replaceState` and anchor navigations: the new history item keeps the reduced user script scope.
+    @objc(_webView:navigation:didSameDocumentNavigation:)
+    public func webView(_ webView: WKWebView, navigation: WKNavigation?, didSameDocumentNavigation navigationType: Int) {
+        guard webView === self.webView else { return }
+        userScriptScope.sameDocumentNavigated(item: webView.backForwardList.currentItem)
+    }
+
+    /// Called when the page schedules a `location` change, `location.reload()` or a meta refresh: a same-site one keeps the reduced user script scope.
+    @objc(_webView:willPerformClientRedirectToURL:delay:)
+    public func webView(_ webView: WKWebView, willPerformClientRedirectTo url: URL, delay: TimeInterval) {
+        guard webView === self.webView else { return }
+        userScriptScope.clientRedirectScheduled(to: url, from: webView.url)
+    }
+
+    /// Called when the scheduled navigation is dropped, declined or committed: stops keeping the reduced user script scope for it.
+    @objc(_webViewDidCancelClientRedirect:)
+    public func webViewDidCancelClientRedirect(_ webView: WKWebView) {
+        guard webView === self.webView else { return }
+        userScriptScope.clientRedirectCancelled()
+    }
+
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         if webView === self.webView {
+            userScriptScope.navigationCommitted(item: webView.backForwardList.currentItem)
             userScripts?.aiChatUserScript.browserToolsDocumentDidCommit()
             browserToolsService?.ownerDidNavigate(tabID: tabModel.uid, url: webView.url)
             firstPaintCover.didCommit(navigation)
@@ -3266,6 +3419,10 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if webView === self.webView, navigationResponse.isForMainFrame {
+            let statusCode = (navigationResponse.response as? HTTPURLResponse)?.statusCode
+            userScriptScope.mainFrameResponseReceived(replacesDocument: ![204, 205].contains(statusCode))
+        }
         if #available(iOS 18.4, *), webView === self.webView, navigationResponse.isForMainFrame,
            let url = navigationResponse.response.url, url.isHttp || url.isHttps {
             // The Network process can change after action policy. Repair before document-start scripts run.
@@ -3351,7 +3508,7 @@ extension TabViewController: WKNavigationDelegate {
             isTranslating = true
             self?.translatePage(offer, entry: .banner)
         }
-        pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
+        pageTranslationInstrumentation?.fire(.bannerShown)
     }
 
     /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
@@ -3408,11 +3565,10 @@ extension TabViewController: WKNavigationDelegate {
             translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
                 guard let self, pageLoads == pageLoad else { return }
-                pageTranslationInstrumentation?.fire(.downloadSheetConfirmed(pair: offer.pairID))
                 self.startTranslation(offer, downloading: true, entry: entry)
             }
             present(sheet, animated: true)
-            pageTranslationInstrumentation?.fire(.downloadSheetShown(pair: offer.pairID))
+            pageTranslationInstrumentation?.fire(.downloadSheetShown)
         }
     }
 
@@ -3681,6 +3837,7 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
+            if let navigation { userScriptScope.navigationStarted(navigation) }
             chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
@@ -3760,6 +3917,7 @@ extension TabViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === self.webView {
             firstPaintCover.didFinish(navigation)
+            showReducedProtectionsToastIfNeeded()
         }
         terminationReloadMonitor.didFinish()
         if isAITab, #available(iOS 26, *),
@@ -4287,6 +4445,7 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         if webView === self.webView {
+            userScriptScope.navigationFailed(navigation)
             firstPaintCover.navigationDidFail(error, navigation: navigation)
         }
         terminationReloadMonitor.didFail(with: error)
@@ -4345,6 +4504,7 @@ extension TabViewController: WKNavigationDelegate {
     
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if webView === self.webView {
+            userScriptScope.navigationFailed(navigation)
             firstPaintCover.navigationDidFail(error, navigation: navigation)
         }
         terminationReloadMonitor.didFail(with: error)
@@ -4425,6 +4585,9 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        if webView === self.webView, let navigation {
+            userScriptScope.navigationRedirected(navigation)
+        }
         guard let url = webView.url else { return }
 
         self.privacyInfo = makePrivacyInfo(url: url)
@@ -4458,7 +4621,8 @@ extension TabViewController: WKNavigationDelegate {
 
         let isSetupWaitCandidate = webView === self.webView && navigationAction.isTargetingMainFrame
             && [.http, .https].contains(navigationAction.request.url?.navigationalScheme)
-        if webView === self.webView, navigationAction.isTargetingMainFrame {
+        let isMainFrameOfThisTab = webView === self.webView && navigationAction.isTargetingMainFrame
+        if isMainFrameOfThisTab {
             // A non-web navigation replacing a waiting one ends the sample; a web one continues it below.
             if isSetupWaitCandidate {
                 replaceWebExtensionNavigationWait()
@@ -4485,11 +4649,22 @@ extension TabViewController: WKNavigationDelegate {
         // nav1's `didStartProvisionalNavigation` consumed it. WebKit serializes delegate callbacks on the
         // main queue, so firing from inside the allow branches guarantees the next event is the matching
         // `didStartProvisional` — no other `decidePolicyFor` can interleave between them.
+        // WebKit moves the back/forward list to the target item before it asks, and the decision below can wait.
+        let userScriptScopeDecision = isMainFrameOfThisTab ? userScriptScope.beginDecision() : nil
+        let currentItemAtDecision = isMainFrameOfThisTab ? webView.backForwardList.currentItem : nil
         let wrappedHandler: (TabNavigationDecision) -> Void = { [weak self] decision in
             if let self, webView === self.webView, navigationAction.isTargetingMainFrame {
                 var allowed = false
                 if case .allow = decision { allowed = true }
                 self.firstPaintCover.didDecidePolicy(allowed: allowed, isSameDocument: navigationAction.isSameDocumentNavigation)
+                if allowed, let userScriptScopeDecision {
+                    // Before WebKit gets the answer: the document gets the user scripts installed when it's created.
+                    self.userScriptScope.navigationAllowed(decision: userScriptScopeDecision,
+                                                           type: navigationAction.navigationType,
+                                                           isSameDocument: navigationAction.isSameDocumentNavigation,
+                                                           targetItem: currentItemAtDecision,
+                                                           url: navigationAction.request.url)
+                }
             }
             if case .allow = decision {
                 self?.navigationPixelResponder.willStart(navigationAction)
@@ -4719,6 +4894,7 @@ extension TabViewController: WKNavigationDelegate {
         }
 
         if didModifyRequest {
+            userScriptScope.navigationReissued()
             wrappedHandler(.cancel)
             load(urlRequest: modifiedRequest)
             return
@@ -4930,9 +5106,7 @@ extension TabViewController: WKNavigationDelegate {
             performBlobNavigation(navigationAction, completion: completion)
         
         case .duck:
-            if navigationAction.isTargetingMainFrame {
-                duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
-            }
+            handleDuckNavigation(navigationAction, to: url)
             completion(.cancel)
 
         case .unknown:
@@ -5082,6 +5256,9 @@ extension TabViewController: WKNavigationDelegate {
         if !(error.failedUrl?.isCustomURLScheme() ?? false) {
             url = error.failedUrl
             showError(message: error.localizedDescription)
+            if OfflineGame.isOffline(error), isOfflineGamesEnabled {
+                showOfflineGameButton()
+            }
             PixelKit.fire(Pixel.Event.webViewErrorPageShown)
         }
 
@@ -5613,6 +5790,7 @@ extension TabViewController: WKUIDelegate {
         terminationReloadMonitor.didTerminate()
 
         if webView === self.webView {
+            userScriptScope.webContentProcessTerminated()
             userScripts?.aiChatUserScript.browserToolsDocumentProcessDidTerminate()
             closeDelegateSessionFindInPage()
             firstPaintCover.cancel()
@@ -5653,9 +5831,61 @@ extension TabViewController: WKUIDelegate {
         delegate?.tabContentProcessDidTerminate(tab: self)
     }
 
+    /// Recovers the current tab after its web content process terminated: shows the error page, or reloads the page
+    /// with all user scripts or with fewer of them in subframes. `outcome.terminationCount` is the tab's kill count in
+    /// the error page's time window, for pixels.
+    func recoverFromTermination(_ outcome: TabTerminationRecovery, recovery: TerminationReloadMonitor.Recovery) {
+        let termination = TerminationReloadMonitor.Termination(count: outcome.terminationCount)
+        if outcome.action == .errorPage {
+            showTabTerminationErrorPage(recovery: recovery, termination: termination)
+            return
+        }
+
+        PixelKit.fire(Pixel.Event.webKitTerminationDidReloadCurrentTab, frequency: .dailyAndStandard)
+        if url?.isDuckAIURL == true {
+            PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
+        }
+
+        // User scripts for this reload. The result pixel reports the attempt.
+        let mode: TerminationReloadMonitor.Mode = outcome.action == .reducedReload ? .reduced : .normal
+        beginTerminationReload(.init(recovery: recovery, mode: mode, termination: termination))
+        reload()
+    }
+
     /// Call right before reloading after a web content process termination, to report how that reload ends.
-    func beginTerminationReload(_ recovery: TerminationReloadMonitor.Recovery) {
-        terminationReloadMonitor.begin(recovery)
+    /// A reduced reload keeps only essential user scripts in subframes for the reloaded page.
+    func beginTerminationReload(_ attempt: TerminationReloadMonitor.Attempt) {
+        guard !userScriptScope.isMainFrameOnly else {
+            terminationReloadMonitor.begin(.init(recovery: attempt.recovery, mode: .mainFrameOnly, termination: attempt.termination))
+            limitNextReload(to: .mainFrameOnly)
+            return
+        }
+        terminationReloadMonitor.begin(attempt)
+        switch attempt.mode {
+        case .normal:
+            break
+        case .reduced:
+            limitNextReload(to: .essentialInSubframes)
+        case .mainFrameOnly:
+            limitNextReload(to: .mainFrameOnly)
+        }
+    }
+
+    /// Limits user scripts in subframes for the next reload of the current page. Other navigations get all of them.
+    func limitNextReload(to frameScope: UserContentController.UserScriptFrameScope, showsToast: Bool = false) {
+        let currentItem = webView.backForwardList.currentItem
+        let pageURL = currentItem?.safeURL ?? url
+        // The page's Privacy Dashboard info was made with all user scripts.
+        if let pageURL { previousPrivacyInfosByURL[pageURL] = nil }
+        let isProtected = privacyConfigurationManager.privacyConfig.isProtected(domain: pageURL?.host)
+        userScriptScope.arm(frameScope, item: currentItem, url: pageURL, showsToast: showsToast, pageWasProtected: isProtected)
+    }
+
+
+    /// Same registrable domain, or the same host when it has none.
+    private static func isSameSite(_ url: URL, _ other: URL) -> Bool {
+        guard let site = tld.eTLDplus1(url.host) else { return url.host == other.host }
+        return site == tld.eTLDplus1(other.host)
     }
 
     // WebKit's hang detector calls this when the web content process stops answering for a few seconds.
@@ -5759,15 +5989,16 @@ extension TabViewController: WKUIDelegate {
 // MARK: - UIGestureRecognizerDelegate
 extension TabViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if isShowBarsTap(gestureRecognizer) {
-            return true
-        }
-        return false
+        guard isShowBarsTap(gestureRecognizer) else { return false }
+        // The fallback reveal area can overlap page content, so let those taps reach the page.
+        gestureRecognizer.cancelsTouchesInView = isBottom(yPosition: gestureRecognizer.location(in: view).y)
+        return true
     }
 
     private func isShowBarsTap(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        let y = gestureRecognizer.location(in: self.view).y
-        return gestureRecognizer == showBarsTapGestureRecogniser && chromeDelegate?.isToolbarHidden == true && isBottom(yPosition: y)
+        guard gestureRecognizer === showBarsTapGestureRecogniser, chromeDelegate?.isToolbarHidden == true else { return false }
+        let y = gestureRecognizer.location(in: view).y
+        return isBottom(yPosition: y) || (chromeDelegate?.isToolbarHiddenByUser == true && y > view.bounds.maxY - 44)
     }
 
     private func isBottom(yPosition y: CGFloat) -> Bool {
@@ -5775,6 +6006,10 @@ extension TabViewController: UIGestureRecognizerDelegate {
         let bottomOfWebViewInTabView = webViewFrameInTabView.maxY - webView.scrollView.contentInset.bottom
 
         return y > bottomOfWebViewInTabView
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherRecognizer: UIGestureRecognizer) -> Bool {
+        isShowBarsTap(gestureRecognizer) && !isBottom(yPosition: gestureRecognizer.location(in: view).y)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherRecognizer: UIGestureRecognizer) -> Bool {
@@ -5787,7 +6022,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
         // the second tap of a quick two-tap sequence back while they arbitrate, and it is dropped
         // rather than delivered - so typing on an on-screen keyboard loses alternate keypresses.
         // Claim nothing unless this tap could actually fire.
-        guard isShowBarsTap(gestureRecognizer) else {
+        guard isShowBarsTap(gestureRecognizer), isBottom(yPosition: gestureRecognizer.location(in: view).y) else {
             return false
         }
 
@@ -5834,6 +6069,18 @@ extension TabViewController: UIGestureRecognizerDelegate {
     }
 
     func refresh() {
+        requeryLogic.onRefresh()
+        let url = reloadPage()
+
+        refreshCountSinceLoad += 1
+        if let url {
+            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
+        }
+    }
+
+    /// Reloads the page, or retries the failed one, without counting it as a user refresh.
+    @discardableResult
+    private func reloadPage() -> URL? {
         userDidRequestNavigation()
         let url: URL?
         if isError || webView.url == nil {
@@ -5841,19 +6088,14 @@ extension TabViewController: UIGestureRecognizerDelegate {
         } else {
             url = webView.url
         }
-        
-        requeryLogic.onRefresh()
+
         if isError || webView.url == nil, let url = url {
             let retriesInitialPrompt = initialAIChatPromptSession.willRetryFailedNavigation()
             load(url: url, shouldCancelPendingAIChatTabAttachmentPrompt: webView.url != nil && !retriesInitialPrompt)
         } else {
             reload()
         }
-
-        refreshCountSinceLoad += 1
-        if let url {
-            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
-        }
+        return url
     }
 
     func zoomIn() {
@@ -5949,6 +6191,9 @@ extension TabViewController: UserContentControllerDelegate {
                                                         presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
         }
         userScripts.aiChatUserScript.connectInitialPromptSession(initialAIChatPromptSession)
+        userScripts.aiChatUserScript.setTabSwitcherAttachmentChatProvider { [weak self] in
+            self?.tabModel.startedWithTabSwitcherAttachments == true
+        }
         aiChatContextualSheetCoordinator.pageContextHandler.resubscribe()
 
         // Setup DaxEasterEgg handler only for DuckDuckGo search pages
@@ -5992,9 +6237,16 @@ extension TabViewController: UserContentControllerDelegate {
             || notificationsTriggeringReload.contains(where: {
                 updateEvent.changes[$0.rawValue]?.contains(.notification) == true
             }) {
-
-            reload()
+            reloadAfterProtectionsChange()
         }
+    }
+
+    /// A page with limited user scripts keeps the limit unless our protections for its site changed.
+    private func reloadAfterProtectionsChange() {
+        let isProtected = privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
+        userScriptScope.armReloadKeepingLimit(item: webView.backForwardList.currentItem, url: webView.url ?? url,
+                                              pageIsProtected: isProtected)
+        reload()
     }
 
     @objc
@@ -6003,11 +6255,65 @@ extension TabViewController: UserContentControllerDelegate {
         case .safariRedirectLoop(let url):
             openExternally(url: makeXSafariHTTPSURL(from: url))
         case .tabTermination:
-            tabTerminationErrorPageInstrumentation.reloadSelected()
+            let isReducedReloadOn = featureFlagger.isFeatureOn(.tabTerminationReducedReload)
+            tabTerminationErrorPageInstrumentation.reloadSelected(reducedReload: isReducedReloadOn)
+            terminationReloadMonitor.didReloadFromErrorPage()
             refresh()
+        case .offlineGame:
+            presentOfflineGames { [weak self] in self?.reloadPage() }
         case nil:
             return
         }
+    }
+
+    /// Reloads the page with all user scripts in the main frame only, until the tab leaves the page.
+    /// Site protections and the Protections toggle stay as they are.
+    @objc
+    func onReloadWithoutProtectionsFromErrorPage() {
+        guard case .tabTermination(let recovery, let termination) = actionableErrorPage, shouldOfferReloadWithoutProtections else { return }
+        tabTerminationErrorPageInstrumentation.reloadWithoutProtectionsSelected()
+        limitNextReload(to: .mainFrameOnly, showsToast: true)
+        terminationReloadMonitor.begin(.init(recovery: recovery, mode: .mainFrameOnly, termination: termination))
+        refresh()
+    }
+
+    private func showReducedProtectionsToastIfNeeded() {
+        guard userScriptScope.consumeToast(), isTabCurrentlyPresented() else { return }
+        ActionMessageView.present(message: UserText.tabTerminationReloadSucceededToastMessage,
+                                  actionTitle: UserText.tabTerminationReloadSucceededToastDetailsButton,
+                                  presentationLocation: .withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom),
+                                  onAction: { [weak self] in self?.showPrivacyDashboard() })
+    }
+
+    private func handleDuckNavigation(_ navigationAction: WKNavigationAction, to url: URL) {
+        guard navigationAction.isTargetingMainFrame else { return }
+        guard url.host == OfflineGame.indexURL.host, isOfflineGamesEnabled else {
+            duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
+            return
+        }
+        // Only a load the app started (address bar, bookmark) opens the games, never a page navigating here.
+        guard pendingNativeLoadURL?.scheme == url.scheme, pendingNativeLoadURL?.host == url.host else { return }
+        pendingNativeLoadURL = nil
+        // Like a URL tabURLInterceptor cancels: keep the tab's page, or close a tab that has none.
+        self.url = webView.url
+        presentOfflineGames { [weak self] in
+            guard let self, self.currentlyLoadedURL == nil else { return }
+            self.delegate?.tabDidRequestClose(self)
+        }
+    }
+
+    // The games need BroadcastChannel, missing before iOS 15.4, and the app drops iOS 15 soon.
+    private var isOfflineGamesEnabled: Bool {
+        guard #available(iOS 16, *) else { return false }
+        return featureFlagger.isFeatureOn(.offlineGames)
+    }
+
+    private func presentOfflineGames(onClose: (() -> Void)? = nil) {
+        let games = OfflineGameViewController(dataStore: webView.configuration.websiteDataStore)
+        games.onClose = onClose
+        let navigation = UINavigationController(rootViewController: games)
+        navigation.modalPresentationStyle = .fullScreen
+        present(navigation, animated: true)
     }
 
     @objc
@@ -6020,6 +6326,9 @@ extension TabViewController: UserContentControllerDelegate {
         case .safariRedirectLoop:
             SafariRedirectPixel.reportBrokenSiteFromErrorPage.fireDailyAndCount()
             entryPoint = .errorPage
+        case .offlineGame:
+            presentOfflineGames { [weak self] in self?.reloadPage() }
+            return
         case nil:
             return
         }
@@ -6123,7 +6432,11 @@ extension TabViewController: TrackerProtectionSubfeatureDelegate {
 extension TabViewController: BrowserUiLockSubfeatureDelegate {
 
     func browserUiLockSubfeature(_ subfeature: BrowserUiLockSubfeature, didChangeLocked isLocked: Bool) {
-        pullToRefreshViewAdapter?.setContentLocked(isLocked)
+        let locksPullToRefresh = isLocked && privacyConfigurationManager.privacyConfig.isEnabled(featureKey: .browserUiLock)
+        pullToRefreshViewAdapter?.setContentLocked(locksPullToRefresh)
+        guard isBrowserUiLocked != isLocked else { return }
+        isBrowserUiLocked = isLocked
+        delegate?.tabDidChangeBrowserUiLock(self)
     }
 }
 
@@ -6242,8 +6555,7 @@ extension TabViewController {
         let theme = ThemeManager.shared.currentTheme
         view.backgroundColor = theme.backgroundColor
         error?.backgroundColor = theme.backgroundColor
-        errorHeader.textColor = theme.barTintColor
-        errorMessage.textColor = theme.barTintColor
+        applyErrorPageTextColor()
 
         if let webView {
             webView.scrollView.refreshControl?.backgroundColor = theme.mainViewBackgroundColor

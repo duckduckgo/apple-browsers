@@ -210,14 +210,19 @@ final class OnboardingUserScriptTests: XCTestCase {
     }
 
     @MainActor
-    func testThemeRowTelemetryIsDecodedAndForwarded() async throws {
+    func testCustomizeRowTelemetryIsDecodedAndForwarded() async throws {
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "telemetryEvent"))
 
-        for (name, expected) in [("row_shown", OnboardingUserScript.TelemetryEvent.rowShown(.theme)), ("row_skipped", .rowSkipped(.theme))] {
-            let result = try await handler(["attributes": ["name": name, "value": "theme"]], WKScriptMessage.mock())
+        let rows: [(String, OnboardingRow)] = [
+            ("theme", .theme), ("bookmarks", .bookmarks), ("session-restore", .sessionRestore), ("home-shortcut", .homeShortcut)
+        ]
+        for (value, row) in rows {
+            for (name, expected) in [("row_shown", OnboardingUserScript.TelemetryEvent.rowShown(row)), ("row_skipped", .rowSkipped(row))] {
+                let result = try await handler(["attributes": ["name": name, "value": value]], WKScriptMessage.mock())
 
-            XCTAssertNil(result)
-            XCTAssertEqual(mockManager.reportedTelemetryEvent, expected)
+                XCTAssertNil(result)
+                XCTAssertEqual(mockManager.reportedTelemetryEvent, expected)
+            }
         }
     }
 

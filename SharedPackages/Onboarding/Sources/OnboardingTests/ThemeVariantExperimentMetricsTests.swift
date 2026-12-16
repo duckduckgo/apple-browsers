@@ -73,7 +73,9 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             metrics.record(.onboardingStarted(initialThemeVariant: "default"))
             metrics.record(.themeVariantChanged)
 
-            metrics.record(.customizeStepCompleted(currentThemeVariant: "rose"))
+            metrics.record(.themeRowCompleted(currentThemeVariant: "rose"))
+            XCTAssertEqual(fixture.selections, cohort == .treatment ? [Sent(.themeSelected, 0...14, "rose")] : [])
+            metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
             metrics.record(.onboardingCompleted(currentThemeVariant: "rose"))
 
             XCTAssertEqual(fixture.selections, cohort == .treatment ? [Sent(.themeSelected, 0...14, "rose")] : [])
@@ -126,9 +128,10 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "coolGray"))
         metrics.record(.themeVariantChanged)
-        metrics.record(.themeVariantChanged)
         metrics.record(.themeRowSkipped)
+        metrics.record(.themeVariantChanged)
 
+        metrics.record(.themeRowCompleted(currentThemeVariant: "coolGray"))
         metrics.record(.customizeStepCompleted(currentThemeVariant: "coolGray"))
         metrics.record(.onboardingCompleted(currentThemeVariant: "coolGray"))
         XCTAssertTrue(fixture.selections.isEmpty)

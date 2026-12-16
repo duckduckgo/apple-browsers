@@ -40,6 +40,7 @@ public final class ThemeVariantExperimentMetrics {
         case onboardingStarted(initialThemeVariant: String)
         case customizeStepShown
         case themeRowShown
+        case themeRowCompleted(currentThemeVariant: String)
         case themeRowSkipped
         case themeVariantChanged
         case customizeStepCompleted(currentThemeVariant: String)
@@ -104,7 +105,7 @@ public final class ThemeVariantExperimentMetrics {
                 guard case .started(let initial) = try settings.selection else { return }
                 try settings.set(.interacted(initialThemeVariant: initial), for: \.selection)
             }
-        case .customizeStepCompleted(let variant):
+        case .themeRowCompleted(let variant), .customizeStepCompleted(let variant):
             if cohort == .treatment { finalizeSelection(currentThemeVariant: variant) }
         case .themeRowShown:
             if cohort == .treatment { fireMetric(.themeRowShown, Self.interactionWindow, "1") }

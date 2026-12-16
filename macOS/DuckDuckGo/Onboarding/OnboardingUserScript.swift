@@ -309,6 +309,7 @@ extension OnboardingUserScript {
         return nil
     }
 
+    @MainActor
     private func reportTelemetryEvent(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let event: OnboardingUserScript.TelemetryEvent = DecodableHelper.decode(from: params) else { return nil }
         onboardingActionsManager.reportTelemetryEvent(event)

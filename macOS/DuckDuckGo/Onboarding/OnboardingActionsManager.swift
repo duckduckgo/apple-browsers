@@ -58,6 +58,9 @@ enum OnboardingRow: String, Decodable {
     case dockInstructions = "dock-instructions"
     case dataImport = "import"
     case theme
+    case bookmarks
+    case sessionRestore = "session-restore"
+    case homeShortcut = "home-shortcut"
 }
 
 enum OnboardingOption: String {
@@ -69,6 +72,7 @@ protocol OnboardingActionsManaging {
     var configuration: OnboardingConfiguration { get }
 
     /// Used for any setup necessary for during the onboarding
+    @MainActor
     func onboardingStarted()
 
     /// At the end of the onboarding the user will be taken to the DuckDuckGo search page
@@ -135,6 +139,7 @@ protocol OnboardingActionsManaging {
     func reportException(with param: [String: String])
 
     /// Used for any event sent exclusively for telemetry
+    @MainActor
     func reportTelemetryEvent(_ event: OnboardingUserScript.TelemetryEvent)
 
     /// At the end of the onboarding the user submits a search or a Duck.ai prompt
@@ -187,6 +192,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @UserDefaultsWrapper(key: .onboardingFinished, defaultValue: false)
     static var isOnboardingFinished: Bool
+
+    // The early and fully installed scripts can handle different rows of the same onboarding flow.
+    @MainActor private static var isThemeRowActive = false
 
     /// Keys written by the retired non-blocking onboarding experiment.
     static let retiredNonBlockingOnboardingKeys = ["onboarding-experiment.outcome", "onboarding-experiment.contextual-initialized"]
@@ -251,7 +259,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         guard cohort == .treatment else { return nil }
 
         return Customize(
-            rows: ["theme", "bookmarks", "session-restore", "home-shortcut"],
+            rows: [OnboardingRow.theme, .bookmarks, .sessionRestore, .homeShortcut].map(\.rawValue),
             themeVariant: appearancePreferences.themeName.rawValue
         )
     }
@@ -437,6 +445,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func onboardingStarted() {
+        Self.isThemeRowActive = false
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
@@ -784,6 +793,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .duckPlayerToggled:
             onboardingSharedPixelHandler.fire(.duckPlayer(.clicked(.engage)))
         case .rowShown(let row):
+            // The page sends no Next message. The next row appears after Next or after Skip restores the colour.
+            defer { Self.isThemeRowActive = row == .theme }
             switch row {
             case .dock, .dockInstructions:
                 onboardingSharedPixelHandler.fire(.addToDock(.shown))
@@ -791,6 +802,10 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 onboardingSharedPixelHandler.fire(.importData(.shown))
             case .theme:
                 themeVariantExperiment.record(.themeRowShown)
+            case .bookmarks, .sessionRestore, .homeShortcut:
+                if Self.isThemeRowActive {
+                    themeVariantExperiment.record(.themeRowCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
+                }
             }
         case .rowSkipped(let row):
             switch row {
@@ -800,6 +815,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 onboardingSharedPixelHandler.fire(.importData(.clicked(.dismiss)))
             case .theme:
                 themeVariantExperiment.record(.themeRowSkipped)
+            case .bookmarks, .sessionRestore, .homeShortcut:
+                break
             }
         }
     }

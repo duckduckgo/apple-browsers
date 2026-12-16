@@ -343,6 +343,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(appStoreManager.configuration, expectedConfig)
     }
 
+    @MainActor
     func testOnOnboardingStarted_UserInteractionIsPrevented() {
         // Given
         navigationDelegate.preventUserInteraction = false
@@ -638,6 +639,7 @@ class OnboardingManagerTests: XCTestCase {
         manager.setThemeVariant(.orange)
         manager.reportTelemetryEvent(.rowSkipped(.theme))
         manager.setThemeVariant(.violet)
+        manager.reportTelemetryEvent(.rowShown(.bookmarks))
         manager.stepCompleted(step: .customize)
 
         XCTAssertEqual(instrumentation.events, [
@@ -646,12 +648,48 @@ class OnboardingManagerTests: XCTestCase {
             .themeVariantChanged,
             .themeRowSkipped,
             .themeVariantChanged,
+            .themeRowCompleted(currentThemeVariant: "violet"),
             .customizeStepCompleted(currentThemeVariant: "violet")
         ])
     }
 
+    @MainActor
+    func testThemeRowEndsOnceWhenAnyOtherCustomizeRowAppearsAcrossManagers() {
+        for nextRow in [OnboardingRow.bookmarks, .sessionRestore, .homeShortcut] {
+            let instrumentation = CapturingThemeVariantExperiment()
+            let early = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+            let installed = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+            early.onboardingStarted()
+            early.reportTelemetryEvent(.rowShown(.bookmarks))
+            early.reportTelemetryEvent(.rowShown(.theme))
+            early.setThemeVariant(.green)
+            early.reportTelemetryEvent(.rowShown(.theme))
+            XCTAssertEqual(instrumentation.events, [.themeRowShown, .themeVariantChanged, .themeRowShown])
+
+            installed.reportTelemetryEvent(.rowShown(nextRow))
+            installed.reportTelemetryEvent(.rowShown(nextRow))
+
+            XCTAssertEqual(instrumentation.events, [
+                .themeRowShown, .themeVariantChanged, .themeRowShown, .themeRowCompleted(currentThemeVariant: "green")
+            ])
+        }
+    }
+
+    @MainActor
+    func testNewOnboardingDoesNotCompleteAPreviouslyVisibleThemeRow() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        manager.reportTelemetryEvent(.rowShown(.theme))
+
+        manager.onboardingStarted()
+        manager.reportTelemetryEvent(.rowShown(.bookmarks))
+
+        XCTAssertEqual(instrumentation.events, [.themeRowShown])
+    }
+
     // MARK: Shared pixels
 
+    @MainActor
     func testWelcomeShownPixelFired_WhenOnboardingStarted() {
         // When
         manager.onboardingStarted()
@@ -704,6 +742,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
+    @MainActor
     func testWhenFlagTurnsOffWhileRunningThenChromeExtensionInstallOptionDisappears() {
         // Given
         let featureFlagger = makeFeatureFlagger(flagOn: true)
@@ -758,6 +797,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
+    @MainActor
     func testExpectedShownPixelsFired_WhenRowShownTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.rowShown(.dock))
@@ -772,6 +812,7 @@ class OnboardingManagerTests: XCTestCase {
         ])
     }
 
+    @MainActor
     func testExpectedDismissPixelsFired_WhenRowSkippedTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.rowSkipped(.dock))
@@ -825,6 +866,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.chromeExtensionInstall(.clicked(.engage))])
     }
 
+    @MainActor
     func testAddToDockEngagePixelFired_WhenDockInstructionsShownTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.dockInstructionsShown)
@@ -851,6 +893,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.importData(.clicked(.engage))])
     }
 
+    @MainActor
     func testDuckPlayerEngagePixelFired_WhenDuckPlayerToggledTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.duckPlayerToggled)

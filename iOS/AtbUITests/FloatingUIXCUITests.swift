@@ -647,6 +647,49 @@ class FloatingUIXCUITestCase: XCTestCase {
         collapseChrome()
     }
 
+    func verifyMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.hideToolbarsMenuItem", "true"])
+        openPage(path: "/map", heading: "Map viewport")
+        let metrics = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Map height '")).firstMatch
+        XCTAssertTrue(metrics.waitForExistence(timeout: timeout))
+        typealias Heights = (map: Int, visible: Int)
+        func heights() -> Heights? {
+            let values = metrics.label.split(separator: " ").compactMap { Int($0) }
+            guard values.count == 5 else { return nil }
+            return (values[0], values[1])
+        }
+
+        func matches(_ expected: Heights) -> Bool {
+            guard let current = heights() else { return false }
+            return abs(current.map - expected.map) <= 1 && abs(current.visible - expected.visible) <= 1
+        }
+        func checkSearchDismissal(at resting: Heights) {
+            app.webViews.textFields["Search the map"].tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+            XCTAssertTrue(waitUntil(timeout: timeout) { (heights()?.visible ?? resting.visible) < resting.visible })
+            app.webViews.buttons["Close search"].tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: timeout))
+            XCTAssertTrue(waitUntil(timeout: timeout) { matches(resting) },
+                          "Keyboard dismissed. Before \(resting), now \(metrics.label).")
+        }
+
+        let shown = try XCTUnwrap(heights())
+        checkSearchDismissal(at: shown)
+
+        hideToolbarFromMenu()
+        XCTAssertTrue(waitUntil(timeout: timeout) {
+            guard let current = heights() else { return false }
+            return current.map > shown.map + 1 && current.visible > shown.visible + 1
+        }, "Toolbars hidden. Before \(shown), now \(metrics.label).")
+        let hidden = try XCTUnwrap(heights())
+        checkSearchDismissal(at: hidden)
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        XCTAssertTrue(waitUntil(timeout: timeout) { matches(shown) }, "Toolbars restored. Before \(shown), now \(metrics.label).")
+    }
+
     /// The footer's frame from its label, which is vertically centred in the 56pt footer.
     private func footer(_ label: XCUIElement) -> CGRect {
         let frame = label.frame
@@ -1918,6 +1961,9 @@ class FloatingUIXCUITestCase: XCTestCase {
         server["/viewport-height"] = { _ in
             .ok(.html(Self.viewportHeightHTML))
         }
+        server["/map"] = { _ in
+            .ok(.html(Self.mapHTML))
+        }
         server["/bottom-pinned-chat"] = { _ in
             .ok(.html(Self.bottomPinnedChatHTML))
         }
@@ -2130,6 +2176,45 @@ class FloatingUIXCUITestCase: XCTestCase {
     </html>
     """
 
+    private static let mapHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+        <style>
+          html, body { height: 100%; margin: 0; overflow: hidden; }
+          main { position: absolute; inset: 0; overflow: hidden; background: #d9eee0; touch-action: none; }
+          input, button { font-size: 16px; min-height: 44px; }
+          #vh { position: absolute; top: 0; left: 0; width: 0; height: 100vh; }
+        </style>
+      </head>
+      <body>
+        <main id="map">
+          <h1>Map viewport</h1>
+          <input aria-label="Search the map"><button onclick="document.activeElement.blur()">Close search</button>
+          <p id="metrics"></p>
+        </main>
+        <div id="vh"></div>
+        <script>
+          const map = document.getElementById('map'), vh = document.getElementById('vh');
+          function resizeMap() {
+            map.style.height = innerHeight + 'px';
+          }
+          function measure() {
+            document.getElementById('metrics').textContent =
+              'Map height ' + map.clientHeight + ' visible ' + Math.round(visualViewport.height)
+              + ' layout ' + document.documentElement.clientHeight + ' inner ' + innerHeight + ' vh ' + vh.clientHeight;
+          }
+          new ResizeObserver(measure).observe(map);
+          visualViewport.addEventListener('resize', measure);
+          addEventListener('resize', resizeMap);
+          resizeMap();
+          measure();
+        </script>
+      </body>
+    </html>
+    """
+
     private static let bottomPinnedChatHTML = """
     <!doctype html>
     <html lang="en">
@@ -2204,6 +2289,10 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     override var barPosition: FloatingUIBarPosition { .top }
 
+    func testMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
+        try verifyMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide()
+    }
+
     func testManuallyHiddenToolbarsStayHiddenWhileScrolling() { verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: true) }
     func testHideToolbarsFromAddressBar() { verifyHideToolbarsFromAddressBar() }
 
@@ -2267,6 +2356,10 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
 
     override var barPosition: FloatingUIBarPosition { .bottom }
+
+    func testMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide() throws {
+        try verifyMapViewportRecoversAfterKeyboardAndExpandsWhenToolbarsHide()
+    }
 
     func testManuallyHiddenClassicToolbarsStayHiddenWhileScrolling() { verifyManuallyHiddenToolbarsStayHiddenWhileScrolling(floatingUI: false) }
 

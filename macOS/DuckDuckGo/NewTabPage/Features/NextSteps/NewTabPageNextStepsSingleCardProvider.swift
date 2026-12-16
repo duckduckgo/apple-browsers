@@ -439,8 +439,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
         case .youtubeAdBlocking:
             return adBlockingAvailability.isEnabled
         case .passwordManagerDiscover:
-            // Sync takes precedence over the discover card.
-            return passwordManagerOffer == .discover && !shouldShowCard(.sync)
+            return passwordManagerOffer == .discover
         case .passwordManagerInstall:
             if case .install = passwordManagerOffer { return true }
             return false

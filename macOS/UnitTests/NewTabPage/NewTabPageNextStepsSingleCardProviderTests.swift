@@ -1137,13 +1137,13 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenSyncCardShowsThenDiscoverCardIsNotVisible() {
+    func testWhenSyncIsDisconnectedAndThereIsADiscoverOfferThenBothCardsAreVisible() {
         passwordManagerPromoOfferDecider.offer = .discover
         persistor.orderedCardIDs = [.passwordManagerDiscover, .sync]
         let testProvider = createProvider(syncConnected: false)
         triggerNewTabPageView(on: testProvider)
 
-        XCTAssertEqual(testProvider.cards, [.sync])
+        XCTAssertEqual(testProvider.cards, [.passwordManagerDiscover, .sync])
     }
 
     // MARK: - Helper Functions

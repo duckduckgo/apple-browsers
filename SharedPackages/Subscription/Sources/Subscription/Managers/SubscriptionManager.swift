@@ -65,8 +65,10 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
     func reportPurchase(isFreeTrial: Bool?)
 
     /// Records that a completed purchase couldn't be confirmed as active yet, so the subscription shows as activating and
-    /// `activatePendingSubscriptionIfNeeded(userInitiated:)` keeps checking. Only the browser records it.
-    func markActivationPending()
+    /// `activatePendingSubscriptionIfNeeded(userInitiated:)` keeps checking. The check delivers `.purchased` once the
+    /// subscription is active. Only the browser records it.
+    /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown.
+    func markActivationPending(isFreeTrial: Bool?)
 
     // MARK: - Sign-out and session cleanup
 
@@ -278,7 +280,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults, tunnelAuthentication] in
             (process == .vpnTunnel ? tunnelAuthentication.wrappedValue : userDefaults.isUserAuthenticated,
              userDefaults.userEntitlements,
-             userDefaults.pendingActivationExternalID != nil)
+             userDefaults.pendingActivation != nil)
         }
         self.tierOptionsProvider = tierOptionsProvider ?? DefaultSubscriptionTierOptionsProvider(
             subscriptionEnvironmentPlatform: subscriptionEnvironment.purchasePlatform,
@@ -575,17 +577,17 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     // MARK: - Pending activation
 
     public var isActivationPending: Bool {
-        userDefaults.pendingActivationExternalID != nil
+        userDefaults.pendingActivation != nil
     }
 
-    func markActivationPending() {
+    func markActivationPending(isFreeTrial: Bool?) {
         guard process == .browser else { return }
         guard case .present(let tokenContainer) = localTokenSnapshot() else {
             Logger.subscription.error("The purchase isn't active yet, but no token is stored to wait for its activation")
             return
         }
         Logger.subscription.log("The purchase isn't active yet, waiting for its activation")
-        setPendingActivation(externalID: tokenContainer.decodedAccessToken.externalID)
+        setPendingActivation(PendingActivation(externalID: tokenContainer.decodedAccessToken.externalID, isFreeTrial: isFreeTrial))
     }
 
     public func activatePendingSubscriptionIfNeeded(userInitiated: Bool) async {
@@ -596,8 +598,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         await check?.value
     }
 
-    /// Refreshes the token and fetches the subscription, and stops waiting for the activation once the subscription is active
-    /// with entitlements. Any failure keeps waiting.
+    /// Refreshes the token and fetches the subscription. Once the subscription is active with entitlements, stops waiting for the
+    /// activation and delivers `.activationPendingChanged` and `.purchased`. Any failure keeps waiting.
     private func checkPendingActivation() async {
         Logger.subscription.log("Checking whether the pending subscription is active")
         let entitlements: [SubscriptionEntitlement]
@@ -614,18 +616,22 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             return
         }
         Logger.subscription.log("The pending subscription is active")
-        setPendingActivation(externalID: nil)
+        updateBroadcaster.update {
+            guard let pendingActivation = userDefaults.pendingActivation else { return [] }
+            userDefaults.pendingActivation = nil
+            return [.activationPendingChanged, .purchased(isFreeTrial: pendingActivation.isFreeTrial)]
+        }
     }
 
-    /// Stores the account whose purchase waits for activation, and delivers `.activationPendingChanged` when whether one waits
-    /// changes. Only the browser stores it.
-    /// - Parameter externalID: The account's external ID, or nil when no purchase waits for activation.
-    private func setPendingActivation(externalID: String?) {
+    /// Stores the purchase waiting for activation, and delivers `.activationPendingChanged` when whether one waits changes.
+    /// Only the browser stores it.
+    /// - Parameter pendingActivation: The purchase waiting for activation, or nil when none waits.
+    private func setPendingActivation(_ pendingActivation: PendingActivation?) {
         guard process == .browser else { return }
         updateBroadcaster.update {
-            let wasPending = userDefaults.pendingActivationExternalID != nil
-            userDefaults.pendingActivationExternalID = externalID
-            return wasPending == (externalID != nil) ? [] : [.activationPendingChanged]
+            let wasPending = userDefaults.pendingActivation != nil
+            userDefaults.pendingActivation = pendingActivation
+            return wasPending == (pendingActivation != nil) ? [] : [.activationPendingChanged]
         }
     }
 
@@ -783,9 +789,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             var events: [SubscriptionEvent] = []
             switch process {
             case .browser:
-                if let pendingExternalID = userDefaults.pendingActivationExternalID,
-                   pendingExternalID != tokenContainer.decodedAccessToken.externalID {
-                    userDefaults.pendingActivationExternalID = nil
+                if let pendingActivation = userDefaults.pendingActivation,
+                   pendingActivation.externalID != tokenContainer.decodedAccessToken.externalID {
+                    userDefaults.pendingActivation = nil
                     stoppedWaitingForActivation = true
                     events.append(.activationPendingChanged)
                 }
@@ -1439,7 +1445,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         }
 
         if notifyUI {
-            setPendingActivation(externalID: nil)
+            setPendingActivation(nil)
             updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
         } else {
             // Clear the state without notifications or update events
@@ -1447,7 +1453,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 updateBroadcaster.update {
                     userDefaults.isUserAuthenticated = false
                     userDefaults.userEntitlements = []
-                    userDefaults.pendingActivationExternalID = nil
+                    userDefaults.pendingActivation = nil
                     return []
                 }
             } else if process == .vpnTunnel {
@@ -1544,10 +1550,11 @@ fileprivate extension UserDefaults {
         }
     }
 
-    private static let pendingActivationExternalIDKey = "com.duckduckgo.subscription.pendingActivationExternalID"
-    var pendingActivationExternalID: String? {
-        get { string(forKey: Self.pendingActivationExternalIDKey) }
-        set { set(newValue, forKey: Self.pendingActivationExternalIDKey) }
+    private static let pendingActivationKey = "com.duckduckgo.subscription.pendingActivation"
+    /// The completed purchase waiting for its subscription and entitlements to be confirmed, or nil when none waits.
+    var pendingActivation: PendingActivation? {
+        get { data(forKey: Self.pendingActivationKey).flatMap { try? JSONDecoder().decode(PendingActivation.self, from: $0) } }
+        set { set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.pendingActivationKey) }
     }
 
     private static let unclassifiedRecoveryFailureSinceKey = "com.duckduckgo.subscription.unclassifiedRecoveryFailureSince"
@@ -1579,4 +1586,12 @@ fileprivate extension UserDefaults {
             self.set(data, forKey: Self.userEntitlementsKey)
         }
     }
+}
+
+/// A completed purchase waiting for its subscription and entitlements to be confirmed.
+struct PendingActivation: Codable, Equatable {
+    /// The external ID of the account that made the purchase.
+    let externalID: String
+    /// Whether the purchase started a free trial, or nil when unknown.
+    let isFreeTrial: Bool?
 }

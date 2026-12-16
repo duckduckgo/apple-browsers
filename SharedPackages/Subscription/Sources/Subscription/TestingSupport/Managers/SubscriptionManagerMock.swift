@@ -75,10 +75,12 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         await onActivatePendingSubscription?(userInitiated)
     }
 
-    /// The number of times `markActivationPending()` was called.
-    public private(set) var markActivationPendingCallCount = 0
-    public func markActivationPending() {
-        markActivationPendingCallCount += 1
+    /// The `isFreeTrial` value of every `markActivationPending(isFreeTrial:)` call, in order.
+    public private(set) var markedActivationPendingIsFreeTrial: [Bool?] = []
+    /// The number of times `markActivationPending(isFreeTrial:)` was called.
+    public var markActivationPendingCallCount: Int { markedActivationPendingIsFreeTrial.count }
+    public func markActivationPending(isFreeTrial: Bool?) {
+        markedActivationPendingIsFreeTrial.append(isFreeTrial)
         isActivationPending = true
         sendUpdate(.activationPendingChanged)
     }

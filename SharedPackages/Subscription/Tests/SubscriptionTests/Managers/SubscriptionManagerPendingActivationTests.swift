@@ -154,9 +154,43 @@ final class SubscriptionManagerPendingActivationTests: XCTestCase {
             guard case .subscriptionChanged(let subscription) = event else { return false }
             return subscription?.isActive == true
         })
-        XCTAssertEqual(recorder.updates.last?.event, .activationPendingChanged)
-        XCTAssertEqual(recorder.updates.last?.isActivationPending, false)
-        XCTAssertEqual(recorder.updates.last?.entitlements, activated.decodedAccessToken.subscriptionEntitlements)
+        XCTAssertEqual(recorder.updates.suffix(2).map(\.event), [.activationPendingChanged, .purchased(isFreeTrial: nil)])
+        let activationUpdate = try XCTUnwrap(recorder.updates.dropLast().last)
+        XCTAssertEqual(activationUpdate.isActivationPending, false)
+        XCTAssertEqual(activationUpdate.entitlements, activated.decodedAccessToken.subscriptionEntitlements)
+    }
+
+    @available(macOS 12.0, iOS 15.0, *)
+    func testWhenAFreeTrialAppStorePurchaseActivatesLaterThenTheCheckReportsItAsAFreeTrialPurchase() async throws {
+        try await signIn(with: OAuthTokensFactory.makeValidTokenContainer())
+        endpointService.confirmPurchaseResult = .success(ConfirmPurchaseResponse(email: nil, subscription: SubscriptionMockFactory.appleSubscription))
+        let flow = DefaultAppStorePurchaseFlow(subscriptionManager: manager,
+                                               storePurchaseManager: StorePurchaseManagerMock(),
+                                               appStoreRestoreFlow: AppStoreRestoreFlowMock(),
+                                               wideEvent: nil)
+        let result = await flow.completeSubscriptionPurchase(with: "jws", isFreeTrial: true, experimentAttribution: nil)
+        XCTAssertEqual(result, .failure(.missingEntitlements))
+        oAuthClient.getTokensResponse = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.appleSubscription)
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        await manager.activatePendingSubscriptionIfNeeded(userInitiated: false)
+
+        await recorder.settle()
+        XCTAssertFalse(manager.isActivationPending)
+        XCTAssertEqual(recorder.updates.map(\.event).filter { if case .purchased = $0 { return true } else { return false } },
+                       [.purchased(isFreeTrial: true)])
+    }
+
+    func testWhenThePendingActivationEndsBySigningOutThenNoPurchaseIsReported() async throws {
+        try await completeStripePurchaseWithoutEntitlements()
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        await manager.signOut(notifyUI: true, userInitiated: true)
+        await manager.activatePendingSubscriptionIfNeeded(userInitiated: true)
+
+        await recorder.settle()
+        XCTAssertFalse(recorder.updates.contains { if case .purchased = $0.event { return true } else { return false } })
     }
 
     func testWhenTheSubscriptionIsActiveButTheTokenHasNoEntitlementsThenTheActivationIsStillPending() async throws {

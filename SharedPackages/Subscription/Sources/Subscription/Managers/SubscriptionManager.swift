@@ -192,6 +192,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         get { tunnelAuthentication.wrappedValue }
         set { tunnelAuthentication.wrappedValue = newValue }
     }
+    /// Reads whether this process has a session. `isUserAuthenticated` and the update streams both read it.
+    private let readIsAuthenticated: () -> Bool
     public let currentEnvironment: SubscriptionEnvironment
     private let isInternalUserEnabled: () -> Bool
     private let userDefaults: UserDefaults
@@ -277,8 +279,12 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         self.authV2TokenRefreshInstrumentation = authV2TokenRefreshInstrumentation
         let tunnelAuthentication = Locked(wrappedValue: true)
         self.tunnelAuthentication = tunnelAuthentication
-        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults, tunnelAuthentication] in
-            (process == .vpnTunnel ? tunnelAuthentication.wrappedValue : userDefaults.isUserAuthenticated,
+        let readIsAuthenticated: () -> Bool = process == .vpnTunnel
+            ? { tunnelAuthentication.wrappedValue }
+            : { [userDefaults] in userDefaults.isUserAuthenticated }
+        self.readIsAuthenticated = readIsAuthenticated
+        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults] in
+            (readIsAuthenticated(),
              userDefaults.userEntitlements,
              userDefaults.pendingActivation != nil)
         }
@@ -729,7 +735,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     }
 
     public var isUserAuthenticated: Bool {
-        process == .vpnTunnel ? isTunnelAuthenticated : userDefaults.isUserAuthenticated
+        readIsAuthenticated()
     }
 
     public var userEmail: String? {

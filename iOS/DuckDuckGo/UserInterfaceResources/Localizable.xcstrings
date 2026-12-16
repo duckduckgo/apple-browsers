@@ -392073,7 +392073,7 @@
         "bg" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Получаваш защита с нашата VPN, личен изкуствен интелект и още много. Абонирай се отново днес и спести 25%.Оферта за ограничено време."
+            "value" : "Получаваш защита с нашата VPN, личен изкуствен интелект и още много. Абонирай се отново днес и спести 25%.\nОферта за ограничено време."
           }
         },
         "cs" : {
@@ -392097,7 +392097,7 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Μείνετε προστατευμένοι με το VPN, την ιδιωτική τεχνητή νοημοσύνη και πολλά άλλα. Εγγραφείτε ξανά σήμερα και εξοικονομήστε 25%.Προσφορά περιορισμένου χρόνου."
+            "value" : "Μείνετε προστατευμένοι με το VPN, την ιδιωτική τεχνητή νοημοσύνη και πολλά άλλα. Εγγραφείτε ξανά σήμερα και εξοικονομήστε 25%.\nΠροσφορά περιορισμένου χρόνου."
           }
         },
         "en" : {
@@ -392109,7 +392109,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más. Vuelve a suscribirte hoy y ahorra un 25 %.Oferta por tiempo limitado."
+            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más. Vuelve a suscribirte hoy y ahorra un 25 %.\nOferta por tiempo limitado."
           }
         },
         "et" : {
@@ -392121,19 +392121,19 @@
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pysy suojattuna VPN:n, yksityisen tekoälyn ja muiden ominaisuuksien avulla. Tilaa jo tänään uudelleen ja säästä 25 %.Rajoitetun ajan tarjous."
+            "value" : "Pysy suojattuna VPN:n, yksityisen tekoälyn ja muiden ominaisuuksien avulla. Tilaa jo tänään uudelleen ja säästä 25 %.\nRajoitetun ajan tarjous."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore. Réabonnez-vous aujourd'hui et économisez 25 %.Offre à durée limitée."
+            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore. Réabonnez-vous aujourd'hui et économisez 25 %.\nOffre à durée limitée."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ostani zaštićen uz naš VPN, privatnu umjetnu inteligenciju i još mnogo toga. Pretplati se ponovno već danas i uštedi 25 %.Ponuda na ograničeno vrijeme."
+            "value" : "Ostani zaštićen uz naš VPN, privatnu umjetnu inteligenciju i još mnogo toga. Pretplati se ponovno već danas i uštedi 25 %.\nPonuda na ograničeno vrijeme."
           }
         },
         "hu" : {
@@ -392157,7 +392157,7 @@
         "lt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apsaugokite save naudodami mūsų VPN, privatų DI ir kitas funkcijas. Prenumeruokite iš naujo šiandien ir sutaupykite 25 %.Riboto galiojimo pasiūlymas."
+            "value" : "Apsaugokite save naudodami mūsų VPN, privatų DI ir kitas funkcijas. Prenumeruokite iš naujo šiandien ir sutaupykite 25 %.\nRiboto galiojimo pasiūlymas."
           }
         },
         "lv" : {
@@ -392187,7 +392187,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais. Volta a subscrever hoje mesmo e poupa 25%.Oferta por tempo limitado."
+            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais. Volta a subscrever hoje mesmo e poupa 25%.\nOferta por tempo limitado."
           }
         },
         "ro" : {
@@ -392199,7 +392199,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Всегда под защитой: VPN, приватный ИИ и не только. Скидка 25% при возобновлении подписки.Срок действия предложения ограничен."
+            "value" : "Всегда под защитой: VPN, приватный ИИ и не только. Скидка 25% при возобновлении подписки.\nСрок действия предложения ограничен."
           }
         },
         "sk" : {
@@ -392211,19 +392211,19 @@
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ostanite zaščiteni z našim omrežjem VPN, zasebno umetno inteligenco in drugimi storitvami. Ponovno se naročite še danes in prihranite 25 %.Časovno omejena ponudba."
+            "value" : "Ostanite zaščiteni z našim omrežjem VPN, zasebno umetno inteligenco in drugimi storitvami. Ponovno se naročite še danes in prihranite 25 %.\nČasovno omejena ponudba."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skydda dig med vårt VPN, privat AI och mer. Återprenumerera idag och spara 25 %.Tidsbegränsat erbjudande."
+            "value" : "Skydda dig med vårt VPN, privat AI och mer. Återprenumerera idag och spara 25 %.\nTidsbegränsat erbjudande."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VPN, özel yapay zeka ve daha fazlasıyla güvende kalın. Bugün yeniden abone olup %25 tasarruf edin.Sınırlı bir süre için."
+            "value" : "VPN, özel yapay zeka ve daha fazlasıyla güvende kalın. Bugün yeniden abone olup %25 tasarruf edin.\nSınırlı bir süre için."
           }
         }
       }
@@ -392685,7 +392685,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вы всегда под защитой: VPN, приватный ИИ и многое другое.Срок действия предложения ограничен."
+            "value" : "Вы всегда под защитой: VPN, приватный ИИ и многое другое.\nСрок действия предложения ограничен."
           }
         },
         "sk" : {

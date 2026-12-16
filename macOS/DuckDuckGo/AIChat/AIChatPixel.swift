@@ -32,9 +32,6 @@ enum AIChatPixel: PixelKit.Event {
     /// Event Trigger: AI Chat is opened via the ... Menu -> New Duck.ai Chat
     case aichatApplicationMenuAppClicked
 
-    /// Event Trigger: AI Chat is opened via File -> New Duck.ai Chat
-    case aichatApplicationMenuFileClicked
-
     /// Event Trigger: Can't find privacy config settings for AI Chat
     /// Anomaly Investigation:
     /// - Check if this is not a widespread issue. Sometimes users can change config data manually on macOS which could cause this
@@ -330,7 +327,7 @@ enum AIChatPixel: PixelKit.Event {
     case aiChatAddressBarAttachTabRemoved
 
     /// Event Trigger: The page error for a tab the user attached in the address bar is visible. `tabCount` includes the failed tab.
-    case aiChatAddressBarPageContextErrorShown(error: String, reason: String, tabCount: Int)
+    case aiChatAddressBarPageContextErrorShown(error: AIChatPageErrorPixelValue, reason: String?, tabCount: Int)
 
     /// Event Trigger: User dismisses the "Add Page Content" submenu without toggling any tab
     /// during that open session (no chosen / removed events fired between open and close).
@@ -677,8 +674,6 @@ enum AIChatPixel: PixelKit.Event {
         switch self {
         case .aichatApplicationMenuAppClicked:
             return "aichat_application-menu-app-clicked"
-        case .aichatApplicationMenuFileClicked:
-            return "aichat_application-menu-file-clicked"
         case .aichatNoRemoteSettingsFound(let settings):
             return "aichat_no_remote_settings_found-\(settings.rawValue.lowercased())"
         case .aiChatSettingsGlobalToggleTurnedOn:
@@ -1074,7 +1069,6 @@ enum AIChatPixel: PixelKit.Event {
     var parameters: [String: String]? {
         switch self {
         case .aichatApplicationMenuAppClicked,
-                .aichatApplicationMenuFileClicked,
                 .aichatNoRemoteSettingsFound,
                 .aiChatSettingsGlobalToggleTurnedOn,
                 .aiChatSettingsGlobalToggleTurnedOff,
@@ -1289,7 +1283,9 @@ enum AIChatPixel: PixelKit.Event {
         case .aiChatAddressBarSubmitWithTabs(let tabCount):
             return ["tabCount": String(tabCount)]
         case .aiChatAddressBarPageContextErrorShown(let error, let reason, let tabCount):
-            return ["error": error, "reason": reason, "tab_count": Self.tabCountBucket(tabCount)]
+            var parameters = ["error": error.rawValue, "tab_count": Self.tabCountBucket(tabCount)]
+            parameters["reason"] = reason
+            return parameters
         case .aiChatAddressBarSubmitWithFiles(let fileCount):
             return ["fileCount": String(fileCount)]
         case .aiChatAddressBarSubmitWithPastedText(let pastedTextCount):
@@ -1359,7 +1355,6 @@ enum AIChatPixel: PixelKit.Event {
     var standardParameters: [PixelKitStandardParameter]? {
         switch self {
         case .aichatApplicationMenuAppClicked,
-                .aichatApplicationMenuFileClicked,
                 .aichatNoRemoteSettingsFound,
                 .aiChatSettingsGlobalToggleTurnedOn,
                 .aiChatSettingsGlobalToggleTurnedOff,
@@ -1611,6 +1606,13 @@ enum AIChatAddressBarAction: String, CaseIterable {
     case sidebar = "sidebar"
     case tab = "tab"
     case tabWithPrompt = "tab-with-prompt"
+}
+
+/// The `error` of `aichat_addressbar_page_context_error_shown`: which page error the user sees.
+enum AIChatPageErrorPixelValue: String {
+    case cantReadPage = "cant_read_page"
+    case fileTooLarge = "file_too_large"
+    case unsupportedType = "unsupported_type"
 }
 
 /// How a tab reached Duck.ai directly, as `aiChatDuckAIDirectNavigation` reports it.

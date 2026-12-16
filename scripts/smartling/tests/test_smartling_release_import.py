@@ -80,6 +80,13 @@ XCBEAUTIFY_STUB = """#!/bin/bash
 cat
 """
 
+MACOS_EXPORT_STUB = """#!/bin/bash
+echo "export" >> "$STUB_DIR/loc_tool.log"
+mkdir -p macOS/scripts/assets/loc/catalogs
+echo '{}' > "macOS/scripts/assets/loc/catalogs/macOS~App~Localizable.xcstrings"
+echo '{}' > "macOS/scripts/assets/loc/catalogs/SharedPackages~Chat~Localizable.xcstrings"
+"""
+
 IMPORT_STUB = """#!/bin/bash
 cp "$STUB_DIR/imported.strings" iOS/App/de.lproj/Localizable.strings
 """
@@ -149,7 +156,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
 
     def run_import(self, *args, release_branch=RELEASE_BRANCH, existing_pr='', imported='"a" = "A";\n"b" = "B";\n"c" = "C";\n',
                    release_status=None, refresh_passes=True, task_url=TRANSLATIONS_TASK_URL,
-                   expected_exit_code=0):
+                   expected_exit_code=0, platform='iOS'):
         (self.stub_dir / 'existing_pr').write_text(existing_pr, encoding='utf-8')
         (self.stub_dir / 'release_status.json').write_text(json.dumps(release_status or READY), encoding='utf-8')
         (self.stub_dir / 'refresh_exit_code').write_text('0' if refresh_passes else '1', encoding='utf-8')
@@ -170,7 +177,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         env.pop('GITHUB_STEP_SUMMARY', None)
         env.pop('GITHUB_RUN_ID', None)
         result = subprocess.run(
-            ['./scripts/smartling/smartling_release_import.sh', 'iOS', '--release-branch', release_branch, *args],
+            ['./scripts/smartling/smartling_release_import.sh', platform, '--release-branch', release_branch, *args],
             cwd=self.repo, env=env, capture_output=True, text=True, check=False
         )
         self.assertEqual(result.returncode, expected_exit_code, result.stdout + result.stderr)
@@ -250,6 +257,25 @@ class ReleaseImportScriptTests(unittest.TestCase):
             f'refresh-files --file-uri-prefix {REFRESH_PREFIX} --files {EXPORTED_XLIFF} {ENGLISH_STRINGSDICT}'
         )
         self.assertIn(f'--file-uris {REFRESH_PREFIX}/en.xliff {REFRESH_PREFIX}/Localizable.stringsdict', calls[2])
+
+    def testWhenImportingMacOSThenEveryExportedCatalogIsRefreshedAndDownloaded(self):
+        (self.repo / 'macOS' / 'scripts').mkdir(parents=True)
+        write_executable(self.repo / 'macOS' / 'scripts' / 'loc_export.sh', MACOS_EXPORT_STUB)
+        (self.repo / 'macOS' / '.gitignore').write_text('scripts/assets/loc/catalogs/\n', encoding='utf-8')
+        git(self.repo, 'add', '-A')
+        git(self.repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'macOS')
+
+        outputs = self.run_import('--version', '0.1.0', '--dry-run', release_branch=TEST_BRANCH, platform='macOS')
+
+        self.assertEqual(outputs['outcome'], 'ready_dry_run')
+        calls = self.tool_calls()
+        catalogs = './macOS/scripts/assets/loc/catalogs'
+        prefix = f'{TEST_BRANCH}/current'
+        self.assertEqual(calls[1], f'refresh-files --file-uri-prefix {prefix} --files '
+                                   f'{catalogs}/SharedPackages~Chat~Localizable.xcstrings {catalogs}/macOS~App~Localizable.xcstrings')
+        uris = f'{prefix}/SharedPackages~Chat~Localizable.xcstrings {prefix}/macOS~App~Localizable.xcstrings'
+        self.assertIn(f'--file-uris {uris}', calls[2])
+        self.assertTrue(any(call.startswith(f'download --file-uris {uris}') for call in calls))
 
     def testWhenTheExportChangesTrackedFilesThenOnlyTheImportedTranslationsAreCommitted(self):
         outputs = self.run_import()

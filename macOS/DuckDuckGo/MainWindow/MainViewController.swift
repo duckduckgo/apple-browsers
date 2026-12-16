@@ -38,6 +38,8 @@ final class MainViewController: NSViewController {
     private(set) lazy var mainView = MainView(frame: NSRect(x: 0, y: 0, width: 600, height: 660))
 
     let tabBarViewController: TabBarViewController
+    /// Replaces the tab bar while "Show tabs vertically" is on.
+    var tabSidebarViewController: TabSidebarViewController?
     let navigationBarViewController: NavigationBarViewController
     let browserTabViewController: BrowserTabViewController
     let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
@@ -678,6 +680,21 @@ final class MainViewController: NSViewController {
         }
     }
 
+    private func resizeAIChatOmnibarContainerForContent(inCurrentAnimationContext: Bool) {
+        guard mainView.isAIChatOmnibarContainerShown else { return }
+
+        // Resize container to accommodate attachments
+        let textHeight = aiChatOmnibarTextContainerViewController.calculateDesiredPanelHeight()
+        let suggestionsHeight = aiChatOmnibarContainerViewController.suggestionsHeight
+        let additionalHeight = aiChatOmnibarContainerViewController.additionalContentHeight
+        let totalHeight = textHeight + suggestionsHeight + additionalHeight
+        mainView.updateAIChatOmnibarContainerHeight(totalHeight, animated: false, inCurrentAnimationContext: inCurrentAnimationContext)
+
+        let passthroughHeight = aiChatOmnibarContainerViewController.totalPassthroughHeight
+        mainView.updateAIChatOmnibarTextContainerPassthrough(passthroughHeight)
+        aiChatOmnibarTextContainerViewController.setPassthroughBottomHeight(passthroughHeight)
+    }
+
     private func wireAIChatOmnibarHeightUpdates() {
         aiChatOmnibarTextContainerViewController.heightDidChange = { [weak self] desiredHeight in
             guard let self = self else { return }
@@ -713,18 +730,10 @@ final class MainViewController: NSViewController {
 
         // Wire up passthrough height updates when tools visibility or attachments change
         aiChatOmnibarContainerViewController.onPassthroughHeightNeedsUpdate = { [weak self] in
-            guard let self, self.mainView.isAIChatOmnibarContainerShown else { return }
-
-            // Resize container to accommodate attachments
-            let textHeight = self.aiChatOmnibarTextContainerViewController.calculateDesiredPanelHeight()
-            let suggestionsHeight = self.aiChatOmnibarContainerViewController.suggestionsHeight
-            let additionalHeight = self.aiChatOmnibarContainerViewController.additionalContentHeight
-            let totalHeight = textHeight + suggestionsHeight + additionalHeight
-            self.mainView.updateAIChatOmnibarContainerHeight(totalHeight, animated: false)
-
-            let passthroughHeight = self.aiChatOmnibarContainerViewController.totalPassthroughHeight
-            self.mainView.updateAIChatOmnibarTextContainerPassthrough(passthroughHeight)
-            self.aiChatOmnibarTextContainerViewController.setPassthroughBottomHeight(passthroughHeight)
+            self?.resizeAIChatOmnibarContainerForContent(inCurrentAnimationContext: false)
+        }
+        aiChatOmnibarContainerViewController.onPassthroughHeightNeedsAnimatedUpdate = { [weak self] in
+            self?.resizeAIChatOmnibarContainerForContent(inCurrentAnimationContext: true)
         }
 
         NotificationCenter.default.addObserver(

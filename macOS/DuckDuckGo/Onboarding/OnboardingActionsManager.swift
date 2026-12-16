@@ -382,7 +382,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         featureFlagger: FeatureFlagger,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        aiModelsPrefetcher: OnboardingAIModelsPrefetching
     ) {
         let chromeExtensionInstaller = ChromeExtensionInstaller(
             buildType: StandardApplicationBuildType(),
@@ -412,11 +413,13 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 installDateProvider: installDateProvider
              )),
             chromeExtensionInstaller: chromeExtensionInstaller,
+            aiModelsPrefetcher: { aiModelsPrefetcher },
             makePersonalizationManager: {
                 OnboardingPersonalizationManager.make(
                     cookiePopupProtectionPreferences: NSApp.delegateTyped.cookiePopupProtectionPreferences,
                     keyValueStore: NSApp.delegateTyped.keyValueStore,
-                    adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability
+                    adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability,
+                    aiModelsPrefetcher: aiModelsPrefetcher
                 )
             }
         )
@@ -441,7 +444,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
         resumeStorage: any KeyedStoring<OnboardingResumeSettings> = UserDefaults.standard.keyedStoring(),
-        aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching = { OnboardingAIModelsPrefetcher.shared },
+        aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching,
         setNativePrompt: @escaping (AIChatNativePrompt) -> Void = { AIChatPromptHandler.shared.setData($0) },
         makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
@@ -889,7 +892,15 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 }
 
 extension OnboardingAIModelsPrefetcher {
-    @MainActor static let shared = OnboardingAIModelsPrefetcher(service: OnboardingAIChatModelsFetcher(service: AIChatModelsService()))
+    /// One per app, so the actions managers and the model adapter share a fetch. Falls back to the list in remote config.
+    @MainActor static func make(privacyConfigurationManager: PrivacyConfigurationManaging) -> OnboardingAIModelsPrefetcher {
+        OnboardingAIModelsPrefetcher(
+            service: OnboardingAIChatModelsFetcher(service: AIChatModelsService()),
+            fallback: OnboardingAIModelsFallback(remoteSettings: {
+                privacyConfigurationManager.privacyConfig.settings(for: .macOSBrowserConfig)
+            })
+        )
+    }
 }
 
 /// Feeds the onboarding AI model picker from the AI Chat `/models` API.

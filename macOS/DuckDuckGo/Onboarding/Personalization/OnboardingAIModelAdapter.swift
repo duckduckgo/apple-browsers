@@ -32,7 +32,7 @@ final class OnboardingAIModelAdapter: @preconcurrency OnboardingAIModelPersonali
     private let aiModelsPrefetcher: @MainActor () -> OnboardingAIModelsPrefetching
 
     init(storage: any KeyedStoring<OnboardingAIModelSettings> = UserDefaults.standard.keyedStoring(),
-         aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching = { OnboardingAIModelsPrefetcher.shared }) {
+         aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching) {
         self.storage = storage
         self.aiModelsPrefetcher = aiModelsPrefetcher
     }

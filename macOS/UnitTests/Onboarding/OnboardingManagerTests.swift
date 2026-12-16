@@ -759,6 +759,7 @@ class OnboardingManagerTests: XCTestCase {
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
 
@@ -1406,6 +1407,7 @@ private extension OnboardingManagerTests {
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1452,6 +1454,7 @@ private extension OnboardingManagerTests {
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1472,7 +1475,7 @@ private extension OnboardingManagerTests {
 }
 
 @MainActor
-private final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
+final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
     var resolvedModel = OnboardingAIModelResponse(models: [], defaultModelId: nil)
     var fetchedModel: OnboardingAIModelResponse?
     private(set) var prefetchCount = 0

@@ -28,7 +28,8 @@ extension OnboardingPersonalizationManager {
     static func make(
         cookiePopupProtectionPreferences: CookiePopupProtectionPreferences,
         keyValueStore: ThrowingKeyValueStoring,
-        adBlockingAvailability: AdBlockingAvailabilityProviding
+        adBlockingAvailability: AdBlockingAvailabilityProviding,
+        aiModelsPrefetcher: OnboardingAIModelsPrefetching
     ) -> OnboardingPersonalizationManager {
         OnboardingPersonalizationManager(
             appSettings: cookiePopupProtectionPreferences,
@@ -37,7 +38,7 @@ extension OnboardingPersonalizationManager {
                 aiChatPreferencesStorage: DefaultAIChatPreferencesStorage(),
                 omnibarModeStore: NewTabPageOmnibarModeStore(keyValueStore: keyValueStore)
             ),
-            aiModelSettings: OnboardingAIModelAdapter(),
+            aiModelSettings: OnboardingAIModelAdapter(aiModelsPrefetcher: { aiModelsPrefetcher }),
             // No pixels: YouTube's enabled/disabled pixels report changes made in Settings, not in onboarding.
             youTubeAdBlocking: YouTubeAdBlockingPreferences(pixelFiring: nil, adBlockingAvailability: adBlockingAvailability)
         )

@@ -81,9 +81,17 @@ private final class Gate {
         await withCheckedContinuation { waiter = $0 }
     }
 
+    /// Resumes on cancellation too, so a fetch that skips the wait fails at the time limit instead of hanging the run.
     func waitUntilEntered() async {
         guard !hasEntered else { return }
-        await withCheckedContinuation { entered = $0 }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { entered = $0 }
+        } onCancel: {
+            Task { @MainActor in
+                self.entered?.resume()
+                self.entered = nil
+            }
+        }
     }
 
     func open() {

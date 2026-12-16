@@ -36,6 +36,7 @@ protocol FaviconManaging: FaviconProviding, FavoritesFaviconCaching, FaviconStor
     func removeTabFavicon(forCacheKey key: String)
     @discardableResult
     func removeTabFavicons(forDomains domains: [String]) -> Result<Void, Error>
+    func forgetFailedFaviconLoads()
     func loadFavicon(forDomain domain: String?,
                      fromURL url: URL?,
                      intoCache targetCacheType: FaviconsCacheType,
@@ -88,11 +89,10 @@ public class Favicons: FaviconManaging {
     let networkLoader: FaviconNetworkLoader
 
     init(sourcesProvider: FaviconSourcesProvider = DefaultFaviconSourcesProvider(),
-         fireproofing: Fireproofing = UserDefaultsFireproofing(),
-         networkLoader: FaviconNetworkLoader? = nil) {
+         fireproofing: Fireproofing = UserDefaultsFireproofing()) {
         self.sourcesProvider = sourcesProvider
         self.fireproofing = fireproofing
-        self.networkLoader = networkLoader ?? FaviconNetworkLoader(sourcesProvider: sourcesProvider)
+        self.networkLoader = FaviconNetworkLoader(sourcesProvider: sourcesProvider)
 
         // Prevents the caches being cleaned up
         NotificationCenter.default.removeObserver(Constants.fireproofCache)
@@ -156,9 +156,11 @@ public class Favicons: FaviconManaging {
             Constants.caches[cacheType]?.clearMemoryCache()
         }
 
-        networkLoader.forgetAllFailures()
-
         return .success(())
+    }
+
+    public func forgetFailedFaviconLoads() {
+        networkLoader.forgetAllFailures()
     }
 
     private func removeFavicon(forDomain domain: String, fromCache cacheType: FaviconsCacheType) {

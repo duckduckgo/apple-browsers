@@ -37,8 +37,6 @@ final class FaviconNetworkLoaderTests {
         sourcesProvider: DefaultFaviconSourcesProvider(),
         fetcher: fetcher,
         failures: RecentFaviconFailures(now: { [unowned self] in self.currentDate }),
-        fetchQueue: DispatchQueue(label: "FaviconNetworkLoaderTests"),
-        minimumLinkPresentationWidth: 64,
         targetImageWidth: 128
     )
 
@@ -171,6 +169,23 @@ final class FaviconNetworkLoaderTests {
         _ = await load(preferredURL: pageFavicon)
         #expect(fetcher.linkPresentationRequests == [domain])
         #expect(fetcher.imageRequests == [pageFavicon])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A load that is running when failures are forgotten does not record its failures", .timeLimit(.minutes(1)))
+    func loadRunningWhileFailuresAreForgottenRecordsNothing() async {
+        fetcher.holdsLinkPresentation = true
+        _ = await load(times: 1, preferredURL: pageFavicon) {
+            self.loader.forgetAllFailures()
+            self.fetcher.releaseLinkPresentation(with: .noImage)
+        }
+        fetcher.holdsLinkPresentation = false
+        fetcher.resetRequests()
+
+        _ = await load(preferredURL: pageFavicon)
+
+        #expect(fetcher.linkPresentationRequests == [domain])
+        #expect(fetcher.imageRequests == [pageFavicon, appleTouchIcon, faviconIco])
     }
 
     // MARK: - Helpers

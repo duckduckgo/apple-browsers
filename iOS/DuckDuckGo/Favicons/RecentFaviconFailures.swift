@@ -27,6 +27,17 @@ enum FaviconSource: Hashable {
 /// Favicon sources that recently gave no image, kept in memory only so nothing outlives Fire.
 final class RecentFaviconFailures {
 
+    /// Records the failures of one load, and drops them if failures were forgotten after the load started.
+    struct Recorder {
+        fileprivate let failures: RecentFaviconFailures
+        fileprivate let domain: String
+        fileprivate let generation: Int
+
+        func record(_ source: FaviconSource, retryAfter interval: TimeInterval) {
+            failures.record(source, forDomain: domain, retryAfter: interval, recorderGeneration: generation)
+        }
+    }
+
     private struct Failure {
         let domain: String
         let retryDate: Date
@@ -35,26 +46,23 @@ final class RecentFaviconFailures {
     private let lock = NSLock()
     private let now: () -> Date
     private var failures: [FaviconSource: Failure] = [:]
+    private var generation = 0
 
     init(now: @escaping () -> Date = Date.init) {
         self.now = now
     }
 
-    func record(_ source: FaviconSource, forDomain domain: String, retryAfter interval: TimeInterval) {
+    func makeRecorder(forDomain domain: String) -> Recorder {
         lock.lock()
         defer { lock.unlock() }
-        failures[source] = Failure(domain: domain, retryDate: now().addingTimeInterval(interval))
+        return Recorder(failures: self, domain: domain, generation: generation)
     }
 
     func contains(_ source: FaviconSource) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard let failure = failures[source] else { return false }
-        guard now() < failure.retryDate else {
-            failures[source] = nil
-            return false
-        }
-        return true
+        return now() < failure.retryDate
     }
 
     func remove(forDomains domains: [String]) {
@@ -62,12 +70,23 @@ final class RecentFaviconFailures {
         lock.lock()
         defer { lock.unlock() }
         failures = failures.filter { !domains.contains($0.value.domain) }
+        generation += 1
     }
 
     func removeAll() {
         lock.lock()
         defer { lock.unlock() }
         failures.removeAll()
+        generation += 1
+    }
+
+    fileprivate func record(_ source: FaviconSource, forDomain domain: String, retryAfter interval: TimeInterval, recorderGeneration: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard recorderGeneration == generation else { return }
+        let date = now()
+        failures = failures.filter { date < $0.value.retryDate }
+        failures[source] = Failure(domain: domain, retryDate: date.addingTimeInterval(interval))
     }
 
 }

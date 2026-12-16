@@ -36,22 +36,17 @@ final class FaviconNetworkLoader {
     private let sourcesProvider: FaviconSourcesProvider
     private let fetcher: FaviconImageFetching
     private let failures: RecentFaviconFailures
-    private let fetchQueue: DispatchQueue
-    private let minimumLinkPresentationWidth: CGFloat
     private let targetImageWidth: CGFloat
+    private let fetchQueue = DispatchQueue.global(qos: .background)
     private let loads = CallbackCoalescer<LoadKey, UIImage?>()
 
     init(sourcesProvider: FaviconSourcesProvider = DefaultFaviconSourcesProvider(),
          fetcher: FaviconImageFetching = DefaultFaviconImageFetcher(),
          failures: RecentFaviconFailures = RecentFaviconFailures(),
-         fetchQueue: DispatchQueue = .global(qos: .background),
-         minimumLinkPresentationWidth: CGFloat = Favicons.Constants.targetImageSizePoints,
          targetImageWidth: CGFloat = Favicons.Constants.targetImageSizePoints * UIScreen.main.scale) {
         self.sourcesProvider = sourcesProvider
         self.fetcher = fetcher
         self.failures = failures
-        self.fetchQueue = fetchQueue
-        self.minimumLinkPresentationWidth = minimumLinkPresentationWidth
         self.targetImageWidth = targetImageWidth
     }
 
@@ -70,7 +65,8 @@ final class FaviconNetworkLoader {
     }
 
     private func loadFromNetwork(domain: String, preferredURL: URL?, completion: @escaping (UIImage?) -> Void) {
-        loadLinkPresentationImage(forDomain: domain) { image in
+        let recorder = failures.makeRecorder(forDomain: domain)
+        loadLinkPresentationImage(forDomain: domain, recorder: recorder) { image in
             if let image {
                 completion(image)
                 return
@@ -78,12 +74,14 @@ final class FaviconNetworkLoader {
 
             self.fetchQueue.async {
                 completion(self.loadBestImage(fromTiers: self.imageSourceTiers(forDomain: domain, preferredURL: preferredURL),
-                                              domain: domain))
+                                              recorder: recorder))
             }
         }
     }
 
-    private func loadLinkPresentationImage(forDomain domain: String, completion: @escaping (UIImage?) -> Void) {
+    private func loadLinkPresentationImage(forDomain domain: String,
+                                           recorder: RecentFaviconFailures.Recorder,
+                                           completion: @escaping (UIImage?) -> Void) {
         let source = FaviconSource.linkPresentation(domain: domain)
         guard !failures.contains(source) else {
             completion(nil)
@@ -92,13 +90,13 @@ final class FaviconNetworkLoader {
 
         fetcher.fetchLinkPresentationImage(forDomain: domain) { result in
             switch result {
-            case .image(let image) where image.size.width >= self.minimumLinkPresentationWidth:
+            case .image(let image) where image.size.width >= Favicons.Constants.targetImageSizePoints:
                 completion(image)
             case .image, .noImage:
-                self.failures.record(source, forDomain: domain, retryAfter: Self.noImageRetryInterval)
+                recorder.record(source, retryAfter: Self.noImageRetryInterval)
                 completion(nil)
             case .unreachable:
-                self.failures.record(source, forDomain: domain, retryAfter: Self.unreachableRetryInterval)
+                recorder.record(source, retryAfter: Self.unreachableRetryInterval)
                 completion(nil)
             }
         }
@@ -112,19 +110,19 @@ final class FaviconNetworkLoader {
         ]
     }
 
-    private func loadBestImage(fromTiers tiers: [[URL]], domain: String) -> UIImage? {
+    private func loadBestImage(fromTiers tiers: [[URL]], recorder: RecentFaviconFailures.Recorder) -> UIImage? {
         for tier in tiers {
-            if let image = loadBestImage(from: tier, domain: domain) {
+            if let image = loadBestImage(from: tier, recorder: recorder) {
                 return image
             }
         }
         return nil
     }
 
-    private func loadBestImage(from urls: [URL], domain: String) -> UIImage? {
+    private func loadBestImage(from urls: [URL], recorder: RecentFaviconFailures.Recorder) -> UIImage? {
         var bestImage: UIImage?
         for url in urls where !failures.contains(.image(url)) {
-            guard let image = fetchImageRememberingMisses(from: url, domain: domain) else { continue }
+            guard let image = fetchImageRememberingMisses(from: url, recorder: recorder) else { continue }
             if (bestImage?.size.width ?? 0) < image.size.width {
                 bestImage = image
                 if image.size.width >= targetImageWidth {
@@ -135,15 +133,15 @@ final class FaviconNetworkLoader {
         return bestImage
     }
 
-    private func fetchImageRememberingMisses(from url: URL, domain: String) -> UIImage? {
+    private func fetchImageRememberingMisses(from url: URL, recorder: RecentFaviconFailures.Recorder) -> UIImage? {
         switch fetcher.fetchImage(from: url) {
         case .image(let image):
             return image
         case .noImage:
-            failures.record(.image(url), forDomain: domain, retryAfter: Self.noImageRetryInterval)
+            recorder.record(.image(url), retryAfter: Self.noImageRetryInterval)
             return nil
         case .unreachable:
-            failures.record(.image(url), forDomain: domain, retryAfter: Self.unreachableRetryInterval)
+            recorder.record(.image(url), retryAfter: Self.unreachableRetryInterval)
             return nil
         }
     }

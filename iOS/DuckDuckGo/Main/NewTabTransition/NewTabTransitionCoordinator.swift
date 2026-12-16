@@ -155,6 +155,23 @@ final class NewTabTransitionCoordinator: NewTabOpeningObserving {
     }
 
 
+    /// Freezes the tab manager while it closes, then reveals the prepared tab once the browser is uncovered.
+    func openClosingTabManager(dismiss: (_ animated: Bool, _ completion: @escaping () -> Void) -> Void,
+                               makeTabSelection: @escaping () -> (() -> Void)?) {
+        let transition = begin(from: .tabManager, raisesKeyboard: true)
+        dismiss(transition == nil) { [weak self] in
+            guard let self, let selectTab = makeTabSelection() else {
+                transition?.cancel()
+                return
+            }
+            if let transition {
+                self.reveal(transition, builtBy: selectTab)
+            } else {
+                selectTab()
+            }
+        }
+    }
+
     /// Focus the input asks for waits while a new tab comes in, so the keyboard lands with it.
     func scheduleInputFocus(_ focus: @escaping () -> Void) {
         guard let current else { return scheduleOnNextTurn(focus) }

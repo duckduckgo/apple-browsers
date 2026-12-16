@@ -33,15 +33,13 @@ final class EmailProtectionUITests: UITestCase {
     func testEnablingEmailProtectionFromSettingsOpensSignupPage() {
         XCTContext.runActivity(named: "Open Email Protection from Settings") { _ in
             app.browserWindow.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
-            app.buttons["Settings"].tapWhenHittable(in: app)
-            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: timeout))
+            app.buttons["Browser.Menu.Settings"].tapWhenHittable(in: app)
+            XCTAssertTrue(app.buttons["Settings.Button.Done"].waitForExistence(timeout: timeout))
 
-            let emailProtection = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label == %@", "Email Protection"))
-                .firstMatch
+            let emailProtection = app.buttons["Settings.ListItem.EmailProtection"]
             if emailProtection.isHittable {
                 emailProtection.tapWhenHittable(in: app)
-                let enableEmailProtection = app.buttons["Enable Email Protection"]
+                let enableEmailProtection = app.buttons["Settings.ListItem.EnableEmailProtection"]
                 XCTAssertTrue(
                     enableEmailProtection.waitForExistence(timeout: timeout),
                     "Email Protection did not show the signed-out enable action.")

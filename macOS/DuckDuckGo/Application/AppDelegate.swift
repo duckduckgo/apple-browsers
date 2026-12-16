@@ -53,6 +53,7 @@ import Network
 import Networking
 import NetworkProtectionIPC
 import NewTabPage
+import Onboarding
 import os.log
 import Persistence
 import PixelExperimentKit
@@ -430,6 +431,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let remoteMessagingClient: RemoteMessagingClient!
     let onboardingContextualDialogsManager: ContextualOnboardingDialogTypeProviding & ContextualOnboardingStateUpdater & ContextualOnboardingPathStarting
+    let onboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching
 
     @MainActor
     var isOnboardingReadyForPrompts: Bool {
@@ -897,6 +899,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
 
+        let onboardingAIModelsPrefetcher = OnboardingAIModelsPrefetcher.make(privacyConfigurationManager: privacyConfigurationManager)
+        self.onboardingAIModelsPrefetcher = onboardingAIModelsPrefetcher
+
         let featureFlagger: FeatureFlagger
         if [.unitTests, .integrationTests, .xcPreviews].contains(AppVersion.runType)  {
             featureFlagger = MockFeatureFlagger()
@@ -1330,6 +1335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 contentScopeExperimentsManager: self.contentScopeExperimentsManager,
                 onboardingNavigationDelegate: windowControllersManager,
                 onboardingPathStarter: { Application.appDelegate.onboardingContextualDialogsManager },
+                onboardingAIModelsPrefetcher: onboardingAIModelsPrefetcher,
                 appearancePreferences: appearancePreferences,
                 themeManager: themeManager,
                 startupPreferences: startupPreferences,
@@ -1369,6 +1375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             contentScopeExperimentsManager: self.contentScopeExperimentsManager,
             onboardingNavigationDelegate: windowControllersManager,
             onboardingPathStarter: { Application.appDelegate.onboardingContextualDialogsManager },
+            onboardingAIModelsPrefetcher: onboardingAIModelsPrefetcher,
             appearancePreferences: appearancePreferences,
             themeManager: themeManager,
             startupPreferences: startupPreferences,

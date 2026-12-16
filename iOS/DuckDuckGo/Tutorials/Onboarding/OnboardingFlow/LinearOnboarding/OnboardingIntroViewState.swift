@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import Onboarding
 
 enum OnboardingIntroViewState: Equatable {
     case landing(OnboardingLandingContent)

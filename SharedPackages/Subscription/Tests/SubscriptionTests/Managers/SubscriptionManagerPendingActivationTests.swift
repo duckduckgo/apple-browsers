@@ -106,6 +106,20 @@ final class SubscriptionManagerPendingActivationTests: XCTestCase {
         XCTAssertFalse(manager.isActivationPending)
     }
 
+    func testWhenTheUserStartsAnotherStripePurchaseThenTheEndOfThePendingActivationIsDelivered() async throws {
+        try await completeStripePurchaseWithoutEntitlements()
+        let newAccount = makeTokenContainer(externalID: "new-account")
+        oAuthClient.getTokensResponse = .success(newAccount)
+        oAuthClient.onGetTokens = { [oAuthClient] in oAuthClient?.internalCurrentTokenContainer = newAccount }
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        _ = await DefaultStripePurchaseFlow(subscriptionManager: manager).prepareSubscriptionPurchase(emailAccessToken: nil)
+
+        await recorder.settle()
+        XCTAssertFalse(manager.isActivationPending)
+        XCTAssertEqual(recorder.updates.last { $0.event == .activationPendingChanged }?.isActivationPending, false)
+    }
+
     func testWhenAnotherAccountSignsInThenNoActivationIsPending() async throws {
         try await completeStripePurchaseWithoutEntitlements()
 
@@ -182,15 +196,37 @@ final class SubscriptionManagerPendingActivationTests: XCTestCase {
                        [.purchased(isFreeTrial: true)])
     }
 
-    func testWhenThePendingActivationEndsBySigningOutThenNoPurchaseIsReported() async throws {
-        try await completeStripePurchaseWithoutEntitlements()
+    func testWhenTheUserSignsOutWhileTheCheckWaitsForTheSubscriptionThenNoPurchaseIsReported() async throws {
+        try await completeStripePurchaseWithoutEntitlements(backendSubscription: SubscriptionMockFactory.expiredStripeSubscription)
+        oAuthClient.getTokensResponse = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.appleSubscription)
+        let manager = self.manager!
+        endpointService.onGetSubscription = { _ in
+            await manager.signOut(notifyUI: true, userInitiated: true)
+        }
         let recorder = SubscriptionUpdateRecorder(manager)
 
-        await manager.signOut(notifyUI: true, userInitiated: true)
         await manager.activatePendingSubscriptionIfNeeded(userInitiated: true)
 
         await recorder.settle()
-        XCTAssertFalse(recorder.updates.contains { if case .purchased = $0.event { return true } else { return false } })
+        XCTAssertFalse(manager.isActivationPending)
+        XCTAssertEqual(recorder.purchases, [])
+    }
+
+    func testWhenAPurchaseIsReportedWhileItsActivationIsPendingThenTheCheckDoesNotReportItAgain() async throws {
+        try await completeStripePurchaseWithoutEntitlements(backendSubscription: SubscriptionMockFactory.expiredStripeSubscription)
+        oAuthClient.getTokensResponse = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.appleSubscription)
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        let result = await DefaultStripePurchaseFlow(subscriptionManager: manager).completeSubscriptionPurchase()
+        await manager.activatePendingSubscriptionIfNeeded(userInitiated: true)
+
+        await recorder.settle()
+        guard case .success = result else { return XCTFail("Expected the purchase to activate, got \(result)") }
+        XCTAssertFalse(manager.isActivationPending)
+        XCTAssertEqual(recorder.purchases, [.purchased(isFreeTrial: nil)])
+        XCTAssertEqual(recorder.updates.last { $0.event == .activationPendingChanged }?.isActivationPending, false)
     }
 
     func testWhenTheSubscriptionIsActiveButTheTokenHasNoEntitlementsThenTheActivationIsStillPending() async throws {
@@ -357,5 +393,12 @@ final class SubscriptionManagerPendingActivationTests: XCTestCase {
                               refreshToken: "other-refresh-token",
                               decodedAccessToken: decodedAccessToken,
                               decodedRefreshToken: valid.decodedRefreshToken)
+    }
+}
+
+private extension SubscriptionUpdateRecorder {
+    /// The `.purchased` events recorded so far.
+    var purchases: [SubscriptionEvent] {
+        updates.map(\.event).filter { if case .purchased = $0 { return true } else { return false } }
     }
 }

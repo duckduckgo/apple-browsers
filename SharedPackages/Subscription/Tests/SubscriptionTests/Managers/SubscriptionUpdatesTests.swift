@@ -246,18 +246,8 @@ final class SubscriptionUpdatesTests: XCTestCase {
     }
 
     @available(iOS 15.0, macOS 12.0, *)
-    func testWhenASignedOutUserRestoresAnExpiredPurchaseThenTheUpdatesEndSignedOut() async throws {
-        let token = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
-        oAuthClient.activateWithPlatformSignatureResponse = .success(token)
-        // The OAuth client stores the token it activates
-        oAuthClient.internalCurrentTokenContainer = token
-        endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.expiredSubscription)
-        endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
-        let storePurchaseManager = StorePurchaseManagerMock()
-        storePurchaseManager.mostRecentTransactionResult = "jws"
-        let restoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: manager,
-                                                     storePurchaseManager: storePurchaseManager,
-                                                     pendingTransactionHandler: nil)
+    func testWhenASignedOutUserRestoresAnExpiredPurchaseThenTheyStaySignedOutAndNoUpdateIsDelivered() async throws {
+        let restoreFlow = makeRestoreFlowForExpiredPurchase()
         let recorder = SubscriptionUpdateRecorder(manager)
 
         let result = await restoreFlow.restoreAccountFromPastPurchase()
@@ -266,10 +256,45 @@ final class SubscriptionUpdatesTests: XCTestCase {
         XCTAssertEqual(result, .failure(.subscriptionExpired))
         XCTAssertFalse(manager.isUserAuthenticated)
         XCTAssertEqual(manager.cachedUserEntitlements, [])
-        let lastAuthentication = recorder.updates.last { $0.event == .authenticationChanged }
-        XCTAssertEqual(lastAuthentication?.isAuthenticated, false)
+        XCTAssertNil(oAuthClient.internalCurrentTokenContainer)
+        XCTAssertEqual(recorder.updates, [])
+    }
+
+    @available(iOS 15.0, macOS 12.0, *)
+    func testWhenASignedInUserRestoresAnExpiredPurchaseThenTheUpdatesEndSignedOut() async throws {
+        let signedIn = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        oAuthClient.internalCurrentTokenContainer = signedIn
+        oAuthClient.getTokensResponse = .success(signedIn)
+        _ = try await manager.getTokenContainer(policy: .localValid)
+        XCTAssertTrue(manager.isUserAuthenticated)
+        let restoreFlow = makeRestoreFlowForExpiredPurchase()
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        let result = await restoreFlow.restoreAccountFromPastPurchase()
+
+        await recorder.settle()
+        XCTAssertEqual(result, .failure(.subscriptionExpired))
+        XCTAssertFalse(manager.isUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [])
+        XCTAssertEqual(recorder.updates.filter { $0.event == .authenticationChanged }.map(\.isAuthenticated), [false])
         XCTAssertEqual(recorder.updates.last?.isAuthenticated, false)
         XCTAssertEqual(recorder.updates.last?.entitlements, [])
+    }
+
+    /// Makes a restore flow whose App Store transaction activates an account with an expired subscription.
+    @available(iOS 15.0, macOS 12.0, *)
+    private func makeRestoreFlowForExpiredPurchase() -> DefaultAppStoreRestoreFlow {
+        let token = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        oAuthClient.activateWithPlatformSignatureResponse = .success(token)
+        // The OAuth client stores the token it activates
+        oAuthClient.onActivate = { [oAuthClient] in oAuthClient?.internalCurrentTokenContainer = token }
+        endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.expiredSubscription)
+        endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
+        let storePurchaseManager = StorePurchaseManagerMock()
+        storePurchaseManager.mostRecentTransactionResult = "jws"
+        return DefaultAppStoreRestoreFlow(subscriptionManager: manager,
+                                          storePurchaseManager: storePurchaseManager,
+                                          pendingTransactionHandler: nil)
     }
 
     func testWhenAStreamEndsThenLaterChangesStillReachTheOtherStreams() async throws {

@@ -98,6 +98,7 @@ final class DefaultAppStoreRestoreFlow: AppStoreRestoreFlow {
             return .failure(.missingAccountOrTransactions)
         }
 
+        let wasSignedIn = subscriptionManager.isUserAuthenticated
         do {
             if let subscription = try await subscriptionManager.getSubscriptionFrom(lastTransactionJWSRepresentation: lastTransactionJWSRepresentation),
                subscription.isActive {
@@ -105,8 +106,8 @@ final class DefaultAppStoreRestoreFlow: AppStoreRestoreFlow {
                 return .success(lastTransactionJWSRepresentation)
             } else {
                 Logger.subscriptionAppStoreRestoreFlow.error("Subscription expired")
-                // Removing all traces of the subscription and the account
-                await subscriptionManager.signOut(notifyUI: true)
+                // Removing all traces of the subscription and the account. Only a user who was signed in sees a sign-out
+                await subscriptionManager.signOut(notifyUI: wasSignedIn)
                 return .failure(.subscriptionExpired)
             }
         } catch {

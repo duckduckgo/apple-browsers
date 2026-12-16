@@ -323,7 +323,8 @@
             "value" : "DuckDuckGo"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "NSCameraUsageDescription" : {
       "comment" : "Privacy - Camera Usage Description",

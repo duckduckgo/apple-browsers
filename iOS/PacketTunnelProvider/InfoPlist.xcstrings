@@ -321,7 +321,8 @@
             "value" : "PacketTunnelProvider"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "NSHumanReadableCopyright" : {
       "extractionState" : "extracted_with_value",

@@ -11,7 +11,8 @@
             "value" : "Cancel Snooze"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Disable DuckDuckGo VPN" : {
       "comment" : "Title of the shortcut action that turns the VPN off. Shown in the Shortcuts app.",
@@ -23,7 +24,8 @@
             "value" : "Disable DuckDuckGo VPN"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Disables the DuckDuckGo VPN" : {
       "comment" : "Description of the shortcut action that turns the VPN off. Shown in the Shortcuts app.",
@@ -35,7 +37,8 @@
             "value" : "Disables the DuckDuckGo VPN"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Duck Address" : {
       "comment" : "Name of the control that generates a private Duck Address (email protection). Shown in the Control Center controls gallery.",
@@ -47,7 +50,8 @@
             "value" : "Duck Address"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Duck.ai" : {
       "comment" : "Name of the control that opens Duck.ai. Shown in the Control Center controls gallery.",
@@ -59,7 +63,8 @@
             "value" : "Duck.ai"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Duck.ai Voice" : {
       "comment" : "Name of the control that starts a Duck.ai voice chat. Shown in the Control Center controls gallery.",
@@ -71,7 +76,8 @@
             "value" : "Duck.ai Voice"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "DuckDuckGo\nVPN" : {
       "comment" : "Name of the VPN control, on two lines. Shown in the Control Center controls gallery.",
@@ -83,7 +89,8 @@
             "value" : "DuckDuckGo\nVPN"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Enable DuckDuckGo VPN" : {
       "comment" : "Title of the shortcut action that turns the VPN on. Shown in the Shortcuts app.",
@@ -95,7 +102,8 @@
             "value" : "Enable DuckDuckGo VPN"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Enabled" : {
       "comment" : "Name of the on/off parameter of the VPN toggle shortcut action. Shown in the Shortcuts app.",
@@ -107,7 +115,8 @@
             "value" : "Enabled"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Enables the DuckDuckGo VPN" : {
       "comment" : "Description of the shortcut action that turns the VPN on. Shown in the Shortcuts app.",
@@ -119,7 +128,8 @@
             "value" : "Enables the DuckDuckGo VPN"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Favorites" : {
       "comment" : "Name of the control that opens favorites. Shown in the Control Center controls gallery.",
@@ -131,7 +141,8 @@
             "value" : "Favorites"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Fire Button" : {
       "comment" : "Name of the control that clears browsing data. Shown in the Control Center controls gallery.",
@@ -143,7 +154,8 @@
             "value" : "Fire Button"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Instantly delete your browsing history and start a new private search in DuckDuckGo." : {
       "comment" : "Description of the Fire Button control. Shown in the Control Center controls gallery.",
@@ -155,7 +167,8 @@
             "value" : "Instantly delete your browsing history and start a new private search in DuckDuckGo."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Instantly generate a new private Duck Address from the Control Center." : {
       "comment" : "Description of the Duck Address control. Shown in the Control Center controls gallery.",
@@ -167,7 +180,8 @@
             "value" : "Instantly generate a new private Duck Address from the Control Center."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Launches Duck.ai from the Control Center." : {
       "comment" : "Description of the Duck.ai control. Shown in the Control Center controls gallery.",
@@ -179,7 +193,8 @@
             "value" : "Launches Duck.ai from the Control Center."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Open your favorites from the Control Center." : {
       "comment" : "Description of the Favorites control. Shown in the Control Center controls gallery.",
@@ -191,7 +206,8 @@
             "value" : "Open your favorites from the Control Center."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Open your passwords from the Control Center." : {
       "comment" : "Description of the Passwords control. Shown in the Control Center controls gallery.",
@@ -203,7 +219,8 @@
             "value" : "Open your passwords from the Control Center."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Passwords" : {
       "comment" : "Name of the control that opens saved passwords. Shown in the Control Center controls gallery.",
@@ -215,7 +232,8 @@
             "value" : "Passwords"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Resume VPN" : {
       "comment" : "Title of the action that resumes a snoozed VPN connection.",
@@ -227,7 +245,8 @@
             "value" : "Resume VPN"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Resumes the DuckDuckGo VPN" : {
       "comment" : "Description of the action that resumes a snoozed VPN connection.",
@@ -239,7 +258,8 @@
             "value" : "Resumes the DuckDuckGo VPN"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Search" : {
       "comment" : "Name of the control that starts a new search. Shown in the Control Center controls gallery.",
@@ -251,7 +271,8 @@
             "value" : "Search"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Start a new search from the Control Center." : {
       "comment" : "Description of the Search control. Shown in the Control Center controls gallery.",
@@ -263,7 +284,8 @@
             "value" : "Start a new search from the Control Center."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Start a new voice search from the Control Center." : {
       "comment" : "Description of the Voice Search control. Shown in the Control Center controls gallery.",
@@ -275,7 +297,8 @@
             "value" : "Start a new voice search from the Control Center."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Start a voice chat in Duck.ai from the Control Center." : {
       "comment" : "Description of the Duck.ai Voice control. Shown in the Control Center controls gallery.",
@@ -287,7 +310,8 @@
             "value" : "Start a voice chat in Duck.ai from the Control Center."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Toggle DuckDuckGo VPN from the Control Center Widget" : {
       "comment" : "Title of the shortcut action behind the VPN control. Shown in the Shortcuts app.",
@@ -299,7 +323,8 @@
             "value" : "Toggle DuckDuckGo VPN from the Control Center Widget"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Toggles the DuckDuckGo VPN from the Control Center widget" : {
       "comment" : "Description of the shortcut action behind the VPN control. Shown in the Shortcuts app.",
@@ -311,7 +336,8 @@
             "value" : "Toggles the DuckDuckGo VPN from the Control Center widget"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "View and manage your VPN connection. Requires a DuckDuckGo subscription." : {
       "comment" : "Description of the VPN control. Shown in the Control Center controls gallery.",
@@ -323,7 +349,8 @@
             "value" : "View and manage your VPN connection. Requires a DuckDuckGo subscription."
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "Voice Search" : {
       "comment" : "Name of the control that starts a voice search. Shown in the Control Center controls gallery.",
@@ -335,7 +362,8 @@
             "value" : "Voice Search"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "iOS 17 required" : {
       "comment" : "Shown in the VPN widget on devices older than iOS 17.",
@@ -347,7 +375,8 @@
             "value" : "iOS 17 required"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "intent.vpn.needs.to.be.enabled.from.app" : {
       "comment" : "Message that comes up when trying to enable the VPN from intents, asking the user to enable it from the app so it's configured",

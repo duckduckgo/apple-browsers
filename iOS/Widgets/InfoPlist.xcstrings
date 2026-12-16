@@ -323,7 +323,8 @@
             "value" : "WidgetsExtension"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     }
   },
   "version" : "1.0"

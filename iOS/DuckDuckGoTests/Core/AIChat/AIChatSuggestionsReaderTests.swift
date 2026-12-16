@@ -38,8 +38,9 @@ struct AIChatSuggestionsReaderTests {
         #expect(reader.fetchCount == 0)
 
         gate.open()
-        _ = await fetch.value
+        let result = await fetch.value
         #expect(reader.fetchCount == 1)
+        #expect(result.recent == [CountingSuggestionsReader.chat])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -56,7 +57,7 @@ struct AIChatSuggestionsReaderTests {
 
         let result = await fetch.value
         #expect(reader.fetchCount == 0)
-        #expect(result.pinned.isEmpty && result.recent.isEmpty)
+        #expect(result.recent.isEmpty)
     }
 
     private func makeSUT(reader: CountingSuggestionsReader, gate: Gate) -> AIChatSuggestionsReader {
@@ -93,11 +94,12 @@ private final class Gate {
 
 @MainActor
 private final class CountingSuggestionsReader: SuggestionsReading {
+    static let chat = AIChatSuggestion(id: "1", title: "Chat", isPinned: false, chatId: "c1")
     private(set) var fetchCount = 0
 
     func fetchSuggestions(query: String?, maxChats: Int) async -> Result<(pinned: [AIChatSuggestion], recent: [AIChatSuggestion]), Error> {
         fetchCount += 1
-        return .success((pinned: [], recent: []))
+        return .success((pinned: [], recent: [Self.chat]))
     }
 
     func tearDown() {}

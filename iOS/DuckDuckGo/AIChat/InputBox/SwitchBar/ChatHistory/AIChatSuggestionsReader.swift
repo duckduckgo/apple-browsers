@@ -59,7 +59,7 @@ final class AIChatSuggestionsReader: AIChatSuggestionsReading {
 
     init(suggestionsReader: SuggestionsReading,
          historySettings: AIChatHistorySettings,
-         waitUntilActive: @escaping @MainActor () async -> Void = {}) {
+         waitUntilActive: @escaping @MainActor () async -> Void) {
         self.suggestionsReader = suggestionsReader
         self.historySettings = historySettings
         self.waitUntilActive = waitUntilActive
@@ -113,8 +113,10 @@ extension AIChatSuggestionsReader {
     private static func makeFireModeReader(storageHandler: DuckAiNativeStorageHandling?,
                                            historySettings: AIChatHistorySettings) -> AIChatSuggestionsReading {
         guard let storageHandler else { return NilSuggestionsReader() }
+        // Fire storage is native only, so there's no webview to keep out of a background launch.
         return AIChatSuggestionsReader(suggestionsReader: LocalSuggestionsReader(storageHandler: storageHandler),
-                                       historySettings: historySettings)
+                                       historySettings: historySettings,
+                                       waitUntilActive: {})
     }
 }
 

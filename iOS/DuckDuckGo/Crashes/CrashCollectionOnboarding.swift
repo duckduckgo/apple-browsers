@@ -116,8 +116,14 @@ final class CrashCollectionOnboarding: NSObject {
             didClose()
         }
         viewModel.onDismiss = { [weak self, weak controller] optInStatus in
-            controller?.dismiss(animated: true)
-            self?.finish?(optInStatus)
+            // Reported once the sheet is gone: the launch keyboard is dropped while a sheet is still on screen.
+            guard let controller else {
+                self?.finish?(optInStatus)
+                return
+            }
+            controller.dismiss(animated: true) {
+                self?.finish?(optInStatus)
+            }
         }
 
         anchor.present(controller, animated: true)

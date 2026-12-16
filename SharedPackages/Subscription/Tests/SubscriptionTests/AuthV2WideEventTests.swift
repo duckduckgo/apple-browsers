@@ -581,7 +581,7 @@ final class AuthV2WideEventTests: XCTestCase {
         pendingFlow.recoveryDuration = .startingNow()
         mock.startFlow(pendingFlow)
 
-        instrumentation.completeInvalidTokenRecovery(outcome: .failed, method: nil, backupOutcome: .failed, error: SubscriptionManagerError.noTokenAvailable, signedOut: true)
+        instrumentation.completeInvalidTokenRecovery(outcome: .failed, method: nil, backupOutcome: .failed, error: SubscriptionTokenError.noTokenAvailable, signedOut: true)
 
         XCTAssertEqual(mock.completions.count, 1)
         let (data, status) = try XCTUnwrap(mock.completions.first)
@@ -603,7 +603,7 @@ final class AuthV2WideEventTests: XCTestCase {
         pendingFlow.recoveryDuration = .startingNow()
         mock.startFlow(pendingFlow)
 
-        instrumentation.completeInvalidTokenRecovery(outcome: .failed, method: nil, backupOutcome: .failed, error: SubscriptionManagerError.noTokenAvailable, signedOut: true)
+        instrumentation.completeInvalidTokenRecovery(outcome: .failed, method: nil, backupOutcome: .failed, error: SubscriptionTokenError.noTokenAvailable, signedOut: true)
 
         XCTAssertTrue(mock.completions.isEmpty)
         XCTAssertEqual(mock.discarded.count, 1)

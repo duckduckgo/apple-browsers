@@ -1021,11 +1021,11 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
             return tokenContainer
         } catch {
             switch error {
-            case SubscriptionManagerError.noTokenAvailable:
+            case SubscriptionTokenError.noTokenAvailable:
                 Logger.networkProtection.fault("🔴 TunnelController found no token container")
                 throw StartError.noAuthToken
             default:
-                Logger.networkProtection.fault("🔴 TunnelController failed to fetch token container: \(error.localizedDescription)")
+                Logger.networkProtection.fault("🔴 TunnelController failed to fetch token container: \(String(describing: error))")
                 throw StartError.failedToFetchAuthToken(error)
             }
         }

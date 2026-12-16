@@ -19,10 +19,17 @@
 import Foundation
 import Combine
 import Common
+import DDGError
 import FoundationExtensions
 import os.log
 import Networking
 import WideEvent
+
+/// The auth version that subscription pixels report.
+public enum SubscriptionAuthVersion {
+    /// The value pixels send for the auth version parameter.
+    public static let current = "v2"
+}
 
 public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuthenticationStateProvider, SubscriptionTokenRefreshing {
 
@@ -54,7 +61,7 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// Retrieve the purchased subscription.
     /// - Parameter forceRefresh: When `true`, skips the cache and fetches the subscription from the remote backend. When `false`, returns the cached subscription if available, otherwise fetches remotely.
     /// - Returns: The subscription if available, or `nil` if no subscription exists on the backend.
-    /// - Throws: `SubscriptionManagerError.noTokenAvailable` if the user is not authenticated. `SubscriptionManagerError.noLocalSubscription` if the token is invalid and no cached subscription is available.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` if the user is not authenticated. `SubscriptionManagerError.noLocalSubscription` if the token is invalid and no cached subscription is available.
     /// - Note: This method may post `.subscriptionDidChange` notifications from an arbitrary async context. Subscribers must dispatch to the main thread if needed (e.g. `.receive(on: DispatchQueue.main)`).
     @discardableResult func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription?
 
@@ -115,11 +122,11 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// Get a token container accordingly to the policy
     /// - Parameter policy: The policy that will be used to get the token, it effects the tokens source and validity
     /// - Returns: The TokenContainer
-    /// - Throws: A `SubscriptionManagerError`.
-    ///     `noTokenAvailable` if the TokenContainer is not present.
-    ///     `errorRetrievingTokenContainer(error:...)` in case of any error retrieving, refreshing or creating the TokenContainer, this can be caused by networking issues or keychain errors etc.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///     `SubscriptionTokenError.tokenTemporarilyUnavailable` when the token can't be read, refreshed or created right now,
+    ///     for example because of a network, server or keychain failure. The session is kept.
     @discardableResult
-    func getTokenContainer(policy: AuthTokensCachePolicy) async throws -> TokenContainer
+    func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
 
     // MARK: - Token recovery
 
@@ -415,7 +422,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
             } else {
                 Logger.subscription.log("No Subscription available")
             }
-        } catch SubscriptionManagerError.noTokenAvailable {
+        } catch SubscriptionTokenError.noTokenAvailable {
             Logger.subscription.log("No Subscription available")
             subscriptionCachingService.reset()
         } catch {
@@ -447,9 +454,9 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
             var tokenContainer: TokenContainer
             do {
                 tokenContainer = try await getTokenContainer(policy: .localValid)
-            } catch SubscriptionManagerError.noTokenAvailable {
+            } catch .noTokenAvailable {
                 subscriptionCachingService.reset()
-                throw SubscriptionManagerError.noTokenAvailable
+                throw SubscriptionTokenError.noTokenAvailable
             } catch {
                 // Token refresh failed — fall back to cache if available
                 return try await cachedSubscriptionOrThrow(SubscriptionManagerError.noLocalSubscription)
@@ -622,7 +629,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     public func getCustomerPortalURL() async throws -> URL {
         guard isUserAuthenticated else {
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
 
         let tokenContainer = try await getTokenContainer(policy: .localValid)
@@ -636,7 +643,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     public func getWithdrawalEligibility() async throws -> WithdrawalEligibility {
         guard isUserAuthenticated else {
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
 
         let tokenContainer = try await getTokenContainer(policy: .localValid)
@@ -645,7 +652,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     public func withdrawSubscription() async throws -> WithdrawSubscriptionResponse {
         guard isUserAuthenticated else {
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
 
         let tokenContainer = try await getTokenContainer(policy: .localValid)
@@ -728,7 +735,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     // MARK: - Tokens
 
-    @discardableResult public func getTokenContainer(policy: AuthTokensCachePolicy) async throws -> TokenContainer {
+    @discardableResult public func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
         Logger.subscriptionTokensManagement.log("Get tokens \(policy.description, privacy: .public)")
         // Snapshot of the stored token before the request, used to detect a replacement and for the sign-out pixel
         let tokenBeforeAttempt = localTokenSnapshot()
@@ -748,7 +755,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
             }
             // Expected when no tokens are available
             self.updateCachedUserEntitlements([])
-            throw SubscriptionManagerError.noTokenAvailable
+            throw .noTokenAvailable
         } catch let tokenRequestError {
             // Any other failure: report it, then handle the server rejections
             pixelHandler.handle(pixel: SubscriptionPixelType.getTokensError(policy, tokenRequestError))
@@ -764,7 +771,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                                            triggeringError: tokenRequestError,
                                            notifyUI: true,
                                            removingBackup: true)
-                throw SubscriptionManagerError.noTokenAvailable
+                throw .noTokenAvailable
 
             case OAuthClientError.invalidTokenRequest:
                 // The refresh was rejected, but a new valid token was stored in the meantime (for example by another process): use it
@@ -821,12 +828,13 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     backupOutcome: .sessionChanged,
                                                                                     error: nil,
                                                                                     signedOut: false)
-                    throw SubscriptionManagerError.noTokenAvailable
+                    // Nothing was signed out here: the error says whether the user is signed out now
+                    throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: TokenBackupError.sessionChanged) : .noTokenAvailable
                 } catch let recoveryError {
                     // The recovery failed or didn't apply: sign out.
-                    // `tokenRecoveryNotAttempted` means no restore ran (no coordinator, or no strategy applied), which is a different finding from a restore that ran and failed to yield a valid token.
+                    // `TokenRecoveryNotAttempted` means no restore ran (no coordinator, or no strategy applied), which is a different finding from a restore that ran and failed to yield a valid token.
                     // Either way the refresh is a failure.
-                    let notAttempted = (recoveryError as? SubscriptionManagerError) == .tokenRecoveryNotAttempted
+                    let notAttempted = recoveryError is TokenRecoveryNotAttempted
                     Logger.subscriptionTokensManagement.error("Token recovery \(notAttempted ? "not attempted" : "failed", privacy: .public), signing out: \(String(describing: recoveryError), privacy: .public)")
                     // The recovery outcome reports `failed` only when the App Store restore ran, as before the backup token existed;
                     // the backup restore is reported as the backup outcome
@@ -845,12 +853,12 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                         backupOutcome: backupOutcome,
                         error: appStoreRestoreRan ? recoveryError : nil,
                         signedOut: true)
-                    throw SubscriptionManagerError.noTokenAvailable
+                    throw .noTokenAvailable
                 }
 
             default:
                 // Other errors, such as network or keychain failures, keep the session and are thrown
-                throw SubscriptionManagerError.errorRetrievingTokenContainer(error: tokenRequestError)
+                throw .tokenTemporarilyUnavailable(underlying: tokenRequestError)
             }
         }
     }
@@ -878,6 +886,13 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     // MARK: - Token recovery
 
+    /// No recovery ran: no coordinator is set, or no recovery strategy applies.
+    private struct TokenRecoveryNotAttempted: DDGError {
+        static var errorDomain: String { "com.duckduckgo.subscription.SubscriptionManagerError" }
+        var errorCode: Int { 12006 }
+        var description: String { "Token recovery was not attempted" }
+    }
+
     /// Runs `tokenRecoveryCoordinator` for `trigger` and returns the token it stored.
     /// - Parameters:
     ///   - trigger: What made the recovery necessary.
@@ -895,15 +910,15 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     ///   - deadPrimary: The token container whose refresh was rejected, or nil when none is stored.
     ///   - report: Set to what the recovery did. Left unchanged when no coordinator is set.
     /// - Returns: The recovered token container.
-    /// - Throws: `SubscriptionManagerError.tokenRecoveryNotAttempted` when no coordinator is set or no recovery applies,
+    /// - Throws: `TokenRecoveryNotAttempted` when no coordinator is set or no recovery applies,
     ///   `TokenBackupError.sessionChanged` when the session changed during the recovery,
-    ///   `SubscriptionManagerError.noTokenAvailable` when the recovery left no usable token, otherwise the recovery failure.
+    ///   `SubscriptionTokenError.noTokenAvailable` when the recovery left no usable token, otherwise the recovery failure.
     private func recoverToken(trigger: TokenRecoveryTrigger,
                               deadPrimary: TokenContainer?,
                               report: inout TokenRecoveryReport?) async throws -> TokenContainer {
         guard let tokenRecoveryCoordinator else {
             Logger.subscriptionTokensManagement.log("Token recovery not possible, no coordinator configured, trigger: \(trigger.rawValue, privacy: .public)")
-            throw SubscriptionManagerError.tokenRecoveryNotAttempted
+            throw TokenRecoveryNotAttempted()
         }
 
         Logger.subscriptionTokensManagement.log("Attempting token recovery, trigger: \(trigger.rawValue, privacy: .public)")
@@ -914,7 +929,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         case .recovered:
             break
         case .notApplicable:
-            throw SubscriptionManagerError.tokenRecoveryNotAttempted
+            throw TokenRecoveryNotAttempted()
         case .sessionChanged:
             throw TokenBackupError.sessionChanged
         case .failed(let error):
@@ -924,7 +939,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         guard let currentTokenContainer = try oAuthClient.currentTokenContainer(),
               !currentTokenContainer.decodedRefreshToken.isExpired() else {
             Logger.subscriptionTokensManagement.log("Recovery failed: the refresh token is missing or still expired after the recovery attempt.")
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
         return currentTokenContainer
     }
@@ -1119,7 +1134,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 }
 
 extension DefaultSubscriptionManager: SubscriptionTokenProvider {
-    public func getAccessToken() async throws -> String {
+    public func getAccessToken() async throws(SubscriptionTokenError) -> String {
         try await getTokenContainer(policy: .localValid).accessToken
     }
 }

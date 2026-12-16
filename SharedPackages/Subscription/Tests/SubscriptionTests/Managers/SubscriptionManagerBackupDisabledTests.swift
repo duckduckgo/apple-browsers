@@ -117,7 +117,7 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Expected error")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
 
         XCTAssertTrue(appStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshTokenCalled)
@@ -134,7 +134,7 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Expected error")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
 
         XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 0)

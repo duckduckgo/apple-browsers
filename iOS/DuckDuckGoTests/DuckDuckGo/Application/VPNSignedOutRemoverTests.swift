@@ -72,8 +72,8 @@ final class VPNSignedOutRemoverTests: XCTestCase {
     }
 
     func testWhenStoredTokenCantBeReadThenVPNIsKept() async {
-        subscriptionManager.getTokenContainerHandler = { _ in
-            throw SubscriptionManagerError.errorRetrievingTokenContainer(error: NSError(domain: NSOSStatusErrorDomain, code: -25308))
+        subscriptionManager.getTokenContainerHandler = { (_) throws(SubscriptionTokenError) in
+            throw SubscriptionTokenError.tokenTemporarilyUnavailable(underlying: NSError(domain: NSOSStatusErrorDomain, code: -25308))
         }
 
         await makeRemover().removeVPNIfSignedOut()
@@ -91,9 +91,9 @@ final class VPNSignedOutRemoverTests: XCTestCase {
 
     func testWhenSignedOutThenVPNIsRemovedOnlyAfterTheTokenRequestFinishes() async {
         var events: [String] = []
-        subscriptionManager.getTokenContainerHandler = { _ in
+        subscriptionManager.getTokenContainerHandler = { (_) throws(SubscriptionTokenError) in
             events.append("token")
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
         let remover = VPNSignedOutRemover(subscriptionManager: subscriptionManager,
                                           isVPNInstalled: { true },

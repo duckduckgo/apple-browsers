@@ -529,7 +529,7 @@ final class PreferencesSidebarModel: ObservableObject {
                     } else {
                         updatedState = PreferencesSidebarSubscriptionState(shouldHideSubscriptionPurchase: shouldHideSubscriptionPurchase)
                     }
-                } catch SubscriptionManagerError.noTokenAvailable {
+                } catch SubscriptionTokenError.noTokenAvailable {
                     // Token gone — treat as signed out
                     updatedState = PreferencesSidebarSubscriptionState(shouldHideSubscriptionPurchase: shouldHideSubscriptionPurchase)
                 } catch {

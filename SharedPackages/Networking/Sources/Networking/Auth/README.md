@@ -326,14 +326,14 @@ The client never signs anyone out on its own. Deciding what a rejection means fo
 
 ## How the apps use it
 
-`SubscriptionManager` (in `BrowserServicesKit/Subscription`) wraps the client and decides what a failure means for the session:
+`SubscriptionManager` (in the `Subscription` package) wraps the client and decides what a failure means for the session. `getTokenContainer` throws `SubscriptionTokenError`: `noTokenAvailable` when the user is signed out, `tokenTemporarilyUnavailable(underlying:)` when the session is kept.
 
 | `getTokens` failure | What `SubscriptionManager.getTokenContainer` does |
 |---|---|
-| `missingTokenContainer` | Restores from the backup when a recovery coordinator is set; otherwise throws `noTokenAvailable`. |
-| `invalidTokenRequest` | Uses a newer token another process stored meanwhile, if there is one. Otherwise runs the recovery: backup restore first, then, for App Store subscriptions, the App Store restore. If the session changed during the recovery, keeps the new session. If the recovery fails, signs out locally and keeps the backup. |
-| `unknownAccount` | Signs out locally and deletes the backup. |
-| Anything else | Keeps the session and throws `errorRetrievingTokenContainer`. |
+| `missingTokenContainer` | Restores from the backup when a recovery coordinator is set; otherwise throws `SubscriptionTokenError.noTokenAvailable`. |
+| `invalidTokenRequest` | Uses a newer token another process stored meanwhile, if there is one. Otherwise runs the recovery: backup restore first, then, for App Store subscriptions, the App Store restore. If the session changed during the recovery, keeps the new session, or throws `noTokenAvailable` when the user is now signed out and `tokenTemporarilyUnavailable` otherwise. If the recovery fails, signs out locally, keeps the backup and throws `noTokenAvailable`. |
+| `unknownAccount` | Signs out locally, deletes the backup and throws `noTokenAvailable`. |
+| Anything else | Keeps the session and throws `SubscriptionTokenError.tokenTemporarilyUnavailable(underlying:)`. |
 
 - The strategies live in `TokenRecovery/`: `TokenRecoveryCoordinator` runs `BackupTokenRecovery` and `AppStoreTokenRecovery` in order and stops at the first success.
 - After a missing-token restore fails for a reason that isn't `.permanent`, `BackupTokenRecovery` skips further missing-token restores for 5 minutes.

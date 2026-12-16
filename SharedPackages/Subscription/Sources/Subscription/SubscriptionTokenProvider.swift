@@ -23,5 +23,7 @@ import Networking
 public protocol SubscriptionTokenProvider {
 
     /// Get a valid access token
-    func getAccessToken() async throws -> String
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when no token can be returned right now.
+    func getAccessToken() async throws(SubscriptionTokenError) -> String
 }

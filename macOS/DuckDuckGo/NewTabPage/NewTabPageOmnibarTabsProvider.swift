@@ -64,8 +64,11 @@ final class NewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
     @MainActor
     func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarPageContext? {
         // Wakes the tab if it's suspended so its content can be extracted instead of being dropped.
-        guard let origin = AIChatTabPickerSource.originTabCollectionViewModel(for: requestingWebView, in: windowControllersManager),
-              let pageContext = await AIChatUserScriptHandler.extractPageContext(forTabId: tabId, origin: origin, in: windowControllersManager) else {
+        guard let origin = AIChatTabPickerSource.originTabCollectionViewModel(for: requestingWebView, in: windowControllersManager) else {
+            return nil
+        }
+        // A too-large document has no bytes; the NTP has no error channel, so drop it rather than send an empty PDF.
+        guard case .read(let pageContext) = await AIChatUserScriptHandler.readPageContext(forTabId: tabId, origin: origin, in: windowControllersManager) else {
             return nil
         }
 

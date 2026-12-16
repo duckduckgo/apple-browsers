@@ -25,54 +25,32 @@ struct AutofillDeleteButtonCell: View {
     var confirmationMessage: String = ""
     var confirmationButtonTitle: String
     var deleteButtonAccessibilityIdentifier: String?
-    var confirmationButtonAccessibilityIdentifier: String?
     let onDelete: () -> Void
     
     @State private var actionSheetConfirmDeletePresented: Bool = false
     
     var body: some View {
         HStack {
-            deleteButtonWithConfirmation
-                .foregroundColor(Color.red)
-                .accessibilityIdentifier(ifPresent: deleteButtonAccessibilityIdentifier)
+            Button {
+                actionSheetConfirmDeletePresented.toggle()
+            } label: {
+                HStack {
+                    Text(deleteButtonText)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .actionSheet(isPresented: $actionSheetConfirmDeletePresented, content: {
+                let deleteAction = ActionSheet.Button.destructive(Text(confirmationButtonTitle)) {
+                    onDelete()
+                }
+                return ActionSheet(title: Text(confirmationTitle),
+                                  message: Text(confirmationMessage),
+                                  buttons: [deleteAction, ActionSheet.Button.cancel()])
+            })
+            .foregroundColor(Color.red)
+            .accessibilityIdentifier(ifPresent: deleteButtonAccessibilityIdentifier)
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
-    }
-
-    @ViewBuilder
-    private var deleteButtonWithConfirmation: some View {
-        if let confirmationButtonAccessibilityIdentifier {
-            deleteButton
-                .confirmationDialog(Text(confirmationTitle),
-                                    isPresented: $actionSheetConfirmDeletePresented,
-                                    titleVisibility: .visible) {
-                    Button(confirmationButtonTitle, role: .destructive, action: onDelete)
-                        .accessibilityIdentifier(confirmationButtonAccessibilityIdentifier)
-                } message: {
-                    Text(confirmationMessage)
-                }
-        } else {
-            deleteButton
-                .actionSheet(isPresented: $actionSheetConfirmDeletePresented, content: {
-                    let deleteAction = ActionSheet.Button.destructive(Text(confirmationButtonTitle)) {
-                        onDelete()
-                    }
-                    return ActionSheet(title: Text(confirmationTitle),
-                                       message: Text(confirmationMessage),
-                                       buttons: [deleteAction, ActionSheet.Button.cancel()])
-                })
-        }
-    }
-
-    private var deleteButton: some View {
-        Button {
-            actionSheetConfirmDeletePresented.toggle()
-        } label: {
-            HStack {
-                Text(deleteButtonText)
-            }
-            .frame(maxWidth: .infinity)
-        }
     }
 }
 

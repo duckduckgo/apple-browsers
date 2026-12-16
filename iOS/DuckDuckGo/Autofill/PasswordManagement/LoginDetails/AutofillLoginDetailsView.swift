@@ -254,7 +254,6 @@ struct AutofillLoginDetailsView: View {
                                  confirmationMessage: viewModel.deleteMessage(),
                                  confirmationButtonTitle: UserText.autofillLoginDetailsDeleteButton,
                                  deleteButtonAccessibilityIdentifier: "Autofill.Passwords.Details.Delete",
-                                 confirmationButtonAccessibilityIdentifier: "Autofill.Passwords.Details.ConfirmDelete",
                                  onDelete: {
             viewModel.delete()
         })

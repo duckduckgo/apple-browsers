@@ -148,9 +148,8 @@ final class PasswordManagementUITests: UITestCase {
                 confirmationSheet.staticTexts["Are you sure you want to delete this password?"]
                     .waitForExistence(timeout: UITestTimeouts.elementExistence),
                 "Password deletion confirmation did not appear.")
-            // SwiftUI exposes the same confirmation action as two nested buttons.
-            confirmationSheet.buttons.matching(identifier: "Autofill.Passwords.Details.ConfirmDelete").firstMatch
-                .tapWhenHittable(in: app)
+            // ActionSheet.Button has no accessibility identifier. Scope the title to the verified sheet.
+            confirmationSheet.buttons["Delete Password"].tapWhenHittable(in: app)
 
             assertPasswordItem(named: controlName, username: controlUsername)
             XCTAssertTrue(

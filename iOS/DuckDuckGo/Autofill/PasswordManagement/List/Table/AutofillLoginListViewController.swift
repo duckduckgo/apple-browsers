@@ -795,7 +795,7 @@ final class AutofillLoginListViewController: UIViewController {
         }
 
         if viewModel.shouldShowSyncPromo(), !surveyPromptPresented, !importPromoPresented {
-            let syncPromo = AutofillHeaderViewFactory.ViewType.syncPromo(.passwords, viewModel.syncPromoDesign())
+            let syncPromo = AutofillHeaderViewFactory.ViewType.syncPromo(.passwords)
             if shouldUpdateHeaderView(for: syncPromo) {
                 configureTableHeaderView(for: syncPromo)
                 syncPromoPresented = true
@@ -1232,13 +1232,8 @@ extension AutofillLoginListViewController: AutofillHeaderViewDelegate {
                 self.dismiss(animated: true)
             }
             viewModel.dismissSurvey(id: survey.id)
-        case .syncPromo(_, let design):
-            switch design {
-            case .standard:
-                segueToSync(source: SyncSettingsViewController.SourceConstants.passwordsPromotion)
-            case .redesigned:
-                pushSyncSettings(source: SyncSettingsViewController.SourceConstants.passwordsPromotion)
-            }
+        case .syncPromo:
+            pushSyncSettings(source: SyncSettingsViewController.SourceConstants.passwordsPromotion)
             viewModel.recordSyncPromoConfirmed()
         case .syncAnotherDevicePromo:
             pushSyncSettings(source: SyncSettingsViewController.SourceConstants.passwordsAnotherDevicePromotion)

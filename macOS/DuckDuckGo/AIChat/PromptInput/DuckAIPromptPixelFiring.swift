@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import AIChat
 import PixelKit
 
 /// Raw values match the `source` pixel parameter.
@@ -90,6 +91,10 @@ enum DuckAIPromptPixelEvent: Equatable {
     case gatedRowClick(origin: String)
     case subscriptionUpsellTriggered(currentTier: String, requiredTier: String, flowType: String, origin: String)
     case voiceChatOpened
+    /// An attach-time tab read failed; `reason` is what the read reported.
+    case tabReadFailed(reason: PageContextExtractionOutcome.FailureReason, isDocument: Bool)
+    /// A page error is visible. `reason` is what a failed read reported, and nil when no read failed. `tabCount` includes the affected tab.
+    case pageContextErrorShown(error: AIChatPageErrorPixelValue, reason: String?, tabCount: Int)
 }
 
 protocol DuckAIPromptPixelFiring {
@@ -168,6 +173,13 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
             .aiChatAddressBarCreateImageUnavailable
         case .createImageSubmittedWithUnsupportedModel:
             .aiChatAddressBarCreateImageSubmittedWithUnsupportedModel
+        case .tabReadFailed(let reason, let isDocument):
+            .aiChatPageContextExtractionFailed(reason: reason.rawValue,
+                                               trigger: PageContextExtractionTrigger.tabContent.rawValue,
+                                               latency: nil,
+                                               contextType: (isDocument ? PageContextType.pdf : PageContextType.markdown).rawValue)
+        case .pageContextErrorShown(let error, let reason, let tabCount):
+            .aiChatAddressBarPageContextErrorShown(error: error, reason: reason, tabCount: tabCount)
         case .subscriptionUpsellShown(let origin):
             .aiChatAddressBarSubscriptionUpsellShown(origin: origin)
         case .gatedRowClick(let origin):

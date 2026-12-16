@@ -22,6 +22,7 @@ import Foundation
 import UserScript
 import Combine
 import AppTelemetry
+import BrowserServicesKit
 import Subscription
 import PrivacyConfig
 import DataBrokerProtection_iOS
@@ -111,8 +112,12 @@ final class SubscriptionEmailViewModel: ObservableObject {
         self.featureFlagger = featureFlagger
         self.wideEvent = wideEvent
         self.dataBrokerProtectionViewControllerProvider = dataBrokerProtectionViewControllerProvider
+        let additionalAllowedDomains = SubscriptionWebViewAllowedDomainsProvider(
+            privacyConfigurationManager: userScriptsDependencies.privacyConfigurationManager
+        ).additionalAllowedDomains
         let allowedDomains = AsyncHeadlessWebViewSettings.makeAllowedDomains(baseURL: subscriptionManager.url(for: .baseURL),
-                                                                             isInternalUser: isInternalUser)
+                                                                             isInternalUser: isInternalUser,
+                                                                             additionalDomains: additionalAllowedDomains)
 
         let webViewSettings = AsyncHeadlessWebViewSettings(bounces: false,
                                                            allowedDomains: allowedDomains,

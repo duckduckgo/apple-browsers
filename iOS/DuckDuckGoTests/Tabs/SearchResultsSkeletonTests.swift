@@ -19,8 +19,6 @@
 
 import Testing
 import UIKit
-import FeatureFlags_iOS
-import PrivacyConfig
 @testable import DuckDuckGo
 
 @MainActor
@@ -134,15 +132,6 @@ struct SearchResultsSkeletonTests {
     private static let website = URL(string: "https://example.com")!
 
     @available(iOS 16, macOS 13, *)
-    @Test("The cover flag stays internal only until the remote configuration says otherwise", .timeLimit(.minutes(1)))
-    func coverFlagDefaultsToInternalOnly() {
-        guard case .internalOnly = FeatureFlag.searchSubmitPageCover.defaultValue else {
-            Issue.record("searchSubmitPageCover must default to internal only")
-            return
-        }
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("Only a search gets the outline; a website keeps the plain cover", .timeLimit(.minutes(1)))
     func outlineIsForSearchesOnly() {
         #expect(MainViewController.showsSearchResultsSkeleton(for: Self.search))
@@ -150,24 +139,18 @@ struct SearchResultsSkeletonTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("The header is only learned with the cover flag on, and only from a search", .timeLimit(.minutes(1)))
-    func headerLearnedOnlyWithCoverFlag() {
-        let off = MockFeatureFlagger(enabledFeatureFlags: [])
-        let on = MockFeatureFlagger(enabledFeatureFlags: [.searchSubmitPageCover])
-
-        #expect(!MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: false, featureFlagger: off))
-        #expect(MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: false, featureFlagger: on))
-        #expect(!MainViewController.learnsSearchPageHeader(from: Self.website, isFireTab: false, isLargeWidth: false, featureFlagger: on))
+    @Test("The header is only learned from a search", .timeLimit(.minutes(1)))
+    func headerLearnedOnlyFromSearch() {
+        #expect(MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: false))
+        #expect(!MainViewController.learnsSearchPageHeader(from: Self.website, isFireTab: false, isLargeWidth: false))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("The large-width iPad layout never gets the cover or learns the header, even with the flag on", .timeLimit(.minutes(1)))
+    @Test("The large-width iPad layout never gets the cover or learns the header", .timeLimit(.minutes(1)))
     func largeWidthNeverCovers() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.searchSubmitPageCover])
-
-        #expect(MainViewController.coversSearchSubmit(isLargeWidth: false, featureFlagger: flagger))
-        #expect(!MainViewController.coversSearchSubmit(isLargeWidth: true, featureFlagger: flagger))
-        #expect(!MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: true, featureFlagger: flagger))
+        #expect(MainViewController.coversSearchSubmit(isLargeWidth: false))
+        #expect(!MainViewController.coversSearchSubmit(isLargeWidth: true))
+        #expect(!MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: true))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -181,9 +164,7 @@ struct SearchResultsSkeletonTests {
     @available(iOS 16, macOS 13, *)
     @Test("A Fire tab's results never teach the header", .timeLimit(.minutes(1)))
     func fireTabNeverTeachesHeader() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.searchSubmitPageCover])
-
-        #expect(!MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: true, isLargeWidth: false, featureFlagger: flagger))
+        #expect(!MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: true, isLargeWidth: false))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -211,19 +192,6 @@ struct SearchResultsSkeletonTests {
 
         memory.record(Self.makeHeader(width: 402), for: .light, capturedIn: memory.generation)
         #expect(memory.header(for: .light, width: 402) != nil)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("The cover flag changing while the app runs applies to the next page", .timeLimit(.minutes(1)))
-    func headerFollowsFlagChanges() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [])
-        #expect(!MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: false, featureFlagger: flagger))
-
-        flagger.enabledFeatureFlags = [.searchSubmitPageCover]
-        #expect(MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: false, featureFlagger: flagger))
-
-        flagger.enabledFeatureFlags = []
-        #expect(!MainViewController.learnsSearchPageHeader(from: Self.search, isFireTab: false, isLargeWidth: false, featureFlagger: flagger))
     }
 
     @available(iOS 16, macOS 13, *)

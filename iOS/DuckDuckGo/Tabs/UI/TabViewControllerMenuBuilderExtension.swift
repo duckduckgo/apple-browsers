@@ -424,6 +424,7 @@ extension TabViewController {
         if isFireproofed {
             return BrowsingMenuEntry.regular(name: UserText.disablePreservingLogins,
                                              image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireSolid : DesignSystemImages.Glyphs.Size24.fireproofSolid,
+                                             accessibilityIdentifier: "Browser.Menu.RemoveFireproofing",
                                              action: { [weak self] in
                                                 self?.disableFireproofingForDomain(domain)
                                              })
@@ -431,6 +432,7 @@ extension TabViewController {
 
         return BrowsingMenuEntry.regular(name: UserText.enablePreservingLogins,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireproofSolid : DesignSystemImages.Glyphs.Size24.fireproof,
+                                         accessibilityIdentifier: "Browser.Menu.FireproofSite",
                                          action: { [weak self] in
                                             self?.enableFireproofingForDomain(domain)
                                          })

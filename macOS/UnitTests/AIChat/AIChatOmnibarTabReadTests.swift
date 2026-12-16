@@ -18,6 +18,7 @@
 
 import AIChat
 import Combine
+import CoreGraphics
 import FeatureFlags_macOS
 import Foundation
 import PrivacyConfig
@@ -34,6 +35,9 @@ struct AIChatOmnibarTabReadTests {
     private let tabOpener = MockAIChatTabOpener()
     private let reader = ControlledTabReader()
     private let reports = ReportedReads()
+    private let pixels = RecordingTabReadPixels()
+    private let modelsService = StubAIChatModelsService()
+    private let preferences = StubAIChatPreferences()
     private let tabCollectionViewModel = TabCollectionViewModel(isPopup: false)
     private let controller: AIChatOmnibarController
 
@@ -42,18 +46,18 @@ struct AIChatOmnibarTabReadTests {
 
     init() {
         _ = AIChatPromptHandler.shared.consumeData()
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatPageContextErrors]
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContextErrors]
         let reader = reader
         controller = AIChatOmnibarController(
             aiChatTabOpener: tabOpener,
             surface: .addressBar,
             draftSource: TabPromptDraftSource(tabCollectionViewModel: tabCollectionViewModel),
             origin: WindowPromptOrigin(tabCollectionViewModel: tabCollectionViewModel),
-            pixelHandler: AddressBarPromptPixelHandler(),
+            pixelHandler: pixels,
             featureFlagger: featureFlagger,
             searchPreferencesPersistor: StubSearchPreferencesPersistor(),
-            preferences: StubAIChatPreferences(),
-            modelsService: StubAIChatModelsService(),
+            preferences: preferences,
+            modelsService: modelsService,
             subscriptionManager: SubscriptionManagerMock(),
             subscriptionUpsellPresenter: StubSubscriptionUpsellPresenter(),
             tabPageReader: { await reader.read($0) }
@@ -110,6 +114,56 @@ struct AIChatOmnibarTabReadTests {
         #expect(chipIds.isEmpty)
         #expect(reports.shownChipIds.isEmpty)
         #expect(reports.values == [.unreadable(reason)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed attach-time read fires the extraction failure with the tab_content trigger, and a good read does not", .timeLimit(.minutes(1)))
+    func failedReadFiresTheExtractionFailure() async {
+        controller.attachPickedTab(tabA)
+        controller.attachPickedTab(tabB)
+
+        await reader.finish("tab-B", with: .read(Self.context()))
+        await reader.finish("tab-A", with: .failed(.timeout))
+        await waitUntil { reports.values.count == 2 }
+
+        await waitUntil { !pixels.events.isEmpty }
+        #expect(pixels.events == [.tabReadFailed(reason: .timeout, isDocument: false)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A local file tab's empty read is not an extraction failure", .timeLimit(.minutes(1)))
+    func localFileReadFiresNoExtractionFailure() async {
+        let fileTab = AIChatTabAttachment(id: "tab-file", title: "F", url: URL(string: "file:///tmp/a.html")!, favicon: nil)
+        controller.attachPickedTab(fileTab)
+
+        await reader.finish("tab-file", with: .failed(.emptyContent))
+        await waitUntil { !reports.values.isEmpty }
+        await settle()
+
+        #expect(pixels.events.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A PDF that is too large is not an extraction failure", .timeLimit(.minutes(1)))
+    func tooLargeReadFiresNoExtractionFailure() async {
+        controller.attachPickedTab(tabA)
+
+        await reader.finish("tab-A", with: .tooLarge(Self.context("")))
+        await waitUntil { !reports.values.isEmpty }
+
+        #expect(pixels.events.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off a failed read fires nothing", .timeLimit(.minutes(1)))
+    func flagOffFiresNoExtractionFailure() async {
+        featureFlagger.enabledFeatureFlags = []
+        controller.attachPickedTab(tabA)
+
+        await reader.finish("tab-A", with: .failed(.timeout))
+        await settle()
+
+        #expect(pixels.events.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -181,7 +235,7 @@ struct AIChatOmnibarTabReadTests {
     @available(iOS 16, macOS 13, *)
     @Test("With the flag off a pick attaches without reading", .timeLimit(.minutes(1)))
     func flagOffDoesNotRead() async {
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         controller.attachPickedTab(tabA)
         await settle()
@@ -281,7 +335,7 @@ struct AIChatOmnibarTabReadTests {
           .timeLimit(.minutes(1)))
     func flagOffMidReadAttachesWithoutReport() async {
         controller.attachPickedTab(tabA)
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         await reader.finish("tab-A", with: .failed(.timeout))
         await waitUntil { !chipIds.isEmpty }
@@ -298,7 +352,7 @@ struct AIChatOmnibarTabReadTests {
         controller.persistTabAttachmentsToActiveTab([tabA])
         controller.updateText("summarize")
         controller.submit()
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         await reader.finish("tab-A", with: .failed(.noWebView))
         await waitUntil { tabOpener.openAIChatTabCalled }
@@ -443,7 +497,480 @@ struct AIChatOmnibarTabReadTests {
         #expect(chipIds == ["tab-B"])
     }
 
+    // MARK: - Tab PDFs as files
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF over the file count attaches as the one-over cue, and Send stays blocked", .timeLimit(.minutes(1)))
+    func tabPDFOverFileCountIsOneOverCue() async throws {
+        await loadPDFModel(maxFiles: 2)
+        addFiles(2)
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+        controller.updateText("summarize")
+        controller.submit()
+        await settle()
+
+        #expect(reports.values == [nil])
+        #expect(chipIds == ["tab-A"])
+        #expect(!tabOpener.openAIChatTabCalled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF picked with files already one over the count is refused with the count error", .timeLimit(.minutes(1)))
+    func tabPDFAtFileDisplayCapIsRefused() async throws {
+        await loadPDFModel(maxFiles: 2)
+        addFiles(3)
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.invalidFile(.init(reason: .countExceeded,
+                                                      message: UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: 2)))])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A valid tab PDF counts as a file, so a picked file after it takes Send over the limit", .timeLimit(.minutes(1)))
+    func tabPDFCountsTowardFileLimit() async throws {
+        await loadPDFModel(maxFiles: 1)
+        try await pickTabPDF(Self.pdf(pages: 1))
+        #expect(chipIds == ["tab-A"])
+
+        addFiles(1)
+        controller.updateText("summarize")
+        controller.submit()
+        await settle()
+
+        #expect(!tabOpener.openAIChatTabCalled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF over the remaining total size is refused with the total-size error", .timeLimit(.minutes(1)))
+    func tabPDFOverTotalSizeIsRefused() async throws {
+        await loadPDFModel(maxTotalFileSizeBytes: 1_500_000)
+        controller.addFileAttachmentToActiveTab(Self.file(byteCount: 1_499_990))
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(chipIds.isEmpty)
+        // The copy rounds the byte budget up to whole MB.
+        #expect(reports.values == [.invalidFile(.init(reason: .sizeExceeded,
+                                                      message: UserText.aiChatAttachmentFilesExceedTotalSizeLimit(maxTotalFileSizeMB: 2)))])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF over the file size limit is refused with the file-too-large error", .timeLimit(.minutes(1)))
+    func tabPDFOverFileSizeIsRefused() async throws {
+        await loadPDFModel(maxFileSizeMB: 1)
+
+        try await pickTabPDF(Self.pdf(pages: 1) + Data(count: 1_100_000))
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.invalidFile(.init(reason: .sizeExceeded,
+                                                      message: UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: 1)))])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF over the page limit is refused with the too-many-pages error", .timeLimit(.minutes(1)))
+    func tabPDFOverPageLimitIsRefused() async throws {
+        await loadPDFModel(maxPages: 3)
+
+        try await pickTabPDF(Self.pdf(pages: 4))
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.invalidFile(.init(reason: .countExceeded,
+                                                      message: UserText.aiChatAttachmentFileTooManyPages(maxPagesPerFile: 3)))])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An encrypted tab PDF is refused with the encrypted error", .timeLimit(.minutes(1)))
+    func encryptedTabPDFIsRefused() async throws {
+        await loadPDFModel()
+
+        try await pickTabPDF(Self.pdf(pages: 1, password: "secret"))
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.invalidFile(.init(reason: .encrypted, message: UserText.aiChatAttachmentFileEncrypted))])
+        #expect(pixels.fileValidationFailures == ["encrypted"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Removing a tab PDF while it is read reports nothing and fires no file pixel, even if it would fail", .timeLimit(.minutes(1)))
+    func removingInvalidTabPDFMidReadFiresNoPixel() async throws {
+        await loadPDFModel()
+        controller.attachPickedTab(tabA)
+        let read = try #require(controller.pickedTabAttachments.first?.pageRead)
+        controller.removeTabAttachmentFromActiveTab(id: "tab-A")
+
+        await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 1, password: "secret"))))
+        _ = await read.value
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values.isEmpty)
+        #expect(pixels.fileValidationFailures.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF whose bytes don't parse is refused with the unreadable error", .timeLimit(.minutes(1)))
+    func unreadableTabPDFIsRefused() async {
+        await loadPDFModel()
+
+        await pickTabPDF(Data("%PDF-1.4 not really".utf8))
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.invalidFile(.init(reason: .unreadable, message: UserText.aiChatAttachmentFileUnreadable))])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Send waiting for a tab PDF that fails a file check doesn't send", .timeLimit(.minutes(1)))
+    func waitingSendHeldByInvalidTabPDF() async throws {
+        await loadPDFModel(maxPages: 3)
+        controller.attachPickedTab(tabA)
+        controller.updateText("summarize")
+        controller.submit()
+
+        await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 4))))
+        await waitUntil { !reports.values.isEmpty }
+        await settle()
+
+        #expect(!tabOpener.openAIChatTabCalled)
+        #expect(chipIds.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off a tab PDF doesn't count as a file, and Send goes ahead", .timeLimit(.minutes(1)))
+    func flagOffTabPDFDoesNotCountAsFile() async {
+        featureFlagger.enabledFeatureFlags = []
+        await loadPDFModel(maxFiles: 2)
+        addFiles(2)
+
+        controller.attachPickedTab(tabA)
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+
+        #expect(tabOpener.openAIChatTabCalled)
+        _ = AIChatPromptHandler.shared.consumeData()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF read while the flag was briefly off still counts as a file once it is back on", .timeLimit(.minutes(1)))
+    func tabPDFReadDuringFlagFlipStillCounts() async throws {
+        await loadPDFModel(maxFiles: 1)
+        addFiles(1)
+        controller.attachPickedTab(tabA)
+        featureFlagger.enabledFeatureFlags = []
+
+        await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 1))))
+        await waitUntil { chipIds == ["tab-A"] }
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContextErrors]
+
+        controller.updateText("summarize")
+        controller.submit()
+        await settle()
+
+        #expect(!tabOpener.openAIChatTabCalled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF whose read finishes after switching to another tab is still refused in its own draft", .timeLimit(.minutes(1)))
+    func invalidTabPDFFinishingInBackgroundDraftIsRefused() async throws {
+        await loadPDFModel()
+        tabCollectionViewModel.appendNewTab()
+        tabCollectionViewModel.select(at: .unpinned(0))
+        controller.attachPickedTab(tabA)
+        let read = try #require(controller.pickedTabAttachments.first?.pageRead)
+        tabCollectionViewModel.select(at: .unpinned(1))
+
+        await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 1, password: "secret"))))
+        _ = await read.value
+        tabCollectionViewModel.select(at: .unpinned(0))
+
+        #expect(chipIds.isEmpty)
+        #expect(pixels.fileValidationFailures == ["encrypted"])
+    }
+
+    // MARK: - PDFs the selected model can't take
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A picked PDF hides with an error when the model can't take files, is not sent, and comes back with a model that can",
+          .timeLimit(.minutes(1)))
+    func pickedPDFHiddenByModel() async {
+        await loadPDFModel()
+        addFiles(1)
+
+        controller.updateSelectedModel(Self.textModelId)
+        #expect(visibleFileCount == 0)
+        #expect(controller.hiddenFileError == UserText.aiChatAttachmentFileTypeNotSupportedByModel)
+
+        controller.updateSelectedModel(Self.pdfModelId)
+        #expect(visibleFileCount == 1)
+        #expect(controller.hiddenFileError == nil)
+
+        controller.updateSelectedModel(Self.textModelId)
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+        #expect(sentFiles == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF hides with an error when the model can't take files, is not sent, and comes back with a model that can",
+          .timeLimit(.minutes(1)))
+    func tabPDFHiddenByModel() async throws {
+        await loadPDFModel()
+        try await pickTabPDF(Self.pdf(pages: 1))
+        #expect(visibleTabIds == ["tab-A"])
+
+        controller.updateSelectedModel(Self.textModelId)
+        #expect(visibleTabIds.isEmpty)
+        #expect(controller.hiddenFileError == UserText.aiChatAttachmentFileTypeNotSupportedByModel)
+
+        controller.updateSelectedModel(Self.pdfModelId)
+        #expect(visibleTabIds == ["tab-A"])
+        #expect(controller.hiddenFileError == nil)
+
+        controller.updateSelectedModel(Self.textModelId)
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF picked while the model can't take files attaches hidden with the error, and shows once a model can",
+          .timeLimit(.minutes(1)))
+    func tabPDFPickedUnderModelWithoutFiles() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textModelId)
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(reports.values == [nil])
+        #expect(visibleTabIds.isEmpty)
+        #expect(controller.hiddenFileError == UserText.aiChatAttachmentFileTypeNotSupportedByModel)
+        #expect(pixels.fileValidationFailures.isEmpty)
+
+        controller.updateSelectedModel(Self.pdfModelId)
+        #expect(visibleTabIds == ["tab-A"])
+        #expect(controller.hiddenFileError == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Send with no text and only a hidden tab PDF sends nothing", .timeLimit(.minutes(1)))
+    func onlyHiddenTabPDFIsNotSendable() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textModelId)
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(!controller.hasSendableAttachments)
+        controller.submit()
+        await settle()
+
+        #expect(!tabOpener.openAIChatTabCalled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A plain page stays shown and is sent whatever the model takes", .timeLimit(.minutes(1)))
+    func pageNotHiddenByModel() async {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textModelId)
+        controller.attachPickedTab(tabA)
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await waitUntil { !reports.values.isEmpty }
+
+        #expect(visibleTabIds == ["tab-A"])
+        #expect(controller.hiddenFileError == nil)
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == .multiple([Self.context().withTabId("tab-A")]))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off a hidden picked PDF shows no error and is dropped at Send, and a tab PDF stays shown", .timeLimit(.minutes(1)))
+    func flagOffKeepsTodayModelBehavior() async throws {
+        await loadPDFModel()
+        addFiles(1)
+        try await pickTabPDF(Self.pdf(pages: 1))
+        featureFlagger.enabledFeatureFlags = []
+
+        controller.updateSelectedModel(Self.textModelId)
+        #expect(visibleFileCount == 0)
+        #expect(visibleTabIds == ["tab-A"])
+        #expect(controller.hiddenFileError == nil)
+
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+        let sent = try #require(AIChatPromptHandler.shared.consumeData())
+        #expect(Self.files(in: sent) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF picked under a model that takes other files but not PDFs attaches hidden, and doesn't block Send",
+          .timeLimit(.minutes(1)))
+    func tabPDFUnderModelWithoutPDFs() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textFileModelId)
+        var hiddenAttaches = 0
+        controller.onTabAttachedHidden = { hiddenAttaches += 1 }
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(reports.values == [nil])
+        #expect(hiddenAttaches == 1)
+        #expect(visibleTabIds.isEmpty)
+        #expect(controller.hiddenFileError == UserText.aiChatAttachmentFileTypeNotSupportedByModel)
+
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A shown tab PDF reports no hidden attach", .timeLimit(.minutes(1)))
+    func shownTabPDFIsNotReportedHidden() async throws {
+        await loadPDFModel()
+        var hiddenAttaches = 0
+        controller.onTabAttachedHidden = { hiddenAttaches += 1 }
+
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(visibleTabIds == ["tab-A"])
+        #expect(hiddenAttaches == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A hidden tab PDF doesn't count toward the tab limit", .timeLimit(.minutes(1)))
+    func hiddenTabPDFDoesNotCountTowardTabLimit() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textModelId)
+        try await pickTabPDF(Self.pdf(pages: 1))
+        for id in ["tab-B", "tab-C", "tab-D"] {
+            controller.attachPickedTab(AIChatTabAttachment(id: id, title: id, url: URL(string: "https://\(id).example")!, favicon: nil))
+            await reader.finish(id, with: .read(Self.context()))
+        }
+        await waitUntil { chipIds.count == 4 }
+
+        #expect(visibleTabIds == ["tab-B", "tab-C", "tab-D"])
+        #expect(!controller.hasExcessTabAttachments)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In the Prompt Bar a picked PDF keeps the old rule: shown under a model that takes other files, with no error",
+          .timeLimit(.minutes(1)))
+    func promptBarKeepsOldFileRule() async {
+        await loadPDFModel()
+        let tabs = TabCollectionViewModel(isPopup: false)
+        let promptBar = AIChatOmnibarController(
+            aiChatTabOpener: tabOpener,
+            surface: .promptBar,
+            draftSource: TabPromptDraftSource(tabCollectionViewModel: tabs),
+            origin: WindowPromptOrigin(tabCollectionViewModel: tabs),
+            pixelHandler: pixels,
+            featureFlagger: featureFlagger,
+            searchPreferencesPersistor: StubSearchPreferencesPersistor(),
+            preferences: preferences,
+            modelsService: modelsService,
+            subscriptionManager: SubscriptionManagerMock(),
+            subscriptionUpsellPresenter: StubSubscriptionUpsellPresenter()
+        )
+        promptBar.onOmnibarActivated()
+        await waitUntil { promptBar.selectedModelSupportsFileUpload }
+        promptBar.addFileAttachmentToActiveTab(Self.file(byteCount: 1_000))
+
+        promptBar.updateSelectedModel(Self.textFileModelId)
+
+        #expect(promptBar.activePanelAttachments.filter { !promptBar.isHiddenByModel($0) }.count == 1)
+        #expect(promptBar.hiddenFileError == nil)
+    }
+
     // MARK: - Helpers
+
+    private static let pdfModelId = "pdf-model"
+    private static let textModelId = "text-model"
+    private static let textFileModelId = "text-file-model"
+
+    /// What the carousel shows: everything the selected model doesn't hide.
+    private var visibleAttachments: [AIChatPanelAttachment] {
+        controller.activePanelAttachments.filter { !controller.isHiddenByModel($0) }
+    }
+
+    private var visibleTabIds: [String] {
+        visibleAttachments.compactMap { if case .tab(let tab) = $0 { tab.id } else { nil } }
+    }
+
+    private var visibleFileCount: Int {
+        visibleAttachments.filter { if case .file = $0 { true } else { false } }.count
+    }
+
+    private var sentFiles: [AIChatNativePrompt.NativePromptFile]? {
+        Self.files(in: AIChatPromptHandler.shared.consumeData())
+    }
+
+    private static func files(in prompt: AIChatNativePrompt?) -> [AIChatNativePrompt.NativePromptFile]? {
+        guard case .query(let query) = prompt?.tool else { return nil }
+        return query.files
+    }
+
+    /// Loads one PDF-capable model with these limits, as a real models fetch would.
+    private func loadPDFModel(maxFiles: Int = 5, maxFileSizeMB: Int = 5, maxTotalFileSizeBytes: Int = 20_000_000, maxPages: Int = 15) async {
+        let tier = AIChatAttachmentTierLimits(
+            files: AIChatAttachmentFileLimits(maxPerConversation: maxFiles, maxFileSizeMB: maxFileSizeMB,
+                                              maxTotalFileSizeBytes: maxTotalFileSizeBytes, maxPagesPerFile: maxPages),
+            images: AIChatAttachmentImageLimits(maxPerTurn: 3, maxPerConversation: 3, maxInputCharsWithAttachments: 10_000)
+        )
+        modelsService.response = AIChatModelsResponse(
+            models: [AIChatRemoteModel(id: Self.pdfModelId, name: Self.pdfModelId, provider: "openai", entityHasAccess: true,
+                                       supportsImageUpload: false, supportedFileTypes: [AIChatPageContextData.pdfMIMEType],
+                                       supportedTools: [], accessTier: ["free"]),
+                     AIChatRemoteModel(id: Self.textModelId, name: Self.textModelId, provider: "openai", entityHasAccess: true,
+                                       supportsImageUpload: false, supportedFileTypes: [],
+                                       supportedTools: [], accessTier: ["free"]),
+                     AIChatRemoteModel(id: Self.textFileModelId, name: Self.textFileModelId, provider: "openai", entityHasAccess: true,
+                                       supportsImageUpload: false, supportedFileTypes: ["text/plain"],
+                                       supportedTools: [], accessTier: ["free"])],
+            attachmentLimits: AIChatAttachmentLimits(free: tier, plus: tier, pro: tier)
+        )
+        preferences.selectedModelId = Self.pdfModelId
+        controller.onOmnibarActivated()
+        await waitUntil { controller.attachmentLimits != nil && controller.selectedModelSupportsFileUpload }
+    }
+
+    private func addFiles(_ count: Int) {
+        for _ in 0..<count { controller.addFileAttachmentToActiveTab(Self.file(byteCount: 1_000)) }
+    }
+
+    private static func file(byteCount: Int) -> AIChatFileAttachment {
+        AIChatFileAttachment(data: Data("%PDF-1.4".utf8), fileName: "spec.pdf", mimeType: AIChatPageContextData.pdfMIMEType,
+                             fileSizeBytes: byteCount, pageCount: 1)
+    }
+
+    private func pickTabPDF(_ data: Data) async {
+        controller.attachPickedTab(tabA)
+        await reader.finish("tab-A", with: .read(Self.pdfContext(data)))
+        await waitUntil { !reports.values.isEmpty }
+    }
+
+    private static func pdfContext(_ data: Data) -> AIChatPageContextData {
+        .document(title: "Spec", url: "https://a.example/spec.pdf", mimeType: AIChatPageContextData.pdfMIMEType,
+                  data: data.base64EncodedString())
+    }
+
+    private static func pdf(pages: Int, password: String? = nil) throws -> Data {
+        let data = NSMutableData()
+        var mediaBox = CGRect(x: 0, y: 0, width: 200, height: 200)
+        let consumer = try #require(CGDataConsumer(data: data as CFMutableData))
+        let info = password.map { [kCGPDFContextUserPassword: $0, kCGPDFContextOwnerPassword: $0] as CFDictionary }
+        let context = try #require(CGContext(consumer: consumer, mediaBox: &mediaBox, info))
+        for _ in 0..<pages {
+            context.beginPDFPage(nil)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
+    }
 
     private func waitUntil(_ condition: () -> Bool) async {
         let deadline = Date().addingTimeInterval(5)
@@ -458,7 +985,6 @@ struct AIChatOmnibarTabReadTests {
     }
 }
 
-@MainActor
 private final class ReportedReads {
     var values: [AIChatTabReadFailure?] = []
     /// Every tab id that ever had a chip in the panel.
@@ -499,9 +1025,12 @@ private final class StubAIChatPreferences: AIChatPreferencesPersisting {
     var selectedReasoningEffortPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
 }
 
-private struct StubAIChatModelsService: AIChatModelsProviding {
+@MainActor
+private final class StubAIChatModelsService: AIChatModelsProviding {
+    var response = AIChatModelsResponse(models: [])
+
     func fetchModels() async throws -> AIChatModelsResponse {
-        AIChatModelsResponse(models: [])
+        response
     }
 }
 
@@ -511,4 +1040,17 @@ private struct StubSubscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselli
                              userTier: AIChatUserTier,
                              origin: SubscriptionFunnelOrigin) -> Bool { false }
     func presentSubscriptionActivation() {}
+}
+
+@MainActor
+private final class RecordingTabReadPixels: DuckAIPromptPixelFiring {
+    private(set) var events: [DuckAIPromptPixelEvent] = []
+
+    var fileValidationFailures: [String] {
+        events.compactMap { if case .fileValidationFailed(let reason) = $0 { reason } else { nil } }
+    }
+
+    nonisolated func fire(_ event: DuckAIPromptPixelEvent) {
+        MainActor.assumeIsolated { events.append(event) }
+    }
 }

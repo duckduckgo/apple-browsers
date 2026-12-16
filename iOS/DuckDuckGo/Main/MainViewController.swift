@@ -559,6 +559,8 @@ class MainViewController: UIViewController {
         return viewModel
     }()
 
+    var pendingTabSwitcherMultiSelection: (mode: BrowsingMode, tabIDs: Set<TabUID>)?
+
     weak var tabSwitcherController: TabSwitcherViewController? {
         didSet {
             if tabSwitcherController != nil {
@@ -3936,9 +3938,9 @@ class MainViewController: UIViewController {
         return resolved.displayed(isAIChatSearchInputEnabled: aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
     }
 
-    /// iPhone honours a pending onboarding choice; iPad reads the setting.
+    /// A pending onboarding choice wins over the setting, so this matches the visible toggle.
     var isReturnSessionToggleEnabled: Bool {
-        isPad ? aiChatSettings.isAIChatSearchInputUserSettingsEnabled : isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
+        isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
     }
 
     func returnSessionTogglePosition(focused: Bool) -> ReturnSessionWideEventData.TogglePosition? {
@@ -5929,6 +5931,10 @@ class MainViewController: UIViewController {
     private func prepareTabForDuckAILoad(_ tab: Tab?, recipient: TabViewController?, request: AIChatOpeningRequest) {
         guard let tab else { return }
         tab.duckAIEntrySource = request.source
+        // The Recent Chats widget's field opens a new chat ready to type, as the Search widget's field starts a search.
+        if request.source == .widgetRecentChats, !request.hasEntryPrompt {
+            tab.newChatInputRequest = DuckAINewChatInputRequest()
+        }
         markAddressBarPromptHandoverIfNeeded(to: recipient, source: request.source,
                                              isAutoSubmitted: request.promptInfo.hasAutoSubmittedQuery)
         if case .sharedHandler(let query, _, _) = request.prompt {
@@ -9811,8 +9817,11 @@ extension MainViewController: TabSwitcherDelegate {
     }
 
     func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
-        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let mode = tabSwitcher.selectedBrowsingMode
+        if tabSwitcher.isEditing {
+            let tabIDs = tabSwitcher.selectedTabs.compactMap { tabSwitcher.tabsModel.get(tabAt: $0.row)?.uid }
+            pendingTabSwitcherMultiSelection = (mode, Set(tabIDs))
+        }
         tabSwitcher.dismiss(animated: true) { [weak self] in
             guard let self, self.tabManager.currentBrowsingMode == mode,
                   !self.clearInProgress, self.tabSwitcherSupportsAIChatDrafts,
@@ -9821,7 +9830,8 @@ extension MainViewController: TabSwitcherDelegate {
             guard self.unifiedToggleInputCoordinator != nil else { return }
 
             let tabsModel = self.tabManager.tabsModel(for: mode)
-            let attachments = feature.eligibleTabs(in: tabs).compactMap { tab -> UnifiedToggleInputTabAttachment? in
+            let eligibleTabs = TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs)
+            let attachments = eligibleTabs.compactMap { tab -> UnifiedToggleInputTabAttachment? in
                 guard let link = tab.link, tabsModel.tabs.contains(where: { $0 === tab }) else { return nil }
                 return UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle, url: link.url,
                                                        source: .tabPicker, isFromTabSwitcher: true)

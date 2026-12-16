@@ -43,6 +43,7 @@ final class NewTabPageOnboardingCoordinator {
     private let tutorialSettings: TutorialSettings
     private let contextualContentProvider: ContextualOnboardingContentProviding
     private let unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding
+    private let isAddressBarModeToggleShown: @MainActor (UIViewController?) -> Bool
     private var hostingController: UIHostingController<AnyView>?
     private var daxDialogTopConstraint: NSLayoutConstraint?
     private var isShowingDuckAICompletionDialog = false
@@ -60,6 +61,13 @@ final class NewTabPageOnboardingCoordinator {
     private var chromeDelegate: BrowserChromeDelegate? { page?.chromeDelegate }
     private var parent: UIViewController? { page?.parent }
 
+    /// iPad, Duck.ai path ("Try a search" not seen): the address bar opens in Duck.ai mode after the dialog closes.
+    /// iPhone has no address bar toggle, so it opens in Search mode (`nil`).
+    private var duckAIPathTextEntryMode: TextEntryMode? {
+        guard isAddressBarModeToggleShown(parent), !daxDialogsManager.tryAnonymousSearchMessageSeen else { return nil }
+        return .aiChat
+    }
+
     private var activeUnifiedInputSession: (main: MainViewController, coordinator: UnifiedToggleInputCoordinator)? {
         guard let main = parent as? MainViewController,
               let coordinator = main.unifiedToggleInputCoordinator,
@@ -73,7 +81,10 @@ final class NewTabPageOnboardingCoordinator {
          floatingUIManager: FloatingUIManaging,
          tutorialSettings: TutorialSettings = DefaultTutorialSettings(),
          contextualContentProvider: ContextualOnboardingContentProviding = ContextualOnboardingContentProvider(),
-         unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature()) {
+         unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature(),
+         isAddressBarModeToggleShown: @escaping @MainActor (UIViewController?) -> Bool = {
+             ($0 as? MainViewController)?.aiChatAddressBarExperience.shouldShowModeToggle == true
+         }) {
         self.newTabDialogFactory = newTabDialogFactory
         self.daxDialogsManager = daxDialogsManager
         self.onboardingFlowProvider = onboardingFlowProvider
@@ -81,6 +92,7 @@ final class NewTabPageOnboardingCoordinator {
         self.tutorialSettings = tutorialSettings
         self.contextualContentProvider = contextualContentProvider
         self.unifiedToggleInputFeature = unifiedToggleInputFeature
+        self.isAddressBarModeToggleShown = isAddressBarModeToggleShown
     }
 
     func pageDidAppear() {
@@ -138,7 +150,10 @@ final class NewTabPageOnboardingCoordinator {
             // Duck.ai tailored flow surfaces the omnibar in AI-chat mode by default so users land in the
             // experience the onboarding emphasised. Other flows pass `nil` to let the omnibar fall back
             // to its default mode (search).
-            let textEntryMode: TextEntryMode? = onboardingFlowProvider.currentOnboardingFlow == .duckAI ? .aiChat : nil
+            // iPad, Duck.ai path: Duck.ai mode too.
+            let textEntryMode: TextEntryMode? = onboardingFlowProvider.currentOnboardingFlow == .duckAI
+                ? .aiChat
+                : duckAIPathTextEntryMode
             chromeDelegate?.omniBar.beginEditing(animated: true, forTextEntryMode: textEntryMode)
         }
     }
@@ -382,7 +397,9 @@ final class NewTabPageOnboardingCoordinator {
             }
 
             // Show keyboard when manually dismiss the Dax tips.
-            self?.chromeDelegate?.omniBar.beginEditing(animated: true)
+            // End-of-journey X: same mode as "High five!".
+            let textEntryMode: TextEntryMode? = spec == .final ? self?.duckAIPathTextEntryMode : nil
+            self?.chromeDelegate?.omniBar.beginEditing(animated: true, forTextEntryMode: textEntryMode)
         }
 
         let daxDialogView = makeDialog(for: spec, factory: factory,

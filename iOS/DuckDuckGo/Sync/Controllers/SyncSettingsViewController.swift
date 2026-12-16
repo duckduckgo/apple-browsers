@@ -618,7 +618,6 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         case SourceConstants.aiChatPromotion:
             viewModel.enableSyncToggleTapped()
         case SourceConstants.bookmarksPromotion, SourceConstants.passwordsPromotion:
-            guard featureFlagger.isFeatureOn(.syncPromotionRedesign) else { return }
             viewModel.enableSyncToggleTapped()
         default:
             break

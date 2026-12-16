@@ -24,6 +24,7 @@ import Common
 import Configuration
 import AppStatistics
 import BrowserUtilities
+import EmbeddedPrivacyConfiguration
 import InstallStatistics
 import FeatureFlags_iOS
 import Foundation

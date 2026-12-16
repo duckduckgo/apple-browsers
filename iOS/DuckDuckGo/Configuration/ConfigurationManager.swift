@@ -25,6 +25,7 @@ import AppStatistics
 import AppTelemetry
 import BrowserPrivacy
 import Configuration
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import Persistence
 import Common

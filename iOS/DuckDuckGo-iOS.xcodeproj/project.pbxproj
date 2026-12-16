@@ -27,6 +27,8 @@
 		29C82D9B675B47949D507434 /* SitePermissions in Frameworks */ = {isa = PBXBuildFile; productRef = EB524B1ECD7D46B5B31CBF8C /* SitePermissions */; };
 		315C77822CFA41A400699683 /* AIChat in Frameworks */ = {isa = PBXBuildFile; productRef = 315C77812CFA41A400699683 /* AIChat */; };
 		B7F33AA5441CFA3A468D17D2 /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = CF7C84FD6868A0A91C818878 /* OfflineGames */; };
+		10454F9BA0754238B58ADD34 /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = CCD98F3345A347CCA14A0229 /* OfflineGames */; };
+		D291B54727574238B10DC3C1 /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = 45FF8EA0DE6A42F2A5491406 /* OfflineGames */; };
 		315E39652F86ABEE00D2289D /* DebugServer in Frameworks */ = {isa = PBXBuildFile; productRef = 315E39642F86ABEE00D2289D /* DebugServer */; };
 		E11208A4C3BD7469664DDCD4 /* LaunchProfile in Frameworks */ = {isa = PBXBuildFile; productRef = CB9AC65A869F4AE769FAFA86 /* LaunchProfile */; };
 		316AC7872DC28DD1003D9770 /* UIComponents in Frameworks */ = {isa = PBXBuildFile; productRef = 316AC7862DC28DD1003D9770 /* UIComponents */; };
@@ -930,6 +932,7 @@
 				63002DC5D7BC5DFFEA33FBA7 /* PixelExperimentKit in Frameworks */,
 				B0A73BD44278997227AE317E /* PageRefreshMonitor in Frameworks */,
 				211C65F083D181BC44863D8A /* Networking in Frameworks */,
+				10454F9BA0754238B58ADD34 /* OfflineGames in Frameworks */,
 				4536F2AC5C3D34615E68CF2A /* MaliciousSiteProtection in Frameworks */,
 				6FE7033609E165150A8769AB /* Kingfisher in Frameworks */,
 				C724D3145665B106EAADCFCC /* InstallStatistics in Frameworks */,
@@ -1079,6 +1082,7 @@
 				2320B99D985130BEAD290BDC /* SecureStorage in Frameworks */,
 				BE7EBB793EA2DBC687DB52DB /* PrivacyConfig in Frameworks */,
 				F7BC0E941A49550868D4F902 /* PixelKit in Frameworks */,
+				D291B54727574238B10DC3C1 /* OfflineGames in Frameworks */,
 				767488D8E32CB88117855E03 /* MaliciousSiteProtection in Frameworks */,
 				A6FB4D85C7004BB146269D8E /* History in Frameworks */,
 				E12B35DA6739C0E562CE3B5A /* EmbeddedPrivacyConfiguration in Frameworks */,
@@ -1586,6 +1590,7 @@
 				4210CD2B98D194A796CA2F67 /* PixelExperimentKit */,
 				0B028F62D62B7D1323FCFFF5 /* PageRefreshMonitor */,
 				4BAC2371E8E8ACF9FBF75269 /* Networking */,
+				CCD98F3345A347CCA14A0229 /* OfflineGames */,
 				5A321781E761CB5837818330 /* MaliciousSiteProtection */,
 				18B87CF119273C91569785AE /* Kingfisher */,
 				8AE10BD4EC94DD268C0B2718 /* InstallStatistics */,
@@ -1827,6 +1832,7 @@
 				725126BEE2AFA1FCD5744083 /* SecureStorage */,
 				DBA0A75E6F32BCD8D4C65697 /* PrivacyConfig */,
 				1A251BAF38AA01972480E469 /* PixelKit */,
+				45FF8EA0DE6A42F2A5491406 /* OfflineGames */,
 				11CB2D03DA302676A2BF741B /* MaliciousSiteProtection */,
 				3A99510FB77BE29007DA8D39 /* History */,
 				BD831136C9DAF5F905456A73 /* EmbeddedPrivacyConfiguration */,
@@ -5556,6 +5562,14 @@
 			productName = Persistence;
 		};
 		CF7C84FD6868A0A91C818878 /* OfflineGames */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OfflineGames;
+		};
+		CCD98F3345A347CCA14A0229 /* OfflineGames */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OfflineGames;
+		};
+		45FF8EA0DE6A42F2A5491406 /* OfflineGames */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OfflineGames;
 		};

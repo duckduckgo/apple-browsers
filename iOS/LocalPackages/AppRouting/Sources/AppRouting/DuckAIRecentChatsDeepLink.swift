@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import AppRouting
 import Foundation
 
 /// `ddgOpenAIChat://?chatID=<id>&source=<source>` opens a chat; without `chatID` it starts a new one.

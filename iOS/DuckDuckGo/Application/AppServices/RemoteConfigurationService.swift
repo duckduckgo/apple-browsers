@@ -22,6 +22,7 @@ import Foundation
 import AppEnvironment
 import BrowserPrivacy
 import Configuration
+import EmbeddedPrivacyConfiguration
 import BackgroundTasks
 
 public extension NSNotification.Name {

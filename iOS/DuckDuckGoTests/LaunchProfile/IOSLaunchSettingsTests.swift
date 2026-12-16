@@ -21,6 +21,7 @@ import AIChat
 import BrowserServicesKit
 import Configuration
 import DDGSync
+import EmbeddedPrivacyConfiguration
 import Foundation
 import Testing
 import LaunchProfile

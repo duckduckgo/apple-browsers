@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKitTestsUtils
+import FeatureFlags_iOS
 import OfflineGames
 import WebKit
 import XCTest
-@testable import Core
 @testable import DuckDuckGo
 
 final class OfflineGamesTabTests: XCTestCase {

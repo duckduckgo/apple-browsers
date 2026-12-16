@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import AppEnvironment
 import Foundation
 
 /// What the app and the Recent Chats widget share. The app writes it; the widget only reads it.

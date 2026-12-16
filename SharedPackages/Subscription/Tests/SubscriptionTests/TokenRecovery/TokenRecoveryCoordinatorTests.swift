@@ -352,6 +352,27 @@ final class TokenRecoveryCoordinatorTests: XCTestCase {
         XCTAssertFalse(report.isUnrecoverable)
     }
 
+    func testWhenAFailureIsUnclassifiedThenReportIsNotUnrecoverableAndHasAnUnclassifiedFailure() async {
+        let coordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [StubStrategy(.failed(TokenBackupError.expired)),
+                                                                            StubStrategy(.failed(NSError(domain: "other", code: 1)), method: .appStore)],
+                                                   missingTokenStrategies: [])
+
+        let report = await coordinator.recover(invalidTokenContext)
+
+        XCTAssertFalse(report.isUnrecoverable)
+        XCTAssertTrue(report.hasUnclassifiedFailure)
+    }
+
+    func testWhenFailuresAreClassifiedThenReportHasNoUnclassifiedFailure() async {
+        let coordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [StubStrategy(.failed(TokenBackupError.expired)),
+                                                                            StubStrategy(.failed(URLError(.timedOut)), method: .appStore)],
+                                                   missingTokenStrategies: [])
+
+        let report = await coordinator.recover(invalidTokenContext)
+
+        XCTAssertFalse(report.hasUnclassifiedFailure)
+    }
+
     func testWhenOneStrategyDefersAndAnotherFailsPermanentlyThenReportIsNotUnrecoverable() async {
         let coordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [StubStrategy(.deferred),
                                                                             StubStrategy(.failed(TokenBackupError.expired), method: .appStore)],

@@ -71,8 +71,8 @@ final class SubscriptionUpdatesTests: XCTestCase {
         XCTAssertFalse(entitlements.isEmpty)
         XCTAssertEqual(updates, [
             SubscriptionUpdate(event: .current, isAuthenticated: false, entitlements: []),
-            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: false, entitlements: entitlements),
-            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: entitlements)
+            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: entitlements),
+            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: true, entitlements: entitlements)
         ])
     }
 
@@ -98,7 +98,7 @@ final class SubscriptionUpdatesTests: XCTestCase {
         try await signIn()
 
         let updates = await collect(3, from: stream)
-        XCTAssertEqual(updates.map(\.event), [.current, .entitlementsChanged(userInitiated: false), .authenticationChanged])
+        XCTAssertEqual(updates.map(\.event), [.current, .authenticationChanged, .entitlementsChanged(userInitiated: false)])
         XCTAssertTrue(updates[2].isAuthenticated)
     }
 
@@ -205,6 +205,8 @@ final class SubscriptionUpdatesTests: XCTestCase {
         let entitlements = token.decodedAccessToken.subscriptionEntitlements
         XCTAssertFalse(entitlements.isEmpty)
         oAuthClient.activateWithPlatformSignatureResponse = .success(token)
+        // The OAuth client stores the token it activates
+        oAuthClient.internalCurrentTokenContainer = token
         endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.appleSubscription)
         endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
         let recorder = SubscriptionUpdateRecorder(manager)
@@ -217,8 +219,8 @@ final class SubscriptionUpdatesTests: XCTestCase {
         let updates = recorder.updates
         XCTAssertEqual(updates.count, 3)
         XCTAssertEqual(Array(updates.prefix(2)), [
-            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: false, entitlements: entitlements),
-            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: entitlements)
+            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: entitlements),
+            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: true, entitlements: entitlements)
         ])
         guard let last = updates.last, case .subscriptionChanged(let delivered) = last.event else {
             return XCTFail("Expected subscriptionChanged last, got \(String(describing: updates.last))")
@@ -247,6 +249,8 @@ final class SubscriptionUpdatesTests: XCTestCase {
     func testWhenASignedOutUserRestoresAnExpiredPurchaseThenTheUpdatesEndSignedOut() async throws {
         let token = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         oAuthClient.activateWithPlatformSignatureResponse = .success(token)
+        // The OAuth client stores the token it activates
+        oAuthClient.internalCurrentTokenContainer = token
         endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.expiredSubscription)
         endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
         let storePurchaseManager = StorePurchaseManagerMock()
@@ -277,7 +281,7 @@ final class SubscriptionUpdatesTests: XCTestCase {
         try await signIn()
 
         let updates = await collect(3, from: open)
-        XCTAssertEqual(updates.last?.event, .authenticationChanged)
+        XCTAssertEqual(updates.map(\.event), [.current, .authenticationChanged, .entitlementsChanged(userInitiated: false)])
     }
 
     @MainActor

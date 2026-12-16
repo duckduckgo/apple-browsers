@@ -79,6 +79,15 @@ final class SubscriptionUpdateRecorder: @unchecked Sendable {
         try? await Task.sleep(nanoseconds: 100_000_000)
     }
 
+    /// Waits until `condition` holds for the recorded updates, for at most two seconds.
+    /// - Parameter condition: Called with the recorded updates each time they are checked.
+    func wait(until condition: ([SubscriptionUpdate]) -> Bool) async {
+        for _ in 0..<200 {
+            if condition(updates) { return }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     private func append(_ update: SubscriptionUpdate) {
         lock.lock()
         recorded.append(update)

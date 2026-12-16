@@ -23,8 +23,10 @@ import Networking
 public enum TokenRecoveryFailure: Equatable {
     /// Retrying can't succeed: the backup or the refresh was rejected, the account is unknown, or there is no App Store purchase to restore.
     case permanent
-    /// Not certain to repeat: a network, server or keychain failure, or any failure that can't be classified.
+    /// Not certain to repeat: no connection, a timeout, a server error, or a backup that couldn't be read because the keychain is locked.
     case temporary
+    /// Any failure that can't be classified.
+    case unclassified
 
     /// Classifies `error`.
     /// - Parameter error: The error a recovery strategy failed with.
@@ -33,7 +35,11 @@ public enum TokenRecoveryFailure: Equatable {
         case AppStoreRestoreFlowError.missingAccountOrTransactions, AppStoreRestoreFlowError.subscriptionExpired:
             self = .permanent
         default:
-            self = BackupRestoreFailure(error) == .permanent ? .permanent : .temporary
+            switch BackupRestoreFailure(error) {
+            case .permanent: self = .permanent
+            case .temporary: self = .temporary
+            case .unknown: self = .unclassified
+            }
         }
     }
 }

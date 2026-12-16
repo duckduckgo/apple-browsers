@@ -23,8 +23,7 @@ extension MainViewController {
 
     private func syncPairingURL(for query: String) -> SyncPairingURL? {
         guard suggestionTrayController?.hasKeyboardSelectedSuggestion != true else { return nil }
-        return SyncPairingURL(addressBarQuery: query, syncService: syncService, featureFlagger: featureFlagger,
-                              useUnifiedLogic: isUnifiedURLPredictionEnabled)
+        return SyncPairingURL(addressBarQuery: query, syncService: syncService, featureFlagger: featureFlagger)
     }
 
     func openSyncPairingIfNeeded(for query: String) -> Bool {

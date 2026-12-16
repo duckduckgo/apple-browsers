@@ -48,7 +48,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
                                                   suggestionLoading: suggestionLoadingMock,
                                                   historyProvider: historyProviderMock,
                                                   bookmarkProvider: bookmarkProviderMock,
-                                                  featureFlagger: featureFlagger,
                                                   burnerMode: .regular,
                                                   isUrlIgnored: { _ in false })
         suggestionContainerViewModel = SuggestionContainerViewModel(
@@ -112,7 +111,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
         let suggestionContainer = SuggestionContainer(
             historyProvider: HistoryProviderMock(),
             bookmarkProvider: SuggestionsBookmarkProvider(bookmarkManager: MockBookmarkManager()),
-            featureFlagger: featureFlagger,
             burnerMode: .regular,
             isUrlIgnored: { _ in false }
         )
@@ -154,7 +152,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
         let suggestionContainer = SuggestionContainer(
             historyProvider: HistoryProviderMock(),
             bookmarkProvider: SuggestionsBookmarkProvider(bookmarkManager: MockBookmarkManager()),
-            featureFlagger: featureFlagger,
             burnerMode: .regular,
             isUrlIgnored: { _ in false }
         )
@@ -410,7 +407,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
                                                   suggestionLoading: suggestionLoadingMock,
                                                   historyProvider: historyProviderMock,
                                                   bookmarkProvider: bookmarkProviderMock,
-                                                  featureFlagger: featureFlagger,
                                                   burnerMode: .regular,
                                                   isUrlIgnored: { _ in false })
         suggestionContainerViewModel = SuggestionContainerViewModel(

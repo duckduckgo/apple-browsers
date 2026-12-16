@@ -140,9 +140,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Enabled by default; set to `disabled` in privacy config to suppress the messaging.
     case osSupportWarning
 
-    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1211260578559159?focus=true
-    case unifiedURLPredictor
-
     // Gradual rollout for new Fire dialog replacing the legacy popover
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1210417832822045
     case fireDialog

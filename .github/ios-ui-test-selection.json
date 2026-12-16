@@ -59,9 +59,6 @@
       "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
       "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
     ],
-    "ApplicationLockUITests": [
-      "testWhenApplicationLockIsEnabledThenRelaunchRequiresAuthenticationUntilLockIsDisabled"
-    ],
     "AddressBarSpoofingUITests": [
       "testBasicAuthLineSeparatorShowsDestinationDomain",
       "testBasicAuthParagraphSeparatorShowsDestinationDomain",

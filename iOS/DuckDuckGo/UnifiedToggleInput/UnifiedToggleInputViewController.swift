@@ -189,7 +189,7 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     var placeholderState: AIChatPlaceholderState {
         AIChatPlaceholderState(hasSubmittedPrompt: handler.hasSubmittedPrompt,
-                               isImageGenerationSelected: handler.isImageGenerationSelected)
+                               imageMode: handler.imagePromptMode)
     }
 
     func crossfadePlaceholder(to state: AIChatPlaceholderState) {

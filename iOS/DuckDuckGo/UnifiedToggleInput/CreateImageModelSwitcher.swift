@@ -46,7 +46,9 @@ struct CreateImageModelSwitcher {
             entryPoint: entryPoint,
             applyModel: applyModel
         )
-        toolsController.select(.imageGeneration, for: modelStore)
+        if entryPoint != .contextualSuggestion || modelStore.selectedModelSupportsImageUpload {
+            toolsController.select(.imageGeneration, for: modelStore)
+        }
         return notice
     }
 
@@ -80,9 +82,15 @@ struct CreateImageModelSwitcher {
         applyModel: (String) -> Void
     ) -> CreateImageModelSwitchNotice? {
         guard isFeatureEnabled else { return nil }
-        guard !modelStore.selectedModelSupports(tool: .imageGeneration) else { return nil }
+        let needsImageUpload = entryPoint == .contextualSuggestion
+        let supportsRequiredTools = modelStore.selectedModelSupports(tool: .imageGeneration)
+            && (!needsImageUpload || modelStore.selectedModelSupportsImageUpload)
+        guard !supportsRequiredTools else { return nil }
 
-        guard let fallbackModel = modelStore.imageGenerationFallbackModel else {
+        let fallbackModel = needsImageUpload
+            ? AIChatModel.preferredImageGenerationModel(in: modelStore.models.filter(\.supportsImageUpload))
+            : modelStore.imageGenerationFallbackModel
+        guard let fallbackModel else {
             pixelFiring.createImageUnavailable()
             return nil
         }

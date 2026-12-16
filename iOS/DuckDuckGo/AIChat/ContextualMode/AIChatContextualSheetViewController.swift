@@ -1076,17 +1076,28 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
             return
         }
         if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID { return }
+        cancelSuggestionSubmission()
+        pixelHandler.fireSuggestionSelected(suggestionId: suggestion.id, pageType: sessionState.viewState.suggestionsPageType)
+
+        let prompt: String
+        switch suggestion.action {
+        case .editImage(let attachmentID):
+            contextualInputViewController.setStartActionsDimmed(false)
+            persistentUTIHost?.prepareImageEdit(attachmentID: attachmentID)
+            return
+        case .submit(let text, _):
+            prompt = text
+        }
+
         let selectionAction = AIChatTextSelectionAction(selectionSuggestionID: suggestion.id)
         let actsOnSelection = selectionAction != nil
-        cancelSuggestionSubmission()
         delegate?.aiChatContextualSheetViewController(self, didSelectSelectionSuggestion: selectionAction)
-        pixelHandler.fireSuggestionSelected(suggestionId: suggestion.id, pageType: sessionState.viewState.suggestionsPageType)
         runSubmission { [weak self] in
             guard let self else { return true }
             let didDeliver = if actsOnSelection {
-                await self.deliverSelectionSuggestionPrompt(suggestion)
+                await self.deliverSelectionSuggestionPrompt(prompt)
             } else {
-                await self.deliverSuggestionPrompt(suggestion)
+                await self.deliverSuggestionPrompt(prompt, suggestion: suggestion)
             }
             return didDeliver
         }
@@ -1142,7 +1153,7 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         return true
     }
 
-    private func deliverSelectionSuggestionPrompt(_ suggestion: ContextualSuggestedPrompt) async -> Bool {
+    private func deliverSelectionSuggestionPrompt(_ prompt: String) async -> Bool {
         guard !sessionState.attachedSelections.isEmpty,
               let webViewController else { return false }
 
@@ -1156,14 +1167,14 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         guard !Task.isCancelled, canProcessSuggestionSubmission else { return true }
         guard !sessionState.attachedSelections.isEmpty else { return false }
 
-        submitSuggestionPrompt(suggestion.prompt)
+        submitSuggestionPrompt(prompt)
         return true
     }
 
     /// Attaches the context, waits for the frontend, then submits. Returns whether anything is still
     /// going to bring this sheet a chat — a prompt that went out, or another surface that took over.
     /// Only `false` leaves a promoted sheet with nothing coming.
-    private func deliverSuggestionPrompt(_ suggestion: ContextualSuggestedPrompt) async -> Bool {
+    private func deliverSuggestionPrompt(_ prompt: String, suggestion: ContextualSuggestedPrompt) async -> Bool {
         if suggestion.imageAttachmentID == nil {
             await delegate?.aiChatContextualSheetViewControllerAttachContextForSuggestion(self)
         }
@@ -1176,7 +1187,7 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         guard !Task.isCancelled, canProcessSuggestionSubmission else { return true }
 
         if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID { return true }
-        submitting(suggestionId: suggestion.id) { submitSuggestionPrompt(suggestion.prompt) }
+        submitting(suggestionId: suggestion.id) { submitSuggestionPrompt(prompt) }
         return true
     }
 

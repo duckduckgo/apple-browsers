@@ -2010,7 +2010,12 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         sessionState.inputSingleImageAttachmentID = { imageID }
         sessionState.refreshForAttachmentChange()
 
-        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply", "edit-image"])
+        if let imageID {
+            XCTAssertEqual(sessionState.viewState.suggestions.last?.action, .editImage(attachmentID: imageID))
+        } else {
+            XCTFail("Expected an attached image")
+        }
         XCTAssertTrue(sessionState.viewState.quickActions.isEmpty)
         XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
 

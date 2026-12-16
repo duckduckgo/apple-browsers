@@ -256,6 +256,7 @@ extension MainViewController {
     func reconcileAIChromeForCurrentTab() {
         reconcileAIChatInputChromeForCurrentTab()
         reconcileVoiceSessionChromeForCurrentTab()
+        updateAIChatControlsInVerticalBar()
     }
 
     /// Programmatic dismiss of an active UTI omnibar session (the intent-path used by
@@ -1141,6 +1142,7 @@ private extension MainViewController {
                                                                                         homeButton: AIChatTabHomeButtonFeature(featureFlagger: featureFlagger)))
         headerView.delegate = self
         headerView.newTabOpening = newTabTransitions
+        headerView.verticalBarButtonsDidChange = { [weak self] in self?.updateAIChatControlsInVerticalBar() }
         headerView.translatesAutoresizingMaskIntoConstraints = false
         viewCoordinator.aiChatTabChatHeaderContainer.addSubview(headerView)
         NSLayoutConstraint.activate([

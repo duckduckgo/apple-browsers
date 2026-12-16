@@ -4266,6 +4266,7 @@ class MainViewController: UIViewController {
             applySmallWidth()
         }
         viewCoordinator.toolbarHandler.setHostsButtonsInVerticalBar(hostsControlsInVerticalBar)
+        updateAIChatControlsInVerticalBar()
 
         updateCompactToolbarForNewTabPage(for: size)
         updateNewTabPageLayoutForCurrentChromeMode()
@@ -4365,21 +4366,30 @@ class MainViewController: UIViewController {
 
     /// On iPhone Duo's inner screen the top address bar sits beside the status items, as Safari's toolbar does.
     private var topBarBesideStatusItemsRegion: UIEdgeInsets? {
-        guard appSettings.currentAddressBarPosition == .top else { return nil }
+        guard let metrics = topBarBesideStatusItemsMetrics else { return nil }
         return BrowserToolbarView.topBarRegionBesideStatusItems(in: view,
-                                                               extent: viewCoordinator.omniBar.barView.expectedHeight,
+                                                               extent: metrics.barHeight,
                                                                duoSupportSettings: duoSupportSettings)
+    }
+
+    /// Duck.ai's header is the top bar in its tabs, whichever position the address bar is set to.
+    private var topBarBesideStatusItemsMetrics: (barHeight: CGFloat, fieldHeight: CGFloat)? {
+        if isCurrentTabUsingUnifiedInputAIChrome {
+            return (AIChatTabChatHeaderView.preferredHeight, AIChatTabChatHeaderView.buttonSize)
+        }
+        guard appSettings.currentAddressBarPosition == .top else { return nil }
+        let barView = viewCoordinator.omniBar.barView
+        return (barView.expectedHeight, barView.restingSearchFieldSize.height)
     }
 
     /// The bar's top that centres its search field on the status items, which a bar region of the field's height is centred on.
     private var topBarBesideStatusItemsTop: CGFloat? {
 #if canImport(UIKit, _version: 9127.0.85)
         // The window's region, as the view's own moves with the safe area this sets.
-        if #available(iOS 27.1, *), topBarBesideStatusItemsRegion != nil, let window = view.window {
-            let barView = viewCoordinator.omniBar.barView
-            let fieldHeight = barView.restingSearchFieldSize.height
+        if #available(iOS 27.1, *), topBarBesideStatusItemsRegion != nil, let metrics = topBarBesideStatusItemsMetrics, let window = view.window {
+            let fieldHeight = metrics.fieldHeight
             let fieldTop = window.edgeInsets(for: .bar(onEdge: UIRectEdge.top, extent: fieldHeight)).top
-            return view.convert(CGPoint(x: 0, y: fieldTop), from: window).y + fieldHeight / 2 - barView.expectedHeight / 2
+            return view.convert(CGPoint(x: 0, y: fieldTop), from: window).y + fieldHeight / 2 - metrics.barHeight / 2
         }
 #endif
         return nil
@@ -4431,13 +4441,28 @@ class MainViewController: UIViewController {
     /// iPhone Duo hosts the toolbar's controls in the vertical status bar, leaving the address bar on its own,
     /// so it uses the minimal chrome layout without moving the controls into the address bar.
     private var shouldHostControlsInVerticalBar: Bool {
+        isVerticalBarHostingControls
+            // Duck.ai keeps its usual layout and puts its own controls in the vertical bar.
+            && !isCurrentTabUsingUnifiedInputAIChrome
+    }
+
+    /// Duck.ai's header moves its back, chats, Plus menu and tabs buttons into the vertical bar.
+    private var shouldHostAIChatControlsInVerticalBar: Bool {
+        isVerticalBarHostingControls && isCurrentTabUsingUnifiedInputAIChrome
+    }
+
+    private var isVerticalBarHostingControls: Bool {
         !AppWidthObserver.shared.isPad
             // The controller's traits update before its view's, so the vertical bar trait change handler sees the new state.
             && VerticalBarControlsView.hasVerticalBar(traits: traitCollection)
             && !VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings)
             && duoSupportSettings.hostsControlsInVerticalBar
-            // Duck.ai's header and input bar carry its controls, so it keeps its usual layout.
-            && !isCurrentTabUsingUnifiedInputAIChrome
+    }
+
+    func updateAIChatControlsInVerticalBar() {
+        let hosts = shouldHostAIChatControlsInVerticalBar
+        aiChatTabChatHeaderView?.hostsButtonsInVerticalBar = hosts
+        viewCoordinator.toolbarHandler.setVerticalBarButtonsOverride(hosts ? aiChatTabChatHeaderView?.verticalBarButtons : nil)
     }
 
     private func setMinimalChromeMode(_ enabled: Bool, expandsAddressBar: Bool = true) {

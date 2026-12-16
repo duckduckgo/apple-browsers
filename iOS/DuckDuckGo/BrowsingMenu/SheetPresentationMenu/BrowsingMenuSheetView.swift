@@ -76,7 +76,8 @@ struct BrowsingMenuSheetView: View {
 
         static let websiteHeaderHeight: CGFloat = 56
         /// Height of header when only close button is shown (compact mode without website info)
-        static let closeButtonHeaderHeight: CGFloat = 48
+        /// 44 pt glass close button plus the header's 8 pt bottom padding.
+        static let closeButtonHeaderHeight: CGFloat = 52
     }
 
     @Environment(\.dismiss) var dismiss

@@ -47,7 +47,8 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
     /// Ingests a subscription by enriching it with tier features, caching it, and delivering a `.subscriptionChanged` update.
     func ingestSubscription(_ subscription: DuckDuckGoSubscription) async throws -> DuckDuckGoSubscription
 
-    /// Tries to activate a subscription using a platform signature
+    /// Tries to activate a subscription using a platform signature. Signs the user in with the activated account, unless the
+    /// user was signed out and the subscription isn't active.
     /// - Parameter lastTransactionJWSRepresentation: A platform signature coming from the AppStore
     /// - Returns: A subscription if found
     /// - Throws: An error if the access token is not available or something goes wrong in the api requests
@@ -540,9 +541,15 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
     public func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription? {
         do {
+            let wasSignedIn = isUserAuthenticated
             let tokenContainer = try await oAuthClient.activate(withPlatformSignature: lastTransactionJWSRepresentation)
-            markSignedIn(with: tokenContainer)
             let remoteSubscription = try await subscriptionEndpointService.getSubscription(accessToken: tokenContainer.accessToken)
+            // A signed-out user stays signed out when the purchase has expired, so no update announces a session that ends right away
+            guard wasSignedIn || remoteSubscription.isActive else {
+                Logger.subscription.log("The restored subscription isn't active, not signing in")
+                return remoteSubscription
+            }
+            markSignedIn(with: tokenContainer)
             return try await ingestSubscription(remoteSubscription)
         } catch SubscriptionEndpointServiceError.noData {
             return nil

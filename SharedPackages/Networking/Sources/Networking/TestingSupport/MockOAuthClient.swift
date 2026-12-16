@@ -89,9 +89,12 @@ public class MockOAuthClient: OAuthClient {
     }
 
     public var activateWithPlatformSignatureResponse: Result<Networking.TokenContainer, Error>!
+    /// Called when `activate(withPlatformSignature:)` succeeds, before it returns.
+    public var onActivate: (() -> Void)?
     public func activate(withPlatformSignature signature: String) async throws -> Networking.TokenContainer {
         switch  activateWithPlatformSignatureResponse! {
         case .success(let success):
+            onActivate?()
             return success
         case .failure(let failure):
             throw failure

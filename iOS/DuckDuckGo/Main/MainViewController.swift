@@ -2136,7 +2136,7 @@ class MainViewController: UIViewController {
                                                    && findInPageView?.isHidden != false,
                                                isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
                                                isAITab: currentTab?.isAITab == true,
-                                               isMinimalChromeLayout: isInMinimalChromeLayout,
+                                               isMinimalChromeLayout: isMinimalChromeLayoutWithoutDomainCapsule,
                                                domain: currentFloatingDomainText(),
                                                barsVisibilityPercent: barsVisibilityPercent,
                                                expandedFrame: floatingBarExpandedFrame(),
@@ -2153,8 +2153,13 @@ class MainViewController: UIViewController {
             isFloatingUIEnabled: isFloatingUIEnabled && !isBottomAddressBarHiddenForWebKeyboard,
             isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
             isAITab: currentTab?.isAITab == true,
-            isMinimalChromeLayout: isInMinimalChromeLayout
+            isMinimalChromeLayout: isMinimalChromeLayoutWithoutDomainCapsule
         )
+    }
+
+    /// Minimal chrome has no domain capsule, unless the layout is only in use because iPhone Duo's vertical bar hosts the controls.
+    private var isMinimalChromeLayoutWithoutDomainCapsule: Bool {
+        isInMinimalChromeLayout && !shouldHostControlsInVerticalBar
     }
 
     /// The bar's stable resting rect (in `view` coordinates) that the floating domain capsule morphs
@@ -6282,6 +6287,7 @@ extension MainViewController: BrowserChromeDelegate {
         toolbar.setGlassHandedOff(bottomMorphPose?.isGlassOnPill == true)
 
         let standaloneCollapseProgress = isFloatingCapsuleActive && !viewCoordinator.isOmnibarInToolbar && !reduceMotion
+            && !isInMinimalChromeLayout
             ? 1 - percent
             : 0
         toolbar.setStandaloneCollapseProgress(standaloneCollapseProgress, reduceMotion: reduceMotion)
@@ -6480,6 +6486,12 @@ extension MainViewController: BrowserChromeDelegate {
         return floatingChromeOnScreenFraction(for: percent)
     }
 
+    /// The minimal chrome bottom bar holds its place through the capsule hand-off, like the top bar.
+    private func minimalChromeBottomBarOnScreenFraction(for percent: CGFloat) -> CGFloat {
+        guard isFloatingCapsuleActive, !UIAccessibility.isReduceMotionEnabled else { return percent }
+        return floatingChromeOnScreenFraction(for: percent)
+    }
+
     private func floatingVisibleToolbarHeight(for barsVisibilityPercent: CGFloat) -> CGFloat {
         guard !viewCoordinator.toolbar.isHidden, !isInMinimalChromeLayout else { return 0 }
         return floatingToolbarSlotHeight * floatingToolbarOnScreenFraction(for: barsVisibilityPercent)
@@ -6537,7 +6549,9 @@ extension MainViewController: BrowserChromeDelegate {
                 return view.safeAreaInsets.bottom
             }
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
-            return max(barsMaxHeight * clampedPercent, view.safeAreaInsets.bottom)
+            return max(barsMaxHeight * minimalChromeBottomBarOnScreenFraction(for: clampedPercent),
+                       floatingBottomCapsuleObscuredHeight,
+                       view.safeAreaInsets.bottom)
         }
         // The bar and the pill are one shrinking shape, so the obscured region shrinks with it.
         let capsuleObscuredHeight = floatingBottomCapsuleObscuredHeight
@@ -6623,7 +6637,7 @@ extension MainViewController: BrowserChromeDelegate {
     private func floatingWebViewTopObscuredHeight(for barsVisibilityPercent: CGFloat) -> CGFloat {
         let safeAreaTop = view.safeAreaInsets.top
         guard appSettings.currentAddressBarPosition == .top else { return safeAreaTop }
-        if isInMinimalChromeLayout {
+        if isInMinimalChromeLayout, !isFloatingCapsuleActive {
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
             return safeAreaTop + omniBar.barView.expectedHeight * clampedPercent
         }
@@ -6682,7 +6696,8 @@ extension MainViewController: BrowserChromeDelegate {
 
         if isInMinimalChromeLayout, viewCoordinator.addressBarPosition.isBottom {
             let navBarHeight = viewCoordinator.navigationBarContainer.frame.height
-            viewCoordinator.navigationBarContainer.transform = CGAffineTransform(translationX: 0, y: navBarHeight * (1.0 - ratio))
+            let onScreenFraction = minimalChromeBottomBarOnScreenFraction(for: ratio)
+            viewCoordinator.navigationBarContainer.transform = CGAffineTransform(translationX: 0, y: navBarHeight * (1.0 - onScreenFraction))
         }
     }
 

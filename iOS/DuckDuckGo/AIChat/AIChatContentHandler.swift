@@ -252,7 +252,7 @@ final class AIChatContentHandler: AIChatContentHandling {
     private let freeTrialConversionService: FreeTrialConversionInstrumentationService
     private let onboardingActivationRecorder: SubscriptionOnboardingActivationRecording
     private let onboardingExperimentMetricStore: SubscriptionOnboardingExperimentMetricStoring
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let statisticsLoader: StatisticsLoader
     private let unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding
     private let debugSettings: AIChatDebugSettingsHandling
@@ -282,7 +282,7 @@ final class AIChatContentHandler: AIChatContentHandling {
          freeTrialConversionService: FreeTrialConversionInstrumentationService = AppDependencyProvider.shared.freeTrialConversionService,
          onboardingActivationRecorder: SubscriptionOnboardingActivationRecording,
          onboardingExperimentMetricStore: SubscriptionOnboardingExperimentMetricStoring,
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding = AppDependencyProvider.shared.subscriptionManager,
          statisticsLoader: StatisticsLoader = .shared,
          unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature(),
          debugSettings: AIChatDebugSettingsHandling = AIChatDebugSettings(),

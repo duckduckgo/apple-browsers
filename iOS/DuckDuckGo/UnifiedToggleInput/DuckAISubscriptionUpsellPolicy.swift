@@ -21,9 +21,9 @@ import AIChat
 import Subscription
 
 struct DuckAISubscriptionUpsellPolicy {
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionPurchasing
 
-    init(subscriptionManager: any SubscriptionManager) {
+    init(subscriptionManager: any SubscriptionPurchasing) {
         self.subscriptionManager = subscriptionManager
     }
 

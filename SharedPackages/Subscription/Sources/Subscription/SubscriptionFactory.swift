@@ -89,6 +89,14 @@ public struct SubscriptionFeatures {
     }
 }
 
+/// The roles the browser uses: the subscription state, its URLs, the account, purchases and the access token, and its background refresh.
+public typealias MainAppSubscription = SubscriptionStatusProviding
+    & SubscriptionURLProviding
+    & SubscriptionAccountManaging
+    & SubscriptionPurchasing
+    & SubscriptionAccessTokenProviding
+    & SubscriptionTokenRefreshing
+
 /// Builds the subscription stack of a process.
 public enum SubscriptionFactory {
 
@@ -102,7 +110,7 @@ public enum SubscriptionFactory {
     ///   - wideEvent: Records the subscription wide events.
     ///   - features: The feature flags and settings the stack reads while it runs.
     ///   - monthlyFreeTrialDecider: Decides the monthly free trial eligibility, or nil for the default decider.
-    /// - Returns: The subscription manager, with token recovery set up.
+    /// - Returns: The subscription, with token recovery set up.
     public static func makeMainApp(environment: SubscriptionEnvironment,
                                    keychainType: KeychainType,
                                    userDefaults: UserDefaults,
@@ -110,7 +118,7 @@ public enum SubscriptionFactory {
                                    pixelHandler: SubscriptionPixelHandling,
                                    wideEvent: WideEventManaging,
                                    features: SubscriptionFeatures,
-                                   monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) -> DefaultSubscriptionManager {
+                                   monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) -> any MainAppSubscription {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .mainApp,
                                        keychainType: keychainType,
@@ -140,7 +148,7 @@ public enum SubscriptionFactory {
                                            pixelHandler: SubscriptionPixelHandling,
                                            wideEvent: WideEventManaging,
                                            shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                           isVPNConnected: @escaping () -> Bool?) -> DefaultSubscriptionManager {
+                                           isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnAppExtension,
                                        keychainType: keychainType,
@@ -166,7 +174,7 @@ public enum SubscriptionFactory {
                                     userDefaults: UserDefaults,
                                     userAgent: String,
                                     pixelHandler: SubscriptionPixelHandling,
-                                    wideEvent: WideEventManaging) -> DefaultSubscriptionManager {
+                                    wideEvent: WideEventManaging) -> any SubscriptionStatusProviding & SubscriptionSessionExporting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnAgent,
                                        keychainType: keychainType,
@@ -184,13 +192,13 @@ public enum SubscriptionFactory {
     ///   - userAgent: The user agent of the subscription and auth requests.
     ///   - pixelHandler: Receives the subscription pixels.
     ///   - wideEvent: Records the token refresh wide events.
-    /// - Returns: The subscription manager.
+    /// - Returns: The subscription state and the access token.
     public static func makePIRAgent(environment: SubscriptionEnvironment,
                                     keychainType: KeychainType,
                                     userDefaults: UserDefaults,
                                     userAgent: String,
                                     pixelHandler: SubscriptionPixelHandling,
-                                    wideEvent: WideEventManaging) -> DefaultSubscriptionManager {
+                                    wideEvent: WideEventManaging) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .pirAgent,
                                        keychainType: keychainType,
@@ -220,7 +228,7 @@ public enum SubscriptionFactory {
                                               pixelHandler: SubscriptionPixelHandling,
                                               wideEvent: WideEventManaging,
                                               shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                              isVPNConnected: @escaping () -> Bool?) -> DefaultSubscriptionManager {
+                                              isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnSystemExtension,
                                        tokenStorage: tokenStorage,
@@ -350,7 +358,8 @@ public enum SubscriptionFactory {
                                                              wideEvent: configuration.wideEvent,
                                                              isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
                                                              authV2TokenRefreshInstrumentation: refreshInstrumentation,
-                                                             isStripeProductsByPlanCountryEnabled: features.isStripeProductsByPlanCountryEnabled)
+                                                             isStripeProductsByPlanCountryEnabled: features.isStripeProductsByPlanCountryEnabled,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
             subscriptionManager.tokenRecoveryCoordinator = makeRecoveryCoordinator(subscriptionManager: subscriptionManager,
                                                                                    authClient: authClient,
                                                                                    pendingTransactionHandler: pendingTransactionHandler,
@@ -363,7 +372,8 @@ public enum SubscriptionFactory {
                                                              subscriptionEnvironment: environment,
                                                              pixelHandler: pixelHandler,
                                                              isInternalUserEnabled: features.isInternalUser,
-                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation)
+                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
         case .vpnAppExtension, .vpnSystemExtension:
             subscriptionManager = DefaultSubscriptionManager(storePurchaseManager: storePurchaseManager,
                                                              oAuthClient: authClient,
@@ -374,7 +384,8 @@ public enum SubscriptionFactory {
                                                              initForPurchase: false,
                                                              wideEvent: configuration.wideEvent,
                                                              isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
-                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation)
+                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
         }
         return subscriptionManager
     }

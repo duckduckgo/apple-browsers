@@ -151,7 +151,7 @@ final class OnboardingPixelReporter {
     private let sharedPixelsStorage: any KeyedStoring<OnboardingSharedPixelsKeys>
     private let siteVisitedUserDefaultsKey = "com.duckduckgo.ios.site-visited"
     private let downloadReasonExperimentMetric: OnboardingDownloadReasonExperimentMetric
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionPurchasing
 
     init(
         pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
@@ -162,7 +162,7 @@ final class OnboardingPixelReporter {
         sharedPixelHandler: OnboardingSharedPixelHandling? = nil,
         sharedPixelsStorage: (any KeyedStoring<OnboardingSharedPixelsKeys>)? = nil,
         downloadReasonExperimentMetric: OnboardingDownloadReasonExperimentMetric = OnboardingDownloadReasonExperimentMetric(),
-        subscriptionManager: any SubscriptionManager
+        subscriptionManager: any SubscriptionPurchasing
     ) {
         self.pixelFiring = pixelFiring
         self.statisticsStore = statisticsStore

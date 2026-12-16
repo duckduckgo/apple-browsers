@@ -220,13 +220,13 @@ public final class AIChatModelsService: AIChatModelsProviding {
     private let baseURL: URL
     private let session: URLSession
     private let cookieProvider: AIChatCookieProviding
-    private let accessTokenProvider: (any SubscriptionTokenProvider)?
+    private let accessTokenProvider: (any SubscriptionAccessTokenProviding)?
 
     public nonisolated init(
         baseURL: URL = AIChatModelsService.defaultBaseURL,
         session: URLSession = .shared,
         cookieProvider: AIChatCookieProviding = WKHTTPCookieStoreProvider(),
-        accessTokenProvider: (any SubscriptionTokenProvider)? = nil
+        accessTokenProvider: (any SubscriptionAccessTokenProviding)? = nil
     ) {
         self.baseURL = baseURL
         self.session = session

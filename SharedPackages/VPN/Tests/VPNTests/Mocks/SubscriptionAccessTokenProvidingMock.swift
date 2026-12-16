@@ -1,5 +1,5 @@
 //
-//  SubscriptionTokenHandlingMock.swift
+//  SubscriptionAccessTokenProvidingMock.swift
 //
 //  Copyright © 2025 DuckDuckGo. All rights reserved.
 //
@@ -17,24 +17,17 @@
 //
 
 import Foundation
-import VPN
-import Common
+import Subscription
 
-public class SubscriptionTokenHandlingMock: SubscriptionTokenHandling {
+public class SubscriptionAccessTokenProvidingMock: SubscriptionAccessTokenProviding {
 
     public var token: String?
-    public func getToken() async throws -> String {
+    /// Thrown by `accessToken()` when `token` is nil.
+    public var missingTokenError: SubscriptionTokenError = .noTokenAvailable
+    public func accessToken() async throws(SubscriptionTokenError) -> String {
         guard let token else {
-            throw NetworkProtectionClientError.invalidAuthToken
+            throw missingTokenError
         }
         return token
-    }
-
-    public func removeToken() async throws {
-        token = nil
-    }
-
-    public func refreshToken() async throws {
-
     }
 }

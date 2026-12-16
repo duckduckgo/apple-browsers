@@ -37,8 +37,7 @@ extension HostnamePinger: @retroactive PingQualityProviding {}
 extension NetworkProtectionLocationListCompositeRepository {
     convenience init() {
         let settings = Application.appDelegate.vpnSettings
-        // swiftlint:disable:next force_cast
-        let tokenHandler: any SubscriptionTokenHandling = Application.appDelegate.subscriptionManager as! DefaultSubscriptionManager
+        let tokenHandler: any SubscriptionAccessTokenProviding = Application.appDelegate.subscriptionManager
         self.init(
             environment: settings.selectedEnvironment,
             tokenHandler: tokenHandler,

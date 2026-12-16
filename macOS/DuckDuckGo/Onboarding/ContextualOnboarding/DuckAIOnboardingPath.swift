@@ -28,7 +28,7 @@ final class DuckAIOnboardingPath: ContextualOnboardingPath {
     private let ending: OnboardingEndingSteps
 
     init(progress: ContextualOnboardingProgressReading,
-         subscriptionManager: any SubscriptionManager) {
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing) {
         self.progress = progress
         self.ending = OnboardingEndingSteps(progress: progress, subscriptionManager: subscriptionManager)
     }

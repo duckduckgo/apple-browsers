@@ -90,7 +90,7 @@ final class DefaultFreemiumDBPFeature: FreemiumDBPFeature {
     private let privacyConfigurationManager: PrivacyConfigurationManaging
 
     /// Manages user subscriptions and authentication state.
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
 
     /// Manages the user's state within the Freemium DBP system.
     private var freemiumDBPUserStateManager: FreemiumDBPUserStateManager
@@ -122,7 +122,7 @@ final class DefaultFreemiumDBPFeature: FreemiumDBPFeature {
     ///   - featureDisabler: Optional feature disabler. If not provided, the default `DataBrokerProtectionFeatureDisabler` is used lazily.
     ///   - userDefaults: UserDefaults instance for storing preferences, defaulting to `.dbp`.
     init(privacyConfigurationManager: PrivacyConfigurationManaging,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          freemiumDBPUserStateManager: FreemiumDBPUserStateManager,
          notificationCenter: NotificationCenter = .default,
          featureDisabler: DataBrokerProtectionFeatureDisabling? = nil,
@@ -267,7 +267,7 @@ private extension PrivacyConfigurationManaging {
 }
 
 /// Extension to provide computed properties for subscription manager platform and purchase logic.
-private extension SubscriptionManager {
+private extension SubscriptionPurchasing {
 
     /// `true` if the subscription platform is App Store.
     var platformIsAppStore: Bool {

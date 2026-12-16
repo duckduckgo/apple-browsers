@@ -28,7 +28,7 @@ public struct ProductionSubscriptionPurchaseDebugView: View {
     @StateObject private var viewModel: ProductionSubscriptionPurchaseViewModel
     let dismissAction: () -> Void
 
-    public init(subscriptionManager: SubscriptionManager,
+    public init(subscriptionManager: any MainAppSubscription,
                 subscriptionSelectionHandler: SubscriptionSelectionHandler? = nil,
                 dismissAction: @escaping () -> Void) {
         _viewModel = StateObject(wrappedValue: ProductionSubscriptionPurchaseViewModel(
@@ -182,14 +182,14 @@ public struct ProductionSubscriptionPurchaseDebugView: View {
 
 public final class ProductionSubscriptionPurchaseViewController: NSViewController {
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any MainAppSubscription
     private let subscriptionSelectionHandler: SubscriptionSelectionHandler?
 
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    public init(subscriptionManager: SubscriptionManager,
+    public init(subscriptionManager: any MainAppSubscription,
                 subscriptionSelectionHandler: SubscriptionSelectionHandler? = nil) {
         self.subscriptionManager = subscriptionManager
         self.subscriptionSelectionHandler = subscriptionSelectionHandler
@@ -225,10 +225,10 @@ final class ProductionSubscriptionPurchaseViewModel: ObservableObject {
     @Published var availableSubscriptions: [String] = []
     @Published var isLoadingProducts = true
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any MainAppSubscription
     private let subscriptionSelectionHandler: SubscriptionSelectionHandler?
 
-    init(subscriptionManager: SubscriptionManager,
+    init(subscriptionManager: any MainAppSubscription,
          subscriptionSelectionHandler: SubscriptionSelectionHandler? = nil) {
         self.subscriptionManager = subscriptionManager
         self.subscriptionSelectionHandler = subscriptionSelectionHandler
@@ -238,7 +238,7 @@ final class ProductionSubscriptionPurchaseViewModel: ObservableObject {
         isLoadingExternalID = true
         do {
             // Try to get existing external ID from authenticated account
-            let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .local)
+            let tokenContainer = try await subscriptionManager.debugging.getTokenContainer(policy: .local)
             existingExternalID = tokenContainer.decodedAccessToken.externalID
             Logger.subscription.info("[ProductionSubscriptionDebug] Found existing external ID: \(self.existingExternalID ?? "nil")")
         } catch {
@@ -250,7 +250,7 @@ final class ProductionSubscriptionPurchaseViewModel: ObservableObject {
     }
 
     func loadPurchasedProductIDs() async {
-        let productIDs = subscriptionManager.storePurchaseManager().purchasedProductIDs
+        let productIDs = subscriptionManager.purchasedProductIDs
         purchasedProductIDs = productIDs
         Logger.subscription.info("[ProductionSubscriptionDebug] Found \(productIDs.count) purchased product(s): \(productIDs)")
     }
@@ -258,7 +258,7 @@ final class ProductionSubscriptionPurchaseViewModel: ObservableObject {
     func loadAvailableProducts() async {
         isLoadingProducts = true
 
-        guard let defaultManager = subscriptionManager.storePurchaseManager() as? DefaultStorePurchaseManager else {
+        guard let defaultManager = subscriptionManager.debugging.storePurchaseManager() as? DefaultStorePurchaseManager else {
             Logger.subscription.error("[ProductionSubscriptionDebug] Could not cast to DefaultStorePurchaseManager")
             isLoadingProducts = false
             return
@@ -331,7 +331,7 @@ final class ProductionSubscriptionPurchaseViewModel: ObservableObject {
             Logger.subscription.info("[ProductionSubscriptionDebug] Using external ID: \(externalID) (new: \(isNewAccount))")
 
             // Direct purchase bypassing AppStorePurchaseFlow
-            let result = await subscriptionManager.storePurchaseManager().purchaseSubscription(with: identifier, externalID: externalID)
+            let result = await subscriptionManager.debugging.storePurchaseManager().purchaseSubscription(with: identifier, externalID: externalID)
 
             switch result {
             case .success:

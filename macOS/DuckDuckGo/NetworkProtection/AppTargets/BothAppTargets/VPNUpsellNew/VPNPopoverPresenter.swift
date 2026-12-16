@@ -34,11 +34,11 @@ protocol VPNUpsellPopoverPresenter {
 final class DefaultVPNUpsellPopoverPresenter: VPNUpsellPopoverPresenter, PopoverPresenter {
 
     private var popover: VPNUpsellPopover?
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing
     private let buttonDelegate: VPNUpsellToolbarButtonPromoDelegate // swiftlint:disable:this weak_delegate
     private let pixelHandler: (SubscriptionPixel) -> Void
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing,
          buttonDelegate: VPNUpsellToolbarButtonPromoDelegate,
          pixelHandler: @escaping (SubscriptionPixel) -> Void = { PixelKit.fire($0) }) {
         self.subscriptionManager = subscriptionManager

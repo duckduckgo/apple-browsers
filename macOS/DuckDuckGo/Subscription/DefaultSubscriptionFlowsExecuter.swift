@@ -36,14 +36,14 @@ public protocol SubscriptionFlowsExecuting: AnyObject {
 @MainActor
 public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting {
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     private let uiHandler: SubscriptionUIHandling
     private let wideEvent: WideEventManaging
     private let subscriptionEventReporter: SubscriptionEventReporter
     private let pendingTransactionHandler: PendingTransactionHandling
     private let notificationCenter: NotificationCenter
 
-    init(subscriptionManager: SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          uiHandler: SubscriptionUIHandling,
          wideEvent: WideEventManaging,
          subscriptionEventReporter: SubscriptionEventReporter,
@@ -144,19 +144,8 @@ public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting 
         }
     }
 
-    private func makeAppStorePurchaseFlow() -> DefaultAppStorePurchaseFlow {
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(
-            subscriptionManager: subscriptionManager,
-            storePurchaseManager: subscriptionManager.storePurchaseManager(),
-            pendingTransactionHandler: pendingTransactionHandler
-        )
-        return DefaultAppStorePurchaseFlow(
-            subscriptionManager: subscriptionManager,
-            storePurchaseManager: subscriptionManager.storePurchaseManager(),
-            appStoreRestoreFlow: appStoreRestoreFlow,
-            wideEvent: wideEvent,
-            pendingTransactionHandler: pendingTransactionHandler
-        )
+    private func makeAppStorePurchaseFlow() -> any AppStorePurchaseFlow {
+        return subscriptionManager.makeAppStorePurchaseFlow()
     }
 
     private func reportPurchaseFlowError(_ error: AppStorePurchaseFlowError) {

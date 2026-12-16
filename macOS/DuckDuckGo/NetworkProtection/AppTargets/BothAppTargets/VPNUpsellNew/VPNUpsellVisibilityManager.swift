@@ -51,7 +51,7 @@ final class VPNUpsellVisibilityManager: ObservableObject {
 
     // MARK: - Dependencies
     private let isNewUser: Bool
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     private let defaultBrowserProvider: DefaultBrowserProvider
     private let contextualOnboardingPublisher: AnyPublisher<Bool, Never>
     private let timerDuration: TimeInterval
@@ -66,7 +66,7 @@ final class VPNUpsellVisibilityManager: ObservableObject {
     private var canPurchase = false
 
     init(isNewUser: Bool,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          defaultBrowserProvider: DefaultBrowserProvider,
          contextualOnboardingPublisher: AnyPublisher<Bool, Never>,
          timerDuration: TimeInterval = Constants.timeIntervalBeforeShowingUpsell,

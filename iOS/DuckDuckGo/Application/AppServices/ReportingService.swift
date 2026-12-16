@@ -311,7 +311,7 @@ struct AttributedMetricDefaultBrowserProvider: AttributedMetricDefaultBrowserPro
 
 struct DefaultSubscriptionStateProvider: SubscriptionStateProviding {
 
-    let subscriptionManager: SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding
 
     func isFreeTrial() async -> Bool {
         await subscriptionManager.isOnFreeTrial()

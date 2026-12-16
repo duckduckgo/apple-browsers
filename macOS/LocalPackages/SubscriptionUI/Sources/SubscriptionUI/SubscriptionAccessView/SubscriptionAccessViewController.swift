@@ -22,14 +22,14 @@ import SwiftUI
 
 public final class SubscriptionAccessViewController: NSViewController {
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionPurchasing
     private var actionHandlers: SubscriptionAccessActionHandlers
 
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    public init(subscriptionManager: any SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionPurchasing,
                 actionHandlers: SubscriptionAccessActionHandlers) {
         self.subscriptionManager = subscriptionManager
         self.actionHandlers = actionHandlers

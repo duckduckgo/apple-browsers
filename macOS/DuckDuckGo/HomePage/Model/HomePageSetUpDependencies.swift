@@ -26,7 +26,7 @@ final class HomePageSetUpDependencies {
     let continueSetUpModelPersistor: HomePageContinueSetUpModelPersisting
     let nextStepsCardsPersistor: NewTabPageNextStepsCardsPersisting
 
-    init(subscriptionManager: SubscriptionManager, keyValueStore: ThrowingKeyValueStoring, legacyKeyValueStore: KeyValueStoring) {
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing, keyValueStore: ThrowingKeyValueStoring, legacyKeyValueStore: KeyValueStoring) {
         self.subscriptionCardPersistor = HomePageSubscriptionCardPersistor(keyValueStore: keyValueStore)
         self.subscriptionCardVisibilityManager = HomePageSubscriptionCardVisibilityManager(
             subscriptionManager: subscriptionManager,

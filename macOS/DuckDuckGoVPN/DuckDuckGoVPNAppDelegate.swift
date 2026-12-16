@@ -45,7 +45,7 @@ import VPNAppState
 @objc(Application)
 final class DuckDuckGoVPNApplication: NSApplication {
 
-    public var subscriptionManager: any SubscriptionManager
+    public var subscriptionManager: any SubscriptionStatusProviding & SubscriptionSessionExporting
     private let _delegate: DuckDuckGoVPNAppDelegate // swiftlint:disable:this weak_delegate
 
     override init() {
@@ -60,7 +60,7 @@ final class DuckDuckGoVPNApplication: NSApplication {
         // Configure Subscription
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-        let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let subscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
         let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
         subscriptionManager = SubscriptionFactory.makeVPNAgent(
             environment: subscriptionEnvironment,
@@ -117,7 +117,7 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
     private static let recentThreshold: TimeInterval = 5.0
 
     private let appLauncher = AppLauncher()
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionSessionExporting
 
     private let configurationStore = ConfigurationStore()
     private let configurationManager: ConfigurationManager
@@ -141,7 +141,7 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
         featureFlagProvider: WideEventFeatureFlagAdapter(featureFlagger: featureFlagger)
     )
 
-    public init(subscriptionManager: any SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionSessionExporting,
                 subscriptionEnvironment: SubscriptionEnvironment) {
         self.subscriptionManager = subscriptionManager
         self.tunnelSettings = VPNSettings(defaults: .netP)

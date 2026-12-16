@@ -45,12 +45,12 @@ public protocol ScriptRequestValidator {
 /// Related: https://app.asana.com/1/137249556945/project/1205842942115003/task/1212924237876347?focus=true
 public struct DefaultScriptRequestValidator: ScriptRequestValidator {
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionURLProviding
 
     /// Creates a new validator with the specified subscription manager.
     ///
     /// - Parameter subscriptionManager: The subscription manager used to determine expected hosts and URLs
-    public init(subscriptionManager: any SubscriptionManager) {
+    public init(subscriptionManager: any SubscriptionURLProviding) {
         self.subscriptionManager = subscriptionManager
     }
 

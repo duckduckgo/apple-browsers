@@ -31,10 +31,10 @@ enum OnboardingEndingDecision: Equatable {
 final class OnboardingEndingSteps {
 
     private let progress: ContextualOnboardingProgressReading
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
 
     init(progress: ContextualOnboardingProgressReading,
-         subscriptionManager: any SubscriptionManager) {
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing) {
         self.progress = progress
         self.subscriptionManager = subscriptionManager
     }

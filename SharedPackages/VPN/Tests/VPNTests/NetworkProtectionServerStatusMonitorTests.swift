@@ -34,7 +34,7 @@ final class NetworkProtectionServerStatusMonitorTests: XCTestCase {
         func startMonitorInScope() async {
             let monitor = NetworkProtectionServerStatusMonitor(
                 networkClient: MockNetworkProtectionClient(),
-                tokenHandler: SubscriptionTokenHandlingMock()
+                tokenHandler: SubscriptionAccessTokenProvidingMock()
             )
             weakMonitor = monitor
             await monitor.start(serverName: "test-server") { _ in }

@@ -212,7 +212,7 @@ class SuggestionTrayViewController: UIViewController {
         let remoteMessagingImageLoader: RemoteMessagingImageLoading
         let remoteMessagingPixelReporter: RemoteMessagingPixelReporting?
         let appSettings: AppSettings
-        let subscriptionManager: any SubscriptionManager
+        let subscriptionManager: any SubscriptionStatusProviding
         let internalUserCommands: URLBasedDebugCommands
         let floatingUIManager: FloatingUIManaging
     }

@@ -25,13 +25,13 @@ import Common
 final class NetworkProtectionLocationListCompositeRepositoryTests: XCTestCase {
     var repository: NetworkProtectionLocationListCompositeRepository!
     var client: MockNetworkProtectionClient!
-    var tokenHandler: SubscriptionTokenHandlingMock!
+    var tokenHandler: SubscriptionAccessTokenProvidingMock!
     var verifyErrorEvent: ((NetworkProtectionError) -> Void)?
 
     override func setUp() {
         super.setUp()
         client = MockNetworkProtectionClient()
-        tokenHandler = SubscriptionTokenHandlingMock()
+        tokenHandler = SubscriptionAccessTokenProvidingMock()
         repository = NetworkProtectionLocationListCompositeRepository(
             client: client,
             tokenHandler: tokenHandler,

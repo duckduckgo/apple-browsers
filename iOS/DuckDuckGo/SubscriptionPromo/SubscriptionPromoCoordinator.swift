@@ -50,7 +50,7 @@ final class SubscriptionPromoCoordinator: SubscriptionPromoCoordinating {
     private let featureFlagger: FeatureFlagger
     private let tutorialSettings: TutorialSettings
     private let statisticsStore: StatisticsStore
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionPurchasing
     private let pixelFiring: (any PixelKitFiring)?
 
     init(
@@ -58,7 +58,7 @@ final class SubscriptionPromoCoordinator: SubscriptionPromoCoordinating {
         featureFlagger: FeatureFlagger,
         tutorialSettings: TutorialSettings = DefaultTutorialSettings(),
         statisticsStore: StatisticsStore = StatisticsUserDefaults(),
-        subscriptionManager: any SubscriptionManager,
+        subscriptionManager: any SubscriptionPurchasing,
         pixelFiring: (any PixelKitFiring)? = PixelKit.shared
     ) {
         self.daxDialogsSettings = daxDialogsSettings

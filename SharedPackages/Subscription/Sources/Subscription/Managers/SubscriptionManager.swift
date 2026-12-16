@@ -31,42 +31,18 @@ public enum SubscriptionAuthVersion {
     public static let current = "v2"
 }
 
-public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuthenticationStateProvider, SubscriptionTokenRefreshing {
-
-    // MARK: - Environment and App Store
-
-    static func loadEnvironmentFrom(userDefaults: UserDefaults) -> SubscriptionEnvironment?
-    static func save(subscriptionEnvironment: SubscriptionEnvironment, userDefaults: UserDefaults)
-    var currentEnvironment: SubscriptionEnvironment { get }
-
-    @available(iOS 15.0, *) func storePurchaseManager() -> StorePurchaseManager
-
-    /// If the user can purchase a subscription or not
-    var hasAppStoreProductsAvailable: Bool { get }
-
-    /// Publisher that emits a boolean value indicating whether the user can purchase through the App Store.
-    /// Also emits when the initial product fetch finishes, even if availability is unchanged.
-    var hasAppStoreProductsAvailablePublisher: AnyPublisher<Bool, Never> { get }
-
-    /// Whether the initial App Store product fetch has finished, including an empty result or failure.
-    var hasResolvedAppStoreProducts: Bool { get }
-
-    var currentStorefrontRegion: SubscriptionRegion { get }
+/// Everything `DefaultSubscriptionManager` does. Apps and extensions depend on the role protocols instead.
+protocol SubscriptionManager: SubscriptionStatusProviding,
+                              SubscriptionURLProviding,
+                              SubscriptionAccountManaging,
+                              SubscriptionPurchasing,
+                              SubscriptionAccessTokenProviding,
+                              SubscriptionSessionExporting,
+                              SubscriptionSessionAdopting,
+                              SubscriptionTokenRefreshing,
+                              SubscriptionDebugging {
 
     // MARK: - Subscription retrieval and caching
-
-    /// Tries to get an authentication token and the subscription
-    func loadInitialData() async
-
-    /// Retrieve the purchased subscription.
-    /// - Parameter forceRefresh: When `true`, skips the cache and fetches the subscription from the remote backend. When `false`, returns the cached subscription if available, otherwise fetches remotely.
-    /// - Returns: The subscription if available, or `nil` if no subscription exists on the backend.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` if the user is not authenticated. `SubscriptionManagerError.noLocalSubscription` if the token is invalid and no cached subscription is available.
-    /// - Note: This method may post `.subscriptionDidChange` notifications from an arbitrary async context. Subscribers must dispatch to the main thread if needed (e.g. `.receive(on: DispatchQueue.main)`).
-    @discardableResult func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription?
-
-    /// - Returns: true is a subscription (expired or not) is present, false otherwise.
-    func isSubscriptionPresent() -> Bool
 
     /// Ingests a subscription by enriching it with tier features, caching it, and posting a change notification.
     func ingestSubscription(_ subscription: DuckDuckGoSubscription) async throws -> DuckDuckGoSubscription
@@ -77,168 +53,18 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// - Throws: An error if the access token is not available or something goes wrong in the api requests
     func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription?
 
-    /// Removes the subscription cache, this will trigger a remote fetch the next time `getSubscription(...)` is called
-    func clearSubscriptionCache()
-
     func getTierProducts(location: TierProductsLocation, platform: String?) async throws -> GetTierProductsResponse
-
-    /// Returns subscription tier options (plans and pricing) for the appropriate platform.
-    func subscriptionTierOptions() async -> Result<SubscriptionTierOptions, Error>
 
     // MARK: - Purchase
 
     /// Confirm a purchase with a platform signature
     func confirmPurchase(signature: String, experimentAttribution: PurchaseExperimentAttribution?) async throws -> DuckDuckGoSubscription
 
-    /// Checks if the user is eligible for a free trial.
-    func isUserEligibleForFreeTrial() -> Bool
-
-    // MARK: - URLs
-
-    /// Subscription feature related URL that matches current environment
-    func url(for type: SubscriptionURL) -> URL
-
-    /// Purchase page URL when launched as a result of intercepted `/pro` navigation.
-    /// It is created based on current `SubscriptionURL.purchase` and inherits designated URL components from the source page that triggered redirect.
-    func urlForPurchaseFromRedirect(redirectURLComponents: URLComponents, tld: TLD) -> URL
-
-    func getCustomerPortalURL() async throws -> URL
-
-    func getWithdrawalEligibility() async throws -> WithdrawalEligibility
-
-    func withdrawSubscription() async throws -> WithdrawSubscriptionResponse
-
-    // MARK: - Authentication state
-
-    /// The user email
-    var userEmail: String? { get }
-
-    /// Returns the state of the locally stored token without mutating account state.
-    /// This does not refresh tokens, update caches, or fall back to cached authentication state.
-    func localTokenState() -> LocalSubscriptionTokenState
-
-    // MARK: - Tokens
-
-    /// Get a token container accordingly to the policy
-    /// - Parameter policy: The policy that will be used to get the token, it effects the tokens source and validity
-    /// - Returns: The TokenContainer
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///     `SubscriptionTokenError.tokenTemporarilyUnavailable` when the token can't be read, refreshed or created right now,
-    ///     for example because of a network, server or keychain failure. The session is kept.
-    /// - Note: For the debug menus only. Apps get the access token with `accessToken()` and the account with `account()`.
-    @_spi(SubscriptionDebug)
-    @discardableResult
-    func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
-
-    /// Returns the signed-in account as the stored token describes it, without refreshing the token.
-    /// When no token is stored, restores it from the backup if possible.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the stored token can't be read right now.
-    func account() async throws(SubscriptionTokenError) -> SubscriptionAccount
-
-    /// Returns the entitlements of a valid token, refreshing the token when it has expired or is about to.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when no valid token can be returned right now.
-    func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement]
-
-    /// Refreshes the token so that it carries the entitlements the server has now, for example after a purchase or a plan change.
-    /// Posts `entitlementsDidChange` when they differ from the cached ones. A failure keeps the session, except a rejected
-    /// refresh, which goes through token recovery as any other refresh does.
-    func refreshEntitlements() async
-
-    // MARK: - Token recovery
-
-    /// Restores the current token from the backup when none is stored, then refreshes the cached subscription.
-    /// Does nothing when a token is stored, no recovery is configured, or the restore fails.
-    func restoreMissingTokenIfPossible() async
-
-    // MARK: - Token adoption
-
-    /// Adopt a token provided by the FE during a Subscription purchase
-    func adopt(accessToken: String, refreshToken: String) async throws
-
-    /// Exports the signed-in session for another process to adopt, then refreshes this process's token so the two
-    /// stop sharing a refresh token.
-    /// - Returns: A handoff holding a valid token, refreshed first when it has expired or is about to. When that refresh
-    ///   rejects the exported token and the session is recovered, the handoff holds the recovered session instead.
-    /// - Throws: `SubscriptionSessionHandoffError.exportFailed` when the session can't be exported, and
-    ///   `SubscriptionSessionHandoffError.branchFailed` when it was exported but the refresh that follows fails,
-    ///   including when it rejects the recovered session's token too.
-    func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff
-
-    /// Adopts a session another process exported with `makeSessionHandoff()`, then refreshes the token so the two
-    /// processes stop sharing a refresh token.
-    /// - Parameter handoff: The session to adopt.
-    func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws
-
     // MARK: - Sign-out and session cleanup
-
-    /// Sign out the user, clear and invalidate the access token and clear the subscription cache
-    func signOut(notifyUI: Bool, userInitiated: Bool) async
 
     /// Remove the stored token container and the legacy token
     func removeLocalAccount() throws
 
-    // MARK: - Features
-
-    /// Returns the features available for the current subscription, a feature is enabled only if the user has the corresponding entitlement.
-    /// - Parameter forceRefresh: When `true`, ignores the subscription and token cache and re-downloads everything.
-    /// - Returns: The subscription entitlements, or an empty array if no subscription is available.
-    func currentSubscriptionFeatures(forceRefresh: Bool) async throws -> [SubscriptionEntitlement]
-
-    /// Whether a feature is included in the Subscription.
-    /// This allows us to know if a feature is included in the current subscription.
-    func isFeatureIncludedInSubscription(_ feature: SubscriptionEntitlement) async throws -> Bool
-
-    /// Whether the feature is enabled for use.
-    /// This is mostly useful post-purchases.
-    func isFeatureEnabled(_ feature: SubscriptionEntitlement) async throws -> Bool
-
-    /// Returns the enabled status of all entitlements in a single token fetch.
-    /// This is more efficient than calling `isFeatureEnabled` multiple times.
-    func getAllEntitlementStatus() async -> EntitlementStatus
-
-}
-
-// MARK: -  Utilities
-
-extension SubscriptionManager {
-
-    /// Convenience for ``getSubscription(forceRefresh:)`` that returns the cached subscription when available.
-    @discardableResult
-    public func getSubscription() async throws -> DuckDuckGoSubscription? {
-        try await getSubscription(forceRefresh: false)
-    }
-
-    /// Whether the current subscription has an active free-trial offer. `false` on any fetch failure.
-    public func isOnFreeTrial() async -> Bool {
-        (try? await getSubscription())?.hasActiveTrialOffer ?? false
-    }
-
-    /// Whether the current subscription is active. `false` on any fetch failure.
-    public func isActiveSubscription() async -> Bool {
-        (try? await getSubscription())?.isActive ?? false
-    }
-
-    public func signOut(notifyUI: Bool) async {
-        await signOut(notifyUI: notifyUI, userInitiated: false)
-    }
-
-    /// Checks whether the user is eligible to purchase the subscription, regardless of purchase platform.
-    public var isSubscriptionPurchaseEligible: Bool {
-        switch currentEnvironment.purchasePlatform {
-        case .appStore:
-            return hasAppStoreProductsAvailable
-        case .stripe:
-            return true
-        }
-    }
-
-    /// Whether the app knows the user's purchase eligibility: either they're eligible (possibly from a previous
-    /// launch's cached products) or this launch's App Store product fetch has finished.
-    public var isPurchaseEligibilityKnown: Bool {
-        isSubscriptionPurchaseEligible || hasResolvedAppStoreProducts
-    }
 }
 
 // MARK: -  Default implementation
@@ -285,7 +111,7 @@ actor SubscriptionRequestCoalescer {
 }
 
 /// Single entry point for everything related to Subscription. This manager is disposable, every time something related to the environment changes this need to be recreated.
-public final class DefaultSubscriptionManager: SubscriptionManager {
+final class DefaultSubscriptionManager: SubscriptionManager {
 
     static let hasAppStoreProductsAvailableKey = "com.duckduckgo.subscription.hasAppStoreProductsAvailable"
 
@@ -304,6 +130,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     private var cancellables = Set<AnyCancellable>()
     private let requestCoalescer = SubscriptionRequestCoalescer()
     private let wideEvent: WideEventManaging?
+    let pendingTransactionHandler: any PendingTransactionHandling
     private let isAuthV2WideEventEnabled: () -> Bool
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
@@ -319,7 +146,8 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                      wideEvent: WideEventManaging? = nil,
                      isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
                      authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil,
-                     isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true }) {
+                     isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
+                     pendingTransactionHandler: (any PendingTransactionHandling)? = nil) {
         self.init(storePurchaseManager: storePurchaseManager,
                   oAuthClient: oAuthClient,
                   userDefaults: userDefaults,
@@ -331,7 +159,8 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                   wideEvent: wideEvent,
                   isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
                   authV2TokenRefreshInstrumentation: authV2TokenRefreshInstrumentation as AuthV2TokenRefreshInstrumenting?,
-                  isStripeProductsByPlanCountryEnabled: isStripeProductsByPlanCountryEnabled)
+                  isStripeProductsByPlanCountryEnabled: isStripeProductsByPlanCountryEnabled,
+                  pendingTransactionHandler: pendingTransactionHandler)
     }
 
     init(storePurchaseManager: StorePurchaseManager? = nil,
@@ -347,7 +176,8 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
          isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
          authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting? = nil,
          isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
-         tierOptionsProvider: SubscriptionTierOptionsProviding? = nil) {
+         tierOptionsProvider: SubscriptionTierOptionsProviding? = nil,
+         pendingTransactionHandler: (any PendingTransactionHandling)? = nil) {
         self._storePurchaseManager = storePurchaseManager
         self.oAuthClient = oAuthClient
         self.userDefaults = userDefaults
@@ -358,6 +188,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         self.pixelHandler = pixelHandler
         self.isInternalUserEnabled = isInternalUserEnabled
         self.wideEvent = wideEvent
+        self.pendingTransactionHandler = pendingTransactionHandler ?? DefaultPendingTransactionHandler(userDefaults: userDefaults, pixelHandler: pixelHandler)
         self.isAuthV2WideEventEnabled = isAuthV2WideEventEnabled
         self.authV2TokenRefreshInstrumentation = authV2TokenRefreshInstrumentation
         self.tierOptionsProvider = tierOptionsProvider ?? DefaultSubscriptionTierOptionsProvider(
@@ -378,23 +209,12 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     // MARK: - Environment and App Store
 
-    static private let subscriptionEnvironmentStorageKey = "com.duckduckgo.subscription.environment"
-
-    static public func loadEnvironmentFrom(userDefaults: UserDefaults) -> SubscriptionEnvironment? {
-        if let savedData = userDefaults.object(forKey: Self.subscriptionEnvironmentStorageKey) as? Data {
-            let decoder = JSONDecoder()
-            if let loadedData = try? decoder.decode(SubscriptionEnvironment.self, from: savedData) {
-                return loadedData
-            }
-        }
-        return nil
+    static func loadEnvironmentFrom(userDefaults: UserDefaults) -> SubscriptionEnvironment? {
+        SubscriptionEnvironment.saved(in: userDefaults)
     }
 
-    static public func save(subscriptionEnvironment: SubscriptionEnvironment, userDefaults: UserDefaults) {
-        let encoder = JSONEncoder()
-        if let encodedData = try? encoder.encode(subscriptionEnvironment) {
-            userDefaults.set(encodedData, forKey: Self.subscriptionEnvironmentStorageKey)
-        }
+    static func save(subscriptionEnvironment: SubscriptionEnvironment, userDefaults: UserDefaults) {
+        subscriptionEnvironment.save(in: userDefaults)
     }
 
     @available(iOS 15.0, *) private func setupForAppStore() {
@@ -439,6 +259,49 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         }
     }
 
+    // MARK: - Purchase and restore flows
+
+    @available(iOS 15.0, *)
+    func makeAppStorePurchaseFlow() -> any AppStorePurchaseFlow {
+        DefaultAppStorePurchaseFlow(subscriptionManager: self,
+                                    storePurchaseManager: storePurchaseManager(),
+                                    appStoreRestoreFlow: makeAppStoreRestoreFlow(),
+                                    wideEvent: wideEvent,
+                                    pendingTransactionHandler: pendingTransactionHandler)
+    }
+
+    @available(iOS 15.0, *)
+    func makeAppStoreRestoreFlow() -> any AppStoreRestoreFlow {
+        DefaultAppStoreRestoreFlow(subscriptionManager: self,
+                                   storePurchaseManager: storePurchaseManager(),
+                                   pendingTransactionHandler: pendingTransactionHandler)
+    }
+
+    func makeStripePurchaseFlow() -> any StripePurchaseFlow {
+        DefaultStripePurchaseFlow(subscriptionManager: self)
+    }
+
+    // MARK: - App Store
+
+    var purchasedProductIDs: [String] {
+        _storePurchaseManager?.purchasedProductIDs ?? []
+    }
+
+    @available(iOS 15.0, *)
+    @MainActor func syncAppleIDAccount() async throws {
+        try await storePurchaseManager().syncAppleIDAccount()
+    }
+
+    @available(iOS 15.0, *)
+    @MainActor func updateAvailableProducts() async {
+        await storePurchaseManager().updateAvailableProducts()
+    }
+
+    @available(iOS 15.0, *)
+    @MainActor func hasActiveAppStoreSubscription() async -> Bool {
+        await storePurchaseManager().hasActiveSubscription()
+    }
+
     // MARK: - Subscription retrieval and caching
 
     public func loadInitialData() async {
@@ -461,9 +324,20 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     @discardableResult
     public func getSubscription(forceRefresh: Bool = false) async throws -> DuckDuckGoSubscription? {
-        try await requestCoalescer.coalesce(forceRefresh: forceRefresh) { [self] in
-            try await fetchSubscription(forceRefresh: forceRefresh)
+        guard forceRefresh else {
+            return try await requestCoalescer.coalesce(forceRefresh: false) { [self] in
+                try await fetchSubscription(forceRefresh: false)
+            }
         }
+
+        let previousSubscription = await subscriptionCachingService.get()
+        let subscription = try await requestCoalescer.coalesce(forceRefresh: true) { [self] in
+            try await fetchSubscription(forceRefresh: true)
+        }
+        if subscription != previousSubscription {
+            await refreshEntitlements()
+        }
+        return subscription
     }
 
     /// The actual subscription-fetching logic, invoked at most once per `forceRefresh` value
@@ -1056,6 +930,10 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         try await adopt(tokenContainer: handoff.tokenContainer, source: .vpn)
     }
 
+    public func removeSession() async throws {
+        try removeLocalAccount()
+    }
+
     func adopt(tokenContainer: TokenContainer, source: AuthV2TokenAdoptionWideEventData.AdoptionSource?) async throws {
         let adoptionID = UUID().uuidString
 
@@ -1204,7 +1082,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
 }
 
-extension DefaultSubscriptionManager: SubscriptionTokenProvider {
+extension DefaultSubscriptionManager: SubscriptionAccessTokenProviding {
     public func accessToken() async throws(SubscriptionTokenError) -> String {
         try await getTokenContainer(policy: .localValid).accessToken
     }
@@ -1212,15 +1090,21 @@ extension DefaultSubscriptionManager: SubscriptionTokenProvider {
 
 extension DefaultSubscriptionManager {
 
-    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
-        SubscriptionAccount(try await getTokenContainer(policy: .local))
+    @discardableResult
+    public func account(forceRefresh: Bool) async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        if forceRefresh {
+            await refreshEntitlements()
+        }
+        return SubscriptionAccount(try await getTokenContainer(policy: .local))
     }
 
     public func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement] {
         try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
     }
 
-    public func refreshEntitlements() async {
+    /// Refreshes the token so that it carries the entitlements the server has now. A failure keeps the session, except a rejected
+    /// refresh, which goes through token recovery as any other refresh does.
+    func refreshEntitlements() async {
         _ = try? await getTokenContainer(policy: .localForceRefresh)
     }
 }

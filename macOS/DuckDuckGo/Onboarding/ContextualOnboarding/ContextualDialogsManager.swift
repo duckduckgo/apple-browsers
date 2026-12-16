@@ -148,7 +148,7 @@ public class ContextualDialogsManager: ObservableObject, ContextualOnboardingDia
     }
 
     init(trackerMessageProvider: TrackerMessageProviding,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          stateStorage: ContextualOnboardingStateStoring = ContextualOnboardingStateStorage(),
          settings: any ThrowingKeyedStoring<ContextualOnboardingSettings> = Application.appDelegate.keyValueStore.throwingKeyedStoring(),
          uiLocker: ContextualOnboardingUILocking? = nil,

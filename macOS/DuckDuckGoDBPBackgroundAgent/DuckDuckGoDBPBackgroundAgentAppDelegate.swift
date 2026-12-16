@@ -99,7 +99,8 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
     private let settings = DataBrokerProtectionSettings(defaults: .dbp)
     private var cancellables = Set<AnyCancellable>()
     private var statusBarMenu: StatusBarMenu?
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding
+    private let subscriptionEnvironment: SubscriptionEnvironment
     private var manager: DataBrokerProtectionAgentManager?
     #if DEBUG && PIR_DEBUG_TOOLING
     private var standaloneDebugServer: StandalonePIRDebugServer?
@@ -110,7 +111,8 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
         Logger.dbpBackgroundAgent.log("Configuring subscription")
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-        let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let subscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
+        self.subscriptionEnvironment = subscriptionEnvironment
         subscriptionManager = SubscriptionFactory.makePIRAgent(
             environment: subscriptionEnvironment,
             keychainType: .dataProtection(.named(subscriptionAppGroup)),
@@ -138,7 +140,9 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
                                                                                        eventMapping: ConfigurationManager.configurationDebugEvents), store: store)
                 privacy.reload(etag: store.loadEtag(for: .privacyConfiguration), data: store.loadData(for: .privacyConfiguration))
                 let flags = DBPFeatureFlagger(configurationManager: manager, privacyConfigurationManager: privacy)
-                standaloneDebugServer = try StandalonePIRDebugServer(subscriptionManager: subscriptionManager, featureFlagger: flags,
+                standaloneDebugServer = try StandalonePIRDebugServer(subscriptionManager: subscriptionManager,
+                                                                     subscriptionEnvironment: subscriptionEnvironment,
+                                                                     featureFlagger: flags,
                                                                      privacyConfigManager: privacy, configuration: configuration)
             } catch let error as DebugModeLaunchConfiguration.ConfigurationError {
                 Logger.dbpBackgroundAgent.error("Standalone PIR debug launch rejected: \(error.rawValue, privacy: .public)")
@@ -158,7 +162,8 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
         // Load cached config (if any)
         privacyConfigurationManager.reload(etag: configStore.loadEtag(for: .privacyConfiguration), data: configStore.loadData(for: .privacyConfiguration))
 
-        let authenticationManager = DataBrokerAuthenticationManagerBuilder.buildAuthenticationManager(subscriptionManager: subscriptionManager)
+        let authenticationManager = DataBrokerAuthenticationManagerBuilder.buildAgentAuthenticationManager(subscriptionManager: subscriptionManager,
+                                                                                                        subscriptionEnvironment: subscriptionEnvironment)
 
         let dbpFeatureFlagger = DBPFeatureFlagger(configurationManager: configurationManager,
                                                   privacyConfigurationManager: privacyConfigurationManager)
@@ -181,7 +186,7 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
         setupStatusBarMenu()
 
         // Aligning the environment with the Subscription one
-        settings.alignTo(subscriptionEnvironment: subscriptionManager.currentEnvironment)
+        settings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
     }
 
     @MainActor

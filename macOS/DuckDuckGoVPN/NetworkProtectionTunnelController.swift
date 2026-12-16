@@ -69,7 +69,7 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
 
     // MARK: - Subscriptions
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionSessionExporting
 
     // MARK: - Extensions Support
 
@@ -182,7 +182,7 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
          defaults: UserDefaults,
          wideEvent: WideEventManaging,
          notificationCenter: NotificationCenter = .default,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionSessionExporting,
          vpnAppState: VPNAppState) {
 
         self.availableExtensions = availableExtensions

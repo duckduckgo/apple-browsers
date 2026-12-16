@@ -24,7 +24,7 @@ extension AIChatUserTier {
 
     /// The customer's Duck.ai tier, resolved from their subscription. Anything other than an active tiered
     /// subscription — including a failed lookup — resolves to `.free`.
-    static func resolve(from subscriptionManager: any SubscriptionManager) async -> AIChatUserTier {
+    static func resolve(from subscriptionManager: any SubscriptionStatusProviding) async -> AIChatUserTier {
         do {
             guard let subscription = try await subscriptionManager.getSubscription(),
                   subscription.isActive,

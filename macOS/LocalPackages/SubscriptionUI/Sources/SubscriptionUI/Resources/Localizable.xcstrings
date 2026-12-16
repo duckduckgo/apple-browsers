@@ -6446,66 +6446,6 @@
         }
       }
     },
-    "subscription.preferences.subscription.inactive.header.no.duck.ai.us" : {
-      "comment" : "Header for the subscription preferences pane when the subscription is inactive",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schütze deine Verbindung und Identität mit einem Abonnement."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Protect your connection and identity with one subscription."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protege tu conexión e identidad con una suscripción."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protégez votre connexion et votre identité avec un seul abonnement."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proteggi la connessione e l'identità con un unico abbonamento."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bescherm je verbinding en identiteit met één abonnement."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chroń połączenie i tożsamość za pomocą jednej subskrypcji."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protege a tua ligação e identidade com uma subscrição."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Защита соединения и личных данных по одной подписке"
-          }
-        }
-      }
-    },
     "subscription.preferences.subscription.inactive.header.us" : {
       "comment" : "Header for the subscription preferences pane when the subscription is inactive",
       "extractionState" : "extracted_with_value",
@@ -6626,66 +6566,6 @@
         }
       }
     },
-    "subscription.preferences.subscription.inactive.row.caption.deprecated" : {
-      "comment" : "Caption for the subscription preferences pane when the subscription is inactive",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonnenten erhalten unser VPN und Identity Theft Restoration."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Subscribers get our VPN and Identity Theft Restoration."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los suscriptores obtienen nuestra VPN y Identity Theft Restoration."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les abonnés bénéficient de notre VPN et d'Identity Theft Restoration."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gli abbonati ricevono i nostri servizi di VPN e Identity Theft Restoration."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonnees krijgen onze VPN en Identity Theft Restoration."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subskrybenci otrzymują usługi VPN oraz Identity Theft Restoration."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os subscritores obtêm a nossa VPN e a Identity Theft Restoration."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подписка открывает доступ к VPN и функции восстановления после кражи данных."
-          }
-        }
-      }
-    },
     "subscription.preferences.subscription.inactive.us.caption" : {
       "comment" : "Caption for the subscription preferences pane when the subscription is inactive",
       "extractionState" : "extracted_with_value",
@@ -6742,66 +6622,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подписка открывает доступ к VPN, продвинутым моделям ИИ в Duck.ai, а также функциям удаления личной информации и восстановления после кражи данных."
-          }
-        }
-      }
-    },
-    "subscription.preferences.subscription.inactive.us.caption.no.duck.ai" : {
-      "comment" : "Caption for the subscription preferences pane when the subscription is inactive",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonnenten erhalten unser VPN, Personal Information Removal und Identity Theft Restoration."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Subscribers get our VPN, Personal Information Removal, and Identity Theft Restoration."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los suscriptores obtienen nuestra VPN, Personal Information Removal y Identity Theft Restoration."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les abonnés bénéficient de notre VPN, de Personal Information Removal et d'Identity Theft Restoration."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gli abbonati ricevono la nostra VPN, Personal Information Removal e Identity Theft Restoration."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonnees krijgen onze VPN, Personal Information Removal en Identity Theft Restoration."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subskrybenci otrzymują usługi VPN, Personal Information Removal oraz Identity Theft Restoration."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os subscritores obtêm a nossa VPN, a Personal Information Removal e a Identity Theft Restoration."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подписка открывает доступ к VPN, а также функциям удаления личной информации и восстановления после кражи данных."
           }
         }
       }

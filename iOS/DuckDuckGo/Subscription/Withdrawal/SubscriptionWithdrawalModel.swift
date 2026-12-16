@@ -49,7 +49,7 @@ final class SubscriptionWithdrawalModel: ObservableObject {
 
     private static let amountLocale = Locale(identifier: "en_US_POSIX")
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging
     private let featureFlagger: FeatureFlagger
     private let locale: Locale
     private let dateFormatter: DateFormatter = {
@@ -72,7 +72,7 @@ final class SubscriptionWithdrawalModel: ObservableObject {
         return formatter
     }()
 
-    init(subscriptionManager: SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging,
          featureFlagger: FeatureFlagger,
          locale: Locale,
          instrumentation: SubscriptionWithdrawalInstrumenting = SubscriptionWithdrawalInstrumentation(),

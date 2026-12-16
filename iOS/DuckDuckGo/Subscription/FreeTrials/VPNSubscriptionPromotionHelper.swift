@@ -67,7 +67,7 @@ struct VPNSubscriptionPromotionHelper: VPNSubscriptionPromotionHelping {
     private let featureFlagger: FeatureFlagger
 
     /// The subscription manager used to check if the user has a subscription.
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
 
     /// The persistor used to track and check how many times the promotion has been shown.
     private let freeTrialBadgePersistor: FreeTrialBadgePersisting
@@ -86,7 +86,7 @@ struct VPNSubscriptionPromotionHelper: VPNSubscriptionPromotionHelping {
     ///   - pixelFiring: The pixel firing service. Defaults to PixelKit.shared.
     ///   - origin: The menu entry point used for subscription attribution.
     init(featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing = AppDependencyProvider.shared.subscriptionManager,
          freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard, keyPrefix: "vpn-menu-item"),
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          origin: SubscriptionFunnelOrigin = .newTabMenu) {

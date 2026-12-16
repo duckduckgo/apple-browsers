@@ -43,7 +43,7 @@ struct NewTabPageBuilder {
     let remoteMessagingPixelReporter: RemoteMessagingPixelReporting?
     let appSettings: AppSettings
     let aiChatSettings: AIChatSettingsProvider
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding
     let internalUserCommands: URLBasedDebugCommands
     let floatingUIManager: FloatingUIManaging
     let redesignFeature: NewTabPageRedesignFeatureProviding

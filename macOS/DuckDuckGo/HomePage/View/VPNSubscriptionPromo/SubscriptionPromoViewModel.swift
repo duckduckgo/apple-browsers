@@ -96,7 +96,7 @@ enum SubscriptionPromoConstants {
 @MainActor
 final class SubscriptionPromoViewModel: ObservableObject {
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     private let pixelFiring: PixelFiring?
     private var persistor: SubscriptionPromoPersisting
     private let locale: Locale
@@ -119,7 +119,7 @@ final class SubscriptionPromoViewModel: ObservableObject {
     var onPromoEvaluated: ((Bool) -> Void)?
     var onPromoDismissed: (() -> Void)?
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          pixelFiring: PixelFiring? = PixelKit.shared,
          persistor: SubscriptionPromoPersisting? = nil,
          locale: Locale = .current,

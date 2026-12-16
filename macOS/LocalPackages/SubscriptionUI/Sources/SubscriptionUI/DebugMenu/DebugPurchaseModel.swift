@@ -18,18 +18,18 @@
 
 import Foundation
 import StoreKit
-import Subscription
+@_spi(SubscriptionDebug) import Subscription
 
-public final class DebugPurchaseModelV2: ObservableObject {
+final class DebugPurchaseModelV2: ObservableObject {
 
     private var purchaseManager: any StorePurchaseManager
-    let appStorePurchaseFlow: DefaultAppStorePurchaseFlow
+    let appStorePurchaseFlow: any AppStorePurchaseFlow
 
     @Published var subscriptions: [SubscriptionRowModel]
 
     init(manager: any StorePurchaseManager,
          subscriptions: [SubscriptionRowModel] = [],
-         appStorePurchaseFlow: DefaultAppStorePurchaseFlow) {
+         appStorePurchaseFlow: any AppStorePurchaseFlow) {
         self.purchaseManager = manager
         self.subscriptions = subscriptions
         self.appStorePurchaseFlow = appStorePurchaseFlow

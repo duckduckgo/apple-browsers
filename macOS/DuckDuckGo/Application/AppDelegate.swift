@@ -453,7 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let wideEvent: WideEventManaging
     let freeTrialConversionService: FreeTrialConversionInstrumentationService
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any MainAppSubscription
 
     public let subscriptionUIHandler: SubscriptionUIHandling
 
@@ -1020,7 +1020,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-        let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let subscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
 
         Logger.general.log("Configuring Subscription")
         let subscriptionFeatures = SubscriptionFeatures(

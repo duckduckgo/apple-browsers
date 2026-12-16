@@ -1,5 +1,5 @@
 //
-//  VPNSubscriptionTokenHandling.swift
+//  SubscriptionSessionAdopting.swift
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -16,14 +16,18 @@
 //  limitations under the License.
 //
 
-import Common
-import Subscription
+import Foundation
 
-/// The subscription token handling the packet tunnel needs, including adopting the session the app hands off at startup.
-public protocol VPNSubscriptionTokenHandling: SubscriptionTokenHandling {
-    /// Adopts a session the app exported with `SubscriptionManager.makeSessionHandoff()`.
+/// Adopts a session another process exported, such as the VPN tunnel adopting the browser's session.
+public protocol SubscriptionSessionAdopting {
+
+    /// Adopts a session another process exported with `makeSessionHandoff()`, then refreshes the token so the two
+    /// processes stop sharing a refresh token.
     /// - Parameter handoff: The session to adopt.
     func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws
-}
 
-extension DefaultSubscriptionManager: VPNSubscriptionTokenHandling {}
+    /// Removes this process's stored session, so later token reads throw `SubscriptionTokenError.noTokenAvailable`
+    /// until a session is adopted again. Other processes and the server-side session are not affected.
+    /// - Throws: The error from removing the stored token container.
+    func removeSession() async throws
+}

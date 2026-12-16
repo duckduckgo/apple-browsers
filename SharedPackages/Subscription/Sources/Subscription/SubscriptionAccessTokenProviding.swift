@@ -1,5 +1,5 @@
 //
-//  SubscriptionTokenHandling.swift
+//  SubscriptionAccessTokenProviding.swift
 //
 //  Copyright © 2025 DuckDuckGo. All rights reserved.
 //
@@ -17,13 +17,13 @@
 //
 
 import Foundation
+import Networking
 
-/// Generic protocol for handling V2 auth tokens
-public protocol SubscriptionTokenHandling {
+/// Provides the access token that authenticates requests to subscription services, such as the VPN, PIR and Duck.ai.
+public protocol SubscriptionAccessTokenProviding {
 
-    @discardableResult func getToken() async throws -> String
-
-    func removeToken() async throws
-
-    func refreshToken() async throws
+    /// Returns a valid access token, refreshing it when it has expired or is about to.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when no token can be returned right now.
+    func accessToken() async throws(SubscriptionTokenError) -> String
 }

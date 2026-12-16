@@ -47,14 +47,14 @@ final class DefaultSubscriptionExpirationReminderScheduler: SubscriptionExpirati
 
     private static let secondsPerDay: TimeInterval = 24 * 60 * 60
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let isFeatureEnabled: () -> Bool
     private let notificationCenter: UNUserNotificationCenterRepresentable
     private let dateProvider: () -> Date
     private let pixelFiring: (any PixelKitFiring)?
     private var cancellables: Set<AnyCancellable> = []
 
-    init(subscriptionManager: SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding,
          isFeatureEnabled: @escaping () -> Bool,
          notificationCenter: UNUserNotificationCenterRepresentable = UNUserNotificationCenter.current(),
          dateProvider: @escaping () -> Date = Date.init,

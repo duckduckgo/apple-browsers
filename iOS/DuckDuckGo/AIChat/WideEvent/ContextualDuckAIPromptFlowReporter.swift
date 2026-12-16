@@ -42,7 +42,7 @@ final class ContextualDuckAIPromptFlowReporter: ContextualDuckAIPromptFlowReport
 
     init(instrumentation: DuckAIWideEventInstrumentation,
          isFireMode: Bool,
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager) {
+         subscriptionManager: any SubscriptionStatusProviding = AppDependencyProvider.shared.subscriptionManager) {
         self.instrumentation = instrumentation
         self.isFireMode = isFireMode
         // Resolved ahead of the first prompt, which can't wait for it.

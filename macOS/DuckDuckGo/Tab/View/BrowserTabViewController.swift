@@ -136,7 +136,7 @@ final class BrowserTabViewController: NSViewController {
     private let dockPreferences: DockPreferencesModel
     private let accessibilityPreferences: AccessibilityPreferences
     private let duckPlayer: DuckPlayer
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing
     private weak var subscriptionPromoDelegate: FireWindowSubscriptionPromoDelegate?
     private let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private let permissionManager: PermissionManagerProtocol
@@ -222,7 +222,7 @@ final class BrowserTabViewController: NSViewController {
          dockPreferences: DockPreferencesModel,
          accessibilityPreferences: AccessibilityPreferences,
          duckPlayer: DuckPlayer,
-         subscriptionManager: any SubscriptionManager = NSApp.delegateTyped.subscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing = NSApp.delegateTyped.subscriptionManager,
          subscriptionPromoDelegate: FireWindowSubscriptionPromoDelegate? = NSApp.delegateTyped.subscriptionPromoDelegate,
          winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager,
          permissionManager: PermissionManagerProtocol,

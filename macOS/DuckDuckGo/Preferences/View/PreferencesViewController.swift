@@ -64,7 +64,7 @@ final class PreferencesViewController: NSViewController {
         accessibilityPreferences: AccessibilityPreferences,
         duckPlayerPreferences: DuckPlayerPreferences,
         youTubeAdBlockingPreferences: YouTubeAdBlockingPreferences,
-        subscriptionManager: any SubscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing,
         winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
         pinningManager: PinningManager,
         adBlockingAvailability: AdBlockingAvailabilityProviding,

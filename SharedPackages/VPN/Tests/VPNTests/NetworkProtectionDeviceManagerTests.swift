@@ -23,7 +23,7 @@ import XCTest
 import Network
 
 final class NetworkProtectionDeviceManagerTests: XCTestCase {
-    var tokenHandler: SubscriptionTokenHandlingMock!
+    var tokenHandler: SubscriptionAccessTokenProvidingMock!
     var keyStore: NetworkProtectionKeyStoreMock!
     var networkClient: MockNetworkProtectionClient!
     var temporaryURL: URL!
@@ -31,7 +31,7 @@ final class NetworkProtectionDeviceManagerTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        tokenHandler = SubscriptionTokenHandlingMock()
+        tokenHandler = SubscriptionAccessTokenProvidingMock()
         tokenHandler.token = "initialtoken"
         keyStore = NetworkProtectionKeyStoreMock()
         networkClient = MockNetworkProtectionClient()
@@ -52,6 +52,31 @@ final class NetworkProtectionDeviceManagerTests: XCTestCase {
         manager = nil
         networkClient = nil
         super.tearDown()
+    }
+
+    func testRefreshServerList_whenSignedOut_throwsVPNAccessRevoked() async {
+        tokenHandler.token = nil
+
+        do {
+            _ = try await manager.refreshServerList()
+            XCTFail("Expected an error")
+        } catch NetworkProtectionError.vpnAccessRevoked {
+        } catch {
+            XCTFail("Expected vpnAccessRevoked, got \(error)")
+        }
+    }
+
+    func testRefreshServerList_whenTheTokenIsTemporarilyUnavailable_throwsNoAuthTokenFound() async {
+        tokenHandler.token = nil
+        tokenHandler.missingTokenError = .tokenTemporarilyUnavailable(underlying: URLError(.notConnectedToInternet))
+
+        do {
+            _ = try await manager.refreshServerList()
+            XCTFail("Expected an error")
+        } catch NetworkProtectionError.noAuthTokenFound {
+        } catch {
+            XCTFail("Expected noAuthTokenFound, got \(error)")
+        }
     }
 
     func testDeviceManager() async {

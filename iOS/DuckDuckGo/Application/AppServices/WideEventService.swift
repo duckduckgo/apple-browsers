@@ -28,7 +28,7 @@ import VPN
 
 actor WideEventService {
     private let wideEvent: WideEventManaging
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let subscriptionCancellationObserver: SubscriptionWideEventObserving
     private let isSyncSetupWideEventEnabled: () -> Bool
     private let subscriptionUndoCancellationObserver: SubscriptionWideEventObserving
@@ -38,7 +38,7 @@ actor WideEventService {
     private var isProcessingLaunchOnlyEvents = false
 
     init(wideEvent: WideEventManaging,
-         subscriptionManager: SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding,
          isSyncSetupWideEventEnabled: @escaping () -> Bool,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared) {
         self.wideEvent = wideEvent
@@ -157,7 +157,7 @@ actor WideEventService {
 extension WideEventService {
 
     private static func makeSubscriptionCancellationObserver(wideEvent: WideEventManaging,
-                                                             subscriptionManager: SubscriptionManager) -> SubscriptionWideEventObserving {
+                                                             subscriptionManager: any SubscriptionStatusProviding) -> SubscriptionWideEventObserving {
         let observer = SubscriptionCancellationWideEventObserver(
             wideEvent: wideEvent,
             subscriptionFetcher: { try await subscriptionManager.getSubscription() }
@@ -167,7 +167,7 @@ extension WideEventService {
     }
 
     private static func makeSubscriptionUndoCancellationObserver(wideEvent: WideEventManaging,
-                                                                 subscriptionManager: SubscriptionManager,
+                                                                 subscriptionManager: any SubscriptionStatusProviding,
                                                                  pixelFiring: (any PixelKitFiring)?) -> SubscriptionWideEventObserving {
         let observer = SubscriptionUndoCancellationWideEventObserver(
             wideEvent: wideEvent,

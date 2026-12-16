@@ -23,6 +23,7 @@ import Foundation
 import FoundationExtensions
 import Network
 import os.log
+import Subscription
 
 public actor NetworkProtectionServerStatusMonitor: ServerStatusMonitoring {
 
@@ -51,11 +52,11 @@ public actor NetworkProtectionServerStatusMonitor: ServerStatusMonitoring {
     }
 
     private let networkClient: NetworkProtectionClient
-    private let tokenHandler: any SubscriptionTokenHandling
+    private let tokenHandler: any SubscriptionAccessTokenProviding
 
     // MARK: - Init & deinit
 
-    init(networkClient: NetworkProtectionClient, tokenHandler: any SubscriptionTokenHandling) {
+    init(networkClient: NetworkProtectionClient, tokenHandler: any SubscriptionAccessTokenProviding) {
         self.networkClient = networkClient
         self.tokenHandler = tokenHandler
 

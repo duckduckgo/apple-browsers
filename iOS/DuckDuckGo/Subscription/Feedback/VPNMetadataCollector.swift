@@ -126,7 +126,7 @@ protocol VPNMetadataCollector {
 final class DefaultVPNMetadataCollector: VPNMetadataCollector {
     private let statusObserver: ConnectionStatusObserver
     private let serverInfoObserver: ConnectionServerInfoObserver
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let settings: VPNSettings
     private let defaults: UserDefaults
     private let tunnelSessionProvider: TunnelSessionProvider
@@ -134,7 +134,7 @@ final class DefaultVPNMetadataCollector: VPNMetadataCollector {
     init(statusObserver: ConnectionStatusObserver,
          serverInfoObserver: ConnectionServerInfoObserver,
          tunnelSessionProvider: TunnelSessionProvider = VPNMetadataTunnelSessionProvider(),
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding = AppDependencyProvider.shared.subscriptionManager,
          settings: VPNSettings = .init(defaults: .networkProtectionGroupDefaults),
          defaults: UserDefaults = .networkProtectionGroupDefaults) {
         self.statusObserver = statusObserver

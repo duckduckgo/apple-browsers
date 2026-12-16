@@ -43,7 +43,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         duckPlayerPreferencesPersistor: @escaping @autoclosure () -> DuckPlayerPreferencesPersistor = DuckPlayerPreferencesUserDefaultsPersistor(),
         pinnedTabsManagerProvider: PinnedTabsManagerProviding,
         internalUserDecider: InternalUserDecider,
-        subscriptionManager: any SubscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
         featureFlagger: FeatureFlagger,
         themeManager: ThemeManaging,
         dbpDataManagerProvider: (() -> DataBrokerProtectionDataManaging?)? = nil,
@@ -85,7 +85,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         statisticsStore: @escaping @autoclosure () -> StatisticsStore,
         featureDiscovery: @escaping @autoclosure () -> FeatureDiscovery,
         variantManager: @escaping @autoclosure () -> VariantManager,
-        subscriptionManager: any SubscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
         featureFlagger: FeatureFlagger,
         themeManager: ThemeManaging,
         dbpDataManagerProvider: (() -> DataBrokerProtectionDataManaging?)? = nil,
@@ -124,7 +124,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
     let statisticsStore: () -> StatisticsStore
     let featureDiscovery: () -> FeatureDiscovery
     let variantManager: () -> VariantManager
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     let featureFlagger: FeatureFlagger
     let themeManager: ThemeManaging
     let dbpDataManagerProvider: (() -> DataBrokerProtectionDataManaging?)?

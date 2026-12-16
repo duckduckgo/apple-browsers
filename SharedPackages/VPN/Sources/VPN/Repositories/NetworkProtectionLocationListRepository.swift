@@ -20,6 +20,7 @@ import Foundation
 import Common
 import FoundationExtensions
 import Networking
+import Subscription
 
 public enum NetworkProtectionLocationListCachePolicy {
     case returnCacheElseLoad
@@ -38,11 +39,11 @@ final public class NetworkProtectionLocationListCompositeRepository: NetworkProt
     @MainActor private static var cacheTimestamp = Date()
     private static let cacheValidity = TimeInterval(60) // Refreshes at most once per minute
     private let client: NetworkProtectionClient
-    private let tokenHandler: any SubscriptionTokenHandling
+    private let tokenHandler: any SubscriptionAccessTokenProviding
     private let errorEvents: EventMapping<NetworkProtectionError>
 
     convenience public init(environment: VPNSettings.SelectedEnvironment,
-                            tokenHandler: any SubscriptionTokenHandling,
+                            tokenHandler: any SubscriptionAccessTokenProviding,
                             errorEvents: EventMapping<NetworkProtectionError>) {
         self.init(
             client: NetworkProtectionBackendClient(environment: environment),
@@ -52,7 +53,7 @@ final public class NetworkProtectionLocationListCompositeRepository: NetworkProt
     }
 
     init(client: NetworkProtectionClient,
-         tokenHandler: any SubscriptionTokenHandling,
+         tokenHandler: any SubscriptionAccessTokenProviding,
          errorEvents: EventMapping<NetworkProtectionError>) {
         self.client = client
         self.tokenHandler = tokenHandler

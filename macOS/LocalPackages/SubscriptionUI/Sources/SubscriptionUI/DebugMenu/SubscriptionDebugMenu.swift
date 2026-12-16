@@ -37,7 +37,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     private let subscriptionStateSimulator: SubscriptionStateSimulating?
 
     var currentViewController: () -> NSViewController?
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any MainAppSubscription
     let subscriptionUserDefaults: UserDefaults
     let wideEvent: WideEventManaging
     let subscriptionSelectionHandler: SubscriptionSelectionHandler?
@@ -53,7 +53,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
                 updateCustomBaseSubscriptionURL: @escaping (URL?) -> Void,
                 currentViewController: @escaping () -> NSViewController?,
                 openSubscriptionTab: @escaping (URL) -> Void,
-                subscriptionManager: any SubscriptionManager,
+                subscriptionManager: any MainAppSubscription,
                 subscriptionUserDefaults: UserDefaults,
                 wideEvent: WideEventManaging,
                 subscriptionSelectionHandler: SubscriptionSelectionHandler? = nil,
@@ -296,7 +296,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     func showAccountDetails() {
         Task {
             let title = subscriptionManager.isUserAuthenticated ? "Authenticated" : "Not Authenticated"
-            let tokenContainer = try? await subscriptionManager.getTokenContainer(policy: .local)
+            let tokenContainer = try? await subscriptionManager.debugging.getTokenContainer(policy: .local)
             let message = subscriptionManager.isUserAuthenticated ? ["External ID: \(tokenContainer?.decodedAccessToken.externalID ?? "")",
                                                                      "\(tokenContainer!.debugDescription)",
                                                                      "Email: \(subscriptionManager.userEmail ?? "")"].joined(separator: "\n") : nil
@@ -308,7 +308,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     func validateToken() {
         Task {
             do {
-                let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .local)
+                let tokenContainer = try await subscriptionManager.debugging.getTokenContainer(policy: .local)
                 showAlert(title: "Valid token", message: tokenContainer.debugDescription)
             } catch {
                 showAlert(title: "Validate token", message: "\(error)")
@@ -359,19 +359,14 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     @objc
     func syncAppleIDAccount() {
         Task { @MainActor in
-            try? await subscriptionManager.storePurchaseManager().syncAppleIDAccount()
+            try? await subscriptionManager.syncAppleIDAccount()
         }
     }
 
     @IBAction func showPurchaseView(_ sender: Any?) {
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                               storePurchaseManager: subscriptionManager.storePurchaseManager())
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                                 storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                                 appStoreRestoreFlow: appStoreRestoreFlow,
-                                                                 wideEvent: wideEvent)
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         // swiftlint:disable:next force_cast
-        let vc = DebugPurchaseViewControllerV2(storePurchaseManager: subscriptionManager.storePurchaseManager() as! DefaultStorePurchaseManager,
+        let vc = DebugPurchaseViewControllerV2(storePurchaseManager: subscriptionManager.debugging.storePurchaseManager() as! DefaultStorePurchaseManager,
                                                appStorePurchaseFlow: appStorePurchaseFlow)
         currentViewController()?.presentAsSheet(vc)
     }
@@ -502,7 +497,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         subscriptionUserDefaults.noSubscriptionProductsOverride.toggle()
 
         Task {
-            await subscriptionManager.storePurchaseManager().updateAvailableProducts()
+            await subscriptionManager.updateAvailableProducts()
         }
     }
 
@@ -510,7 +505,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         self.subscriptionUserDefaults.storefrontRegionOverride = region
 
         Task {
-            await subscriptionManager.storePurchaseManager().updateAvailableProducts()
+            await subscriptionManager.updateAvailableProducts()
         }
     }
 
@@ -519,8 +514,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
     @objc
     func restorePurchases(_ sender: Any?) {
         Task {
-            let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                                   storePurchaseManager: subscriptionManager.storePurchaseManager())
+            let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
             await appStoreRestoreFlow.restoreAccountFromPastPurchase()
         }
     }

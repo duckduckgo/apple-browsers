@@ -77,8 +77,7 @@ final class NetworkProtectionDebugMenu: NSMenu {
         let settings = Application.appDelegate.vpnSettings
         let keyStore = NetworkProtectionKeychainKeyStore(keychainType: .default,
                                                          errorEvents: .networkProtectionAppDebugEvents)
-        // swiftlint:disable:next force_cast
-        let tokenHandler: any SubscriptionTokenHandling = Application.appDelegate.subscriptionManager as! DefaultSubscriptionManager
+        let tokenHandler: any SubscriptionAccessTokenProviding = Application.appDelegate.subscriptionManager
         networkProtectionDeviceManager = NetworkProtectionDeviceManager(environment: settings.selectedEnvironment,
                                                                         tokenHandler: tokenHandler,
                                                                         keyStore: keyStore,

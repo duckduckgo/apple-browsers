@@ -30,7 +30,7 @@ import Persistence
 
 /// App-wide dependencies shared by every subscription flow.
 struct SubscriptionFlowContext {
-    let subscriptionManager: SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
     let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
     let internalUserDecider: InternalUserDecider
@@ -64,7 +64,7 @@ struct SubscriptionFlowConfiguration: Equatable {
 
     static func subscribe(redirectURLComponents: URLComponents?,
                           landingURL: URL?,
-                          subscriptionManager: SubscriptionManager,
+                          subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                           tld: TLD,
                           performanceOptimizedPaywalls: any PerformanceOptimizedPaywallsProviding,
                           featureFlagger: FeatureFlagger,
@@ -86,7 +86,7 @@ struct SubscriptionFlowConfiguration: Equatable {
                     schedulesExpirationReminders: true)
     }
 
-    static func plans(redirectURLComponents: URLComponents?, subscriptionManager: SubscriptionManager) -> Self {
+    static func plans(redirectURLComponents: URLComponents?, subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing) -> Self {
         // Build plans URL from subscription manager (respects custom base URL)
         // and preserve all query parameters from redirectURLComponents
         var plansURL = subscriptionManager.url(for: .plans)
@@ -105,7 +105,7 @@ struct SubscriptionFlowConfiguration: Equatable {
                     schedulesExpirationReminders: true)
     }
 
-    static func restore(subscriptionManager: SubscriptionManager) -> Self {
+    static func restore(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing) -> Self {
         Self(emailScreenMode: .restoreFlow,
              initialURL: subscriptionManager.url(for: .purchase),
              flowType: .firstPurchase,
@@ -114,7 +114,7 @@ struct SubscriptionFlowConfiguration: Equatable {
              schedulesExpirationReminders: true)
     }
 
-    static func email(_ emailScreenMode: SubscriptionEmailViewModel.EmailViewFlow, subscriptionManager: SubscriptionManager) -> Self {
+    static func email(_ emailScreenMode: SubscriptionEmailViewModel.EmailViewFlow, subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing) -> Self {
         Self(emailScreenMode: emailScreenMode,
              initialURL: subscriptionManager.url(for: .purchase),
              flowType: .firstPurchase,
@@ -123,7 +123,7 @@ struct SubscriptionFlowConfiguration: Equatable {
              schedulesExpirationReminders: true)
     }
 
-    static func cancellation(subscriptionManager: SubscriptionManager) -> Self {
+    static func cancellation(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing) -> Self {
         Self(emailScreenMode: nil,
              initialURL: subscriptionManager.url(for: .cancellationFlow),
              flowType: .cancellation,
@@ -141,7 +141,7 @@ enum SubscribeFlowInitialURLBuilder {
 
     static func makeInitialURL(redirectURLComponents: URLComponents?,
                                landingURL: URL?,
-                               subscriptionManager: SubscriptionManager,
+                               subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                tld: TLD,
                                performanceOptimizedPaywalls: any PerformanceOptimizedPaywallsProviding,
                                featureFlagger: FeatureFlagger) -> URL {

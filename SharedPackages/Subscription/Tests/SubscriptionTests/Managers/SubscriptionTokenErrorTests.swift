@@ -607,6 +607,24 @@ final class SubscriptionTokenErrorTests: XCTestCase {
         XCTAssertEqual(try primaryStorage.getTokenContainer(), handedOff)
     }
 
+    func testRemoveSession_removesTheStoredToken_keepsTheBackup_andLaterReadsThrowNoTokenAvailable() async throws {
+        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeValidTokenContainer())
+        try backupStorage.saveTokenContainer(storedBackup)
+        _ = try await subscriptionManager.accessToken()
+
+        try await subscriptionManager.removeSession()
+
+        XCTAssertNil(try primaryStorage.getTokenContainer())
+        XCTAssertEqual(try backupStorage.getTokenContainer(), storedBackup)
+        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
+        do {
+            _ = try await subscriptionManager.accessToken()
+            XCTFail("Expected an error")
+        } catch {
+            XCTAssertEqual(error, .noTokenAvailable)
+        }
+    }
+
     // MARK: - Helpers
 
     /// Calls `getTokenContainer(policy: .localValid)` and returns the error it throws, or nil when it returns a token.

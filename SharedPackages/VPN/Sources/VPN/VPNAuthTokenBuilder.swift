@@ -18,15 +18,15 @@
 
 import Foundation
 import Networking
-import Common
 import FoundationExtensions
+import Subscription
 
 public struct VPNAuthTokenBuilder {
 
     static let tokenPrefix = "ddg:"
 
-    public static func getVPNAuthToken(from tokenProvider: any SubscriptionTokenHandling) async throws -> String {
-        let token = try await tokenProvider.getToken()
+    public static func getVPNAuthToken(from tokenProvider: any SubscriptionAccessTokenProviding) async throws -> String {
+        let token = try await tokenProvider.accessToken()
         return getVPNAuthToken(from: token)
     }
 

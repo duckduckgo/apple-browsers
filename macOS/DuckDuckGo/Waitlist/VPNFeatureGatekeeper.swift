@@ -40,11 +40,11 @@ struct DefaultVPNFeatureGatekeeper: VPNFeatureGatekeeper {
     private static var subscriptionAuthTokenPrefix: String { "ddg:" }
     private let vpnUninstaller: VPNUninstalling
     private let defaults: UserDefaults
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
 
     init(vpnUninstaller: VPNUninstalling,
          defaults: UserDefaults = .netP,
-         subscriptionManager: any SubscriptionManager) {
+         subscriptionManager: any SubscriptionStatusProviding) {
         self.vpnUninstaller = vpnUninstaller
         self.defaults = defaults
         self.subscriptionManager = subscriptionManager

@@ -36,12 +36,12 @@ final class VPNService: NSObject {
     private var cancellables = Set<AnyCancellable>()
 
     private let mainCoordinator: MainCoordinator
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccountManaging
     private let application: UIApplication
     private let onboardingActivationRecorder: SubscriptionOnboardingActivationRecording
     private let onboardingVPNExperimentMetrics: OnboardingVPNDownloadReasonExperimentMetrics
     init(mainCoordinator: MainCoordinator,
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccountManaging = AppDependencyProvider.shared.subscriptionManager,
          application: UIApplication = UIApplication.shared,
          notificationCenter: UNUserNotificationCenterRepresentable = UNUserNotificationCenter.current(),
          notificationServiceManager: NotificationServiceManaging,

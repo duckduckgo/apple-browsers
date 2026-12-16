@@ -59,7 +59,7 @@ extension WinBackOfferVisibilityManager {
 
 /// Default implementation of the WinBackOfferVisibilityManaging protocol.
 public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging {
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private var winbackOfferStore: any WinbackOfferStoring
     private var winbackOfferFeatureFlagProvider: any WinBackOfferFeatureFlagProvider
     private let calendar: Calendar
@@ -70,7 +70,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private var hasActiveSubscription: Bool = false
     private var observer: NSObjectProtocol?
 
-    public init(subscriptionManager: any SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionStatusProviding,
                 winbackOfferStore: any WinbackOfferStoring,
                 winbackOfferFeatureFlagProvider: any WinBackOfferFeatureFlagProvider,
                 calendar: Calendar = Calendar.current,

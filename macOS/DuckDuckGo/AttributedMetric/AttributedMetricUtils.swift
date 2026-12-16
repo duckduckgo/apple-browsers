@@ -54,7 +54,7 @@ struct DefaultAttributedMetricSettingsProvider: AttributedMetricSettingsProvidin
 
 struct DefaultSubscriptionStateProvider: SubscriptionStateProviding {
 
-    let subscriptionManager: SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding
 
     func isFreeTrial() async -> Bool {
         (try? await subscriptionManager.getSubscription())?.hasActiveTrialOffer ?? false

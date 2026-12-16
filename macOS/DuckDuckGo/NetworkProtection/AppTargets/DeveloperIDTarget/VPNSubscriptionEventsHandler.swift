@@ -28,13 +28,13 @@ import PixelKit
 import os.log
 
 final class VPNSubscriptionEventsHandler {
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let tunnelController: TunnelController
     private let vpnUninstaller: VPNUninstalling
     private let userDefaults: UserDefaults
     private var cancellables = Set<AnyCancellable>()
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding,
          tunnelController: TunnelController,
          vpnUninstaller: VPNUninstalling,
          userDefaults: UserDefaults = .netP) {

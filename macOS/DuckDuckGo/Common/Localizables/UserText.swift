@@ -56,13 +56,10 @@ struct UserText {
         return String.localizedStringWithFormat(format, extensionName)
     }
     static let extensionsPromoImportSummaryMessage = NSLocalizedString("webExtensions.promo.importSummary.message", value: "DuckDuckGo now supports password manager extensions.", comment: "Body of the Import Summary promo that links to the detected password manager’s install page")
-    static let extensionsPromoEmptyStateDiscoverButton = NSLocalizedString("webExtensions.promo.emptyState.discover.button", value: "Add Your Password Manager", comment: "Button under the Passwords panel empty state that opens the Extensions settings pane, where password manager extensions can be added")
-    static func extensionsPromoEmptyStateInstallCaption(extensionName: String, browserName: String) -> String {
-        let format = NSLocalizedString("webExtensions.promo.emptyState.install.caption", value: "You used %1$@ in %2$@.", comment: "Caption under the Passwords panel empty state, above the button that adds the password manager extension the user had in another browser. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome")
-        return String.localizedStringWithFormat(format, extensionName, browserName)
-    }
-    static func extensionsPromoEmptyStateInstallButton(extensionName: String) -> String {
-        let format = NSLocalizedString("webExtensions.promo.emptyState.install.button", value: "Add %@ Extension", comment: "Button under the Passwords panel empty state that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password")
+    static let extensionsPromoDiscoverMessage = NSLocalizedString("webExtensions.promo.discover.message", value: "Extensions like 1Password now work in DuckDuckGo.", comment: "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name")
+    static let extensionsPromoEmptyStateButton = NSLocalizedString("webExtensions.promo.emptyState.button", value: "Add a Password Manager", comment: "Button under the Passwords panel empty state for adding a password manager extension")
+    static func extensionsPromoEmptyStateInstallCaption(extensionName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.emptyState.install.caption", value: "Extensions like %@ now work in DuckDuckGo.", comment: "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password")
         return String.localizedStringWithFormat(format, extensionName)
     }
     static func extensionsPromoAddressBarTitle(extensionName: String) -> String {

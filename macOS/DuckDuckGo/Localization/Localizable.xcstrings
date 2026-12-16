@@ -137619,38 +137619,38 @@
         }
       }
     },
-    "webExtensions.promo.emptyState.discover.button" : {
-      "comment" : "Button under the Passwords panel empty state that opens the Extensions settings pane, where password manager extensions can be added",
+    "webExtensions.promo.discover.message" : {
+      "comment" : "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Add Your Password Manager"
+            "value" : "Extensions like 1Password now work in DuckDuckGo."
           }
         }
       }
     },
-    "webExtensions.promo.emptyState.install.button" : {
-      "comment" : "Button under the Passwords panel empty state that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password",
+    "webExtensions.promo.emptyState.button" : {
+      "comment" : "Button under the Passwords panel empty state for adding a password manager extension",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Add %@ Extension"
+            "value" : "Add a Password Manager"
           }
         }
       }
     },
     "webExtensions.promo.emptyState.install.caption" : {
-      "comment" : "Caption under the Passwords panel empty state, above the button that adds the password manager extension the user had in another browser. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+      "comment" : "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You used %1$@ in %2$@."
+            "value" : "Extensions like %@ now work in DuckDuckGo."
           }
         }
       }

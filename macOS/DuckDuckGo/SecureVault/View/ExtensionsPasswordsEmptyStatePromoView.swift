@@ -40,20 +40,29 @@ struct ExtensionsPasswordsEmptyStatePromoView: View {
                 .fill(Color(designSystemColor: .surfaceDecorationPrimary, palette: palette))
                 .frame(height: Metrics.dividerHeight)
 
-            switch offer {
-            case .install(let listing, let browser):
-                VStack(spacing: Metrics.captionSpacing) {
-                    Text(UserText.extensionsPromoEmptyStateInstallCaption(extensionName: listing.shortName, browserName: browser.importSourceName))
-                        .font(.system(size: Metrics.captionFontSize))
-                        .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-                        .lineLimit(1)
-                    button(UserText.extensionsPromoEmptyStateInstallButton(extensionName: listing.shortName), maxWidth: .infinity) {
-                        onAddExtension(listing)
-                    }
+            VStack(spacing: Metrics.captionSpacing) {
+                Text(caption)
+                    .font(.system(size: Metrics.captionFontSize))
+                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                switch offer {
+                case .install(let listing, _):
+                    button(maxWidth: .infinity) { onAddExtension(listing) }
+                case .discover:
+                    button(maxWidth: nil, action: onViewExtensions)
                 }
-            case .discover:
-                button(UserText.extensionsPromoEmptyStateDiscoverButton, maxWidth: nil, action: onViewExtensions)
             }
+        }
+    }
+
+    private var caption: String {
+        switch offer {
+        case .install(let listing, _):
+            UserText.extensionsPromoEmptyStateInstallCaption(extensionName: listing.shortName)
+        case .discover:
+            UserText.extensionsPromoDiscoverMessage
         }
     }
 
@@ -63,11 +72,11 @@ struct ExtensionsPasswordsEmptyStatePromoView: View {
 
     // MARK: - Button
 
-    private func button(_ title: String, maxWidth: CGFloat?, action: @escaping () -> Void) -> some View {
+    private func button(maxWidth: CGFloat?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Metrics.buttonContentSpacing) {
                 icon
-                Text(title)
+                Text(UserText.extensionsPromoEmptyStateButton)
                     .font(.system(size: Metrics.buttonFontSize))
                     .lineLimit(1)
             }

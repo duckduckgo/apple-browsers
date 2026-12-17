@@ -1475,8 +1475,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         extensionUpdateGenerations.removeAll()
         await updateInstaller?.cancelAndWait()
         guard !unloadedExtensionsCache.isEmpty else {
-            if isDataClearingReloadPending, !controller.extensionContexts.isEmpty, enabledExtensionsWithoutContext().isEmpty {
-                // The unload kept every enabled extension loaded (store extensions stay loaded), so there is nothing to restore.
+            if isDataClearingReloadPending, !controller.extensionContexts.isEmpty {
+                // The unload kept every loaded extension (store extensions stay loaded), so there is nothing to restore.
                 isDataClearingReloadPending = false
                 dataClearingReloadIdentifiers.removeAll()
                 return
@@ -1530,24 +1530,17 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
             }
         }
 
-        // An enabled extension the unload kept but that isn't loaded, e.g. after an update the burn cut short, needs a full load too.
-        let notLoadedIdentifiers = enabledExtensionsWithoutContext().subtracting(cachedExtensions.keys)
-        if !failedExtensionIdentifiers.isEmpty || !notLoadedIdentifiers.isEmpty {
+        if !failedExtensionIdentifiers.isEmpty {
             // Recover anything that failed the lightweight reload via a full load from disk.
             // Already-loaded contexts are skipped by the idempotent loader.
             Logger.webExtensions.error("⚠️ Lightweight reload incomplete; falling back to loadInstalledExtensions()")
-            let fallbackIdentifiers = Set(failedExtensionIdentifiers).union(notLoadedIdentifiers)
-            await loadInstalledExtensions(lifecycle: .reloadFallback(trigger: .dataClearing, identifiers: fallbackIdentifiers))
+            let failedIdentifiers = Set(failedExtensionIdentifiers)
+            await loadInstalledExtensions(lifecycle: .reloadFallback(trigger: .dataClearing, identifiers: failedIdentifiers))
             return
         }
 
         Logger.webExtensions.info("✅ Reloaded \(successCount) extension(s) from memory")
         notifyUpdate()
-    }
-
-    @MainActor
-    private func enabledExtensionsWithoutContext() -> Set<String> {
-        Set(installationStore.installedExtensions.filter { !$0.isDisabled && context(for: $0.uniqueIdentifier) == nil }.map(\.uniqueIdentifier))
     }
 
     /// Loads installed extensions and then syncs embedded extensions as an atomic sequence.

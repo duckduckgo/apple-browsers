@@ -240,8 +240,7 @@ struct TurnOffSyncSheetView: View {
             .disabled(model.isBusy)
             .accessibility(identifier: "RemoveThisDeviceButton")
             .removeDeviceConfirmationAlert(isPresented: $isRemoveDeviceConfirmationVisible,
-                                           deviceName: thisDeviceName,
-                                           isImprovedPairingFlowEnabled: true) {
+                                           deviceName: thisDeviceName) {
                 model.turnOffSyncSheetRemoveDeviceConfirmed()
             }
         }

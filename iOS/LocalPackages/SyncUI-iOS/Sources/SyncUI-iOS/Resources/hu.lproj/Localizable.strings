@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "Egyes könyvjelzőket nem szinkronizál a rendszer bizonyos mezők túl hosszú tartalma miatt.";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "Lépj a Beállítások menübe";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "A kamera nem érhető el";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "Nyisd meg az eszköz beállításait, és engedélyezd ennek az alkalmazásnak a kamerához való hozzáférést.";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "Kamera engedély szükséges";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "Mégsem";
@@ -114,12 +105,6 @@
 
 /* Remove Device View - Button */
 "remove.device.button" = "Eszköz eltávolítása";
-
-/* Remove Device View - Message */
-"remove.device.message" = "A(z) „%@” többé nem férhet hozzá a szinkronizált adatokhoz.";
-
-/* Remove Device View - Title */
-"remove.device.title" = "Eszköz eltávolítása?";
 
 /* No comment provided by engineer. */
 "Switch to Production" = "Váltás éles környezetre";
@@ -250,12 +235,6 @@
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "Helyreállítás";
 
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "Segítünk szinkronizálni az eszközeidet.";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "Szinkronizáld ezt az eszközt egy közeli számítógéppel.";
-
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "Nincs most nálad másik eszköz? Szinkronizáld csak ezt az eszközt, és később szinkronizálj egy másik eszközzel.";
 
@@ -291,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "Ez a művelet nem vonható vissza.";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "Szinkronizálás kikapcsolása és szerveradatok törlése";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "Ezzel a kóddal állíthatod helyre az adataidat, ha elveszíted a hozzáférést az eszközeidhez. Őrizd meg egy biztonságos helyen.";
@@ -352,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "DuckDuckGo szinkronban tartása";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "Ez az eszköz többé nem fog hozzáférni a szinkronizált adataidhoz, ha eltávolítod.";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "A(z) „%@” többé nem fog hozzáférni a szinkronizált adataidhoz a többi eszközödön.";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "Szinkronizálva";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "Ez az eszköz többé nem fog hozzáférni a szinkronizált adataidhoz, ha ezt kikapcsolod.";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "A(z) \"%@\" többé nem férhet hozzá a más eszközökön szinkronizált adataidhoz, ha ezt kikapcsolod.";
@@ -438,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "A(z) %@ alkalmazásban,\nlépj a **Sync & Backup** › **Szinkronizálás másik eszközzel** menüpontra";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "Nyisd meg a %@ alkalmazást";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "Készen állok a beolvasásra";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "és lépj a **Sync & Backup** › **Szinkronizálás másik eszközzel** menüpontra";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "Kód megadása";

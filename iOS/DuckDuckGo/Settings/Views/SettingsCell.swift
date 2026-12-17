@@ -253,6 +253,7 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
     let image: Image?
     let options: [T?]
     @Binding var selectedOption: T
+    let accessibilityIdentifier: String?
 
     let iconProvider: ((T) -> Image?)?
     let onOpen: (() -> Void)?
@@ -271,6 +272,7 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
     ///   - selectedOption: A binding to a state variable that represents the selected option.
     ///   - onOpen: Called when the user first opens the picker on each visit to the screen.
     init(label: String, subtitle: String? = nil, renderSubtitleAsMarkdown: Bool = false, image: Image? = nil, options: [T?], selectedOption: Binding<T>,
+         accessibilityIdentifier: String? = nil,
          iconProvider: ((T) -> Image?)? = nil, onOpen: (() -> Void)? = nil) {
         self.label = label
         self.subtitle = subtitle
@@ -278,6 +280,7 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
         self.image = image
         self.options = options
         self._selectedOption = selectedOption
+        self.accessibilityIdentifier = accessibilityIdentifier
         self.iconProvider = iconProvider
         self.onOpen = onOpen
     }
@@ -336,6 +339,7 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
                 }
             }
             .fixedSize()
+            .modifier(OptionalAccessibilityIdentifierModifier(identifier: accessibilityIdentifier))
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
     }
@@ -373,6 +377,19 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
                 }
             })
         })
+    }
+}
+
+private struct OptionalAccessibilityIdentifierModifier: ViewModifier {
+    let identifier: String?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let identifier {
+            content.accessibilityIdentifier(identifier)
+        } else {
+            content
+        }
     }
 }
 

@@ -31,6 +31,13 @@ final class AIChatMenu: NSMenu {
     enum Origin {
         case mainMenu
         case moreOptionsMenu
+
+        var importEntryPoint: AIChatImportEntryPoint {
+            switch self {
+            case .mainMenu: .mainMenu
+            case .moreOptionsMenu: .moreOptionsMenu
+            }
+        }
     }
 
     // MARK: - Actions
@@ -317,7 +324,7 @@ final class AIChatMenu: NSMenu {
     }
 
     @objc private func importChatsTapped() {
-        chatImport.open()
+        chatImport.open(from: origin.importEntryPoint)
     }
 
     @objc private func chatItemTapped(_ sender: NSMenuItem) {

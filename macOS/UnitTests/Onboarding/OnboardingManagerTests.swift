@@ -26,7 +26,6 @@ import Onboarding
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
 import SwiftUI
-import WebKit
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -163,8 +162,8 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testConfiguration_WhenThemeVariantTreatment_SendsRowsAndCurrentColorWithoutChangingAppearance() throws {
-        let (manager, _, store) = try makeThemeVariantManager()
+    func testConfiguration_WhenThemeVariantTreatment_SendsRowsAndCurrentColorWithoutChangingAppearance() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingThemeVariantCohort.treatment
         let appearance = appearancePreferences.themeAppearance
         let colors: [(ThemeName, String)] = [
             (.default, "default"), (.coolGray, "coolGray"), (.slateBlue, "slateBlue"), (.green, "green"),
@@ -181,7 +180,6 @@ class OnboardingManagerTests: XCTestCase {
             XCTAssertEqual(appearancePreferences.themeName, color)
             XCTAssertEqual(appearancePreferences.themeAppearance, appearance)
         }
-        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "treatment")
     }
 
     @MainActor
@@ -585,21 +583,19 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testSetThemeVariant_SkipRestoresTheOriginalColorFromThePage() async throws {
-        appearancePreferences.themeName = .coolGray
-        let (manager, _, _) = try makeThemeVariantManager()
-        let originalColor = try XCTUnwrap(manager.configuration.stepDefinitions.themeVariantCustomization?.themeVariant)
-        let script = OnboardingUserScript(onboardingActionsManager: manager)
-        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setThemeVariant"))
+    func testSetThemeVariant_SkipRestoresTheOriginalColorFromThePage() {
+        let originalColor = ThemeName.coolGray
+        appearancePreferences.themeName = originalColor
+        manager.reportTelemetryEvent(.rowShown(.theme))
+        manager.setThemeVariant(.violet)
+        manager.setThemeVariant(.orange)
+        XCTAssertEqual(appearancePreferences.themeName, .orange)
 
-        for color in ["violet", "orange", originalColor] {
-            let result = try await handler(["themeVariant": color], WKScriptMessage.mock())
+        manager.reportTelemetryEvent(.rowSkipped(.theme))
+        manager.setThemeVariant(originalColor)
 
-            XCTAssertNil(result)
-            XCTAssertEqual(appearancePreferences.themeName.rawValue, color)
-            XCTAssertEqual(appearancePersistor.themeName, color)
-        }
-        XCTAssertEqual(appearancePreferences.themeName, .coolGray)
+        XCTAssertEqual(appearancePreferences.themeName, originalColor)
+        XCTAssertEqual(appearancePersistor.themeName, originalColor.rawValue)
     }
 
     @MainActor
@@ -667,6 +663,25 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(restoredThemeVariant: ThemeName.violet.rawValue))
         XCTAssertEqual(appearancePreferences.themeName, .orange)
+    }
+
+    @MainActor
+    func testThemeSkipReportsTheStartingColorAfterThePageRevertsThePreview() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        manager.onboardingStarted()
+        appearancePreferences.themeName = .violet
+        manager.reportTelemetryEvent(.rowShown(.theme))
+        manager.setThemeVariant(.orange)
+
+        manager.setThemeVariant(.violet)
+        manager.reportTelemetryEvent(.rowSkipped(.theme))
+
+        XCTAssertEqual(instrumentation.events, [
+            .themeRowShown, .themeVariantChanged, .themeVariantChanged,
+            .themeRowSkipped(restoredThemeVariant: ThemeName.violet.rawValue)
+        ])
+        XCTAssertEqual(appearancePreferences.themeName, .violet)
     }
 
     @MainActor

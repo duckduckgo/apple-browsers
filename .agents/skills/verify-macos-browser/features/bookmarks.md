@@ -60,7 +60,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
   (`BookmarkManagementDetailViewController.newBookmarkButton`); the panel's new-bookmark button. Ids: the popover's,
   plus `bookmark.add.url.textfield`; buttons "Cancel" and "Add Bookmark".
 - `bookmarks-favorites`: Bookmarks → Favorites → "Favorite This Page…" (`MainMenu.favoriteThisPage`, no shortcut);
-  More options → Bookmarks → Favorites; the popover's checkbox; the manager's and panel's row menu "Add to
+  More options → Bookmarks → Favorites; the popover's checkbox; History's row menu "Add to Favorites"; the New Tab
+  Page's Recent Activity add/remove favorite (which keeps the bookmark); the manager's and panel's row menu "Add to
   Favorites" / "Remove from Favorites" (`ContextualMenu.addBookmarkToFavoritesMenuItem`, then
   `ContextualMenu.removeBookmarkFromFavoritesMenuItem` once it's a favorite). Favorites list in both Favorites submenus
   (`openBookmark:`; the first nine have Opt+Cmd+1…9), the New Tab Page's "Add Favorite" tile, and as tiles (`AXLink` titled by name) on the New Tab Page, hidden by Settings →
@@ -89,7 +90,9 @@ Permanently" (`bookmarksReorderByName`, on by default).
   `.searchBookmarksButton`, `.searchBar`, a "Manage" button, rows with `BookmarkOutlineCellView.favIconImageView`.
 - `bookmarks-manager`: Manage Bookmarks (menu, Opt+Cmd+B, More options, the panel's Manage, the bar's context menu)
   opens `duck://bookmarks` in a new tab, or selects the manager's tab if one is open (it's a single tab): close it
-  before asserting a new tab. Ids: `BookmarkManagementDetailViewController.newBookmarkButton`,
+  before asserting a new tab. The switcher at the top of the Settings sidebar also offers Bookmarks: it replaces
+  Settings in the same tab (tab count unchanged). The sidebar's Bookmarks root has a context menu (Add Folder…, open
+  all in tabs or a window) only while `bookmarksReorderByName` is on; otherwise right-clicking it shows nothing. Ids: `BookmarkManagementDetailViewController.newBookmarkButton`,
   `.newFolderButton`, `.deleteItemsButton`, `.sortItemsButton`, `.searchBar`; rows are `AXStaticText` 824 pt wide
   (`BookmarkTableCellView.favIconImageView`; on hover `BookmarkTableCellView.menuButton`, otherwise
   `BookmarkTableCellView.accessoryImageView` with value "Favorited"/"Unfavorited"). Right-click a bookmark row:
@@ -114,7 +117,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
 
 Preconditions:
 
-- `FLAGS = {}`: nothing to pin, unless you drive Sort by Name Permanently (`bookmarksReorderByName`).
+- `FLAGS = {}`: nothing to pin, unless you drive Sort by Name Permanently or the manager's Bookmarks root menu
+  (`bookmarksReorderByName`).
 - `AUTOMATION = True` and a fixture page (`LIVE = []`): bookmark a loaded web page; the bookmark is named after the
   page title (`fixture <token>`). History, Settings, the bookmark manager, the New Tab Page and error pages can't be
   bookmarked: Bookmark This Page… and Cmd+D are disabled there.
@@ -130,8 +134,10 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
   of an unbookmarked page: not driven by a proof: it shows only on mouse hover, and the Python harness has no hover.
   By hand, `verify.sh`'s `ax hover` over a navigation-bar control should reveal it (not tried). The page and link
   context menus and History's Add to Bookmarks: not driven. The star and the page's context menu are covered by
-  `macOS/UITests/Bookmarks/BookmarksAndFavoritesTests.swift` (`test_bookmarks_canBeAddedTo_*`); a link's Add Link to
-  Bookmarks and History's Add to Bookmarks have no test (check the saved URL is the link's, and every selected row's).
+  `macOS/UITests/Bookmarks/BookmarksAndFavoritesTests.swift` (`test_bookmarks_canBeAddedTo_*`). History's Add to
+  Bookmarks is unit-tested up to the bookmark handler for one and several rows
+  (`HistoryViewActionsHandlerTests.testThatAddBookmarksFor*`), but nothing checks the entries reach the manager. A
+  link's Add Link to Bookmarks has no test (check the saved URL is the link's).
 - `bookmarks-edit-popover`: press the star of a bookmarked page; press `bookmark.add.folder.dropdown`, then
   `press("_popUpItemAction:", nth=)` on the folder (find lists Bookmarks, a separator, then folders); Done. Proof: the
   dropdown's value is the folder, and the bar's top level no longer shows the bookmark. Driven.

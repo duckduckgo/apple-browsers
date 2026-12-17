@@ -78,6 +78,9 @@ def run(mac):
     mac.press("ContextualMenu.deleteBookmark")
     mac.eventually("the bookmark is gone from the bar and the manager (only the tab's title is left)",
                    lambda: sum(l.lstrip().startswith("AXStaticText") for l in mac.find(title)) == texts - 2)
+    mac.check("the bar no longer shows it", not on_bar(mac, title))
+    mac.eventually("the manager shows its empty state",
+                   lambda: any(visible(l) for l in mac.find("BookmarksEmptyStateContent.emptyStateTitle")))
     mac.shot("deleted")
     # the menu is rebuilt when it opens: reopen it, and read a known item to be sure it is open
     mac.press("MainMenu.bookmarks")

@@ -277,7 +277,7 @@ class PlanTaskTests(unittest.TestCase):
 
 
 class SelectNoticesTests(unittest.TestCase):
-    def test_one_per_owner_none_recently_reviewed_and_capped(self):
+    def test_one_per_owner_and_none_recently_reviewed(self):
         tasks = {
             "1": task("1"), "2": task("2"), "3": task("3", owner="b", last_reviewed=TODAY - datetime.timedelta(days=10)),
             "4": task("4", owner="c"), "5": task("5", owner="d"),
@@ -285,10 +285,18 @@ class SelectNoticesTests(unittest.TestCase):
         notices = [rules.Action(rules.NOTIFY, gid, "f", owner_gid=tasks[gid].owner_gid,
                                 order=datetime.date(2026, 1, int(gid))) for gid in tasks]
 
-        sent, held = rules.select_notices(notices, tasks, TODAY, limit=2)
+        sent, held = rules.select_notices(notices, tasks, TODAY)
 
-        self.assertEqual([action.task_gid for action in sent], ["1", "4"])
-        self.assertEqual(sorted(action.task_gid for action in held), ["2", "3", "5"])
+        self.assertEqual([action.task_gid for action in sent], ["1", "4", "5"])
+        self.assertEqual(sorted(action.task_gid for action in held), ["2", "3"])
+
+    def test_at_most_thirty_notices_per_run(self):
+        tasks = {str(gid): task(str(gid), owner=f"owner{gid}") for gid in range(40)}
+        notices = [rules.Action(rules.NOTIFY, gid, "f", owner_gid=tasks[gid].owner_gid) for gid in tasks]
+
+        sent, held = rules.select_notices(notices, tasks, TODAY)
+
+        self.assertEqual((len(sent), len(held)), (30, 10))
 
 
 class ReportTests(unittest.TestCase):

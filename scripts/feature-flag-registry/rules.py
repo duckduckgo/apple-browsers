@@ -20,6 +20,7 @@ PUBLIC_DAYS_BEFORE_NOTICE = 28
 OFF_DAYS_BEFORE_NOTICE = 120
 UNMATCHED_DAYS_BEFORE_NOTICE = 42
 DAYS_BETWEEN_NOTICES = 56
+MAX_NOTICES_PER_RUN = 30
 
 # Flag states.
 SWITCHED_OFF_IN_CODE = "switched off in code"
@@ -169,7 +170,8 @@ def plan_task(task: RegistryTask, cases: List[FlagCase], states: List[str], fact
               today: datetime.date) -> List[Action]:
     """`states[i]` is the state of `cases[i]`. No cases means no flag in the code matches the task."""
     if not cases:
-        return field_hygiene(task, public_flag_name(task, facts), task.platform_hint) + plan_unmatched(task, facts, today)
+        hygiene = field_hygiene(task, public_flag_name(task, facts), task.platform_hint)
+        return hygiene + plan_unmatched(task, facts, today)
     flag = cases[0].name
     platform = cases[0].platform if len(cases) == 1 else None
     actions = field_hygiene(task, flag, platform)
@@ -263,9 +265,9 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
     return []
 
 
-def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask], today: datetime.date,
-                   limit: int) -> Tuple[List[Action], List[Action]]:
-    """(sent, held back): one notice per owner, none within 8 weeks of the last, at most `limit`, oldest first."""
+def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
+                   today: datetime.date) -> Tuple[List[Action], List[Action]]:
+    """(sent, held back): oldest first, one per owner, at most 30, none within 8 weeks of a task's last review."""
     notices = sorted((action for action in actions if action.kind == NOTIFY), key=lambda action: action.order)
     sent: List[Action] = []
     held: List[Action] = []
@@ -273,7 +275,7 @@ def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask], today:
     for action in notices:
         last = tasks[action.task_gid].last_reviewed
         recently_reviewed = last is not None and (today - last).days < DAYS_BETWEEN_NOTICES
-        if recently_reviewed or action.owner_gid in owners or len(sent) >= limit:
+        if recently_reviewed or action.owner_gid in owners or len(sent) >= MAX_NOTICES_PER_RUN:
             held.append(action)
             continue
         owners.add(action.owner_gid)

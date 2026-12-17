@@ -2,7 +2,7 @@ name: Feature Flag Registry Maintenance
 
 # Keeps the Apple Feature Flags Registry in step with the code and suggests
 # flag cleanup to owners. Completes tasks for removed flags, fills in Platform,
-# notifies owners within the notice limits, and rewrites the registry's
+# notifies owners (one notice per owner, at most 30 per run), and rewrites the registry's
 # automation report task. Rules: scripts/feature-flag-registry/rules.py.
 #
 # Manual only for now: runs default to dry-run (no Asana writes); uncheck
@@ -21,10 +21,6 @@ on:
         description: "Skip Asana writes"
         type: boolean
         default: true
-      notice_limit:
-        description: "Maximum owner notices"
-        type: string
-        default: "5"
       task_gid:
         description: "Only consider this Registry task gid"
         type: string
@@ -76,7 +72,6 @@ jobs:
           ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
           # Anything but a manual run with dry_run unchecked stays a dry run.
           FFR_DRY_RUN: ${{ (github.event_name != 'workflow_dispatch' || inputs.dry_run) && '1' || '0' }}
-          FFR_NOTICE_LIMIT: ${{ inputs.notice_limit || '5' }}
           FFR_TASK_GID: ${{ inputs.task_gid }}
           FFR_FALLBACK_OWNER_GID: ${{ steps.fallback-owner.outputs.asanaUserId }}
           FFR_PRIVACY_CONFIG_PATH: ${{ runner.temp }}/privacy-configuration

@@ -6,7 +6,7 @@ optionally, the privacy-configuration history. It then:
 
 - completes tasks whose flag was removed from the code, with a comment linking the removal PR;
 - fills in an empty Platform from the flag that links the task;
-- notifies owners about flags that look ready to clean up, within the notice limits;
+- notifies owners about flags that look ready to clean up, one notice per owner and at most 30 per run;
 - rewrites the "Registry automation report" task with the items a person has to check.
 
 Workflow logs are public: log task IDs, flag names, platforms and action kinds only, never task names, notes,
@@ -15,7 +15,6 @@ owners or comment text.
 Environment:
     ASANA_PAT                 Asana personal access token (required)
     FFR_DRY_RUN               "1" (default) logs what would happen; "0" writes to Asana. Other values are rejected
-    FFR_NOTICE_LIMIT          Maximum owner notices per run (default 5)
     FFR_TASK_GID              Only consider this registry task (the report task is left alone)
     FFR_FALLBACK_OWNER_GID    Asana user notified when a task has no assignee and no Author
     FFR_PRIVACY_CONFIG_PATH   Clone of duckduckgo/privacy-configuration, for how long a flag has been off remotely
@@ -155,15 +154,14 @@ def load_tasks(asana: AsanaClient, only_task_gid: Optional[str], fallback_owner:
     return [registry_task(task, fallback_owner) for task in raw if not task.get("completed")]
 
 
-def settings() -> Tuple[bool, int, Optional[str], Optional[str]]:
+def settings() -> Tuple[bool, Optional[str], Optional[str]]:
     dry_run_value = os.environ.get("FFR_DRY_RUN", "1").strip()
     if dry_run_value not in ("0", "1"):
         raise ValueError(f'FFR_DRY_RUN must be "0" or "1", not "{dry_run_value}".')
     dry_run = dry_run_value == "1"
-    limit = int(os.environ.get("FFR_NOTICE_LIMIT") or "5")
     only_task_gid = os.environ.get("FFR_TASK_GID", "").strip() or None
     fallback_owner = os.environ.get("FFR_FALLBACK_OWNER_GID", "").strip() or None
-    return dry_run, limit, only_task_gid, fallback_owner
+    return dry_run, only_task_gid, fallback_owner
 
 
 def main() -> int:
@@ -173,7 +171,7 @@ def main() -> int:
         logger.error("ASANA_PAT is not set.")
         return 1
     try:
-        dry_run, limit, only_task_gid, fallback_owner = settings()
+        dry_run, only_task_gid, fallback_owner = settings()
     except ValueError as error:
         logger.error("%s", error)
         return 1
@@ -186,7 +184,7 @@ def main() -> int:
         facts = Facts(FlagCode(repo_path), history, {platform: fetch_config(platform) for platform in ("iOS", "macOS")})
         tasks = load_tasks(asana, only_task_gid, fallback_owner)
         actions = plan(tasks, facts, today)
-        notices, held = rules.select_notices(actions, {task.gid: task for task in tasks}, today, limit)
+        notices, held = rules.select_notices(actions, {task.gid: task for task in tasks}, today)
         writes = [action for action in actions if action.kind in (rules.CLOSE, rules.SET_PLATFORM)] + notices
         execute(asana, writes, today, dry_run)
         report_items = [action for action in actions if action.kind == rules.REPORT]

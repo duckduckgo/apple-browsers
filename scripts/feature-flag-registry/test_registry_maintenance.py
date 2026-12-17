@@ -72,7 +72,10 @@ OFF_CUTOFF = weeks_ago(rules.OFF_WEEKS_BEFORE_NOTICE)
 
 
 class FakeFacts:
-    """`history` maps a day to the flag's state that day; `mentioned` holds names found in public code."""
+    """`history` maps a day to the state the flag changed to that day, unknown before the first one.
+
+    `mentioned` holds names found in public code.
+    """
 
     cases = {"iOS": {}, "macOS": {}}
     subfeature_keys = {}
@@ -84,7 +87,8 @@ class FakeFacts:
         return self.since
 
     def state_at(self, flag_case, day):
-        return self.history.get(day)
+        changes = [change for change in sorted(self.history) if change <= day]
+        return self.history[changes[-1]] if changes else None
 
     def mentioned_in_code(self, name):
         return name in self.mentioned
@@ -129,6 +133,23 @@ class NoticeDateAndLayoutTests(unittest.TestCase):
         self.assertIn("has been off since at least ", action.html_text)
         since = datetime.date.fromisoformat(action.html_text.split("at least ")[1][:10])
         self.assertLess(since - history_from, rules.weeks(1))
+
+    def test_no_notice_when_the_state_was_broken_after_the_cutoff(self):
+        facts = FakeFacts(history={weeks_ago(30): rules.ON_FOR_EVERYONE, weeks_ago(2): rules.ROLLING_OUT,
+                                   TODAY - datetime.timedelta(days=1): rules.ON_FOR_EVERYONE})
+
+        self.assertEqual(rules.plan_task(task(), [case()], [rules.ON_FOR_EVERYONE], facts, TODAY), [])
+
+    def test_a_state_that_flipped_twice_in_a_week_starts_after_the_last_flip(self):
+        start = TODAY - datetime.timedelta(days=49)
+        facts = FakeFacts(history={TODAY - datetime.timedelta(days=100): rules.ROLLING_OUT,
+                                   TODAY - datetime.timedelta(days=52): rules.ON_FOR_EVERYONE,
+                                   TODAY - datetime.timedelta(days=51): rules.ROLLING_OUT,
+                                   start: rules.ON_FOR_EVERYONE})
+
+        action = self.notice(rules.ON_FOR_EVERYONE, facts)
+
+        self.assertIn(f"since {start} (7 weeks)", action.html_text)
 
     def test_a_start_over_a_year_ago_says_at_least(self):
         action = self.notice(rules.ON_FOR_EVERYONE, TimelineFacts(rules.ON_FOR_EVERYONE, datetime.date(2020, 1, 1)))
@@ -374,10 +395,9 @@ class PlanTaskTests(unittest.TestCase):
 
     def test_notices_point_to_auto_removal_and_stop_once_it_is_set(self):
         since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
-        facts = FakeFacts(since=since, history={ON_FOR_EVERYONE_CUTOFF: rules.ON_FOR_EVERYONE,
-                                                OFF_CUTOFF: rules.OFF_BY_DEFAULT})
         for state in (rules.ON_BY_DEFAULT, rules.ON_FOR_EVERYONE, rules.OFF_IN_CONFIG):
             with self.subTest(state):
+                facts = FakeFacts(since=since, history={OFF_CUTOFF: state})
                 flag = case(default="enabled" if state == rules.ON_BY_DEFAULT else "disabled")
                 [action] = rules.plan_task(task(), [flag], [state], facts, TODAY)
 
@@ -481,6 +501,13 @@ class AsanaTaskTests(unittest.TestCase):
     def test_an_author_label_without_bold_is_read(self):
         notes = ('<body>Author: <a href="u" data-asana-gid="42" data-asana-accessible="true" '
                  'data-asana-type="user">@Someone</a>\nFlag name: f</body>')
+
+        self.assertEqual(asana_registry.author_gid(notes), "42")
+
+
+    def test_a_label_ending_in_owner_is_not_the_owner_line(self):
+        notes = ('<body><strong>Product Owner:</strong> <a href="u" data-asana-gid="7" data-asana-type="user">@PM</a>\n'
+                 '<strong>Author:</strong> <a href="v" data-asana-gid="42" data-asana-type="user">@Dev</a></body>')
 
         self.assertEqual(asana_registry.author_gid(notes), "42")
 
@@ -609,6 +636,19 @@ class RecordingAsana:
 
     def set_description(self, task_gid, html_notes):
         self.writes.append(("set_description", task_gid))
+
+
+class FactsStateAtTests(unittest.TestCase):
+    def test_a_minimum_version_before_the_oldest_public_tag_read_is_unknown(self):
+        facts = registry_maintenance.Facts.__new__(registry_maintenance.Facts)
+        facts.code = mock.Mock()
+        facts.code.case_at.return_value = case(source="feature.sub")
+        facts.code.latest_public_version.return_value = None
+        facts.history = mock.Mock()
+        facts.history.state_at.return_value = RemoteState("enabled", "enabled", min_version="7.200.0")
+        facts.subfeature_keys = {"feature.sub": ("feature", "sub")}
+
+        self.assertIsNone(facts.state_at(case(source="feature.sub"), TODAY - rules.weeks(40)))
 
 
 class ExecuteTests(unittest.TestCase):
@@ -788,6 +828,8 @@ class ReviewFixTests(unittest.TestCase):
             ("same owner 27 days ago, so the notice is still held", [posted("owner", 27)], True),
             ("same owner 28 days ago, when the notice is due again", [posted("owner", 28)], False),
             ("previous owner yesterday", [posted("previous", 1)], False),
+            ("same owner yesterday, earlier postpone wording",
+             [posted("owner", 1, "Wording. Not now? Move the due date later.")], True),
             ("same owner yesterday, not a notice", [posted("owner", 1, "Thanks!")], False),
         ]
         for name, comments, expected in cases:

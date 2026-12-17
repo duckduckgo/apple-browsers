@@ -183,25 +183,27 @@ class Since:
         return f"{'at least ' if self.at_least else ''}{self.date}"
 
 
-def state_since(case: FlagCase, states: Set[str], cutoff: datetime.date, facts: FlagFacts) -> Since:
-    """The first day of the unbroken run of `states` that covers `cutoff`, walking back a week at a time.
+def state_since(case: FlagCase, states: Set[str], today: datetime.date, facts: FlagFacts) -> Since:
+    """The first day of the unbroken run of `states` that reaches `today`, walking back a week at a time.
 
     `at_least` when the run reaches past the readable history, or past a year.
     """
-    start = cutoff
+    start = today
     for _ in range(WEEKS_OF_STATE_HISTORY):
         earlier = facts.state_at(case, start - weeks(1))
         if earlier is None:
             return Since(start, at_least=True)
         if earlier not in states:
-            for offset in range(6, 0, -1):
-                day = start - datetime.timedelta(days=offset)
-                state = facts.state_at(case, day)
+            # Walk forward from the day after the break, so a state that flipped twice that week isn't skipped.
+            run_start = start
+            for offset in range(1, 7):
+                state = facts.state_at(case, start - datetime.timedelta(days=offset))
                 if state is None:
-                    return Since(start, at_least=True)
-                if state in states:
-                    return Since(day, at_least=False)
-            return Since(start, at_least=False)
+                    return Since(run_start, at_least=True)
+                if state not in states:
+                    break
+                run_start = start - datetime.timedelta(days=offset)
+            return Since(run_start, at_least=False)
         start -= weeks(1)
     return Since(start, at_least=True)
 
@@ -292,6 +294,8 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
 
 
 POSTPONE = "Not ready yet? Set a later due date"
+# The earlier wording stays until notices posted with it are older than WEEKS_BETWEEN_NOTICES.
+POSTPONE_MARKERS = (POSTPONE, "Not now? Move the due date later")
 POSTPONE_OR_KEEP = f"{POSTPONE}, or mark the flag as permanent (Is permanent: True) if it's here to stay."
 
 
@@ -313,10 +317,9 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
             "option to get a PR opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state == ON_FOR_EVERYONE:
-        cutoff = today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE)
-        if facts.state_at(case, cutoff) != ON_FOR_EVERYONE:
+        since = state_since(case, {ON_FOR_EVERYONE}, today, facts)
+        if since.date > today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE):
             return []
-        since = state_since(case, {ON_FOR_EVERYONE}, cutoff, facts)
         return [notice(task, case.name, case.platform, [
             f"{name} has been on for everyone in the remote config since {since} "
             f"({weeks_since(since.date, today)}). "
@@ -324,10 +327,9 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
             "option to get a PR opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state in OFF_STATES:
-        cutoff = today - weeks(OFF_WEEKS_BEFORE_NOTICE)
-        if facts.state_at(case, cutoff) not in OFF_STATES:
+        since = state_since(case, set(OFF_STATES), today, facts)
+        if since.date > today - weeks(OFF_WEEKS_BEFORE_NOTICE):
             return []
-        since = state_since(case, set(OFF_STATES), cutoff, facts)
         return [notice(task, case.name, case.platform, [
             f"{name} has been off since {since} ({weeks_since(since.date, today)}, today: {state}). "
             "Looks like it isn't going to ship. Remove the flag yourself, or pick an Auto Removal "
@@ -387,7 +389,8 @@ def notice_already_posted(action: Action, stories: Iterable[Story], today: datet
     """
     since = today - weeks(WEEKS_BETWEEN_NOTICES)
     owner = f'data-asana-gid="{action.owner_gid}"'
-    return any(story.kind == COMMENT_ADDED and story.created_on > since and POSTPONE in story.text
+    return any(story.kind == COMMENT_ADDED and story.created_on > since
+               and any(marker in story.text for marker in POSTPONE_MARKERS)
                and owner in story.html_text for story in stories)
 
 

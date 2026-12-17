@@ -183,6 +183,7 @@ class FlagCode:
         self._removals: Dict[Tuple[str, Optional[str]], Optional[Removal]] = {}
         self._mentions: Dict[str, bool] = {}
         self._public_tags: Dict[str, List[Tuple[str, datetime.date]]] = {}
+        self._commit_before: Dict[datetime.date, str] = {}
 
     def git(self, *args: str) -> str:
         result = subprocess.run(["git", "-C", self.repo_path, *args], capture_output=True, text=True)
@@ -232,7 +233,9 @@ class FlagCode:
 
     def case_at(self, platform: str, case: str, day: datetime.date) -> Optional[FlagCase]:
         """The flag as defined on the last commit before `day`, or None if it didn't exist yet."""
-        sha = self.git("rev-list", "-1", f"--before={day.isoformat()}", self.ref).strip()
+        if day not in self._commit_before:
+            self._commit_before[day] = self.git("rev-list", "-1", f"--before={day.isoformat()}", self.ref).strip()
+        sha = self._commit_before[day]
         config = self.configs_at(platform, sha).get(case) if sha else None
         if not config:
             return None

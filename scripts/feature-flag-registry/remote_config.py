@@ -108,6 +108,7 @@ class PrivacyConfigHistory:
         self.repo_path = repo_path
         self._files: Dict[Tuple[str, str], Dict[str, str]] = {}
         self._json: Dict[Tuple[str, str], Optional[dict]] = {}
+        self._commit_before: Dict[datetime.date, str] = {}
 
     def git(self, *args: str) -> str:
         result = subprocess.run(["git", "-C", self.repo_path, *args], capture_output=True, text=True)
@@ -116,7 +117,9 @@ class PrivacyConfigHistory:
     def state_at(self, platform: str, key: Optional[Tuple[str, str]], day: datetime.date) -> Optional[RemoteState]:
         if not self.repo_path or not key:
             return None
-        sha = self.git("rev-list", "-1", f"--before={day.isoformat()}", "HEAD").strip()
+        if day not in self._commit_before:
+            self._commit_before[day] = self.git("rev-list", "-1", f"--before={day.isoformat()}", "HEAD").strip()
+        sha = self._commit_before[day]
         if not sha:
             return None
         feature_key = key[0]

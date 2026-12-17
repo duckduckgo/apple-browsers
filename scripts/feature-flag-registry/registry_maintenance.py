@@ -72,7 +72,11 @@ class Facts:
             remote_then = self.history.state_at(case.platform, self.subfeature_keys.get(then.source), day)
             if remote_then is None:
                 return None
-        return rules.flag_state(then, remote_then, self.code.latest_public_version(case.platform, day))
+        latest_public = self.code.latest_public_version(case.platform, day)
+        # Before the oldest public tag read, a minimum version can't be checked, so the state is unknown.
+        if remote_then and remote_then.min_version and latest_public is None:
+            return None
+        return rules.flag_state(then, remote_then, latest_public)
 
     def mentioned_in_code(self, name: str) -> bool:
         return self.code.mentioned_in_code(name)

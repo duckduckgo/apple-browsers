@@ -465,6 +465,12 @@ class AsanaTaskTests(unittest.TestCase):
 
         self.assertEqual(asana_registry.author_gid(notes), "42")
 
+    def test_an_author_label_without_bold_is_read(self):
+        notes = ('<body>Author: <a href="u" data-asana-gid="42" data-asana-accessible="true" '
+                 'data-asana-type="user">@Someone</a>\nFlag name: f</body>')
+
+        self.assertEqual(asana_registry.author_gid(notes), "42")
+
 
 class PrivacyConfigHistoryTests(unittest.TestCase):
     LAYOUTS = {

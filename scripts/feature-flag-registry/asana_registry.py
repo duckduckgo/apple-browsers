@@ -28,9 +28,9 @@ TASK_FIELDS = ",".join([
     "custom_fields.gid", "custom_fields.enum_value.gid", "custom_fields.enum_value.name",
     "custom_fields.date_value.date",
 ])
-# Older tasks label the line "Owner:"; with several people on it, the first one is the owner.
-AUTHOR_MENTION = re.compile(r'(?:Author|Owner):\s*</strong>\s*<a [^>]*data-asana-gid="(\d+)"[^>]*data-asana-type="user"'
-                            r'|(?:Author|Owner):\s*</strong>\s*<a [^>]*data-asana-type="user"[^>]*data-asana-gid="(\d+)"')
+# Older tasks label the line "Owner:", or leave the label plain; with several people on it, the first one is the owner.
+AUTHOR_MENTION = re.compile(r'(?:Author|Owner):\s*(?:</strong>)?\s*<a [^>]*data-asana-gid="(\d+)"[^>]*data-asana-type="user"'
+                            r'|(?:Author|Owner):\s*(?:</strong>)?\s*<a [^>]*data-asana-type="user"[^>]*data-asana-gid="(\d+)"')
 
 
 class AsanaError(RuntimeError):

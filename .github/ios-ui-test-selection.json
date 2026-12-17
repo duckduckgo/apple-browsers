@@ -58,9 +58,6 @@
       "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
       "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
       "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
-    ],
-    "UITestOverridesUITests": [
-      "testLaunchOverridesEnableFeatureAndSetExperimentCohort"
     ]
   }
 }

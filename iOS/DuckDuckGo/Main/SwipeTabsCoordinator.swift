@@ -877,8 +877,9 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
                                                    homeButton: AIChatTabHomeButtonFeature(featureFlagger: omnibarDependencies.featureFlagger))
         )
         header.isUserInteractionEnabled = false
-        // iPhone Duo's vertical bar keeps showing the Duck.ai buttons when the destination is also a Duck.ai tab.
-        let hostsControlsInVerticalBar = coordinator.toolbarHandler.verticalBarButtonsOverride != nil
+        // When iPhone Duo's vertical bar hosts the controls, from a web tab or a Duck.ai tab, it shows the Duck.ai buttons once the swipe lands.
+        let toolbarHandler: any ToolbarStateHandling = coordinator.toolbarHandler
+        let hostsControlsInVerticalBar = toolbarHandler.hostsButtonsInVerticalBar || toolbarHandler.verticalBarButtonsOverride != nil
         header.hostsButtonsInVerticalBar = hostsControlsInVerticalBar
 
         let headerHeight = max(coordinator.aiChatTabChatHeaderContainer.bounds.height, 60)

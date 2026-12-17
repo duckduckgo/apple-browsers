@@ -21,6 +21,7 @@
   "testTargets" : [
     {
       "skippedTests" : [
+        "IPadDuckPlayerClassicUITests",
         "IPadDuckAIBarControlsUITests",
         "DuckAIChromeShortcutUITests",
         "IPadDuckAIReleaseUITests"

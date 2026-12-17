@@ -232,7 +232,6 @@ private struct QuickSetupAddressBarPositionSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var contentHeight: CGFloat = 0
-    @State private var bottomSafeArea: CGFloat = 0
 
     let pickerViewModel: OnboardingAddressBarPositionPickerViewModel
 
@@ -257,11 +256,13 @@ private struct QuickSetupAddressBarPositionSheet: View {
             .padding([.top, .trailing], QuickSetupSheetMetrics.closeButtonPadding)
         }
         .background(Color(designSystemColor: .backgroundSheets).ignoresSafeArea())
-        .background(GeometryReader { proxy in
-            Color.clear.onAppear { bottomSafeArea = proxy.safeAreaInsets.bottom }
-                .onChange(of: proxy.safeAreaInsets.bottom) { bottomSafeArea = $0 }
-        })
         .fittedDetent(height: contentHeight)
+    }
+
+    private var windowBottomSafeArea: CGFloat {
+        // On iPad the sheet floats above the window's bottom edge, so none of the window's inset is inside it.
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return 0 }
+        return UIApplication.shared.firstKeyWindow?.safeAreaInsets.bottom ?? 0
     }
 
     private var content: some View {
@@ -289,7 +290,8 @@ private struct QuickSetupAddressBarPositionSheet: View {
         .padding(.horizontal, QuickSetupSheetMetrics.horizontalPadding)
         .padding(.top, QuickSetupSheetMetrics.topPadding)
         // The sheet keeps the home indicator area below the content, so that space counts toward the bottom padding.
-        .padding(.bottom, max(QuickSetupSheetMetrics.bottomPadding - bottomSafeArea, 0))
+        // It's read from the window: the sheet's own inset changes with its detent, which follows this content's height.
+        .padding(.bottom, max(QuickSetupSheetMetrics.bottomPadding - windowBottomSafeArea, 0))
         .background(GeometryReader { proxy in
             Color.clear.onAppear { contentHeight = proxy.size.height }
                 .onChange(of: proxy.size.height) { contentHeight = $0 }

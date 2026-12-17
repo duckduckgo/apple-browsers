@@ -51,9 +51,31 @@ public final class BrowserToolInvoker {
         if request.capability == .requestAccess {
             return (await requestAccess(request, context: context, permissionPrompter: permissionPrompter), nil)
         }
+        if let tool = catalog.tool(for: request.capability), !tool.isBrowserAction {
+            return (await invokeIndependentTool(tool, request, context: context), nil)
+        }
         var trace = BrowserToolCallTrace()
         let response = await invokeTool(request, context: context, permissionPrompter: permissionPrompter, trace: &trace)
         return (response, context.isBurner ? nil : trace)
+    }
+
+    /// A tool that isn't a browser action runs without a prompt or an in-use indicator.
+    private func invokeIndependentTool(_ tool: any BrowserTool, _ request: ExecuteClientToolRequest,
+                                       context: BrowserToolCallContext) async -> ExecuteClientToolResponse {
+        guard !context.isBurner else { return .failure(callId: request.callId, error: .unavailable) }
+        guard Self.isAcceptedInput(request.input, for: tool), tool.acceptsArguments(request.input) else {
+            return .failure(callId: request.callId, error: .invalidArguments)
+        }
+        let result = await tool.execute(arguments: request.input, context: context)
+        guard !Task.isCancelled else { return .failure(callId: request.callId, error: .cancelled) }
+        // Its flag may have turned off while it ran.
+        guard catalog.tool(for: request.capability) != nil else { return .failure(callId: request.callId, error: .unavailable) }
+        switch result {
+        case .success(let value):
+            return .success(callId: request.callId, value: value)
+        case .failure(let error):
+            return .failure(callId: request.callId, error: Self.clientToolError(error))
+        }
     }
 
     private func invokeTool(_ request: ExecuteClientToolRequest,

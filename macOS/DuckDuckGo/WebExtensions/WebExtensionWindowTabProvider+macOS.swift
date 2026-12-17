@@ -35,14 +35,17 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
     private let presentedPopupIdentifiers = NSMapTable<NSPopover, NSString>.weakToStrongObjects()
     private let updateActivity = PassthroughSubject<Void, Never>()
     private var popupCloseCancellable: AnyCancellable?
+    private let popupArrowColorMatcher: WebExtensionPopupArrowColorMatcherProtocol
 
     var updateActivityPublisher: AnyPublisher<Void, Never> { updateActivity.eraseToAnyPublisher() }
 
-    init() {
+    init(popupArrowColorMatcher: WebExtensionPopupArrowColorMatcherProtocol = WebExtensionPopupArrowColorMatcher()) {
+        self.popupArrowColorMatcher = popupArrowColorMatcher
         popupCloseCancellable = NotificationCenter.default.publisher(for: NSPopover.didCloseNotification).sink { [weak self] notification in
             MainActor.assumeMainThread {
                 guard let self, let popup = notification.object as? NSPopover,
                       self.presentedPopupIdentifiers.object(forKey: popup) != nil else { return }
+                self.popupArrowColorMatcher.stop()
                 self.presentedPopupIdentifiers.removeObject(forKey: popup)
                 self.updateActivity.send(())
             }
@@ -223,6 +226,7 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
         popupPopover.contentViewController?.preferredContentSize = popupWebView.intrinsicContentSize
         willPresentPopup(popupPopover, for: context)
         popupPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
+        popupArrowColorMatcher.start(popover: popupPopover, webView: popupWebView, anchor: button)
 
         let selectedTabChange = windowController.mainViewController.tabCollectionViewModel
             .$selectedTabViewModel

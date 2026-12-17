@@ -23,7 +23,7 @@ import Persistence
 /// The search or Duck.ai mode the New Tab Page omnibar opens in, remembered across tabs.
 final class NewTabPageOmnibarModeStore {
 
-    private static let key = "newTabPageOmnibarMode"
+    static let key = "newTabPageOmnibarMode"
 
     private let keyValueStore: ThrowingKeyValueStoring
 

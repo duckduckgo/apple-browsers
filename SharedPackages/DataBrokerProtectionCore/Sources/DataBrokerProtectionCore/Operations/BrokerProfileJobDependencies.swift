@@ -163,6 +163,7 @@ public struct BrokerProfileJobDependencies: BrokerProfileJobDependencyProviding 
             actionsHandlerMode: .optOut,
             contentBlocking: contentBlocking,
             assistanceObserver: observer,
+            pacing: .userAssisted,
             shouldRunNextStep: shouldRunNextStep
         )
     }

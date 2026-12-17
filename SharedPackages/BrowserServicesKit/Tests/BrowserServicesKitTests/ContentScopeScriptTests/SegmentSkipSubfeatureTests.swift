@@ -117,16 +117,17 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
     }
 
     func testGetSegmentsIgnoresCategoriesSentByThePage() async throws {
-        let lookedUp = expectation(description: "Lookup made")
+        let body = """
+        [{"videoID": "dQw4w9WgXcQ", "segments": [
+          {"segment": [1, 2], "UUID": "sponsor", "category": "sponsor", "actionType": "skip"},
+          {"segment": [3, 4], "UUID": "selfpromo", "category": "selfpromo", "actionType": "skip"}
+        ]}]
+        """
         let provider = SegmentSkipSegmentsProvider(load: { request in
-            defer { lookedUp.fulfill() }
-            let url = request.url!.absoluteString
-            XCTAssertTrue(url.contains("%22sponsor%22"), url)
-            XCTAssertFalse(url.contains("selfpromo"), url)
-            return (Data("[]".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         })
-        _ = try await getSegments(makeSubfeature(provider: provider), params: ["videoID": "dQw4w9WgXcQ", "categories": ["selfpromo"]])
-        await fulfillment(of: [lookedUp], timeout: 1)
+        let segments = try await getSegments(makeSubfeature(provider: provider), params: ["videoID": "dQw4w9WgXcQ", "categories": ["selfpromo"]])
+        XCTAssertEqual(segments.map(\.uuid), ["sponsor"])
     }
 
     func testGetSegmentsWithBadParamsThrowsSoBrokerRepliesWithError() async throws {

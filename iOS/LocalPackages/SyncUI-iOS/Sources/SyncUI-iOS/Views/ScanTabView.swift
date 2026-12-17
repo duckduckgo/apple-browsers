@@ -75,14 +75,8 @@ struct ScanTabView: View {
     }
 
     private var introAnimation: some View {
-        Group {
-            if model.isImprovedPairingFlowEnabled {
-                introAnimationCard
-            } else {
-                fullPanelIntroAnimation
-            }
-        }
-        .transition(.opacity)
+        introAnimationCard
+            .transition(.opacity)
     }
 
     private var introAnimationCard: some View {
@@ -107,29 +101,6 @@ struct ScanTabView: View {
         .padding(.top, instructionsHeight)
     }
 
-    private var fullPanelIntroAnimation: some View {
-        ZStack(alignment: .bottom) {
-            introLottie(named: "SyncScanQRCode")
-                .padding(.horizontal, 48)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, instructionsHeight)
-
-            Button {
-                dismissIntroAnimation()
-            } label: {
-                Text(UserText.simplifiedScanQRReadyButton)
-            }
-            .buttonStyle(SecondaryFillButtonStyle(compact: true, fullWidth: false))
-            .padding(.bottom, 24)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(designSystemColor: .surfaceSecondary))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            dismissIntroAnimation()
-        }
-    }
-
     private func introLottie(named name: String) -> some View {
         LottieView {
             try await DotLottieFile.named(name, bundle: .module)
@@ -145,7 +116,6 @@ struct ScanTabView: View {
     private func dismissIntroAnimation() {
         guard showIntroAnimation else { return }
         showIntroAnimation = false
-        model.introAnimationCompleted()
     }
 
     private var isScanningActive: Bool {
@@ -193,11 +163,8 @@ struct ScanTabView: View {
                 if model.isSyncPairingUrlEnabled {
                     SyncOpenAppInstruction(format: UserText.pairingURLScanOpenInstruction, appName: UserText.simplifiedScanQRAppName)
                     SyncPairingURLInstruction(format: UserText.pairingURLScanInstruction)
-                } else if model.isImprovedPairingFlowEnabled {
-                    SyncOpenAppInstruction(format: UserText.simplifiedScanQRInstruction, appName: UserText.simplifiedScanQRAppName)
                 } else {
-                    SyncOpenAppInstruction(format: UserText.simplifiedScanQROpenInstruction, appName: UserText.simplifiedScanQRAppName)
-                    SyncInstructionText(markdown: UserText.simplifiedScanQRStepsInstruction)
+                    SyncOpenAppInstruction(format: UserText.simplifiedScanQRInstruction, appName: UserText.simplifiedScanQRAppName)
                 }
             }
         }
@@ -208,47 +175,23 @@ struct ScanTabView: View {
 
 private struct CameraPermissionDeniedView: View {
 
-    private struct Content {
-        let imageName: String
-        let title: String
-        let message: String
-        let messageColor: DesignSystemColor
-        let buttonTitle: String
-
-        static let legacy = Content(imageName: "SyncCameraPermission",
-                                    title: UserText.cameraPermissionRequired,
-                                    message: UserText.cameraPermissionInstructions,
-                                    messageColor: .textPrimary,
-                                    buttonTitle: UserText.cameraGoToSettingsButton)
-
-        static let improved = Content(imageName: "SyncCameraUnavailable",
-                                      title: UserText.simplifiedCameraDeniedTitle,
-                                      message: UserText.simplifiedCameraDeniedMessage,
-                                      messageColor: .textSecondary,
-                                      buttonTitle: UserText.simplifiedCameraDeniedButton)
-    }
-
     @ObservedObject var model: ScanOrPasteCodeViewModel
-
-    private var content: Content {
-        model.isImprovedPairingFlowEnabled ? .improved : .legacy
-    }
 
     var body: some View {
         VStack(spacing: 0) {
-            Image(content.imageName, bundle: .module)
+            Image("SyncCameraUnavailable", bundle: .module)
                 .padding(.bottom, 20)
 
-            Text(content.title)
+            Text(UserText.simplifiedCameraDeniedTitle)
                 .daxTitle3()
                 .foregroundColor(.white)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 8)
 
-            Text(content.message)
+            Text(UserText.simplifiedCameraDeniedMessage)
                 .daxSubheadRegular()
-                .foregroundColor(Color(designSystemColor: content.messageColor))
+                .foregroundColor(Color(designSystemColor: .textSecondary))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -257,7 +200,7 @@ private struct CameraPermissionDeniedView: View {
             } label: {
                 HStack {
                     Image(uiImage: DesignSystemImages.Glyphs.Size16.openIn)
-                    Text(content.buttonTitle)
+                    Text(UserText.simplifiedCameraDeniedButton)
                 }
             }
             .buttonStyle(PrimaryButtonStyle(compact: true, fullWidth: false))
@@ -388,14 +331,12 @@ private struct QRCornerBrackets: Shape {
 private func scanTabPreviewModel(
     permission: ScanOrPasteCodeViewModel.VideoPermission,
     showCamera: Bool,
-    isImprovedPairingFlowEnabled: Bool = false,
     isSyncPairingUrlEnabled: Bool = false
 ) -> ScanOrPasteCodeViewModel {
     let sampleCode = "eyJyZWNvdmVyeSI6eyJ1c2VyX2lkIjoiNjgwRDQ1QjUtNUU2RS00MzQ3LTlDNDQtQjZGQkU4MEZDNEE3IiwicHJpbWFyeV9rZXkiOiJBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWiJ9fQ=="
     let model = ScanOrPasteCodeViewModel(codeForDisplayOrPasting: sampleCode,
                                          qrCodeString: sampleCode,
                                          source: .connect,
-                                         isImprovedPairingFlowEnabled: isImprovedPairingFlowEnabled,
                                          isSyncPairingUrlEnabled: isSyncPairingUrlEnabled)
     model.videoPermission = permission
     model.showCamera = showCamera
@@ -421,24 +362,12 @@ private struct ScanTabPreview: View {
 }
 
 #Preview("Permission Denied") {
-    ScanTabPreview(model: scanTabPreviewModel(permission: .denied, showCamera: false))
-        .environment(\.colorScheme, .dark)
-}
-
-#Preview("Permission Denied - Improved Pairing Flow") {
-    ScanTabPreview(model: scanTabPreviewModel(permission: .denied, showCamera: false, isImprovedPairingFlowEnabled: true),
-                   showIntroAnimation: true)
+    ScanTabPreview(model: scanTabPreviewModel(permission: .denied, showCamera: false), showIntroAnimation: true)
         .environment(\.colorScheme, .dark)
 }
 
 #Preview("Intro Animation") {
     ScanTabPreview(model: scanTabPreviewModel(permission: .authorised, showCamera: true), showIntroAnimation: true)
-        .environment(\.colorScheme, .dark)
-}
-
-#Preview("Intro Animation - Improved Pairing Flow") {
-    ScanTabPreview(model: scanTabPreviewModel(permission: .authorised, showCamera: true, isImprovedPairingFlowEnabled: true),
-                   showIntroAnimation: true)
         .environment(\.colorScheme, .dark)
 }
 

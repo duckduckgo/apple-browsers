@@ -154,6 +154,9 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "Välilehdet ja tiedot tyhjennetty";
 
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "Piilota työkalupalkit";
+
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "Avaa taustalla";
 
@@ -502,6 +505,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "Piilota keskustelut";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "Uusi";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "Näytä keskustelut";
 
@@ -579,6 +585,12 @@
 
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Perustelut";
+
+/* Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read */
+"aichat.shareSheet.filesNotAttached" = "Tiedostoja ei voitu liittää";
+
+/* Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma' */
+"aichat.shareSheet.modelSwitch.privacyPreserving.subtitle" = "%@ ei voi lukea näitä tiedostoja. Ei palveluntarjoajan näkyvyyttä -ominaisuus ei ole käytössä, ennen kuin vaihdat takaisin.";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "Synkronoi toisen laitteen kanssa";
@@ -6031,9 +6043,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI-ilmoitus";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Poista palvelimen tiedot";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Uusi laite on lisätty Sync & Backupiin.";
 
@@ -6141,12 +6150,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Palvelimen tiedot poistettu";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Kaikkien Sync & Backup -toimintoa käyttävien laitteiden yhteys katkaistaan ja synkronoidut tietosi poistetaan palvelimelta.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Poistetaanko Sync & Backup -toiminto käytöstä ja poistetaanko palvelintiedot?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Palautuskoodi kopioitu";
@@ -6343,14 +6346,14 @@
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Näytä alkuperäinen sivu";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Käännä sivu";
+
+/* What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
 "translation.menu.translate-page.language" = "Käännä sivu (%@)";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Käännetään…";
-
-/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
-"translation.menu.translate-page" = "Käännä sivu";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

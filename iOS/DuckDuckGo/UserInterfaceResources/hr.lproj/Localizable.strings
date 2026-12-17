@@ -154,6 +154,9 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "Kartice i podaci su obrisani";
 
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "Sakrij alatne trake";
+
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "Otvori u pozadini";
 
@@ -502,6 +505,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "Sakrij čavrljanja";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "Novo";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "Prikaži čavrljanja";
 
@@ -579,6 +585,12 @@
 
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Rasuđivanje";
+
+/* Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read */
+"aichat.shareSheet.filesNotAttached" = "Datoteke nije bilo moguće priložiti";
+
+/* Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma' */
+"aichat.shareSheet.modelSwitch.privacyPreserving.subtitle" = "%@ ne može čitati ove datoteke. Nulta vidljivost pružatelja neće se primjenjivati dok se ne vratiš.";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "Sinkronizacija s drugim uređajem";
@@ -6031,9 +6043,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI upozorenje";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Brisanje podataka poslužitelja";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Novi uređaj dodan je u Sync & Backup.";
 
@@ -6141,12 +6150,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Podaci poslužitelja su izbrisani";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Svi uređaji koji koriste Sync & Backup bit će isključeni, a tvoji sinkronizirani podaci bit će izbrisani s poslužitelja.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Isključi Sync & Backup i izbriši podatke poslužitelja?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Šifra za oporavak je kopirana";
@@ -6343,14 +6346,14 @@
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Prikaži izvornu stranicu";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Prevedi stranicu";
+
+/* What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
 "translation.menu.translate-page.language" = "Prevedi stranicu (%@)";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Prevođenje…";
-
-/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
-"translation.menu.translate-page" = "Prevedi stranicu";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

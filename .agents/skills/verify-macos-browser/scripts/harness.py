@@ -357,6 +357,11 @@ class Mac:
         return self._act(what, "clickel", target, *([f"nth={nth}"] if nth is not None else []),
                          *([f"mods={mods}"] if mods else []), *([f"button={button}"] if button != "left" else []))
 
+    def hover(self, target, nth=None):
+        """Move the real pointer to the element's center without clicking: opens a menu item's submenu when the item
+        has its own action, which a click would run instead."""
+        return self._act(f"hover({target!r})", "hover", target, *([f"nth={nth}"] if nth is not None else []))
+
     def drag(self, target, nth=None, to=None, to_nth=None, by=None):
         """A real mouse drag from the element's center to another element's center (to=, to_nth=) or by (dx, dy)
         points (by=): a tab onto another window's tab bar, or out of the bar to tear it off."""

@@ -102,14 +102,20 @@ def log_action(action: rules.Action, dry_run: bool, suffix: str = "") -> None:
 
 def comment_once(asana: AsanaClient, action: rules.Action, today: datetime.date) -> None:
     """Comment unless an earlier run already did, so a run retried after a failed follow-up write doesn't repeat it."""
-    comments = asana.comments(action.task_gid)
+    stories = asana.stories(action.task_gid)
     if action.kind == rules.NOTIFY:
-        already_posted = rules.notice_already_posted(action, comments, today)
+        already_posted = rules.notice_already_posted(action, stories, today)
     else:
-        fingerprint = rules.comment_fingerprint(action.html_text)
-        already_posted = any(fingerprint in comment.text for comment in comments)
+        already_posted = rules.already_commented(action, stories)
     if not already_posted:
         asana.comment(action.task_gid, action.html_text)
+
+
+def keep_reopened_tasks_open(asana: AsanaClient, actions: List[rules.Action]) -> List[rules.Action]:
+    """Report a task a person reopened after an earlier run completed it, instead of completing it on every run."""
+    return [rules.reopened_report(action)
+            if action.kind == rules.CLOSE and rules.reopened_after_close(action, asana.stories(action.task_gid))
+            else action for action in actions]
 
 
 def execute(asana: AsanaClient, actions: List[rules.Action], today: datetime.date, dry_run: bool) -> None:
@@ -202,7 +208,7 @@ def main() -> int:
     try:
         facts = Facts(FlagCode(repo_path), history, {platform: fetch_config(platform) for platform in ("iOS", "macOS")})
         tasks = load_tasks(asana, only_task_gid, fallback_owner or asana.project_owner_gid())
-        actions = plan(tasks, facts, today)
+        actions = keep_reopened_tasks_open(asana, plan(tasks, facts, today))
         notices, held = rules.select_notices(actions, {task.gid: task for task in tasks}, today)
         if not notify_owners:
             logger.info("Owner notices are off for this run; holding back %d.", len(notices))

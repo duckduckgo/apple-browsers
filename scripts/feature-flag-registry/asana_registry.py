@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from typing import Dict, Iterator, List, Optional
 
-from rules import Comment, RegistryTask
+from rules import RegistryTask, Story
 
 ASANA_BASE = "https://app.asana.com/api/1.0"
 
@@ -101,12 +101,12 @@ class AsanaClient:
         owner = self._request("GET", f"/projects/{REGISTRY_PROJECT_GID}", params={"opt_fields": "owner.gid"})
         return (owner["data"].get("owner") or {}).get("gid")
 
-    def comments(self, task_gid: str) -> List[Comment]:
-        return [Comment(story.get("text", ""), story.get("html_text", ""),
-                        datetime.date.fromisoformat(story["created_at"][:10]))
+    def stories(self, task_gid: str) -> List[Story]:
+        """The task's stories, oldest first."""
+        return [Story(story.get("resource_subtype", ""), story.get("text", ""), story.get("html_text", ""),
+                      datetime.date.fromisoformat(story["created_at"][:10]))
                 for story in self._pages(f"/tasks/{task_gid}/stories",
-                                         {"opt_fields": "resource_subtype,text,html_text,created_at", "limit": 100})
-                if story.get("resource_subtype") == "comment_added"]
+                                         {"opt_fields": "resource_subtype,text,html_text,created_at", "limit": 100})]
 
     def task(self, gid: str) -> dict:
         return self._request("GET", f"/tasks/{gid}", params={"opt_fields": f"completed,{TASK_FIELDS}"})["data"]

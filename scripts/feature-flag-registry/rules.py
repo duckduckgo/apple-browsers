@@ -313,22 +313,46 @@ def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
 REPORT_ITEM = re.compile(r'<li><a [^>]*data-asana-gid="(\d+)"[^>]*>.*?</a>(.*?)</li>', re.S)
 
 
+COMMENT_ADDED = "comment_added"
+MARKED_INCOMPLETE = "marked_incomplete"
+
+
 @dataclass(frozen=True)
-class Comment:
+class Story:
+    kind: str
     text: str
     html_text: str
     created_on: datetime.date
 
 
-def notice_already_posted(action: Action, comments: Iterable[Comment], today: datetime.date) -> bool:
+def notice_already_posted(action: Action, stories: Iterable[Story], today: datetime.date) -> bool:
     """A notice to the same owner in the last 4 weeks, from a run that then failed to set Last reviewed.
 
     Notice wording changes from day to day, so this matches the owner's mention and the postpone line, not the text.
     """
     since = today - weeks(WEEKS_BETWEEN_NOTICES)
     owner = f'data-asana-gid="{action.owner_gid}"'
-    return any(comment.created_on > since and POSTPONE in comment.text and owner in comment.html_text
-               for comment in comments)
+    return any(story.kind == COMMENT_ADDED and story.created_on > since and POSTPONE in story.text
+               and owner in story.html_text for story in stories)
+
+
+def already_commented(action: Action, stories: Iterable[Story]) -> bool:
+    fingerprint = comment_fingerprint(action.html_text)
+    return any(story.kind == COMMENT_ADDED and fingerprint in story.text for story in stories)
+
+
+def reopened_after_close(action: Action, stories: List[Story]) -> bool:
+    """A person marked the task incomplete after an earlier run posted this completion's comment."""
+    fingerprint = comment_fingerprint(action.html_text)
+    closed_at = next((index for index, story in enumerate(stories)
+                      if story.kind == COMMENT_ADDED and fingerprint in story.text), None)
+    return closed_at is not None and any(story.kind == MARKED_INCOMPLETE for story in stories[closed_at + 1:])
+
+
+def reopened_report(action: Action) -> Action:
+    return Action(REPORT, action.task_gid, action.flag, action.platform,
+                  "was reopened after this job completed it for the flag's removal. Complete it again, or update "
+                  "the title if it now tracks another flag")
 
 
 def comment_fingerprint(html_text: str) -> str:

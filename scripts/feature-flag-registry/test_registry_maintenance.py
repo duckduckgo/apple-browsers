@@ -484,7 +484,7 @@ class RecordingAsana:
 
     def __init__(self, fail_once=()):
         self.writes = []
-        self.stored_comments = {}
+        self.stored_stories = {}
         self.fail_once = set(fail_once)
 
     def fail_if_asked(self, method):
@@ -498,8 +498,13 @@ class RecordingAsana:
     def task(self, gid):
         return {"html_notes": ""}
 
-    def comments(self, task_gid):
-        return self.stored_comments.get(task_gid, [])
+    def stories(self, task_gid):
+        return self.stored_stories.get(task_gid, [])
+
+    def reopen(self, task_gid):
+        """A person marks the task incomplete."""
+        story = rules.Story(rules.MARKED_INCOMPLETE, "", "", datetime.date.today())
+        self.stored_stories.setdefault(task_gid, []).append(story)
 
     def enum_option_gids(self, field_gid):
         return {"iOS": "ios-option", "macOS": "macos-option"}
@@ -509,8 +514,8 @@ class RecordingAsana:
         # Asana stores the mention as a link that reads as the person's name.
         stored_html = html_text.replace('<a data-asana-gid="owner"/>',
                                         '<a data-asana-gid="owner" data-asana-type="user">@Owner</a>')
-        comment = rules.Comment(rules.plain_text(stored_html), stored_html, datetime.date.today())
-        self.stored_comments.setdefault(task_gid, []).append(comment)
+        comment = rules.Story(rules.COMMENT_ADDED, rules.plain_text(stored_html), stored_html, datetime.date.today())
+        self.stored_stories.setdefault(task_gid, []).append(comment)
 
     def complete(self, task_gid):
         self.writes.append(("complete", task_gid))
@@ -597,6 +602,31 @@ class MainRunTests(unittest.TestCase):
                 self.assertEqual(writes.count(("comment", "1")), 1)
                 self.assertEqual(writes.count((failing_write, "1")), 2)
 
+    def test_a_task_reopened_after_the_job_completed_it_is_reported_not_completed_again(self):
+        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
+        registry_task = task("1", created=datetime.date(2026, 1, 1))
+        asana = RecordingAsana()
+        write_run = {"FFR_DRY_RUN": "0"}
+
+        self.run_main([registry_task], FakeFacts(removal=removal), write_run, asana)
+        asana.reopen("1")
+        asana.writes.clear()
+        exit_code, writes, log = self.run_main([registry_task], FakeFacts(removal=removal), write_run, asana)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual([write for write in writes if write[1] == "1"], [])
+        self.assertIn("1 (someFlag, iOS): did add to report (new)", log)
+
+    def test_a_task_reopened_before_the_job_completed_it_is_still_completed(self):
+        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
+        asana = RecordingAsana()
+        asana.reopen("1")
+
+        _, writes, _ = self.run_main([task("1", created=datetime.date(2026, 1, 1))], FakeFacts(removal=removal),
+                                     {"FFR_DRY_RUN": "0"}, asana)
+
+        self.assertIn(("complete", "1"), writes)
+
     def test_fallback_owner_defaults_to_the_registry_project_owner(self):
         load_tasks = mock.Mock(return_value=[])
 
@@ -656,8 +686,8 @@ class ReviewFixTests(unittest.TestCase):
 
     def test_a_notice_to_the_same_owner_in_the_last_four_weeks_counts_as_posted(self):
         def posted(owner, days_ago, text=f"Wording from an earlier day. {rules.POSTPONE}."):
-            return rules.Comment(text, f'<body><a data-asana-gid="{owner}">@Someone</a> {text}</body>',
-                                 TODAY - datetime.timedelta(days=days_ago))
+            return rules.Story(rules.COMMENT_ADDED, text, f'<body><a data-asana-gid="{owner}">@Someone</a> {text}</body>',
+                               TODAY - datetime.timedelta(days=days_ago))
 
         action = rules.Action(rules.NOTIFY, "1", "f", owner_gid="owner")
         cases = [

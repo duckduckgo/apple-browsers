@@ -265,12 +265,17 @@ final class ToolbarRevealTipPresenter {
         if margins != presentation.popoverLayoutMargins { presentation.popoverLayoutMargins = margins }
     }
 
-    func suspendMenuTip(completion: (() -> Void)? = nil) {
-        guard isMenuButtonTipPresented, let popover, popover.presentingViewController != nil else {
+    private func suspendMenuTip() {
+        guard let popover, popover.presentingViewController != nil else { return }
+        isMenuTipSuspended = true
+        dismissPopover(popover, completion: nil)
+    }
+
+    private func dismissPopover(_ popover: UIViewController?, completion: (() -> Void)?) {
+        guard let popover, popover.presentingViewController != nil else {
             completion?()
             return
         }
-        isMenuTipSuspended = true
         if popover.isBeingDismissed {
             if let completion, popover.transitionCoordinator?.animate(alongsideTransition: nil, completion: { _ in completion() }) != true {
                 completion()
@@ -280,9 +285,11 @@ final class ToolbarRevealTipPresenter {
         }
     }
 
-    func dismissMenuButtonTip(onlyIfPending: Bool = false) {
+    func dismissMenuButtonTip(onlyIfPending: Bool = false, completion: (() -> Void)? = nil) {
         if presentingKind == .menuButton, !onlyIfPending || !isMenuButtonTipPresented {
-            dismiss()
+            dismiss(completion: completion)
+        } else {
+            completion?()
         }
     }
 
@@ -292,14 +299,15 @@ final class ToolbarRevealTipPresenter {
         }
     }
 
-    func dismiss() {
+    func dismiss(completion: (() -> Void)? = nil) {
         presentationTask?.cancel()
         presentationTask = nil
         presentingKind = nil
         menuTipPresenter = nil
         menuTipPassthroughView = nil
         isMenuTipSuspended = false
-        if popover?.presentingViewController != nil { popover?.dismiss(animated: false) }
+        let dismissedPopover = popover
         popover = nil
+        dismissPopover(dismissedPopover, completion: completion)
     }
 }

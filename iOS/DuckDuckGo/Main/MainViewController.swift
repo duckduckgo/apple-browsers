@@ -7308,7 +7308,6 @@ extension MainViewController: OmniBarDelegate {
     }
 
     @objc func onMenuPressed() {
-        toolbarRevealTipPresenter.dismissMenuButtonTip(onlyIfPending: true)
         viewCoordinator.menuToolbarButton.isEnabled = false
         omniBar.cancel()
 
@@ -7322,7 +7321,7 @@ extension MainViewController: OmniBarDelegate {
         }
         performCancel()
         ActionMessageView.dismissAllMessages()
-        toolbarRevealTipPresenter.suspendMenuTip { [weak self] in
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
             self?.launchBrowsingMenu()
         }
     }
@@ -7407,7 +7406,6 @@ extension MainViewController: OmniBarDelegate {
             self.browsingMenuDidClose(on: tab)
             self.showMenuHighlighterIfNeeded()
             self.viewCoordinator.menuToolbarButton.isEnabled = true
-            self.view.setNeedsLayout()
             if !wasActionSelected {
                 PixelKit.fire(Pixel.Event.browsingMenuDismissed)
             }
@@ -7468,7 +7466,6 @@ extension MainViewController: OmniBarDelegate {
                                       self.browsingMenuDidClose(on: tab)
                                       self.showMenuHighlighterIfNeeded()
                                       self.viewCoordinator.menuToolbarButton.isEnabled = true
-                                      self.view.setNeedsLayout()
                                       if !wasActionSelected {
                                           PixelKit.fire(Pixel.Event.browsingMenuDismissed)
                                       }

@@ -1074,6 +1074,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(close.isHittable, "The Close button should remain usable after the automatic scroll.")
         close.tap()
         XCTAssertTrue(menuList.waitForNonExistence(timeout: timeout))
+        XCTAssertFalse(menuTip.waitForExistence(timeout: 2), "Opening the menu should dismiss the tip for the day.")
         hideToolbarFromMenu {
             XCTAssertTrue(bookmark.waitForHittable(timeout: self.timeout))
             XCTAssertEqual(bookmark.frame.minY, defaultBookmarkFrame.minY, accuracy: 2, "Reopening should start at the normal position.")
@@ -1117,11 +1118,6 @@ class FloatingUIXCUITestCase: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
 
-        menuButton.tap()
-        let closeMenu = app.buttons["Close"].firstMatch
-        XCTAssertTrue(closeMenu.waitForHittable(timeout: timeout))
-        closeMenu.tap()
-        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
         if barPosition == .top {
             searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let dismissAddressBar = element(withIdentifier: AccessibilityID.utiDismiss)

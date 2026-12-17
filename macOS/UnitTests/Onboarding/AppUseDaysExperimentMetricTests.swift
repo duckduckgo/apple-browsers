@@ -116,10 +116,15 @@ final class AppUseDaysExperimentMetricTests: XCTestCase {
     }
 
     private func expectedAppUseDaysPixels() -> [FiredPixel] {
-        let experiment = MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment.rawValue
+        let experiments = [
+            MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment.rawValue,
+            MacOSBrowserConfigSubfeature.onboardingThemeVariantExperiment.rawValue
+        ]
         let windows: [(window: ConversionWindow, thresholds: ClosedRange<NumberOfCalls>)] = [(1...14, 1...14), (1...7, 1...7), (8...14, 1...7)]
-        return windows.flatMap { window, thresholds in
-            thresholds.map { FiredPixel(subfeatureID: experiment, metric: "app_use_days", window: window, threshold: $0) }
+        return experiments.flatMap { experiment in
+            windows.flatMap { window, thresholds in
+                thresholds.map { FiredPixel(subfeatureID: experiment, metric: "app_use_days", window: window, threshold: $0) }
+            }
         }
     }
 }

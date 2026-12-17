@@ -7,8 +7,7 @@ name: Feature Flag Registry Maintenance
 #
 # Manual only for now: runs default to dry-run (no Asana writes); uncheck
 # dry_run to write for real. Owner notices go out only when notify_owners is
-# checked. Once the runs look right, it's meant to run weekly on Wednesdays at
-# 07:00 UTC, after Monday's release and Tuesday's fixes.
+# checked.
 
 on:
   workflow_dispatch:

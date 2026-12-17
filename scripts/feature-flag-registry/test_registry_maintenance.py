@@ -356,6 +356,35 @@ class AsanaTaskTests(unittest.TestCase):
         self.assertEqual(asana_registry.registry_task({**raw, "html_notes": ""}, "99").owner_gid, "99")
 
 
+class PrivacyConfigHistoryTests(unittest.TestCase):
+    LAYOUTS = {
+        "single override file": {
+            "features/ai-chat.json": '{"state": "enabled", "features": {"sub": {"state": "disabled"}}}',
+            "overrides/ios-override.json": '{"features": {"aiChat": {"features": {"sub": {"state": "enabled"}}}}}',
+        },
+        "one jsonc file per feature": {
+            "features/ai-chat.jsonc": '{"state": "enabled", "features": {"sub": {"state": "disabled"}}}',
+            "overrides/ios-override.jsonc": '{"unprotectedTemporary": []}',
+            "overrides/ios/ai-chat.jsonc": '{\n  // note\n  "features": {"sub": {"state": "enabled"}}\n}',
+        },
+    }
+
+    def test_reads_both_override_layouts(self):
+        for layout, files in self.LAYOUTS.items():
+            with self.subTest(layout), tempfile.TemporaryDirectory() as repo:
+                for path, text in files.items():
+                    Path(repo, path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(repo, path).write_text(text)
+                subprocess.run(["git", "-C", repo, "init", "-q"], check=True)
+                subprocess.run(["git", "-C", repo, "add", "-A"], check=True)
+                subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m",
+                                "config"], check=True, env={**os.environ, "GIT_COMMITTER_DATE": "2026-01-01T00:00:00"})
+
+                state = remote_config.PrivacyConfigHistory(repo).state_at("iOS", ("aiChat", "sub"), TODAY)
+
+                self.assertEqual(state, RemoteState("enabled", "enabled"))
+
+
 class RemovalHistoryTests(unittest.TestCase):
     def git(self, repo, *args):
         subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True)

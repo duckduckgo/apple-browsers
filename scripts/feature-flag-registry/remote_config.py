@@ -15,7 +15,8 @@ CDN_URLS = {
     "iOS": "https://staticcdn.duckduckgo.com/trackerblocking/config/v6/ios-config.json",
     "macOS": "https://staticcdn.duckduckgo.com/trackerblocking/config/v6/macos-config.json",
 }
-OVERRIDE_FILES = {"iOS": "overrides/ios-override.json", "macOS": "overrides/macos-override.json"}
+OVERRIDE_NAMES = {"iOS": "ios", "macOS": "macos"}
+CONFIG_EXTENSIONS = (".json", ".jsonc")
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,7 @@ class PrivacyConfigHistory:
 
     def __init__(self, repo_path: Optional[str]):
         self.repo_path = repo_path
-        self._feature_files: Dict[str, Dict[str, str]] = {}
+        self._files: Dict[Tuple[str, str], Dict[str, str]] = {}
         self._json: Dict[Tuple[str, str], Optional[dict]] = {}
 
     def git(self, *args: str) -> str:
@@ -119,22 +120,39 @@ class PrivacyConfigHistory:
             return None
         feature_key = key[0]
         try:
-            overrides = self._read_json(sha, OVERRIDE_FILES[platform])
-            base_path = self._features_by_key(sha).get(feature_key)
+            readable, override = self._platform_override(sha, OVERRIDE_NAMES[platform], feature_key)
+            base_path = self._files_by_key(sha, "features/").get(feature_key)
             base = self._read_json(sha, base_path) if base_path else None
         except ValueError:
             return None
-        if overrides is None:
+        if not readable:
             return None
-        feature = build_feature(base, (overrides.get("features") or {}).get(feature_key))
+        feature = build_feature(base, override)
         return remote_state({"features": {feature_key: feature} if feature else {}}, key)
 
-    def _features_by_key(self, sha: str) -> Dict[str, str]:
-        if sha not in self._feature_files:
-            paths = self.git("ls-tree", "--name-only", sha, "features/").split()
-            self._feature_files[sha] = {camel_case(PurePosixPath(path).stem): path
-                                        for path in paths if path.endswith(".json")}
-        return self._feature_files[sha]
+    def _platform_override(self, sha: str, name: str, feature_key: str) -> Tuple[bool, Optional[dict]]:
+        """(whether the platform's overrides were found, the feature's override).
+
+        Overrides are one file per feature in `overrides/<platform>/`, or before that, the `features` of a single
+        `overrides/<platform>-override.json`.
+        """
+        per_feature = self._files_by_key(sha, f"overrides/{name}/")
+        if per_feature:
+            path = per_feature.get(feature_key)
+            return True, self._read_json(sha, path) if path else None
+        for extension in CONFIG_EXTENSIONS:
+            single_file = self._read_json(sha, f"overrides/{name}-override{extension}")
+            if single_file is not None:
+                return True, (single_file.get("features") or {}).get(feature_key)
+        return False, None
+
+    def _files_by_key(self, sha: str, directory: str) -> Dict[str, str]:
+        """Feature key to file path, for the config files in `directory`."""
+        if (sha, directory) not in self._files:
+            paths = self.git("ls-tree", "--name-only", sha, directory).split()
+            self._files[(sha, directory)] = {camel_case(PurePosixPath(path).stem): path
+                                             for path in paths if path.endswith(CONFIG_EXTENSIONS)}
+        return self._files[(sha, directory)]
 
     def _read_json(self, sha: str, path: str) -> Optional[dict]:
         if (sha, path) not in self._json:

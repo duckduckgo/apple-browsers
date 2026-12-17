@@ -66,11 +66,11 @@ internal class WebCacheManager {
         dataClearingWideEventService?.update(.clearDeviceHashSalts, result: deviceHashSaltsResult)
 
         dataClearingWideEventService?.start(.clearSafelyRemovableWebsiteData)
-        let safelyRemovableResult = await removeAllSafelyRemovableDataTypes()
+        let safelyRemovableResult = await removeSafelyRemovableDataTypes(for: baseDomains)
         dataClearingWideEventService?.update(.clearSafelyRemovableWebsiteData, result: safelyRemovableResult)
 
         dataClearingWideEventService?.start(.clearFireproofableDataForNonFireproofDomains)
-        let fireproofableDataResult = await removeLocalStorageAndIndexedDBForNonFireproofDomains()
+        let fireproofableDataResult = await removeLocalStorageAndIndexedDBForNonFireproofDomains(in: baseDomains)
         dataClearingWideEventService?.update(.clearFireproofableDataForNonFireproofDomains, result: fireproofableDataResult)
 
         dataClearingWideEventService?.start(.clearCookiesForNonFireproofedDomains)
@@ -190,26 +190,33 @@ internal class WebCacheManager {
     }
 
     @MainActor
-    private func removeAllSafelyRemovableDataTypes() async -> Result<Void, Error> {
+    private func removeSafelyRemovableDataTypes(for baseDomains: Set<String>?) async -> Result<Void, Error> {
         let safelyRemovableTypes = WKWebsiteDataStore.safelyRemovableWebsiteDataTypes
 
-        // Remove all data except cookies, local storage, and IndexedDB for all domains, and then filter cookies to preserve those allowed by Fireproofing.
-        await websiteDataStore.removeData(ofTypes: safelyRemovableTypes, modifiedSince: Date.distantPast)
+        guard let baseDomains else {
+            // Remove all data except cookies, local storage, and IndexedDB for all domains, and then filter cookies to preserve those allowed by Fireproofing.
+            await websiteDataStore.removeData(ofTypes: safelyRemovableTypes, modifiedSince: Date.distantPast)
+            return .success(())
+        }
+
+        let records = await websiteDataStore.dataRecords(ofTypes: safelyRemovableTypes)
+        await websiteDataStore.removeData(ofTypes: safelyRemovableTypes, for: records.filter { baseDomains.contains($0.displayName) })
         return .success(())
     }
 
     @MainActor
-    private func removeLocalStorageAndIndexedDBForNonFireproofDomains() async -> Result<Void, Error> {
+    private func removeLocalStorageAndIndexedDBForNonFireproofDomains(in baseDomains: Set<String>?) async -> Result<Void, Error> {
         let allRecords = await websiteDataStore.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
 
         let removableRecords = allRecords.filter { record in
             // For Local Storage, only remove records that *exactly match* the display name.
             // Subdomains or root domains should be excluded.
             !URL.duckduckgoDomain.contains(record.displayName) && !URL.duckAiDomain.contains(record.displayName) && !fireproofDomains.fireproofDomains.contains(record.displayName)
+                && (baseDomains?.contains(record.displayName) ?? true)
         }
         await websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypesExceptCookies, for: removableRecords)
         // The games keep what they save in the app, not in WebKit, so no data record covers it.
-        if isOfflineGamesEnabled() {
+        if baseDomains == nil && isOfflineGamesEnabled() {
             eraseOfflineGamesData()
         }
         return .success(())

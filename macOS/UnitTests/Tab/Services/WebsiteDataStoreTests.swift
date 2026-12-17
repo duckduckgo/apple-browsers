@@ -253,6 +253,23 @@ final class WebCacheManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenClearedForBaseDomainsThenOtherSitesKeepTheirDataAndGamesData() async {
+        let dataStore = MockDataStore()
+        dataStore.cookieStore = MockHTTPCookieStore()
+        dataStore.records = [siteDataRecord("burned.com"), siteDataRecord("other.com")]
+        var eraseCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: dataStore,
+                                              isOfflineGamesEnabled: { true },
+                                              eraseOfflineGamesData: { eraseCount += 1 })
+
+        await webCacheManager.clear(baseDomains: ["burned.com"])
+
+        XCTAssertEqual(dataStore.records.map(\.displayName), ["other.com"])
+        XCTAssertEqual(eraseCount, 0)
+    }
+
+    @MainActor
     func testWhenClearedThenCachedFilesAreGoneFromDiskWhenClearReturns() async throws {
         let fm = FileManager.default
         let cachesDir = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier!)
@@ -308,6 +325,10 @@ final class WebCacheManagerTests: XCTestCase {
         XCTAssertEqual(leftovers.count, 1)
         let remaining = try leftovers.first.map { try fm.contentsOfDirectory(atPath: $0.appendingPathComponent(cacheEntry).path) }
         XCTAssertEqual(remaining, ["locked"])
+    }
+
+    private func siteDataRecord(_ domain: String) -> MockDataRecord {
+        MockDataRecord(recordName: domain, types: WKWebsiteDataStore.allWebsiteDataTypesExceptCookies)
     }
 
     private func temporaryDirectories(containing relativePath: String) throws -> [URL] {

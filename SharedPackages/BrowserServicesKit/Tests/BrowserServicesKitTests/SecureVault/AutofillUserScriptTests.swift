@@ -220,23 +220,23 @@ class AutofillUserScriptTests: XCTestCase {
         XCTAssertEqual(success?["passwordManagerPromo"] as? [String: String], ["kind": "discover", "extensionName": "1Password"])
     }
 
-    func testWhenPasswordManagerPromoDelegateHasNoOffer_ThenAvailableInputTypesPasswordManagerPromoIsAbsent() {
+    func testWhenPasswordManagerPromoDelegateHasNoOffer_ThenAvailableInputTypesPasswordManagerPromoIsNull() {
         let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
         let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
         userScript.passwordManagerPromoDelegate = promoDelegate
 
         let success = getAvailableInputTypesSuccessJSON(userScript: userScript, credentialsList: createListOfCredentials(withPassword: nil))
 
-        XCTAssertNil(success?["passwordManagerPromo"])
+        XCTAssertTrue(success?["passwordManagerPromo"] is NSNull)
     }
 
-    func testWhenThereIsNoPasswordManagerPromoDelegate_ThenAvailableInputTypesPasswordManagerPromoIsAbsent() {
+    func testWhenThereIsNoPasswordManagerPromoDelegate_ThenAvailableInputTypesPasswordManagerPromoIsNull() {
         let success = getAvailableInputTypesSuccessJSON(credentialsList: createListOfCredentials(withPassword: nil))
 
-        XCTAssertNil(success?["passwordManagerPromo"])
+        XCTAssertTrue(success?["passwordManagerPromo"] is NSNull)
     }
 
-    func testWhenThereAreNoSavedCredentialsAndNoCredentialsImport_ThenAvailableInputTypesPasswordManagerPromoIsAbsent() {
+    func testWhenThereAreNoSavedCredentialsAndNoCredentialsImport_ThenAvailableInputTypesPasswordManagerPromoIsNull() {
         let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
         let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
         promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
@@ -244,7 +244,7 @@ class AutofillUserScriptTests: XCTestCase {
 
         let success = getAvailableInputTypesSuccessJSON(userScript: userScript)
 
-        XCTAssertNil(success?["passwordManagerPromo"])
+        XCTAssertTrue(success?["passwordManagerPromo"] is NSNull)
     }
 
     func testWhenOpenPasswordManagerPromoIsReceived_ThenDelegateIsCalledAndReplyIsNil() {

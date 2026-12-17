@@ -364,6 +364,18 @@ extension AutofillUserScript {
         let credentialsImport: Bool
         let passwordManagerPromo: PasswordManagerPromo?
 
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(credentials, forKey: .credentials)
+            try container.encode(identities, forKey: .identities)
+            try container.encode(creditCards, forKey: .creditCards)
+            try container.encode(email, forKey: .email)
+            try container.encode(credentialsProviderStatus, forKey: .credentialsProviderStatus)
+            try container.encode(credentialsImport, forKey: .credentialsImport)
+            // Written as null when there is no offer: the page merges this into what it holds, so a missing key keeps the old one.
+            try container.encode(passwordManagerPromo, forKey: .passwordManagerPromo)
+        }
+
     }
 
     struct RequestAvailableInputTypesResponse: Codable {

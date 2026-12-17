@@ -14,7 +14,7 @@ owners or comment text.
 
 Environment:
     ASANA_PAT                 Asana personal access token (required)
-    FFR_DRY_RUN               "1" to log what would happen without writing to Asana
+    FFR_DRY_RUN               "1" (default) logs what would happen; "0" writes to Asana. Other values are rejected
     FFR_NOTICE_LIMIT          Maximum owner notices per run (default 5)
     FFR_TASK_GID              Only consider this registry task (the report task is left alone)
     FFR_FALLBACK_OWNER_GID    Asana user notified when a task has no assignee and no Author
@@ -61,17 +61,17 @@ class Facts:
     def public_since(self, platform: str, case: str) -> Optional[PublicSince]:
         return self.code.public_since(platform, case)
 
-    def off_since_cutoff(self, case: FlagCase, cutoff: datetime.date) -> Optional[bool]:
-        """Whether the flag was already off at the cutoff. None when that can't be told, so no notice is sent."""
-        then = self.code.case_at(case.platform, case.name, cutoff)
+    def state_at(self, case: FlagCase, day: datetime.date) -> Optional[str]:
+        """The flag's state on `day`. None when it didn't exist yet or the remote state can't be read."""
+        then = self.code.case_at(case.platform, case.name, day)
         if then is None:
-            return False
+            return None
         remote_then = None
         if then.source and not then.switched_off_in_code:
-            remote_then = self.history.state_at(case.platform, self.subfeature_keys.get(then.source), cutoff)
+            remote_then = self.history.state_at(case.platform, self.subfeature_keys.get(then.source), day)
             if remote_then is None:
                 return None
-        return rules.flag_state(then, remote_then, None) in rules.OFF_STATES
+        return rules.flag_state(then, remote_then, None)
 
     def mentioned_in_code(self, name: str) -> bool:
         return self.code.mentioned_in_code(name)
@@ -84,14 +84,13 @@ def plan(tasks: List[rules.RegistryTask], facts: Facts, today: datetime.date) ->
     actions: List[rules.Action] = []
     for task in tasks:
         if rules.needs_rename(task):
-            actions.append(rules.report(task, task.name, task.platform,
+            actions.append(rules.report(task, rules.UNKNOWN_FLAG, task.platform,
                                         'name doesn\'t follow "Feature flag: &lt;name&gt;"'))
             continue
         if not rules.is_flag_task(task):
             continue
-        case = rules.match_task(task, facts.cases, facts.subfeature_keys)
-        state = facts.state(case) if case else None
-        actions.extend(rules.plan_task(task, case, state, facts, today))
+        cases = rules.match_task(task, facts.cases, facts.subfeature_keys)
+        actions.extend(rules.plan_task(task, cases, [facts.state(case) for case in cases], facts, today))
     return actions
 
 
@@ -157,7 +156,10 @@ def load_tasks(asana: AsanaClient, only_task_gid: Optional[str], fallback_owner:
 
 
 def settings() -> Tuple[bool, int, Optional[str], Optional[str]]:
-    dry_run = os.environ.get("FFR_DRY_RUN") == "1"
+    dry_run_value = os.environ.get("FFR_DRY_RUN", "1").strip()
+    if dry_run_value not in ("0", "1"):
+        raise ValueError(f'FFR_DRY_RUN must be "0" or "1", not "{dry_run_value}".')
+    dry_run = dry_run_value == "1"
     limit = int(os.environ.get("FFR_NOTICE_LIMIT") or "5")
     only_task_gid = os.environ.get("FFR_TASK_GID", "").strip() or None
     fallback_owner = os.environ.get("FFR_FALLBACK_OWNER_GID", "").strip() or None
@@ -170,7 +172,11 @@ def main() -> int:
     if not pat:
         logger.error("ASANA_PAT is not set.")
         return 1
-    dry_run, limit, only_task_gid, fallback_owner = settings()
+    try:
+        dry_run, limit, only_task_gid, fallback_owner = settings()
+    except ValueError as error:
+        logger.error("%s", error)
+        return 1
     today = datetime.date.today()
     repo_path = str(Path(__file__).resolve().parents[2])
     history = PrivacyConfigHistory(os.environ.get("FFR_PRIVACY_CONFIG_PATH") or None)

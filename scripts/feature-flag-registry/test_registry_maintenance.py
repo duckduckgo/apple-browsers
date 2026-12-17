@@ -1,9 +1,12 @@
 import datetime
+import os
 import unittest
+from unittest import mock
 
 import asana_registry
 import flag_code
 import remote_config
+import registry_maintenance
 import rules
 from flag_code import FlagCase, PublicSince, Removal
 from remote_config import RemoteState
@@ -63,7 +66,7 @@ class FakeFacts:
     def public_since(self, platform, name):
         return self.since
 
-    def off_since_cutoff(self, flag_case, cutoff):
+    def state_at(self, flag_case, day):
         return self.off
 
     def mentioned_in_code(self, name):
@@ -108,13 +111,18 @@ class RemoteConfigTests(unittest.TestCase):
         self.assertEqual(remote_config.json.loads(remote_config.strip_json_comments(text)),
                          {"url": "https://example.com/a", "list": [1, 2]})
 
-    def test_overlays_the_platform_override(self):
-        base = {"state": "enabled", "features": {"sub": {"state": "disabled", "rollout": {}}}}
+    def test_platform_override_replaces_top_level_keys_whole(self):
+        base = {"state": "enabled", "features": {"sub": {"state": "disabled"}, "other": {"state": "enabled"}}}
 
-        merged = remote_config.merge_feature(base, {"features": {"sub": {"state": "enabled"}}})
+        built = remote_config.build_feature(base, {"features": {"sub": {"state": "enabled"}}})
 
-        self.assertEqual(merged["features"]["sub"], {"state": "enabled", "rollout": {}})
-        self.assertEqual(remote_config.kebab_case("aiChatHistory"), "ai-chat-history")
+        self.assertEqual(built, {"state": "enabled", "features": {"sub": {"state": "enabled"}}})
+        self.assertEqual(remote_config.build_feature(None, {"state": "internal"}), {"state": "internal"})
+        self.assertIsNone(remote_config.build_feature({"features": {}}, None))
+
+    def test_feature_keys_follow_the_build_file_naming(self):
+        self.assertEqual(remote_config.camel_case("ai-chat-history"), "aiChatHistory")
+        self.assertEqual(remote_config.camel_case("iOS-browser-config"), "iOSBrowserConfig")
 
 
 class FlagStateTests(unittest.TestCase):
@@ -139,10 +147,10 @@ class FlagStateTests(unittest.TestCase):
         self.assertEqual(rules.flag_state(case(), remote, (7, 250, 0)), rules.ROLLING_OUT)
         self.assertEqual(rules.flag_state(case(), remote, (7, 251, 0)), rules.ON_FOR_EVERYONE)
 
-    def test_feature_enabled_subfeature_follows_its_parent(self):
+    def test_missing_feature_enabled_subfeature_falls_back_to_the_default(self):
         flag = case(source="DelayedSubfeature.featureEnabled")
 
-        self.assertEqual(rules.flag_state(flag, RemoteState("enabled", None), None), rules.ON_FOR_EVERYONE)
+        self.assertEqual(rules.flag_state(flag, RemoteState("enabled", None), None), rules.OFF_BY_DEFAULT)
 
 
 class MatchTaskTests(unittest.TestCase):
@@ -152,10 +160,17 @@ class MatchTaskTests(unittest.TestCase):
         cases = {"iOS": {"caseName": linked, "iosName": renamed_remote}, "macOS": {}}
         keys = {"AIChatSubfeature.x": ("aiChat", "remoteName")}
 
-        self.assertEqual(rules.match_task(task("9", "Feature flag: other"), cases, keys), linked)
-        self.assertEqual(rules.match_task(task("2", "Feature flag: iosName"), cases, keys), renamed_remote)
-        self.assertEqual(rules.match_task(task("3", "Feature flag: remoteName"), cases, keys), renamed_remote)
-        self.assertIsNone(rules.match_task(task("4", "Feature flag: unknown"), cases, keys))
+        self.assertEqual(rules.match_task(task("9", "Feature flag: other"), cases, keys), [linked])
+        self.assertEqual(rules.match_task(task("2", "Feature flag: iosName"), cases, keys), [renamed_remote])
+        self.assertEqual(rules.match_task(task("3", "Feature flag: remoteName"), cases, keys), [renamed_remote])
+        self.assertEqual(rules.match_task(task("4", "Feature flag: unknown"), cases, keys), [])
+
+    def test_a_task_linked_from_both_platforms_honors_its_platform(self):
+        ios, macos = case(gids=["9"]), case(platform="macOS", gids=["9"])
+        cases = {"iOS": {"someFlag": ios}, "macOS": {"someFlag": macos}}
+
+        self.assertEqual(rules.match_task(task("9", platform="macOS"), cases, {}), [macos])
+        self.assertEqual(rules.match_task(task("9", platform=None), cases, {}), [ios, macos])
 
     def test_task_scope_uses_section_and_name(self):
         self.assertTrue(rules.is_flag_task(task(name="Feature Flag: someFlag (macOS) ")))
@@ -169,17 +184,42 @@ class PlanTaskTests(unittest.TestCase):
         return [action.kind for action in actions]
 
     def test_closes_a_removed_flag_with_the_pr_link(self):
-        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321)
+        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
 
-        actions = rules.plan_task(task(), None, None, FakeFacts(removal=removal), TODAY)
+        actions = rules.plan_task(task(), [], [], FakeFacts(removal=removal), TODAY)
 
         self.assertEqual(self.kinds(actions), [rules.CLOSE])
         self.assertIn("https://github.com/duckduckgo/apple-browsers/pull/4321", actions[0].html_text)
 
+    def test_reports_a_removal_older_than_the_task_or_outside_the_flag_files(self):
+        older = Removal("abc1234567", datetime.date(2025, 12, 1), 4321, in_flag_definition=True)
+        elsewhere = Removal("abc1234567", datetime.date(2026, 5, 1), 4321)
+
+        self.assertEqual(self.kinds(rules.plan_task(task(), [], [], FakeFacts(removal=older), TODAY)), [rules.REPORT])
+        self.assertEqual(self.kinds(rules.plan_task(task(), [], [], FakeFacts(removal=elsewhere), TODAY)),
+                         [rules.REPORT])
+
+    def test_unknown_flag_names_are_not_logged(self):
+        old = task(created=TODAY - datetime.timedelta(days=50))
+
+        actions = rules.plan_task(old, [], [], FakeFacts(), TODAY)
+
+        self.assertEqual({action.flag for action in actions}, {rules.UNKNOWN_FLAG})
+
+    def test_shared_task_reports_platforms_that_disagree(self):
+        both = [case(gids=["1"]), case(platform="macOS", gids=["1"])]
+
+        actions = rules.plan_task(task(platform=None), both, [rules.ROLLING_OUT, rules.ON_FOR_EVERYONE], FakeFacts(),
+                                  TODAY)
+        agreed = rules.plan_task(task(platform=None), both, [rules.ON_FOR_EVERYONE] * 2, FakeFacts(), TODAY)
+
+        self.assertEqual(self.kinds(actions), [rules.REPORT])
+        self.assertEqual(self.kinds(agreed), [rules.NOTIFY])
+
     def test_reports_a_rename_instead_of_closing(self):
         removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, renamed_to="newName")
 
-        actions = rules.plan_task(task(), None, None, FakeFacts(removal=removal), TODAY)
+        actions = rules.plan_task(task(), [], [], FakeFacts(removal=removal), TODAY)
 
         self.assertEqual(self.kinds(actions), [rules.REPORT])
 
@@ -187,9 +227,9 @@ class PlanTaskTests(unittest.TestCase):
         young = task(created=TODAY - datetime.timedelta(days=30))
         old = task(created=TODAY - datetime.timedelta(days=50))
 
-        self.assertEqual(rules.plan_task(young, None, None, FakeFacts(mentioned=True), TODAY), [])
-        self.assertEqual(self.kinds(rules.plan_task(old, None, None, FakeFacts(mentioned=True), TODAY)), [rules.NOTIFY])
-        self.assertEqual(self.kinds(rules.plan_task(old, None, None, FakeFacts(), TODAY)), [rules.NOTIFY])
+        self.assertEqual(rules.plan_task(young, [], [], FakeFacts(mentioned=True), TODAY), [])
+        self.assertEqual(self.kinds(rules.plan_task(old, [], [], FakeFacts(mentioned=True), TODAY)), [rules.NOTIFY])
+        self.assertEqual(self.kinds(rules.plan_task(old, [], [], FakeFacts(), TODAY)), [rules.NOTIFY])
 
     def test_on_by_default_notice_after_four_weeks(self):
         since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False,
@@ -197,40 +237,42 @@ class PlanTaskTests(unittest.TestCase):
         recent = PublicSince("7.249.0", TODAY - datetime.timedelta(days=9), False, None)
         flag = case(default="enabled")
 
-        actions = rules.plan_task(task(safety=True), flag, rules.ON_BY_DEFAULT, FakeFacts(since=since), TODAY)
+        actions = rules.plan_task(task(safety=True), [flag], [rules.ON_BY_DEFAULT], FakeFacts(since=since), TODAY)
 
         self.assertEqual(self.kinds(actions), [rules.NOTIFY])
         self.assertIn('<a data-asana-gid="owner"/>', actions[0].html_text)
         self.assertIn("safety switch", actions[0].html_text)
         self.assertNotIn("cannot be turned off", actions[0].html_text)
-        self.assertEqual(rules.plan_task(task(), flag, rules.ON_BY_DEFAULT, FakeFacts(since=recent), TODAY), [])
+        self.assertEqual(rules.plan_task(task(), [flag], [rules.ON_BY_DEFAULT], FakeFacts(since=recent), TODAY), [])
 
     def test_permanent_flags_get_no_suggestions(self):
         since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
 
-        actions = rules.plan_task(task(is_permanent=True, section="Permanent"), case(default="enabled"),
-                                  rules.ON_BY_DEFAULT, FakeFacts(since=since), TODAY)
+        actions = rules.plan_task(task(is_permanent=True, section="Permanent"), [case(default="enabled")],
+                                  [rules.ON_BY_DEFAULT], FakeFacts(since=since), TODAY)
 
         self.assertEqual(actions, [])
 
     def test_off_notice_only_when_off_before_the_cutoff(self):
         flag = case()
 
-        self.assertEqual(self.kinds(rules.plan_task(task(), flag, rules.OFF_IN_CONFIG, FakeFacts(off=True), TODAY)),
+        self.assertEqual(self.kinds(rules.plan_task(task(), [flag], [rules.OFF_IN_CONFIG], FakeFacts(off=rules.OFF_BY_DEFAULT), TODAY)),
                          [rules.NOTIFY])
-        self.assertEqual(rules.plan_task(task(), flag, rules.OFF_IN_CONFIG, FakeFacts(off=None), TODAY), [])
+        self.assertEqual(rules.plan_task(task(), [flag], [rules.OFF_IN_CONFIG], FakeFacts(off=None), TODAY), [])
+        self.assertEqual(rules.plan_task(task(), [flag], [rules.OFF_IN_CONFIG],
+                                         FakeFacts(off=rules.ON_FOR_EVERYONE), TODAY), [])
 
     def test_field_hygiene_and_platform(self):
-        actions = rules.plan_task(task(is_permanent=None, platform=None), case(), rules.INTERNAL_ONLY, FakeFacts(),
+        actions = rules.plan_task(task(is_permanent=None, platform=None), [case()], [rules.INTERNAL_ONLY], FakeFacts(),
                                   TODAY)
-        conflict = rules.plan_task(task(is_permanent=True, section="Temporary"), case(), rules.INTERNAL_ONLY,
+        conflict = rules.plan_task(task(is_permanent=True, section="Temporary"), [case()], [rules.INTERNAL_ONLY],
                                    FakeFacts(), TODAY)
 
         self.assertEqual(self.kinds(actions), [rules.REPORT, rules.SET_PLATFORM])
         self.assertEqual(self.kinds(conflict), [rules.REPORT])
 
     def test_on_for_everyone_skips_tasks_with_auto_removal(self):
-        self.assertEqual(rules.plan_task(task(auto_removal=True), case(), rules.ON_FOR_EVERYONE, FakeFacts(), TODAY),
+        self.assertEqual(rules.plan_task(task(auto_removal=True), [case()], [rules.ON_FOR_EVERYONE], FakeFacts(), TODAY),
                          [])
 
 
@@ -278,6 +320,16 @@ class AsanaTaskTests(unittest.TestCase):
         self.assertFalse(author.is_permanent)
         self.assertEqual(author.last_reviewed, datetime.date(2026, 11, 1))
         self.assertEqual(asana_registry.registry_task({**raw, "html_notes": ""}, "99").owner_gid, "99")
+
+
+class SettingsTests(unittest.TestCase):
+    def test_dry_run_unless_explicitly_zero(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(registry_maintenance.settings()[0])
+        with mock.patch.dict(os.environ, {"FFR_DRY_RUN": "0"}, clear=True):
+            self.assertFalse(registry_maintenance.settings()[0])
+        with mock.patch.dict(os.environ, {"FFR_DRY_RUN": "false"}, clear=True), self.assertRaises(ValueError):
+            registry_maintenance.settings()
 
 
 if __name__ == "__main__":

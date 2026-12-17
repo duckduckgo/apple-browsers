@@ -8,7 +8,8 @@ import re
 import subprocess
 import urllib.request
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from pathlib import PurePosixPath
+from typing import Dict, Optional, Tuple
 
 CDN_URLS = {
     "iOS": "https://staticcdn.duckduckgo.com/trackerblocking/config/v6/ios-config.json",
@@ -79,29 +80,32 @@ def strip_json_comments(text: str) -> str:
     return re.sub(r",(\s*[}\]])", r"\1", "".join(result))
 
 
-def kebab_case(feature_key: str) -> str:
-    return re.sub(r"(?<!^)(?=[A-Z])", "-", feature_key).lower()
+def camel_case(file_stem: str) -> str:
+    """The feature key the config build derives from a `features/` file name."""
+    return re.sub(r"-([a-z0-9])", lambda match: match.group(1).upper(), file_stem)
 
 
-def merge_feature(base: dict, override: dict) -> dict:
-    """Overlay a platform override on a feature, the way the config build does for state and subfeatures."""
-    merged = {**base, **{key: value for key, value in override.items() if key != "features"}}
-    subfeatures = dict(base.get("features") or {})
-    for name, value in (override.get("features") or {}).items():
-        subfeatures[name] = {**(subfeatures.get(name) or {}), **value} if isinstance(value, dict) else value
-    merged["features"] = subfeatures
-    return merged
+def build_feature(base: Optional[dict], override: Optional[dict]) -> Optional[dict]:
+    """A feature as the config build emits it for one platform, or None when the build drops it.
+
+    Each top-level key in the platform override, `features` included, replaces the base value whole. A feature left
+    without a `state` is removed from the platform config.
+    """
+    feature = {**(base or {}), **(override or {})}
+    return feature if "state" in feature else None
 
 
 class PrivacyConfigHistory:
     """Past remote states from a clone of duckduckgo/privacy-configuration.
 
-    This approximates the config build: the feature file overlaid with the platform override. When the sources
-    can't be read, the answer is None, so callers treat the state as unknown rather than guess.
+    This follows the config build for feature and subfeature state only. When the sources can't be read, the answer
+    is None, so callers treat the state as unknown rather than guess.
     """
 
     def __init__(self, repo_path: Optional[str]):
         self.repo_path = repo_path
+        self._feature_files: Dict[str, Dict[str, str]] = {}
+        self._json: Dict[Tuple[str, str], Optional[dict]] = {}
 
     def git(self, *args: str) -> str:
         result = subprocess.run(["git", "-C", self.repo_path, *args], capture_output=True, text=True)
@@ -115,16 +119,25 @@ class PrivacyConfigHistory:
             return None
         feature_key = key[0]
         try:
-            base = self._read_json(sha, f"features/{kebab_case(feature_key)}.json")
             overrides = self._read_json(sha, OVERRIDE_FILES[platform])
+            base_path = self._features_by_key(sha).get(feature_key)
+            base = self._read_json(sha, base_path) if base_path else None
         except ValueError:
             return None
-        if base is None or overrides is None:
+        if overrides is None:
             return None
-        override = (overrides.get("features") or {}).get(feature_key) or {}
-        config = {"features": {feature_key: merge_feature(base, override)}}
-        return remote_state(config, key)
+        feature = build_feature(base, (overrides.get("features") or {}).get(feature_key))
+        return remote_state({"features": {feature_key: feature} if feature else {}}, key)
+
+    def _features_by_key(self, sha: str) -> Dict[str, str]:
+        if sha not in self._feature_files:
+            paths = self.git("ls-tree", "--name-only", sha, "features/").split()
+            self._feature_files[sha] = {camel_case(PurePosixPath(path).stem): path
+                                        for path in paths if path.endswith(".json")}
+        return self._feature_files[sha]
 
     def _read_json(self, sha: str, path: str) -> Optional[dict]:
-        text = self.git("show", f"{sha}:{path}")
-        return json.loads(strip_json_comments(text)) if text else None
+        if (sha, path) not in self._json:
+            text = self.git("show", f"{sha}:{path}")
+            self._json[(sha, path)] = json.loads(strip_json_comments(text)) if text else None
+        return self._json[(sha, path)]

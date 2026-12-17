@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import html
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Protocol, Set, Tuple
 
 from flag_code import FlagCase, PublicSince, Removal, parse_version
@@ -38,6 +38,9 @@ CLOSE = "close"
 NOTIFY = "notify owner"
 SET_PLATFORM = "set platform"
 REPORT = "add to report"
+
+UNKNOWN_FLAG = "?"
+"""Logged in place of a flag name that isn't in the public code or its history."""
 
 
 @dataclass(frozen=True)
@@ -88,7 +91,7 @@ class Action:
 
 class FlagFacts(Protocol):
     def public_since(self, platform: str, case: str) -> Optional[PublicSince]: ...
-    def off_since_cutoff(self, case: FlagCase, cutoff: datetime.date) -> Optional[bool]: ...
+    def state_at(self, case: FlagCase, day: datetime.date) -> Optional[str]: ...
     def mentioned_in_code(self, name: str) -> bool: ...
     def removal(self, name: str) -> Optional[Removal]: ...
 
@@ -103,36 +106,31 @@ def needs_rename(task: RegistryTask) -> bool:
 
 
 def match_task(task: RegistryTask, cases: Dict[str, Dict[str, FlagCase]],
-               subfeature_keys: Dict[str, Tuple[str, str]]) -> Optional[FlagCase]:
-    """The flag case for a task: by doc-comment task link, then case name, then remote subfeature name."""
-    for platform_cases in cases.values():
-        for case in platform_cases.values():
-            if task.gid in case.task_gids:
-                return case
+               subfeature_keys: Dict[str, Tuple[str, str]]) -> List[FlagCase]:
+    """The flag cases for a task: by doc-comment task link, then case name, then remote subfeature name.
+
+    A task linked from both platforms matches both, unless its platform names one of them.
+    """
+    linked = [case for platform_cases in cases.values() for case in platform_cases.values()
+              if task.gid in case.task_gids]
+    if linked:
+        return [case for case in linked if case.platform == task.platform_hint] or linked
     name = task.flag_name
     platforms = [task.platform_hint] if task.platform_hint in cases else list(cases)
     for platform in platforms:
         if name in cases[platform]:
-            return cases[platform][name]
+            return [cases[platform][name]]
     for platform in platforms:
         for case in cases[platform].values():
             if case.source and subfeature_keys.get(case.source, (None, None))[1] == name:
-                return case
-    return None
-
-
-def effective_remote(case: FlagCase, remote: Optional[RemoteState]) -> Optional[RemoteState]:
-    """A `featureEnabled` subfeature under its own parent: the config usually lists only the parent, which decides."""
-    if remote and case.source and case.source.endswith(".featureEnabled") and remote.state is None and remote.parent:
-        return replace(remote, state=remote.parent)
-    return remote
+                return [case]
+    return []
 
 
 def flag_state(case: FlagCase, remote: Optional[RemoteState], latest_public: Optional[Tuple[int, ...]]) -> str:
     """The flag's state for public users. Mirrors how the app falls back to `defaultValue`."""
     if case.switched_off_in_code:
         return SWITCHED_OFF_IN_CODE
-    remote = effective_remote(case, remote)
     if remote is None:
         return NOT_REMOTE
     # A feature missing from the config falls back to the default, like a missing subfeature does.
@@ -167,18 +165,32 @@ def report(task: RegistryTask, flag: str, platform: Optional[str], reason: str) 
     return Action(REPORT, task.gid, flag, platform, reason)
 
 
-def plan_task(task: RegistryTask, case: Optional[FlagCase], state: Optional[str], facts: FlagFacts,
+def plan_task(task: RegistryTask, cases: List[FlagCase], states: List[str], facts: FlagFacts,
               today: datetime.date) -> List[Action]:
-    flag = case.name if case else task.flag_name
-    platform = case.platform if case else task.platform_hint
+    """`states[i]` is the state of `cases[i]`. No cases means no flag in the code matches the task."""
+    if not cases:
+        return field_hygiene(task, public_flag_name(task, facts), task.platform_hint) + plan_unmatched(task, facts, today)
+    flag = cases[0].name
+    platform = cases[0].platform if len(cases) == 1 else None
     actions = field_hygiene(task, flag, platform)
-    if case is None:
-        return actions + plan_unmatched(task, facts, today)
-    if task.platform is None:
-        actions.append(Action(SET_PLATFORM, task.gid, flag, case.platform))
+    if task.platform is None and platform:
+        actions.append(Action(SET_PLATFORM, task.gid, flag, platform))
     if task.treated_as_permanent:
         return actions
-    return actions + plan_matched(task, case, state, facts, today)
+    if len(set(states)) > 1:
+        detail = ", ".join(f"{case.platform}: {state}" for case, state in zip(cases, states))
+        return actions + [report(task, flag, None, f"linked from both platforms, which differ ({detail})")]
+    # A task shared by both platforms gets a notice only when both are ready, and the later one decides the wording.
+    plans = [plan_matched(task, case, state, facts, today) for case, state in zip(cases, states)]
+    if not all(plans):
+        return actions
+    return actions + max(plans, key=lambda planned: planned[0].order)
+
+
+def public_flag_name(task: RegistryTask, facts: FlagFacts) -> str:
+    """The task's flag name when the public code or its history has it, so it can be logged."""
+    name = task.flag_name
+    return name if name and (facts.mentioned_in_code(name) or facts.removal(name)) else UNKNOWN_FLAG
 
 
 def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> List[Action]:
@@ -190,12 +202,12 @@ def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> Lis
 
 
 def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -> List[Action]:
-    name, platform = task.flag_name, task.platform_hint
+    name, platform, logged_name = task.flag_name, task.platform_hint, public_flag_name(task, facts)
     old_enough = task.age_in_days(today) > UNMATCHED_DAYS_BEFORE_NOTICE
     if facts.mentioned_in_code(name):
         if not old_enough:
             return []
-        return [notice(task, name, platform,
+        return [notice(task, logged_name, platform,
                        f"{flag_code(name)} is in the code, but no flag links to this task. Add this task's link to "
                        "the flag's doc comment, or fix the flag name in the task title.", task.created)]
     removal = facts.removal(name)
@@ -203,31 +215,37 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
         return [report(task, name, platform,
                        f"renamed to {flag_code(removal.renamed_to)} in {removal.url} ({removal.date}). "
                        "Update the task title instead of closing it")]
-    if removal:
+    if removal and removal.in_flag_definition and removal.date >= task.created:
         return [Action(CLOSE, task.gid, name, platform,
                        f"<body>{flag_code(name)} was removed from the code in {removal.url} "
                        f"(commit {removal.sha}, merged {removal.date}).</body>")]
+    if removal:
+        # The name may belong to an older flag, or the removal may be a leftover reference: a person decides.
+        where = "the flag definitions" if removal.in_flag_definition else "other code"
+        return [report(task, name, platform,
+                       f"a {flag_code(name)} was removed from {where} in {removal.url} ({removal.date}), "
+                       f"and this task was created {task.created}. Complete it if that was this flag")]
     if not old_enough:
         return []
-    return [notice(task, name, platform,
+    return [notice(task, logged_name, platform,
                    f"{flag_code(name)} isn't in the code, and its removal couldn't be found. If the flag was removed "
                    "or never added, complete this task. If it was renamed, update the task title.", task.created)]
 
 
 def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
                  today: datetime.date) -> List[Action]:
-    name = flag_code(case.name)
+    name = f"{flag_code(case.name)} on {case.platform}"
     if state == ON_BY_DEFAULT:
         since = facts.public_since(case.platform, case.name)
         if not since or (today - since.date).days <= PUBLIC_DAYS_BEFORE_NOTICE:
             return []
         when = f"{'at least ' if since.at_least else ''}{since.version} ({since.date})"
         how = f", turned on by default in {since.change_url}" if since.change_url else ""
-        why = ("It's a safety switch and hasn't needed switching off in that time."
-               if task.is_safety_switch else "It hasn't needed switching off remotely in that time.")
+        safety = "It's marked as a safety switch, so check it's no longer needed. " if task.is_safety_switch else ""
         return [notice(task, case.name, case.platform,
-                       f"{name} has been on by default for everyone since {when}{how}, "
-                       f"{(today - since.date).days} days. {why} Consider removing the flag.", since.date)]
+                       f"{name} has been on by default in every public release since {when}{how}, "
+                       f"{(today - since.date).days} days, and today's remote config doesn't switch it off. "
+                       f"{safety}Consider removing the flag.", since.date)]
     if state == ON_FOR_EVERYONE:
         if task.auto_removal_set:
             return []
@@ -235,11 +253,13 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
                        f"{name} is on for everyone in the remote config. If the rollout is finished, set Auto Removal "
                        "to Keep Feature and the cleanup workflow will remove the flag.", task.created)]
     if state in OFF_STATES:
-        if not facts.off_since_cutoff(case, today - datetime.timedelta(days=OFF_DAYS_BEFORE_NOTICE)):
+        cutoff = today - datetime.timedelta(days=OFF_DAYS_BEFORE_NOTICE)
+        then = facts.state_at(case, cutoff)
+        if then not in OFF_STATES:
             return []
         return [notice(task, case.name, case.platform,
-                       f"{name} has been off for more than 4 months ({state}). If it isn't going to ship, "
-                       "consider removing it.", task.created)]
+                       f"{name} is off today ({state}) and was also off on {cutoff} ({then}). "
+                       "If it isn't going to ship, consider removing it.", task.created)]
     return []
 
 

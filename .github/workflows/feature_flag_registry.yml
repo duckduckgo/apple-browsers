@@ -10,6 +10,11 @@ name: Feature Flag Registry Maintenance
 # weekly on Wednesdays at 07:00 UTC, after Monday's release and Tuesday's fixes.
 
 on:
+  # TEMPORARY: dry runs on this PR before the workflow is on main. Remove before merging.
+  pull_request:
+    paths:
+      - .github/workflows/feature_flag_registry.yml
+      - scripts/feature-flag-registry/**
   workflow_dispatch:
     inputs:
       dry_run:
@@ -29,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: feature-flag-registry-${{ inputs.dry_run && 'dry-run' || 'write' }}
+  group: feature-flag-registry-${{ (github.event_name != 'workflow_dispatch' || inputs.dry_run) && 'dry-run' || 'write' }}
   cancel-in-progress: false
 
 jobs:
@@ -69,7 +74,8 @@ jobs:
       - name: Maintain the registry
         env:
           ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
-          FFR_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          # Anything but a manual run with dry_run unchecked stays a dry run.
+          FFR_DRY_RUN: ${{ (github.event_name != 'workflow_dispatch' || inputs.dry_run) && '1' || '0' }}
           FFR_NOTICE_LIMIT: ${{ inputs.notice_limit || '5' }}
           FFR_TASK_GID: ${{ inputs.task_gid }}
           FFR_FALLBACK_OWNER_GID: ${{ steps.fallback-owner.outputs.asanaUserId }}

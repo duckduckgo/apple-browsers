@@ -47,6 +47,8 @@ class Removal:
     date: datetime.date
     pr: Optional[int]
     renamed_to: Optional[str] = None
+    in_flag_definition: bool = False
+    """True when the commit deletes the `case` from a FeatureFlag.swift, not only some other Swift code."""
 
     @property
     def url(self) -> str:
@@ -154,6 +156,8 @@ class FlagCode:
         self.ref = ref
         self._configs_at: Dict[Tuple[str, str], Dict[str, dict]] = {}
         self._removals: Dict[str, Optional[Removal]] = {}
+        self._mentions: Dict[str, bool] = {}
+        self._public_tags: Dict[str, List[Tuple[str, datetime.date]]] = {}
 
     def git(self, *args: str) -> str:
         result = subprocess.run(["git", "-C", self.repo_path, *args], capture_output=True, text=True)
@@ -172,6 +176,11 @@ class FlagCode:
 
     def public_tags(self, platform: str) -> List[Tuple[str, datetime.date]]:
         """The newest public `.0` release tags, oldest first. A tag's date is the day its rollout started."""
+        if platform not in self._public_tags:
+            self._public_tags[platform] = self._read_public_tags(platform)
+        return self._public_tags[platform]
+
+    def _read_public_tags(self, platform: str) -> List[Tuple[str, datetime.date]]:
         listing = self.git("for-each-ref", "--sort=creatordate", "--format=%(refname:short) %(creatordate:short)",
                            "refs/tags")
         pattern = re.compile(r"\d+\.\d+\.0\+" + TAG_SUFFIX[platform])
@@ -227,8 +236,10 @@ class FlagCode:
         return None
 
     def mentioned_in_code(self, name: str) -> bool:
-        listing = self.git("grep", "-l", "-w", name, self.ref, "--", "*.swift")
-        return any("Tests" not in line.split(":", 1)[-1] for line in listing.splitlines())
+        if name not in self._mentions:
+            listing = self.git("grep", "-l", "-w", name, self.ref, "--", "*.swift")
+            self._mentions[name] = any("Tests" not in line.split(":", 1)[-1] for line in listing.splitlines())
+        return self._mentions[name]
 
     def removal(self, name: str) -> Optional[Removal]:
         if name not in self._removals:
@@ -236,28 +247,30 @@ class FlagCode:
         return self._removals[name]
 
     def _find_removal(self, name: str) -> Optional[Removal]:
-        """The newest commit that deletes the flag's `case` line, else the one that removed its last mention."""
+        """The newest commit that deletes the flag's `case` from a flag file, else the one that removed its last mention."""
         declaration = re.compile(r"^-\s*case\s+" + re.escape(name) + r"\b", re.M)
-        for line in self._log("-G", r"case +" + name):
+        for line in self._log("-G", r"case +" + re.escape(name), *FLAG_FILES.values()):
             sha = line.split("|", 1)[0]
-            diff = self.git("show", sha, "-U0", "--format=", "--", "*.swift")
+            diff = self.git("show", sha, "-U0", "--format=", "--", *FLAG_FILES.values())
             if declaration.search(diff):
                 removed = set(re.findall(r"^-\s*case\s+(\w+)\s*$", diff, re.M))
                 added = set(re.findall(r"^\+\s*case\s+(\w+)\s*$", diff, re.M)) - removed
                 renamed_to = next(iter(added)) if len(removed) == 1 and len(added) == 1 else None
-                return self._removal_from_log_line(line, renamed_to)
+                return self._removal_from_log_line(line, renamed_to, in_flag_definition=True)
         # The last mention alone can name a later PR that only dropped a leftover reference, so it's the fallback.
-        for line in self._log("-S", name):
+        for line in self._log("-S", name, "*.swift"):
             sha = line.split("|", 1)[0]
             if not self.git("grep", "-l", "-w", name, sha, "--", "*.swift").strip():
                 return self._removal_from_log_line(line, None)
         return None
 
-    def _log(self, *search: str) -> List[str]:
-        return self.git("log", self.ref, "--format=%H|%cd|%s", "--date=short", *search, "--", "*.swift").splitlines()
+    def _log(self, option: str, pattern: str, *paths: str) -> List[str]:
+        return self.git("log", self.ref, "--format=%H|%cd|%s", "--date=short", option, pattern, "--",
+                        *paths).splitlines()
 
     @staticmethod
-    def _removal_from_log_line(line: str, renamed_to: Optional[str]) -> Removal:
+    def _removal_from_log_line(line: str, renamed_to: Optional[str], in_flag_definition: bool = False) -> Removal:
         sha, day, subject = line.split("|", 2)
         pr = PR_NUMBER.search(subject)
-        return Removal(sha[:10], datetime.date.fromisoformat(day), int(pr.group(1)) if pr else None, renamed_to)
+        return Removal(sha[:10], datetime.date.fromisoformat(day), int(pr.group(1)) if pr else None, renamed_to,
+                       in_flag_definition)

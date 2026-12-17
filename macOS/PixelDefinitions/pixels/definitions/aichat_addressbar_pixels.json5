@@ -256,7 +256,8 @@
                     "no_webview",
                     "tab_evicted",
                     "document_unavailable",
-                    "document_too_large"
+                    "document_too_large",
+                    "navigation_failed"
                 ]
             },
             {

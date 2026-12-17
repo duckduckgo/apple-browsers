@@ -365,14 +365,14 @@ class PlanTaskTests(unittest.TestCase):
                 flag = case(default="enabled" if state == rules.ON_BY_DEFAULT else "disabled")
                 [action] = rules.plan_task(task(), [flag], [state], facts, TODAY)
 
-                self.assertIn("set Auto Removal", action.html_text)
-                self.assertIn("Is permanent to True", action.html_text)
+                self.assertIn("pick an Auto Removal option", action.html_text)
+                self.assertIn("Is permanent: True", action.html_text)
                 self.assertEqual(rules.plan_task(task(auto_removal=True), [flag], [state], facts, TODAY), [])
 
     def test_unmatched_notice_offers_to_postpone(self):
         [action] = rules.plan_task(task(), [], [], FakeFacts(), TODAY)
 
-        self.assertIn("Move the due date later", action.html_text)
+        self.assertIn("Set a later due date", action.html_text)
 
     def test_on_for_everyone_waits_four_weeks_at_full_rollout(self):
         def plan(history):

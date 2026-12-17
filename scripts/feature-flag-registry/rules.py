@@ -167,7 +167,7 @@ def mention(owner_gid: str) -> str:
 
 def notice(task: RegistryTask, flag: str, platform: Optional[str], paragraphs: List[str],
            order: datetime.date) -> Action:
-    greeting = f"{mention(task.owner_gid)} " if task.owner_gid else ""
+    greeting = f"{mention(task.owner_gid)}, " if task.owner_gid else ""
     text = "\n\n".join(paragraphs)
     return Action(NOTIFY, task.gid, flag, platform, f"<body>{greeting}{text}</body>", task.owner_gid, order)
 
@@ -284,8 +284,8 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
         f"{POSTPONE}."], task.created)]
 
 
-POSTPONE = "Not ready yet? Move the due date later"
-POSTPONE_OR_KEEP = f"{POSTPONE}, or set Is permanent to True if the flag is here to stay."
+POSTPONE = "Not ready yet? Set a later due date"
+POSTPONE_OR_KEEP = f"{POSTPONE}, or mark the flag as permanent (Is permanent: True) if it's here to stay."
 
 
 def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
@@ -302,8 +302,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         return [notice(task, case.name, case.platform, [
             f"{name} has been on by default in every public release since {when}{how}, "
             f"and today's remote config doesn't switch it off. "
-            f"Looks like it's ready to clean up. {safety}Remove the flag yourself, or set Auto Removal "
-            "and a PR will be opened for you.",
+            f"Looks like it's ready to clean up. {safety}Remove the flag yourself, or pick an Auto Removal "
+            "option to get a PR opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state == ON_FOR_EVERYONE:
         cutoff = today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE)
@@ -313,8 +313,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         return [notice(task, case.name, case.platform, [
             f"{name} has been on for everyone in the remote config since {since} "
             f"({weeks_since(since.date, today)}). "
-            "Looks like the rollout is done. Remove the flag yourself, or set Auto Removal "
-            "and a PR will be opened for you.",
+            "Looks like the rollout is done. Remove the flag yourself, or pick an Auto Removal "
+            "option to get a PR opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state in OFF_STATES:
         cutoff = today - weeks(OFF_WEEKS_BEFORE_NOTICE)
@@ -323,8 +323,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         since = state_since(case, set(OFF_STATES), cutoff, facts)
         return [notice(task, case.name, case.platform, [
             f"{name} has been off since {since} ({weeks_since(since.date, today)}, today: {state}). "
-            "Looks like it isn't going to ship. Remove the flag yourself, or set Auto Removal "
-            "and a PR will be opened for you.",
+            "Looks like it isn't going to ship. Remove the flag yourself, or pick an Auto Removal "
+            "option to get a PR opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     return []
 

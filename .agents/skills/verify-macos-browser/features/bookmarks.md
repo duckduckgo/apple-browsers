@@ -39,6 +39,10 @@ Permanently" (`bookmarksReorderByName`, on by default).
     is already bookmarked, and never while the address bar is focused (`NavigationBar/View/AddressBarButtonsViewController.swift`).
   - More options (`NavigationBarViewController.optionsButton`) → Bookmarks (`MoreOptionsMenu.openBookmarks`) →
     "Bookmark This Page…" (`MoreOptionsMenu.bookmarkPage`).
+  - A page's context menu → "Bookmark Page" (`ContextMenuManager.bookmarkPageMenuItem`): the current page.
+  - A link's context menu → "Add Link to Bookmarks": the link's destination, not the page.
+  - History (`duck://history`): a row's or a selection's "Add to Bookmarks" (`HistoryView.addBookmark`): every
+    selected URL.
   - Cmd+D, the menu item and More options create the bookmark at once (in the last folder used) and open the
     popover; the star of an unbookmarked page does the same.
 - `bookmarks-edit-popover`: the star of a bookmarked page, or any add path above on a bookmarked page. Ids:
@@ -47,7 +51,9 @@ Permanently" (`bookmarksReorderByName`, on by default).
   (checkbox, value 0/1), `BookmarkDialogButtonsView.otherButton` ("Delete"), `BookmarkDialogButtonsView.defaultButton`
   ("Done"). A "Sync Bookmarks Across Devices" row sits under them.
 - `bookmarks-add-dialog`: right-click a tab → "Bookmark This Page…" (`bookmarkThisPageAction:`; "Delete Bookmark",
-  `removeFromBookmarksAction:`, once bookmarked); the manager's "New Bookmark"
+  `removeFromBookmarksAction:`, once bookmarked) with horizontal tabs. With vertical tabs (`verticalTabs`, View → Show
+  Tabs Vertically) the sidebar's tab menu items are block-based: match them by title, not those selectors, and Bookmark
+  All Tabs there needs a right-click on an unpinned tab; the manager's "New Bookmark"
   (`BookmarkManagementDetailViewController.newBookmarkButton`); the panel's new-bookmark button. Ids: the popover's,
   plus `bookmark.add.url.textfield`; buttons "Cancel" and "Add Bookmark".
 - `bookmarks-favorites`: Bookmarks → Favorites → "Favorite This Page…" (`MainMenu.favoriteThisPage`, no shortcut);
@@ -112,7 +118,9 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
 - `bookmarks-add`: `key("cmd+d")`. Proof: `find("AddressBarButtonsViewController.bookmarkButton")` reads
   `value="Bookmarked"` and `bookmark.add.name.textfield` holds the page title. Proved by `examples/t18_bookmarks.py`.
   Also driven: Bookmarks → Bookmark This Page… (press), More options → Bookmarks → Bookmark This Page… (press). The star
-  of an unbookmarked page: not driven: it shows only on mouse hover, and the harness has no hover. Covered by
+  of an unbookmarked page: not driven by a proof: it shows only on mouse hover, and the Python harness has no hover.
+  By hand, `verify.sh`'s `ax hover` over a navigation-bar control should reveal it (not tried). The page and link
+  context menus and History's Add to Bookmarks: not driven. Covered by
   `macOS/UITests/Bookmarks/BookmarksAndFavoritesTests.swift` (`test_bookmarks_canBeAddedTo_*`).
 - `bookmarks-edit-popover`: press the star of a bookmarked page; press `bookmark.add.folder.dropdown`, then
   `press("_popUpItemAction:", nth=)` on the folder (find lists Bookmarks, a separator, then folders); Done. Proof: the

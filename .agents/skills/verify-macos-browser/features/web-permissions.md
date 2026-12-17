@@ -20,7 +20,8 @@ recent decisions, a default per category and every saved site.
 - `web-permissions-autoplay`: video on a page shows Autoplay in the permission center (Video and audio, Stop videos
   with sound, Never), and once, for a pre-existing user, the Autoplay discoverability promo.
 - `web-permissions-center`: the address bar's permission button and its popover: change or remove each decision,
-  pause or resume a device in use, Reload when a change needs it.
+  Reload when a change needs it. A camera or microphone in use shows a read-only in-use indicator on its row; there is
+  no pause or resume, and changing its pop-up changes the saved decision.
 - `web-permissions-settings`: Settings → Website Permissions: Recents, the category rows, each category's default
   and its site list with search, decision pop-ups and remove.
 
@@ -90,8 +91,8 @@ Preconditions:
 Per sub-feature:
 
 - `web-permissions-prompt`: on permission.site, `click("Location", nth=0)`; the popover's three buttons show
-  (driven live in vm-1 and vm-2, macOS 27.3). Never allow, then the permission center's Location pop-up reads "Never allow" and
-  Settings lists it under Recents: `examples/t17_web_permissions.py`. Camera and microphone: not driven; the VM has no
+  (driven live in vm-1 and vm-2, macOS 27.3). Never allow, then the permission center's Location pop-up reads "Never
+  allow": `examples/t17_web_permissions.py`. Camera and microphone: not driven; the VM has no
   camera, and an allow reaches a macOS (TCC) prompt the agent must not answer. Never allow avoids TCC and is the
   path to drive.
 - `web-permissions-system-step`: Allow this visit for Location in the VM shows "Location is turned off for
@@ -134,8 +135,9 @@ Per sub-feature:
   It's macOS re-confirming ssh's screen recording grant; the user answers it in the VM window, never the agent. A new
   VM shows the same for "screencapture" on its first proof run.
 - One prompt per request: after close (or Allow this visit), the page must ask again (reload, click again) to show it.
-  Never allow and Always allow are saved: the next request is answered without a prompt, so remove the decision (the
-  permission center's remove button, or Settings) before asking again.
+  Never allow is saved: the next request is denied without a prompt, so remove the decision (the permission center's
+  remove button) before asking again. A saved Always allow skips the site's choices but, while macOS lacks the
+  permission (Location off in the VM), reopens the prompt at its System Settings step ("Open Settings").
 - The prompt is an application-defined popover: clicking the page doesn't close it; use its close button.
 - The permission center's decision pop-ups have no ids (except External apps): match the `AXPopUpButton` by its
   value inside the open popover.

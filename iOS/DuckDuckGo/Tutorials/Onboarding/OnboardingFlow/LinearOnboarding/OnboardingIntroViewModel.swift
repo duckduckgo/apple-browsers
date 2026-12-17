@@ -141,6 +141,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         defaultBrowserManager: defaultBrowserManager,
         store: onboardingResumeStepStore,
         nextStepsItems: nextStepsItems,
+        tutorialSettings: tutorialSettings,
         openDefaultBrowserSettings: { [systemSettingsPiPTutorialManager] in
             systemSettingsPiPTutorialManager.playPiPTutorialAndNavigateTo(destination: .defaultBrowser)
         }

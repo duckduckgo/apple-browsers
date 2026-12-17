@@ -141,6 +141,32 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(sut.modelStore.persistedModelId, "text")
     }
 
+    func testWhenSharedTextReachesThePasteThresholdThenItLandsAsPastedText() {
+        let sut = makeCoordinator(selectedModelId: "text")
+        sut.modelStore.models = [makeModel(id: "text", images: false)]
+        sut.activateForTab(tab)
+        sut.updateInputMode(.aiChat, animated: false)
+        let longText = String(repeating: "a", count: AIChatPromptLimits.current.pasteConversionThreshold)
+
+        sut.attachSharedInput(makeInput([], text: longText), toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertEqual(sut.viewController.currentAttachments.compactMap(\.pastedText).map(\.content), [longText])
+        XCTAssertEqual(sut.currentText, "")
+    }
+
+    func testWhenSharedTextIsUnderThePasteThresholdThenItLandsAsText() {
+        let sut = makeCoordinator(selectedModelId: "text")
+        sut.modelStore.models = [makeModel(id: "text", images: false)]
+        sut.activateForTab(tab)
+        sut.updateInputMode(.aiChat, animated: false)
+        let text = String(repeating: "a", count: AIChatPromptLimits.current.pasteConversionThreshold - 1)
+
+        sut.attachSharedInput(makeInput([], text: text), toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(sut.currentText, text)
+    }
+
     func testWhenMoreImagesThanTheTurnLimitAreSharedThenTheLimitIsAttachedAndTheRestReported() {
         let sut = makeCoordinator(selectedModelId: "vision")
         sut.modelStore.models = [makeModel(id: "vision", images: true)]

@@ -52,6 +52,11 @@ struct UserText {
     }
     static let extensionsPromoInstallMessage = NSLocalizedString("webExtensions.promo.install.message", value: "Want to install it here too?", comment: "Body of the promo that offers to add the password manager extension the user had in another browser")
     static let extensionsPromoInstallButton = NSLocalizedString("webExtensions.promo.install.button", value: "Add Extension", comment: "Button in the extensions promo that opens the extension's Chrome Web Store page")
+    static let extensionsPromoEmptyStateButton = NSLocalizedString("webExtensions.promo.emptyState.button", value: "Add a Password Manager", comment: "Button under the Passwords panel empty state for adding a password manager extension")
+    static func extensionsPromoEmptyStateInstallCaption(extensionName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.emptyState.install.caption", value: "Extensions like %@ now work in DuckDuckGo.", comment: "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password")
+        return String.localizedStringWithFormat(format, extensionName)
+    }
     static let extensionsSettingsTitle = NSLocalizedString("webExtensions.settings.title", value: "Password Manager Extensions", comment: "Title of the option to show the Extensions settings")
     static let extensionsSettingsDescription = NSLocalizedString("webExtensions.settings.description", value: "Customize your browsing experience with supported third-party extensions. %@", comment: "Description of the Extensions settings; the placeholder is a Learn more link")
     static let extensionsSettingsLearnMore = NSLocalizedString("webExtensions.settings.learn-more", value: "Learn more", comment: "Link in the Extensions settings description")
@@ -2060,8 +2065,6 @@ struct UserText {
     static let themeSystem = NSLocalizedString("preferences.appearance.theme.system", value: "System", comment: "In the preferences for themes, the option to select for use the change the mode based on the system preferences.")
     static let themeReset = NSLocalizedString("preferences.appearance.theme.reset", value: "Reset Theme", comment: "In the preferences for themes, the option to reset to the Default Theme Colors.")
     static let syncAppIconWithTheme = NSLocalizedString("preferences.appearance.sync-app-icon-with-theme", value: "Change app icon to match theme", comment: "Checkbox option to sync the app icon with the selected theme")
-    static let forceDarkModeOnWebsites = NSLocalizedString("preferences.appearance.force-dark-mode-on-websites", value: "Force dark mode for websites", comment: "Toggle to force dark mode on websites using DarkReader")
-    static let forceDarkModeOnWebsitesFooter = NSLocalizedString("preferences.appearance.force-dark-mode-on-websites.footer", value: "Gives websites a dark appearance if you're using dark theme.", comment: "Footer shown below the force dark mode toggle explaining its behavior")
     static let addressBar = NSLocalizedString("preferences.appearance.address-bar", value: "Address Bar", comment: "Theme preferences")
     static let showAIChatInAddress = NSLocalizedString("preferences.appearance.show-aichat", value: "Duck.ai", comment: "Option to show AI Chat the address bar")
     static let showAIChatShortcutInAddress = NSLocalizedString("preferences.appearance.show-aichat-shortcut", value: "Duck.ai Shortcut", comment: "Option to show AI Chat shortcut in the address bar")
@@ -2960,6 +2963,7 @@ struct UserText {
         static let onboardingFinalScreenButton = NSLocalizedString("contextual.onboarding.final-screen.button", value: "High five!", comment: "Button on the last screen of the onboarding, it will dismiss the onboarding screen.")
         static let onboardingSubscriptionUpsellTitle = NSLocalizedString("contextual.onboarding.subscription-upsell.title", value: "Oh, before I forget...", comment: "Title of the onboarding screen promoting the optional paid subscription.")
         static let onboardingSubscriptionUpsellMessage = NSLocalizedString("contextual.onboarding.subscription-upsell.message", value: "DuckDuckGo also has an *optional paid subscription*, with a secure *VPN* and *advanced, private AI.*", comment: "Message of the onboarding screen promoting the optional paid subscription. Text between single asterisks is rendered in bold; keep the asterisks in the translation.")
+        static let onboardingSubscriptionUpsellDuckAIMessage = NSLocalizedString("contextual.onboarding.subscription-upsell.duckai.message", value: "We also offer a paid subscription featuring advanced AI models with higher chat limits from GPT and Claude, a secure VPN, and more.", comment: "Message of the onboarding screen promoting the optional paid subscription, shown after the user tried Duck.ai. GPT and Claude are brand names and must not be translated.")
         static let onboardingSubscriptionUpsellAcceptButton = NSLocalizedString("contextual.onboarding.subscription-upsell.accept-button", value: "Try for free!", comment: "Primary button on the subscription upsell onboarding screen, it opens the subscription purchase page.")
         static let onboardingSubscriptionUpsellDeclineButton = NSLocalizedString("contextual.onboarding.subscription-upsell.decline-button", value: "No thanks", comment: "Secondary button on the subscription upsell onboarding screen, it dismisses the screen and completes onboarding.")
         static let tryASearchOption1English = NSLocalizedString("contextual.onboarding.try-search.option1-English", value: "how to say “duck” in spanish", comment: "Browser Search query for how to say duck in english")

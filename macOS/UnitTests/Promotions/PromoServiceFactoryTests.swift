@@ -315,6 +315,10 @@ extension PromoServiceFactoryTests {
                 decider: MockPasswordManagerPromoOfferDecider(),
                 offersDiscovery: false,
                 offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsPasswordsEmptyStatePromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
             )
         )
     }

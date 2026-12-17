@@ -232,11 +232,18 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
     return [notice(task, logged_name, platform,
                    f"No flag named {flag_code(name)}{where} links to this task, and its removal couldn't be found. "
                    "If the flag was removed or never added, complete this task. If it was renamed, update the task "
-                   "title, or add this task's link to the flag's doc comment.", task.created)]
+                   f"title, or add this task's link to the flag's doc comment. {POSTPONE}.", task.created)]
+
+
+CLEANUP_WORKFLOW = "the Feature Flag Cleanup workflow then removes it and opens the PR."
+POSTPONE = "Not now? Set Last reviewed to a later date"
+POSTPONE_OR_KEEP = f"{POSTPONE}, or Is permanent to True if the flag stays."
 
 
 def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
                  today: datetime.date) -> List[Action]:
+    if task.auto_removal_set:
+        return []
     name = f"{flag_code(case.name)} on {case.platform}"
     if state == ON_BY_DEFAULT:
         since = facts.public_since(case.platform, case.name)
@@ -248,15 +255,16 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         return [notice(task, case.name, case.platform,
                        f"{name} has been on by default in every public release since {when}{how}, "
                        f"{(today - since.date).days // 7} weeks, and today's remote config doesn't switch it off. "
-                       f"{safety}Consider removing the flag.", since.date)]
+                       f"{safety}Consider removing the flag. To have it removed for you, set Auto Removal to Keep "
+                       f"Feature: {CLEANUP_WORKFLOW} {POSTPONE_OR_KEEP}", since.date)]
     if state == ON_FOR_EVERYONE:
         cutoff = today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE)
-        if task.auto_removal_set or facts.state_at(case, cutoff) != ON_FOR_EVERYONE:
+        if facts.state_at(case, cutoff) != ON_FOR_EVERYONE:
             return []
         return [notice(task, case.name, case.platform,
                        f"{name} is on for everyone in the remote config today and was also on {cutoff}. If the "
-                       "rollout is finished, set Auto Removal to Keep Feature and the cleanup workflow will remove "
-                       "the flag.", task.created)]
+                       f"rollout is finished, set Auto Removal to Keep Feature: {CLEANUP_WORKFLOW} "
+                       f"{POSTPONE_OR_KEEP}", task.created)]
     if state in OFF_STATES:
         cutoff = today - weeks(OFF_WEEKS_BEFORE_NOTICE)
         then = facts.state_at(case, cutoff)
@@ -264,7 +272,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
             return []
         return [notice(task, case.name, case.platform,
                        f"{name} is off today ({state}) and was also off on {cutoff} ({then}). "
-                       "If it isn't going to ship, consider removing it.", task.created)]
+                       "If it isn't going to ship, set Auto Removal to Remove Feature: "
+                       f"{CLEANUP_WORKFLOW} {POSTPONE_OR_KEEP}", task.created)]
     return []
 
 

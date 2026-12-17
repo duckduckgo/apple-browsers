@@ -303,11 +303,26 @@ class PlanTaskTests(unittest.TestCase):
         self.assertEqual(self.kinds(actions), [rules.REPORT, rules.SET_PLATFORM])
         self.assertEqual(self.kinds(conflict), [rules.REPORT])
 
-    def test_on_for_everyone_skips_tasks_with_auto_removal(self):
-        on_before = FakeFacts(history={ON_FOR_EVERYONE_CUTOFF: rules.ON_FOR_EVERYONE})
+    def test_notices_point_to_auto_removal_and_stop_once_it_is_set(self):
+        since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
+        facts = FakeFacts(since=since, history={ON_FOR_EVERYONE_CUTOFF: rules.ON_FOR_EVERYONE,
+                                                OFF_CUTOFF: rules.OFF_BY_DEFAULT})
+        expected_option = {rules.ON_BY_DEFAULT: "Keep Feature", rules.ON_FOR_EVERYONE: "Keep Feature",
+                           rules.OFF_IN_CONFIG: "Remove Feature"}
 
-        self.assertEqual(rules.plan_task(task(auto_removal=True), [case()], [rules.ON_FOR_EVERYONE], on_before, TODAY),
-                         [])
+        for state, option in expected_option.items():
+            with self.subTest(state):
+                flag = case(default="enabled" if state == rules.ON_BY_DEFAULT else "disabled")
+                [action] = rules.plan_task(task(), [flag], [state], facts, TODAY)
+
+                self.assertIn(f"set Auto Removal to {option}", action.html_text)
+                self.assertIn("Is permanent to True", action.html_text)
+                self.assertEqual(rules.plan_task(task(auto_removal=True), [flag], [state], facts, TODAY), [])
+
+    def test_unmatched_notice_offers_to_postpone(self):
+        [action] = rules.plan_task(task(), [], [], FakeFacts(), TODAY)
+
+        self.assertIn("Set Last reviewed to a later date", action.html_text)
 
     def test_on_for_everyone_waits_four_weeks_at_full_rollout(self):
         def plan(history):

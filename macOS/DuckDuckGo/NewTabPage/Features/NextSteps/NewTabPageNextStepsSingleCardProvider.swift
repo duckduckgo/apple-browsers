@@ -572,6 +572,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
     }
 
     /// Puts the install card first in today's stack when the offer changed, so a new offer doesn't wait for the next day's refill.
+    /// - Note: Unless today's stack is already exhausted
     func showPasswordManagerInstallCardFirst(in visibleStack: inout [NewTabPageDataModel.CardID], ifOfferChanged didOfferChange: Bool) {
         guard didOfferChange,
               shouldShowCard(.passwordManagerInstall),

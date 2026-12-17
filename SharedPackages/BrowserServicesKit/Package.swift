@@ -45,7 +45,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../WideEvent"),
-        .package(url: "https://github.com/duckduckgo/duckduckgo-autofill.git", revision: "83282fb9a091a7b8a97f408093cb8b89f305a64c"),
+        .package(url: "https://github.com/duckduckgo/duckduckgo-autofill.git", revision: "c2deba04827e2c2663bcf6b0cfa05b4282e80681"),
         .package(url: "https://github.com/duckduckgo/TrackerRadarKit.git", exact: "4.1.0"),
         .package(url: "https://github.com/duckduckgo/sync_crypto", exact: "0.7.0"),
         .package(url: "https://github.com/duckduckgo/privacy-dashboard", exact: "9.13.0"),

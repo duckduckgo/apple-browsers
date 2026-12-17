@@ -7449,10 +7449,12 @@ extension MainViewController: OmniBarDelegate {
         model.usesRegularCloseButton = usesRegularCloseButton
 
         let highlightTag = menuHighlightingTag
+        let presentationCompleted = PassthroughSubject<Void, Never>()
         func makeView(_ model: BrowsingMenuModel) -> BrowsingMenuSheetView {
             BrowsingMenuSheetView(model: model,
                                   headerDataSource: browsingMenuHeaderDataSource,
                                   highlightRowWithTag: highlightTag,
+                                  presentationCompleted: presentationCompleted.eraseToAnyPublisher(),
                                   initialScrollTarget: {
                                       guard let row = model.sections.lazy.flatMap(\.items).first(where: { $0.tag == .hideToolbar && $0.showNotificationDot }),
                                             tab.consumeToolbarMenuScrollRequest() else { return nil }
@@ -7548,7 +7550,9 @@ extension MainViewController: OmniBarDelegate {
            configureSheetPresentationController(sheet)
         }
 
-        self.present(controller, animated: true)
+        present(controller, animated: true) {
+            presentationCompleted.send()
+        }
     }
 
     @objc func onBookmarksPressed() {

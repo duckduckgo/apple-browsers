@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import SwiftUI
 import UIKit
 import DesignResourcesKit
@@ -85,8 +86,10 @@ struct BrowsingMenuSheetView: View {
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.verticalSizeClass) var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var model: BrowsingMenuModel
+    private let presentationCompleted: AnyPublisher<Void, Never>
     private let initialScrollTarget: () -> BrowsingMenuModel.Entry.ID?
     private let onDismiss: (_ wasActionSelected: Bool) -> Void
     private let dismissInstantly: (() -> Void)?
@@ -104,10 +107,12 @@ struct BrowsingMenuSheetView: View {
     init(model: BrowsingMenuModel,
          headerDataSource: BrowsingMenuHeaderDataSource,
          highlightRowWithTag: BrowsingMenuModel.Entry.Tag? = nil,
+         presentationCompleted: AnyPublisher<Void, Never>,
          initialScrollTarget: @escaping () -> BrowsingMenuModel.Entry.ID? = { nil },
          dismissInstantly: (() -> Void)? = nil,
          onDismiss: @escaping (_ wasActionSelected: Bool) -> Void) {
         self.model = model
+        self.presentationCompleted = presentationCompleted
         self.initialScrollTarget = initialScrollTarget
         self.headerDataSource = headerDataSource
         self.dismissInstantly = dismissInstantly
@@ -125,20 +130,8 @@ struct BrowsingMenuSheetView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if isHeaderVisible {
-                websiteHeader
-                    .padding(.vertical, headerDataSource.isHeaderVisible ? 0 : -4)
-            }
-            ScrollViewReader { proxy in
-                menuList.onAppear {
-                    if let target = initialScrollTarget() {
-                        proxy.scrollTo(target)
-                    }
-                }
-            }
-            .clipped()
-            .contentShape(Rectangle())
+        GeometryReader { geometry in
+            menuContent(bottomSafeArea: geometry.safeAreaInsets.bottom)
         }
         .background(.thickMaterial)
         .background(Color(designSystemColor: .background).opacity(0.1))
@@ -146,6 +139,28 @@ struct BrowsingMenuSheetView: View {
         .onDisappear {
             actionToPerform?()
             onDismiss(wasActionSelected)
+        }
+    }
+
+    private func menuContent(bottomSafeArea: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if isHeaderVisible {
+                websiteHeader
+                    .padding(.vertical, headerDataSource.isHeaderVisible ? 0 : -4)
+            }
+            ScrollViewReader { proxy in
+                menuList.onReceive(presentationCompleted) {
+                    if let target = initialScrollTarget() {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+                            proxy.scrollTo(target)
+                        }
+                    }
+                }
+            }
+            .mask {
+                Rectangle().padding(.bottom, -bottomSafeArea)
+            }
+            .contentShape(Rectangle())
         }
     }
 

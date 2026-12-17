@@ -281,6 +281,26 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(visibleTexts(in: card), ["Too big"])
     }
 
+    func testWhenPasteTextTurnsOnWithThePageTooLargeErrorShownThenTheErrorStillExpires() throws {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatPageContextErrors.rawValue: true])
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
+
+        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
+        wait(for: [pastTemporaryLifetime], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
     func testWhenThePromptIsOverTheLimitThenARejectionCoversItUntilItExpiresAndNeverCoversTheTermsOfService() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
         container.temporaryAttachmentErrorLifetime = 1

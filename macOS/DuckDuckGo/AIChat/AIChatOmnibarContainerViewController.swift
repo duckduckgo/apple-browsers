@@ -725,6 +725,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                     self.isPageTooLargeErrorShown = false
                     self.updateAttachmentsLayout()
                 }
+                // Paste-text turning on moves the error into the notice area, where it needs its timer.
+                self.schedulePageTooLargeErrorExpiry()
                 guard self.lastAttachmentError != nil else { return self.refreshPromptOverLimitIfChanged() }
                 // A shown rejection swaps between the label and the notice with the flag, so both repaint.
                 self.scheduleAttachmentErrorExpiry()

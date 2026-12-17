@@ -42,11 +42,13 @@ public enum BrowserToolOutputLimits {
         value.unicodeScalars.count <= limit
     }
 
-    // Userinfo, query and fragment can hold credentials or tokens.
+    /// Removes the username and password, which are credentials, and clips to the URL limit.
+    /// The query and fragment are kept because they often identify the page itself, such as a video or a document,
+    /// and a link without them can't be opened again.
     public static func redactedURL(_ url: String) -> String {
-        var redacted = String(url[..<(url.firstIndex(where: { $0 == "?" || $0 == "#" }) ?? url.endIndex)])
+        var redacted = url
         if let scheme = redacted.range(of: "://") {
-            let authorityEnd = redacted[scheme.upperBound...].firstIndex(of: "/") ?? redacted.endIndex
+            let authorityEnd = redacted[scheme.upperBound...].firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" }) ?? redacted.endIndex
             if let at = redacted[scheme.upperBound..<authorityEnd].lastIndex(of: "@") {
                 redacted.removeSubrange(scheme.upperBound...at)
             }

@@ -36,7 +36,7 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
                 bookmark("script", "Bookmarklet", "javascript:alert(1)")]
     }
 
-    func testWhenNothingIsGivenThenWebBookmarksAreReturnedInTreeOrderWithTheirFolderAndNoQuery() async {
+    func testWhenNothingIsGivenThenWebBookmarksAreReturnedInTreeOrderWithTheirFolderAndNoCredentials() async {
         let tool = make(tree())
 
         let result = await tool.execute(arguments: ["query": .null, "folder": .null, "limit": .null], context: context)
@@ -44,7 +44,7 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
         XCTAssertEqual(result, .success(["results": [
             entry("News", "http://news.example", []),
             entry("Parks", "https://disney.example/@parks", ["Travel", "Disney"]),
-            entry("Grand Hotel", "https://grand.example/rooms", ["Travel", "Disney", "Hotels"]),
+            entry("Grand Hotel", "https://grand.example/rooms?promo=secret#top", ["Travel", "Disney", "Hotels"]),
             entry("Louvre", "https://louvre.example", ["Travel"])
         ]]))
     }
@@ -65,7 +65,7 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
         let byPassword = await tool.execute(arguments: ["query": "hunter2"], context: context)
 
         XCTAssertEqual(byFolder.titles, ["Parks", "Grand Hotel"])
-        XCTAssertEqual(byQueryString.titles, [])
+        XCTAssertEqual(byQueryString.titles, ["Grand Hotel"])
         XCTAssertEqual(byPassword.titles, [])
     }
 

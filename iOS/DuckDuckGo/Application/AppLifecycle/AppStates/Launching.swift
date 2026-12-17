@@ -242,7 +242,8 @@ struct Launching: LaunchingHandling {
                                     onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(
                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore))
         let configurationService = RemoteConfigurationService()
-        let crashCollectionService = CrashCollectionService()
+        let crashReportPrompt = CrashReportPrompt()
+        let crashCollectionService = CrashCollectionService(crashReportPrompt: crashReportPrompt)
         let launchTimeMetricsService = LaunchTimeMetricsService()
         let hangMetricsService = HangMetricsService()
         let statisticsService = StatisticsService()
@@ -457,6 +458,7 @@ struct Launching: LaunchingHandling {
                                               freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                               profileStateManager: dbpService.profileStateManager,
                                               promoCoordinationService: promoCoordinationService,
+                                              crashReportPrompt: crashReportPrompt,
                                               mobileCustomization: mobileCustomization,
                                               productSurfaceTelemetry: productSurfaceTelemetry,
                                               whatsNewRepository: whatsNewRepository,

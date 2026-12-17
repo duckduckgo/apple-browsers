@@ -354,6 +354,7 @@ final class SettingsViewModel: ObservableObject {
     // Used to automatically navigate to a specific section
     // immediately after loading the Settings View
     @Published private(set) var deepLinkTarget: SettingsDeepLinkSection?
+    @MainActor var initialSubscriptionOrigin: SubscriptionFunnelOrigin?
     /// `deepLinkTarget` is cleared after navigating, so keep whether Settings opened straight to Data Clearing.
     private let opensAtDataClearing: Bool
 
@@ -1445,7 +1446,7 @@ extension SettingsViewModel {
         }
 
         setupSubscribers()
-        Task { await setupSubscriptionEnvironment() }
+        Task { await refreshSubscriptionAndNavigateIfNeeded(origin: initialSubscriptionOrigin) }
     }
 
     /// Forward an adapter's `objectWillChange` events so derived values (e.g. `afterInactivityOption`,
@@ -1992,6 +1993,21 @@ extension SettingsViewModel {
             }
         }
 
+        static func subscriptionFlow(origin: String?) -> Self {
+            guard let origin else { return .subscriptionFlow() }
+            var components = URLComponents()
+            components.queryItems = [URLQueryItem(name: AttributionParameter.origin, value: origin)]
+            return .subscriptionFlow(redirectURLComponents: components)
+        }
+
+        static func subscriptionDestination(for subscription: SettingsState.Subscription, origin: SubscriptionFunnelOrigin) -> Self {
+            // An interrupted purchase can leave a signed-in account without a subscription.
+            guard subscription.isSignedIn, subscription.hasSubscription else {
+                return .subscriptionFlow(origin: origin.rawValue)
+            }
+            return .subscriptionSettings
+        }
+
         // A subscription purchase flow launched from onboarding (carries the onboarding funnel origin).
         var isOnboardingSubscriptionFlow: Bool {
             guard case .subscriptionFlow(let redirectURLComponents) = self else { return false }
@@ -2021,6 +2037,13 @@ extension SettingsViewModel {
 
 // MARK: Subscriptions
 extension SettingsViewModel {
+
+    @MainActor
+    func refreshSubscriptionAndNavigateIfNeeded(origin: SubscriptionFunnelOrigin?) async {
+        await setupSubscriptionEnvironment()
+        guard let origin else { return }
+        triggerDeepLinkNavigation(to: .subscriptionDestination(for: state.subscription, origin: origin))
+    }
 
     /// Fetches the current subscription from the backend and updates `state.subscription` and the cache.
     /// Handles three outcomes: active subscription (populates entitlements), nil/no subscription, and no token (unauthenticated).

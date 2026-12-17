@@ -114,7 +114,7 @@ final class ContextualOnboardingDialogScheduler {
     func gotItPressed(displayed: ContextualDialogType?, in tab: Tab?) {
         dialogProvider.gotItPressed()
         // Legacy dialogs are already removed here; rebranded ones hand over to the upsell when they're dismissed.
-        if dialogProvider.lastDialog == .subscriptionUpsell, displayed == nil {
+        if case .subscriptionUpsell = dialogProvider.lastDialog, displayed == nil {
             showLastDialog(in: tab)
         }
     }
@@ -140,7 +140,7 @@ final class ContextualOnboardingDialogScheduler {
         wasDismissed = true
         // The ending (High Five or Try Duck.ai's Skip) hands over to the upsell in a new dialog. Both facts matter,
         // or dismissing the upsell would show it again.
-        if dialog == .highFive || dialog == .tryDuckAI, dialogProvider.lastDialog == .subscriptionUpsell {
+        if dialog == .highFive || dialog == .tryDuckAI, case .subscriptionUpsell = dialogProvider.lastDialog {
             showLastDialog(in: tab)
         }
     }

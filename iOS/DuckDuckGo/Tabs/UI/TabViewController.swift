@@ -1498,13 +1498,17 @@ class TabViewController: UIViewController {
                                                             barsVisibilityPercent: CGFloat,
                                                             tracksChrome: Bool) {
         let isChromeMidTransition = barsVisibilityPercent > 0 && barsVisibilityPercent < 1
+        let editingLayoutInsets = chromeDelegate?.floatingChromeObscuredInsets(for: barsVisibilityPercent) == nil
+            ? (webView as? WebView)?.floatingChromeInsets : nil
         if tracksChrome {
-            updateWebViewViewportInsetRange()
+            if editingLayoutInsets == nil {
+                updateWebViewViewportInsetRange()
+            }
             if isChromeMidTransition {
                 setInteractiveObscuredInsetsChange(active: true)
             }
         }
-        setWebViewObscuredContentInsetsIfSupported(insets)
+        setWebViewObscuredContentInsetsIfSupported(editingLayoutInsets?.current ?? insets)
         if !isChromeMidTransition {
             setInteractiveObscuredInsetsChange(active: false)
         }
@@ -1540,11 +1544,9 @@ class TabViewController: UIViewController {
                       bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
     }
 
-    /// The range comes from the bars alone, so the keyboard doesn't change `vh`. The layout size only follows the
-    /// chrome once it settles, so the page isn't relaid out on every frame of a collapse.
+    /// Use chrome insets so the keyboard doesn't resize the layout viewport.
     @available(iOS 26, *)
-    private func updateWebViewViewportSizesOverride(obscuredInsets: UIEdgeInsets,
-                                                    contextualOnboardingTopInset: CGFloat,
+    private func updateWebViewViewportSizesOverride(contextualOnboardingTopInset: CGFloat,
                                                     barsVisibilityPercent: CGFloat,
                                                     tracksChrome: Bool) {
         guard let webView = webView as? WebView else { return }
@@ -1556,19 +1558,16 @@ class TabViewController: UIViewController {
             webView.floatingChromeInsets = nil
             return
         }
-        let range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets)
-        if let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
-           let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1) {
-            // The onboarding dialog moves the web view down, so the bars cover that much less of it.
-            let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
-            range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
-        } else if let previous = webView.floatingChromeInsets {
-            range = (previous.minimum, previous.maximum)
-        } else {
-            return
-        }
+        guard let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
+              let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1),
+              let chrome = chromeDelegate.floatingChromeObscuredInsets(for: barsVisibilityPercent) else { return }
+
+        // Onboarding moves the web view down, reducing chrome coverage.
+        let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
+        let range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
+        let chromeInsets = Self.inset(chrome, by: onboardingOffset)
         let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
-        let current = isChromeSettled ? obscuredInsets : (webView.floatingChromeInsets?.current ?? obscuredInsets)
+        let current = isChromeSettled ? chromeInsets : (webView.floatingChromeInsets?.current ?? chromeInsets)
         webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: current)
     }
 
@@ -1645,8 +1644,7 @@ class TabViewController: UIViewController {
         // Clear before either setter: WebKit can synchronously call back into scrollViewDidScroll.
         hasDeferredFloatingUIInsets = false
         // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
-        updateWebViewViewportSizesOverride(obscuredInsets: obscuredInsets,
-                                           contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
+        updateWebViewViewportSizesOverride(contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
                                            barsVisibilityPercent: barsVisibilityPercent,
                                            tracksChrome: !isUnifiedToggleInputAffectingLayout)
         updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
@@ -2925,6 +2923,8 @@ class TabViewController: UIViewController {
         alert.addAction(UIAlertAction(title: dontOpen, style: .cancel, handler: { _ in
             if self.webView.url == nil {
                 self.delegate?.tabDidRequestClose(self)
+            } else if self.openingTab != nil {
+                self.delegate?.tabDidRequestCloseOnBack(self)
             } else {
                 self.url = self.webView.url
             }

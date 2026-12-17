@@ -48,7 +48,7 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
 - **Duck.ai terms.** When Duck.ai asks to accept its terms ("Continue"), in a tab or the sidebar, press Continue
   before the next step, unless the terms are what you're proving: until then Duck.ai doesn't answer. A wiped
   container (a VM run) gets them with the first prompt; on this Mac they may not show (Fresh state).
-- **Find across windows.** `find`, `press` and `click` search the whole app: every window, the menu bar, and open
+- **Find across windows.** `find`, `press`, `click` and `drag` search the whole app: every window, the menu bar, and open
   menus and popovers. With a second window (a Duck.ai floating window, Cmd+N) the same id matches once per window
   and an action is refused as ambiguous; `tab_count()` counts only the front window's tabs. Pass `nth=` only after
   reading `find`'s output. A text query also matches by substring, so a short word ("Duck.ai") matches many elements.
@@ -92,6 +92,9 @@ Keep implementation details out; name user paths, stable handles, required state
     step to High five or Try Duck.ai and the subscription upsell (example `t14_contextual_onboarding`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
+- [Tabs](./tabs.md): the tab bar: open, close, duplicate, pin, mute, overflow, the context menu, dragging a tab
+  along the bar, into a new window or onto another window, and Settings → General → Tabs (examples `t2_tabs`,
+  `t16_tab_pointer`).
 - [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
   builds in a VM set up once for it (example `t12_vpn_toggle`).
 - Web extensions

@@ -11,4 +11,5 @@ appId: com.duckduckgo.mobile.ios
 - tapOn:
     id: "Settings.AIFeatures.Picker.SearchAndDuckAI"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"

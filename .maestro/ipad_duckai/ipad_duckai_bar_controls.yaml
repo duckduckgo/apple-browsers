@@ -58,7 +58,8 @@ tags:
 - tapOn:
     id: "Settings.AIFeatures.Picker.SearchAndDuckAI"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 
 # Focus the omnibar - starts in Search mode; the mode toggle appears once focused.
 - tapOn:

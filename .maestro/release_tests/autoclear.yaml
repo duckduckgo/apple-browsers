@@ -41,7 +41,8 @@ tags:
 - tapOn: "App Exit, Inactive for 5 Minutes"
 - tapOn: "Data Clearing" # Uses the name of the previous page
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 
 # Load Site
 - assertVisible:

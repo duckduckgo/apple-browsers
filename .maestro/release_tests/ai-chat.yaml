@@ -105,7 +105,8 @@ tags:
 - tapOn:
     id: "Settings.AIFeatures.EnableToggle"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 
 # Verify chat button hidden in omnibar
 - assertNotVisible:
@@ -120,7 +121,8 @@ tags:
 - tapOn: "Browsing Menu"
 - assertNotVisible: "Duck.ai"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 
 # Verify Tab Switcher has no Duck.ai shortcut
 - tapOn: "Tab Switcher"

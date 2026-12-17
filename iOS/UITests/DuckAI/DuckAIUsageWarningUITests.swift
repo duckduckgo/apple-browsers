@@ -50,7 +50,9 @@ final class DuckAIUsageWarningUITests: UITestCase {
             // All three Maestro flows explicitly launch as an internal user.
             "internalUser": true,
             "featureFlags.aiChatNativeStorage": true,
-            "featureFlags.duckAINativeTermsOfService": false
+            "featureFlags.duckAINativeTermsOfService": false,
+            "featureFlags.floatingUIiOS27": true,
+            "featureFlags.duckAIAndInputLiquidGlass": true,
         ]
     }
 
@@ -137,23 +139,23 @@ final class DuckAIUsageWarningUITests: UITestCase {
         }
 
         openSettings()
-        scrollToAndTap(app.staticTexts["AI Features"])
+        scrollToAndTap(app.descendants(matching: .any)["Settings.Row.AIFeatures"])
         let picker = app.descendants(matching: .any)["Settings.AIFeatures.Picker.SearchAndDuckAI"]
         scrollToAndTap(picker)
-        app.navigationBars["AI Features"].buttons["Settings"].tapWhenHittable(in: app)
+        app.navigationBars.buttons["BackButton"].tapWhenHittable(in: app)
         closeSettings()
     }
 
     private func seedUsage(_ seed: Seed) {
         openSettings()
-        scrollToAndTap(app.staticTexts["All debug options"])
+        scrollToAndTap(app.descendants(matching: .any)["Settings.Row.Debug"])
         XCTAssertTrue(app.descendants(matching: .any)["Settings.Debug.InternalUser.identifier"]
             .waitForExistence(timeout: UITestTimeouts.elementExistence))
         let debugList = app.collectionViews["Debug.List"]
         let aiChat = debugList.buttons["Debug.Screen.AIChat"]
         debugList.swipeUpToReveal(aiChat, timeout: UITestTimeouts.navigation)
         aiChat.tapWhenHittable(in: app)
-        scrollToAndTap(app.buttons["Duck.ai Usage Warnings"])
+        scrollToAndTap(app.buttons["Debug.AIChat.UsageWarnings"])
 
         let row = app.buttons["Debug.DuckAI.UsageWarnings.Seed.\(seed.rawValue)"]
         scrollToAndTap(row)
@@ -162,27 +164,27 @@ final class DuckAIUsageWarningUITests: UITestCase {
         for _ in 0..<4 where !freeDailyRow.isHittable {
             app.swipeDown()
         }
-        let status = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Seeded \(seed.displayName).")).firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: UITestTimeouts.navigation), "The usage snapshot was not written.")
+        let status = app.staticTexts["Debug.DuckAI.UsageWarnings.Status"]
+        let seeded = NSPredicate(format: "label BEGINSWITH %@", "Seeded \(seed.displayName).")
+        XCTAssertTrue(status.wait(for: seeded, timeout: UITestTimeouts.navigation), "The usage snapshot was not written.")
 
-        let warnings = app.navigationBars["Duck.ai Usage Warnings"]
-        warnings.buttons["AI Chat"].tapWhenHittable(in: app)
-        app.navigationBars["AI Chat"].buttons["Debug"].tapWhenHittable(in: app)
-        app.navigationBars["Debug"].buttons["Settings"].tapWhenHittable(in: app)
+        app.navigationBars.buttons["BackButton"].tapWhenHittable(in: app)
+        XCTAssertTrue(app.buttons["Debug.AIChat.UsageWarnings"].waitForExistence(timeout: UITestTimeouts.navigation))
+        app.navigationBars.buttons["BackButton"].tapWhenHittable(in: app)
+        XCTAssertTrue(aiChat.waitForExistence(timeout: UITestTimeouts.navigation))
+        app.navigationBars.buttons["BackButton"].tapWhenHittable(in: app)
         closeSettings()
     }
 
     private func openSettings() {
-        app.dismissAddressBarEditing()
-        app.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
-        app.buttons["Settings"].tapWhenHittable(in: app)
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: UITestTimeouts.elementExistence))
+        app.openBrowsingMenuItem("Browser.Menu.Settings")
+        XCTAssertTrue(app.buttons["Settings.Button.Done"].waitForExistence(timeout: UITestTimeouts.elementExistence))
     }
 
     private func closeSettings() {
-        let settings = app.navigationBars["Settings"]
-        settings.buttons["Done"].tapWhenHittable(in: app)
-        XCTAssertTrue(settings.waitForNonExistence(timeout: UITestTimeouts.elementExistence))
+        let done = app.buttons["Settings.Button.Done"]
+        done.tapWhenHittable(in: app)
+        XCTAssertTrue(done.waitForNonExistence(timeout: UITestTimeouts.elementExistence))
     }
 
     private func scrollToAndTap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {

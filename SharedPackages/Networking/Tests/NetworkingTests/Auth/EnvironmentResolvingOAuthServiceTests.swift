@@ -32,9 +32,9 @@ final class EnvironmentResolvingOAuthServiceTests: XCTestCase {
         var environment = OAuthEnvironment.staging
         let service = EnvironmentResolvingOAuthService(apiService: apiService) { environment }
 
-        _ = try? await service.getJWTSigners()
+        _ = try? await service.getJWTKeys()
         environment = .production
-        _ = try? await service.getJWTSigners()
+        _ = try? await service.getJWTKeys()
 
         XCTAssertEqual(requestedHosts, [OAuthEnvironment.staging.url.host, OAuthEnvironment.production.url.host])
     }

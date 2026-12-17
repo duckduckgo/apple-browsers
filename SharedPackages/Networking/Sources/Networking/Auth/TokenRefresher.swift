@@ -131,14 +131,14 @@ public actor DefaultTokenRefresher: TokenRefreshing {
 #endif
 
         if let refreshID { refreshEventMapping?.fire(.tokenRefreshFetchingJWKS(refreshID: refreshID)) }
-        let jwtSigners = try await authService.getJWTSigners()
+        let jwtKeys = try await authService.getJWTKeys()
         if let refreshID { refreshEventMapping?.fire(.tokenRefreshFetchedJWKS(refreshID: refreshID)) }
 
         if let refreshID { refreshEventMapping?.fire(.tokenRefreshVerifyingAccessToken(refreshID: refreshID)) }
-        let decodedAccessToken = try jwtSigners.verify(accessToken, as: JWTAccessToken.self)
+        let decodedAccessToken = try await jwtKeys.verify(accessToken, as: JWTAccessToken.self)
 
         if let refreshID { refreshEventMapping?.fire(.tokenRefreshVerifyingRefreshToken(refreshID: refreshID)) }
-        let decodedRefreshToken = try jwtSigners.verify(refreshToken, as: JWTRefreshToken.self)
+        let decodedRefreshToken = try await jwtKeys.verify(refreshToken, as: JWTRefreshToken.self)
 
         return TokenContainer(accessToken: accessToken,
                               refreshToken: refreshToken,

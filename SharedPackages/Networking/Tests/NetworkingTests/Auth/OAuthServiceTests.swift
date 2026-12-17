@@ -69,11 +69,11 @@ final class AuthServiceTests: XCTestCase {
         }
     }
 
-    func disabled_test_real_GetJWTSigner() async throws {
+    func disabled_test_real_GetJWTKeys() async throws {
         let authService = DefaultOAuthService(baseURL: baseURL, apiService: realAPISService)
-        let signer = try await authService.getJWTSigners()
+        let keys = try await authService.getJWTKeys()
         do {
-            let _: JWTAccessToken = try signer.verify("sdfgdsdzfgsdf")
+            let _: JWTAccessToken = try await keys.verify("sdfgdsdzfgsdf")
             XCTFail("Should have thrown an error")
         } catch {
             XCTAssertNotNil(error)
@@ -186,11 +186,11 @@ final class AuthServiceTests: XCTestCase {
         }
     }
 
-    func testGetJWTSigners_serverError_throwsTheStatus() async {
+    func testGetJWTKeys_serverError_throwsTheStatus() async {
         let service = makeService(status: 500, body: #"{"error":"invalid_request"}"#)
 
         do {
-            _ = try await service.getJWTSigners()
+            _ = try await service.getJWTKeys()
             XCTFail("Expected error")
         } catch {
             XCTAssertEqual(error as? OAuthServiceError, .invalidResponseCode(.internalServerError))

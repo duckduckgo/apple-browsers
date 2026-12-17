@@ -20,7 +20,6 @@ import XCTest
 @_spi(Testing) @testable import Subscription
 @_spi(Testing) @testable import Networking
 @_spi(Testing) import WideEvent
-import JWTKit
 
 final class DuckDuckGoSubscriptionIntegrationTests: XCTestCase {
 

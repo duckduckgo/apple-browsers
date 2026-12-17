@@ -18,29 +18,24 @@
 
 import Foundation
 import DDGError
-import JWTKit
+import AuthJWT
 import Common
 import FoundationExtensions
 
-extension JWTError: @retroactive Equatable {}
 extension JWTError: @retroactive CustomNSError {}
-extension JWTError: DDGError {
-
-    public var description: String {
-        return self.reason
-    }
+extension JWTError: @retroactive DDGError {
 
     public static var errorDomain: String { "com.duckduckgo.networking.JWTError" }
 
     public var errorCode: Int {
-        switch self {
+        switch errorType {
         case .claimVerificationFailure:
             return 1
         case .signingAlgorithmFailure:
             return 2
         case .malformedToken:
             return 3
-        case .signatureVerifictionFailed: // note: Typo fixed in JWT-Kit v5
+        case .signatureVerificationFailed:
             return 4
         case .missingKIDHeader:
             return 5
@@ -52,10 +47,20 @@ extension JWTError: DDGError {
             return 8
         case .generic:
             return 9
+        case .noKeyProvided:
+            return 10
+        case .missingX5CHeader:
+            return 11
+        case .invalidX5CChain:
+            return 12
+        case .invalidHeaderField:
+            return 13
+        case .unsupportedCurve:
+            return 14
+        case .unsupportedAlgorithm:
+            return 15
+        default:
+            return 0
         }
-    }
-
-    public static func == (lhs: JWTError, rhs: JWTError) -> Bool {
-        lhs.errorCode == rhs.errorCode
     }
 }

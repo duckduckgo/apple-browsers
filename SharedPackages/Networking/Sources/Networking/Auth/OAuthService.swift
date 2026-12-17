@@ -17,7 +17,7 @@
 //
 
 import Foundation
-import JWTKit
+import AuthJWT
 
 public protocol OAuthService {
 
@@ -64,10 +64,10 @@ public protocol OAuthService {
     /// - Throws: An error if logout fails.
     func logout(accessToken: String) async throws
 
-    /// Retrieves JWT signers using JWKs from the endpoint.
-    /// - Returns: A JWTSigners instance.
+    /// Retrieves the JWT keys published by the JWKS endpoint.
+    /// - Returns: A key collection containing the published keys.
     /// - Throws: An error if retrieval fails.
-    func getJWTSigners() async throws -> JWTSigners
+    func getJWTKeys() async throws -> JWTKeyCollection
 }
 
 public struct DefaultOAuthService: OAuthService {
@@ -207,14 +207,14 @@ public struct DefaultOAuthService: OAuthService {
 
     // MARK: JWKs
 
-    /// Create a  JWTSigners with the JWKs provided by the endpoint
-    /// - Returns: A JWTSigners that can be used to verify JWTs
-    public func getJWTSigners() async throws -> JWTSigners {
+    /// Creates a key collection with the JWKs provided by the endpoint.
+    /// - Returns: A key collection that can be used to verify JWTs.
+    public func getJWTKeys() async throws -> JWTKeyCollection {
         let request = OAuthRequest.jwks(baseURL: baseURL)
         let response: String = try await fetch(request: request)
-        let signers = JWTSigners()
-        try signers.use(jwksJSON: response)
-        return signers
+        let keys = JWTKeyCollection()
+        try await keys.add(jwksJSON: response)
+        return keys
     }
 }
 

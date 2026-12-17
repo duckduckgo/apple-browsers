@@ -18,7 +18,7 @@
 
 import Foundation
 import DDGError
-import JWTKit
+import AuthJWT
 import Common
 import FoundationExtensions
 
@@ -98,8 +98,8 @@ public struct JWTAccessToken: JWTPayload, Equatable {
     public let email: String?
     let entitlements: [EntitlementPayload]
 
-    public func verify(using signer: JWTKit.JWTSigner) throws {
-        try self.exp.verifyNotExpired()
+    public func verify(using algorithm: some JWTAlgorithm) async throws {
+        try verifyNotExpired(self.exp)
         if self.scope != "privacypro" {
             throw TokenPayloadError.invalidTokenScope
         }
@@ -107,7 +107,7 @@ public struct JWTAccessToken: JWTPayload, Equatable {
 
     public func isExpired() -> Bool {
         do {
-            try self.exp.verifyNotExpired()
+            try verifyNotExpired(self.exp)
         } catch {
             return true
         }
@@ -123,6 +123,14 @@ public struct JWTAccessToken: JWTPayload, Equatable {
     }
 }
 
+/// Throws if `claim` has expired.
+///
+/// - Parameter claim: The expiration claim to check.
+@inline(never)
+private func verifyNotExpired(_ claim: ExpirationClaim) throws {
+    try claim.verifyNotExpired()
+}
+
 public struct JWTRefreshToken: JWTPayload, Equatable {
     let exp: ExpirationClaim
     let iat: IssuedAtClaim
@@ -133,8 +141,8 @@ public struct JWTRefreshToken: JWTPayload, Equatable {
     let scope: String
     let api: String
 
-    public func verify(using signer: JWTKit.JWTSigner) throws {
-        try self.exp.verifyNotExpired()
+    public func verify(using algorithm: some JWTAlgorithm) async throws {
+        try verifyNotExpired(self.exp)
         if self.scope != "refresh" {
             throw TokenPayloadError.invalidTokenScope
         }
@@ -142,7 +150,7 @@ public struct JWTRefreshToken: JWTPayload, Equatable {
 
     public func isExpired() -> Bool {
         do {
-            try self.exp.verifyNotExpired()
+            try verifyNotExpired(self.exp)
         } catch {
             return true
         }
@@ -179,7 +187,7 @@ public enum SubscriptionEntitlement: String, Codable, Equatable, CustomDebugStri
     }
 }
 
-public struct EntitlementPayload: Codable, Equatable {
+public struct EntitlementPayload: Codable, Equatable, Sendable {
     public let product: SubscriptionEntitlement // Can expand in future
     public let name: String
 }

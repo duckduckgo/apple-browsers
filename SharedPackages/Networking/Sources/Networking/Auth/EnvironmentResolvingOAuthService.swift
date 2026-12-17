@@ -17,7 +17,7 @@
 //
 
 import Foundation
-import JWTKit
+import AuthJWT
 
 /// An `OAuthService` that sends each request to the auth environment `resolveEnvironment` returns when the request is made.
 public struct EnvironmentResolvingOAuthService: OAuthService {
@@ -66,7 +66,7 @@ public struct EnvironmentResolvingOAuthService: OAuthService {
         try await current.logout(accessToken: accessToken)
     }
 
-    public func getJWTSigners() async throws -> JWTSigners {
-        try await current.getJWTSigners()
+    public func getJWTKeys() async throws -> JWTKeyCollection {
+        try await current.getJWTKeys()
     }
 }

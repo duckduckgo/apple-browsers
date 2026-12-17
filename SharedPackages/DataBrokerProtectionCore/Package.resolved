@@ -15,7 +15,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "ab97e221fdce5ca475a971b8c500b38d33a86be3"
+        "revision" : "a43caeb6708fe3501cde43b27b05bae8e60398ee"
       }
     },
     {

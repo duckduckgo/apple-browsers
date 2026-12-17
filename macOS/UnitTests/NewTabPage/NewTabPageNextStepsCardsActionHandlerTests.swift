@@ -22,6 +22,7 @@ import FeatureFlags_macOS
 @testable import DuckDuckGo_Privacy_Browser
 import PrivacyConfigTestsUtils
 import Subscription
+import WebExtensions
 import XCTest
 import PrivacyConfig
 
@@ -37,6 +38,8 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
     private var syncLauncher: MockSyncLauncher!
     private var pixelFiring: PixelKitMock!
     private var videoPresenter: CapturingAddToDockVideoPresenter!
+    private var passwordManagerPromoOfferDecider: MockPasswordManagerPromoOfferDecider!
+    private var windowControllersManager: WindowControllersManagerMock!
 
     @MainActor override func setUp() {
         capturingDefaultBrowserProvider = CapturingDefaultBrowserProvider()
@@ -51,6 +54,8 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
         syncLauncher = MockSyncLauncher()
         pixelFiring = PixelKitMock()
         videoPresenter = CapturingAddToDockVideoPresenter()
+        passwordManagerPromoOfferDecider = MockPasswordManagerPromoOfferDecider()
+        windowControllersManager = WindowControllersManagerMock()
 
         actionHandler = makeActionHandler()
     }
@@ -68,7 +73,9 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
             syncLauncher: syncLauncher,
             pixelFiring: pixelFiring,
             featureFlagger: featureFlagger,
-            videoPresenter: videoPresenter
+            videoPresenter: videoPresenter,
+            passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
+            windowControllersManager: windowControllersManager
         )
     }
 
@@ -84,6 +91,8 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
         syncLauncher = nil
         pixelFiring = nil
         videoPresenter = nil
+        passwordManagerPromoOfferDecider = nil
+        windowControllersManager = nil
     }
 
     @MainActor func testWhenAskedToPerformActionForDefaultBrowserCardThenItPresentsTheDefaultBrowserPrompt() {
@@ -122,6 +131,25 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
 
         XCTAssertEqual(tabOpener.openedTabs.count, 1)
         XCTAssertEqual(tabOpener.openedTabs.first?.url, EmailUrls().emailProtectionLink)
+    }
+
+    @MainActor func testWhenAskedToPerformActionForPasswordManagerDiscoverThenItOpensExtensionsSettings() {
+        actionHandler.performAction(for: .passwordManagerDiscover, refreshCardsAction: nil)
+
+        XCTAssertEqual(windowControllersManager.showTabCalls, [.settings(pane: .extensions)])
+        XCTAssertNil(windowControllersManager.showCalled)
+    }
+
+    @MainActor func testWhenAskedToPerformActionForPasswordManagerInstallThenItOpensTheStoreListingInANewTab() throws {
+        let listing = try onePasswordListing()
+        passwordManagerPromoOfferDecider.offer = .install(listing, detectedIn: .chrome)
+
+        actionHandler.performAction(for: .passwordManagerInstall, refreshCardsAction: nil)
+
+        XCTAssertEqual(windowControllersManager.showCalled?.url, listing.storeURL)
+        XCTAssertEqual(windowControllersManager.showCalled?.newTab, true)
+        XCTAssertEqual(windowControllersManager.showCalled?.selected, true)
+        XCTAssertTrue(windowControllersManager.showTabCalls.isEmpty)
     }
 
     @MainActor func testWhenAskedToPerformActionForDuckPlayerThenItOpensYoutubeVideo() {
@@ -284,5 +312,18 @@ private class MockSyncLauncher: SyncDeviceFlowLaunching {
         startDeviceSyncFlowCalled = true
         syncSource = source
         capturedCompletion = completion
+    }
+}
+
+private extension NewTabPageNextStepsCardsActionHandlerTests {
+
+    @MainActor
+    func onePasswordListing() throws -> ChromeWebStoreListing {
+        let settings = ["id": "id", "name": "1Password", "cwsUri": "https://chromewebstore.google.com/detail/1password"]
+        let configuration = MockPrivacyConfiguration()
+        configuration.subfeatureSettings = String(data: try JSONEncoder().encode(settings), encoding: .utf8)
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: configuration),
+                                            isExtensionsEnabled: { true })
+        return try XCTUnwrap(catalog.listing(of: .onePassword))
     }
 }

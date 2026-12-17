@@ -93,6 +93,7 @@ struct SettingsRootView: View {
         .accentColor(Color(designSystemColor: .textPrimary))
         .environmentObject(viewModel)
         .conditionalInsetGroupedListStyle()
+        .accessibilityIdentifier("Settings.List.Main")
         .onFirstAppear {
             viewModel.onFirstAppear()
         } subsequently: {

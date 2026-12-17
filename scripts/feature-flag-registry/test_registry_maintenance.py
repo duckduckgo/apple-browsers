@@ -704,6 +704,13 @@ class ReviewFixTests(unittest.TestCase):
     def test_the_platform_suffix_in_a_title_is_read_in_any_case(self):
         self.assertEqual(task(name="Feature flag: someFlag (macos)", platform=None).platform_hint, "macOS")
 
+    def test_a_task_being_completed_gets_no_field_report_lines(self):
+        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
+
+        actions = rules.plan_task(task(is_permanent=None), [], [], FakeFacts(removal=removal), TODAY)
+
+        self.assertEqual([action.kind for action in actions], [rules.CLOSE])
+
     def test_an_ambiguous_rename_is_reported_not_closed(self):
         removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True,
                           added_flags=("newA", "newB"))

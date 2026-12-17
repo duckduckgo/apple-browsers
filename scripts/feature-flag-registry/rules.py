@@ -177,8 +177,11 @@ def plan_task(task: RegistryTask, cases: List[FlagCase], states: List[str], fact
               today: datetime.date) -> List[Action]:
     """`states[i]` is the state of `cases[i]`. No cases means no flag in the code matches the task."""
     if not cases:
-        hygiene = field_hygiene(task, public_flag_name(task, facts), task.platform_hint)
-        return hygiene + plan_unmatched(task, facts, today)
+        unmatched = plan_unmatched(task, facts, today)
+        # A task being completed needs no field fixes.
+        if any(action.kind == CLOSE for action in unmatched):
+            return unmatched
+        return field_hygiene(task, public_flag_name(task, facts), task.platform_hint) + unmatched
     flag = cases[0].name
     platforms = {case.platform for case in cases}
     platform = platforms.pop() if len(platforms) == 1 else None

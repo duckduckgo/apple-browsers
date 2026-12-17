@@ -201,6 +201,8 @@ internal class WebCacheManager {
 
         let records = await websiteDataStore.dataRecords(ofTypes: safelyRemovableTypes)
         await websiteDataStore.removeData(ofTypes: safelyRemovableTypes, for: records.filter { baseDomains.contains($0.displayName) })
+        // WebKit removes search field recent searches only by date; they are kept per search field, not per site.
+        await websiteDataStore.removeData(ofTypes: [WKWebsiteDataStore.searchFieldRecentSearchesDataType], modifiedSince: Date.distantPast)
         return .success(())
     }
 

@@ -256,7 +256,7 @@ final class WebCacheManagerTests: XCTestCase {
     func testWhenClearedForBaseDomainsThenOtherSitesKeepTheirDataAndGamesData() async {
         let dataStore = MockDataStore()
         dataStore.cookieStore = MockHTTPCookieStore()
-        dataStore.records = [siteDataRecord("burned.com"), siteDataRecord("other.com")]
+        dataStore.records = [siteDataRecord("burned.com"), siteDataRecord("other.com"), cacheOnlyRecord("cached.com")]
         var eraseCount = 0
         let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
                                               websiteDataStore: dataStore,
@@ -265,7 +265,7 @@ final class WebCacheManagerTests: XCTestCase {
 
         await webCacheManager.clear(baseDomains: ["burned.com"])
 
-        XCTAssertEqual(dataStore.records.map(\.displayName), ["other.com"])
+        XCTAssertEqual(dataStore.records.map(\.displayName), ["other.com", "cached.com"])
         XCTAssertEqual(eraseCount, 0)
     }
 
@@ -331,6 +331,10 @@ final class WebCacheManagerTests: XCTestCase {
         MockDataRecord(recordName: domain, types: WKWebsiteDataStore.allWebsiteDataTypesExceptCookies)
     }
 
+    private func cacheOnlyRecord(_ domain: String) -> MockDataRecord {
+        MockDataRecord(recordName: domain, types: WKWebsiteDataStore.safelyRemovableWebsiteDataTypes)
+    }
+
     private func temporaryDirectories(containing relativePath: String) throws -> [URL] {
         let fm = FileManager.default
         return try fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)
@@ -358,6 +362,8 @@ final class WebCacheManagerTests: XCTestCase {
                 self.records = records.filter {
                     dataTypes == $0.dataTypes
                 }
+            } else {
+                self.records = records.filter { !$0.dataTypes.isSubset(of: dataTypes) }
             }
         }
 

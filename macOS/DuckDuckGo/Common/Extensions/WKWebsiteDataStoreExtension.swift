@@ -19,6 +19,7 @@
 import WebKit
 
 extension WKWebsiteDataStore {
+    static let searchFieldRecentSearchesDataType = "_WKWebsiteDataTypeSearchFieldRecentSearches"
 
     /// All website data types except cookies. This set includes those types not publicly declared by WebKit.
     /// Cookies are not removed as they are handled separately by the Fire button logic.
@@ -29,7 +30,7 @@ extension WKWebsiteDataStore {
 
         types.insert("_WKWebsiteDataTypeMediaKeys")
         types.insert("_WKWebsiteDataTypeHSTSCache")
-        types.insert("_WKWebsiteDataTypeSearchFieldRecentSearches")
+        types.insert(Self.searchFieldRecentSearchesDataType)
         types.insert("_WKWebsiteDataTypeResourceLoadStatistics")
         types.insert("_WKWebsiteDataTypeCredentials")
         types.insert("_WKWebsiteDataTypeAdClickAttributions")

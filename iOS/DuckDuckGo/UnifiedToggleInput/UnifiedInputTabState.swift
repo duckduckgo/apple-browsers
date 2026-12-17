@@ -43,6 +43,7 @@ struct DuckAINewChatInputRequest: Equatable {
     var tool: AIChatRAGTool?
     var createImageEntryPoint: CreateImageEntryPoint?
     var sharedContent: AIChatSharedContent?
+    var prefilledText: String?
 }
 
 protocol UnifiedInputTabStateProviding: AnyObject {

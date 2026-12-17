@@ -46,7 +46,7 @@ final class SearchSuggestionsSource: SuggestionsSource {
             .map { _ in loader.result }
         sectionsPublisher = loader.$result
             .merge(with: settingsChanges)
-            .map { result in Self.sections(from: result, query: query(), showAskAIChat: aiChatSettings.isAIChatEnabled) }
+            .map { result in Self.sections(from: result, query: query(), showAskAIChat: aiChatSettings.isAIChatEnabled && !DuckAIPlacesPrototype.isOn) }
             .removeDuplicates()
             .eraseToAnyPublisher()
     }
@@ -69,6 +69,9 @@ final class SearchSuggestionsSource: SuggestionsSource {
         else { return result.topHits }
         return [.phrase(phrase: query)]
     }
+
+    /// Duck.ai places offers the typed words through the Ask Duck.ai pill instead.
+    private var showsAskAIChatRow: Bool { aiChatSettings.isAIChatEnabled && !DuckAIPlacesPrototype.isOn }
 
     static func sections(from result: SuggestionResult, query: String, showAskAIChat: Bool) -> [SuggestionSection] {
         var sections: [SuggestionSection] = []
@@ -94,7 +97,7 @@ final class SearchSuggestionsSource: SuggestionsSource {
     /// Resolves a row id back to its `Suggestion` (across all categories).
     func suggestion(forRowID id: String) -> Suggestion? {
         // Reject a stale Ask Duck.ai row even before the settings notification updates the UI.
-        Self.suggestion(forRowID: id, in: loader.result, query: query(), showAskAIChat: aiChatSettings.isAIChatEnabled)
+        Self.suggestion(forRowID: id, in: loader.result, query: query(), showAskAIChat: showsAskAIChatRow)
     }
 
     static func suggestion(forRowID id: String, in result: SuggestionResult, query: String, showAskAIChat: Bool) -> Suggestion? {

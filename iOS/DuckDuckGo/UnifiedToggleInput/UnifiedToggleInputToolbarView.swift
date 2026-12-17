@@ -186,7 +186,8 @@ final class UnifiedToggleInputToolbarView: UIView {
         updateSubmitButtonAppearance()
     }
 
-    var modelName: String = "4o-mini" {
+    /// Empty until the model store answers; the chip stays invisible rather than naming a model that isn't selected.
+    var modelName: String = "" {
         didSet {
             updateModelChipConfiguration()
             guard oldValue != modelName else { return }
@@ -813,6 +814,7 @@ private extension UnifiedToggleInputToolbarView {
         modelChipButton.configuration = config
         modelChipButton.accessibilityLabel = showsProviderIcon ? modelName : nil
         modelChipIconWidthConstraint.isActive = showsProviderIcon
+        modelChipButton.alpha = modelName.isEmpty ? 0 : 1
     }
 
     private func applyCompactLevel(_ level: UTIToolbarCompactLevel) {

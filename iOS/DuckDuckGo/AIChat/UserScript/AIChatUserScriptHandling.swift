@@ -645,6 +645,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             config.supportsCustomizeResponsesInSettings = true
         }
         config.supportsDefaultModelSetting = featureFlagger.isFeatureOn(.aiChatNewChatDefaultModel)
+        DuckAIPlacesPrototype.logger.debug("[ConfigDbg] mode=\(String(describing: self.displayMode), privacy: .public) nativeInput=\(supportsNativeChatInput, privacy: .public) fullMode=\(config.supportsAIChatFullMode, privacy: .public) host=\(message.messageHost, privacy: .public)")
         return config
     }
 
@@ -671,6 +672,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             let decodedStatus = try JSONDecoder().decode(AIChatStatus.self, from: jsonData)
             aiChatStatusOnPage = decodedStatus.status
             chatStatusHandler?(decodedStatus.status)
+            DuckAIChatActivity.shared.pageReported(isGenerating: decodedStatus.status.isGeneratingReply, in: message.messageWebView)
             if let attachments = decodedStatus.attachments {
                 inputBoxHandler?.attachmentUsage = attachments
             }

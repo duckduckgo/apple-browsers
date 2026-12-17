@@ -404,6 +404,7 @@ private extension MainViewController {
     }
 
     func handleHideIntent() {
+        DuckAIPlacesPrototype.logger.debug("[LayoutDbg] hide intent")
         unifiedToggleInputCoordinator?.viewController.view.backgroundColor = .clear
         viewCoordinator.hideUnifiedToggleInput()
         resetUnifiedInputContentAfterHide()

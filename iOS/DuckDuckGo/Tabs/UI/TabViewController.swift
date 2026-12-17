@@ -2308,6 +2308,7 @@ class TabViewController: UIViewController {
                 self.pullToRefreshViewAdapter?.setRefreshControlEnabled(!self.isAITab)
                 self.webView.scrollView.alwaysBounceVertical = !self.isAITab
                 self.duckAISwipeNewChatURLDidChange()
+                (self.delegate as? MainViewController)?.duckAIPlacesTabDidChange(self)
                 (self.webView as? WebView)?.setInputAccessoryViewHidden(self.isAITab)
                 if #available(iOS 18.4, *) {
                     self.notifyWebExtensionOfPropertyChange([.URL])
@@ -2322,6 +2323,7 @@ class TabViewController: UIViewController {
 
         case #keyPath(WKWebView.title):
             title = webView.title
+            (delegate as? MainViewController)?.duckAIPlacesTabDidChange(self)
             if #available(iOS 18.4, *) {
                 notifyWebExtensionOfPropertyChange([.title])
             }

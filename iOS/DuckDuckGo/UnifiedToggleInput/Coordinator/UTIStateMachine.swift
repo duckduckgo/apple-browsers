@@ -263,7 +263,7 @@ final class UTIStateMachine {
             isFloatingReturnKeyVisible: canShowFloatingReturnKey,
             contentInputMode: inputMode,
             inputMode: inputMode,
-            isInlineDismissHidden: isAITabState || isContextualChatState,
+            isInlineDismissHidden: isAITabState || isContextualChatState || DuckAIPlacesPrototype.isOn,
             isAITab: isAITabState
         )
         // Keyboard changes during the return travel re-render the session; it must keep the resting shape.

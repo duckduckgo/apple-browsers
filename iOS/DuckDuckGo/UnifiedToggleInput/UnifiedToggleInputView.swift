@@ -728,7 +728,38 @@ final class UnifiedToggleInputView: UIView {
     // MARK: - UI
 
     private let cardView = UIView()
+    /// Places prototype: lets chrome outside the input hang below the card.
+    var cardBottomAnchor: NSLayoutYAxisAnchor { cardView.bottomAnchor }
+    /// Places prototype: room above the focused field for the floating ✕ and place switch.
+    static var placesHeaderInset: CGFloat { DuckAIPlacesPrototype.isOn ? 52 : 0 }
     private let frozenInputOverlay = UIView()
+    /// Places prototype: the page's favicon, or a magnifier while typing, at the start of the field.
+    private let placesLeadingIcon = UIImageView()
+    private var lastShowsFieldRowInlineDismiss = false
+    private static let placesLeadingIconRoom: CGFloat = 26
+
+    func setPlacesLeadingIcon(_ image: UIImage?, tinted: Bool) {
+        guard placesLeadingIcon.image !== image else { return }
+        if placesLeadingIcon.superview == nil { installPlacesLeadingIcon() }
+        placesLeadingIcon.image = tinted ? image?.withRenderingMode(.alwaysTemplate) : image
+        placesLeadingIcon.isHidden = image == nil
+        applyTextEntryViewLeadingInset(showFieldRowInlineDismiss: lastShowsFieldRowInlineDismiss)
+    }
+
+    private func installPlacesLeadingIcon() {
+        placesLeadingIcon.translatesAutoresizingMaskIntoConstraints = false
+        placesLeadingIcon.contentMode = .scaleAspectFit
+        placesLeadingIcon.tintColor = UIColor(designSystemColor: .iconsSecondary)
+        placesLeadingIcon.layer.cornerRadius = 4
+        placesLeadingIcon.clipsToBounds = true
+        cardView.addSubview(placesLeadingIcon)
+        NSLayoutConstraint.activate([
+            placesLeadingIcon.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 16),
+            placesLeadingIcon.centerYAnchor.constraint(equalTo: textEntryView.centerYAnchor),
+            placesLeadingIcon.widthAnchor.constraint(equalToConstant: 18),
+            placesLeadingIcon.heightAnchor.constraint(equalToConstant: 18),
+        ])
+    }
 
     /// Edges of the visible input card, which sits inside this view's own padding. Content placed
     /// around the bar should align to these rather than to the view's edges.
@@ -1557,7 +1588,7 @@ final class UnifiedToggleInputView: UIView {
             topMargin = Constants.collapsedCardTopMargin
             bottomMargin = Constants.collapsedCardBottomMargin
         case .expanded:
-            topMargin = Constants.cardVerticalMargin
+            topMargin = Constants.cardVerticalMargin + (cardPosition == .top ? Self.placesHeaderInset : 0)
             bottomMargin = Constants.cardVerticalMargin
         }
 
@@ -2051,10 +2082,11 @@ private extension UnifiedToggleInputView {
     /// Pushes the text entry field's leading edge in to leave room for the inline dismiss
     /// when it shares the field row, otherwise lets the field span the card's full width.
     func applyTextEntryViewLeadingInset(showFieldRowInlineDismiss: Bool) {
+        lastShowsFieldRowInlineDismiss = showFieldRowInlineDismiss
         let effective = showFieldRowInlineDismiss && !isInlineDismissHidden
         textEntryViewLeadingConstraint.constant = effective
             ? Constants.textEntryViewLeadingWithInlineDismiss
-            : 0
+            : (placesLeadingIcon.image == nil ? 0 : Self.placesLeadingIconRoom)
         textEntryView.usesCompactLeadingContentInset = effective
     }
 

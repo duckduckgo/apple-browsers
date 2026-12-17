@@ -691,7 +691,9 @@ class MainViewCoordinator {
     /// `restingCardBottomMargin` above the container's bottom, so the container moves that much further.
     var aiTabCollapsedBarFloatingOffset: CGFloat {
         guard #available(iOS 26.0, *), let host = aiTabCollapsedBarConcentricHost else { return 0 }
-        return max(0, BrowserToolbarView.standaloneFloatingBottomOffset(in: host) + UnifiedToggleInputView.restingCardBottomMargin)
+        // Insets the app adds on purpose (e.g. to clear a tab at the bottom edge) must not be pushed back into.
+        let appAddedInset = (host.next as? UIViewController)?.additionalSafeAreaInsets.bottom ?? 0
+        return max(0, BrowserToolbarView.standaloneFloatingBottomOffset(in: host) - appAddedInset + UnifiedToggleInputView.restingCardBottomMargin)
     }
 
     /// The view whose display corners the collapsed Duck.ai row nests into; nil while that pose is off.

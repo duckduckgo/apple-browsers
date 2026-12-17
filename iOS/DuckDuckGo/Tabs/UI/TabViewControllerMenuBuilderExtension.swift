@@ -625,6 +625,16 @@ extension TabViewController {
         })
     }
 
+    /// Prototype: Duck.ai has its own place, so the menu offers only a chat about this page.
+    private func buildAskAboutPageTile() -> BrowsingMenuEntry {
+        .regular(name: "Ask About Page",
+                 accessibilityLabel: "Ask About Page",
+                 image: DesignSystemImages.Glyphs.Size24.aiChat,
+                 action: { [weak self] in
+            (self?.delegate as? MainViewController)?.askAboutCurrentPageFromMenu()
+        })
+    }
+
     /// The delegate reports the entry, because `TabURLInterceptor` may cancel this navigation
     /// and re-enter `openAIChat`, which would otherwise report the same entry a second time.
     private func requestNewAIChatTabFromMenu() {
@@ -1128,6 +1138,10 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         let settings = AIChatSettings(privacyConfigurationManager: ContentBlocking.shared.privacyConfigurationManager)
         guard settings.isAIChatBrowsingMenuUserSettingsEnabled else { return nil }
 
+        if DuckAIPlacesPrototype.isOn {
+            return tabModel.link == nil ? nil : buildAskAboutPageTile()
+        }
+
         if unifiedToggleInputFeature.isAvailable {
             return buildDuckAIHeaderTile()
         }
@@ -1145,7 +1159,7 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
 
     func makeDuckAiChatsEntry() -> BrowsingMenuEntry? {
-        guard shouldShowAIChatInMenu, isNativeChatHistoryAvailable else { return nil }
+        guard !DuckAIPlacesPrototype.isOn, shouldShowAIChatInMenu, isNativeChatHistoryAvailable else { return nil }
         return buildDuckAiChatsEntry(withSmallIcon: false)
     }
 
@@ -1153,7 +1167,7 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     /// Returns no entries when the user has disabled AI Chat (same gate as the header chat tile),
     /// which lets the builder skip the whole section.
     func makeDuckAIMenuItems() -> [BrowsingMenuEntry] {
-        guard unifiedToggleInputFeature.isAvailable, shouldShowAIChatInMenu else { return [] }
+        guard !DuckAIPlacesPrototype.isOn, unifiedToggleInputFeature.isAvailable, shouldShowAIChatInMenu else { return [] }
 
         // Native sheet on iPhone when the flag is on; Duck.ai web sidebar on iPad or when the flag is off.
         let chatsEntry: BrowsingMenuEntry = isNativeChatHistoryAvailable

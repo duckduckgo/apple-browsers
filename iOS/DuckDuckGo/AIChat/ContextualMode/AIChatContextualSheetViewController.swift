@@ -407,8 +407,32 @@ final class AIChatContextualSheetViewController: UIViewController {
         button.addTarget(self, action: #selector(closeButtonTapped), for: .touchUpInside)
         button.accessibilityTraits = .button
         button.accessibilityIdentifier = "AIChat.ContextualSheet.CloseButton"
+        if DuckAIPlacesPrototype.isOn {
+            button.menu = makePlacesCloseMenu()
+            button.showsMenuAsPrimaryAction = true
+        }
         return button
     }()
+
+    /// Places prototype: a tap tucks the chat into its tab; a long press lets it leave the page.
+    private func makePlacesCloseMenu() -> UIMenu {
+        UIMenu(children: [
+            UIAction(title: "Delete Chat", image: DesignSystemImages.Glyphs.Size16.trash, attributes: .destructive) { [weak self] _ in
+                guard let self else { return }
+                self.delegate?.aiChatContextualSheetViewControllerDidConfirmDeleteChat(self)
+            },
+            UIAction(title: "Close and Move to Chats", image: DesignSystemImages.Glyphs.Size16.chats) { [weak self] _ in
+                guard let self else { return }
+                (self.delegate as? AIChatContextualSheetCoordinator)?.closeMovingChatToChats(from: self)
+            },
+        ])
+    }
+
+    /// Places prototype: the chat's title and the start of its last answer, for the way back to it.
+    func readPlacesChatPreview(_ completion: @escaping (_ title: String?, _ snippet: String?) -> Void) {
+        guard let webViewController else { return completion(nil, nil) }
+        webViewController.readPlacesChatPreview(completion)
+    }
 
     var inputSuggestionsTopAnchor: NSLayoutYAxisAnchor { contentContainerView.topAnchor }
 
@@ -1597,7 +1621,7 @@ private extension AIChatContextualSheetViewController {
 
     /// The redesign puts close leading and pairs the hand-off with fire; the original is the reverse.
     private func resolveHeaderButtons() -> (leading: [UIButton], trailing: [UIButton]) {
-        let chats = suggestionsReader != nil ? [recentChatsButton] : []
+        let chats = suggestionsReader != nil && !DuckAIPlacesPrototype.isOn ? [recentChatsButton] : []
         let fire = showsFireByInput ? [] : [fireButton]
         guard usesRedesignedHeader else {
             return ([expandButton] + chats, fire + [closeButton])

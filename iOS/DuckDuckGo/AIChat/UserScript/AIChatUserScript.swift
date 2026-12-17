@@ -575,6 +575,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             configValues.clientTools = isBrowserToolsMessage(message) ? browserToolsService?.configuration(for: self) : nil
             configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil
         }
+        let dbgJSON = (try? JSONEncoder().encode(configValues)).flatMap { String(data: $0, encoding: .utf8) } ?? "?"
+        DuckAIPlacesPrototype.logger.debug("[ConfigDbg] final: \(dbgJSON, privacy: .public)")
         return configValues
     }
 

@@ -200,7 +200,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     var isAIChatButtonHidden: Bool {
         get { searchAreaView.aiChatButton.isHidden }
-        set { searchAreaView.aiChatButton.isHidden = newValue }
+        set { searchAreaView.aiChatButton.isHidden = newValue || placeToggle != nil }
     }
     
     var isModeToggleHidden: Bool {
@@ -810,6 +810,9 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     final class TopLevelStackView: UIStackView { }
     private let stackView = TopLevelStackView()
 
+    /// Prototype: the switch between the browser and Duck.ai, beside the address field.
+    private(set) lazy var placeToggle: DuckAIPlaceToggleView? = DuckAIPlacesPrototype.isOn ? makePlaceToggle() : nil
+
     private enum FloatingFieldGlassKind: Equatable {
         case regular
         case embedded
@@ -1151,8 +1154,16 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         }
     }
 
+    private func makePlaceToggle() -> DuckAIPlaceToggleView {
+        let toggle = DuckAIPlaceToggleView(place: .web)
+        toggle.followAppPlace()
+        toggle.onPlaceSelected = { place in DuckAIPlaceRouter.current?.switchPlace(to: place) }
+        return toggle
+    }
+
     private func setUpSubviews() {
         addSubview(stackView)
+        if let placeToggle { addSubview(placeToggle) }
 
         stackView.addArrangedSubview(leadingButtonsContainer)
         stackView.addArrangedSubview(searchAreaAlignmentView)
@@ -1217,9 +1228,18 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         searchAreaContainerView.translatesAutoresizingMaskIntoConstraints = false
 
         let leadingConstraint = stackView.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: Metrics.textAreaHorizontalPadding)
-        let trailingConstraint = stackView.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -Metrics.textAreaHorizontalPadding)
+        let trailingConstraint: NSLayoutConstraint
         stackViewLeadingConstraint = leadingConstraint
-        stackViewTrailingConstraint = trailingConstraint
+        if let placeToggle {
+            trailingConstraint = stackView.trailingAnchor.constraint(equalTo: placeToggle.leadingAnchor, constant: -Metrics.placeToggleSpacing)
+            NSLayoutConstraint.activate([
+                placeToggle.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -Metrics.textAreaHorizontalPadding),
+                placeToggle.centerYAnchor.constraint(equalTo: searchAreaContainerView.centerYAnchor),
+            ])
+        } else {
+            trailingConstraint = stackView.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -Metrics.textAreaHorizontalPadding)
+            stackViewTrailingConstraint = trailingConstraint
+        }
         if isFloatingUIEnabled {
             compactSearchAreaAlignmentConstraints = [
                 searchAreaAlignmentView.leadingAnchor.constraint(equalTo: stackView.leadingAnchor),
@@ -1256,7 +1276,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             searchAreaView.leadingAnchor.constraint(equalTo: chromeContentContainerView.leadingAnchor),
             searchAreaView.trailingAnchor.constraint(equalTo: chromeContentContainerView.trailingAnchor),
 
-            searchAreaContainerView.centerXAnchor.constraint(equalTo: centerXAnchor),
+            searchAreaContainerView.centerXAnchor.constraint(equalTo: centerXAnchor).withPriority(placeToggle == nil ? .required : .defaultLow),
 
             activeOutlineView.leadingAnchor.constraint(equalTo: searchAreaContainerView.leadingAnchor, constant: -Metrics.activeBorderWidth),
             activeOutlineView.trailingAnchor.constraint(equalTo: searchAreaContainerView.trailingAnchor, constant: Metrics.activeBorderWidth),
@@ -1820,6 +1840,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         static let activeBorderWidth: CGFloat = 2
 
         static let textAreaHorizontalPadding: CGFloat = 16
+        static let placeToggleSpacing: CGFloat = 8
         
         static let buttonToSearchContainerSpace: CGFloat = 4
 

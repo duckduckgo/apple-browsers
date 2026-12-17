@@ -98,6 +98,35 @@ final class AIChatHistoryCell: UITableViewCell {
         onFireTapped = nil
     }
 
+    /// Prototype rows read like the tab viewer: a chat icon in front, and only the status at the end.
+    private var usesPlacesRowStyle = false
+
+    enum ChatStatus {
+        case open
+        case working
+        case unseen
+    }
+
+    /// Prototype: one status spot at the row's end — ✓ open, moving dots while replying, a blue dot for an unseen reply.
+    func setChatStatus(_ status: ChatStatus?) {
+        usesPlacesRowStyle = true
+        if iconImageView.image == nil { setIcon(DesignSystemImages.Glyphs.Size16.chat) }
+        setNeedsUpdateConfiguration()
+        switch status {
+        case .open:
+            let mark = UIImageView(image: DesignSystemImages.Glyphs.Size16.check.withRenderingMode(.alwaysTemplate))
+            mark.tintColor = UIColor(designSystemColor: .accentPrimary)
+            mark.accessibilityLabel = "Open"
+            accessoryView = mark
+        case .working:
+            accessoryView = DuckAIChatWorkingDots()
+        case .unseen:
+            accessoryView = DuckAIChatUnseenDot()
+        case nil:
+            accessoryView = nil
+        }
+    }
+
     func applySidebarAppearance(isCurrentChat: Bool) {
         sidebarRowIsCurrentChat = isCurrentChat
         selectedBackgroundView = nil
@@ -108,9 +137,10 @@ final class AIChatHistoryCell: UITableViewCell {
     override func updateConfiguration(using state: UICellConfigurationState) {
         super.updateConfiguration(using: state)
         // Multi-select acts on the selection from the toolbar, so the per-row Fire Button steps aside.
-        fireButton.isHidden = state.isEditing
+        let hidesFireButton = state.isEditing || usesPlacesRowStyle
+        fireButton.isHidden = hidesFireButton
         // Deactivate before activating so the two trailing constraints never conflict.
-        let (off, on) = state.isEditing ? (titleTrailingToFireButton, titleTrailingToEdge) : (titleTrailingToEdge, titleTrailingToFireButton)
+        let (off, on) = hidesFireButton ? (titleTrailingToFireButton, titleTrailingToEdge) : (titleTrailingToEdge, titleTrailingToFireButton)
         off.isActive = false
         on.isActive = true
         guard let isCurrentChat = sidebarRowIsCurrentChat else { return }

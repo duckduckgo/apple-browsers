@@ -158,12 +158,15 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// Rides the draft-changed callback, which fires only on attachment mutations.
     var onAttachmentsChanged: (() -> Void)?
+    /// Prototype: the Duck.ai places pill follows what the user is typing.
+    var onInputStateChangedForPlaces: (() -> Void)?
 
     @Published private(set) var isEditing: Bool = false {
         didSet {
             guard oldValue != isEditing else { return }
             applyEditMode()
             refreshNewChatState()
+            inputStateDidChangeForPlaces()
         }
     }
 
@@ -234,6 +237,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         set {
             stateMachine.transition(to: newValue)
             refreshNewChatState()
+            inputStateDidChangeForPlaces()
         }
     }
     var textState: InputTextState { textModel.textState }
@@ -260,6 +264,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// Raised only around the dismiss-time attachment strip, so that clear isn't mistaken for the
     /// user emptying the bar. Synchronous: `clearAttachments` calls back inline.
     private var isClearingAttachmentsForDismiss = false
+    private var isAIChatShortcutWanted = false
     /// The attachments stripped from the bar at dismiss time. While this is set it — not the now
     /// empty bar — is what a snapshot reports, so a later persist (the omnibar refresh writes the
     /// new URL into the field, which persists the draft) can't overwrite the tab's attachments
@@ -1954,6 +1959,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func updateToggleEnabled(_ enabled: Bool) {
+        let enabled = enabled && !DuckAIPlacesPrototype.isOn
         guard enabled != isToggleEnabled else { return }
         isToggleEnabled = enabled
         // Pass `showsToolbar` derived from the coordinator's render-state rule rather than
@@ -2007,6 +2013,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     // MARK: - Input Management
 
     func updateInputMode(_ mode: TextEntryMode, animated: Bool) {
+        defer { inputStateDidChangeForPlaces() }
         let effectiveMode = effectiveInputMode(for: mode)
         let didModeChange = inputMode != effectiveMode
         let needsViewSync = viewController.inputMode != effectiveMode
@@ -2166,7 +2173,20 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func updateAIChatShortcutAvailability(_ available: Bool) {
-        viewController.handler.isAIChatShortcutAvailable = available
+        isAIChatShortcutWanted = available
+        applyAIChatShortcutAvailability()
+    }
+
+    /// With places on, the Duck.ai switch above the field takes over while it is focused.
+    private func applyAIChatShortcutAvailability() {
+        let hiddenByPlaces = DuckAIPlacesPrototype.isOn && isInputEditing
+        viewController.handler.isAIChatShortcutAvailable = isAIChatShortcutWanted && !hiddenByPlaces
+    }
+
+    private func inputStateDidChangeForPlaces() {
+        guard DuckAIPlacesPrototype.isOn else { return }
+        applyAIChatShortcutAvailability()
+        onInputStateChangedForPlaces?()
     }
 
     func updateAIChatShortcutEmptyInputMenu(_ menu: UIMenu?) {
@@ -3299,6 +3319,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeText text: String) {
         textModel.handleUserTextChange(text)
+        inputStateDidChangeForPlaces()
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeMode mode: TextEntryMode) {
@@ -3394,6 +3415,12 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
 
     func unifiedToggleInputVCDidChangeHeight(_ vc: UnifiedToggleInputViewController) {
         delegate?.unifiedToggleInputDidChangeHeight()
+    }
+
+    /// Same as tapping the field's own back button, for a dismiss control drawn outside the input.
+    func requestInlineDismiss() {
+        DuckAIPlacesPrototype.logger.debug("[HeaderDbg] requestInlineDismiss host=\(String(describing: self.host), privacy: .public) omnibarSession=\(self.isOmnibarSession, privacy: .public) displayState=\(String(describing: self.displayState), privacy: .public) hasHandler=\(self.contentViewController.onDismissRequested != nil, privacy: .public)")
+        unifiedToggleInputVCDidTapInlineDismiss(viewController)
     }
 
     func unifiedToggleInputVCDidTapInlineDismiss(_ vc: UnifiedToggleInputViewController) {

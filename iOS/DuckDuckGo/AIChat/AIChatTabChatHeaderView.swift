@@ -114,12 +114,20 @@ final class AIChatTabChatHeaderView: UIView {
     private var wasUpgradePlateVisible = false
 
     /// `nil` subscription state means unresolved, not free — hence the explicit `== false`.
+    /// Prototype: the chat's title, as the Mac's title bar shows it, in place of the plan.
+    var placesChatTitle: String? {
+        didSet {
+            guard placesChatTitle != oldValue else { return }
+            applyState()
+        }
+    }
+
     private var isTitleContainerVisible: Bool {
-        !state.isOnboardingLocked && state.isSubscriptionActive == false && state.allowsSubscriptionUpsell
+        placeToggle == nil && !state.isOnboardingLocked && state.isSubscriptionActive == false && state.allowsSubscriptionUpsell
     }
 
     private var isTitleHolderVisible: Bool {
-        state.voiceBackgroundColor == nil
+        state.voiceBackgroundColor == nil && placeToggle?.isLabeled != true
     }
 
     private var isUpgradePlateVisible: Bool {
@@ -163,7 +171,18 @@ final class AIChatTabChatHeaderView: UIView {
 
     lazy var leadingButtonPill = AIChatHeaderGlassPill(cornerRadius: Constants.buttonSize / 2, usesFloatingAIChrome: usesFloatingAIChrome)
     lazy var chatListButtonPill = AIChatHeaderGlassPill(cornerRadius: Constants.buttonSize / 2, usesFloatingAIChrome: usesFloatingAIChrome)
-    private lazy var rightPairPill = Self.makeRightPairPill(holding: [newChatButton, tabSwitcherButton], usesFloatingAIChrome: usesFloatingAIChrome)
+    private lazy var rightPairPill = Self.makeRightPairPill(holding: placeToggle == nil ? [newChatButton, tabSwitcherButton] : [newChatButton],
+                                                            usesFloatingAIChrome: usesFloatingAIChrome)
+
+    /// Prototype: the switch back to the browser takes the tab switcher's place; chats are not tabs.
+    private lazy var placeToggle: DuckAIPlaceToggleView? = {
+        guard DuckAIPlacesPrototype.isOn else { return nil }
+        let toggle = DuckAIPlaceToggleView(place: .duckAI)
+        toggle.followAppPlace()
+        toggle.onPlaceSelected = { place in DuckAIPlaceRouter.current?.switchPlace(to: place) }
+        toggle.onLabeledChanged = { [weak self] _ in self?.applyState() }
+        return toggle
+    }()
 
     private var glassPills: [AIChatHeaderGlassPill] { [leadingButtonPill, chatListButtonPill, rightPairPill] }
 
@@ -225,8 +244,15 @@ final class AIChatTabChatHeaderView: UIView {
         button.menuDidFadeOut = { [weak self] in self?.takeMenuFadeOutFinished()?() }
         button.menuWillOpen = { [weak self] in self?.delegate?.aiChatTabChatHeaderPlusMenuWillOpen() }
         button.menuWillCloseInPlace = { [weak self] in self?.delegate?.aiChatTabChatHeaderPlusMenuWillCloseInPlace() }
-        button.menu = makeNewChatPlusMenu()
-        button.showsMenuAsPrimaryAction = true
+        if DuckAIPlacesPrototype.isOn {
+            // Tap starts a new chat; touch and hold offers the other kinds.
+            button.setImage(DesignSystemImages.Glyphs.Size24.compose.withRenderingMode(.alwaysTemplate), for: .normal)
+            button.menu = makePlacesNewChatMenu()
+            button.showsMenuAsPrimaryAction = false
+        } else {
+            button.menu = makeNewChatPlusMenu()
+            button.showsMenuAsPrimaryAction = true
+        }
         // Clip the button itself to the pill shape — without this, UIKit's transient
         // highlight on menu dismiss renders as a rectangle against the surrounding pill.
         button.layer.cornerRadius = Constants.buttonSize / 2
@@ -235,6 +261,23 @@ final class AIChatTabChatHeaderView: UIView {
     }()
 
     var plusMenu: UIMenu? { newChatButton.menu }
+
+    private func makePlacesNewChatMenu() -> UIMenu {
+        var actions = [
+            UIAction(title: "Chat", image: DesignSystemImages.Glyphs.Size24.aiChat) { [weak self] _ in
+                self?.delegate?.aiChatTabChatHeaderDidTapNewChat()
+            },
+            UIAction(title: "Voice Chat", image: DesignSystemImages.Glyphs.Size24.voice) { [weak self] _ in
+                self?.delegate?.aiChatTabChatHeaderDidTapNewVoiceChat()
+            },
+        ]
+        if shouldShowImageGeneration {
+            actions.append(UIAction(title: "Image", image: DesignSystemImages.Glyphs.Size24.image) { [weak self] _ in
+                self?.delegate?.aiChatTabChatHeaderDidTapNewImage()
+            })
+        }
+        return UIMenu(children: actions)
+    }
 
     private func makeNewChatPlusMenu() -> UIMenu {
         switch layout {
@@ -506,6 +549,12 @@ final class AIChatTabChatHeaderView: UIView {
         titleContainer.isHidden = !isTitleContainerVisible
         let showsNeutralTitle = state.isSubscriptionActive == false && !state.allowsSubscriptionUpsell && !state.isOnboardingLocked
         titleLabel.isHidden = state.isSubscriptionActive != true && !showsNeutralTitle
+        if placeToggle != nil {
+            titleLabel.text = placesChatTitle
+            titleLabel.adjustsFontSizeToFitWidth = false
+            titleLabel.lineBreakMode = .byTruncatingTail
+            titleLabel.isHidden = placesChatTitle?.isEmpty != false
+        }
         titleContainer.accessibilityElementsHidden = !isTitleContainerVisible
         let voiceActive = state.voiceBackgroundColor != nil
         applyVoiceSessionAppearance(state.voiceBackgroundColor)
@@ -516,6 +565,7 @@ final class AIChatTabChatHeaderView: UIView {
         chatListButton.isHidden = voiceActive
         leadingButtonPill.isHidden = voiceActive
         leadingButton?.isHidden = voiceActive
+        if placeToggle != nil { rightPairPill.isHidden = placeToggle?.isAtFreshStart == true }
         titleSpacingConstraints.forEach { $0.isActive = !titleHolder.isHidden }
     }
 
@@ -570,13 +620,18 @@ final class AIChatTabChatHeaderView: UIView {
         titleHolder.addSubview(titleContainer)
         addSubview(bottomSeparator)
 
-        if let leadingButton {
+        if let leadingButton, placeToggle == nil {
             leftStack.addArrangedSubview(leadingButtonPill)
             leadingButtonPill.contentView.addSubview(leadingButton)
         }
         leftStack.addArrangedSubview(chatListButtonPill)
         chatListButtonPill.contentView.addSubview(chatListButton)
-        rightStack.addArrangedSubview(rightPairPill)
+        if let placeToggle {
+            leftStack.addArrangedSubview(rightPairPill)
+            rightStack.addArrangedSubview(placeToggle)
+        } else {
+            rightStack.addArrangedSubview(rightPairPill)
+        }
 
         // Only the shared right-pair pill can cross-fire between icons, so only those two are guarded.
         for control in [newChatButton, tabSwitcherButton] as [UIControl] {
@@ -632,7 +687,7 @@ final class AIChatTabChatHeaderView: UIView {
             bottomSeparator.heightAnchor.constraint(equalToConstant: 1.0 / UIScreen.main.scale),
         ])
 
-        if let leadingButton {
+        if let leadingButton, placeToggle == nil {
             NSLayoutConstraint.activate([
                 leadingButton.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
                 leadingButton.heightAnchor.constraint(equalToConstant: Constants.buttonSize),

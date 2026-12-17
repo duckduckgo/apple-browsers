@@ -163,7 +163,7 @@ class TabSwitcherViewController: UIViewController {
     let pixelFiring: (any PixelKitFiring)?
     let isFireShortcutEnabled: () -> Bool
     var tabsModel: TabsModelManaging {
-        tabManager.tabsModel(for: selectedBrowsingMode)
+        DuckAIPlacesPrototype.displayedTabs(tabManager.tabsModel(for: selectedBrowsingMode))
     }
 
     var canDismissOnEmpty: Bool {
@@ -371,7 +371,7 @@ class TabSwitcherViewController: UIViewController {
         if isFireModeEnabled {
             firePageController = TabSwitcherPageViewController(
                 browsingMode: .fire,
-                tabsModel: tabManager.tabsModel(for: .fire),
+                tabsModel: DuckAIPlacesPrototype.displayedTabs(tabManager.tabsModel(for: .fire)),
                 previewsSource: previewsSource,
                 tabSwitcherSettings: tabSwitcherSettings,
                 trackerCountViewModel: nil,
@@ -394,7 +394,7 @@ class TabSwitcherViewController: UIViewController {
         )
         normalPageController = TabSwitcherPageViewController(
             browsingMode: .normal,
-            tabsModel: tabManager.tabsModel(for: .normal),
+            tabsModel: DuckAIPlacesPrototype.displayedTabs(tabManager.tabsModel(for: .normal)),
             previewsSource: previewsSource,
             tabSwitcherSettings: tabSwitcherSettings,
             trackerCountViewModel: trackerCountViewModel,
@@ -572,7 +572,7 @@ class TabSwitcherViewController: UIViewController {
         let tabsCountTitle = (fireModeEnabled && !isEditing) ? nil : UserText.numberOfTabs(tabsModel.count)
         let title = selectedTabs.isEmpty ? tabsCountTitle : UserText.numberOfSelectedTabs(withCount: selectedTabs.count)
         chrome.setTitle(title)
-        tabCountModel.count = tabManager.normalTabsModel.count
+        tabCountModel.count = DuckAIPlacesPrototype.displayedTabs(tabManager.normalTabsModel).count
     }
 
     func displayBookmarkAllStatusMessage(with results: BookmarkAllResult, openTabsCount: Int) {

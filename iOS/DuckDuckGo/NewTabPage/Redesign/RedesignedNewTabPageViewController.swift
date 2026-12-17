@@ -30,7 +30,7 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         static let customizeButtonTopMargin: CGFloat = 10
         static let customizeButtonTrailingMargin: CGFloat = 20
         static let customizeButtonSize: CGFloat = 44
-        static let portraitContentTopInset: CGFloat = 64
+        static var portraitContentTopInset: CGFloat { DuckAIPlacesPrototype.isOn ? 106 : 64 }
         static let restingInputCardBottomMargin: CGFloat = 8
         static let stickySearchInputTopMargin: CGFloat = 8
         static let entranceTranslation: CGFloat = 12
@@ -130,6 +130,31 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         button.accessibilityLabel = UserText.newTabPageCustomizationTitle
         button.addTarget(self, action: #selector(customizeButtonTapped), for: .touchUpInside)
         return button
+    }()
+
+    /// Prototype: chats live in Duck.ai, so the New Tab Page offers a way to them instead of showing them as tabs.
+    private lazy var chatsButton: CircularButton? = {
+        guard DuckAIPlacesPrototype.isOn else { return nil }
+        let button = CircularButton()
+        button.isShadowHidden = true
+        button.setImage(DesignSystemImages.Glyphs.Size24.chats, for: .normal)
+        button.setColors(foreground: UIColor(designSystemColor: .iconsSecondary),
+                         background: .clear,
+                         pressedForeground: UIColor(designSystemColor: .iconsSecondary),
+                         pressedBackground: UIColor(designSystemColor: .controlsFillTertiary))
+        button.accessibilityLabel = "Chats"
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.addAction(UIAction { _ in DuckAIPlaceRouter.current?.showChats() }, for: .touchUpInside)
+        return button
+    }()
+
+    /// Prototype: the app-wide switch stays reachable while the address bar is folded into the page.
+    private lazy var placeToggle: DuckAIPlaceToggleView? = {
+        guard DuckAIPlacesPrototype.isOn else { return nil }
+        let toggle = DuckAIPlaceToggleView(place: .web)
+        toggle.followAppPlace(spellsOutAtFreshStart: false)
+        toggle.onPlaceSelected = { place in DuckAIPlaceRouter.current?.switchPlace(to: place) }
+        return toggle
     }()
 
     init(blocks: [any NewTabPageBlock],
@@ -338,6 +363,7 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         let customizeButtonTopAnchor = scrollView.contentLayoutGuide.topAnchor
         let customizeButtonTrailingAnchor = scrollView.frameLayoutGuide.trailingAnchor
         scrollView.addSubview(customizeButton)
+        chatsButton.map(scrollView.addSubview)
 
         contentContainerView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -368,11 +394,40 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
 
             customizeButton.topAnchor.constraint(equalTo: customizeButtonTopAnchor,
                                                  constant: Metrics.customizeButtonTopMargin),
-            customizeButton.trailingAnchor.constraint(equalTo: customizeButtonTrailingAnchor,
-                                                      constant: -Metrics.customizeButtonTrailingMargin),
+            customizeButtonHorizontalConstraint(trailingAnchor: customizeButtonTrailingAnchor),
             customizeButton.widthAnchor.constraint(equalToConstant: Metrics.customizeButtonSize),
             customizeButton.heightAnchor.constraint(equalToConstant: Metrics.customizeButtonSize)
         ])
+
+        if let chatsButton {
+            chatsButton.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                chatsButton.centerYAnchor.constraint(equalTo: customizeButton.centerYAnchor),
+                chatsButton.leadingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.leadingAnchor,
+                                                     constant: Metrics.customizeButtonTrailingMargin),
+                chatsButton.widthAnchor.constraint(equalToConstant: Metrics.customizeButtonSize),
+                chatsButton.heightAnchor.constraint(equalToConstant: Metrics.customizeButtonSize),
+            ])
+        }
+
+        if let placeToggle {
+            scrollView.addSubview(placeToggle)
+            placeToggle.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                placeToggle.centerYAnchor.constraint(equalTo: customizeButton.centerYAnchor),
+                placeToggle.trailingAnchor.constraint(equalTo: customizeButtonTrailingAnchor,
+                                                      constant: -Metrics.customizeButtonTrailingMargin),
+            ])
+        }
+    }
+
+    /// With places on, Customize sits beside Chats so the place switch can take the trailing corner.
+    private func customizeButtonHorizontalConstraint(trailingAnchor: NSLayoutXAxisAnchor) -> NSLayoutConstraint {
+        guard let chatsButton else {
+            return customizeButton.trailingAnchor.constraint(equalTo: trailingAnchor,
+                                                             constant: -Metrics.customizeButtonTrailingMargin)
+        }
+        return customizeButton.leadingAnchor.constraint(equalTo: chatsButton.trailingAnchor, constant: 4)
     }
 
     private func installBlocks() {
@@ -762,6 +817,10 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         scrollView.isScrollEnabled = !isEditing
         customizeButton.alpha = isEditing ? 0 : 1
         customizeButton.isUserInteractionEnabled = !isEditing
+        chatsButton?.alpha = isEditing ? 0 : 1
+        chatsButton?.isUserInteractionEnabled = !isEditing
+        placeToggle?.alpha = isEditing ? 0 : 1
+        placeToggle?.isUserInteractionEnabled = !isEditing
         updateStickySearchInput()
     }
 }

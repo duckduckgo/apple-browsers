@@ -1428,7 +1428,7 @@ extension SwipeTabsCoordinator {
             cleanUpViews()
             state = .idle
         }
-        self.tabsModel = tabsModel
+        self.tabsModel = DuckAIPlacesPrototype.displayedTabs(tabsModel)
         coordinator.navigationBarCollectionView.reloadData()
         
         updateLayout()

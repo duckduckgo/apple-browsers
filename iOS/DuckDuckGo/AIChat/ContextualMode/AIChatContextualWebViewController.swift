@@ -124,6 +124,22 @@ final class AIChatContextualWebViewController: UIViewController {
     /// URL to load on viewDidLoad instead of the default AI chat URL (for cold restore).
     var initialURL: URL?
 
+    /// Places prototype: reads the chat's title and the opening of its last answer from the page.
+    func readPlacesChatPreview(_ completion: @escaping (_ title: String?, _ snippet: String?) -> Void) {
+        let script = """
+        (() => {
+          const texts = Array.from(document.querySelectorAll('main p, main li'))
+            .map(e => e.innerText.trim())
+            .filter(t => t.length > 12 && !t.endsWith('?') && !t.startsWith('Page content from'));
+          return [document.title, texts.slice(-6).slice(0, 2).join(' · ')];
+        })()
+        """
+        webView.evaluateJavaScript(script) { result, _ in
+            let values = result as? [String]
+            completion(values?.first, values?.last)
+        }
+    }
+
     // MARK: - UI Components
 
     private lazy var webView: WebView = {

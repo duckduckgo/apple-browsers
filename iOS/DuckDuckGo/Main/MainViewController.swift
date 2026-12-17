@@ -1117,6 +1117,7 @@ class MainViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        DuckAIPlaceRouter.current = self
 
         viewCoordinator = MainViewFactory.createViewHierarchy(self,
                                                               aiChatSettings: aiChatSettings,
@@ -1698,6 +1699,7 @@ class MainViewController: UIViewController {
             omniBar.barView.updateAIChatButtonForContextualChat(hasContextualSession: hasContextualSession)
         }
         refreshDuckAIAddressBarMenu(type: duckAIAddressBarMenuType(for: currentTab))
+        refreshTuckedChatPill()
         guard let tabsBarController else { return }
         tabsBarController.updateAIChatChipState(isContextualSheetPresented: isSheetPresented)
         tabsBarController.updateAIChatMenuButtonForContextualChat(hasContextualSession: hasContextualSession)
@@ -3516,7 +3518,9 @@ class MainViewController: UIViewController {
         viewCoordinator.navigationBarContainer.alpha = 1
         loadViewIfNeeded()
 
-        if case .tabWithId(let id) = request.reuseExisting, let existing = tabManager.first(withId: id) {
+        if loadIntoDuckAIPlace(request.url, completion: request.completion) {
+            return
+        } else if case .tabWithId(let id) = request.reuseExisting, let existing = tabManager.first(withId: id) {
             selectTab(existing)
             finishShowingTab(existing, completion: request.completion)
         } else if request.reuseExisting != .none, let existing = tabManager.first(withUrl: request.url) {
@@ -3551,6 +3555,7 @@ class MainViewController: UIViewController {
         refreshControls()
         tabsBarController?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         swipeTabsCoordinator?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
+        publishCurrentPlace()
         completion?(tab)
     }
 
@@ -3812,6 +3817,7 @@ class MainViewController: UIViewController {
     }
 
     private func transitionTo(tab: TabViewController?, from previousTab: TabViewController?) {
+        let dbgT0 = CACurrentMediaTime()
         cancelPendingAppOpenKeyboard()
         guard let tab else { return }
         // Re-selecting the current tab keeps its sidebar chat open.
@@ -3823,8 +3829,10 @@ class MainViewController: UIViewController {
         dismissSystemFindNavigator(for: previousTab)
         previousTab?.dismiss()
         hideNotificationBarIfBrokenSitePromptShown()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] tr:dismissPrev +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         resetUnifiedToggleInputForTabTransition(to: tab)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] tr:resetUTI +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         let shouldSaveTabs = tab.tabModel.viewed == false
         tab.tabModel.viewed = true
@@ -3839,9 +3847,11 @@ class MainViewController: UIViewController {
         } else {
             attachTab(tab: tab)
         }
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] tr:attach +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         themeColorManager.updateThemeColor()
         tabsBarController?.refreshStyleInPlace(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         swipeTabsCoordinator?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] tr:refreshBars +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         if daxDialogsManager.shouldShowFireButtonPulse {
             showFireButtonPulse()
         }
@@ -3856,6 +3866,7 @@ class MainViewController: UIViewController {
     }
 
     private func attachTab(tab: TabViewController) {
+        let dbgT0 = CACurrentMediaTime()
         interruptToolbarRevealAttempt()
         toolbarRevealTipPresenter.dismissMenuButtonTip()
         // Navigating away from the NTP ends this page's lifetime; switching to another tab does not.
@@ -3865,6 +3876,7 @@ class MainViewController: UIViewController {
         // page a burn landed them on.
         isAttachingNewTabPageAfterFire = false
         newTabPagePresentation.cancel()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:ntp +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         if hasCompletedInitialLoad {
             lastActiveTabStore.recordActiveTab(uid: tab.tabModel.uid)
@@ -3873,10 +3885,12 @@ class MainViewController: UIViewController {
         // focus rebuilds fresh (avoids a stale/empty popover carried over from the previous tab).
         teardownPopoverSuggestions()
         removeHomeScreen()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:removeHome +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         updateFindInPage()
         hideNotificationBarIfBrokenSitePromptShown()
         currentTab?.progressWorker.progressBar = nil
         currentTab?.chromeDelegate = nil
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:pre +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         if #available(iOS 26, *), isDuckAIAndInputLiquidGlassEnabled, tab.isAITab {
             let color = UIColor(singleUseColor: .duckAIWebViewBackground)
@@ -3886,26 +3900,34 @@ class MainViewController: UIViewController {
             tab.webView.underPageBackgroundColor = color
         }
         addToContentContainer(controller: tab)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:addChild +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         tab.browserToolsDidBecomeActive()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:tools +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         viewCoordinator.logoContainer.isHidden = true
 
         tab.progressWorker.progressBar = viewCoordinator.progress
         chromeManager.attach(to: tab.webView.scrollView)
         chromeManager.reset(animated: false)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:chrome +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         themeColorManager.attach(to: tab)
         observePageBackgroundColor(for: tab)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:theme +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         tab.chromeDelegate = self
         tab.updateWebViewBottomAnchor(for: currentBarsVisibility)
         refreshMenuAlertState(animated: false)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:menu +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         if isInMinimalChromeLayout {
             tab.borderView.isBottomVisible = appSettings.currentAddressBarPosition.isBottom
         }
 
         refreshControls()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:controls +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         updateScrollInteractionIfNeeded()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:scrollEdge +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         updateToolbarMenuTip()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] at:tip +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
     }
 
     /// iOS 26 scroll-edge chrome interactions, tracked together so they can be torn down and
@@ -3938,13 +3960,21 @@ class MainViewController: UIViewController {
     }
 
     fileprivate func refreshControls() {
+        let dbgT0 = CACurrentMediaTime()
         refreshTabIcon()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] rc:refreshTabIcon +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         refreshMenuButtonState()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] rc:refreshMenuButtonState +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         refreshOmniBar()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] rc:refreshOmniBar +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         refreshBackForwardButtons()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] rc:refreshBackForwardButtons +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         refreshBackForwardMenuItems()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] rc:refreshBackForwardMenuItems +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         updateChromeForDuckPlayer()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] rc:updateChromeForDuckPlayer +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         refreshMiddleButton()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] rc:refreshMiddleButton +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         // Belt-and-braces reconciliation. Most explicit transitions also call this directly
         // (NTP attach, AI-tab refresh, etc.); doing it here too means any future state-change
         // hook that fires `refreshControls` self-corrects the toolbar's hidden state without
@@ -3968,11 +3998,12 @@ class MainViewController: UIViewController {
     }
 
     private func refreshTabIcon() {
-        viewCoordinator.toolbarTabSwitcherView.accessibilityHint = UserText.numberOfTabs(tabManager.currentTabsModel.count)
         assert(tabSwitcherButton != nil)
-        let count = tabManager.currentTabsModel.count
-        let hasUnread = tabManager.currentTabsModel.hasUnread
+        let displayedTabs = DuckAIPlacesPrototype.displayedTabs(tabManager.currentTabsModel)
+        let count = displayedTabs.count
+        let hasUnread = displayedTabs.hasUnread
         let isFireMode = tabManager.currentBrowsingMode == .fire
+        viewCoordinator.toolbarTabSwitcherView.accessibilityHint = UserText.numberOfTabs(count)
         tabSwitcherButton?.tabCount = count
         tabSwitcherButton?.hasUnread = hasUnread
         tabSwitcherButton?.isFireMode = isFireMode
@@ -4039,15 +4070,23 @@ class MainViewController: UIViewController {
     }
 
     func refreshOmniBar() {
+        let dbgT0 = CACurrentMediaTime()
+        publishCurrentPlace()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:publish +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         if isPad {
             viewCoordinator.omniBar.bindIPadDraft(to: tabManager.currentTabsModel.currentTab)
         }
         updateOmniBarLoadingState()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:loading +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         bindAIChatChromeChipToCurrentTab()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:chip +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         refreshDuckAIAddressBarMenu(type: duckAIAddressBarMenuType(for: currentTab))
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:menu +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         viewCoordinator.omniBar.refreshFireMode(fireMode: isCurrentTabFireTab())
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:fire +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         // A fresh NTP has no `TabViewController` yet; drive UTI from the tab model so fire-mode still applies.
         unifiedToggleInputCoordinator?.updateIsFireTab(isCurrentTabFireTab())
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:utiFire +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         guard let tab = currentTab, tab.link != nil else {
             refreshOmniBarWithoutURL()
@@ -4068,7 +4107,9 @@ class MainViewController: UIViewController {
         viewCoordinator.omniBar.setDaxEasterEggLogoURL(logoURL)
 
         if tab.isAITab {
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:preAI +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
             viewCoordinator.omniBar.enterAIChatMode()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] ro:enterAI +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         } else {
             if isFloatingUIEnabled {
                 // The loading-state refresh above already rendered live settings and customization.
@@ -6086,6 +6127,7 @@ class MainViewController: UIViewController {
     }
 
     private func shouldOpenAIChatInNewTab(forcesNewTab: Bool, fromDeepLink: Bool) -> Bool {
+        if DuckAIPlacesPrototype.isOn { return currentTab?.isAITab != true }
         guard let currentTab, currentTab.tabModel.link != nil else { return false }
         if fromDeepLink || forcesNewTab { return true }
         return AIBoundaryNavigationDecision.forProgrammaticNavigation(
@@ -6955,7 +6997,10 @@ extension MainViewController: BrowserChromeDelegate {
 
 
     func aiBoundaryDecision(for url: URL) -> AIBoundaryNavigationDecision {
-        AIBoundaryNavigationDecision.forProgrammaticNavigation(
+        if DuckAIPlacesPrototype.isOn, url.isDuckAIURL {
+            return currentTab?.isAITab == true ? .loadInPlace : .openInNewTab
+        }
+        return AIBoundaryNavigationDecision.forProgrammaticNavigation(
             currentIsAI: currentTab?.isAITab == true,
             currentHasContent: currentTab?.tabModel.link != nil,
             targetIsAI: url.isDuckAIURL,
@@ -9073,6 +9118,7 @@ extension MainViewController: TabDelegate {
              didRequestNewDuckAITabForUrl url: URL,
              entrySource: AIChatEntryPointSource?,
              newChatInputRequest: DuckAINewChatInputRequest?) {
+        if entrySource == .contextualChat { noteChatLeavingPage(tab) }
         recordUserOpenedTab()
         openNewTab(from: tab, url: url, openedByPage: false, inheritedAttribution: nil) {
             $0.duckAIEntrySource = entrySource
@@ -9133,6 +9179,7 @@ extension MainViewController: TabDelegate {
                             openedByPage: Bool,
                             inheritedAttribution attribution: AdClickAttributionLogic.State?,
                             completion: ((Tab) -> Void)? = nil) {
+        if loadIntoDuckAIPlace(url, completion: completion) || openInSourcesSheet(url) { return }
         if !openedByPage {
             recordDuckAISessionPendingExit(.newTabOpened)
         }
@@ -9366,6 +9413,9 @@ extension MainViewController: TabDelegate {
         )
         viewModel.delegate = self
         let content = AIChatHistoryViewController(viewModel: viewModel, fireButtonAnimator: fireButtonAnimator)
+        if DuckAIPlacesPrototype.isOn, let placeTab = duckAIPlaceTab {
+            content.currentChatId = (tabManager.controller(for: placeTab)?.url ?? placeTab.link?.url)?.duckAIChatID
+        }
         let navigationController = UINavigationController(rootViewController: content)
         navigationController.modalPresentationStyle = .automatic
         duckAIInputFocus.setAside()
@@ -9640,10 +9690,16 @@ extension MainViewController: TabDelegate {
         viewCoordinator.navigationBarContainer.alpha = 1
         allowContentUnderflow = false
 
+        let dbgT0 = CACurrentMediaTime()
         let previousTab = tabManager.current()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] sel:current +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         if let tab = tabManager.select(tab, dismissCurrent: false)  {
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] sel:select +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
             transitionTo(tab: tab, from: previousTab)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] sel:transition +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         }
+        publishCurrentPlace()
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] sel:publish +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
     }
 
     func tabCheckIfItsBeingCurrentlyPresented(_ tab: TabViewController) -> Bool {
@@ -10848,19 +10904,31 @@ extension MainViewController {
             return
         }
         
+        let dbgT0 = CACurrentMediaTime()
+        let dbgList = currentTab.webView.backForwardList.backList
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] bf:list\(dbgList.count) +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         let backMenu = historyMenu(with: currentTab.webView.backForwardList.backList.reversed())
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] bf:backMenu +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         viewCoordinator.omniBar.barView.backButton.menu = backMenu
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] bf:omniBack +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         viewCoordinator.toolbarBackButton.menu = backMenu
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] bf:toolbarBack +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
 
         let forwardMenu = historyMenu(with: currentTab.webView.backForwardList.forwardList)
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] bf:fwdMenu +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         viewCoordinator.omniBar.barView.forwardButton.menu = forwardMenu
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] bf:omniFwd +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
         viewCoordinator.toolbarForwardButton.menu = forwardMenu
+        DuckAIPlacesPrototype.logger.debug("[DelayDbg] bf:toolbarFwd +\(Int((CACurrentMediaTime() - dbgT0) * 1000), privacy: .public)ms")
     }
 
+    /// Builds the entries only when the menu opens: formatting each address is too slow to repeat on every tab switch.
     private func historyMenu(with backForwardList: [WKBackForwardListItem]) -> UIMenu {
-        let historyItemList = backForwardList.map { BackForwardMenuHistoryItem(backForwardItem: $0) }
-        let actions = historyMenuButton(with: historyItemList)
-        return UIMenu(title: "", children: actions)
+        let entries = UIDeferredMenuElement.uncached { [weak self] completion in
+            let historyItemList = backForwardList.map { BackForwardMenuHistoryItem(backForwardItem: $0) }
+            completion(self?.historyMenuButton(with: historyItemList) ?? [])
+        }
+        return UIMenu(title: "", children: [entries])
     }
     
     private func historyMenuButton(with menuHistoryItemList: [BackForwardMenuHistoryItem]) -> [UIAction] {

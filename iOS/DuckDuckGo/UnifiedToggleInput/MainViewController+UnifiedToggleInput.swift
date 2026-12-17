@@ -112,6 +112,7 @@ extension MainViewController {
             return tabManager.makeTabAttachmentSource(for: tab)
         }
         self.unifiedToggleInputCoordinator = coordinator
+        coordinator.onInputStateChangedForPlaces = { [weak self] in self?.refreshAskDuckAIPill() }
 
         if isIPadFullTabChatInput {
             finishIPadFullTabChatInputSetUp(coordinator)
@@ -584,7 +585,9 @@ extension MainViewController {
     /// is not applied to AIChatSettings yet. Use that pending choice for UTI presentation so
     /// Search-only hides the toggle, while Search & Duck.ai keeps it visible.
     func isAIChatSearchInputToggleEnabledForCurrentOnboardingState() -> Bool {
-        onboardingSearchExperienceSettingsResolver.deferredValue ?? aiChatSettings.isAIChatSearchInputUserSettingsEnabled
+        // Places prototype: the app-wide place switch stands in for the input's own toggle.
+        guard !DuckAIPlacesPrototype.isOn else { return false }
+        return onboardingSearchExperienceSettingsResolver.deferredValue ?? aiChatSettings.isAIChatSearchInputUserSettingsEnabled
     }
 }
 
@@ -760,7 +763,7 @@ extension MainViewController {
         }
         adjustUI(withKeyboardFrame: latestKeyboardFrame, in: 0.2, animationCurve: .curveEaseInOut)
 
-        if keyboardShowing,
+        if keyboardShowing, !isKeyboardHiding,
            !coordinator.viewController.isInputFirstResponder,
            currentTab?.aiChatContextualSheetCoordinator.isSheetPresented != true {
             DispatchQueue.main.async { [weak self, weak coordinator] in
@@ -977,6 +980,7 @@ extension MainViewController {
         coordinator: UnifiedToggleInputCoordinator,
         behavior: AITabRefreshBehavior
     ) -> Bool {
+        publishCurrentPlace()
         prepareAITabInput(tab: tab, coordinator: coordinator)
         // Before the early-return so AI→AI tab transitions (`preserveCurrentPresentation`) also
         // override the `UIView`-default-visible borders on a freshly-bound tab.
@@ -1061,6 +1065,9 @@ extension MainViewController {
         if let sharedContent = request.sharedContent {
             attachSharedContent(sharedContent, to: coordinator, tabUID: tab.tabModel.uid)
         }
+        if let prefilledText = request.prefilledText {
+            coordinator.setText(prefilledText)
+        }
     }
 
     func ensureStandardChromeVisibleForAITabRefresh() {
@@ -1089,6 +1096,9 @@ extension MainViewController {
         switch behavior {
         case .preserveCurrentPresentation:
             break
+        case .showCollapsed(expandAfterRefresh: true) where DuckAIPlacesPrototype.isOn && !aiTabChromeDecision().hidesInputBar:
+            // The Duck.ai place arrives with its input already open, so a place switch shows no collapse-then-expand.
+            coordinator.showExpanded(inputMode: .aiChat)
         case .showCollapsed(let expandAfterRefresh):
             coordinator.showCollapsed()
             guard expandAfterRefresh else { return }
@@ -1206,6 +1216,7 @@ extension MainViewController {
         coordinator.contentViewController.forceBottomBarLayout = coordinator.isAITabState
 
         let isAITabCollapsed = coordinator.isAITabCollapsed
+        DuckAIPlacesPrototype.logger.debug("[LayoutDbg] content visibility collapsed=\(isAITabCollapsed, privacy: .public) aiTab=\(isOnAITab, privacy: .public)")
         coordinator.viewController.setFlankingAccessoriesVisible(isAITabCollapsed ? .all : [])
         viewCoordinator.setAITabCollapsedTopSeparatorVisible(isAITabCollapsed)
 
@@ -1257,6 +1268,7 @@ extension MainViewController {
         contentVC.delegate = self
         contentVC.onDismissRequested = { [weak self] in
             guard let self, let coordinator = self.unifiedToggleInputCoordinator else { return }
+            DuckAIPlacesPrototype.logger.debug("[HeaderDbg] onDismissRequested omnibarSession=\(coordinator.isOmnibarSession, privacy: .public) aiExpanded=\(coordinator.isAITabExpanded, privacy: .public)")
             if coordinator.isOmnibarSession {
                 self.onExperimentalAddressBarCancelPressed()
                 if let tab = self.tabManager.currentTabsModel.currentTab, tab.link == nil {
@@ -1688,7 +1700,7 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
         let isToggleEnabled = isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
         coordinator.updateToggleEnabled(isToggleEnabled)
         resetSERPFlowForQuery(currentText)
-        coordinator.activateFromOmnibar(prefilledText: currentText,
+        coordinator.activateFromOmnibar(prefilledText: placesPrefilledText(for: currentText),
                                         inputMode: inputMode,
                                         cardPosition: position,
                                         isFocusRequestValid: isRequestValid,
@@ -1794,6 +1806,10 @@ extension MainViewController: UnifiedToggleInputDelegate {
     private func openUnifiedToggleInputAIShortcutChat(prompt: String) {
         unifiedToggleInputCoordinator?.clearText()
         unifiedToggleInputCoordinator?.handleExternalSubmission(.prompt)
+        if DuckAIPlacesPrototype.isOn, prompt.isEmpty {
+            startNewChatInDuckAIPlace()
+            return
+        }
         // On a Duck.ai tab, route through openAIChat so the "new tab when current has content" rule applies.
         // This opens the chip handoff in a fresh chat tab and avoids the contextual-sheet branch in onAIChatPressed.
         if currentTab?.isAITab == true {

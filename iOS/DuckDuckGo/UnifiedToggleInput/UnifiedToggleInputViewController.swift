@@ -65,6 +65,11 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     let isToggleEnabled: Bool
     let handler: UnifiedToggleInputHandler
+    /// Places prototype: the bottom of the visible input card.
+    var cardBottomAnchor: NSLayoutYAxisAnchor { inputBarView.cardBottomAnchor }
+    func setPlacesLeadingIcon(_ image: UIImage?, tinted: Bool) { inputBarView.setPlacesLeadingIcon(image, tinted: tinted) }
+
+
     private lazy var inputBarView = UnifiedToggleInputView(handler: handler,
                                                           isToggleEnabled: isToggleEnabled,
                                                           placesAttachmentsAboveInput: placesAttachmentsAboveInput,
@@ -794,6 +799,11 @@ private final class UnifiedToggleInputContainerView: UIView {
         isBannerVisible = false
         applyBannerPlacement()
         errorBannerView.isHidden = true
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let result = super.hitTest(point, with: event)
+        return result == self ? nil : result
     }
 }
 

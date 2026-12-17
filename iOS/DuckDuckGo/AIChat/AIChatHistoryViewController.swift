@@ -51,6 +51,7 @@ final class AIChatHistoryViewController: UIViewController {
     private var cancellables: Set<AnyCancellable> = []
 
     weak var sidebarDelegate: AIChatHistorySidebarDelegate?
+    private var hasRevealedOpenChat = false
 
     /// The chat open beside the sidebar, marked in the list.
     var currentChatId: String? {
@@ -69,6 +70,8 @@ final class AIChatHistoryViewController: UIViewController {
     }
 
     private var isSidebar: Bool { presentation == .sidebar }
+    /// The sidebar and the prototype keep the search field in the list; the redesigned sheet reveals it on demand.
+    private var keepsSearchShowing: Bool { isSidebar || DuckAIPlacesPrototype.isOn }
 
     private var isRedesignEnabled: Bool { isSidebar || viewModel.isRedesignEnabled }
 
@@ -156,6 +159,7 @@ final class AIChatHistoryViewController: UIViewController {
         configureToolbar()
         decorateBarsIfNeeded()
         bindViewModel()
+        bindChatActivityIfNeeded()
 
         // The sidebar is built once and stays in the tab, so a load is not an opening there.
         if !isSidebar {
@@ -201,8 +205,7 @@ final class AIChatHistoryViewController: UIViewController {
             tableView.separatorStyle = .none
             tableView.sectionFooterHeight = 0
         }
-        // The sidebar has room to keep search showing; the redesigned sheet reveals it on demand.
-        if !isRedesignEnabled || isSidebar {
+        if !isRedesignEnabled || keepsSearchShowing {
             installSearchHeader()
         }
     }
@@ -275,10 +278,12 @@ final class AIChatHistoryViewController: UIViewController {
             navigationItem.rightBarButtonItems = [makeSettingsBarButtonItem()]
         } else {
             navigationItem.leftBarButtonItem = closeBarButtonItem
+            // With search already in the list, the header's second button opens Duck.ai settings instead.
+            let secondItem = keepsSearchShowing ? makeSettingsBarButtonItem() : makeSearchBarButtonItem()
             if #available(iOS 26, *) {
-                navigationItem.rightBarButtonItems = [makeOverflowMenuItem(), .fixedSpace(), makeSearchBarButtonItem()]
+                navigationItem.rightBarButtonItems = [makeOverflowMenuItem(), .fixedSpace(), secondItem]
             } else {
-                navigationItem.rightBarButtonItems = [makeOverflowMenuItem(), makeSearchBarButtonItem()]
+                navigationItem.rightBarButtonItems = [makeOverflowMenuItem(), secondItem]
             }
         }
     }
@@ -582,7 +587,7 @@ final class AIChatHistoryViewController: UIViewController {
         ])
         emptyStateHost.didMove(toParent: self)
         if isRedesignEnabled {
-            if isSidebar {
+            if keepsSearchShowing {
                 removeSearchHeader()
             }
             configureNavigationButtons()
@@ -596,7 +601,7 @@ final class AIChatHistoryViewController: UIViewController {
             emptyStateHost.view.removeFromSuperview()
             emptyStateHost.removeFromParent()
             if isRedesignEnabled {
-                if isSidebar {
+                if keepsSearchShowing {
                     installSearchHeader()
                 }
                 configureNavigationButtons()
@@ -606,6 +611,16 @@ final class AIChatHistoryViewController: UIViewController {
         tableView.isHidden = false
         navigationController?.setToolbarHidden(false, animated: false)
         tableView.reloadData()
+        revealOpenChatOnce()
+    }
+
+    /// Prototype: the list opens with the chat the user came from in view.
+    private func revealOpenChatOnce() {
+        guard DuckAIPlacesPrototype.isOn, !isSidebar, !hasRevealedOpenChat,
+              let chatId = currentChatId, let indexPath = indexPath(forChatId: chatId) else { return }
+        hasRevealedOpenChat = true
+        tableView.layoutIfNeeded()
+        tableView.scrollToRow(at: indexPath, at: .middle, animated: false)
     }
 
     @objc private func doneButtonTapped() {
@@ -721,7 +736,7 @@ final class AIChatHistoryViewController: UIViewController {
 
     private func hideSearchBarIfNeeded() {
         guard tableView.tableHeaderView != nil else { return }
-        guard !isSidebar else {
+        guard !keepsSearchShowing else {
             clearSearch()
             return
         }
@@ -821,6 +836,8 @@ extension AIChatHistoryViewController: UITableViewDataSource {
         }
         if isSidebar {
             chatCell.applySidebarAppearance(isCurrentChat: chatId != nil && chatId == currentChatId)
+        } else if DuckAIPlacesPrototype.isOn {
+            chatCell.setChatStatus(chatStatus(for: chatId))
         }
         return chatCell
     }
@@ -840,6 +857,7 @@ extension AIChatHistoryViewController: UITableViewDelegate {
         }
         tableView.deselectRow(at: indexPath, animated: true)
         guard let chatId = viewModel.chatId(forRowAt: indexPath) else { return }
+        DuckAIChatActivity.shared.markSeen(chatId)
         viewModel.openChat(chatId: chatId)
     }
 
@@ -1020,8 +1038,8 @@ extension AIChatHistoryViewController: UISearchBarDelegate {
 
     func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
         clearSearch()
-        // Redesign: cancelling hides the on-demand search bar again. The sidebar keeps it.
-        if isRedesignEnabled && !isSidebar {
+        // Redesign: cancelling hides the on-demand search bar again, unless it always shows.
+        if isRedesignEnabled && !keepsSearchShowing {
             removeSearchHeader()
         }
     }
@@ -1031,5 +1049,36 @@ extension AIChatHistoryViewController: UISearchBarDelegate {
         searchBar.setShowsCancelButton(false, animated: true)
         searchBar.resignFirstResponder()
         viewModel.updateQuery("")
+    }
+}
+
+// MARK: - Prototype chat activity
+
+private extension AIChatHistoryViewController {
+
+    func bindChatActivityIfNeeded() {
+        guard DuckAIPlacesPrototype.isOn, !isSidebar else { return }
+        DuckAIChatActivity.shared.$statuses
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshVisibleChatStatuses() }
+            .store(in: &cancellables)
+    }
+
+    func refreshVisibleChatStatuses() {
+        for indexPath in tableView.indexPathsForVisibleRows ?? [] {
+            guard let cell = tableView.cellForRow(at: indexPath) as? AIChatHistoryCell else { continue }
+            cell.setChatStatus(chatStatus(for: viewModel.chatId(forRowAt: indexPath)))
+        }
+    }
+
+    func chatStatus(for chatId: String?) -> AIChatHistoryCell.ChatStatus? {
+        guard let chatId else { return nil }
+        if chatId == currentChatId { return .open }
+        switch DuckAIChatActivity.shared.statuses[chatId] {
+        case .working: return .working
+        case .unseen: return .unseen
+        case nil: return nil
+        }
     }
 }

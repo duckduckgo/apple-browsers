@@ -640,7 +640,7 @@ class SwitchBarTextEntryView: UIView {
             return UserText.searchDuckDuckGo
         case .aiChat:
             if state.hasSubmittedPrompt {
-                return UserText.aiChatFollowUpPlaceholder
+                return DuckAIPlacesPrototype.isOn ? "Ask a follow-up question..." : UserText.aiChatFollowUpPlaceholder
             }
             return state.isImageGenerationSelected
                 ? UserText.aiChatImageGenerationPlaceholder

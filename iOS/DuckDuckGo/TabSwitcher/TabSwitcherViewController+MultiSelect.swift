@@ -285,7 +285,7 @@ extension TabSwitcherViewController {
             interfaceMode = isEditing ? .editingRegularSize : .regularSize
         }
 
-        let showAIChatButton = aiChatSettings.isAIChatTabSwitcherUserSettingsEnabled
+        let showAIChatButton = aiChatSettings.isAIChatTabSwitcherUserSettingsEnabled && !DuckAIPlacesPrototype.isOn
         let containsWebPages = tabsModel.tabs.contains(where: { $0.link != nil })
 
         let state: TabSwitcherToolbarState

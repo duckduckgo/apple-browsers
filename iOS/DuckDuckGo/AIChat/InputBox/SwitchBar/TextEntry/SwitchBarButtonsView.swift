@@ -211,6 +211,7 @@ class SwitchBarButtonsView: UIView {
         stack.addArrangedSubview(voiceButton)
         stack.addArrangedSubview(separatorView)
         aiChatShortcutButton.insertSubview(aiChatShortcutBackdrop, at: 0)
+        if DuckAIPlacesPrototype.isOn { aiChatShortcutButton.addSubview(duckAITitleLabel) }
         stack.addArrangedSubview(aiChatShortcutButton)
     }
 
@@ -235,7 +236,7 @@ class SwitchBarButtonsView: UIView {
             voiceButton.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
             voiceButton.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
 
-            aiChatShortcutButton.widthAnchor.constraint(equalToConstant: Constants.aiChatShortcutChipSize),
+            aiChatShortcutWidthConstraint(),
             aiChatShortcutButton.heightAnchor.constraint(equalToConstant: Constants.aiChatShortcutChipSize),
 
             aiChatShortcutBackdrop.topAnchor.constraint(equalTo: aiChatShortcutButton.topAnchor),
@@ -257,10 +258,40 @@ class SwitchBarButtonsView: UIView {
         voiceButton.setImage(DesignSystemImages.Glyphs.Size24.microphone)
         voiceButton.addAction(UIAction { [weak self] _ in self?.onVoiceTapped?() }, for: .touchUpInside)
 
-        aiChatShortcutButton.setImage(DesignSystemImages.Glyphs.Size24.aiChat)
+        if DuckAIPlacesPrototype.isOn {
+            addDuckAITitleToShortcut()
+        } else {
+            aiChatShortcutButton.setImage(DesignSystemImages.Glyphs.Size24.aiChat)
+        }
         aiChatShortcutButton.addAction(UIAction { [weak self] _ in self?.onAIChatShortcutTapped?() }, for: .touchUpInside)
 
         separatorView.backgroundColor = UIColor(designSystemColor: .decorationPrimary)
+    }
+
+    /// Prototype: the shortcut reads "Duck.ai" so it's clear it starts a new chat, not a search.
+    private lazy var duckAITitleLabel: UILabel = {
+        let label = UILabel()
+        label.text = UserText.duckAiFeatureName
+        label.font = .daxSubheadSemibold()
+        label.textColor = UIColor(designSystemColor: .accentPrimary)
+        label.isUserInteractionEnabled = false
+        label.translatesAutoresizingMaskIntoConstraints = false
+        return label
+    }()
+
+    private func aiChatShortcutWidthConstraint() -> NSLayoutConstraint {
+        guard DuckAIPlacesPrototype.isOn else {
+            return aiChatShortcutButton.widthAnchor.constraint(equalToConstant: Constants.aiChatShortcutChipSize)
+        }
+        return aiChatShortcutButton.widthAnchor.constraint(equalTo: duckAITitleLabel.widthAnchor, constant: 28)
+    }
+
+    private func addDuckAITitleToShortcut() {
+        aiChatShortcutBackdrop.backgroundColor = UIColor(designSystemColor: .accentPrimary).withAlphaComponent(0.12)
+        NSLayoutConstraint.activate([
+            duckAITitleLabel.centerXAnchor.constraint(equalTo: aiChatShortcutButton.centerXAnchor),
+            duckAITitleLabel.centerYAnchor.constraint(equalTo: aiChatShortcutButton.centerYAnchor),
+        ])
     }
 
     private func setUpAccessibility() {
@@ -282,7 +313,7 @@ class SwitchBarButtonsView: UIView {
     }
 
     private func updateAIChatShortcutMenu() {
-        aiChatShortcutButton.menu = buttonState.showsClearButton ? nil : aiChatShortcutEmptyInputMenu
+        aiChatShortcutButton.menu = buttonState.showsClearButton || DuckAIPlacesPrototype.isOn ? nil : aiChatShortcutEmptyInputMenu
         aiChatShortcutButton.showsMenuAsPrimaryAction = aiChatShortcutButton.menu != nil
     }
 

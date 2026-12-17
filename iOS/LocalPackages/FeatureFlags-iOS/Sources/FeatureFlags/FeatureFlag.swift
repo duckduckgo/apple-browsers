@@ -681,6 +681,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/task/1220945602610504
     case aiChatTabHomeButton
 
+    /// Prototype only: Web and Duck.ai as two places with an app-wide toggle; chats are never tabs.
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221107478779909
+    case duckAIPlacesPrototype
+
     /// Pulling up past the bottom of a Duck.ai chat opens a new chat in a new tab.
     /// https://app.asana.com/1/137249556945/project/1206488453854252/task/1220098815607998
     case aiChatSwipeUpNewChat
@@ -1309,6 +1313,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabHandoffImprovements))
         case .aiChatTabHomeButton:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.tabHomeButton))
+        case .duckAIPlacesPrototype:
+            Config(source: .disabled)
         case .aiChatSwipeUpNewChat:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeUpNewChat))
         case .aiChatVoiceInExistingChat:

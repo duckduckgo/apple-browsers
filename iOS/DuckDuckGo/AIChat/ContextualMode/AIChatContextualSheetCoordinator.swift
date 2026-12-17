@@ -1773,3 +1773,12 @@ extension AIChatContextualSheetCoordinator: AIChatContextualSheetViewControllerD
         }
     }
 }
+
+extension AIChatContextualSheetCoordinator {
+
+    /// Places prototype: the chat leaves this page but stays in Chats.
+    func closeMovingChatToChats(from viewController: AIChatContextualSheetViewController) {
+        clearActiveChat(reason: .movedToTab)
+        dismissSurface(of: viewController)
+    }
+}

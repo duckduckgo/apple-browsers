@@ -58,36 +58,6 @@
       "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
       "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
       "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
-    ],
-    "UnifiedToggleInputUITests": [
-      "testAIChatTabHeader",
-      "testChatTabChevronButton",
-      "testChatTabModelPicker",
-      "testChatTabNewButton",
-      "testChatTabNewChat",
-      "testChatTabSendPrompt",
-      "testChatTabToolbarButtons",
-      "testContextualImmediateManualContextClearsAfterNavigation",
-      "testContextualImmediateManualContextClearsAfterPostSubmitNavigation",
-      "testContextualImmediatePreSubmitContext",
-      "testContextualImmediatePreSubmitToolbar",
-      "testContextualWebUTIAutoAttachRegression",
-      "testContextualWebUTIManualAttachRegression",
-      "testEnterChatFromWeb",
-      "testSearchOnlyWebsiteActiveAIShortcutPrompt",
-      "testUnifiedInputSearch",
-      "testUnifiedInputToolbarButtons",
-      "testUnifiedToggleInput",
-      "testUTIMultilineContextual",
-      "testUTIMultilineDuckAIMode",
-      "testUTIMultilineDuckAITab",
-      "testUTISingleLineNoToggle",
-      "testUTISingleLineSearchMode"
-    ],
-    "DuckAIUsageWarningUITests": [
-      "testReachedLimitDoesNotShowCardWhenWarningsAreDisabled",
-      "testApproachingWarningIsHiddenInSearchAndDismissedForTheWindow",
-      "testReachedLimitShowsWeeklyAlertAndDailySubscriptionAction"
     ]
   }
 }

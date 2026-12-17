@@ -355,6 +355,23 @@ class LocatorTests(unittest.TestCase):
         with self.assertRaises(env.Failed):
             scoped({"op": "tap", "sel": {"app": "com.apple.Preferences", "id": "x"}})
 
+    def test_scroll_to_keeps_scrolling_past_a_hittable_row_below_the_window(self):
+        class Driver:   # XCUITest reports the row hittable while it's below the 874-point window
+            swipes = 0
+
+            def find(self, sel):
+                return [{"hittable": True, "frame": [16, 874 - 300 * self.swipes, 370, 56]}]
+
+            def orientation(self):
+                return {"window": [402, 874]}
+
+            def swipe(self, direction, sel=None):
+                self.swipes += 1
+        dev = device.Device.__new__(device.Device)
+        dev._driver = Driver()
+        dev.scroll_to('id="row"')
+        self.assertEqual(dev._driver.swipes, 1)
+
 
 class LaunchProfileTests(unittest.TestCase):
     def test_profile_pins_the_flags_without_internal_user(self):

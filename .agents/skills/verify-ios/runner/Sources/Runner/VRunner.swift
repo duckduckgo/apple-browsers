@@ -338,7 +338,14 @@ final class VRunner: XCTestCase {
         switch op {
         case "longpress": element.press(forDuration: (body["ms"] as? Double ?? 800) / 1000)
         case "doubletap": element.doubleTap()
-        default: element.tap()
+        default:
+            // `at` taps a point inside the element ([0,0] top left, [1,1] bottom right), for controls that take taps
+            // only on part of their frame, such as a SwiftUI Menu's trailing label in a row-wide button.
+            if let at = body["at"] as? [Double], at.count == 2 {
+                element.coordinate(withNormalizedOffset: CGVector(dx: at[0], dy: at[1])).tap()
+            } else {
+                element.tap()
+            }
         }
         return ["ok": true, "matched": matched, "after": after(before)]
     }

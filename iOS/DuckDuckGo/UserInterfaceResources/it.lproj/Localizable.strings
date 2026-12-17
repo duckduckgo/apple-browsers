@@ -154,6 +154,9 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "Schede e dati cancellati";
 
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "Nascondi barre degli strumenti";
+
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "Apri in background";
 
@@ -502,6 +505,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "Nascondi chat";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "Nuova";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "Mostra chat";
 
@@ -579,6 +585,12 @@
 
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Ragionamento";
+
+/* Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read */
+"aichat.shareSheet.filesNotAttached" = "Impossibile allegare i file";
+
+/* Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma' */
+"aichat.shareSheet.modelSwitch.privacyPreserving.subtitle" = "%@ non può leggere questi file. La visibilità zero del fornitore non verrà applicata finché non tornerai indietro.";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "Sincronizza con un altro dispositivo";
@@ -6031,9 +6043,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "Avviso SwiftUI";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Eliminare i dati del server";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "Un nuovo dispositivo è stato aggiunto a Sync & Backup.";
 
@@ -6141,12 +6150,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Dati del server eliminati";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Tutti i dispositivi che usano Sync & Backup saranno disconnessi e i dati sincronizzati eliminati dal server.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Disattivare Sync & Backup ed eliminare i dati del server?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Codice di ripristino copiato";
@@ -6343,14 +6346,14 @@
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Mostra la pagina originale";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Traduci la pagina";
+
+/* What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
 "translation.menu.translate-page.language" = "Traduci la pagina (%@)";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Traduzione in corso…";
-
-/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
-"translation.menu.translate-page" = "Traduci la pagina";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

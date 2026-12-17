@@ -269,7 +269,7 @@ class HarnessTraceTests(unittest.TestCase):
         self.assertEqual({k: s[k] for k in vtrace.COUNTERS},
                          dict(element_not_found=1, ambiguous=0, no_change=2, unsupported=1, unverified=1, raw_action=3,
                               step_call=1))
-        self.assertEqual(s["maps"], ["shared-steps"])
+        self.assertEqual(s["maps"], ["address-bar"])
 
     def test_a_missing_element_that_fails_the_proof_counts_once(self):
         self.fake.absent = {"id=gone"}

@@ -32,14 +32,13 @@ struct NewImportSummaryView: View {
 
     init(
         summary: DataImportSummary,
-        isHistoryImportEnabled: Bool,
         sourceImage: NSImage,
         reportModel: Binding<DataImportReportModel>,
         pinningManager: PinningManager,
         onAddExtension: @escaping (ChromeWebStoreListing) -> Void,
         onShowDetail: ((DataImport.DataType) -> Void)? = nil
     ) {
-        _viewModel = .init(wrappedValue: .init(summary: summary, isHistoryImportEnabled: isHistoryImportEnabled, pinningManager: pinningManager))
+        _viewModel = .init(wrappedValue: .init(summary: summary, pinningManager: pinningManager))
         _reportModel = reportModel
         self.sourceImage = sourceImage
         self.onAddExtension = onAddExtension

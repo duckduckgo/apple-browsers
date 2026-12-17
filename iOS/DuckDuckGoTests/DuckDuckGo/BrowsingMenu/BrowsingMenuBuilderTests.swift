@@ -104,6 +104,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
             for eligibleForFreeTrial in [false, true] {
                 let pixels = PixelKitMock()
                 let sut = TabViewController.fake(featureFlagger: featureFlagger, pixelFiring: pixels)
+                let tabDelegate = MockTabDelegate()
+                sut.delegate = tabDelegate
                 XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
                 subscriptionManager.isEligibleForFreeTrialResult = eligibleForFreeTrial
                 var actions: [(origin: String, action: () -> Void)] = []
@@ -142,15 +144,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 XCTAssertFalse(pixels.actualFireCalls.contains { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name })
 
                 for (origin, action) in actions {
-                    let notificationExpectation = expectation(forNotification: .settingsDeepLinkNotification, object: nil) { notification in
-                        guard let deepLink = notification.object as? SettingsViewModel.SettingsDeepLinkSection,
-                              case .subscriptionFlow(let components) = deepLink else {
-                            return false
-                        }
-                        return components?.queryItems?.filter { $0.name == "origin" }.map(\.value) == [origin]
-                    }
                     action()
-                    wait(for: [notificationExpectation], timeout: 1.0)
+                    XCTAssertEqual(tabDelegate.requestedVPNOrigins.last?.rawValue, origin)
                 }
 
                 XCTAssertEqual(

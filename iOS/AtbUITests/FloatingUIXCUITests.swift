@@ -89,6 +89,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let scrollEdgeHeading = "Floating UI Scroll Edge"
         static let edgeHeading = "Floating UI Edge Controls"
         static let viewportHeightHeading = "Floating UI Viewport Height"
+        static let optionPickerHeading = "Option Picker"
         static let slowHeading = "Floating UI Slow Page"
         static let swipeOneHeading = "Floating UI Swipe Page One"
         static let swipeTwoHeading = "Floating UI Swipe Page Two"
@@ -457,6 +458,24 @@ class FloatingUIXCUITestCase: XCTestCase {
             assertClearsBottomChrome(input)
         }
         verifyUnifiedToggleInputKeyboardGeometry()
+    }
+
+    func verifyWebPickerStaysOpenWhenKeyboardAppears() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Requires iPhone viewport sizing")
+        openPage(path: "/option-picker", heading: Page.optionPickerHeading)
+
+        webView.buttons["Choose an option"].tap()
+        let input = webView.textFields["Search options"]
+        XCTAssertTrue(input.waitForHittable(timeout: timeout))
+        input.tap()
+
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(waitUntil(timeout: timeout) {
+            keyboard.exists && keyboard.frame.intersects(self.app.frame)
+        }, "The software keyboard did not stay visible.")
+        XCTAssertTrue(input.isHittable, "The picker closed when the keyboard opened.")
+        input.typeText("German")
+        XCTAssertTrue(webView.buttons["German"].waitForHittable(timeout: timeout))
     }
 
     func verifyWebInputChromeAfterAddressBarRelocation() {
@@ -1889,6 +1908,9 @@ class FloatingUIXCUITestCase: XCTestCase {
         server["/viewport-height"] = { _ in
             .ok(.html(Self.viewportHeightHTML))
         }
+        server["/option-picker"] = { _ in
+            .ok(.html(Self.optionPickerHTML))
+        }
         server["/bottom-pinned-chat"] = { _ in
             .ok(.html(Self.bottomPinnedChatHTML))
         }
@@ -2105,6 +2127,42 @@ class FloatingUIXCUITestCase: XCTestCase {
     </html>
     """
 
+    private static let optionPickerHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>\(Page.optionPickerHeading)</title>
+        <style>
+          body { font: 16px system-ui; min-height: 1500px; }
+          input, button { font-size: 16px; min-height: 44px; }
+        </style>
+      </head>
+      <body>
+        <h1>\(Page.optionPickerHeading)</h1>
+        <button id="open">Choose an option</button>
+        <div id="picker" hidden>
+          <input id="search" aria-label="Search options">
+          <button id="result" hidden>German</button>
+        </div>
+        <script>
+          const picker = document.getElementById('picker');
+          const search = document.getElementById('search');
+          const result = document.getElementById('result');
+          let layoutHeight;
+          document.getElementById('open').onclick = () => {
+            layoutHeight = window.innerHeight;
+            picker.hidden = false;
+          };
+          search.oninput = () => { result.hidden = search.value !== 'German'; };
+          window.addEventListener('resize', () => {
+            if (window.innerHeight !== layoutHeight) picker.hidden = true;
+          });
+        </script>
+      </body>
+    </html>
+    """
+
     private static let bottomPinnedChatHTML = """
     <!doctype html>
     <html lang="en">
@@ -2223,6 +2281,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
+    func testWebPickerStaysOpenWhenKeyboardAppears() throws { try verifyWebPickerStaysOpenWhenKeyboardAppears() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
     func testCollapsedChromeTransitions() { verifyCollapsedChromeTransitions() }
     func testScrollingPerformance() { verifyScrollingPerformance() }
@@ -2267,6 +2326,7 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
+    func testWebPickerStaysOpenWhenKeyboardAppears() throws { try verifyWebPickerStaysOpenWhenKeyboardAppears() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
     func testCollapsedChromeTransitions() { verifyCollapsedChromeTransitions() }
     func testChromeMorphIsOneContinuousMotion() { verifyChromeMorphIsOneContinuousMotion() }

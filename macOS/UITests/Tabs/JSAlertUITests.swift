@@ -135,7 +135,6 @@ class JSAlertUITests: UITestCase {
         }).firstMatch
     }
 
-    /// Clicking the dialog's buttons doesn't register on CI, while their key equivalents (Return for OK, Escape for Cancel) do.
     private func answerWithOK() {
         answer("OK", key: .return)
     }
@@ -144,10 +143,16 @@ class JSAlertUITests: UITestCase {
         answer("Cancel", key: .escape)
     }
 
+    /// The first input after a dialog appears is lost on CI (clicks and keys alike), the next one is handled.
+    /// Focusing the dialog before answering absorbs it; the second key press is the fallback if it still gets through.
     private func answer(_ buttonTitle: String, key: XCUIKeyboardKey) {
         let button = app.windows.firstMatch.buttons[buttonTitle].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: UITests.Timeouts.elementExistence), "The \(buttonTitle) button of the dialog didn't appear.")
+        dialogTitle.click()
         app.typeKey(key, modifierFlags: [])
+        if !dialogTitle.waitForNonExistence(timeout: 2) {
+            app.typeKey(key, modifierFlags: [])
+        }
     }
 
     private func assertPageResult(_ result: String) {

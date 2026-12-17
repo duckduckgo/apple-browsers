@@ -13,8 +13,9 @@ recent decisions, a default per category and every saved site.
   allow, Never allow, close.
 - `web-permissions-system-step`: after an allow, while macOS hasn't granted the app its own permission, the prompt
   asks for it ("Request Permission") or sends the user to System Settings ("Open Settings").
-- `web-permissions-external-app`: a link to another app's scheme asks before opening it ("Open in Mail?"), with an
-  always-allow checkbox and Cancel.
+- `web-permissions-external-app`: a link to another app's scheme asks before opening it, in the same prompt:
+  Allow this visit, Always allow, Never allow, close; a link typed in the address bar gets only Allow this visit and
+  close.
 - `web-permissions-popups`: a pop-up the page opens without a user gesture is blocked; the "Pop-Up Blocked"
   popover opens it or allows pop-ups.
 - `web-permissions-autoplay`: video on a page shows Autoplay in the permission center (Video and audio, Stop videos
@@ -127,10 +128,6 @@ Per sub-feature:
   record those two paths as Unverified.
 - Escape doesn't close the permission center (the run warns "changed nothing"), and it stays open across navigation:
   click `AddressBarButtonsViewController.permissionCenterButton` again to close it.
-- On main after #8484 the CI build fails to sign: "Provisioning profile "match Direct
-  com.duckduckgo.macos.browser.debug macos" doesn't include the Declared Age Range capability". The fix is a
-  refreshed match profile (`bundle exec fastlane sync_signing_ci`, needs `MATCH_PASSWORD`); `--configuration Debug`
-  needs the VM registered (VM-SETUP.md step 7). Not a permissions bug.
 - In vm-1 (macOS 27.3) a system dialog "com.apple.sshd-session is requesting to bypass the system private window
   picker…" came up mid-run and took the front: every action then stops with `NOT FRONTMOST: UserNotificationCenter`.
   It's macOS re-confirming ssh's screen recording grant; the user answers it in the VM window, never the agent. A new

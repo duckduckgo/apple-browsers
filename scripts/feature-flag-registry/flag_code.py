@@ -1,0 +1,263 @@
+"""Reads feature flag definitions and their history from the apple-browsers git repository."""
+
+from __future__ import annotations
+
+import datetime
+import re
+import subprocess
+from dataclasses import dataclass, field
+from typing import Dict, FrozenSet, List, Optional, Tuple
+
+GITHUB_URL = "https://github.com/duckduckgo/apple-browsers"
+
+FLAG_FILES = {
+    "iOS": "iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/FeatureFlag.swift",
+    "macOS": "macOS/LocalPackages/FeatureFlags-macOS/Sources/FeatureFlags/FeatureFlag.swift",
+}
+TAG_SUFFIX = {"iOS": "ios", "macOS": "macos"}
+PRIVACY_FEATURE_FILE = "SharedPackages/BrowserServicesKit/Sources/PrivacyConfig/Features/PrivacyFeature.swift"
+PUBLIC_TAGS_SCANNED = 26
+PR_NUMBER = re.compile(r"\(#(\d+)\)\s*$")
+
+
+@dataclass(frozen=True)
+class FlagCase:
+    platform: str
+    name: str
+    default: str
+    """`enabled`, `disabled` or `internal`."""
+    source: Optional[str]
+    """The remote subfeature as `<Enum>.<case>`, or None when not remote releasable."""
+    switched_off_in_code: bool = False
+    task_gids: FrozenSet[str] = field(default_factory=frozenset)
+
+
+@dataclass(frozen=True)
+class PublicSince:
+    version: str
+    date: datetime.date
+    at_least: bool
+    """True when history before `version` isn't readable, so the flag may be older."""
+    change_url: Optional[str]
+
+
+@dataclass(frozen=True)
+class Removal:
+    sha: str
+    date: datetime.date
+    pr: Optional[int]
+    renamed_to: Optional[str] = None
+
+    @property
+    def url(self) -> str:
+        return change_url(self.sha, self.pr)
+
+
+def change_url(sha: str, pr: Optional[int]) -> str:
+    return f"{GITHUB_URL}/pull/{pr}" if pr else f"{GITHUB_URL}/commit/{sha}"
+
+
+def block_end(text: str, start: int) -> int:
+    """Index just past the `}` closing the block whose body starts at `start`."""
+    depth, index = 1, start
+    while depth and index < len(text):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
+        index += 1
+    return index
+
+
+def enum_bodies(text: str, name_pattern: str) -> List[Tuple[str, str]]:
+    bodies = []
+    for match in re.finditer(r"\benum\s+(" + name_pattern + r")\b[^{]*\{", text):
+        bodies.append((match.group(1), text[match.end():block_end(text, match.end()) - 1]))
+    return bodies
+
+
+def enum_cases(body: str) -> Dict[str, str]:
+    """Case name to raw value (the name itself when there's no raw value)."""
+    cases = {}
+    for line in re.findall(r"^\s*case\s+([^.\n][^\n]*)$", body, re.M):
+        for part in line.split("//")[0].split(","):
+            match = re.match(r'\s*([A-Za-z_]\w*)\s*(?:=\s*"([^"]*)")?', part)
+            if match:
+                cases[match.group(1)] = match.group(2) or match.group(1)
+    return cases
+
+
+def parse_flag_configs(text: str) -> Dict[str, dict]:
+    """Case name to `{default, source, switched_off_in_code}`, read from the `var config` switch."""
+    match = re.search(r"\bvar\s+config\s*:\s*Config\s*\{", text)
+    if not match:
+        return {}
+    body = text[match.end():block_end(text, match.end())]
+    body = re.sub(r"(?m)(^|\s)//.*$", r"\1", body)
+    heads = list(re.finditer(r"\bcase\s+(\.\w+(?:\s*,\s*\.\w+)*)\s*:", body))
+    configs = {}
+    for index, head in enumerate(heads):
+        clause = body[head.end():heads[index + 1].start() if index + 1 < len(heads) else len(body)]
+        default = re.search(r"defaultValue:\s*\.(\w+)", clause)
+        source = re.search(r"source:\s*\.remoteReleasable\(\s*(\w+\.\w+)\s*\)", clause)
+        default_value = default.group(1) if default else "disabled"
+        for case in re.findall(r"\.(\w+)", head.group(1)):
+            configs[case] = {
+                "default": "internal" if default_value.startswith("internal") else default_value,
+                "source": source.group(1) if source else None,
+                "switched_off_in_code": bool(re.search(r"source:\s*\.disabled", clause)),
+            }
+    return configs
+
+
+def parse_task_links(text: str) -> Dict[str, FrozenSet[str]]:
+    """Case name to the Asana task IDs in its `///` doc comment."""
+    declarations = text.split("var config", 1)[0]
+    links = {}
+    for doc, case in re.findall(r"((?:[ \t]*///[^\n]*\n)*)[ \t]*case (\w+)", declarations):
+        ids = {a or b for a, b in re.findall(r"/task/(\d+)|/0/\d+/(\d+)", doc)}
+        if ids:
+            links[case] = frozenset(ids)
+    return links
+
+
+def parse_flag_cases(platform: str, text: str) -> Dict[str, FlagCase]:
+    links = parse_task_links(text)
+    return {name: FlagCase(platform, name, config["default"], config["source"], config["switched_off_in_code"],
+                           links.get(name, frozenset()))
+            for name, config in parse_flag_configs(text).items()}
+
+
+def parse_subfeature_keys(texts: List[str]) -> Dict[str, Tuple[str, str]]:
+    """`<Enum>.<case>` to (remote feature key, remote subfeature key), from every subfeature enum."""
+    features, subfeatures = {}, {}
+    for text in texts:
+        for _, body in enum_bodies(text, "PrivacyFeature"):
+            features.update(enum_cases(body))
+        for name, body in enum_bodies(text, r"[A-Za-z0-9]+Subfeature"):
+            parent = re.search(r"var\s+parent\s*:\s*PrivacyFeature\s*\{\s*(?:return\s+)?\.(\w+)", body)
+            if parent:
+                subfeatures[name] = (parent.group(1), enum_cases(body))
+    keys = {}
+    for name, (parent, cases) in subfeatures.items():
+        for case, raw in cases.items():
+            keys[f"{name}.{case}"] = (features.get(parent, parent), raw)
+    return keys
+
+
+def parse_version(text: str) -> Tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
+
+
+class FlagCode:
+    """Flag facts from a git checkout. Needs the full history and the release tags."""
+
+    def __init__(self, repo_path: str, ref: str = "HEAD"):
+        self.repo_path = repo_path
+        self.ref = ref
+        self._configs_at: Dict[Tuple[str, str], Dict[str, dict]] = {}
+        self._removals: Dict[str, Optional[Removal]] = {}
+
+    def git(self, *args: str) -> str:
+        result = subprocess.run(["git", "-C", self.repo_path, *args], capture_output=True, text=True)
+        return result.stdout
+
+    def show(self, path: str, ref: Optional[str] = None) -> str:
+        return self.git("show", f"{ref or self.ref}:{path}")
+
+    def flag_cases(self) -> Dict[str, Dict[str, FlagCase]]:
+        return {platform: parse_flag_cases(platform, self.show(path)) for platform, path in FLAG_FILES.items()}
+
+    def subfeature_keys(self) -> Dict[str, Tuple[str, str]]:
+        listing = self.git("grep", "-l", "-E", r"enum [A-Za-z0-9]+Subfeature[^A-Za-z0-9]", self.ref, "--", "*.swift")
+        paths = {line.split(":", 1)[1] for line in listing.split() if "/Tests/" not in line and "Mock" not in line}
+        return parse_subfeature_keys([self.show(path) for path in sorted(paths | {PRIVACY_FEATURE_FILE})])
+
+    def public_tags(self, platform: str) -> List[Tuple[str, datetime.date]]:
+        """The newest public `.0` release tags, oldest first. A tag's date is the day its rollout started."""
+        listing = self.git("for-each-ref", "--sort=creatordate", "--format=%(refname:short) %(creatordate:short)",
+                           "refs/tags")
+        pattern = re.compile(r"\d+\.\d+\.0\+" + TAG_SUFFIX[platform])
+        tags = []
+        for line in listing.splitlines():
+            name, day = line.split()
+            if pattern.fullmatch(name):
+                tags.append((name, datetime.date.fromisoformat(day)))
+        return tags[-PUBLIC_TAGS_SCANNED:]
+
+    def latest_public_version(self, platform: str) -> Optional[Tuple[int, ...]]:
+        tags = self.public_tags(platform)
+        return parse_version(tags[-1][0]) if tags else None
+
+    def configs_at(self, platform: str, ref: str) -> Dict[str, dict]:
+        key = (platform, ref)
+        if key not in self._configs_at:
+            self._configs_at[key] = parse_flag_configs(self.show(FLAG_FILES[platform], ref))
+        return self._configs_at[key]
+
+    def case_at(self, platform: str, case: str, day: datetime.date) -> Optional[FlagCase]:
+        """The flag as defined on the last commit before `day`, or None if it didn't exist yet."""
+        sha = self.git("rev-list", "-1", f"--before={day.isoformat()}", self.ref).strip()
+        config = self.configs_at(platform, sha).get(case) if sha else None
+        if not config:
+            return None
+        return FlagCase(platform, case, config["default"], config["source"], config["switched_off_in_code"])
+
+    def public_since(self, platform: str, case: str) -> Optional[PublicSince]:
+        """The first public tag of the unbroken run of `defaultValue: .enabled` that reaches the newest tag."""
+        tags = self.public_tags(platform)
+        start = len(tags)
+        while start and self.configs_at(platform, tags[start - 1][0]).get(case, {}).get("default") == "enabled":
+            start -= 1
+        if start == len(tags):
+            return None
+        name, day = tags[start]
+        # Before the flags package existed the file isn't at today's path, so the run's real start is unknown.
+        at_least = start == 0 or not self.configs_at(platform, tags[start - 1][0])
+        change = None if at_least else self.enabling_change(platform, case, tags[start - 1][0], name)
+        return PublicSince(name.split("+")[0], day, at_least, change)
+
+    def enabling_change(self, platform: str, case: str, previous_tag: str, tag: str) -> Optional[str]:
+        """URL of the commit between the two tags that turned the default on."""
+        path = FLAG_FILES[platform]
+        for sha in self.git("rev-list", "--reverse", "--first-parent", f"{previous_tag}..{tag}", "--", path).split():
+            before = self.configs_at(platform, f"{sha}^")
+            after = self.configs_at(platform, sha)
+            # A commit that only moves the file has no "before", so it isn't the change that enabled the flag.
+            if before and before.get(case, {}).get("default") != "enabled" and after.get(case, {}).get("default") == "enabled":
+                pr = PR_NUMBER.search(self.git("show", "-s", "--format=%s", sha))
+                return change_url(sha[:10], int(pr.group(1)) if pr else None)
+        return None
+
+    def mentioned_in_code(self, name: str) -> bool:
+        listing = self.git("grep", "-l", "-w", name, self.ref, "--", "*.swift")
+        return any("Tests" not in line.split(":", 1)[-1] for line in listing.splitlines())
+
+    def removal(self, name: str) -> Optional[Removal]:
+        if name not in self._removals:
+            self._removals[name] = self._find_removal(name)
+        return self._removals[name]
+
+    def _find_removal(self, name: str) -> Optional[Removal]:
+        """The newest commit that deletes the flag's `case` line, else the one that removed its last mention."""
+        declaration = re.compile(r"^-\s*case\s+" + re.escape(name) + r"\b", re.M)
+        for line in self._log("-G", r"case +" + name):
+            sha = line.split("|", 1)[0]
+            diff = self.git("show", sha, "-U0", "--format=", "--", "*.swift")
+            if declaration.search(diff):
+                removed = set(re.findall(r"^-\s*case\s+(\w+)\s*$", diff, re.M))
+                added = set(re.findall(r"^\+\s*case\s+(\w+)\s*$", diff, re.M)) - removed
+                renamed_to = next(iter(added)) if len(removed) == 1 and len(added) == 1 else None
+                return self._removal_from_log_line(line, renamed_to)
+        # The last mention alone can name a later PR that only dropped a leftover reference, so it's the fallback.
+        for line in self._log("-S", name):
+            sha = line.split("|", 1)[0]
+            if not self.git("grep", "-l", "-w", name, sha, "--", "*.swift").strip():
+                return self._removal_from_log_line(line, None)
+        return None
+
+    def _log(self, *search: str) -> List[str]:
+        return self.git("log", self.ref, "--format=%H|%cd|%s", "--date=short", *search, "--", "*.swift").splitlines()
+
+    @staticmethod
+    def _removal_from_log_line(line: str, renamed_to: Optional[str]) -> Removal:
+        sha, day, subject = line.split("|", 2)
+        pr = PR_NUMBER.search(subject)
+        return Removal(sha[:10], datetime.date.fromisoformat(day), int(pr.group(1)) if pr else None, renamed_to)

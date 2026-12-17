@@ -1,0 +1,288 @@
+"""The registry maintenance rules: what to do with each flag task. Pure functions, no I/O."""
+
+from __future__ import annotations
+
+import datetime
+import html
+import re
+from dataclasses import dataclass, replace
+from typing import Dict, Iterable, List, Optional, Protocol, Set, Tuple
+
+from flag_code import FlagCase, PublicSince, Removal, parse_version
+from remote_config import RemoteState
+
+FLAG_TASK_SECTIONS = ("Temporary", "Permanent", "For review")
+FLAG_TASK_NAME = re.compile(r"^Feature flag:\s*(\w+)\s*(\(.*\))?\s*$", re.I)
+LOOKS_LIKE_FLAG_TASK = re.compile(r"\bflag:", re.I)
+PLATFORM_IN_NAME = re.compile(r"\((iOS|macOS)\)")
+
+PUBLIC_DAYS_BEFORE_NOTICE = 28
+OFF_DAYS_BEFORE_NOTICE = 120
+UNMATCHED_DAYS_BEFORE_NOTICE = 42
+DAYS_BETWEEN_NOTICES = 56
+
+# Flag states.
+SWITCHED_OFF_IN_CODE = "switched off in code"
+OFF_BY_DEFAULT = "off by app default"
+OFF_IN_CONFIG = "off in the remote config"
+PARENT_OFF = "parent feature off in the remote config"
+ON_BY_DEFAULT = "on by app default"
+ON_FOR_EVERYONE = "on for everyone"
+ROLLING_OUT = "rolling out"
+INTERNAL_ONLY = "internal only"
+NOT_REMOTE = "not remote releasable"
+OFF_STATES = (SWITCHED_OFF_IN_CODE, OFF_BY_DEFAULT, OFF_IN_CONFIG, PARENT_OFF)
+
+# Action kinds.
+CLOSE = "close"
+NOTIFY = "notify owner"
+SET_PLATFORM = "set platform"
+REPORT = "add to report"
+
+
+@dataclass(frozen=True)
+class RegistryTask:
+    gid: str
+    name: str
+    section: Optional[str]
+    created: datetime.date
+    is_permanent: Optional[bool]
+    is_safety_switch: Optional[bool]
+    platform: Optional[str]
+    auto_removal_set: bool
+    owner_gid: Optional[str]
+    last_reviewed: Optional[datetime.date]
+
+    @property
+    def flag_name(self) -> Optional[str]:
+        match = FLAG_TASK_NAME.match(self.name)
+        return match.group(1) if match else None
+
+    @property
+    def platform_hint(self) -> Optional[str]:
+        if self.platform:
+            return self.platform
+        match = PLATFORM_IN_NAME.search(self.name)
+        return match.group(1) if match else None
+
+    @property
+    def treated_as_permanent(self) -> bool:
+        return self.is_permanent is True or self.section == "Permanent"
+
+    def age_in_days(self, today: datetime.date) -> int:
+        return (today - self.created).days
+
+
+@dataclass(frozen=True)
+class Action:
+    kind: str
+    task_gid: str
+    flag: str
+    platform: Optional[str] = None
+    html_text: str = ""
+    """The comment for CLOSE and NOTIFY, the report line for REPORT."""
+    owner_gid: Optional[str] = None
+    order: datetime.date = datetime.date.min
+    """Older first when notices are capped."""
+
+
+class FlagFacts(Protocol):
+    def public_since(self, platform: str, case: str) -> Optional[PublicSince]: ...
+    def off_since_cutoff(self, case: FlagCase, cutoff: datetime.date) -> Optional[bool]: ...
+    def mentioned_in_code(self, name: str) -> bool: ...
+    def removal(self, name: str) -> Optional[Removal]: ...
+
+
+def is_flag_task(task: RegistryTask) -> bool:
+    return task.section in FLAG_TASK_SECTIONS and task.flag_name is not None
+
+
+def needs_rename(task: RegistryTask) -> bool:
+    """A task in a flag section that looks like a flag task but doesn't follow "Feature flag: <name>"."""
+    return task.section in FLAG_TASK_SECTIONS and task.flag_name is None and bool(LOOKS_LIKE_FLAG_TASK.search(task.name))
+
+
+def match_task(task: RegistryTask, cases: Dict[str, Dict[str, FlagCase]],
+               subfeature_keys: Dict[str, Tuple[str, str]]) -> Optional[FlagCase]:
+    """The flag case for a task: by doc-comment task link, then case name, then remote subfeature name."""
+    for platform_cases in cases.values():
+        for case in platform_cases.values():
+            if task.gid in case.task_gids:
+                return case
+    name = task.flag_name
+    platforms = [task.platform_hint] if task.platform_hint in cases else list(cases)
+    for platform in platforms:
+        if name in cases[platform]:
+            return cases[platform][name]
+    for platform in platforms:
+        for case in cases[platform].values():
+            if case.source and subfeature_keys.get(case.source, (None, None))[1] == name:
+                return case
+    return None
+
+
+def effective_remote(case: FlagCase, remote: Optional[RemoteState]) -> Optional[RemoteState]:
+    """A `featureEnabled` subfeature under its own parent: the config usually lists only the parent, which decides."""
+    if remote and case.source and case.source.endswith(".featureEnabled") and remote.state is None and remote.parent:
+        return replace(remote, state=remote.parent)
+    return remote
+
+
+def flag_state(case: FlagCase, remote: Optional[RemoteState], latest_public: Optional[Tuple[int, ...]]) -> str:
+    """The flag's state for public users. Mirrors how the app falls back to `defaultValue`."""
+    if case.switched_off_in_code:
+        return SWITCHED_OFF_IN_CODE
+    remote = effective_remote(case, remote)
+    if remote is None:
+        return NOT_REMOTE
+    # A feature missing from the config falls back to the default, like a missing subfeature does.
+    if remote.parent == "internal":
+        return INTERNAL_ONLY
+    if remote.parent not in (None, "enabled"):
+        return PARENT_OFF
+    if remote.state is None:
+        return {"enabled": ON_BY_DEFAULT, "internal": INTERNAL_ONLY}.get(case.default, OFF_BY_DEFAULT)
+    if remote.state == "enabled":
+        not_public_yet = bool(remote.min_version and latest_public and parse_version(remote.min_version) > latest_public)
+        return ROLLING_OUT if remote.partial or not_public_yet else ON_FOR_EVERYONE
+    if remote.state == "internal":
+        return INTERNAL_ONLY
+    return OFF_IN_CONFIG
+
+
+def flag_code(name: str) -> str:
+    return f"<code>{html.escape(name)}</code>"
+
+
+def mention(owner_gid: str) -> str:
+    return f'<a data-asana-gid="{owner_gid}"/>'
+
+
+def notice(task: RegistryTask, flag: str, platform: Optional[str], text: str, order: datetime.date) -> Action:
+    greeting = f"{mention(task.owner_gid)} " if task.owner_gid else ""
+    return Action(NOTIFY, task.gid, flag, platform, f"<body>{greeting}{text}</body>", task.owner_gid, order)
+
+
+def report(task: RegistryTask, flag: str, platform: Optional[str], reason: str) -> Action:
+    return Action(REPORT, task.gid, flag, platform, reason)
+
+
+def plan_task(task: RegistryTask, case: Optional[FlagCase], state: Optional[str], facts: FlagFacts,
+              today: datetime.date) -> List[Action]:
+    flag = case.name if case else task.flag_name
+    platform = case.platform if case else task.platform_hint
+    actions = field_hygiene(task, flag, platform)
+    if case is None:
+        return actions + plan_unmatched(task, facts, today)
+    if task.platform is None:
+        actions.append(Action(SET_PLATFORM, task.gid, flag, case.platform))
+    if task.treated_as_permanent:
+        return actions
+    return actions + plan_matched(task, case, state, facts, today)
+
+
+def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> List[Action]:
+    if task.is_permanent is None:
+        return [report(task, flag, platform, '"Is permanent" is not set')]
+    if (task.is_permanent and task.section == "Temporary") or (not task.is_permanent and task.section == "Permanent"):
+        return [report(task, flag, platform, f'"Is permanent" disagrees with the {task.section} section')]
+    return []
+
+
+def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -> List[Action]:
+    name, platform = task.flag_name, task.platform_hint
+    old_enough = task.age_in_days(today) > UNMATCHED_DAYS_BEFORE_NOTICE
+    if facts.mentioned_in_code(name):
+        if not old_enough:
+            return []
+        return [notice(task, name, platform,
+                       f"{flag_code(name)} is in the code, but no flag links to this task. Add this task's link to "
+                       "the flag's doc comment, or fix the flag name in the task title.", task.created)]
+    removal = facts.removal(name)
+    if removal and removal.renamed_to:
+        return [report(task, name, platform,
+                       f"renamed to {flag_code(removal.renamed_to)} in {removal.url} ({removal.date}). "
+                       "Update the task title instead of closing it")]
+    if removal:
+        return [Action(CLOSE, task.gid, name, platform,
+                       f"<body>{flag_code(name)} was removed from the code in {removal.url} "
+                       f"(commit {removal.sha}, merged {removal.date}).</body>")]
+    if not old_enough:
+        return []
+    return [notice(task, name, platform,
+                   f"{flag_code(name)} isn't in the code, and its removal couldn't be found. If the flag was removed "
+                   "or never added, complete this task. If it was renamed, update the task title.", task.created)]
+
+
+def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
+                 today: datetime.date) -> List[Action]:
+    name = flag_code(case.name)
+    if state == ON_BY_DEFAULT:
+        since = facts.public_since(case.platform, case.name)
+        if not since or (today - since.date).days <= PUBLIC_DAYS_BEFORE_NOTICE:
+            return []
+        when = f"{'at least ' if since.at_least else ''}{since.version} ({since.date})"
+        how = f", turned on by default in {since.change_url}" if since.change_url else ""
+        why = ("It's a safety switch and hasn't needed switching off in that time."
+               if task.is_safety_switch else "It hasn't needed switching off remotely in that time.")
+        return [notice(task, case.name, case.platform,
+                       f"{name} has been on by default for everyone since {when}{how}, "
+                       f"{(today - since.date).days} days. {why} Consider removing the flag.", since.date)]
+    if state == ON_FOR_EVERYONE:
+        if task.auto_removal_set:
+            return []
+        return [notice(task, case.name, case.platform,
+                       f"{name} is on for everyone in the remote config. If the rollout is finished, set Auto Removal "
+                       "to Keep Feature and the cleanup workflow will remove the flag.", task.created)]
+    if state in OFF_STATES:
+        if not facts.off_since_cutoff(case, today - datetime.timedelta(days=OFF_DAYS_BEFORE_NOTICE)):
+            return []
+        return [notice(task, case.name, case.platform,
+                       f"{name} has been off for more than 4 months ({state}). If it isn't going to ship, "
+                       "consider removing it.", task.created)]
+    return []
+
+
+def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask], today: datetime.date,
+                   limit: int) -> Tuple[List[Action], List[Action]]:
+    """(sent, held back): one notice per owner, none within 8 weeks of the last, at most `limit`, oldest first."""
+    notices = sorted((action for action in actions if action.kind == NOTIFY), key=lambda action: action.order)
+    sent: List[Action] = []
+    held: List[Action] = []
+    owners: Set[Optional[str]] = set()
+    for action in notices:
+        last = tasks[action.task_gid].last_reviewed
+        recently_reviewed = last is not None and (today - last).days < DAYS_BETWEEN_NOTICES
+        if recently_reviewed or action.owner_gid in owners or len(sent) >= limit:
+            held.append(action)
+            continue
+        owners.add(action.owner_gid)
+        sent.append(action)
+    return sent, held
+
+
+REPORT_ITEM = re.compile(r'<li><a [^>]*data-asana-gid="(\d+)"[^>]*>.*?</a>(.*?)</li>', re.S)
+
+
+def plain_text(html_text: str) -> str:
+    """Text without tags or entities, so a line reads the same before and after Asana stores it."""
+    return html.unescape(re.sub(r"<[^>]+>", "", html_text)).strip(" :")
+
+
+def report_keys(report_html: str) -> Set[Tuple[str, str]]:
+    """(task ID, reason) for each line of a report description."""
+    return {(gid, plain_text(rest)) for gid, rest in REPORT_ITEM.findall(report_html)}
+
+
+def render_report(items: Iterable[Action], today: datetime.date) -> str:
+    lines = [f'<li><a data-asana-gid="{item.task_gid}"/>: {item.html_text}</li>'
+             for item in sorted(items, key=lambda item: (item.html_text, item.task_gid))]
+    body = f"<ul>{''.join(lines)}</ul>" if lines else "Nothing to report."
+    return (f"<body>Kept by the weekly registry maintenance job, which rewrites this description on each run. "
+            f"Last run: {today}.\n{body}</body>")
+
+
+def new_report_items(items: Iterable[Action], previous_html: str) -> List[Action]:
+    previous = report_keys(previous_html)
+    return [item for item in items
+            if (item.task_gid, plain_text(item.html_text)) not in previous]

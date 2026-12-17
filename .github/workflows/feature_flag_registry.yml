@@ -1,0 +1,77 @@
+name: Feature Flag Registry Maintenance
+
+# Keeps the Apple Feature Flags Registry in step with the code and suggests
+# flag cleanup to owners. Completes tasks for removed flags, fills in Platform,
+# notifies owners within the notice limits, and rewrites the registry's
+# automation report task. Rules: scripts/feature-flag-registry/rules.py.
+#
+# Manual only for now: runs default to dry-run (no Asana writes); uncheck
+# dry_run to write for real. Once the dry runs look right, it's meant to run
+# weekly on Wednesdays at 07:00 UTC, after Monday's release and Tuesday's fixes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Skip Asana writes"
+        type: boolean
+        default: true
+      notice_limit:
+        description: "Maximum owner notices"
+        type: string
+        default: "5"
+      task_gid:
+        description: "Only consider this Registry task gid"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feature-flag-registry-${{ inputs.dry_run && 'dry-run' || 'write' }}
+  cancel-in-progress: false
+
+jobs:
+  feature-flag-registry:
+    name: Maintain the feature flag registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          # Release tags and history: when a flag went public, and which PR removed it.
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check out privacy configuration history
+        # Public repository; only the last ~5 months are needed to tell whether a flag was off 4 months ago.
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout \
+            --shallow-since="$(date -u -d '150 days ago' +%Y-%m-%d)" \
+            https://github.com/duckduckgo/privacy-configuration.git "$RUNNER_TEMP/privacy-configuration"
+
+      - name: Test the script
+        run: python3 -m unittest discover -s scripts/feature-flag-registry
+
+      # Notified about tasks with no assignee and no Author in their notes.
+      - name: Resolve fallback owner
+        id: fallback-owner
+        continue-on-error: true  # Without it, such notices go out with no mention.
+        uses: duckduckgo/native-github-asana-sync@v2.5.1
+        with:
+          action: get-asana-user-id
+          github-username: dus7
+          github-pat: ${{ secrets.APPLE_GH_RO_PAT }}
+
+      - name: Maintain the registry
+        env:
+          ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          FFR_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          FFR_NOTICE_LIMIT: ${{ inputs.notice_limit || '5' }}
+          FFR_TASK_GID: ${{ inputs.task_gid }}
+          FFR_FALLBACK_OWNER_GID: ${{ steps.fallback-owner.outputs.asanaUserId }}
+          FFR_PRIVACY_CONFIG_PATH: ${{ runner.temp }}/privacy-configuration
+        run: python3 scripts/feature-flag-registry/registry_maintenance.py

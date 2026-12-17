@@ -19,14 +19,8 @@
 import WebKit
 
 extension WKWebsiteDataStore {
-    /// Search field history: WebKit names it `WKWebsiteDataTypeSearchFieldRecentSearches` from macOS 14, and only by the private name before.
-    static var searchFieldRecentSearchesDataTypes: Set<String> {
-        var types: Set<String> = ["_WKWebsiteDataTypeSearchFieldRecentSearches"]
-        if #available(macOS 14.0, *) {
-            types.insert(WKWebsiteDataTypeSearchFieldRecentSearches)
-        }
-        return types
-    }
+    /// Search field history goes by its private name on older WebKit and by `WKWebsiteDataTypeSearchFieldRecentSearches` from Safari 17, on any macOS.
+    static let searchFieldRecentSearchesDataTypes: Set<String> = ["_WKWebsiteDataTypeSearchFieldRecentSearches", "WKWebsiteDataTypeSearchFieldRecentSearches"]
 
     /// All website data types except cookies. This set includes those types not publicly declared by WebKit.
     /// Cookies are not removed as they are handled separately by the Fire button logic.

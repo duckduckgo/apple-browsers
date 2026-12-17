@@ -18,6 +18,19 @@
 
 import AppKit
 
+/// PROTOTYPE: who owns the window's top-leading corner when the sidebar keeps only pinned tabs.
+/// Set with `defaults write <bundle id> tabs.sidebar.split-variant toolbarFirst`.
+enum TabSidebarSplitLayout: String {
+    /// Safari's shape: the sidebar runs full height under the traffic lights, and the tab bar leads the content column.
+    case sidebarFirst
+    /// Opera and Vivaldi's shape: the tab bar and toolbar span the window, and the pinned rail sits beside the page only.
+    case toolbarFirst
+
+    static var current: TabSidebarSplitLayout {
+        UserDefaults.standard.string(forKey: "tabs.sidebar.split-variant").flatMap(Self.init) ?? .sidebarFirst
+    }
+}
+
 extension MainViewController {
 
     /// Swaps the tab bar for the tab sidebar, or back. Pop-up windows keep the tab bar hidden and get no sidebar.
@@ -44,9 +57,10 @@ extension MainViewController {
             }
             sidebar.hideTabPreview = { [weak self] in self?.tabBarViewController.hideTabPreview(allowQuickRedisplay: true) }
             tabSidebarViewController = sidebar
-            mainView.isTabSidebarSplitLayout = splitsPinnedTabs
+            mainView.tabSidebarSplitLayout = splitsPinnedTabs ? .current : nil
             tabBarViewController.setPinnedTabsHiddenForTabSidebar(splitsPinnedTabs)
             tabBarViewController.setHiddenForTabSidebar(!splitsPinnedTabs)
+            tabBarViewController.setLeavesRoomForTrafficLights(mainView.tabSidebarSplitLayout != .sidebarFirst)
             sidebar.install(in: mainView, parent: self, navigationBar: navigationBarViewController)
             if view.window?.isFullScreen == true, !NSApp.delegateTyped.appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
                 sidebar.handle(.fullScreen(true))
@@ -60,7 +74,8 @@ extension MainViewController {
             navigationBarViewController.setTabSidebarLayout(false)
             tabBarViewController.setHiddenForTabSidebar(false)
             tabBarViewController.setPinnedTabsHiddenForTabSidebar(false)
-            mainView.isTabSidebarSplitLayout = false
+            tabBarViewController.setLeavesRoomForTrafficLights(true)
+            mainView.tabSidebarSplitLayout = nil
         }
     }
 

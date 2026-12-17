@@ -838,6 +838,15 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
     }
 
+    /// PROTOTYPE: drops the room kept for the traffic lights when the tab bar sits beside the sidebar instead of under them.
+    func setLeavesRoomForTrafficLights(_ leavesRoom: Bool) {
+        if leavesRoom {
+            setupConstraints()
+        } else {
+            pinnedTabsViewLeadingConstraint.constant = 8
+        }
+    }
+
     private func setupConstraints() {
         var pinnedTabsLeadingSpace: TabBarViewController.HorizontalSpace = .pinnedTabsScrollViewPadding
         if #available(macOS 26, *) {

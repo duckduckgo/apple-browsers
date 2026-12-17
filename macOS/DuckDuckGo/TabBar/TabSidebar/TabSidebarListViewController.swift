@@ -866,7 +866,8 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         } else {
             addRows(count: counts.pinned, section: 0, spacing: metrics.rowSpacing)
         }
-        if counts.pinned > 0 {
+        // PROTOTYPE: with only pinned tabs in the sidebar, nothing follows the pins to set apart.
+        if counts.pinned > 0, !NSApp.delegateTyped.appearancePreferences.tabSidebarSplitsPinnedTabs {
             // Edge to edge, as the lines at the sidebar's head and foot.
             let separator = NSCollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.separatorKind, with: IndexPath(item: 0, section: 0))
             separator.frame = CGRect(x: 0, y: y + metrics.listTopPadding, width: width, height: 1)

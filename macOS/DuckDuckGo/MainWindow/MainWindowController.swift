@@ -324,10 +324,12 @@ final class MainWindowController: NSWindowController {
         // Empty toolbar ensures that window buttons are centered vertically
         window?.toolbar = NSToolbar()
         let isNavigationBarTopRow = isTabSidebarMode && !isTabSidebarSplit
-        window?.toolbar?.showsBaselineSeparator = !isNavigationBarTopRow
+        // PROTOTYPE: with the sidebar first, the sidebar's column owns the traffic lights, so no line crosses the window.
+        let isSidebarFirst = mainViewController.mainView.tabSidebarSplitLayout == .sidebarFirst
+        window?.toolbar?.showsBaselineSeparator = !isNavigationBarTopRow && !isSidebarFirst
         // `.unified` is as tall as the navigation bar, so the traffic lights center on it.
         window?.toolbarStyle = isNavigationBarTopRow ? .unified : .unifiedCompact
-        window?.titlebarSeparatorStyle = isNavigationBarTopRow ? .none : .automatic
+        window?.titlebarSeparatorStyle = isNavigationBarTopRow || isSidebarFirst ? .none : .automatic
         moveTabBarView(toTitlebarView: true)
         updateTabSidebarTrafficLightMetrics()
     }
@@ -405,7 +407,11 @@ final class MainWindowController: NSWindowController {
     }
 
     private func moveTabBarView(toTitlebarView: Bool) {
-        guard let newParentView = toTitlebarView ? window?.titlebarView : mainViewController.view else {
+        // PROTOTYPE: with the sidebar first, the tab bar lives in the content column, never the titlebar.
+        let isSidebarFirst = mainViewController.mainView.tabSidebarSplitLayout == .sidebarFirst
+        let toTitlebarView = toTitlebarView && !isSidebarFirst
+        let parentView = isSidebarFirst ? mainViewController.mainView.tabBarContainerView : (toTitlebarView ? window?.titlebarView : mainViewController.view)
+        guard let newParentView = parentView else {
             assertionFailure("Failed to move tab bar view")
             return
         }
@@ -421,7 +427,7 @@ final class MainWindowController: NSWindowController {
             // so restore the titlebar's opaque background whenever the tab bar is placed back into it.
             setTitlebarBackgroundColor(titlebarBackgroundColor(theme: theme))
         } else {
-            newParentView.addSubview(tabBarViewController.view, positioned: .below, relativeTo: mainViewController.fireViewController.view)
+            newParentView.addSubview(tabBarViewController.view, positioned: .below, relativeTo: isSidebarFirst ? nil : mainViewController.fireViewController.view)
         }
 
         // enable Tab Bar appear as an AX child of the Window
@@ -511,7 +517,7 @@ extension MainWindowController: ThemeUpdateListening {
 
     /// With the tab sidebar, the navigation bar draws under the titlebar itself.
     private func titlebarBackgroundColor(theme: ThemeStyleProviding) -> NSColor {
-        isTabSidebarMode && !isTabSidebarSplit ? .clear : theme.colorsProvider.baseBackgroundColor
+        isTabSidebarMode && (!isTabSidebarSplit || mainViewController.mainView.tabSidebarSplitLayout == .sidebarFirst) ? .clear : theme.colorsProvider.baseBackgroundColor
     }
 }
 

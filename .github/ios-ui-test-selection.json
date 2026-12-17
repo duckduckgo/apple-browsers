@@ -1,38 +1,63 @@
 {
   "standard": {
-    "AddressBarSpoofingUITests": [
-      "testBasicAuthLineSeparatorShowsDestinationDomain",
-      "testBasicAuthParagraphSeparatorShowsDestinationDomain",
-      "testBasicAuthRepeatedWhitespaceShowsDestinationDomain",
-      "testAboutBlankRewriteKeepsBlankOrigin",
-      "testCancelledApplicationSchemeDoesNotSpoofContentOrAddress",
-      "testCancelledUnsupportedSchemeKeepsOriginalAddress",
-      "testBase64HTMLCannotOpenASpoofedTab",
-      "testCancelledDownloadKeepsRewrittenDocumentInBlankOrigin",
-      "testSavedDownloadKeepsRewrittenDocumentInBlankOrigin",
-      "testFormActionRedirectShowsDestinationWithoutSpoofedContent",
-      "testPageRewriteKeepsOriginalDomainWhileDestinationLoads",
-      "testCrossOriginRedirectAndHistoryShowFinalDomain",
-      "testCancellingExternalNavigationKeepsLoadedChildTab",
-      "testCancellingExternalNavigationInNormalTabPreservesPage"
+    "AppLaunchUITests": [
+      "testAppLaunchesIntoBrowser",
+      "testRegularToolbarReadyWithoutKeyboard",
+      "testRegularAddressEditingDismissesKeyboard",
+      "testFloatingToolbarReadyWithoutKeyboard",
+      "testFloatingAddressEditingDismissesKeyboard",
+      "testRegularContextMenusKeepBrowserControlsVisible",
+      "testFloatingContextMenusKeepBrowserControlsVisible",
+      "testReadinessRejectsMissingAndDisabledControlsWithoutTapping",
+      "testReadinessInPortraitAndLandscape",
+      "testSlideToDeleteRequiresCompletedDrag",
+      "testSlideToDeleteDisabledKeepsDeleteAllButton",
+      "testSlideToDeleteLandscapeModalWidthAndRotation",
+      "testAutoClearOnRelaunchShowsNewTabInTabSwitcher"
+    ],
+    "BookmarksUITests": [
+      "testWhenPageIsBookmarkedThenItCanBeOpenedAndDeleted",
+      "testWhenBookmarkIsMovedThroughNestedFoldersThenItCanBeDeletedWithItsFolders",
+      "testWhenAllTabsAreBookmarkedThenTheirFolderCanBeDeleted",
+      "testWhenFolderIsRemovedFromBookmarksEditThenItCanBeDeleted",
+      "testWhenTwoTabsAreBookmarkedThenBothAppearInBookmarks"
     ],
     "BrowsingUITests": [
-      "testWhenAppRelaunchesThenTabCanNavigateForwardInRestoredHistory"
-    ],
-    "AdClickAttributionSessionUITests": [
-      "testAdClickAttributionPersistsThroughCheckoutInTheSameTab",
-      "testAdClickAttributionPersistsWhenAdOpensInANewTab",
-      "testAdClickAttributionPersistsWhenCheckoutOpensInANewTab",
-      "testAdClickAttributionPersistsAcrossTheMultiTabPurchasePath",
-      "testAdClickAttributionPersistsThroughTheFullSingleTabSession",
-      "testAdClickAttributionDoesNotFollowIntoANewTab",
-      "testCheckoutResumesWithoutAdClickAttributionAfterRestart",
-      "testAdClickAttributionPersistsAcrossBackAndForwardNavigation",
-      "testAdClickAttributionPersistsAcrossCheckoutRefresh"
+      "testWhenURLIsEnteredThenPageLoads",
+      "testWhenPageLoadsThenRefreshBecomesAvailable"
     ],
     "DownloadsUITests": [
-      "testWhenMultipleEventCalendarFileIsOpenedThenQuickLookAppears",
-      "testWhenCalendarFileHasUnrecognizedTimezoneThenQuickLookAppears"
+      "testWhenDownloadIsInProgressThenItShowsProgressAndCanBeCancelled",
+      "testWhenDownloadCompletesThenItCanBeSharedPreviewedAndDeleted",
+      "testWhenARFileIsOpenedThenItIsPreviewedInQuickLook"
+    ],
+    "FavoritesUITests": [
+      "testWhenPageIsFavoritedThenItCanBeOpenedFromNewTabAndRemoved"
+    ],
+    "GlobalPrivacyControlUITests": [
+      "testGPCPreferencePersistsAfterReopeningAndRelaunching"
+    ],
+    "KeyboardSettingsUITests": [
+      "testKeyboardPreferencesPersistAfterReopeningAndRelaunching"
+    ],
+    "TabManagementUITests": [
+      "testWhenTabsAreCreatedSwitchedAndClosedThenRemainingTabIsPreserved",
+      "testWhenBackIsTappedInChildTabThenChildClosesAndParentIsSelected",
+      "testWhenTabSwitcherStyleIsChangedThenGridAndListLayoutsAreApplied",
+      "testWhenTabsAreSelectedThenSelectionStateUpdatesAndSelectedTabCanBeClosed",
+      "testWhenTabIsLongPressedThenSelectionModeStartsWithThatTabSelected"
+    ],
+    "TabSuggestionsUITests": [
+      "testWhenOpenTabSuggestionIsSelectedThenExistingTabIsShown",
+      "testWhenOpenTabSuggestionIsSelectedFromNewTabThenEmptyTabIsRemoved"
+    ],
+    "UnprotectedSitesUITests": [
+      "testWhenProtectionIsDisabledForSiteThenItIsListedAndRemovingItRestoresProtection"
+    ],
+    "WidgetsUITests": [
+      "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
+      "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
+      "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
     ]
   }
 }

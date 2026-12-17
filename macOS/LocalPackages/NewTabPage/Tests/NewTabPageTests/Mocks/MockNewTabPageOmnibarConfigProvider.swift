@@ -285,6 +285,7 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
         suggestedPromptsSubject.eraseToAnyPublisher()
     }
 
+    var isPdfInspectionEnabled: Bool = false
     @Published var isPastedTextEnabled: Bool = false
     @Published var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
 

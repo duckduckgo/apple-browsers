@@ -190,11 +190,17 @@ final class IPadDuckPlayerClassicUITests: UITestCase {
     }
 
     private func assertYouTubeVisible() {
-        let searchEntry = app.searchFields["searchEntry"]
-        XCTAssertTrue(searchEntry.waitForExistence(timeout: UITestTimeouts.navigation))
+        // On iPad the collapsed omnibar hides searchEntry; the active tab label carries its hostname.
+        let tabTitle = app.browserWindow.collectionViews["Browser.TabsBar.Collection"]
+            .buttons["Browser.TabsBar.Tab.Current"]
+        XCTAssertTrue(tabTitle.wait(
+            for: NSPredicate(format: "label CONTAINS[c] %@", "youtube.com"),
+            timeout: UITestTimeouts.navigation
+        ))
         XCTAssertTrue(app.webViews.links["YouTube Home"].waitForExistence(timeout: UITestTimeouts.navigation))
-        let addressValue = searchEntry.value as? String ?? ""
-        XCTAssertTrue(addressValue.localizedCaseInsensitiveContains("youtube.com"))
-        XCTAssertNotEqual(addressValue, "Duck Player")
+        app.assertPageContains(videoTitle)
+        let playerTitle = app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Duck Player -")).firstMatch
+        XCTAssertFalse(playerTitle.exists)
     }
 }

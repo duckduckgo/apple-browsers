@@ -53,6 +53,7 @@ let package = Package(
             name: "Onboarding",
             dependencies: [
                 .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
+                .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
                 .product(name: "Common", package: "Common"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
@@ -78,6 +79,7 @@ let package = Package(
                 "DesignResourcesKit",
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "PixelKit", package: "PixelKit"),
+                .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
             ]
         )
     ]

@@ -21,7 +21,7 @@ import Combine
 import FeatureFlags_macOS
 import Onboarding
 @_spi(Testing) import Persistence
-@_spi(Testing) import PixelKit
+import PixelKit
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -49,6 +49,9 @@ class OnboardingManagerTests: XCTestCase {
     private var chromeExtensionInstaller: MockThirdPartyBrowserExtensionInstalling!
     private var featureFlagger: MockFeatureFlagger!
     private var personalizationManager: MockOnboardingPersonalizationManager!
+    private var resumeStore: MockKeyValueStore!
+    private var aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher!
+    private var nativePrompts: [AIChatNativePrompt] = []
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -78,6 +81,9 @@ class OnboardingManagerTests: XCTestCase {
         chromeExtensionInstaller = MockThirdPartyBrowserExtensionInstalling()
         featureFlagger = MockFeatureFlagger()
         personalizationManager = MockOnboardingPersonalizationManager()
+        resumeStore = MockKeyValueStore()
+        aiModelsPrefetcher = MockOnboardingAIModelsPrefetcher()
+        nativePrompts = []
         manager = makeManager(featureFlagger: featureFlagger)
     }
 
@@ -85,6 +91,9 @@ class OnboardingManagerTests: XCTestCase {
         UserDefaults.standard.set(originalOnboardingFinished, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
 
         manager = nil
+        resumeStore = nil
+        aiModelsPrefetcher = nil
+        nativePrompts = []
         navigationDelegate = nil
         pathStarter = nil
         dockCustomization = nil
@@ -321,6 +330,8 @@ class OnboardingManagerTests: XCTestCase {
             regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
         let stepDefinitions = StepDefinitions(
@@ -961,6 +972,8 @@ class OnboardingManagerTests: XCTestCase {
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
 
@@ -972,13 +985,13 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchExperience(.clicked(.searchOnly))])
     }
 
-    // MARK: setDuckAiInAddressBar — NTP + homepage (aiChatOnboardingToggleAffectsNtpAndDdg)
+    // MARK: setDuckAiInAddressBar — NTP + homepage
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOnAndSearchOnly_HidesNtpToggleAndArmsHomepageSeedOff() {
+    func testSetDuckAiInAddressBar_WhenSearchOnly_HidesNtpToggleAndArmsHomepageSeedOff() {
         let storage = MockAIChatPreferencesStorage()
         let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [.aiChatOnboardingToggleAffectsNtpAndDdg], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
 
         manager.setDuckAiInAddressBar(enabled: false)
 
@@ -988,10 +1001,10 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOnAndSearchAndDuckAi_ShowsNtpToggleAndArmsHomepageSeedOn() {
+    func testSetDuckAiInAddressBar_WhenSearchAndDuckAi_ShowsNtpToggleAndArmsHomepageSeedOn() {
         let storage = MockAIChatPreferencesStorage()
         let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [.aiChatOnboardingToggleAffectsNtpAndDdg], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
 
         manager.setDuckAiInAddressBar(enabled: true)
 
@@ -1001,27 +1014,15 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOff_OnlySetsAddressBarToggle() {
-        let storage = MockAIChatPreferencesStorage()
-        storage.showShortcutOnNewTabPage = true
-        let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
-
-        manager.setDuckAiInAddressBar(enabled: false)
-
-        XCTAssertFalse(storage.showSearchAndDuckAIToggle)
-        XCTAssertTrue(storage.showShortcutOnNewTabPage)
-        XCTAssertNil(seedPersistor.pendingShowSearchModeToggle)
-    }
-
-    @MainActor
     private func makeManager(enabledFlags: [FeatureFlag],
                              aiChatPreferencesStorage: AIChatPreferencesStorage,
                              homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor,
-                             segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil) -> OnboardingActionsManager {
+                             segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil,
+                             aiModelsPrefetcher: OnboardingAIModelsPrefetching? = nil) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = enabledFlags
         featureFlagger.resolveCohortStub = segmentedCohort
+        let prefetcher: OnboardingAIModelsPrefetching = aiModelsPrefetcher ?? self.aiModelsPrefetcher
         return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -1038,6 +1039,9 @@ class OnboardingManagerTests: XCTestCase {
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [prefetcher] in prefetcher },
+            setNativePrompt: { [unowned self] in self.nativePrompts.append($0) },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1124,6 +1128,120 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(manager.searchOrChatMode().mode, .duckAi)
     }
 
+    // MARK: - Resume
+
+    @MainActor
+    func testConfiguration_WhenTreatmentLeftMidPath_SendsResumeAtTheStepShownLast() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        manager.setDownloadReason(.privateAIChat)
+        manager.nextStep("makeDefaultSingle")
+        manager.nextStep("systemSettings")
+
+        XCTAssertEqual(manager.configuration.resume,
+                       OnboardingResume(step: "downloadReason", path: "privateAIChat", substep: "systemSettings"))
+    }
+
+    @MainActor
+    func testANewManager_KeepsTheSavedReasonsSearchOrChatMode() {
+        manager.setDownloadReason(.privateAIChat)
+
+        let relaunched = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
+
+        XCTAssertEqual(relaunched.searchOrChatMode().mode, .duckAi)
+    }
+
+    @MainActor
+    func testConfiguration_WhenNoReasonPicked_SendsNoResume_EvenAfterSteps() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        manager.nextStep("makeDefaultSingle")
+
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+    }
+
+    @MainActor
+    func testConfiguration_WhenReasonPickedButNoStepYet_SendsNoResume_AndKeepsTheReason() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        manager.setDownloadReason(.noAI)
+
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "noAI")
+    }
+
+    @MainActor
+    func testPickingAnotherReason_DropsTheOldPathsStep() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.noAI)
+        manager.nextStep("aiSearchSettings")
+
+        manager.setDownloadReason(.blockAds)
+
+        XCTAssertNil(manager.configuration.resume)
+    }
+
+    @MainActor
+    func testResume_ClearedAfterTheLastStep_KeepsTheReason() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.blockAds)
+        manager.nextStep("searchOrChat")
+
+        manager.nextStep(nil)
+
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "blockAds")
+    }
+
+    @MainActor
+    func testResume_ClearedWhenOnboardingEnds_KeepsTheReason() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        let leaves: [@MainActor (any OnboardingActionsManaging) -> Void] = [
+            { $0.submitQuery(.init(mode: .search, query: "ducks", source: .typed)) },
+            { $0.goToAddressBar() },
+            { $0.goToSettings() },
+        ]
+        for leave in leaves {
+            OnboardingActionsManager.isOnboardingFinished = false
+            manager.setDownloadReason(.browserPrivately)
+            manager.nextStep("customize")
+
+            leave(manager)
+
+            XCTAssertNil(manager.configuration.resume)
+            XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+            XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "browserPrivately")
+        }
+    }
+
+    @MainActor
+    func testConfiguration_WhenNoLongerInTreatment_SendsNoResume_AndDropsTheSavedStep() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.privateAIChat)
+        manager.nextStep("systemSettings")
+
+        featureFlagger.resolveCohortStub = nil
+        XCTAssertNil(manager.configuration.resume)
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "privateAIChat")
+
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        XCTAssertNil(manager.configuration.resume)
+    }
+
+    func testConfiguration_EncodesResumeForThePage_AndLeavesItOutWhenNil() throws {
+        var config = OnboardingConfiguration(stepDefinitions: StepDefinitions(systemSettings: SystemSettings(rows: []), getStarted: GetStarted(options: [])),
+                                             steps: [], order: "v4", env: "development", locale: "en", region: nil,
+                                             platform: OnboardingPlatform(name: "macos"))
+        let withoutResume = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        XCTAssertNil(withoutResume["resume"])
+
+        config.resume = OnboardingResume(step: "downloadReason", path: "noAI", substep: "keepDuckAI")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        XCTAssertEqual(json["resume"] as? [String: String], ["step": "downloadReason", "path": "noAI", "substep": "keepDuckAI"])
+    }
+
     @MainActor
     func testSetDownloadReason_NoAI_LeavesTheAddressBarToggleAlone() {
         let storage = MockAIChatPreferencesStorage()
@@ -1147,6 +1265,171 @@ class OnboardingManagerTests: XCTestCase {
             XCTAssertEqual(personalizationManager.isDuckAIEnabled, enabled)
             XCTAssertEqual(storage.showSearchAndDuckAIToggle, enabled)
         }
+    }
+
+    // MARK: - AI model
+
+    /// In the order the models API lists them, which isn't the built-in order.
+    private static var resolvedModels: OnboardingAIModelResponse {
+        OnboardingAIModelResponse(models: [
+            OnboardingAIModelOption(id: "claude-sonnet", provider: .anthropic, modelShortName: "Sonnet"),
+            OnboardingAIModelOption(id: "tinfoil/gemma3", provider: .tinfoil, modelShortName: "Gemma"),
+            OnboardingAIModelOption(id: "gpt-4o-mini", provider: .openai, modelShortName: "4o-mini"),
+        ], defaultModelId: "gpt-4o-mini")
+    }
+
+    private var savedAIModel: String? {
+        personalizationManager.selectedAIChatModelID
+    }
+
+    @MainActor
+    func testAIModels_ListsTheResolvedModelsInOrder_AsThePageNamesThem() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+
+        XCTAssertEqual(manager.aiModels().models, [
+            .init(id: "claude", name: "Claude"),
+            .init(id: "gemma", name: "Gemma"),
+            .init(id: "chatgpt", name: "ChatGPT"),
+        ])
+    }
+
+    @MainActor
+    func testAIModels_BeforeAnyFetch_ListsTheBuiltInModels() {
+        let prefetcher = OnboardingAIModelsPrefetcher(service: FailingOnboardingAIModelsService())
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()),
+                                  aiModelsPrefetcher: prefetcher)
+
+        XCTAssertEqual(manager.aiModels().models.map(\.id), ["chatgpt", "claude", "gemma"])
+    }
+
+    @MainActor
+    func testSetAIModel_SavesTheFirstModelOfThePickedProvider() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        let expected = ["chatgpt": "gpt-4o-mini", "claude": "claude-sonnet", "gemma": "tinfoil/gemma3"]
+
+        for (pick, modelId) in expected {
+            manager.setAIModel(pick)
+
+            XCTAssertEqual(savedAIModel, modelId, pick)
+        }
+    }
+
+    @MainActor
+    func testSetAIModel_WhenUnknownOrNotOffered_SavesNoModel() {
+        aiModelsPrefetcher.resolvedModel = OnboardingAIModelResponse(models: [Self.resolvedModels.models[0]], defaultModelId: nil)
+
+        for pick in ["somethingNew", "gemma"] {
+            manager.setAIModel("claude")
+            manager.setAIModel(pick)
+
+            XCTAssertNil(savedAIModel, pick)
+        }
+    }
+
+    @MainActor
+    func testSetDownloadReason_FetchesTheModelsOnlyForPrivateAIChat() {
+        for reason in OnboardingDownloadReason.allCases where reason != .privateAIChat {
+            manager.setDownloadReason(reason)
+        }
+        XCTAssertEqual(aiModelsPrefetcher.prefetchCount, 0)
+
+        manager.setDownloadReason(.privateAIChat)
+
+        XCTAssertEqual(aiModelsPrefetcher.prefetchCount, 1)
+    }
+
+    @MainActor
+    func testResumingOnTheAIChatPath_FetchesTheModels_OtherPathsDont() async {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.blockAds)
+        manager.nextStep("systemSettings")
+        XCTAssertNotNil(manager.configuration.resume)
+
+        manager.setDownloadReason(.privateAIChat)
+        manager.nextStep("systemSettings")
+        XCTAssertNotNil(manager.configuration.resume)
+        for _ in 0..<10 { await Task.yield() }
+
+        // One fetch when the reason was picked, one when resuming; none for block ads.
+        XCTAssertEqual(aiModelsPrefetcher.prefetchCount, 2)
+    }
+
+    @MainActor
+    func testSavedAIModel_ClearedAfterTheLastStep_AndByPickingAReason() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        let clears: [@MainActor (any OnboardingActionsManaging) -> Void] = [
+            { $0.nextStep(nil) },
+            { $0.setDownloadReason(.privateAIChat) },
+        ]
+        for clear in clears {
+            manager.setAIModel("claude")
+            XCTAssertNotNil(savedAIModel)
+
+            clear(manager)
+
+            XCTAssertNil(savedAIModel)
+        }
+    }
+
+    @MainActor
+    func testSubmitQuery_DuckAI_WithTheSavedModel_SendsItWithThePrompt_AndKeepsTheOnboardingURL() throws {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        manager.setAIModel("claude")
+        let relaunched = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
+
+        relaunched.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
+
+        XCTAssertEqual(nativePrompts, [.queryPrompt("Plan a day in London", autoSubmit: true, modelId: "claude-sonnet")])
+        XCTAssertEqual(pathStarter.startedModelIDs, ["claude-sonnet"])
+        guard case .aiChat(let url, _) = navigationDelegate.tab?.content else {
+            return XCTFail("Expected a Duck.ai tab")
+        }
+        let queryItems = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertTrue(queryItems.contains(URLQueryItem(name: "q", value: "Plan a day in London")))
+        XCTAssertTrue(queryItems.contains(URLQueryItem(name: "flow", value: "desktop-app-onboarding")))
+    }
+
+    @MainActor
+    func testSubmitQuery_DuckAI_WithoutAModelDuckAIOffers_SendsNoPrompt() {
+        let cases: [(saved: String?, offered: OnboardingAIModelResponse)] = [
+            (nil, Self.resolvedModels),
+            ("claude", OnboardingAIModelResponse(models: [Self.resolvedModels.models[2]], defaultModelId: nil)),
+        ]
+        for (saved, offered) in cases {
+            OnboardingActionsManager.isOnboardingFinished = false
+            aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+            if let saved { manager.setAIModel(saved) }
+            aiModelsPrefetcher.fetchedModel = offered
+
+            manager.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
+
+            XCTAssertTrue(nativePrompts.isEmpty, "\(String(describing: saved))")
+        }
+        XCTAssertEqual(pathStarter.startedModelIDs, [nil, nil])
+    }
+
+    @MainActor
+    func testSubmitQuery_DuckAI_BeforeTheFetchFinishes_SendsTheSavedModel() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        manager.setAIModel("claude")
+        // Resumed after a relaunch: only the built-in list so far, without the saved model.
+        aiModelsPrefetcher.resolvedModel = OnboardingAIModelResponse(models: [Self.resolvedModels.models[2]], defaultModelId: nil)
+
+        manager.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
+
+        XCTAssertEqual(nativePrompts.count, 1)
+        XCTAssertEqual(pathStarter.startedModelIDs, ["claude-sonnet"])
+    }
+
+    @MainActor
+    func testSubmitQuery_Search_SendsNoPrompt_EvenWithASavedModel() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        manager.setAIModel("chatgpt")
+
+        manager.submitQuery(.init(mode: .search, query: "best pizza", source: .typed))
+
+        XCTAssertTrue(nativePrompts.isEmpty)
     }
 
     @MainActor
@@ -1265,25 +1548,12 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfAllPickedSites() {
-        let pixelFiring = PixelKitMock()
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), pixelFiring: pixelFiring)
+    func testAddFavorites_FiresTheCountOfAllPickedSites() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
 
         manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
 
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
-        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
-    }
-
-    @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerSiteWithUnknownIdsAsOther() {
-        let pixelFiring = PixelKitMock()
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), sitePixelsOn: true, pixelFiring: pixelFiring)
-
-        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
-
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
-        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("other"), sitePickedFireCall("reddit")])
     }
 
     @MainActor
@@ -1350,6 +1620,9 @@ private extension OnboardingManagerTests {
             regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
+            setNativePrompt: { [unowned self] in self.nativePrompts.append($0) },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1466,6 +1739,8 @@ private extension OnboardingManagerTests {
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1490,15 +1765,10 @@ private extension OnboardingManagerTests {
     @MainActor
     func makeTopSitesPickerManager(
         bookmarkManager: MockBookmarkManager,
-        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder(),
-        sitePixelsOn: Bool = false,
-        pixelFiring: PixelFiring? = nil
+        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder()
     ) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger(
-            featuresStub: [
-                FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true,
-                FeatureFlag.onboardingFavoritesStepSitePixels.rawValue: sitePixelsOn
-            ],
+            featuresStub: [FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true],
             resolveCohortStub: FeatureFlag.OnboardingFavoritesStepCohort.treatment,
             isAlreadyAssigned: false
         )
@@ -1515,23 +1785,15 @@ private extension OnboardingManagerTests {
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
             topSitesPickerFaviconSeeder: faviconSeeder,
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
-            pixelFiring: pixelFiring,
             chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
 
     func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
         OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
-    }
-
-    /// The per-site pixel carries only the site and the PETAL tag: no count or onboarding parameters.
-    func sitePickedFireCall(_ site: String) -> ExpectedFireCall {
-        let pixel = OnboardingManagerTestPixel(
-            name: "onboarding_top-sites-picker_site-picked_macos",
-            parameters: ["site": site, "petal": "randomize"]
-        )
-        return ExpectedFireCall(pixel: pixel, frequency: .uniqueByNameAndParameters)
     }
 
     func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {
@@ -1545,10 +1807,20 @@ private extension OnboardingManagerTests {
     }
 }
 
-/// Stands in for the expected pixel: `ExpectedFireCall` compares name, parameters, error and prefix.
-private struct OnboardingManagerTestPixel: PixelKit.Event {
-    let name: String
-    let parameters: [String: String]?
-    var standardParameters: [PixelKitStandardParameter]? { [] }
-    var namePrefix: PixelKitNamePrefix { .none }
+@MainActor
+final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
+    var resolvedModel = OnboardingAIModelResponse(models: [], defaultModelId: nil)
+    var fetchedModel: OnboardingAIModelResponse?
+    private(set) var prefetchCount = 0
+
+    func prefetch() -> Task<Void, Never> {
+        prefetchCount += 1
+        return Task {}
+    }
+}
+
+private final class FailingOnboardingAIModelsService: OnboardingAIModelsFetching {
+    func fetchModels() async throws -> [OnboardingRemoteAIModel] {
+        throw URLError(.notConnectedToInternet)
+    }
 }

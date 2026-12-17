@@ -154,6 +154,9 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "Faner lukket og data slettet";
 
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "Skjul verktøylinjer";
+
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "Åpne i bakgrunnen";
 
@@ -502,6 +505,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "Skjul chatter";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "Ny";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "Vis chatter";
 
@@ -579,6 +585,12 @@
 
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Resonnement";
+
+/* Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read */
+"aichat.shareSheet.filesNotAttached" = "Kunne ikke legge ved filer";
+
+/* Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma' */
+"aichat.shareSheet.modelSwitch.privacyPreserving.subtitle" = "%@ kan ikke lese disse filene. At leverandøren ikke har innsyn, gjelder ikke før du bytter tilbake.";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "Synkroniser med en annen enhet";
@@ -6031,9 +6043,6 @@
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI-varsel";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Slett serverdata";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "En ny enhet er lagt til i Sync & Backup.";
 
@@ -6070,9 +6079,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Vil du synkronisere bokmerker med skrivebordsappen også?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Ingen konto kreves. Ende-til-ende-kryptering betyr at ingen andre enn deg kan se bokmerkene dine, ikke engang vi.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Ende-til-ende-kryptert. Ingen kan se bokmerkene dine, ikke engang vi.";
 
@@ -6081,9 +6087,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Avvis synkroniseringskampanjen";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Sett opp synkronisering";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Synkroniser og sikkerhetskopier kredittkortene dine";
@@ -6096,9 +6099,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Vil du synkronisere passord med skrivebordsappen også?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Ingen konto kreves. Ende-til-ende-kryptering betyr at ingen andre enn deg kan se passordene dine, ikke engang vi.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Ende-til-ende-kryptert. Ingen kan se passordene dine, ikke engang vi.";
@@ -6150,12 +6150,6 @@
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Serverdata er slettet";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "Alle enheter som bruker Sync & Backup blir frakoblet, og dine synkroniserte data blir slettet fra serveren.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Vil du slå av Sync & Backup og slette serverdata?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Gjenopprettingskoden er kopiert";
@@ -6352,14 +6346,14 @@
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Vis opprinnelig side";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Oversett siden";
+
+/* What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
 "translation.menu.translate-page.language" = "Oversett siden (%@)";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Oversetter…";
-
-/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
-"translation.menu.translate-page" = "Oversett siden";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

@@ -272,6 +272,10 @@ final class UnifiedToggleInputViewController: UIViewController {
         set { inputBarView.isPreparingInitialPrompt = newValue }
     }
 
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        inputBarView.setLongPressImageLoading(isLoading)
+    }
+
     var isInputFrozenForInitialPromptPreparation: Bool {
         get { inputBarView.isInputFrozenForInitialPromptPreparation }
         set { inputBarView.isInputFrozenForInitialPromptPreparation = newValue }

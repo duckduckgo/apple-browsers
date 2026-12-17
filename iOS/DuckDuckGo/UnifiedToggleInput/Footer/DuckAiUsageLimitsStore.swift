@@ -54,6 +54,7 @@ struct DuckAiUsageLimitsStore {
 
     /// `nil` means inactive (flag off, or no storage bridge), which differs from having nothing to show.
     func makeWarningViewModel(modelSuggester: DuckAiModelSuggesting,
+                              selectedModelId: @escaping () -> String?,
                               isTrialEligible: @escaping () -> Bool,
                               isFireMode: @escaping () -> Bool) -> DuckAiUsageWarningViewModel? {
         guard featureFlagger.isFeatureOn(.utiDuckAIWarnings) else {
@@ -68,6 +69,7 @@ struct DuckAiUsageLimitsStore {
             snapshotProvider: limitsProvider,
             dismissalStore: dismissalStore,
             modelSuggester: modelSuggester,
+            selectedModelId: selectedModelId,
             isTrialEligible: isTrialEligible,
             isFireMode: isFireMode
         )

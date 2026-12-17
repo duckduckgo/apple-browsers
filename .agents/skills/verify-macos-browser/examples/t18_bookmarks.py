@@ -26,6 +26,10 @@ def on_bar(mac, title):
 
 
 def run(mac):
+    # the bar prompt retires itself if the bar already shows: stop before adding anything to such a profile
+    # (a VM run is always reset; on this Mac use a reset profile)
+    mac.check("the profile starts with the bookmarks bar hidden",
+              not any(visible(l) for l in mac.find("BookmarksBarViewController.bookmarksBarCollectionView")))
     token = mac.token("t18")
     title = f"fixture {token}"   # the fixture page's title, and so the bookmark's name
     mac.navigate(mac.fixture_url(token))   # setup: a page to bookmark

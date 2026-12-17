@@ -51,7 +51,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
   `bookmark.add.name.textfield`, `bookmark.add.folder.dropdown` (an `AXPopUpButton`, value the folder name; its items
   are `_popUpItemAction:` titled by folder), `bookmark.add.new.folder.button`, `bookmark.add.add.to.favorites.button`
   (checkbox, value 0/1), `BookmarkDialogButtonsView.otherButton` ("Delete"), `BookmarkDialogButtonsView.defaultButton`
-  ("Done"). A "Sync Bookmarks Across Devices" row sits under them.
+  ("Done"). A "Sync Bookmarks Across Devices" row sits under them only while Sync is inactive and both
+  `newSyncEntryPoints` and `syncFeatureLevel3` are on: pin both flags to assert it.
 - `bookmarks-add-dialog`: right-click a tab → "Bookmark This Page…" (`bookmarkThisPageAction:`; "Delete Bookmark",
   `removeFromBookmarksAction:`, once bookmarked) with horizontal tabs. With vertical tabs (`verticalTabs`, View → Show
   Tabs Vertically) the sidebar's tab menu items are block-based: match them by title, not those selectors, and Bookmark
@@ -73,7 +74,9 @@ Permanently" (`bookmarksReorderByName`, on by default).
   to end; right-click the empty bar: the Bookmarks Bar submenu, Sort by Name Permanently, Add Folder…, Manage
   Bookmarks (`BookmarksBar/View/BookmarksBarMenuFactory.swift`). Clicking a folder opens a menu popover.
 - `bookmarks-bar-prompt`: shows after the first bookmark while the bar is hidden and `bookmarks.bar.prompt.shown`
-  isn't set (`BookmarksBar/View/Prompt/`): `BookmarksBarPopover.show` ("Show"), `BookmarksBarPopover.hide` ("Hide").
+  isn't set (`BookmarksBar/View/Prompt/`), and only when that bookmark came from the address bar's bookmark popover
+  closing (Cmd+D, the star, Bookmark This Page…): the Add Bookmark dialog and the manager's New Bookmark save without
+  it. A profile whose bar already shows retires the prompt for good: run on a reset profile (every VM run is). `BookmarksBarPopover.show` ("Show"), `BookmarksBarPopover.hide` ("Hide").
 - `bookmarks-menu`: the menu bar item `MainMenu.bookmarks`: "Bookmark This Page…", "Bookmark All Tabs…"
   (`bookmarkAllOpenTabs:`, Shift+Cmd+D), "Manage Bookmarks" (`MainMenu.manageBookmarksMenuItem`, Opt+Cmd+B), Bookmarks
   Bar, "Import Bookmarks" (`openImportBookmarksWindow:`), "Export Bookmarks…" (`openExportBookmarks:`), Favorites,
@@ -123,8 +126,9 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
   Also driven: Bookmarks → Bookmark This Page… (press), More options → Bookmarks → Bookmark This Page… (press). The star
   of an unbookmarked page: not driven by a proof: it shows only on mouse hover, and the Python harness has no hover.
   By hand, `verify.sh`'s `ax hover` over a navigation-bar control should reveal it (not tried). The page and link
-  context menus and History's Add to Bookmarks: not driven. Covered by
-  `macOS/UITests/Bookmarks/BookmarksAndFavoritesTests.swift` (`test_bookmarks_canBeAddedTo_*`).
+  context menus and History's Add to Bookmarks: not driven. The star and the page's context menu are covered by
+  `macOS/UITests/Bookmarks/BookmarksAndFavoritesTests.swift` (`test_bookmarks_canBeAddedTo_*`); a link's Add Link to
+  Bookmarks and History's Add to Bookmarks have no test (check the saved URL is the link's, and every selected row's).
 - `bookmarks-edit-popover`: press the star of a bookmarked page; press `bookmark.add.folder.dropdown`, then
   `press("_popUpItemAction:", nth=)` on the folder (find lists Bookmarks, a separator, then folders); Done. Proof: the
   dropdown's value is the folder, and the bar's top level no longer shows the bookmark. Driven.
@@ -157,9 +161,11 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
   `removeFromBookmarksAction:`, and the manager row's `ContextualMenu.deleteBookmark` (proved by
   `examples/t18_bookmarks.py`: the bar item and the row disappear, the menu no longer lists it).
 - `bookmarks-all-tabs`: Bookmarks → `bookmarkAllOpenTabs:`, "Save Bookmarks": a folder "<date> - Tabs (2)" appears on
-  the bar. Driven.
-- `bookmarks-import-export`: not driven: both go through a file open or save panel, and import also through a
-  browser picker. Covered elsewhere by data import tests.
+  the bar. Driven. The name is counted before saving, so it doesn't prove both pages were saved: open two distinct
+  fixture pages and check both entries in the folder in the manager.
+- `bookmarks-import-export`: not driven. HTML-file import and export go through a file open or save panel. Import
+  from a browser starts without a panel when one supported browser profile is readable and bookmarks are selected; the
+  wiped VM has no such profile. Covered elsewhere by data import tests.
 - Drag and drop (reorder on the bar, in the manager or panel; a link onto the bar; onto the panel button): not driven:
   the bar's items can't be targeted (Gotchas), and `drag` needs AX-targetable ends.
 - Sync of bookmarks: blocked: needs a second device and a sync account.

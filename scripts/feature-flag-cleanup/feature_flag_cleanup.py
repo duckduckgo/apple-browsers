@@ -15,7 +15,7 @@ and counts only, never task names, notes or comments.
 Environment:
     ASANA_PAT       Asana personal access token (required)
     FFC_DRY_RUN     "1" to log what would be created without writing
-    FFC_LIMIT       Maximum subtasks to create per run (default 1)
+    FFC_LIMIT       Maximum subtasks to create per run (default 5)
     FFC_TASK_GID    Only consider this Registry task
 """
 
@@ -262,7 +262,7 @@ def main() -> int:
         logger.error("ASANA_PAT is not set.")
         return 1
     dry_run = os.environ.get("FFC_DRY_RUN") == "1"
-    limit = int(os.environ.get("FFC_LIMIT") or "1")
+    limit = int(os.environ.get("FFC_LIMIT") or "5")
     only_task_gid = os.environ.get("FFC_TASK_GID", "").strip() or None
     template = (Path(__file__).parent / "prompt.md").read_text()
 

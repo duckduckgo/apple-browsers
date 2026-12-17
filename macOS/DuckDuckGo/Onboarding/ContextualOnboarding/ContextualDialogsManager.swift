@@ -28,6 +28,12 @@ enum ContextualOnboardingState: String {
     case onboardingCompleted
 }
 
+/// Which subscription upsell to show: the Duck.ai one for users who took the Duck.ai path.
+enum SubscriptionUpsellVariant: Equatable {
+    case standard
+    case duckAI
+}
+
 /// Enum representing various dialogs that may be shown during onboarding.
 enum ContextualDialogType: Equatable {
     case tryASearch
@@ -37,7 +43,7 @@ enum ContextualDialogType: Equatable {
     case tryFireButton
     case highFive
     case tryDuckAI
-    case subscriptionUpsell
+    case subscriptionUpsell(SubscriptionUpsellVariant)
     case thatsDuckAI
 }
 
@@ -331,5 +337,8 @@ extension ContextualDialogType {
     }
     static var defaultSearchDone: ContextualDialogType {
         return .searchDone(shouldFollowUp: true)
+    }
+    static var defaultSubscriptionUpsell: ContextualDialogType {
+        return .subscriptionUpsell(.standard)
     }
 }

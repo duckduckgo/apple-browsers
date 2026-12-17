@@ -1170,7 +1170,6 @@ class MainViewController: UIViewController {
         }
         initTabButton()
         initBookmarksButton()
-        setUpUnifiedToggleInputIfNeeded()
         setUpDuckAIVoiceSessionTracker()
         configureStartupPresentation()
         previewsSource.prepare()
@@ -2765,6 +2764,9 @@ class MainViewController: UIViewController {
         loadViewIfNeeded()
         guard !hasLoadedInitialView else { return }
         hasLoadedInitialView = true
+        // Not in viewDidLoad: a background scene loads the view while connecting, and this build is heavy enough
+        // to hit the scene-create watchdog. The first screen waits for the foreground, and this precedes its chrome.
+        setUpUnifiedToggleInputIfNeeded()
         loadInitialView(drawsIdleReturnNewTabPage: drawsIdleReturnNewTabPage)
         stageFocusedNewTabPageBeforeAppOpenIfAllowed(hasLaunchAction: hasLaunchAction)
         hasCompletedInitialLoad = true
@@ -4613,6 +4615,7 @@ class MainViewController: UIViewController {
                                                                                           style: .plain,
                                                                                           target: self,
                                                                                           action: #selector(closeAutofillModal))
+        autofillLoginListViewController.navigationItem.leftBarButtonItem?.accessibilityIdentifier = "Autofill.Passwords.Close"
         self.present(navigationController, animated: true, completion: nil)
 
         if selectedAccount == nil, let account = AppDependencyProvider.shared.autofillLoginSession.lastAccessedAccount {
@@ -10730,8 +10733,7 @@ extension MainViewController: OnboardingDelegate {
 
         appSettings.applyAdBlockingRolloutDuckPlayerDefaultsIfNeeded(rolloutActive: shouldApplyAdBlockingRolloutDuckPlayerDefault)
 
-        // Now that linear onboarding has finished, run the unified-toggle-input
-        // setup that was deferred at viewDidLoad.
+        // Now that linear onboarding has finished, make sure the unified toggle input is set up.
         setUpUnifiedToggleInputIfNeeded()
         if duckAIFireOnboardingFlow.state == .awaitingFirstResponse {
             onboardingCompletedWithDuckAITransition(controller: controller)

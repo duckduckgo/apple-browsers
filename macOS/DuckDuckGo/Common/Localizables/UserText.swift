@@ -52,6 +52,16 @@ struct UserText {
     }
     static let extensionsPromoInstallMessage = NSLocalizedString("webExtensions.promo.install.message", value: "Want to install it here too?", comment: "Body of the promo that offers to add the password manager extension the user had in another browser")
     static let extensionsPromoInstallButton = NSLocalizedString("webExtensions.promo.install.button", value: "Add Extension", comment: "Button in the extensions promo that opens the extension's Chrome Web Store page")
+    static let extensionsPromoEmptyStateButton = NSLocalizedString("webExtensions.promo.emptyState.button", value: "Add a Password Manager", comment: "Button under the Passwords panel empty state for adding a password manager extension")
+    static func extensionsPromoEmptyStateInstallCaption(extensionName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.emptyState.install.caption", value: "Extensions like %@ now work in DuckDuckGo.", comment: "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password")
+        return String.localizedStringWithFormat(format, extensionName)
+    }
+    static func extensionsPromoAddressBarTitle(extensionName: String) -> String {
+        let format = NSLocalizedString("webExtensions.promo.addressBar.title", value: "Add the %@ Extension", comment: "Title of the promo row above the address bar suggestions that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password")
+        return String.localizedStringWithFormat(format, extensionName)
+    }
+    static let extensionsPromoAddressBarSubtitle = NSLocalizedString("webExtensions.promo.addressBar.subtitle", value: "Password manager extensions now work in DuckDuckGo", comment: "Subtitle of the promo row above the address bar suggestions that offers to add a password manager extension")
     static let extensionsSettingsTitle = NSLocalizedString("webExtensions.settings.title", value: "Password Manager Extensions", comment: "Title of the option to show the Extensions settings")
     static let extensionsSettingsDescription = NSLocalizedString("webExtensions.settings.description", value: "Customize your browsing experience with supported third-party extensions. %@", comment: "Description of the Extensions settings; the placeholder is a Learn more link")
     static let extensionsSettingsLearnMore = NSLocalizedString("webExtensions.settings.learn-more", value: "Learn more", comment: "Link in the Extensions settings description")
@@ -2958,6 +2968,7 @@ struct UserText {
         static let onboardingFinalScreenButton = NSLocalizedString("contextual.onboarding.final-screen.button", value: "High five!", comment: "Button on the last screen of the onboarding, it will dismiss the onboarding screen.")
         static let onboardingSubscriptionUpsellTitle = NSLocalizedString("contextual.onboarding.subscription-upsell.title", value: "Oh, before I forget...", comment: "Title of the onboarding screen promoting the optional paid subscription.")
         static let onboardingSubscriptionUpsellMessage = NSLocalizedString("contextual.onboarding.subscription-upsell.message", value: "DuckDuckGo also has an *optional paid subscription*, with a secure *VPN* and *advanced, private AI.*", comment: "Message of the onboarding screen promoting the optional paid subscription. Text between single asterisks is rendered in bold; keep the asterisks in the translation.")
+        static let onboardingSubscriptionUpsellDuckAIMessage = NSLocalizedString("contextual.onboarding.subscription-upsell.duckai.message", value: "We also offer a paid subscription featuring advanced AI models with higher chat limits from GPT and Claude, a secure VPN, and more.", comment: "Message of the onboarding screen promoting the optional paid subscription, shown after the user tried Duck.ai. GPT and Claude are brand names and must not be translated.")
         static let onboardingSubscriptionUpsellAcceptButton = NSLocalizedString("contextual.onboarding.subscription-upsell.accept-button", value: "Try for free!", comment: "Primary button on the subscription upsell onboarding screen, it opens the subscription purchase page.")
         static let onboardingSubscriptionUpsellDeclineButton = NSLocalizedString("contextual.onboarding.subscription-upsell.decline-button", value: "No thanks", comment: "Secondary button on the subscription upsell onboarding screen, it dismisses the screen and completes onboarding.")
         static let tryASearchOption1English = NSLocalizedString("contextual.onboarding.try-search.option1-English", value: "how to say “duck” in spanish", comment: "Browser Search query for how to say duck in english")

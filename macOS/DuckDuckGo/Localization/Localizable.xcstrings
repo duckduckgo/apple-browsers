@@ -33494,6 +33494,18 @@
         }
       }
     },
+    "contextual.onboarding.subscription-upsell.duckai.message" : {
+      "comment" : "Message of the onboarding screen promoting the optional paid subscription, shown after the user tried Duck.ai. GPT and Claude are brand names and must not be translated.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "We also offer a paid subscription featuring advanced AI models with higher chat limits from GPT and Claude, a secure VPN, and more."
+          }
+        }
+      }
+    },
     "contextual.onboarding.subscription-upsell.message" : {
       "comment" : "Message of the onboarding screen promoting the optional paid subscription. Text between single asterisks is rendered in bold; keep the asterisks in the translation.",
       "extractionState" : "extracted_with_value",
@@ -137313,6 +137325,30 @@
         }
       }
     },
+    "webExtensions.promo.addressBar.subtitle" : {
+      "comment" : "Subtitle of the promo row above the address bar suggestions that offers to add a password manager extension",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Password manager extensions now work in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.addressBar.title" : {
+      "comment" : "Title of the promo row above the address bar suggestions that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add the %@ Extension"
+          }
+        }
+      }
+    },
     "webExtensions.promo.discover.button" : {
       "comment" : "Button in the extensions promo that opens the Extensions settings pane",
       "extractionState" : "extracted_with_value",
@@ -137345,6 +137381,30 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Add your password manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.emptyState.button" : {
+      "comment" : "Button under the Passwords panel empty state for adding a password manager extension",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add a Password Manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.emptyState.install.caption" : {
+      "comment" : "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like %@ now work in DuckDuckGo."
           }
         }
       }

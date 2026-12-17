@@ -52,3 +52,16 @@ extension Array {
     }
 
 }
+
+extension Array where Element: Equatable {
+
+    /// Inserts `newElement` right after `element`, or at the end when `element` isn't there.
+    mutating func insert(_ newElement: Element, after element: Element) {
+        guard let index = firstIndex(of: element) else {
+            append(newElement)
+            return
+        }
+        insert(newElement, at: index + 1)
+    }
+
+}

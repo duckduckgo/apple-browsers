@@ -23,7 +23,7 @@ AUTO_REMOVAL_FIELD_GID = "1220399141879087"
 LAST_REVIEWED_FIELD_GID = "1221589590493295"
 
 TASK_FIELDS = ",".join([
-    "name", "created_at", "html_notes", "assignee.gid",
+    "name", "created_at", "due_on", "html_notes", "assignee.gid",
     "memberships.project.gid", "memberships.section.name",
     "custom_fields.gid", "custom_fields.enum_value.gid", "custom_fields.enum_value.name",
     "custom_fields.date_value.date",
@@ -76,6 +76,7 @@ def registry_task(task: dict, fallback_owner_gid: Optional[str]) -> RegistryTask
         auto_removal_set=enum_name(task, AUTO_REMOVAL_FIELD_GID) is not None,
         owner_gid=owner,
         last_reviewed=datetime.date.fromisoformat(last_reviewed[:10]) if last_reviewed else None,
+        due_on=datetime.date.fromisoformat(task["due_on"]) if task.get("due_on") else None,
     )
 
 

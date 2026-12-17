@@ -57,9 +57,10 @@ def case(name="someFlag", default="disabled", source="AIChatSubfeature.someFlag"
 
 
 def task(gid="1", name="Feature flag: someFlag", section="Temporary", created=datetime.date(2026, 1, 1),
-         is_permanent=False, platform="iOS", owner="owner", last_reviewed=None, auto_removal=False, safety=None):
+         is_permanent=False, platform="iOS", owner="owner", last_reviewed=None, auto_removal=False, safety=None,
+         due_on=None):
     return rules.RegistryTask(gid, name, section, created, is_permanent, safety, platform, auto_removal, owner,
-                              last_reviewed)
+                              last_reviewed, due_on)
 
 
 def weeks_ago(count):
@@ -349,6 +350,21 @@ class SelectNoticesTests(unittest.TestCase):
         self.assertEqual([action.task_gid for action in sent], ["1", "4", "5"])
         self.assertEqual(sorted(action.task_gid for action in held), ["2", "3"])
 
+    def test_none_until_four_weeks_past_the_due_date(self):
+        due_date = rules.weeks(rules.WEEKS_AFTER_DUE_DATE)
+        tasks = {
+            "1": task("1", owner="a", due_on=TODAY + datetime.timedelta(days=30)),
+            "2": task("2", owner="b", due_on=TODAY - due_date + datetime.timedelta(days=1)),
+            "3": task("3", owner="c", due_on=TODAY - due_date),
+            "4": task("4", owner="d"),
+        }
+        notices = [rules.Action(rules.NOTIFY, gid, "f", owner_gid=tasks[gid].owner_gid) for gid in tasks]
+
+        sent, held = rules.select_notices(notices, tasks, TODAY)
+
+        self.assertEqual(sorted(action.task_gid for action in sent), ["3", "4"])
+        self.assertEqual(sorted(action.task_gid for action in held), ["1", "2"])
+
     def test_at_most_thirty_notices_per_run(self):
         tasks = {str(gid): task(str(gid), owner=f"owner{gid}") for gid in range(40)}
         notices = [rules.Action(rules.NOTIFY, gid, "f", owner_gid=tasks[gid].owner_gid) for gid in tasks]
@@ -376,6 +392,7 @@ class AsanaTaskTests(unittest.TestCase):
         raw = {"gid": "1", "name": "Feature flag: f", "created_at": "2026-01-01T00:00:00Z", "html_notes": notes,
                "memberships": [{"project": {"gid": asana_registry.REGISTRY_PROJECT_GID},
                                 "section": {"name": "Temporary"}}],
+               "due_on": "2027-02-01",
                "custom_fields": [{"gid": asana_registry.IS_PERMANENT_FIELD_GID, "enum_value": {"name": "False"}},
                                  {"gid": asana_registry.LAST_REVIEWED_FIELD_GID,
                                   "date_value": {"date": "2026-11-01"}}]}
@@ -386,6 +403,7 @@ class AsanaTaskTests(unittest.TestCase):
         self.assertEqual(author.section, "Temporary")
         self.assertFalse(author.is_permanent)
         self.assertEqual(author.last_reviewed, datetime.date(2026, 11, 1))
+        self.assertEqual(author.due_on, datetime.date(2027, 2, 1))
         self.assertEqual(asana_registry.registry_task({**raw, "html_notes": ""}, "99").owner_gid, "99")
 
 

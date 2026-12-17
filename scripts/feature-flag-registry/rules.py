@@ -21,6 +21,7 @@ ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE = 4
 OFF_WEEKS_BEFORE_NOTICE = 8
 UNMATCHED_WEEKS_BEFORE_NOTICE = 1
 WEEKS_BETWEEN_NOTICES = 4
+WEEKS_AFTER_DUE_DATE = 4
 MAX_NOTICES_PER_RUN = 30
 
 
@@ -62,6 +63,7 @@ class RegistryTask:
     auto_removal_set: bool
     owner_gid: Optional[str]
     last_reviewed: Optional[datetime.date]
+    due_on: Optional[datetime.date] = None
 
     @property
     def flag_name(self) -> Optional[str]:
@@ -279,7 +281,11 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
 
 def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
                    today: datetime.date) -> Tuple[List[Action], List[Action]]:
-    """(sent, held back): oldest first, one per owner, at most 30, none within 4 weeks of a task's last review."""
+    """(sent, held back): oldest first, one per owner, at most 30.
+
+    None within 4 weeks of a task's last review, and none before 4 weeks past its due date: the registry's own
+    rule comments when a task falls due, and owners move the due date to postpone.
+    """
     notices = sorted((action for action in actions if action.kind == NOTIFY), key=lambda action: action.order)
     sent: List[Action] = []
     held: List[Action] = []
@@ -287,7 +293,9 @@ def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
     for action in notices:
         last = tasks[action.task_gid].last_reviewed
         recently_reviewed = last is not None and today - last < weeks(WEEKS_BETWEEN_NOTICES)
-        if recently_reviewed or action.owner_gid in owners or len(sent) >= MAX_NOTICES_PER_RUN:
+        due_on = tasks[action.task_gid].due_on
+        not_yet_due = due_on is not None and today - due_on < weeks(WEEKS_AFTER_DUE_DATE)
+        if recently_reviewed or not_yet_due or action.owner_gid in owners or len(sent) >= MAX_NOTICES_PER_RUN:
             held.append(action)
             continue
         owners.add(action.owner_gid)

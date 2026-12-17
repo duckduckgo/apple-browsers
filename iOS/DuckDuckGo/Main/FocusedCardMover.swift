@@ -19,9 +19,6 @@
 
 import SwiftUI
 import UIKit
-import os
-
-private let glideLogger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleGlide")
 
 /// A glide of the focused card: when it first reaches its slot, and how far it travels to get there.
 struct FocusedCardGlide {
@@ -71,7 +68,6 @@ final class FocusedCardMover {
             return crossfade(applyLayout: applyLayout, animations: animations)
         }
         let startY = presentedMinY(of: input)
-        glideLogger.log("TG glide begin t=\(CACurrentMediaTime(), privacy: .public)")
         UIView.performWithoutAnimation {
             stopRunningGlide()
             showInputAtItsLayout()
@@ -80,17 +76,11 @@ final class FocusedCardMover {
             card.transform = CGAffineTransform(translationX: 0, y: startY - minY(of: input))
         }
         let travel = card.transform.ty
-        glideLogger.log("TG glide startY=\(startY, privacy: .public) targetY=\(self.minY(of: self.input), privacy: .public) travel=\(travel, privacy: .public)")
         let glide = Self.glideSpring.makeAnimator {
             self.card.transform = .identity
-            glideLogger.log("TG glide animations begin t=\(CACurrentMediaTime(), privacy: .public)")
-            let animationsInterval = toggleGlideSignposter.beginInterval("glideAnimations")
             animations()
-            toggleGlideSignposter.endInterval("glideAnimations", animationsInterval)
-            glideLogger.log("TG glide animations end t=\(CACurrentMediaTime(), privacy: .public)")
         }
-        glide.addCompletion { [weak self, weak glide] position in
-            glideLogger.log("TG glide completion \(position.rawValue, privacy: .public) t=\(CACurrentMediaTime(), privacy: .public)")
+        glide.addCompletion { [weak self, weak glide] _ in
             if self?.runningGlide === glide { self?.runningGlide = nil }
         }
         runningGlide = glide
@@ -101,7 +91,6 @@ final class FocusedCardMover {
     /// The slot moved under a running glide, as when the keyboard changes height: the card stays where it is drawn
     /// and glides on to the slot's new place on the same spring.
     func followSlot(movedBy shift: CGFloat) {
-        glideLogger.log("TG followSlot shift=\(shift, privacy: .public) gliding=\(self.runningGlide != nil, privacy: .public) t=\(CACurrentMediaTime(), privacy: .public)")
         guard runningGlide != nil, shift != 0 else { return }
         slotShiftCount += 1
         card.layer.add(Self.glideSpring.makeOffsetAnimation(from: -shift), forKey: "\(Self.slotShiftKey)\(slotShiftCount)")
@@ -211,7 +200,6 @@ final class FocusedCardMover {
     /// Ends the glide where it is; the caller lays the card out afresh.
     private func stopRunningGlide() {
         hasMoved = true
-        if runningGlide != nil { glideLogger.log("TG glide stopped early t=\(CACurrentMediaTime(), privacy: .public)") }
         runningGlide?.stopAnimation(true)
         runningGlide = nil
         card.layer.animationKeys()?.filter { $0.hasPrefix(Self.slotShiftKey) }.forEach { card.layer.removeAnimation(forKey: $0) }

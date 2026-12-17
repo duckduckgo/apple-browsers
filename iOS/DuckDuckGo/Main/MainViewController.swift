@@ -2358,7 +2358,6 @@ class MainViewController: UIViewController {
 
     @objc private func keyboardWillChangeFrame(_ notification: Notification) {
         guard let keyboard = BrowserKeyboardLayout(notification: notification) else { return }
-        switchMotionLogger.log("TG kbWillChangeFrame minY=\(keyboard.frame.minY, privacy: .public) h=\(keyboard.frame.height, privacy: .public) dur=\(keyboard.duration, privacy: .public) inheritedDur=\(UIView.inheritedAnimationDuration, privacy: .public) \(SwitchMotionProbe.shared.describe(), privacy: .public)")
         let previousOverlap = view.bounds.intersection(view.convert(latestKeyboardFrame, from: nil)).height
         let newOverlap = view.bounds.intersection(view.convert(keyboard.frame, from: nil)).height
         let animateAccessoryChange: Bool

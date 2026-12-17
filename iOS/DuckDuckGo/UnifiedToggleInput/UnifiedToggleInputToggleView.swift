@@ -20,9 +20,6 @@
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import UIKit
-import os
-
-private let toggleGlideLogger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleGlide")
 
 /// Takes its pressed look at once: deferred, the release would crossfade inside the card's move and leave a copy of the label behind.
 private final class SegmentButton: UIButton {
@@ -242,15 +239,10 @@ final class UnifiedToggleInputToggleView: UIView {
     @objc private func segmentTapped(_ sender: UIButton) {
         let mode: TextEntryMode = sender.tag == 0 ? .search : .aiChat
         guard mode != selectedMode else { return }
-        startGlideProbe()
-        let tapInterval = toggleGlideSignposter.beginInterval("tap")
-        defer { toggleGlideSignposter.endInterval("tap", tapInterval) }
-        toggleGlideLogger.log("TG tap \(String(describing: mode), privacy: .public) highlighted=\(sender.isHighlighted, privacy: .public) t=\(CACurrentMediaTime(), privacy: .public)")
         selectedMode = mode
         updateIndicator(animated: true)
         updateButtonAppearance()
         onModeChanged?(mode)
-        toggleGlideLogger.log("TG tap handled t=\(CACurrentMediaTime(), privacy: .public)")
     }
 
     // MARK: - Drag
@@ -338,49 +330,5 @@ final class UnifiedToggleInputToggleView: UIView {
 
     private func updateButtonAppearance() {
         // Icons are template-rendered so they inherit the text color — no per-state image swap needed.
-    }
-
-    // MARK: - Debug probe (ToggleGlide)
-
-    private var glideProbeLink: CADisplayLink?
-    private var glideProbeStart: CFTimeInterval = 0
-
-    private func startGlideProbe() {
-        glideProbeLink?.invalidate()
-        glideProbeStart = CACurrentMediaTime()
-        let link = CADisplayLink(target: self, selector: #selector(probeFrame))
-        link.add(to: .main, forMode: .common)
-        glideProbeLink = link
-    }
-
-    @objc private func probeFrame() {
-        let now = CACurrentMediaTime()
-        toggleGlideSignposter.emitEvent("frame")
-        guard now - glideProbeStart < 0.7 else {
-            glideProbeLink?.invalidate()
-            glideProbeLink = nil
-            return
-        }
-        func pf(_ v: UIView) -> String {
-            let l = v.layer.presentation() ?? v.layer
-            let r = l.frame
-            return String(format: "%.0f,%.0f,%.0f,%.0f a%.2f", r.minX, r.minY, r.width, r.height, l.opacity)
-        }
-        let windowFrame = (layer.presentation() ?? layer).convert((layer.presentation() ?? layer).bounds, to: window?.layer)
-        let card = String(format: "%.0f,%.0f,%.0f", windowFrame.minX, windowFrame.minY, windowFrame.width)
-        var animated: [String] = []
-        func collect(_ l: CALayer, path: String) {
-            if let keys = l.animationKeys(), !keys.isEmpty {
-                animated.append("\(path)[\(keys.joined(separator: "|"))]")
-            }
-            (l.sublayers ?? []).enumerated().forEach { collect($1, path: "\(path)/\($0)\(type(of: $1.delegate.map { $0 as AnyObject } ?? $1))") }
-        }
-        collect(duckAIButton.layer, path: "D")
-        collect(searchButton.layer, path: "S")
-        let titles = [searchButton, duckAIButton].map { b -> String in
-            let label = b.titleLabel.map { "\(pf($0)) '\($0.text ?? "")'" } ?? "nil"
-            return "btn{h\(b.isHighlighted) subs\(b.subviews.map { "\(type(of: $0))" }.joined(separator: ",")) lbl \(label)}"
-        }.joined(separator: " ")
-        toggleGlideLogger.log("TG f dt=\(String(format: "%.3f", now - self.glideProbeStart), privacy: .public) win\(card, privacy: .public) ind{\(pf(self.indicator), privacy: .public)} \(titles, privacy: .public) anims \(animated.joined(separator: " "), privacy: .public)")
     }
 }

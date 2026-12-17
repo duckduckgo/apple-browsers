@@ -125,7 +125,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Provider for creating extension-specific message handlers.
     public private(set) var handlerProvider: WebExtensionHandlerProviding?
 
-    private let storedNativeMessagingHandler: WebExtensionNativeMessagingHandling?
+    let storedNativeMessagingHandler: WebExtensionNativeMessagingHandling?
     private let isNativeMessagingEnabled: @MainActor () -> Bool
 
     /// Talks to native messaging hosts. `nil` where hosts are unavailable, such as on iOS, or while native messaging is off.

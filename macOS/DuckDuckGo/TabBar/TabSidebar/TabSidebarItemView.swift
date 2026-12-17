@@ -185,13 +185,13 @@ final class TabSidebarItemView: NSCollectionViewItem {
         layer.add(fade, forKey: "unfurlFade")
     }
 
-    /// The tab bar's rules: close on hover, and on the selected tab when there's room; in the rail it replaces the favicon.
+    /// The tab bar's rules: close on hover, and on the selected tab when there's room; in the rail it sits at the trailing edge, beside the favicon.
     /// A rail row with a mute or crash button keeps its layout, so that button doesn't slide out from under the pointer.
     private func updateSubviews() {
         let hasBadge = cell.audioButton.isShown || cell.crashIndicatorButton.isShown
         let showsClose = !state.isPinned && (isHovered || (state.isSelected && !state.isCompact)) && !(widthStage == .withoutTitle && hasBadge)
         cell.closeButton.isShown = showsClose
-        cell.faviconView.isShown = widthStage != .withoutTitle || !showsClose
+        cell.faviconView.isShown = true
         cell.titleView.isShown = !widthStage.isTitleHidden
         cell.needsLayout = true
         cell.refreshStateIfNeeded(isSelected: state.isSelected, isDragged: false, isMouseOver: isHovered)

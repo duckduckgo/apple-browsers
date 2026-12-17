@@ -385,6 +385,35 @@ final class AIChatContextualSheetCoordinator {
                       opensOntoSubmittedChat: Bool = false) async {
         let restoreURL = await vettedRestoreURL(restoreURL)
         await discardActiveChatIfDeleted()
+        presentPreparedSheet(from: presentingViewController, restoreURL: restoreURL, skippingAutoAttach: skippingAutoAttach,
+                             attachingPage: attachingPage, opensOntoSubmittedChat: opensOntoSubmittedChat)
+    }
+
+    func presentSheetWithLongPressImage(from presentingViewController: UIViewController,
+                                        canPresent: @MainActor () -> Bool,
+                                        load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) async -> Bool {
+        guard canDraftLongPressImage else { return false }
+        await discardActiveChatIfDeleted()
+        guard canPresent(), canDraftLongPressImage else { return false }
+
+        presentPreparedSheet(from: presentingViewController, skippingAutoAttach: true, promotingFloatingInput: true)
+        guard isSheetPresented, let persistentUTIHost else { return false }
+        persistentUTIHost.prepareLongPressImage(load: load)
+        persistentUTIHost.activateInput()
+        return true
+    }
+
+    private var canDraftLongPressImage: Bool {
+        isImmediateContextualUTIEnabled
+            && (!sessionState.hasActiveChat || persistentUTIHost?.activeConversationSupportsImageUpload == true)
+    }
+
+    private func presentPreparedSheet(from presentingViewController: UIViewController,
+                                      restoreURL: URL? = nil,
+                                      skippingAutoAttach: Bool,
+                                      attachingPage: Bool = false,
+                                      opensOntoSubmittedChat: Bool = false,
+                                      promotingFloatingInput: Bool = false) {
         sessionState.refreshAutoAttachSetting()
         sessionState.updateUnifiedToggleInputActive(isWebUTIEnabled, isImmediateContextual: isImmediateContextualUTIEnabled)
         clearStaleManualContextIfNeeded()
@@ -406,7 +435,9 @@ final class AIChatContextualSheetCoordinator {
 
         stopSessionTimer()
 
-        if let sheetViewController {
+        if promotingFloatingInput, isFloatingInputPresented {
+            promoteFloatingInputToSheet(opensOntoSubmittedChat: opensOntoSubmittedChat)
+        } else if let sheetViewController {
             presentExistingSheet(sheetViewController, from: presentingViewController,
                                  focusingInput: isCollectingPageContext)
         } else {
@@ -581,7 +612,7 @@ final class AIChatContextualSheetCoordinator {
 
     /// Hands the in-flight chat off from the floating input to the sheet, keeping the same input host
     /// so the prompt, attachments, model and user-script binding all survive.
-    func promoteFloatingInputToSheet() {
+    func promoteFloatingInputToSheet(opensOntoSubmittedChat: Bool = true) {
         guard let floatingInputViewController,
               let presentingViewController = floatingInputViewController.parent else { return }
 
@@ -600,7 +631,7 @@ final class AIChatContextualSheetCoordinator {
         if let sheetViewController {
             presentExistingSheet(sheetViewController, from: presentingViewController)
         } else {
-            presentNewSheet(from: presentingViewController, opensOntoSubmittedChat: true)
+            presentNewSheet(from: presentingViewController, opensOntoSubmittedChat: opensOntoSubmittedChat)
         }
     }
 

@@ -48,7 +48,8 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
 `t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
 `t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
-from a local server) (see `features/`). The docstring is the claim
+from a local server), `t13_onboarding` (Reset Onboarding, the Welcome flow), `t14_contextual_onboarding` (the dialogs
+after it) (see `features/`), `t15_relaunch` (`relaunch()`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
@@ -67,7 +68,8 @@ had set for the key is gone after the run.
 never in the repo (only `examples/` are kept).
 
 What `mac` gives you (`scripts/harness.py`):
-- **Act:** `press(target)` (AX press), `click(target)` (real click), `type(text)`, `key("cmd+t")`. A target is an AX
+- **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `drag(target, to=|by=)` (real pointer),
+  `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
 - **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.
@@ -76,6 +78,9 @@ What `mac` gives you (`scripts/harness.py`):
 - **Telemetry:** `mark()` right before the action, then `expect_pixel(name, params=)`, `expect_no_pixel(name)`,
   `expect_wide_event(feature, status=)`. Name a pixel as it fires: a `.daily` one fires as `<name>_daily`, so a
   negative check on the plain name can't fail. Pick a negative check the action could plausibly trigger.
+- **Relaunch:** `relaunch()` quits via the app menu (`force=True`: SIGKILL), reopens the same build, settings and
+  data; returns the pid. Pixels (not launch ones) and `app.log` follow it; `mark()` after. Onboarding isn't skipped.
+  VM only: on `mac` the recording stops at quit.
 - **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
   (bring the app back to the front after another app took it, such as a page it opened in the default browser).
 
@@ -84,7 +89,6 @@ Proof rules:
   stands in for the action under proof. Never debug setters or internal URLs.
 - Pin every flag the behavior depends on. Never rely on the live privacy configuration.
 - Select pixels by name and order, never by the params you expect. `Skipped` is not `Fired`.
-- Shortcuts inside an `NSPopover` (Esc, Return) only fire when its window is key: test them explicitly.
 
 **Fixture pages and LIVE.** Prefer a local page to a live site: `mac.navigate(mac.fixture_url(mac.token("x")))`
 (`AUTOMATION = True`) opens `fixture/index.html`, served for this run only on 127.0.0.1 (in a VM, via an ssh tunnel to
@@ -158,7 +162,7 @@ The low-level layer `prove` calls, for finding ids and trying steps before writi
 ```
 S=.agents/skills/verify-macos-browser/scripts/verify.sh
 $S vm <topic> [vm-1|vm-2|auto]; $S flag <topic> <Case> on|off; $S build <topic> . [--automation]
-$S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|type|key …; $S shot <topic> <name>; $S record <topic> start|stop
+$S relaunch <topic> [--force]; $S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|drag|type|key …; $S shot <topic> <name>; $S record <topic> start|stop
 $S mark|expect-pixel|expect-no-pixel|expect-wide-event <topic> …; $S web <topic> url; $S cleanup <topic>
 ```
 
@@ -172,8 +176,8 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 ## Trust guarantees (keep them)
 
 - The build is this source: `doctor` refuses a changed source or binary, or an older process.
-- Missing, ambiguous (unless `nth=`), disabled and off-window targets are refused; typing with nothing focused that
-  takes text is refused; a refused action changes nothing.
+- Missing, ambiguous (unless `nth=`), disabled, off-window and covered targets are refused; typing with nothing
+  focused that takes text is refused; a refused action changes nothing.
 - Nothing is read or acted on while the app isn't running and in front (`APP NOT RUNNING`, `NOT FRONTMOST`), so
   "gone" can't pass on a crashed app or a popover closed by losing the front.
 - Every action reports whether it changed the accessibility tree; no-ops are listed under Warnings.

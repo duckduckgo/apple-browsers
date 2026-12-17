@@ -63,6 +63,10 @@ struct NextStepsItemsVisibility {
         try? keyValueStore.set(true, forKey: Constants.shouldCheckIfDefaultBrowserKey)
     }
 
+    func dismissSetAsDefault() {
+        try? keyValueStore.set(true, forKey: Constants.didDismissSetAsDefaultBrowserKey)
+    }
+
     func recordAddToDockTapped() {
         SettingsViewModel.recordFirstTap(forKey: Constants.didTapAddToDockNextStepKey, in: keyValueStore, now: now())
     }
@@ -77,10 +81,10 @@ struct NextStepsItemsVisibility {
         guard flag(Constants.shouldCheckIfDefaultBrowserKey) else { return }
         do {
             if try UIApplication.shared.isDefault(.webBrowser) {
-                try? keyValueStore.set(true, forKey: Constants.didDismissSetAsDefaultBrowserKey)
+                dismissSetAsDefault()
             }
         } catch {
-            try? keyValueStore.set(true, forKey: Constants.didDismissSetAsDefaultBrowserKey)
+            dismissSetAsDefault()
         }
         try? keyValueStore.set(false, forKey: Constants.shouldCheckIfDefaultBrowserKey)
     }

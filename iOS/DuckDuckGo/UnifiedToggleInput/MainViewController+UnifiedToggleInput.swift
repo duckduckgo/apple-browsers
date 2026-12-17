@@ -647,6 +647,9 @@ extension MainViewController {
     func subscribeToModeChanges(_ coordinator: UnifiedToggleInputCoordinator) {
         coordinator.onModeChangeStarted = { [weak self, weak coordinator] mode in
             guard let self, let coordinator else { return }
+            SwitchMotionProbe.shared.start(root: self.view, card: self.viewCoordinator.navigationBarContainer,
+                                           key: coordinator.floatingReturnKeyViewController.view)
+            switchMotionLogger.log("TG modeChangeStarted \(String(describing: mode), privacy: .public) \(SwitchMotionProbe.shared.describe(), privacy: .public)")
             self.moveTopBarCardIfNeeded(for: mode, coordinator: coordinator)
         }
         coordinator.performKeyboardSwappingChange = { [weak self] change in
@@ -807,10 +810,14 @@ extension MainViewController {
         let backdropView = view(for: backdrop, coordinator: coordinator)
         // The hatch rests on the card, so it moves with it instead of crossfading in place.
         let heldShownHatch = coordinator.contentViewController.holdEscapeHatch()
+        let fadeInterval = toggleGlideSignposter.beginInterval("fadeOutCurrentLook")
         backdropView.map {
             // Only a hatch in the pictured content is a pending change the picture must leave out.
             InPlaceCrossfade.fadeOutCurrentLook(of: $0, includesPendingChanges: heldShownHatch && backdrop == .focusedContent)
         }
+        toggleGlideSignposter.endInterval("fadeOutCurrentLook", fadeInterval)
+        let moveInterval = toggleGlideSignposter.beginInterval("placeAndGlide")
+        defer { toggleGlideSignposter.endInterval("placeAndGlide", moveInterval) }
         // The content crossfades in place, so its insets for the new card position apply at once.
         let glide = coordinator.contentViewController.placeContentWithoutAnimation {
             coordinator.placeOmnibarCard(at: placement, for: mode)
@@ -821,6 +828,8 @@ extension MainViewController {
             }
         }
         revealNewTabPageModulesUnderGlidingCard(arrivingAfter: glide.arrivalTime)
+        // The return key sits in the card's path, so it waits for the card to land.
+        CardLandingReveal.reveal(coordinator.floatingReturnKeyViewController.view, after: glide.arrivalTime)
         coordinator.contentViewController.rideWithCard(glide)
         // The glide commits the mode, so the new look is the new mode's.
         if let backdropView {
@@ -870,6 +879,8 @@ extension MainViewController {
     }
 
     func handleOmnibarModeChange(_ mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
+        let modeChangeInterval = toggleGlideSignposter.beginInterval("handleOmnibarModeChange")
+        defer { toggleGlideSignposter.endInterval("handleOmnibarModeChange", modeChangeInterval) }
         // The empty-state logo morph is driven by the SwiftUI host (`FocusedLogoModel`) off the committed
         // mode — no manager animation here.
         updateUnifiedInputContentVisibility(for: coordinator)
@@ -881,6 +892,9 @@ extension MainViewController {
         guard viewCoordinator.newTabPageInputPresentation.transition == .inlineInput else { return }
         // The card can report its new height before the toolbar change has laid out; measure again once it has.
         DispatchQueue.main.async { [weak self] in
+            Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleGlide").log("TG remeasure async t=\(CACurrentMediaTime(), privacy: .public)")
+            let remeasureInterval = toggleGlideSignposter.beginInterval("remeasure")
+            defer { toggleGlideSignposter.endInterval("remeasure", remeasureInterval) }
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) {
                 self?.recomputeNavigationBarContainerHeightIfNeeded()
             }
@@ -1539,6 +1553,7 @@ extension MainViewController {
         // chip and submit) so it clears the Dynamic Island; otherwise it floats above the UTI.
         let useInlineToolbarReturnKey = renderState.isFloatingReturnKeyVisible && isPhoneLandscape
         let showFloating = renderState.isFloatingReturnKeyVisible && !isPhoneLandscape
+        switchMotionLogger.log("TG floatingKey update show=\(showFloating, privacy: .public) above=\(showFloating && renderState.cardPosition == .bottom, privacy: .public) inheritedDur=\(UIView.inheritedAnimationDuration, privacy: .public) t=\(CACurrentMediaTime(), privacy: .public)")
         updateFloatingReturnKeyAnchor(aboveUnifiedInput: showFloating && renderState.cardPosition == .bottom)
         coordinator.floatingReturnKeyViewController.view.isHidden = !showFloating
         coordinator.viewController.isToolbarReturnKeyHidden = !useInlineToolbarReturnKey
@@ -2315,5 +2330,56 @@ private extension UIColor {
                   green: CGFloat((value >> 16) & 0xFF) / 255,
                   blue: CGFloat((value >> 8) & 0xFF) / 255,
                   alpha: CGFloat(value & 0xFF) / 255)
+    }
+}
+
+// MARK: - Debug probe (ToggleGlide): card, keyboard guide and floating return key per frame
+
+let switchMotionLogger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleGlide")
+
+final class SwitchMotionProbe: NSObject {
+    static let shared = SwitchMotionProbe()
+    private var link: CADisplayLink?
+    private var start: CFTimeInterval = 0
+    private weak var root: UIView?
+    private weak var card: UIView?
+    private weak var key: UIView?
+
+    func start(root: UIView, card: UIView, key: UIView) {
+        self.root = root
+        self.card = card
+        self.key = key
+        link?.invalidate()
+        start = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(frame))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        frame()
+    }
+
+    func describe() -> String {
+        guard let root, let card, let key else { return "-" }
+        let rootP = root.layer.presentation() ?? root.layer
+        let cardP = card.layer.presentation() ?? card.layer
+        let keyP = key.layer.presentation() ?? key.layer
+        let cardModelY = card.frame.minY
+        let cardShownY = cardP.convert(cardP.bounds, to: rootP).minY
+        let keyModelY = key.frame.minY
+        let keyShownY = keyP.convert(keyP.bounds, to: rootP).minY
+        let guideY = root.keyboardLayoutGuide.layoutFrame.minY
+        return String(format: "speed=%.0f kbGuide=%.1f card model=%.1f shown=%.1f ty=%.1f | key hidden=%d model=%.1f shown=%.1f op=%.2f anims=%@",
+                      root.layer.speed, guideY, cardModelY, cardShownY, card.transform.ty,
+                      key.isHidden ? 1 : 0, keyModelY, keyShownY, keyP.opacity,
+                      (key.layer.animationKeys() ?? []).joined(separator: "|"))
+    }
+
+    @objc private func frame() {
+        let dt = CACurrentMediaTime() - start
+        guard dt < 0.8 else {
+            link?.invalidate()
+            link = nil
+            return
+        }
+        switchMotionLogger.log("TG mp dt=\(String(format: "%.3f", dt), privacy: .public) \(self.describe(), privacy: .public)")
     }
 }

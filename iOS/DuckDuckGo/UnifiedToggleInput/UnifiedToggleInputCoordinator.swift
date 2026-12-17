@@ -3411,7 +3411,9 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             onNewTabPageRestingModePicked?()
             return
         }
+        let keysInterval = toggleGlideSignposter.beginInterval("switchKeyboardAhead")
         let swapsKeys = vc.switchKeyboardAhead(to: mode)
+        toggleGlideSignposter.endInterval("switchKeyboardAhead", keysInterval)
         if swapsKeys, let performKeyboardSwappingChange {
             performKeyboardSwappingChange { changeInputMode(to: mode, in: vc) }
         } else {

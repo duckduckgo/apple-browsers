@@ -19,6 +19,9 @@
 
 import SwiftUI
 import UIKit
+import os
+
+private let glideLogger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleGlide")
 
 /// A glide of the focused card: when it first reaches its slot, and how far it travels to get there.
 struct FocusedCardGlide {
@@ -48,6 +51,7 @@ final class FocusedCardMover {
     private let input: UIView
     private let space: UIView
     private var runningGlide: UIViewPropertyAnimator?
+    private var slotShiftCount = 0
     /// Set by every move, so `stop` only undoes what this mover did and leaves other cards' chrome alone.
     private var hasMoved = false
     /// The input was hidden or offset by a move that ends with the session.
@@ -67,6 +71,7 @@ final class FocusedCardMover {
             return crossfade(applyLayout: applyLayout, animations: animations)
         }
         let startY = presentedMinY(of: input)
+        glideLogger.log("TG glide begin t=\(CACurrentMediaTime(), privacy: .public)")
         UIView.performWithoutAnimation {
             stopRunningGlide()
             showInputAtItsLayout()
@@ -75,17 +80,34 @@ final class FocusedCardMover {
             card.transform = CGAffineTransform(translationX: 0, y: startY - minY(of: input))
         }
         let travel = card.transform.ty
+        glideLogger.log("TG glide startY=\(startY, privacy: .public) targetY=\(self.minY(of: self.input), privacy: .public) travel=\(travel, privacy: .public)")
         let glide = Self.glideSpring.makeAnimator {
             self.card.transform = .identity
+            glideLogger.log("TG glide animations begin t=\(CACurrentMediaTime(), privacy: .public)")
+            let animationsInterval = toggleGlideSignposter.beginInterval("glideAnimations")
             animations()
+            toggleGlideSignposter.endInterval("glideAnimations", animationsInterval)
+            glideLogger.log("TG glide animations end t=\(CACurrentMediaTime(), privacy: .public)")
         }
-        glide.addCompletion { [weak self, weak glide] _ in
+        glide.addCompletion { [weak self, weak glide] position in
+            glideLogger.log("TG glide completion \(position.rawValue, privacy: .public) t=\(CACurrentMediaTime(), privacy: .public)")
             if self?.runningGlide === glide { self?.runningGlide = nil }
         }
         runningGlide = glide
         glide.startAnimation()
         return FocusedCardGlide(arrivalTime: Self.glideSpring.arrivalTime, travel: travel)
     }
+
+    /// The slot moved under a running glide, as when the keyboard changes height: the card stays where it is drawn
+    /// and glides on to the slot's new place on the same spring.
+    func followSlot(movedBy shift: CGFloat) {
+        glideLogger.log("TG followSlot shift=\(shift, privacy: .public) gliding=\(self.runningGlide != nil, privacy: .public) t=\(CACurrentMediaTime(), privacy: .public)")
+        guard runningGlide != nil, shift != 0 else { return }
+        slotShiftCount += 1
+        card.layer.add(Self.glideSpring.makeOffsetAnimation(from: -shift), forKey: "\(Self.slotShiftKey)\(slotShiftCount)")
+    }
+
+    private static let slotShiftKey = "slotShift"
 
     /// Moves the card to its new layout inside an animation already running, such as a rotation, on that animation's timing.
     func move(applyLayout: () -> Void, animations: () -> Void) {
@@ -189,8 +211,10 @@ final class FocusedCardMover {
     /// Ends the glide where it is; the caller lays the card out afresh.
     private func stopRunningGlide() {
         hasMoved = true
+        if runningGlide != nil { glideLogger.log("TG glide stopped early t=\(CACurrentMediaTime(), privacy: .public)") }
         runningGlide?.stopAnimation(true)
         runningGlide = nil
+        card.layer.animationKeys()?.filter { $0.hasPrefix(Self.slotShiftKey) }.forEach { card.layer.removeAnimation(forKey: $0) }
         card.layer.removeAnimation(forKey: "transform")
         card.transform = .identity
     }
@@ -238,6 +262,19 @@ private struct GlideSpring {
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: timing)
         animator.addAnimations(animations)
         return animator
+    }
+
+    /// Moves a layer by `offset` at once and back to its place on this spring, on top of whatever else moves it.
+    func makeOffsetAnimation(from offset: CGFloat) -> CASpringAnimation {
+        let spring = CASpringAnimation(keyPath: "transform.translation.y")
+        spring.mass = mass
+        spring.stiffness = stiffness
+        spring.damping = damping
+        spring.fromValue = offset
+        spring.toValue = 0
+        spring.isAdditive = true
+        spring.duration = spring.settlingDuration
+        return spring
     }
 
     var animation: Animation {

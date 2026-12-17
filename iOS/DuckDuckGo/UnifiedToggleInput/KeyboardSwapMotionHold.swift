@@ -20,6 +20,10 @@
 import Combine
 import GameController
 import UIKit
+import os
+
+/// Debug: intervals of the toggle switch, aligned with Instruments' Points of Interest.
+let toggleGlideSignposter = OSSignposter(subsystem: "com.duckduckgo.mobile.ios", category: .pointsOfInterest)
 
 /// The keyboard draws its new keys in its own process, after the app has done its work for a mode change.
 /// Holding the view tree's clock until the keys are in makes every motion of the change start on that frame.
@@ -32,6 +36,7 @@ final class KeyboardSwapMotionHold {
     private var release: AnyCancellable?
     private var heldAt: CFTimeInterval = 0
     private var pendingResume: CFRunLoopObserver?
+    private var holdInterval: OSSignpostIntervalState?
 
     /// Core Animation commits at order 2000000; resuming just before it lets the turn's own work finish first.
     private static let beforeCommitOrder: CFIndex = 1_999_000
@@ -53,9 +58,13 @@ final class KeyboardSwapMotionHold {
             heldAt = CACurrentMediaTime()
             layer.timeOffset = layer.convertTime(heldAt, from: nil)
             layer.speed = 0
+            holdInterval = toggleGlideSignposter.beginInterval("hold")
         }
         change()
-        release = Self.keysSwapped.sink { [weak self] in self?.resumeBeforeNextCommit() }
+        release = Self.keysSwapped.sink { [weak self] in
+            toggleGlideSignposter.emitEvent("keysSwapped")
+            self?.resumeBeforeNextCommit()
+        }
     }
 
     /// The keyboard's notifications start more work for the app in the same turn; motion starts after it.
@@ -76,6 +85,8 @@ final class KeyboardSwapMotionHold {
     }
 
     private func resume() {
+        holdInterval.map { toggleGlideSignposter.endInterval("hold", $0) }
+        holdInterval = nil
         release = nil
         let pausedTime = layer.timeOffset
         layer.speed = 1

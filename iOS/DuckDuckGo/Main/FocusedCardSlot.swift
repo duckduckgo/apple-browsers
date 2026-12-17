@@ -39,6 +39,8 @@ final class FocusedCardSlot {
     }
 
     private var layout: Layout = .top
+    /// The keyboard's top when the card last started moving, so a card gliding onto the keyboard can follow it.
+    private var keyboardTop: CGFloat = 0
 
     private var topBarState: FocusedTopBarState = .hidden {
         didSet { applyTopBarState() }
@@ -94,6 +96,7 @@ final class FocusedCardSlot {
         let applyLayout = { self.applyLayout(target) }
         layout = target
         topBarState = FocusedTopBarState(placement)
+        keyboardTop = space.keyboardLayoutGuide.layoutFrame.minY
         switch motion {
         case .glide:
             return mover.glide(applyLayout: applyLayout, animations: animations)
@@ -101,6 +104,14 @@ final class FocusedCardSlot {
             mover.move(applyLayout: applyLayout, animations: animations)
             return FocusedCardGlide(arrivalTime: duration, travel: 0)
         }
+    }
+
+    /// The keyboard can change height once its new keys are in, after the card has set off onto it.
+    func keyboardDidChangeFrame() {
+        let newKeyboardTop = space.keyboardLayoutGuide.layoutFrame.minY
+        defer { keyboardTop = newKeyboardTop }
+        guard layout == .aboveKeyboard else { return }
+        mover.followSlot(movedBy: newKeyboardTop - keyboardTop)
     }
 
     /// The NTP return travels from the top layout, with the card kept where it is on screen; measure the return after this.

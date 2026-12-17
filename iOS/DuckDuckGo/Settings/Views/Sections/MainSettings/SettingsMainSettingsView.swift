@@ -99,7 +99,7 @@ struct SettingsMainSettingsView: View {
             AnyView(NavigationLink(destination: SettingsDataClearingView(viewModel: viewModel.dataClearingViewModel).environmentObject(viewModel)) {
                 SettingsCellView(label: UserText.dataClearing,
                                  image: Image(uiImage: DesignSystemImages.Color.Size24.fire))
-            })
+            }.accessibilityIdentifier("Settings.Main.DataClearing"))
         }
 
         @ViewBuilder func buildDuckPlayer(viewModel: SettingsViewModel) -> AnyView? {

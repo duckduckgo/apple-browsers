@@ -1,6 +1,9 @@
 import datetime
 import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import asana_registry
@@ -72,7 +75,7 @@ class FakeFacts:
     def mentioned_in_code(self, name):
         return self.mentioned
 
-    def removal(self, name):
+    def removal(self, name, platform):
         return self._removal
 
 
@@ -86,6 +89,15 @@ class FlagCodeParsingTests(unittest.TestCase):
         self.assertTrue(cases["switchedOff"].switched_off_in_code)
         self.assertEqual(cases["switchedOff"].default, "internal")
         self.assertNotIn("commentedOut", cases)
+
+    def test_skips_links_labelled_for_the_other_platform(self):
+        text = ("public enum FeatureFlag: String {\n"
+                "    /// macOS: https://app.asana.com/0/0/333/f\n"
+                "    /// iOS: https://app.asana.com/0/0/444/f\n"
+                "    case shared\n}\n")
+
+        self.assertEqual(flag_code.parse_task_links(text, "iOS"), {"shared": frozenset({"444"})})
+        self.assertEqual(flag_code.parse_task_links(text, "macOS"), {"shared": frozenset({"333"})})
 
     def test_maps_subfeatures_to_remote_keys(self):
         keys = flag_code.parse_subfeature_keys([SUBFEATURE_FILE])
@@ -171,6 +183,19 @@ class MatchTaskTests(unittest.TestCase):
 
         self.assertEqual(rules.match_task(task("9", platform="macOS"), cases, {}), [macos])
         self.assertEqual(rules.match_task(task("9", platform=None), cases, {}), [ios, macos])
+
+    def test_links_from_the_other_platform_do_not_match(self):
+        ios, macos = case(gids=["9"]), case(platform="macOS")
+        cases = {"iOS": {"someFlag": ios}, "macOS": {"someFlag": macos}}
+
+        self.assertEqual(rules.match_task(task("9", platform="macOS"), cases, {}), [macos])
+
+    def test_a_name_on_both_platforms_matches_both_without_a_platform(self):
+        ios, macos = case(), case(platform="macOS")
+        cases = {"iOS": {"someFlag": ios}, "macOS": {"someFlag": macos}}
+
+        self.assertEqual(rules.match_task(task(platform=None), cases, {}), [ios, macos])
+        self.assertEqual(rules.match_task(task(platform="iOS"), cases, {}), [ios])
 
     def test_task_scope_uses_section_and_name(self):
         self.assertTrue(rules.is_flag_task(task(name="Feature Flag: someFlag (macOS) ")))
@@ -328,6 +353,30 @@ class AsanaTaskTests(unittest.TestCase):
         self.assertFalse(author.is_permanent)
         self.assertEqual(author.last_reviewed, datetime.date(2026, 11, 1))
         self.assertEqual(asana_registry.registry_task({**raw, "html_notes": ""}, "99").owner_gid, "99")
+
+
+class RemovalHistoryTests(unittest.TestCase):
+    def git(self, repo, *args):
+        subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True)
+
+    def commit(self, repo, text, message):
+        Path(repo, "Code.swift").write_text(text)
+        self.git(repo, "add", "-A")
+        self.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
+
+    def test_fallback_names_the_commit_that_dropped_the_last_whole_word(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            self.commit(repo, "let a = duckPlayer\nlet b = duckPlayerNativeUI\n", "Add (#1)")
+            self.commit(repo, "let b = duckPlayerNativeUI\n", "Remove duckPlayer (#2)")
+            self.commit(repo, "let b = duckPlayerNativeUIv2\n", "Rename native UI (#3)")
+
+            removal = flag_code.FlagCode(repo).removal("duckPlayer")
+            never_a_word = flag_code.FlagCode(repo).removal("duckPlayerNative")
+
+        self.assertEqual(removal.pr, 2)
+        self.assertFalse(removal.in_flag_definition)
+        self.assertIsNone(never_a_word)
 
 
 class SettingsTests(unittest.TestCase):

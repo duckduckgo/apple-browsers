@@ -75,8 +75,8 @@ class Facts:
     def mentioned_in_code(self, name: str) -> bool:
         return self.code.mentioned_in_code(name)
 
-    def removal(self, name: str) -> Optional[Removal]:
-        return self.code.removal(name)
+    def removal(self, name: str, platform: Optional[str]) -> Optional[Removal]:
+        return self.code.removal(name, platform)
 
 
 def plan(tasks: List[rules.RegistryTask], facts: Facts, today: datetime.date) -> List[rules.Action]:

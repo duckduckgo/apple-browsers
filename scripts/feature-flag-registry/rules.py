@@ -94,7 +94,7 @@ class FlagFacts(Protocol):
     def public_since(self, platform: str, case: str) -> Optional[PublicSince]: ...
     def state_at(self, case: FlagCase, day: datetime.date) -> Optional[str]: ...
     def mentioned_in_code(self, name: str) -> bool: ...
-    def removal(self, name: str) -> Optional[Removal]: ...
+    def removal(self, name: str, platform: Optional[str]) -> Optional[Removal]: ...
 
 
 def is_flag_task(task: RegistryTask) -> bool:
@@ -110,22 +110,20 @@ def match_task(task: RegistryTask, cases: Dict[str, Dict[str, FlagCase]],
                subfeature_keys: Dict[str, Tuple[str, str]]) -> List[FlagCase]:
     """The flag cases for a task: by doc-comment task link, then case name, then remote subfeature name.
 
-    A task linked from both platforms matches both, unless its platform names one of them.
+    A task whose platform is known only matches flags on that platform. Otherwise it matches every platform that has
+    the flag, so a flag defined on both platforms gives two cases.
     """
-    linked = [case for platform_cases in cases.values() for case in platform_cases.values()
-              if task.gid in case.task_gids]
+    hinted = task.platform_hint in cases
+    platforms = [task.platform_hint] if hinted else list(cases)
+    linked = [case for platform in platforms for case in cases[platform].values() if task.gid in case.task_gids]
     if linked:
-        return [case for case in linked if case.platform == task.platform_hint] or linked
+        return linked
     name = task.flag_name
-    platforms = [task.platform_hint] if task.platform_hint in cases else list(cases)
-    for platform in platforms:
-        if name in cases[platform]:
-            return [cases[platform][name]]
-    for platform in platforms:
-        for case in cases[platform].values():
-            if case.source and subfeature_keys.get(case.source, (None, None))[1] == name:
-                return [case]
-    return []
+    by_name = [cases[platform][name] for platform in platforms if name in cases[platform]]
+    if by_name:
+        return by_name
+    return [case for platform in platforms for case in cases[platform].values()
+            if case.source and subfeature_keys.get(case.source, (None, None))[1] == name]
 
 
 def flag_state(case: FlagCase, remote: Optional[RemoteState], latest_public: Optional[Tuple[int, ...]]) -> str:
@@ -192,7 +190,8 @@ def plan_task(task: RegistryTask, cases: List[FlagCase], states: List[str], fact
 def public_flag_name(task: RegistryTask, facts: FlagFacts) -> str:
     """The task's flag name when the public code or its history has it, so it can be logged."""
     name = task.flag_name
-    return name if name and (facts.mentioned_in_code(name) or facts.removal(name)) else UNKNOWN_FLAG
+    found = name and (facts.mentioned_in_code(name) or facts.removal(name, task.platform_hint))
+    return name if found else UNKNOWN_FLAG
 
 
 def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> List[Action]:
@@ -206,13 +205,7 @@ def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> Lis
 def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -> List[Action]:
     name, platform, logged_name = task.flag_name, task.platform_hint, public_flag_name(task, facts)
     old_enough = task.age_in_days(today) > UNMATCHED_DAYS_BEFORE_NOTICE
-    if facts.mentioned_in_code(name):
-        if not old_enough:
-            return []
-        return [notice(task, logged_name, platform,
-                       f"{flag_code(name)} is in the code, but no flag links to this task. Add this task's link to "
-                       "the flag's doc comment, or fix the flag name in the task title.", task.created)]
-    removal = facts.removal(name)
+    removal = facts.removal(name, platform)
     if removal and removal.renamed_to:
         return [report(task, name, platform,
                        f"renamed to {flag_code(removal.renamed_to)} in {removal.url} ({removal.date}). "
@@ -229,9 +222,11 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
                        f"and this task was created {task.created}. Complete it if that was this flag")]
     if not old_enough:
         return []
+    where = f" on {platform}" if platform in ("iOS", "macOS") else ""
     return [notice(task, logged_name, platform,
-                   f"{flag_code(name)} isn't in the code, and its removal couldn't be found. If the flag was removed "
-                   "or never added, complete this task. If it was renamed, update the task title.", task.created)]
+                   f"No flag named {flag_code(name)}{where} links to this task, and its removal couldn't be found. "
+                   "If the flag was removed or never added, complete this task. If it was renamed, update the task "
+                   "title, or add this task's link to the flag's doc comment.", task.created)]
 
 
 def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,

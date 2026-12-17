@@ -109,19 +109,25 @@ def parse_flag_configs(text: str) -> Dict[str, dict]:
     return configs
 
 
-def parse_task_links(text: str) -> Dict[str, FrozenSet[str]]:
-    """Case name to the Asana task IDs in its `///` doc comment."""
+def parse_task_links(text: str, platform: Optional[str] = None) -> Dict[str, FrozenSet[str]]:
+    """Case name to the Asana task IDs in its `///` doc comment, minus lines labelled for the other platform."""
     declarations = text.split("var config", 1)[0]
     links = {}
     for doc, case in re.findall(r"((?:[ \t]*///[^\n]*\n)*)[ \t]*case (\w+)", declarations):
-        ids = {a or b for a, b in re.findall(r"/task/(\d+)|/0/\d+/(\d+)", doc)}
+        lines = [line for line in doc.splitlines() if not labelled_for_other_platform(line, platform)]
+        ids = {a or b for a, b in re.findall(r"/task/(\d+)|/0/\d+/(\d+)", "\n".join(lines))}
         if ids:
             links[case] = frozenset(ids)
     return links
 
 
+def labelled_for_other_platform(doc_line: str, platform: Optional[str]) -> bool:
+    label = re.match(r"\s*///\s*(iOS|macOS)\s*:", doc_line, re.I)
+    return bool(platform and label and label.group(1).lower() != platform.lower())
+
+
 def parse_flag_cases(platform: str, text: str) -> Dict[str, FlagCase]:
-    links = parse_task_links(text)
+    links = parse_task_links(text, platform)
     return {name: FlagCase(platform, name, config["default"], config["source"], config["switched_off_in_code"],
                            links.get(name, frozenset()))
             for name, config in parse_flag_configs(text).items()}
@@ -155,7 +161,7 @@ class FlagCode:
         self.repo_path = repo_path
         self.ref = ref
         self._configs_at: Dict[Tuple[str, str], Dict[str, dict]] = {}
-        self._removals: Dict[str, Optional[Removal]] = {}
+        self._removals: Dict[Tuple[str, Optional[str]], Optional[Removal]] = {}
         self._mentions: Dict[str, bool] = {}
         self._public_tags: Dict[str, List[Tuple[str, datetime.date]]] = {}
 
@@ -241,17 +247,20 @@ class FlagCode:
             self._mentions[name] = any("Tests" not in line.split(":", 1)[-1] for line in listing.splitlines())
         return self._mentions[name]
 
-    def removal(self, name: str) -> Optional[Removal]:
-        if name not in self._removals:
-            self._removals[name] = self._find_removal(name)
-        return self._removals[name]
+    def removal(self, name: str, platform: Optional[str] = None) -> Optional[Removal]:
+        """The flag's removal from `platform`'s flag file, or from either when `platform` is None."""
+        key = (name, platform if platform in FLAG_FILES else None)
+        if key not in self._removals:
+            self._removals[key] = self._find_removal(*key)
+        return self._removals[key]
 
-    def _find_removal(self, name: str) -> Optional[Removal]:
+    def _find_removal(self, name: str, platform: Optional[str]) -> Optional[Removal]:
         """The newest commit that deletes the flag's `case` from a flag file, else the one that removed its last mention."""
+        flag_files = [FLAG_FILES[platform]] if platform else list(FLAG_FILES.values())
         declaration = re.compile(r"^-\s*case\s+" + re.escape(name) + r"\b", re.M)
-        for line in self._log("-G", r"case +" + re.escape(name), *FLAG_FILES.values()):
+        for line in self._log("-G", r"case +" + re.escape(name), *flag_files):
             sha = line.split("|", 1)[0]
-            diff = self.git("show", sha, "-U0", "--format=", "--", *FLAG_FILES.values())
+            diff = self.git("show", sha, "-U0", "--format=", "--", *flag_files)
             if declaration.search(diff):
                 removed = set(re.findall(r"^-\s*case\s+(\w+)\s*$", diff, re.M))
                 added = set(re.findall(r"^\+\s*case\s+(\w+)\s*$", diff, re.M)) - removed
@@ -260,9 +269,13 @@ class FlagCode:
         # The last mention alone can name a later PR that only dropped a leftover reference, so it's the fallback.
         for line in self._log("-S", name, "*.swift"):
             sha = line.split("|", 1)[0]
-            if not self.git("grep", "-l", "-w", name, sha, "--", "*.swift").strip():
+            # `-S` matches substrings, so only a commit that drops the last whole-word mention counts.
+            if self._mentions_word(name, f"{sha}^") and not self._mentions_word(name, sha):
                 return self._removal_from_log_line(line, None)
         return None
+
+    def _mentions_word(self, name: str, ref: str) -> bool:
+        return bool(self.git("grep", "-l", "-w", name, ref, "--", "*.swift").strip())
 
     def _log(self, option: str, pattern: str, *paths: str) -> List[str]:
         return self.git("log", self.ref, "--format=%H|%cd|%s", "--date=short", option, pattern, "--",

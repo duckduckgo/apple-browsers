@@ -675,7 +675,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     @MainActor
-    func testHideToolbarDotRemainsWhenMenuReopensAndClearsOnNavigation() throws {
+    func testHideToolbarDotClearsAfterMenuClosesOrNavigation() throws {
         let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
         UIDevice.swizzleCurrent()
         defer {
@@ -698,7 +698,15 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         assertHideToolbarDot(true, on: tab)
         tab.didLaunchBrowsingMenu()
         assertHideToolbarDot(true, on: tab)
+        XCTAssertTrue(tab.consumeToolbarMenuScrollRequest())
+        tab.browsingMenuDidClose()
+        XCTAssertFalse(tab.showsHideToolbarMenuDot)
+        XCTAssertFalse(tab.consumeToolbarMenuScrollRequest())
+        tab.didLaunchBrowsingMenu()
+        assertHideToolbarDot(false, on: tab)
 
+        tab.toolbarMenuTipDidPresent()
+        assertHideToolbarDot(true, on: tab)
         let fragmentURL = URL(string: "https://example.com/#section")!
         let didNavigate = expectation(description: "Tab shows the new fragment")
         let observation = tab.urlPublisher.filter { $0 == fragmentURL }.first().sink { _ in didNavigate.fulfill() }

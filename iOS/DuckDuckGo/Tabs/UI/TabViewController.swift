@@ -3651,6 +3651,7 @@ extension TabViewController: WKNavigationDelegate {
         if isPageTranslated {
             hasSeenTranslationInMenu = true
         }
+        toolbarMenuTipState = .inactive
     }
 
     func translatePageFromMenu(_ offer: TranslationOffer) {

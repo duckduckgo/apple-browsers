@@ -30,6 +30,7 @@ enum TabSidebarPixel: PixelKit.Event {
         case toolbarMenu = "toolbar-menu"
         case sidebarMenu = "sidebar-menu"
         case optionsMenu = "options-menu"
+        case mainMenu = "main-menu"
     }
 
     /// What docked the sidebar open or collapsed it to the rail.

@@ -38,7 +38,7 @@ extension TabBarViewController {
             })
             items.append(.separator())
         }
-        items.append(BlockMenuItem(title: UserText.showTabsVertically, isChecked: true) {
+        items.append(BlockMenuItem(title: UserText.showTabsHorizontally, isChecked: false) {
             NSApp.delegateTyped.appearancePreferences.setShowTabsInSidebar(false, source: .tabMenu)
         })
         items.append(.separator())

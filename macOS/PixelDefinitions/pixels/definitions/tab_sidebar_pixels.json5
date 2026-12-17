@@ -9,9 +9,9 @@
             "channel",
             {
                 "key": "source",
-                "description": "Where the user turned it on: the Appearance settings, a tab's context menu, the toolbar's context menu, a sidebar context menu (empty space or the traffic-light row), or the sidebar's options (⋯) menu.",
+                "description": "Where the user turned it on: the Appearance settings, a tab's context menu, the toolbar's context menu, a sidebar context menu (empty space or the traffic-light row), the sidebar's options (⋯) menu, or the View menu.",
                 "type": "string",
-                "enum": ["settings", "tab-menu", "toolbar-menu", "sidebar-menu", "options-menu"]
+                "enum": ["settings", "tab-menu", "toolbar-menu", "sidebar-menu", "options-menu", "main-menu"]
             }
         ]
     },
@@ -24,9 +24,9 @@
             "channel",
             {
                 "key": "source",
-                "description": "Where the user turned it off: the Appearance settings, a tab's context menu, the toolbar's context menu, a sidebar context menu (empty space or the traffic-light row), or the sidebar's options (⋯) menu.",
+                "description": "Where the user turned it off: the Appearance settings, a tab's context menu, the toolbar's context menu, a sidebar context menu (empty space or the traffic-light row), the sidebar's options (⋯) menu, or the View menu.",
                 "type": "string",
-                "enum": ["settings", "tab-menu", "toolbar-menu", "sidebar-menu", "options-menu"]
+                "enum": ["settings", "tab-menu", "toolbar-menu", "sidebar-menu", "options-menu", "main-menu"]
             }
         ]
     },

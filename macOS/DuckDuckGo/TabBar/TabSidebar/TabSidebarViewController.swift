@@ -165,9 +165,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// The titlebar's and the list's empty-space menu.
     private func makeSidebarMenu() -> NSMenu {
         let menu = NSMenu()
-        let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsHorizontallyFromSidebarMenu), keyEquivalent: "")
+        let item = NSMenuItem(title: UserText.showTabsHorizontally, action: #selector(showTabsHorizontallyFromSidebarMenu), keyEquivalent: "")
         item.target = self
-        item.state = .on
         menu.addItem(item)
         return menu
     }

@@ -73,7 +73,7 @@ final class NavigationBarViewController: NSViewController {
     private(set) var menuButtons: NSStackView!
     /// Holds the tab bar's Fire button and its neighbours while tabs show in the sidebar; hidden otherwise.
     let tabBarButtonsStackView = NavigationBarViewController.makeTabBarButtonsSlot()
-    /// Holds the tab bar's Duck.ai controls, first of the toolbar buttons, while tabs show in the sidebar; hidden otherwise.
+    /// Holds the tab bar's Duck.ai controls, just before the Fire button, while tabs show in the sidebar; hidden otherwise.
     let duckAIButtonsStackView = NavigationBarViewController.makeTabBarButtonsSlot()
 
     private static func makeTabBarButtonsSlot() -> NSStackView {
@@ -636,8 +636,8 @@ final class NavigationBarViewController: NSViewController {
         optionsButton = MoreOptionsMenuButton(frame: .zero)
         configureToolbarButton(optionsButton, image: NSImage(resource: .settings), action: #selector(optionsButtonAction(_:)))
 
-        menuButtons = NSStackView(views: [duckAIButtonsStackView, tabBarButtonsStackView, shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
-                                          networkProtectionButton, overflowButton, optionsButton])
+        menuButtons = NSStackView(views: [shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
+                                          networkProtectionButton, overflowButton, duckAIButtonsStackView, tabBarButtonsStackView, optionsButton])
         menuButtons.translatesAutoresizingMaskIntoConstraints = false
         menuButtons.orientation = .horizontal
         menuButtons.distribution = .fill
@@ -2544,8 +2544,7 @@ extension NavigationBarViewController: NSMenuDelegate {
             button.heightAnchor.constraint(equalToConstant: 28),
         ])
 
-        // After the Duck.ai slot, which leads in tab sidebar mode.
-        let index = (menuButtons.arrangedSubviews.firstIndex(of: duckAIButtonsStackView) ?? -1) + 1
+        let index = 0
         menuButtons.insertArrangedSubview(button, at: index)
 
         let spacer = NSView()

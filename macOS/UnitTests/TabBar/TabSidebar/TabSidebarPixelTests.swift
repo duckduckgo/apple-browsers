@@ -32,6 +32,7 @@ struct TabSidebarPixelTests {
     @Test("Each pixel has its full macOS name and its parameters", .timeLimit(.minutes(1)), arguments: [
         (TabSidebarPixel.enabled(source: .settings), "tab-sidebar_enabled_macos", ["source": "settings"]),
         (TabSidebarPixel.disabled(source: .optionsMenu), "tab-sidebar_disabled_macos", ["source": "options-menu"]),
+        (TabSidebarPixel.enabled(source: .mainMenu), "tab-sidebar_enabled_macos", ["source": "main-menu"]),
         (TabSidebarPixel.collapsed(source: .toggleButton), "tab-sidebar_collapsed_macos", ["source": "toggle-button"]),
         (TabSidebarPixel.expanded(source: .edgeDrag), "tab-sidebar_expanded_macos", ["source": "edge-drag"]),
         (TabSidebarPixel.expandWhileHoveringEnabled, "tab-sidebar_expand-while-hovering_enabled_macos", nil),

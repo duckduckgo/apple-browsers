@@ -1487,6 +1487,11 @@ extension MainViewController {
         aiChatCoordinator.toggleSidebar()
     }
 
+    @objc func toggleShowTabsVerticallyFromMenu(_ sender: Any?) {
+        let appearancePreferences = NSApp.delegateTyped.appearancePreferences
+        appearancePreferences.setShowTabsInSidebar(!appearancePreferences.showTabsInSidebar, source: .mainMenu)
+    }
+
     /// The View menu and ⌘B unfurl the sidebar as the toolbar button does.
     @objc func toggleTabSidebar(_ sender: Any?) {
         tabSidebarViewController?.handle(.toggle, source: .mainMenu, animated: true)
@@ -2045,6 +2050,10 @@ extension MainViewController: NSMenuItemValidation {
             return false
         }
         switch menuItem.action {
+        case #selector(MainViewController.toggleShowTabsVerticallyFromMenu(_:)):
+            menuItem.state = NSApp.delegateTyped.appearancePreferences.showTabsInSidebar ? .on : .off
+            return true
+
         case #selector(MainViewController.toggleTabSidebar(_:)):
             guard let tabSidebarViewController else { return false }
             menuItem.title = tabSidebarViewController.presentation == .expanded ? UserText.collapseTabSidebar : UserText.expandTabSidebar

@@ -348,8 +348,69 @@ final class StorePurchaseManagerTests: XCTestCase {
         case .success:
             XCTFail("Expected failure but got success")
         case .failure(let error):
-            XCTAssertEqual(error, .tieredProductsNoProductsAvailable)
+            XCTAssertEqual(error, .tieredProductsNoProductsAvailable(nil))
         }
+    }
+
+    func testSubscriptionTierOptionsReturnsNoProductsAvailableWithUnderlyingErrorWhenProductFetchThrows() async throws {
+        mockProductFetcher.fetchError = MockProductError.fetchFailed
+        let expected = MockProductError.fetchFailed as NSError
+
+        let error = try await tierOptionsError()
+
+        XCTAssertEqual(error, .tieredProductsNoProductsAvailable(MockProductError.fetchFailed))
+        let chain = underlyingErrorChain(of: error)
+        XCTAssertEqual(chain.first?.domain, StoreError.errorDomain)
+        XCTAssertEqual(chain.first?.code, 12201)
+        XCTAssertEqual(chain.dropFirst().map(\.domain), [expected.domain])
+        XCTAssertEqual(chain.dropFirst().map(\.code), [expected.code])
+    }
+
+    func testSubscriptionTierOptionsReportsURLErrorBehindStoreKitNetworkError() async throws {
+        let storeKitError = StoreKitError.networkError(URLError(.notConnectedToInternet)) as NSError
+        mockProductFetcher.fetchError = storeKitError
+
+        let chain = underlyingErrorChain(of: try await tierOptionsError())
+
+        XCTAssertEqual(chain.dropFirst().map(\.domain), [storeKitError.domain, NSURLErrorDomain])
+        XCTAssertEqual(chain.dropFirst().map(\.code), [storeKitError.code, URLError.notConnectedToInternet.rawValue])
+    }
+
+    func testSubscriptionTierOptionsReportsCauseBehindStoreKitSystemError() async throws {
+        let storeKitError = StoreKitError.systemError(NSError(domain: "ASDErrorDomain", code: 507)) as NSError
+        mockProductFetcher.fetchError = storeKitError
+
+        let chain = underlyingErrorChain(of: try await tierOptionsError())
+
+        XCTAssertEqual(chain.dropFirst().map(\.domain), [storeKitError.domain, "ASDErrorDomain"])
+        XCTAssertEqual(chain.dropFirst().map(\.code), [storeKitError.code, 507])
+    }
+
+    func testSubscriptionTierOptionsReturnsNoProductsAvailableWhenFetchSucceedsEmptyAfterEarlierFailure() async throws {
+        mockProductFetcher.fetchError = MockProductError.fetchFailed
+        _ = await sut.subscriptionTierOptions()
+        mockProductFetcher.fetchError = nil
+        mockProductFetcher.mockProducts = []
+
+        let error = try await tierOptionsError()
+
+        XCTAssertEqual(error, .tieredProductsNoProductsAvailable(nil))
+    }
+
+    private func tierOptionsError(file: StaticString = #filePath, line: UInt = #line) async throws -> StoreError {
+        guard case .failure(let error) = await sut.subscriptionTierOptions() else {
+            XCTFail("Expected failure but got success", file: file, line: line)
+            throw MockProductError.fetchFailed
+        }
+        return error
+    }
+
+    private func underlyingErrorChain(of error: Error) -> [NSError] {
+        var chain = [error as NSError]
+        while let underlying = chain.last?.userInfo[NSUnderlyingErrorKey] as? NSError {
+            chain.append(underlying)
+        }
+        return chain
     }
 
     func testSubscriptionTierOptionsReturnsPlusTierOnly() async {

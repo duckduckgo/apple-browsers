@@ -197,7 +197,7 @@
             },
             {
                 "key": "e",
-                "description": "Error code: 12201, 12202, 12203, 12204, 12205, 12206",
+                "description": "Error code: 12201, 12202, 12203, 12204, 12205",
                 "type": "string"
             },
             {

@@ -27,7 +27,7 @@ import FoundationExtensions
 
 public enum StoreError: DDGError {
     case failedVerification
-    case tieredProductsNoProductsAvailable // getAvailableProducts returned []
+    case tieredProductsNoProductsAvailable(Error?) // getAvailableProducts returned [], with the StoreKit fetch error if it threw
     case tieredProductsFeatureAPIFailed(Error) // getTierFeatures threw error
     case tieredProductsEmptyFeatures // Features map is empty
     case tieredProductsNoTiersCreated // All tier creation failed
@@ -60,16 +60,33 @@ public enum StoreError: DDGError {
     public var underlyingError: (any Error)? {
         switch self {
         case .tieredProductsFeatureAPIFailed(let error): error
+        case .tieredProductsNoProductsAvailable(let error?): Self.storeKitErrorWithUnderlyingCause(error)
         default: nil
         }
+    }
+
+    private static func storeKitErrorWithUnderlyingCause(_ error: Error) -> Error {
+        guard let storeKitError = error as? StoreKitError else { return error }
+
+        let cause: Error
+        switch storeKitError {
+        case .networkError(let urlError): cause = urlError
+        case .systemError(let systemError): cause = systemError
+        default: return error
+        }
+
+        let nsError = error as NSError
+        var userInfo = nsError.userInfo
+        userInfo[NSUnderlyingErrorKey] = cause as NSError
+        return NSError(domain: nsError.domain, code: nsError.code, userInfo: userInfo)
     }
 
     public static func == (lhs: StoreError, rhs: StoreError) -> Bool {
         switch (lhs, rhs) {
         case (.failedVerification, .failedVerification):
             return true
-        case (.tieredProductsNoProductsAvailable, .tieredProductsNoProductsAvailable):
-            return true
+        case let (.tieredProductsNoProductsAvailable(lhsError), .tieredProductsNoProductsAvailable(rhsError)):
+            return String(describing: lhsError) == String(describing: rhsError)
         case let (.tieredProductsFeatureAPIFailed(lhsError), .tieredProductsFeatureAPIFailed(rhsError)):
             return String(describing: lhsError) == String(describing: rhsError)
         case (.tieredProductsEmptyFeatures, .tieredProductsEmptyFeatures):
@@ -212,6 +229,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
     private var storefrontChanges: Task<Void, Never>?
     private var unfinishedTransactionUpdates: Task<Void, Never>?
     private var productFetcher: ProductFetching
+    @MainActor private var lastProductFetchError: Error?
 
     public convenience init(subscriptionFeatureMappingCache: DefaultSubscriptionEndpointService,
                             subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags>? = nil,
@@ -280,7 +298,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
 
         guard !filteredProducts.isEmpty else {
             Logger.subscriptionStorePurchaseManager.error("[Store Purchase Manager] No products available")
-            return .failure(.tieredProductsNoProductsAvailable)
+            return .failure(.tieredProductsNoProductsAvailable(await lastProductFetchError))
         }
         let ids = filteredProducts.map(\.self.id)
         Logger.subscriptionStorePurchaseManager.debug("[Store Purchase Manager] Returning SubscriptionTierOptions for products: \(ids)")
@@ -308,6 +326,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
             self.currentStorefrontRegion = storefrontRegion
             let applicableProductIdentifiers = storeSubscriptionConfiguration.subscriptionIdentifiers(for: storefrontRegion)
             let storeKitProducts = try await productFetcher.products(for: applicableProductIdentifiers)
+            lastProductFetchError = nil
             var availableProducts: [AppStoreSubscriptionProduct] = []
             if subscriptionFeatureFlagger?.isFeatureOn(.useSubscriptionNoProductsOverride) != true {
                 for product in storeKitProducts {
@@ -323,6 +342,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
             }
         } catch {
             Logger.subscriptionStorePurchaseManager.error("Failed to fetch available products: \(String(reflecting: error), privacy: .public)")
+            lastProductFetchError = error
         }
     }
 

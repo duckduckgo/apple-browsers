@@ -154,19 +154,19 @@ final class UserScripts: UserScriptsProvider {
         let isNativeStorageBridgeAvailable = featureFlagger.isFeatureOn(.aiChatNativeStorage)
             && duckAiNativeStorageHandler != nil
             && duckAiNativeStorageHandler?.setupSucceeded != false
-        let experimentalManager: ExperimentalAIChatManager = .init(featureFlagger: featureFlagger)
         let aiChatSettings = AIChatSettings()
         let homepageAiChatsProvider = HomepageAiChatsProvider(featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger))
-        let aiChatScriptHandler = AIChatUserScriptHandler(experimentalAIChatManager: experimentalManager,
-                                                          syncHandler: AIChatSyncHandler(sync: sourceProvider.sync,
-                                                                                         httpRequestErrorHandler: sourceProvider.syncErrorHandler.handleAiChatsError),
-                                                          bonusHandler: sourceProvider.aiChatBonusOffer.handler,
-                                                          featureFlagger: featureFlagger,
-                                                          isNativeStorageBridgeAvailable: isNativeStorageBridgeAvailable,
-                                                          attachmentPrivacyWebKeySource: duckAiNativeStorageHandler,
-                                                          termsOfServiceWebRecordSource: duckAiNativeStorageHandler,
-                                                          homepageAiChatsProvider: homepageAiChatsProvider,
-                                                          bonusMessageLog: sourceProvider.aiChatBonusOffer.messageLog)
+        let aiChatScriptHandler = AIChatUserScriptHandler(
+            syncHandler: AIChatSyncHandler(sync: sourceProvider.sync,
+                                           httpRequestErrorHandler: sourceProvider.syncErrorHandler.handleAiChatsError),
+            bonusHandler: sourceProvider.aiChatBonusOffer.handler,
+            featureFlagger: featureFlagger,
+            isNativeStorageBridgeAvailable: isNativeStorageBridgeAvailable,
+            attachmentPrivacyWebKeySource: duckAiNativeStorageHandler,
+            termsOfServiceWebRecordSource: duckAiNativeStorageHandler,
+            homepageAiChatsProvider: homepageAiChatsProvider,
+            bonusMessageLog: sourceProvider.aiChatBonusOffer.messageLog
+        )
         aiChatUserScript = AIChatUserScript(handler: aiChatScriptHandler,
                                             debugSettings: aiChatDebugSettings,
                                             bonusMessageLog: sourceProvider.aiChatBonusOffer.messageLog,

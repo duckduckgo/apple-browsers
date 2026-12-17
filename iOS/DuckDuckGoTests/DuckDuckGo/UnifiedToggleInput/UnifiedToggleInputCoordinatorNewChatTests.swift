@@ -288,10 +288,11 @@ private final class PageScript {
 
     init() {
         let featureFlagger = MockFeatureFlagger()
-        handler = AIChatUserScriptHandler(experimentalAIChatManager: ExperimentalAIChatManager(featureFlagger: featureFlagger),
-                                          syncHandler: MockAIChatSyncHandling(),
-                                          bonusHandler: MockAIChatBonusHandling(),
-                                          featureFlagger: featureFlagger)
+        handler = AIChatUserScriptHandler(
+            syncHandler: MockAIChatSyncHandling(),
+            bonusHandler: MockAIChatBonusHandling(),
+            featureFlagger: featureFlagger
+        )
         script = AIChatUserScript(handler: handler, debugSettings: MockAIChatDebugSettingsForTests())
     }
 

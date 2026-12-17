@@ -970,9 +970,12 @@ final class BrowserToolsBridgeFixture {
                                             openBrowserAccessSettings: openBrowserAccessSettings,
                                             capabilities: capabilities,
                                             pixelFiring: pixels)
-        handler = AIChatUserScriptHandler(experimentalAIChatManager: ExperimentalAIChatManager(featureFlagger: flags),
-                                          syncHandler: MockAIChatSyncHandling(), bonusHandler: MockAIChatBonusHandling(),
-                                          featureFlagger: flags, keyValueStore: defaults)
+        handler = AIChatUserScriptHandler(
+            syncHandler: MockAIChatSyncHandling(),
+            bonusHandler: MockAIChatBonusHandling(),
+            featureFlagger: flags,
+            keyValueStore: defaults
+        )
     }
 
     func makeScript() -> AIChatUserScript {

@@ -293,9 +293,7 @@ final class NewAddressBarPickerModalPromptProviderIntegrationTests {
 
         mockKeyValueStore.set(false, forKey: NewAddressBarPickerStore.Key.hasBeenShown)
 
-        let experimentalAIChatManager = ExperimentalAIChatManager(
-            featureFlagger: mockFeatureFlagger
-        )
+        let experimentalAIChatManager = ExperimentalAIChatManager()
         pickerStorage = NewAddressBarPickerStore(keyValueStore: mockKeyValueStore)
 
         let mockStatisticsStore = MockStatisticsStore()

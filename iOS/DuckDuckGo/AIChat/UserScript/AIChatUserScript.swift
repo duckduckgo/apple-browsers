@@ -469,14 +469,6 @@ final class AIChatUserScript: NSObject, Subfeature {
             return { [weak self] params, message in
                 await self?.handler.openKeyboard(params: params, message: message, webView: self?.webView)
             }
-        case .storeMigrationData:
-            return handler.storeMigrationData
-        case .getMigrationDataByIndex:
-            return handler.getMigrationDataByIndex
-        case .getMigrationInfo:
-            return handler.getMigrationInfo
-        case .clearMigrationData:
-            return handler.clearMigrationData
         case .getSyncStatus:
             return duckAIMainFrameOnly(handler.getSyncStatus)
         case .getScopedSyncAuthToken:

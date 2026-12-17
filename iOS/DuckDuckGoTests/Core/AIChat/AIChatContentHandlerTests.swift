@@ -685,7 +685,6 @@ final class AIChatContentHandlerTests: XCTestCase {
     private func connectedScript(_ session: AIChatInitialPromptSession) -> AIChatUserScript {
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatContextualAttachMoreTabs])
         let nativeHandler = AIChatUserScriptHandler(
-            experimentalAIChatManager: ExperimentalAIChatManager(featureFlagger: featureFlagger),
             syncHandler: MockAIChatSyncHandling(), bonusHandler: MockAIChatBonusHandling(), featureFlagger: featureFlagger)
         let script = AIChatUserScript(handler: nativeHandler, debugSettings: MockAIChatDebugSettingsForTests())
         script.connectInitialPromptSession(session)
@@ -1296,10 +1295,6 @@ final class MockAIChatUserScriptHandling: AIChatUserScriptHandling {
     func reportMetric(params: Any, message: UserScriptMessage) async -> Encodable? { nil }
     func togglePageContextTelemetry(params: Any, message: UserScriptMessage) async -> Encodable? { nil }
     func openKeyboard(params: Any, message: UserScriptMessage, webView: WKWebView?) async -> Encodable? { nil }
-    func storeMigrationData(params: Any, message: UserScriptMessage) -> Encodable? { nil }
-    func getMigrationDataByIndex(params: Any, message: UserScriptMessage) -> Encodable? { nil }
-    func getMigrationInfo(params: Any, message: UserScriptMessage) -> Encodable? { nil }
-    func clearMigrationData(params: Any, message: UserScriptMessage) -> Encodable? { nil }
     func getSyncStatus(params: Any, message: UserScriptMessage) -> Encodable? { nil }
     func getScopedSyncAuthToken(params: Any, message: UserScriptMessage) async -> Encodable? { nil }
     func encryptWithSyncMasterKey(params: Any, message: UserScriptMessage) -> Encodable? { nil }

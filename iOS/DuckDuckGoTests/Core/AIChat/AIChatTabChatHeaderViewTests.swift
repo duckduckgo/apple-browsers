@@ -55,14 +55,16 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
         XCTAssertFalse(header.titleHolder.isHidden, "Title holder must reappear when voice session ends")
     }
 
-    func testWhenVerticalBarHostsButtons_thenHeaderHidesThemAndBarGetsCloseChatsPlusAndTabs() {
+    func testWhenVerticalBarHostsButtons_thenHeaderHidesThemAndBarGetsCloseAndChatsAloneThenPlusAndTabsTogether() {
         header.hostsButtonsInVerticalBar = true
 
-        let buttons = header.verticalBarButtons
-        XCTAssertEqual(buttons.top.map(\.accessibilityLabel), [UserText.aiChatHeaderCloseTabAccessibilityLabel,
-                                                              UserText.aiChatHeaderRecentChatsAccessibilityLabel])
-        XCTAssertEqual(buttons.bottom.map(\.accessibilityLabel), [UserText.aiChatHeaderPlusMenuAccessibilityLabel,
-                                                                 UserText.tabSwitcherAccessibilityLabel])
+        let groups = header.verticalBarButtonGroups
+        XCTAssertEqual(groups.map { $0.buttons.map(\.accessibilityLabel) }, [
+            [UserText.aiChatHeaderCloseTabAccessibilityLabel],
+            [UserText.aiChatHeaderRecentChatsAccessibilityLabel],
+            [UserText.aiChatHeaderPlusMenuAccessibilityLabel, UserText.tabSwitcherAccessibilityLabel],
+        ])
+        XCTAssertEqual(groups.map(\.foldsIntoOverflow), [true, true, false], "Plus and tabs stay in the bar when the keyboard is up")
         XCTAssertEqual(header.leadingButtonPill.superview?.isHidden, true)
         XCTAssertFalse(header.titleHolder.isHidden, "The title stays in the header")
     }
@@ -81,8 +83,8 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
 
         header.setVoiceSessionActive(true, backgroundColor: .black)
 
-        XCTAssertTrue(header.verticalBarButtons.top.isEmpty)
-        XCTAssertEqual(header.verticalBarButtons.bottom.count, 2)
+        XCTAssertEqual(header.verticalBarButtonGroups.map { $0.buttons.map(\.accessibilityLabel) },
+                       [[UserText.aiChatHeaderPlusMenuAccessibilityLabel, UserText.tabSwitcherAccessibilityLabel]])
         XCTAssertEqual(changeCount, 1)
     }
 
@@ -98,7 +100,7 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
     func testSetTabIconState_updatesVerticalBarTabSwitcher() {
         header.setTabIconState(count: 12, hasUnread: false, isFireMode: false)
 
-        let tabSwitcher = header.verticalBarButtons.bottom.last as? TabSwitcherStaticButton
+        let tabSwitcher = header.verticalBarButtonGroups.last?.buttons.last as? TabSwitcherStaticButton
         XCTAssertEqual(tabSwitcher?.text, "12")
     }
 

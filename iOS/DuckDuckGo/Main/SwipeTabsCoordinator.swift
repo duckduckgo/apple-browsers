@@ -877,6 +877,9 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
                                                    homeButton: AIChatTabHomeButtonFeature(featureFlagger: omnibarDependencies.featureFlagger))
         )
         header.isUserInteractionEnabled = false
+        // iPhone Duo's vertical bar keeps showing the Duck.ai buttons when the destination is also a Duck.ai tab.
+        let hostsControlsInVerticalBar = coordinator.toolbarHandler.verticalBarButtonsOverride != nil
+        header.hostsButtonsInVerticalBar = hostsControlsInVerticalBar
 
         let headerHeight = max(coordinator.aiChatTabChatHeaderContainer.bounds.height, 60)
         header.frame = CGRect(
@@ -917,11 +920,12 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         container.addSubview(inputController.view)
         inputController.didMove(toParent: coordinator.parentController)
         let placeholderState = placeholderStateProvider(tab)
+        let flankingAccessories: UnifiedToggleInputFlankingAccessories = hostsControlsInVerticalBar ? [] : .all
         inputController.handler.hasSubmittedPrompt = placeholderState.hasSubmittedPrompt
         inputController.handler.isImageGenerationSelected = placeholderState.isImageGenerationSelected
         inputController.apply(
             UTIViewConfig(
-                cardLayout: .flanked(.all),
+                cardLayout: .flanked(flankingAccessories),
                 cardPosition: .bottom,
                 usesOmnibarMargins: false,
                 inactiveAppearance: false,
@@ -934,7 +938,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         )
         inputController.text = state.text
         inputController.refreshPlaceholderForCurrentMode()
-        inputController.setFlankingAccessoriesVisible(.all)
+        inputController.setFlankingAccessoriesVisible(flankingAccessories)
         inputController.concentricHost = coordinator.aiTabCollapsedBarConcentricHost
         liveChromeControllers.append(inputController)
     }

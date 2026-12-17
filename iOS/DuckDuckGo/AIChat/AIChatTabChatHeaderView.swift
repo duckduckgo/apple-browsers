@@ -751,11 +751,15 @@ final class AIChatTabChatHeaderView: UIView {
     /// Called while the vertical bar hosts the buttons and the ones it should show change, as voice chat hides some.
     var verticalBarButtonsDidChange: (() -> Void)?
 
-    /// Back and chats at the top of the vertical bar, and the Plus menu and tabs at the bottom, where the browser
-    /// puts its navigation and its other controls. Voice chat leaves out the ones the header hides.
-    var verticalBarButtons: (top: [UIView], bottom: [UIView]) {
-        let top: [UIView] = state.voiceBackgroundColor != nil ? [] : [verticalBarLeadingButton, verticalBarChatListButton].compactMap { $0 }
-        return (top, [verticalBarNewChatButton, verticalBarTabSwitcherButton])
+    /// For the top of the vertical bar: back and chats on their own, then the Plus menu and tabs together. Back and chats
+    /// make way for the pair when the keyboard is up, and voice chat leaves them out, as the header hides them.
+    var verticalBarButtonGroups: [VerticalBarControlsView.ButtonGroup] {
+        let pair = VerticalBarControlsView.ButtonGroup(buttons: [verticalBarNewChatButton, verticalBarTabSwitcherButton])
+        guard state.voiceBackgroundColor == nil else { return [pair] }
+        let singles = [verticalBarLeadingButton, verticalBarChatListButton].compactMap { $0 }.map {
+            VerticalBarControlsView.ButtonGroup(buttons: [$0], foldsIntoOverflow: true)
+        }
+        return singles + [pair]
     }
 
     private var verticalBarButtonsAll: [UIButton] {

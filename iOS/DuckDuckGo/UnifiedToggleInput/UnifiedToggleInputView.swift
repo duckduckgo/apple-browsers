@@ -768,7 +768,22 @@ final class UnifiedToggleInputView: UIView {
 
     func setMenuAlertVisible(_ isVisible: Bool, animated: Bool) {
         aiTabCollapsedMenuButton.setMenuAlertVisible(isVisible, animated: animated)
+        verticalBarMenuButton.setMenuAlertVisible(isVisible, animated: animated)
     }
+
+    /// iPhone Duo's vertical bar shows these in place of the fire and menu buttons beside the pill.
+    private(set) lazy var verticalBarFireButton: UIButton = {
+        let button = BrowserChromeButton.createToolbarButton(title: UserText.actionForgetAll, image: DesignSystemImages.Glyphs.Size24.fireSolid)
+        button.addTarget(self, action: #selector(fireTapped), for: .touchUpInside)
+        return button
+    }()
+
+    private(set) lazy var verticalBarMenuButton: UIButton = {
+        let button = BrowserChromeButton.createToolbarButton(title: UserText.menuButtonHint, image: DesignSystemImages.Glyphs.Size24.menuHamburger)
+        button.addTarget(self, action: #selector(appMenuTapped), for: .touchUpInside)
+        button.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(appMenuLongPressed)))
+        return button
+    }()
 
     private lazy var aiTabCollapsedMenuButton: UIButton = {
         let button = Self.makeAITabAccessoryButton(image: DesignSystemImages.Glyphs.Size24.menuHamburger,
@@ -1048,6 +1063,7 @@ final class UnifiedToggleInputView: UIView {
         }
         // Show the voice button as cleanly disabled (design-system icon tint) rather than dimmed.
         aiTabCollapsedMenuButton.isEnabled = !dimmed
+        verticalBarMenuButton.isEnabled = !dimmed
         // Block the text view from directly becoming first responder when the user taps the pill.
         textEntryView.isUserInteractionEnabled = !dimmed
         // Suppress the stop-generating button during onboarding — its red color is distracting even when dimmed.

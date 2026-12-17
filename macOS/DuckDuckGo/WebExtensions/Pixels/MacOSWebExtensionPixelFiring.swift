@@ -58,14 +58,6 @@ enum WebExtensionPixel: PixelKit.Event {
     case embeddedUpgraded(fromVersion: String?, toVersion: String?)
     case embeddedInstallError(error: Error)
 
-    // MARK: - DarkReader Extensions
-
-    case darkReaderInstalled
-    case darkReaderUpgraded(fromVersion: String?, toVersion: String?)
-    case darkReaderInstallError(error: Error)
-    case darkReaderEnabled
-    case darkReaderDisabled
-
     // MARK: - Ad Blocking Extension
 
     case adBlockingExtensionInstalled
@@ -93,7 +85,6 @@ enum WebExtensionPixel: PixelKit.Event {
 
     case stateChecked
     case embeddedNotLoaded
-    case darkReaderNotLoaded
     case adBlockingExtensionNotLoaded
     case adBlockingScriptletsNotFetched(extensionLoaded: Bool)
     // MARK: - Daily State
@@ -188,16 +179,6 @@ enum WebExtensionPixel: PixelKit.Event {
             return "m_mac_web_extension_embedded_upgraded"
         case .embeddedInstallError:
             return "m_mac_web_extension_embedded_install_error"
-        case .darkReaderInstalled:
-            return "m_mac_web_extension_dark_reader_installed"
-        case .darkReaderUpgraded:
-            return "m_mac_web_extension_dark_reader_upgraded"
-        case .darkReaderInstallError:
-            return "m_mac_web_extension_dark_reader_install_error"
-        case .darkReaderEnabled:
-            return "m_mac_web_extension_dark_reader_enabled"
-        case .darkReaderDisabled:
-            return "m_mac_web_extension_dark_reader_disabled"
         case .adBlockingExtensionInstalled:
             return "m_mac_web_extension_ad_blocking_installed"
         case .adBlockingExtensionUpgraded:
@@ -243,8 +224,6 @@ enum WebExtensionPixel: PixelKit.Event {
             return "web_extension_state_checked_macos"
         case .embeddedNotLoaded:
             return "web_extension_embedded_not_loaded_macos"
-        case .darkReaderNotLoaded:
-            return "web_extension_dark_reader_not_loaded_macos"
         case .adBlockingExtensionNotLoaded:
             return "web_extension_ad_blocking_not_loaded_macos"
         case .adBlockingScriptletsNotFetched:
@@ -322,7 +301,6 @@ enum WebExtensionPixel: PixelKit.Event {
         case .updateVerified(let pixelExtension), .updateApplied(let pixelExtension):
             return [Self.extensionParameterKey: pixelExtension.parameterValue]
         case .embeddedUpgraded(let fromVersion, let toVersion),
-             .darkReaderUpgraded(let fromVersion, let toVersion),
              .adBlockingExtensionUpgraded(let fromVersion, let toVersion):
             var params: [String: String] = [:]
             if let fromVersion {
@@ -437,36 +415,32 @@ private extension DuckDuckGoWebExtensionType {
     var installedPixel: WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedInstalled
-        case .darkReader: return .darkReaderInstalled
         case .adBlockingExtension: return .adBlockingExtensionInstalled
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 
     func upgradedPixel(fromVersion: String?, toVersion: String?) -> WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedUpgraded(fromVersion: fromVersion, toVersion: toVersion)
-        case .darkReader: return .darkReaderUpgraded(fromVersion: fromVersion, toVersion: toVersion)
         case .adBlockingExtension: return .adBlockingExtensionUpgraded(fromVersion: fromVersion, toVersion: toVersion)
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 
     func installErrorPixel(error: Error) -> WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedInstallError(error: error)
-        case .darkReader: return .darkReaderInstallError(error: error)
         case .adBlockingExtension: return .adBlockingExtensionInstallError(error: error)
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 
     var notLoadedPixel: WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedNotLoaded
-        case .darkReader: return .darkReaderNotLoaded
         case .adBlockingExtension: return .adBlockingExtensionNotLoaded
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 }

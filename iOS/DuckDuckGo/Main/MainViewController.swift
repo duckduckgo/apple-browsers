@@ -1170,7 +1170,6 @@ class MainViewController: UIViewController {
         }
         initTabButton()
         initBookmarksButton()
-        setUpUnifiedToggleInputIfNeeded()
         setUpDuckAIVoiceSessionTracker()
         configureStartupPresentation()
         previewsSource.prepare()
@@ -1737,15 +1736,32 @@ class MainViewController: UIViewController {
 
     func presentNetworkProtectionStatusSettingsModal(entryPoint: VPNEntryPoint, scrollToStrictRouting: Bool = false) {
         Task {
-            if let canShowVPNInUI = try? await subscriptionManager.isFeatureIncludedInSubscription(.networkProtection),
-               canShowVPNInUI {
+            // An expired plan can still list VPN even after the user loses the entitlement.
+            if (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) == true {
                 segueToVPN(source: entryPoint.screenSource, scrollToStrictRouting: scrollToStrictRouting)
+                return
+            }
+
+            // The entitlement check can sign the user out if token recovery fails.
+            if subscriptionManager.isUserAuthenticated {
+                presentSubscriptionSettingsOrPurchaseFlow(origin: entryPoint.subscriptionFunnelOrigin)
             } else {
-                let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
-                PixelKit.fire(entryPoint.subscriptionFunnelClickPixel(isSubscriptionActive), frequency: .dailyAndCount)
                 segueToDuckDuckGoSubscription(origin: entryPoint.subscriptionFunnelOrigin.rawValue)
             }
+
+            await entryPoint.fireSubscriptionFunnelClick(using: pixelFiring, subscriptionManager: subscriptionManager)
         }
+    }
+
+    private func presentSubscriptionSettingsOrPurchaseFlow(origin: SubscriptionFunnelOrigin) {
+        var isNewPresentation = false
+        launchSettings(completion: { settingsViewModel in
+            guard !isNewPresentation else { return }
+            Task { await settingsViewModel.refreshSubscriptionAndNavigateIfNeeded(origin: origin) }
+        }, configure: { settingsViewModel, _ in
+            isNewPresentation = true
+            settingsViewModel.initialSubscriptionOrigin = origin
+        })
     }
 
     func presentDataBrokerProtectionDashboard(freeScanEntryPoint: FreemiumDBPEntryPoint? = nil) {
@@ -2748,6 +2764,9 @@ class MainViewController: UIViewController {
         loadViewIfNeeded()
         guard !hasLoadedInitialView else { return }
         hasLoadedInitialView = true
+        // Not in viewDidLoad: a background scene loads the view while connecting, and this build is heavy enough
+        // to hit the scene-create watchdog. The first screen waits for the foreground, and this precedes its chrome.
+        setUpUnifiedToggleInputIfNeeded()
         loadInitialView(drawsIdleReturnNewTabPage: drawsIdleReturnNewTabPage)
         stageFocusedNewTabPageBeforeAppOpenIfAllowed(hasLaunchAction: hasLaunchAction)
         hasCompletedInitialLoad = true
@@ -4596,6 +4615,7 @@ class MainViewController: UIViewController {
                                                                                           style: .plain,
                                                                                           target: self,
                                                                                           action: #selector(closeAutofillModal))
+        autofillLoginListViewController.navigationItem.leftBarButtonItem?.accessibilityIdentifier = "Autofill.Passwords.Close"
         self.present(navigationController, animated: true, completion: nil)
 
         if selectedAccount == nil, let account = AppDependencyProvider.shared.autofillLoginSession.lastAccessedAccount {
@@ -9475,10 +9495,10 @@ extension MainViewController: TabDelegate {
         segueToSettingsAutofillWith(account: nil, card: nil, showCardManagement: true, source: source)
     }
 
-    func tabDidRequestSettingsToVPN(_ tab: TabViewController) {
+    func tabDidRequestSettingsToVPN(_ tab: TabViewController, origin: SubscriptionFunnelOrigin) {
         recordNewTabPageSessionMenuEntry(.menuVpn)
         noteNewTabPageSessionVPNStateBeforeLeaving()
-        segueToVPN(source: .browserMenu)
+        presentNetworkProtectionStatusSettingsModal(entryPoint: .browsingMenu(origin: origin))
     }
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController) {
@@ -10730,8 +10750,7 @@ extension MainViewController: OnboardingDelegate {
 
         appSettings.applyAdBlockingRolloutDuckPlayerDefaultsIfNeeded(rolloutActive: shouldApplyAdBlockingRolloutDuckPlayerDefault)
 
-        // Now that linear onboarding has finished, run the unified-toggle-input
-        // setup that was deferred at viewDidLoad.
+        // Now that linear onboarding has finished, make sure the unified toggle input is set up.
         setUpUnifiedToggleInputIfNeeded()
         if duckAIFireOnboardingFlow.state == .awaitingFirstResponse {
             onboardingCompletedWithDuckAITransition(controller: controller)

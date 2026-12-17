@@ -279,6 +279,7 @@ extension TabViewController {
     private func buildAutoFillEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         .regular(name: UserText.actionAutofillLogins,
                  image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.keyLogin : DesignSystemImages.Glyphs.Size24.key,
+                 accessibilityIdentifier: "Browser.Menu.Passwords",
                  action: { [weak self] in
             self?.onOpenAutofillLoginsAction()
         })
@@ -296,6 +297,7 @@ extension TabViewController {
     private func buildSettingsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         .regular(name: UserText.actionSettings,
                  image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.settings : DesignSystemImages.Glyphs.Size24.settings,
+                 accessibilityIdentifier: "Browser.Menu.Settings",
                  action: { [weak self] in
             self?.onBrowsingSettingsAction()
         })
@@ -1011,7 +1013,7 @@ extension TabViewController {
                                showStatusStringInDetail: Bool = false,
                                showPromoBadge: Bool,
                                origin: SubscriptionFunnelOrigin) -> BrowsingMenuEntry {
-        let vpnPromoHelper = VPNSubscriptionPromotionHelper(origin: origin)
+        let vpnPromoHelper = VPNSubscriptionPromotionHelper()
         let promoStatus = vpnPromoHelper.subscriptionPromoStatus
         var image: UIImage = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOff : DesignSystemImages.Glyphs.Size24.vpnUnlocked
         var showNotificationDot: Bool = true
@@ -1054,7 +1056,9 @@ extension TabViewController {
                                          customDotColor: customDotColor,
                                          detailText: showStatusStringInDetail ? detailText : nil,
                                          detailBadge: detailBadge) { [weak self, pixelFiring] in
-            self?.onOpenVPNAction(with: vpnPromoHelper)
+            if let self {
+                delegate?.tabDidRequestSettingsToVPN(self, origin: origin)
+            }
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
@@ -1063,21 +1067,6 @@ extension TabViewController {
             case .subscribed:
                 break
             }
-        }
-    }
-
-    private func onOpenVPNAction(with vpnPromoHelper: VPNSubscriptionPromotionHelper) {
-        switch vpnPromoHelper.subscriptionPromoStatus {
-        case .promo, .noPromo:
-            let urlComponents = vpnPromoHelper.subscriptionURLComponents()
-            NotificationCenter.default.post(
-                name: .settingsDeepLinkNotification,
-                object: SettingsViewModel.SettingsDeepLinkSection.subscriptionFlow(redirectURLComponents: urlComponents),
-                userInfo: nil
-            )
-            return
-        case .subscribed:
-            delegate?.tabDidRequestSettingsToVPN(self)
         }
     }
 

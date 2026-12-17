@@ -283,7 +283,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let window: ClosedRange<Int>
         let value: String
 
-        init(_ metric: Policy.Metric, _ window: ClosedRange<Int>, _ value: String = "1") {
+        init(_ metric: Policy.Metric, _ window: ClosedRange<Int>, _ value: String = "true") {
             self.metric = metric
             self.window = window
             self.value = value

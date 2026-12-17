@@ -35,7 +35,7 @@ final class ThemeVariantExperimentTests: XCTestCase {
             let experiment = ThemeVariantExperiment(featureFlagger: flagger, keyValueStore: MockKeyValueStore()) { name, metric, window, value in
                 XCTAssertEqual(name, "onboardingThemeVariantExperiment")
                 XCTAssertEqual(window, 0...14)
-                XCTAssertEqual(value, "1")
+                XCTAssertEqual(value, "true")
                 fired.append(metric)
             }
 

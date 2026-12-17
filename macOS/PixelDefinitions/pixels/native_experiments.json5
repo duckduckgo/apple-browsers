@@ -11,23 +11,23 @@
                 },
                 "onboarding_completed": {
                     "description": "Onboarding completed within D0-1 or D0-7, in either cohort",
-                    "enum": ["1"]
+                    "enum": ["true"]
                 },
                 "non_default_theme": {
                     "description": "An active user has a non-default browser theme in D5-7 or D8-14, in either cohort",
-                    "enum": ["1"]
+                    "enum": ["true"]
                 },
                 "customize_step_shown": {
                     "description": "The customization step was shown in D0-14, including control users who would have seen the theme row",
-                    "enum": ["1"]
+                    "enum": ["true"]
                 },
                 "theme_row_shown": {
                     "description": "The theme row was shown to a treatment user in D0-14",
-                    "enum": ["1"]
+                    "enum": ["true"]
                 },
                 "theme_row_skipped": {
                     "description": "A treatment user skipped the theme row in D0-14",
-                    "enum": ["1"]
+                    "enum": ["true"]
                 },
                 "theme_selected": {
                     "description": "A treatment user picked and kept a non-default theme different from the one they started onboarding with. Recorded at most once in D0-14.",

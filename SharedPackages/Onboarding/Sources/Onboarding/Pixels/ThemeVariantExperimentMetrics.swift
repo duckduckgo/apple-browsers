@@ -51,7 +51,7 @@ public final class ThemeVariantExperimentMetrics {
     public static let nonDefaultThemeWindows = [5...7, 8...14]
     public static let completionWindows = [0...1, 0...7]
     public static let interactionWindow = 0...14
-    private static let occurrenceValue = "1"
+    private static let occurrenceValue = "true"
 
     private enum SelectionState: Codable {
         case started(initialThemeVariant: String)

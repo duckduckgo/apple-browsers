@@ -1026,6 +1026,7 @@ class FloatingUIXCUITestCase: XCTestCase {
     }
 
     func verifyFloatingSwipeTabs() {
+        relaunchForSwipeTest(isEnabled: false)
         openPage(path: "/swipe-one", heading: Page.swipeOneHeading)
         tabSwitcherButton.press(forDuration: 0.8)
         let newTabButton = app.buttons["New Tab"]

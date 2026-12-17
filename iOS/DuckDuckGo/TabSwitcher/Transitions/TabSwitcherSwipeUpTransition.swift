@@ -181,6 +181,7 @@ final class TabSwitcherSwipeUpTransition: NSObject {
         guard !isActive,
               let mainViewController,
               TabSwitcherTransition.usesCardTransition(for: mainViewController),
+              !mainViewController.isTabSwitcherPresentationPending,
               mainViewController.tabSwitcherController == nil,
               mainViewController.presentedViewController == nil,
               let tab = mainViewController.tabManager.currentTabsModel.currentTab else { return false }
@@ -553,7 +554,10 @@ final class TabSwitcherSwipeUpTransition: NSObject {
         host.isUserInteractionEnabled = false
         previewTask?.cancel()
         previewTask = nil
-        guard let cardView else { return }
+        guard let cardView else {
+            tearDownOverlay()
+            return
+        }
         let spring = TabSwitcherTransition.Spring.swipeCancel
         let distance = screenBounds.maxY - cardView.cardFrame.maxY
         let relativeVelocity = abs(distance) > 1 ? max(-5, min(20, velocity / distance)) : 0

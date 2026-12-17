@@ -37,12 +37,10 @@ extension MainViewController {
             pan.maximumNumberOfTouches = 1
             pan.delegate = self
             view.addGestureRecognizer(pan)
-            // The omnibar collection view pages horizontally between tabs; it waits for a vertical swipe to fail.
-            viewCoordinator.navigationBarCollectionView?.panGestureRecognizer.require(toFail: pan)
         }
     }
 
-    func shouldBeginTabSwitcherSwipeUp(_ pan: UIPanGestureRecognizer) -> Bool {
+    var canBeginTabSwitcherSwipeUp: Bool {
         guard featureFlagger.isFeatureOn(.tabSwitcherSwipeUpGesture),
               appSettings.currentAddressBarPosition.isBottom,
               tabSwitcherSwipeUpTransition.canBegin,
@@ -53,7 +51,7 @@ extension MainViewController {
             return false
         }
 
-        return TabSwitcherSwipeUpGeometry.shouldBegin(velocity: pan.velocity(in: pan.view), translation: pan.translation(in: pan.view))
+        return true
     }
 
     /// Copies of the toolbar and the address bar, wherever it sits, in `window`'s coordinates.

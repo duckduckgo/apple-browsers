@@ -131,7 +131,7 @@ extension DebugScreensViewModel {
             .view(title: "Feature Flags", { _ in
                 FeatureFlagsMenuView()
             }),
-            .view(title: "UI Test Overrides", { _ in
+            .view(title: "UI Test Overrides", accessibilityIdentifier: "Debug.Screen.UITestOverrides", { _ in
                 UITestOverridesDebugView()
             }),
             .view(title: "ContentScope Experiments", { _ in

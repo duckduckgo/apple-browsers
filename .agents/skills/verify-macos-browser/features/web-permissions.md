@@ -88,7 +88,8 @@ Preconditions:
   request shows no prompt (opaque origin), and the fixture page has no such buttons. permission.site (the page
   `macOS/UITests/NewPermissionViewTests.swift` uses) has one button per permission ("Location", "Camera",
   "Notifications", "Pop-up"…). `AUTOMATION = True` for `navigate()`.
-- A VM run starts with no saved permission and Location Services off system-wide.
+- A VM run starts with no saved permission and Location Services off system-wide. Run `t17` only there: on a Mac
+  where DuckDuckGo has Location, Allow this visit gives permission.site the Mac's real location.
 
 Per sub-feature:
 
@@ -105,6 +106,9 @@ Per sub-feature:
   `NewPermissionViewTests.test_externalSchemePermissions_whenDenied_doesNotOpenExternalApp` covers Never allow.
 - `web-permissions-popups`: not driven. permission.site's "Pop-up" button is a user gesture (allowed). A delayed
   `window.open` page is what `NewPermissionViewPopupTests` use (a local test page), with automation off (above).
+  The pop-up counts as user-initiated until 6 s after the click (`userInitiatedPopupThreshold`); those tests lower it
+  to 2 s with `POPUP_TIMEOUT_OVERRIDE`, an app environment variable the harness doesn't set, so the page must wait
+  longer than 6 s (`popup-delayed.html` waits 3).
 - `web-permissions-autoplay`: not driven: needs a page with autoplaying video; the promo needs a pre-existing
   profile, which a wiped VM isn't.
 - `web-permissions-center`: driven by `examples/t17_web_permissions.py` (open, read the Location row, close by clicking

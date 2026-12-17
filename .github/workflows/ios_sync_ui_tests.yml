@@ -11,15 +11,9 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 1 * * *' # Run alongside the Maestro Sync workflow.
-  workflow_call:
-    inputs:
-      branch:
-        description: "Branch name"
-        type: string
-        required: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-ios-sync-ui-tests
+  group: ${{ github.workflow }}-ios-sync-ui-tests
   cancel-in-progress: false
 
 jobs:
@@ -45,8 +39,10 @@ jobs:
       uses: actions/checkout@v6
       with:
         submodules: recursive
-        ref: ${{ inputs.branch || github.sha }}
         persist-credentials: false
+
+    - name: Print macOS version
+      run: sw_vers
 
     - name: Select Xcode
       uses: ./.github/actions/select-xcode-version
@@ -58,12 +54,11 @@ jobs:
         preferred-versions: ${{ matrix.ios-version }}
         device-name: ${{ env.IPHONE_DEVICE_NAME }}
 
-    - name: Run native Sync tests
+    - name: Validate simulator selection
       env:
         DESTINATION: ${{ steps.simulator.outputs.destination }}
         REQUESTED_IOS: ${{ matrix.ios-version }}
         SELECTED_IOS: ${{ steps.simulator.outputs.ios-version }}
-        TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
       run: |
         set -euo pipefail
         exact_ios="${DESTINATION##*,OS=}"
@@ -76,20 +71,35 @@ jobs:
           exit 1
         fi
 
-        sync_class=$(jq -er '.sync | select(type == "string" and test("^[A-Za-z_][A-Za-z_0-9]*$"))' \
-          ../.github/ios-ui-test-selection.json)
-        work_dir=$(mktemp -d)
-        trap 'rm -rf "$work_dir"' EXIT
+    - name: Build for testing
+      id: build-for-testing
+      env:
+        DESTINATION: ${{ steps.simulator.outputs.destination }}
+      run: |
+        work_dir=$(mktemp -d "$RUNNER_TEMP/ios-sync.XXXXXX")
+        echo "work-dir=$work_dir" >> "$GITHUB_OUTPUT"
         derived_data="$work_dir/DerivedData"
-        result="$work_dir/Sync.xcresult"
         if ! xcodebuild build-for-testing -scheme "iOS UI Tests" -testPlan "UI Tests" \
           -destination "$DESTINATION" -derivedDataPath "$derived_data" \
-          -skipPackagePluginValidation -skipMacroValidation \
+          -skipPackagePluginValidation \
+          -skipMacroValidation \
+          COMPILATION_CACHE_ENABLE_CACHING=YES \
           OTHER_CODE_SIGN_FLAGS=--timestamp=none > "$work_dir/build.log" 2>&1; then
           echo "::error::Could not build the iOS UI Tests scheme."
           exit 1
         fi
 
+    - name: Run UI Tests
+      id: run-ui-tests
+      env:
+        DESTINATION: ${{ steps.simulator.outputs.destination }}
+        WORK_DIR: ${{ steps.build-for-testing.outputs.work-dir }}
+        TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
+      run: |
+        set -euo pipefail
+        sync_class=$(jq -er '.sync | select(type == "string" and test("^[A-Za-z_][A-Za-z_0-9]*$"))' \
+          ../.github/ios-ui-test-selection.json)
+        derived_data="$WORK_DIR/DerivedData"
         run_files=("$derived_data"/Build/Products/iOS\ UI\ Tests_UI\ Tests_*.xctestrun)
         if [[ ${#run_files[@]} != 1 || ! -f "${run_files[0]}" ]]; then
           echo "::error::Expected exactly one iPhone UI Tests run configuration."
@@ -100,8 +110,8 @@ jobs:
         test_command=(xcodebuild test-without-building -xctestrun "${run_files[0]}" \
           -destination "$DESTINATION" -parallel-testing-enabled NO "-only-testing:$sync_selector")
         if ! "${test_command[@]}" -enumerate-tests -test-enumeration-format json \
-          -test-enumeration-style flat -test-enumeration-output-path "$work_dir/discovery.json" \
-          > "$work_dir/discovery.log" 2>&1; then
+          -test-enumeration-style flat -test-enumeration-output-path "$WORK_DIR/discovery.json" \
+          > "$WORK_DIR/discovery.log" 2>&1; then
           echo "::error::Could not enumerate the native Sync tests."
           exit 1
         fi
@@ -110,23 +120,38 @@ jobs:
           | select(all(.values[].disabledTests[]?; .identifier | startswith($prefix) | not))
           | [.values[].enabledTests[]? | .identifier | select(startswith($prefix))]
           | unique | length | select(. > 0)
-          ' "$work_dir/discovery.json"); then
+          ' "$WORK_DIR/discovery.json"); then
           echo "::error::Discovery must find at least one enabled native Sync test and no disabled native Sync tests."
           exit 1
         fi
 
+        echo "expected-tests=$expected" >> "$GITHUB_OUTPUT"
+
         # XCTest diagnostics can include recovery material. Do not print or upload them.
-        if ! "${test_command[@]}" -resultBundlePath "$result" > "$work_dir/test.log" 2>&1; then
+        if ! "${test_command[@]}" -collect-test-diagnostics never \
+          -resultBundlePath "$WORK_DIR/Sync.xcresult" > "$WORK_DIR/test.log" 2>&1; then
           echo "::error::The native Sync tests failed."
           exit 1
         fi
 
-        if ! xcrun xcresulttool get test-results summary --path "$result" \
-          | jq -e --argjson expected "$expected" '
+    - name: Check test results
+      env:
+        WORK_DIR: ${{ steps.build-for-testing.outputs.work-dir }}
+        EXPECTED_TESTS: ${{ steps.run-ui-tests.outputs.expected-tests }}
+      run: |
+        set -o pipefail
+        if ! xcrun xcresulttool get test-results summary --path "$WORK_DIR/Sync.xcresult" \
+          | jq -e --argjson expected "$EXPECTED_TESTS" '
               .totalTestCount == $expected and .passedTests == $expected
               and .failedTests == 0 and .skippedTests == 0 and .expectedFailures == 0
             ' > /dev/null; then
-          echo "::error::The native Sync run did not pass all $expected discovered tests."
+          echo "::error::The native Sync run did not pass all $EXPECTED_TESTS discovered tests."
           exit 1
         fi
-        echo "Passed all $expected native Sync tests."
+        echo "Passed all $EXPECTED_TESTS native Sync tests." >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Remove private test output
+      if: always() && steps.build-for-testing.outputs.work-dir != ''
+      env:
+        WORK_DIR: ${{ steps.build-for-testing.outputs.work-dir }}
+      run: rm -rf -- "$WORK_DIR"

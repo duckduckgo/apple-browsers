@@ -148,7 +148,9 @@ extension TabViewController {
         let showsPreview = appSettings.longPressPreviews
         return UIContextMenuConfiguration(identifier: nil, previewProvider: { [weak self] in
             guard let self, showsPreview else { return nil }
-            let controller = self.buildLinkPage(for: url, errorPageHandler: self.specialErrorPageNavigationHandler)
+            let main = linkPreview == nil ? nil : self.parent as? MainViewController
+            let errorPageHandler = main?.tabManager.makeSpecialErrorPageNavigationHandler() ?? self.specialErrorPageNavigationHandler
+            let controller = self.buildLinkPage(for: url, isLinkAttachmentPreview: main != nil, errorPageHandler: errorPageHandler)
             linkPreview?.controller = controller
             return controller
         }, actionProvider: { [weak self] _ in
@@ -225,10 +227,9 @@ extension TabViewController {
             _ = await MultiTabAttachmentWaiter.firstValue(from: ready, timeout: 5)
         }
         guard let state = page.state(), matchesSelection(state), state.isLoaded, !state.isLoading, state.isAttachable,
-              !isBackgroundLinkAttachment || !specialErrorPageNavigationHandler.isSpecialErrorPageVisible,
-              let url = state.url else { return nil }
+              !hasLinkAttachmentError, let url = state.url else { return nil }
         let result = await page.collect(url) {
-            page.state()?.identity == state.identity
+            page.state()?.identity == state.identity && !self.hasLinkAttachmentError
         }
         guard case .collected(let context) = result else { return nil }
         return context.withTabId(tabModel.uid)
@@ -240,7 +241,7 @@ extension TabViewController {
         load(url: url)
     }
 
-    private func buildLinkPage(for url: URL, inBackground: Bool = false,
+    private func buildLinkPage(for url: URL, inBackground: Bool = false, isLinkAttachmentPreview: Bool = false,
                                errorPageHandler: SpecialErrorPageManaging) -> TabViewController {
         let tab = Tab(link: Link(title: nil, url: url), fireTab: self.tabModel.fireTab)
         let tabController = TabViewController.loadFromStoryboard(
@@ -281,6 +282,7 @@ extension TabViewController {
             sitePermissionsEnabled: isSitePermissionsEnabled)
 
         tabController.isLinkPreview = true
+        tabController.isLinkAttachmentPreview = isLinkAttachmentPreview
         tabController.isBackgroundLinkAttachment = inBackground
         let configuration = WKWebViewConfiguration.nonPersistent()
         configuration.websiteDataStore = webView.configuration.websiteDataStore

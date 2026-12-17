@@ -263,10 +263,16 @@ class TabViewController: UIViewController {
     let tabInteractionStateSource: TabInteractionStateSource?
 
     var isLinkPreview = false
+    var isLinkAttachmentPreview = false
     var isBackgroundLinkAttachment = false
     var imageLongPressMenu: ImageLongPressMenu?
     var longPressLinkPreview: LongPressLinkPreview?
     var linkPreviewNavigationCancellable: AnyCancellable?
+    private var failedLinkPreviewNavigationID: UUID?
+
+    var hasLinkAttachmentError: Bool {
+        failedLinkPreviewNavigationID == pageContextNavigationID || specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+    }
 
     // A workaround for an issue when in some cases webview reports `isLoading == true` when it was stoppped.
     var isLoading: Bool {
@@ -3769,6 +3775,9 @@ extension TabViewController: WKNavigationDelegate {
 
         let isSuccessfulResponse = httpResponse?.isSuccessfulResponse ?? false
         lastHttpStatusCode = httpResponse?.statusCode
+        if isLinkAttachmentPreview, navigationResponse.isForMainFrame {
+            failedLinkPreviewNavigationID = isSuccessfulResponse ? nil : pageContextNavigationID
+        }
 
         if isBackgroundLinkAttachment {
             guard navigationResponse.canShowMIMEType, !shouldTriggerDownloadAction(for: navigationResponse),

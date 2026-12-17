@@ -96,6 +96,7 @@ final class MainWindowController: NSWindowController {
         subscribeToResolutionChange()
         subscribeToFullScreenToolbarChanges()
         subscribeToTabSidebarSetting()
+        subscribeToTabSidebarSplitSetting()
         subscribeToKeyWindow()
         subscribeToThemeChanges()
         subscribeToEffectiveAppearance()
@@ -242,6 +243,25 @@ final class MainWindowController: NSWindowController {
             .store(in: &cancellables)
     }
 
+    /// PROTOTYPE: rebuilds the sidebar when the split setting changes.
+    private func subscribeToTabSidebarSplitSetting() {
+        guard !mainViewController.isInPopUpWindow else { return }
+        appearancePreferences.$tabSidebarSplitsPinnedTabs
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, isTabSidebarMode else { return }
+                setTabSidebarMode(false)
+                setTabSidebarMode(true)
+            }
+            .store(in: &cancellables)
+    }
+
+    private var isTabSidebarSplit: Bool {
+        isTabSidebarMode && appearancePreferences.tabSidebarSplitsPinnedTabs
+    }
+
     private func setTabSidebarMode(_ isEnabled: Bool) {
         guard isEnabled != isTabSidebarMode else { return }
         isTabSidebarMode = isEnabled
@@ -303,10 +323,11 @@ final class MainWindowController: NSWindowController {
         }
         // Empty toolbar ensures that window buttons are centered vertically
         window?.toolbar = NSToolbar()
-        window?.toolbar?.showsBaselineSeparator = !isTabSidebarMode
+        let isNavigationBarTopRow = isTabSidebarMode && !isTabSidebarSplit
+        window?.toolbar?.showsBaselineSeparator = !isNavigationBarTopRow
         // `.unified` is as tall as the navigation bar, so the traffic lights center on it.
-        window?.toolbarStyle = isTabSidebarMode ? .unified : .unifiedCompact
-        window?.titlebarSeparatorStyle = isTabSidebarMode ? .none : .automatic
+        window?.toolbarStyle = isNavigationBarTopRow ? .unified : .unifiedCompact
+        window?.titlebarSeparatorStyle = isNavigationBarTopRow ? .none : .automatic
         moveTabBarView(toTitlebarView: true)
         updateTabSidebarTrafficLightMetrics()
     }
@@ -490,7 +511,7 @@ extension MainWindowController: ThemeUpdateListening {
 
     /// With the tab sidebar, the navigation bar draws under the titlebar itself.
     private func titlebarBackgroundColor(theme: ThemeStyleProviding) -> NSColor {
-        isTabSidebarMode ? .clear : theme.colorsProvider.baseBackgroundColor
+        isTabSidebarMode && !isTabSidebarSplit ? .clear : theme.colorsProvider.baseBackgroundColor
     }
 }
 

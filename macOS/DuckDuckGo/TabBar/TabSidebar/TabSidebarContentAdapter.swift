@@ -37,6 +37,10 @@ final class TabSidebarContentAdapter {
     /// Shows or hides a tab's crash explanation, as the tab bar does from `TabCrashIndicatorModel.isShowingPopover`.
     var onCrashInfoChange: (TabIdentifier, _ isShown: Bool) -> Void = { _, _ in }
     var isBurner: Bool { tabCollectionViewModel.isBurner }
+    /// PROTOTYPE: lists only pinned tabs; the tab bar keeps the rest.
+    var showsOnlyPinned = false {
+        didSet { rebuild() }
+    }
 
     private let tabCollectionViewModel: TabCollectionViewModel
     private let closeTab: (TabIndex) -> Void
@@ -222,7 +226,7 @@ final class TabSidebarContentAdapter {
 
     private func rebuild() {
         let pinned = pinnedViewModels()
-        let unpinned = unpinnedViewModels()
+        let unpinned = showsOnlyPinned ? [] : unpinnedViewModels()
         resubscribe(to: pinned + unpinned)
 
         let content = TabSidebarContent(pinned: pinned.map(item),

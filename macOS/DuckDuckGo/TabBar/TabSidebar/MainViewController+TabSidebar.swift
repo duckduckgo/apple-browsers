@@ -23,6 +23,7 @@ extension MainViewController {
     /// Swaps the tab bar for the tab sidebar, or back. Pop-up windows keep the tab bar hidden and get no sidebar.
     func setTabSidebarEnabled(_ isEnabled: Bool) {
         guard !isInPopUpWindow else { return }
+        let splitsPinnedTabs = NSApp.delegateTyped.appearancePreferences.tabSidebarSplitsPinnedTabs
         if isEnabled, tabSidebarViewController == nil {
             let adapter = TabSidebarContentAdapter(tabCollectionViewModel: tabCollectionViewModel,
                                                    closeTab: { [weak self] index in self?.tabBarViewController.closeTabFromSidebar(at: index) },
@@ -30,6 +31,7 @@ extension MainViewController {
                 guard let self else { return }
                 tabBarViewController.moveToNewWindow(unpinnedIndex: index, droppingPoint: point, burner: tabCollectionViewModel.isBurner)
             })
+            adapter.showsOnlyPinned = splitsPinnedTabs
             adapter.contextMenu = { [weak self, weak adapter] id in
                 guard let self, let index = adapter?.tabIndex(of: id) else { return nil }
                 return tabBarViewController.tabSidebarMenu(for: index)
@@ -42,12 +44,14 @@ extension MainViewController {
             }
             sidebar.hideTabPreview = { [weak self] in self?.tabBarViewController.hideTabPreview(allowQuickRedisplay: true) }
             tabSidebarViewController = sidebar
-            tabBarViewController.setHiddenForTabSidebar(true)
+            mainView.isTabSidebarSplitLayout = splitsPinnedTabs
+            tabBarViewController.setPinnedTabsHiddenForTabSidebar(splitsPinnedTabs)
+            tabBarViewController.setHiddenForTabSidebar(!splitsPinnedTabs)
             sidebar.install(in: mainView, parent: self, navigationBar: navigationBarViewController)
             if view.window?.isFullScreen == true, !NSApp.delegateTyped.appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
                 sidebar.handle(.fullScreen(true))
             }
-            moveTabBarButtons(toNavigationBar: true)
+            moveTabBarButtons(toNavigationBar: !splitsPinnedTabs)
             navigationBarViewController.setTabSidebarLayout(true)
         } else if !isEnabled, let sidebar = tabSidebarViewController {
             sidebar.uninstall()
@@ -55,6 +59,8 @@ extension MainViewController {
             moveTabBarButtons(toNavigationBar: false)
             navigationBarViewController.setTabSidebarLayout(false)
             tabBarViewController.setHiddenForTabSidebar(false)
+            tabBarViewController.setPinnedTabsHiddenForTabSidebar(false)
+            mainView.isTabSidebarSplitLayout = false
         }
     }
 

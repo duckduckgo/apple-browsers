@@ -222,6 +222,10 @@ extension Preferences {
                         ToggleMenuItem(UserText.showTabsInSidebar, isOn: Binding(get: { model.showTabsInSidebar },
                                                                                   set: { model.setShowTabsInSidebar($0, source: .settings) }))
                             .accessibilityIdentifier("Preferences.AppearanceView.showTabsInSidebarToggle")
+                        // PROTOTYPE: copy not localized.
+                        ToggleMenuItem("Keep only pinned tabs in the sidebar", isOn: $model.tabSidebarSplitsPinnedTabs)
+                            .disabled(!model.showTabsInSidebar)
+                            .accessibilityIdentifier("Preferences.AppearanceView.tabSidebarSplitsPinnedTabsToggle")
                     }
                 }
 

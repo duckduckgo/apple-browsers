@@ -986,6 +986,22 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
     }
 
+    // MARK: - PROTOTYPE: split layout
+
+    private lazy var pinnedTabsCollapsedConstraint = pinnedTabsContainerView.widthAnchor.constraint(equalToConstant: 0)
+
+    /// Hides the pinned tabs while the tab sidebar shows them.
+    func setPinnedTabsHiddenForTabSidebar(_ isHidden: Bool) {
+        guard isHidden != pinnedTabsCollapsedConstraint.isActive else { return }
+        if isHidden {
+            pinnedTabsCollectionView?.removeFromSuperview()
+        } else {
+            layoutPinnedTabsCollectionView()
+        }
+        pinnedTabsContainerView.isHidden = isHidden
+        pinnedTabsCollapsedConstraint.isActive = isHidden
+    }
+
     // MARK: - Trailing buttons
 
     /// Moves the Fire button and its neighbours to the end of `stack` and the Duck.ai controls to `duckAIStack`, or all back to the tab bar when `stack` is `nil`.

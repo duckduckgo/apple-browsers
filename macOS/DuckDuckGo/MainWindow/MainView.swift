@@ -335,7 +335,7 @@ final class MainView: NSView {
     }
 
     private func updateTabBarRow(animated: Bool) {
-        let isShown = isTabBarRequested && !isTabSidebarLayout
+        let isShown = isTabBarRequested && (!isTabSidebarLayout || isTabSidebarSplitLayout)
         var tabBarHeightConstraint = tabBarHeightConstraint
         var navigationBarTopConstraint = navigationBarTopConstraint
         if animated {
@@ -347,6 +347,11 @@ final class MainView: NSView {
     }
 
     // MARK: - Tab Sidebar
+
+    /// PROTOTYPE: the sidebar holds pinned tabs only, so the tab bar row stays.
+    var isTabSidebarSplitLayout = false {
+        didSet { updateTabBarRow(animated: false) }
+    }
 
     /// With the tab sidebar on, the tab bar row goes away and the navigation bar becomes the content column's top row.
     var isTabSidebarLayout = false {

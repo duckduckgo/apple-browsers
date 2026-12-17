@@ -483,11 +483,13 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         let store = DuckAiUsageLimitsStore(storageHandler: duckAiStorageHandlerProvider(burnerMode),
                                            featureFlagger: featureFlagger)
         usageLimitsCancellables.removeAll()
+        let selectedModelIdProvider: () -> String? = { [weak self] in self?.selectedModelId }
         usageWarningViewModel = store.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: availableModelsProvider,
-                currentModelIdProvider: { [weak self] in self?.selectedModelId }
+                currentModelIdProvider: selectedModelIdProvider
             ),
+            selectedModelId: selectedModelIdProvider,
             isTrialEligible: isTrialEligibleProvider,
             allowsSubscriptionUpsell: allowsSubscriptionUpsellProvider,
             isFireMode: { burnerMode.isBurner }

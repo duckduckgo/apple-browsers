@@ -218,8 +218,11 @@ public final class GeolocationUserScript: NSObject, Subfeature {
     /// Settings for the page-world feature. Without them the feature leaves the page untouched.
     /// With them it hardens the page API at document start, so inject them only into tab web views;
     /// `duck.ai` and its subdomains remain untouched.
-    public var featureSettings: [String: Any] {
-        ["capability": Self.capabilityToken]
+    public var featureSettings: [String: Any] { Self.featureSettings }
+
+    /// `featureSettings`, for a configuration built before any tab has made its script. They are the same for every instance.
+    public static var featureSettings: [String: Any] {
+        ["capability": capabilityToken]
     }
 
     /// Settings for the isolated-world policy feature. Without them it does not run.

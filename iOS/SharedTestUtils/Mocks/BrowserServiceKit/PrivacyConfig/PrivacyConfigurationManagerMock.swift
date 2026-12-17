@@ -139,9 +139,7 @@ class PrivacyConfigurationManagerMock: PrivacyConfigurationManaging {
         fatalError("not implemented")
     }
 
-    var currentConfig: Data {
-        Data()
-    }
+    var currentConfig = Data()
 
     var updatesSubject = PassthroughSubject<Void, Never>()
     var updatesPublisher: AnyPublisher<Void, Never> {

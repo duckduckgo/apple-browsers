@@ -285,7 +285,9 @@ final class MainViewController: NSViewController {
             pixelFiring: pixelFiring,
             currentPageContextProvider: { [weak tabCollectionViewModel] in
                 tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
-            }
+            },
+            featureFlagger: featureFlagger,
+            summarizePrompt: { NSApp.delegateTyped.selectionSkillActions.summarizePrompt() }
         )
 
         aiChatTranslator = AIChatTranslator(
@@ -301,7 +303,9 @@ final class MainViewController: NSViewController {
             },
             pageContentExtractor: { tab in
                 await AIChatUserScriptHandler.extractPageContext(from: tab)
-            }
+            },
+            featureFlagger: featureFlagger,
+            translatePrompt: { NSApp.delegateTyped.selectionSkillActions.translatePrompt(into: $0) }
         )
 
         aiChatSelectionContextAttacher = AIChatSelectionContextAttacher(

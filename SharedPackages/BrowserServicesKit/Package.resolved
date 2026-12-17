@@ -1,5 +1,5 @@
 {
-  "originHash" : "bbe533ff308914845d27f92b96d41c254445747bfe677d9d01294acd9364d7dc",
+  "originHash" : "65c710a01c501093dc0b65319a6a1226aa7b6ebb1a857ebb119407ce2e7e583e",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "a6cf527b218b39fad618387f8bb087fa067c9b0e",
-        "version" : "9.12.1"
+        "revision" : "52fb749ab1900175441eec1329df5bd92106650e",
+        "version" : "9.13.0"
       }
     },
     {

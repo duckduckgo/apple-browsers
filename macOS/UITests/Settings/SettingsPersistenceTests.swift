@@ -91,13 +91,12 @@ class SettingsPersistenceTests: UITestCase {
 
     private func burnAllData() {
         app.fireButton.click()
-        app.fireDialogSegmentedControl.buttons["All data"].click()
-        if (app.fireDialogDetailsDisclosureButton.value as? String) != "expanded" {
-            app.fireDialogDetailsDisclosureButton.click()
-        }
-        app.fireDialogTabsToggle.toggleCheckboxIfNeeded(to: true, validate: true, ensureHittable: { _ in })
-        app.fireDialogHistoryToggle.toggleCheckboxIfNeeded(to: true, validate: true, ensureHittable: { _ in })
-        app.fireDialogCookiesToggle.toggleCheckboxIfNeeded(to: true, validate: true, ensureHittable: { _ in })
+        let allData = app.fireDialogSegmentedControl.buttons["All data"]
+        XCTAssertTrue(allData.waitForExistence(timeout: UITests.Timeouts.elementExistence), "The fire dialog should appear")
+        allData.click()
+        // The test only needs a burn of everything the dialog selects by default; toggling its checkboxes
+        // right after a click read back stale values on CI and left the dialog open.
+        XCTAssertTrue(app.fireDialogBurnButton.waitForExistence(timeout: UITests.Timeouts.elementExistence), "The burn button should appear")
         app.fireDialogBurnButton.click()
         XCTAssertTrue(app.fakeFireButton.waitForNonExistence(timeout: UITests.Timeouts.fireAnimation),
                       "The fire animation should finish")

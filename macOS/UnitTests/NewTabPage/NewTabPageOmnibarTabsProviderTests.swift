@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Testing
 import AIChat
 import NewTabPage
@@ -83,5 +84,17 @@ struct NewTabPageOmnibarTabsProviderTests {
             #expect(reply.pageContext?.data == "JVBERi0=")
             #expect(reply.error == nil)
         }
+    }
+
+    @available(macOS 13, *)
+    @Test("A tab title falls back to the host, then the full URL, when empty or missing", .timeLimit(.minutes(1)))
+    func displayTitleFallsBack() throws {
+        let web = try #require(URL(string: "https://a.example/doc.pdf"))
+        let file = try #require(URL(string: "file:///Users/me/doc.pdf"))
+
+        #expect(NewTabPageOmnibarTabsProvider.displayTitle("Doc", url: web) == "Doc")
+        #expect(NewTabPageOmnibarTabsProvider.displayTitle("", url: web) == "a.example")
+        #expect(NewTabPageOmnibarTabsProvider.displayTitle(nil, url: web) == "a.example")
+        #expect(NewTabPageOmnibarTabsProvider.displayTitle("", url: file) == "file:///Users/me/doc.pdf")
     }
 }

@@ -58,11 +58,17 @@ final class NewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
 
             return NewTabPageDataModel.OmnibarTabMetadata(
                 tabId: tab.uuid,
-                title: tab.title ?? url.host ?? "",
+                title: Self.displayTitle(tab.title, url: url),
                 url: url.absoluteString,
                 favicon: favicon
             )
         }
+    }
+
+    /// A PDF tab's title is empty, not nil, and a `file://` URL has no host. Same fallback as the address bar's tab picker.
+    static func displayTitle(_ title: String?, url: URL) -> String {
+        guard let title, !title.isEmpty else { return url.host ?? url.absoluteString }
+        return title
     }
 
     @MainActor

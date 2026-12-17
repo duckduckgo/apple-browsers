@@ -2330,6 +2330,8 @@ struct OnboardingQuickSetupRoutingTests {
     private let featureFlagger = MockFeatureFlagger()
     private let resumeStore = MockKeyValueStore()
     private let pipManager = MockSystemSettingsPiPTutorialManager()
+    private let searchExperience = OnboardingSearchExperience(keyValueStore: MockKeyValueStore())
+    private let personalizationManager = MockOnboardingPersonalizationManager()
 
     init() {
         onboardingManager.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
@@ -2476,6 +2478,109 @@ struct OnboardingQuickSetupRoutingTests {
         #expect(decision.shouldShowOnboarding)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing with no pick in the Address bar sheet turns on Search & AI", .timeLimit(.minutes(1)))
+    func startBrowsingWithoutPickTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeQuickSetupSUT()
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(sut.quickSetupViewModel.rows.contains { $0.item == .addressBarMode })
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+        #expect(aiChatSettings.isAIChatAddressBarUserSettingsEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing after picking Search only turns off the Duck.ai toggle and leaves the AI button", .timeLimit(.minutes(1)))
+    func startBrowsingAfterSearchOnlyTurnsOffToggleOnly() {
+        personalizationManager.isDuckAIEnabled = true
+        let aiChatSettings = makeAIChatSettings()
+        let addressBarBefore = aiChatSettings.isAIChatAddressBarUserSettingsEnabled
+        let sut = makeQuickSetupSUT()
+        sut.quickSetupViewModel.rowTapped(.addressBarMode)
+        sut.quickSetupViewModel.searchExperiencePickerViewModel.isSearchAndAIChatEnabled.wrappedValue = false
+        sut.quickSetupViewModel.presentedSheet = nil
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(!aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+        #expect(aiChatSettings.isAIChatAddressBarUserSettingsEnabled == addressBarBefore)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In a Duck.ai flow, which has no Address bar row, Start Browsing turns on Search & AI", .timeLimit(.minutes(1)))
+    func duckAIFlowStartBrowsingTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        onboardingManager.selectsSearchAndAI = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeQuickSetupSUT()
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(!sut.quickSetupViewModel.rows.contains { $0.item == .addressBarMode })
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Start Browsing on the skip screen turns on Search & AI as before", .timeLimit(.minutes(1)))
+    func legacyStartBrowsingTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.confirmSkipOnboardingAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+    }
+
+    private func makeQuickSetupSUT() -> OnboardingIntroViewModel {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+        return sut
+    }
+
+    private func makeAIChatSettings() -> AIChatSettings {
+        AIChatSettings(
+            privacyConfigurationManager: PrivacyConfigurationManagerMock(),
+            debugSettings: MockAIChatDebugSettings(),
+            keyValueStore: MockKeyValueStore(),
+            notificationCenter: NotificationCenter(),
+            featureFlagger: MockFeatureFlagger(),
+            pixelFiring: nil
+        )
+    }
+
+    /// What the app does once Start Browsing has turned the Dax dialogs off.
+    private func applySearchExperienceChoice(to aiChatSettings: AIChatSettings) {
+        let daxDialogsSettings = MockDaxDialogsSettings()
+        daxDialogsSettings.isDismissed = true
+        let daxDialogs = DaxDialogs(
+            settings: daxDialogsSettings,
+            entityProviding: MockEntityProvider(),
+            variantManager: MockVariantManager(isSupportedReturns: true),
+            timeLimit: makeUnexpiredContextualOnboardingTimeLimit(),
+            timeLimitReporter: OnboardingPixelReporterMock()
+        )
+        let handler = OnboardingSearchExperienceSelectionHandler(
+            daxDialogs: daxDialogs,
+            aiChatSettings: aiChatSettings,
+            onboardingSearchExperienceProvider: searchExperience
+        )
+        daxDialogs.isDismissedPublisher.send(true)
+        withExtendedLifetime(handler) {}
+    }
+
     private func makeSUT() -> OnboardingIntroViewModel {
         OnboardingIntroViewModel(
             defaultBrowserManager: MockDefaultBrowserManager(),
@@ -2484,14 +2589,14 @@ struct OnboardingQuickSetupRoutingTests {
             onboardingManager: onboardingManager,
             systemSettingsPiPTutorialManager: pipManager,
             currentOnboardingStep: .introDialog(isReturningUser: true),
-            onboardingSearchExperienceProvider: MockOnboardingSearchExperienceProvider(),
+            onboardingSearchExperienceProvider: searchExperience,
             appIconProvider: { .defaultAppIcon },
             addressBarPositionStore: AddressBarPositionStore(.top),
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettings,
             contentProvider: MockOnboardingIntroContentProvider(),
-            personalizationManager: MockOnboardingPersonalizationManager(),
+            personalizationManager: personalizationManager,
             aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
             tryVPNFollowUpProvider: MockOnboardingTryVPNFollowUpProvider(),
             nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),

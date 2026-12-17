@@ -79,11 +79,20 @@ extension OnboardingView {
             )
             .onBubbleVisibilityChanged(isVisible: $isVisible, shouldStartTyping: $shouldStartTyping, showContent: $showContent)
             .sheet(item: $model.presentedSheet) { sheet in
-                switch sheet {
-                case .addressBarPosition:
-                    QuickSetupAddressBarPositionSheet(pickerViewModel: model.addressBarPositionPickerViewModel)
-                        .applyOnboardingTheme(.rebranding2026, stepProgressTheme: .rebranding2026)
+                Group {
+                    switch sheet {
+                    case .addressBarPosition:
+                        QuickSetupSheetContainer(
+                            title: UserText.Onboarding.QuickSetup.addressBarPositionSheetTitle,
+                            footnote: UserText.Onboarding.QuickSetup.addressBarPositionSheetFootnote
+                        ) {
+                            QuickSetupAddressBarPositionTiles(viewModel: model.addressBarPositionPickerViewModel)
+                        }
+                    case .addressBarMode:
+                        QuickSetupAddressBarModeSheet(viewModel: model.searchExperiencePickerViewModel)
+                    }
                 }
+                .applyOnboardingTheme(.rebranding2026, stepProgressTheme: .rebranding2026)
             }
         }
 
@@ -226,14 +235,29 @@ private enum QuickSetupSheetMetrics {
     static let topPadding = closeButtonPadding + closeButtonSize + closeButtonToTitle
 }
 
-/// The tiles save the position on each tap, so Done, the close button and a swipe down all keep the last pick.
-private struct QuickSetupAddressBarPositionSheet: View {
+private struct QuickSetupAddressBarModeSheet: View {
+    @ObservedObject var viewModel: OnboardingSearchExperiencePickerViewModel
+
+    var body: some View {
+        QuickSetupSheetContainer(
+            title: UserText.Onboarding.QuickSetup.addressBarModeSheetTitle,
+            footnote: UserText.Onboarding.SearchExperience.footer
+        ) {
+            OnboardingView.OnboardingSearchExperiencePicker(isDuckAISelected: viewModel.isSearchAndAIChatEnabled)
+        }
+    }
+}
+
+/// Each picker saves its setting on every tap, so Done, the close button and a swipe down all keep the last pick.
+private struct QuickSetupSheetContainer<Picker: View>: View {
     @Environment(\.onboardingTheme) private var onboardingTheme
     @Environment(\.dismiss) private var dismiss
 
     @State private var contentHeight: CGFloat = 0
 
-    let pickerViewModel: OnboardingAddressBarPositionPickerViewModel
+    let title: String
+    let footnote: String
+    @ViewBuilder let picker: () -> Picker
 
     var body: some View {
         Group {
@@ -267,15 +291,15 @@ private struct QuickSetupAddressBarPositionSheet: View {
 
     private var content: some View {
         VStack(spacing: QuickSetupSheetMetrics.spacing) {
-            Text(UserText.Onboarding.QuickSetup.addressBarPositionSheetTitle)
+            Text(title)
                 .font(onboardingTheme.typography.title)
                 .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            QuickSetupAddressBarPositionTiles(viewModel: pickerViewModel)
+            picker()
 
-            Text(UserText.Onboarding.QuickSetup.addressBarPositionSheetFootnote)
+            Text(footnote)
                 .font(onboardingTheme.typography.small)
                 .foregroundColor(Color(designSystemColor: .textSecondary))
                 .multilineTextAlignment(.center)

@@ -89,6 +89,7 @@ enum QuickSetupRowIcon: Equatable {
 /// The default browser row opens iOS Settings, not a sheet.
 enum QuickSetupSheet: Identifiable {
     case addressBarPosition
+    case addressBarMode
 
     var id: Self { self }
 }
@@ -120,6 +121,7 @@ final class QuickSetupViewModel: ObservableObject {
     }
 
     private(set) lazy var addressBarPositionPickerViewModel = OnboardingAddressBarPositionPickerViewModel(addressBarPositionManager: addressBarPositionStore)
+    private(set) lazy var searchExperiencePickerViewModel = OnboardingSearchExperiencePickerViewModel(searchExperienceProvider: searchExperienceProvider)
 
     private let visibleItems: [QuickSetupItem]
     private let addressBarPositionStore: AddressBarPositionManaging
@@ -174,10 +176,17 @@ final class QuickSetupViewModel: ObservableObject {
             openDefaultBrowserSettings()
         case .addressBarPosition:
             presentedSheet = .addressBarPosition
-        case .addToDock, .addressBarMode:
+        case .addressBarMode:
+            presentedSheet = .addressBarMode
+        case .addToDock:
             // Each opens its sheet in a follow-up change.
             break
         }
+    }
+
+    /// What "Start Browsing" saves for the Duck.ai toggle: the sheet's choice when the Address bar row shows, else Search & AI.
+    var enablesAIChatSearchInput: Bool {
+        visibleItems.contains(.addressBarMode) ? searchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding : true
     }
 
     /// iOS rate-limits the default browser check, so check once per tap on the row.

@@ -45,7 +45,9 @@ Permanently" (`bookmarksReorderByName`, on by default).
     selected URL.
   - Cmd+D, the menu item and More options create the bookmark at once (in the last folder used) and open the
     popover; the star of an unbookmarked page does the same.
-- `bookmarks-edit-popover`: the star of a bookmarked page, or any add path above on a bookmarked page. Ids:
+- `bookmarks-edit-popover`: the star of a bookmarked page, or Cmd+D, Bookmark This Page… or the page's Bookmark Page
+  on a bookmarked page (not a link's Add Link to Bookmarks, which ignores a duplicate, nor History, which hides its
+  add for a bookmarked URL). Ids:
   `bookmark.add.name.textfield`, `bookmark.add.folder.dropdown` (an `AXPopUpButton`, value the folder name; its items
   are `_popUpItemAction:` titled by folder), `bookmark.add.new.folder.button`, `bookmark.add.add.to.favorites.button`
   (checkbox, value 0/1), `BookmarkDialogButtonsView.otherButton` ("Delete"), `BookmarkDialogButtonsView.defaultButton`
@@ -75,7 +77,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
 - `bookmarks-menu`: the menu bar item `MainMenu.bookmarks`: "Bookmark This Page…", "Bookmark All Tabs…"
   (`bookmarkAllOpenTabs:`, Shift+Cmd+D), "Manage Bookmarks" (`MainMenu.manageBookmarksMenuItem`, Opt+Cmd+B), Bookmarks
   Bar, "Import Bookmarks" (`openImportBookmarksWindow:`), "Export Bookmarks…" (`openExportBookmarks:`), Favorites,
-  then the bookmarks: each `openBookmark:` titled by name, folders as submenus with "Open All in Tabs".
+  then the bookmarks: each `openBookmark:` titled by name, folders as submenus with "Open in New Tabs" (`openAllInTabs:`, only when the folder holds two or more bookmarks
+  directly).
 - `bookmarks-panel`: View → "Show Bookmarks Shortcut" (`toggleBookmarksShortcut:`, Shift+Cmd+K) pins
   `NavigationBarViewController.bookmarkListButton` ("Bookmarks"); press it, or More options → Bookmarks → "Open
   Bookmarks Panel" (`openBookmarks:`). Ids: `BookmarkListViewController.newFolderButton`, `.sortBookmarksButton`,

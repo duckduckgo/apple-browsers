@@ -81,7 +81,8 @@ listing stored permissions, not a user path).
 Preconditions:
 
 - `FLAGS = {"websitePermissionsPrompts": True}`; add `webNotifications` for notifications and `popupBlocking` for
-  the pop-up heuristics.
+  the pop-up heuristics. Pop-up blocking needs `AUTOMATION = False`: an automation port makes the app a WebDriver
+  session, which lets every pop-up through (`PopupHandlingTabExtension.swift`); load the page through the address bar.
 - `LIVE = ["permission.site"]`: the requests need a secure-context page that calls the APIs. A `data:` page's
   request shows no prompt (opaque origin), and the fixture page has no such buttons. permission.site (the page
   `macOS/UITests/NewPermissionViewTests.swift` uses) has one button per permission ("Location", "Camera",
@@ -102,16 +103,15 @@ Per sub-feature:
   (Mail is installed); permission.site has no such link, and a `data:` page wasn't tried for it.
   `NewPermissionViewTests.test_externalSchemePermissions_whenDenied_doesNotOpenExternalApp` covers Never allow.
 - `web-permissions-popups`: not driven. permission.site's "Pop-up" button is a user gesture (allowed). A delayed
-  `window.open` page is what `NewPermissionViewTests.test_popupPermissions_*` use (a local test page).
+  `window.open` page is what `NewPermissionViewPopupTests` use (a local test page), with automation off (above).
 - `web-permissions-autoplay`: not driven: needs a page with autoplaying video; the promo needs a pre-existing
   profile, which a wiped VM isn't.
 - `web-permissions-center`: driven by `examples/t17_web_permissions.py` (open, read the Location row, close by clicking
   the button again). Changing a decision through the pop-up and Remove: not driven.
-- `web-permissions-settings`: not driven by a proof: both user paths are OFF WINDOW (Gotchas), so
-  `examples/t17_web_permissions.py` records it as Unverified. Read live once through `duck://settings/websitePermissions`
-  (exploration only; a proof may not use internal URLs): Recents listed permission.site's Location as "Never allow",
-  and `press("WebsitePermissions.location")` opened the detail with the site's row. Defaults, search and Remove: not
-  driven.
+- `web-permissions-settings`: Cmd+L, `type("Website Permissions")`, then `click("Settings → Website Permissions")`
+  (the address bar's pane suggestion, below the search suggestions: Down + Return picks a search). Then the Recents
+  row's pop-up, `press("WebsitePermissions.location")` and the detail's row pop-up: `examples/t17_web_permissions.py`.
+  The sidebar button and General's link: not driven, OFF WINDOW (Gotchas). Defaults, search and Remove: not driven.
 - Notifications: not driven. After an allow, the app asks macOS for notification authorization, a system prompt.
 
 ## Gotchas
@@ -123,7 +123,8 @@ Per sub-feature:
   for <domain>, <Permission>" in the detail. Use `….Detail.Default.ask` to tell the detail opened.
 - In the VM's 1440x900 screen, Settings → Website Permissions in the sidebar (y≈939) and General's link to it
   (y≈1231) are below the window: `press` stops with OFF WINDOW, and the harness can't scroll (no wheel; down arrows and
-  space don't move the sidebar). Record the Settings claim as Unverified until the harness can scroll.
+  space don't move the sidebar). Use the address bar's "Settings → Website Permissions" suggestion instead, and
+  record those two paths as Unverified.
 - Escape doesn't close the permission center (the run warns "changed nothing"), and it stays open across navigation:
   click `AddressBarButtonsViewController.permissionCenterButton` again to close it.
 - On main after #8484 the CI build fails to sign: "Provisioning profile "match Direct

@@ -82,8 +82,8 @@ Keys marked * need `"internalUser": true` in the same profile (flags, experiment
 | `debug.trackingProtection.protectedDomains` | [domain names] | Saved | Removes only the listed domains from Unprotected Sites |
 | `debug.configURLs.<name>` * | http(s) URL | Saved | Custom configuration URL; `<name>` is `privacyConfiguration`, `trackerDataSet`, `surrogates`, `remoteMessagingConfig`, `bloomFilterSpec`, `bloomFilterBinary` or `bloomFilterExcludedDomains` |
 
-"Saved" values stay until the app changes them or is reinstalled. For a privacy config used once, use
-`privacyConfigURL`; for one that must survive relaunches, use `debug.configURLs.privacyConfiguration`.
+"Saved" values persist until changed or you reinstall the app.
+Use `privacyConfigURL` once or `debug.configURLs.privacyConfiguration` across launches.
 
 The catalog is `iOS/DuckDuckGo/LaunchProfile/IOSLaunchSettings.swift`, with the other keys in
 `IOSLaunchSettings+Settings.swift`, `+DuckAI.swift` and `+Debug.swift`.

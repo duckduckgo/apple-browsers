@@ -56,7 +56,7 @@ struct AIChatImportFlagTests {
 
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func debugMenuTogglesItUnderDuckAI_AndTheOverrideSurvivesARelaunch() throws {
+    func debugMenuTurnsItOffForAnInternalUser_AndTheOverrideSurvivesARelaunch() throws {
         let suiteName = "AIChatImportFlagTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -72,13 +72,15 @@ struct AIChatImportFlagTests {
         let index = try #require(category.submenu?.index(of: item))
         category.submenu?.performActionForItem(at: index)
 
-        #expect(overrides.override(for: flag) == true)
+        #expect(overrides.override(for: flag) == false)
         let relaunched = makeFlagger(defaults: defaults)
-        #expect(relaunched.localOverrides?.override(for: flag) == true)
+        #expect(relaunched.localOverrides?.override(for: flag) == false)
     }
 
     private func makeFlagger(defaults: UserDefaults) -> MockFeatureFlagger {
-        let flagger = MockFeatureFlagger(internalUserDecider: PrivacyConfig.MockInternalUserDecider(isInternalUser: true))
+        // MockFeatureFlagger ignores `.internalOnly`, so stub the state an internal user starts in.
+        let flagger = MockFeatureFlagger(internalUserDecider: PrivacyConfig.MockInternalUserDecider(isInternalUser: true),
+                                         featuresStub: [flag.rawValue: true])
         let overrides = FeatureFlagLocalOverrides(keyValueStore: defaults,
                                                   actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>())
         overrides.featureFlagger = flagger

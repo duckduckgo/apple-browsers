@@ -144,6 +144,28 @@ struct UTIAttachmentPolicy {
             return model?.supportedFileTypes.contains(fileAttachment.mimeType) == true
         }
     }
+
+    /// Why the model picker disables `model`: picking it would hide some of `attachments`. Tabs and pasted text never count.
+    static func unsupportedAttachmentsNotice(for model: AIChatModel, attachments: [UnifiedToggleInputAttachment]) -> String? {
+        var notices: Set<String> = []
+        func checkFile(_ mimeType: String) {
+            guard !model.supportedFileTypes.contains(mimeType) else { return }
+            notices.insert(mimeType == AIChatPageContextData.pdfMIMEType ? UserText.aiChatModelPDFsNotSupported : UserText.aiChatModelFilesNotSupported)
+        }
+        for attachment in attachments {
+            switch attachment {
+            case .image:
+                if !model.supportsImageUpload { notices.insert(UserText.aiChatModelImagesNotSupported) }
+            case .file(let file):
+                checkFile(file.mimeType)
+            case .invalidFile(let file):
+                checkFile(file.mimeType)
+            case .tab, .pastedText:
+                break
+            }
+        }
+        return notices.count > 1 ? UserText.aiChatModelAttachmentsNotSupported : notices.first
+    }
 }
 
 private extension UTIAttachmentPolicy {

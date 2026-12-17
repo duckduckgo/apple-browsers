@@ -698,7 +698,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 isDuckAISurfaceForAttribution: { [weak self] in self?.isDuckAISurfaceForAttribution ?? false },
                 hasSubmittedPrompt: { [weak self] in self?.hasSubmittedPrompt ?? false },
                 host: { [weak self] in self?.host },
-                isModelPickerForcedVisible: { [weak self] in self?.isModelPickerForcedVisible ?? false }
+                isModelPickerForcedVisible: { [weak self] in self?.isModelPickerForcedVisible ?? false },
+                unsupportedAttachmentsNotice: { [weak self] in self?.unsupportedAttachmentsNotice(for: $0) }
             ),
             callbacks: .init(
                 onModelsUpdated: { [weak self] in self?.handleModelsUpdated() },
@@ -771,6 +772,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                     footerController?.refresh()
                     promptLengthGate.refresh()
                     refreshNewChatState()
+                    modelSelector.refreshModelPickerMenu()
                 },
                 onExpandIfNeeded: { [weak self] in self?.expandIfOnExpandedInputHost() },
                 updateFloatingReturnKey: { [weak self] in self?.updateFloatingReturnKeyState() },
@@ -1687,6 +1689,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     private var enabledAttachmentErrors: UTIAttachmentErrorSlot? {
         isAttachmentErrorFooterEnabled ? footerController?.attachmentErrors : nil
+    }
+
+    /// Why the model picker disables `model`; nil while attachment errors are off.
+    private func unsupportedAttachmentsNotice(for model: AIChatModel) -> String? {
+        guard enabledAttachmentErrors != nil else { return nil }
+        return UTIAttachmentPolicy.unsupportedAttachmentsNotice(for: model, attachments: viewController.currentAttachments)
     }
 
     /// A flag change moves attachment errors between the footer and the banner, so neither keeps a stale one.

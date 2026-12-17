@@ -138,6 +138,12 @@ final class IPadOmnibarAttachmentController {
         attachmentErrors.setPersistent(currentAttachments.compactMap(\.validationMessage).first ?? hiddenMessage)
     }
 
+    /// Why the model picker disables `model`; nil while attachment errors are off.
+    func unsupportedAttachmentsNotice(for model: AIChatModel) -> String? {
+        guard isErrorFooterEnabled() else { return nil }
+        return UTIAttachmentPolicy.unsupportedAttachmentsNotice(for: model, attachments: currentAttachments)
+    }
+
     func makePickerCallbacks() -> UnifiedToggleInputAttachmentPresenter.PickerCallbacks {
         let draft = currentDraft
         let generation = draft.generation

@@ -272,6 +272,25 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         XCTAssertEqual(sut.attachmentErrors.temporaryMessage, UserText.aiChatAttachmentUnavailable)
     }
 
+    func testWhenAnImageIsOnTheBarThenOnlyModelsWithoutImageUploadGetTheNoticeAndOnlyWithFooterErrorsOn() {
+        let sut = makeFooterErrorsController()
+        sut.bindDraft(IPadOmnibarDraft())
+        store.models = [makeModel(id: "vision", supportsImageUpload: true)]
+        strip.addAttachment(.image(AIChatImageAttachment(image: makeImage(), fileName: "photo.jpg")))
+        sut.handleAttachmentsChanged()
+        let textOnly = makeModel(id: "text-only", supportsImageUpload: false)
+
+        XCTAssertEqual(sut.unsupportedAttachmentsNotice(for: textOnly), UserText.aiChatModelImagesNotSupported)
+        XCTAssertNil(sut.unsupportedAttachmentsNotice(for: makeModel(id: "vision", supportsImageUpload: true)))
+
+        let flagOff = IPadOmnibarAttachmentController(store: store)
+        flagOff.attachmentsStripView = strip
+        flagOff.bindDraft(IPadOmnibarDraft())
+        strip.addAttachment(.image(AIChatImageAttachment(image: makeImage(), fileName: "photo.jpg")))
+        flagOff.handleAttachmentsChanged()
+        XCTAssertNil(flagOff.unsupportedAttachmentsNotice(for: textOnly))
+    }
+
     func testWhenFooterErrorsAreOffAndModelDropsImageSupportThenImageIsRemovedAndNoErrorIsSet() {
         let draft = IPadOmnibarDraft()
         sut.bindDraft(draft)

@@ -1078,9 +1078,11 @@ extension DefaultOmniBarViewController {
         if let shortName = controller.currentModelLabel {
             omniBarView.aiChatModelName = shortName
         }
-        let menu = controller.makeMenu { [weak self] modelId in
+        let menu = controller.makeMenu(unsupportedAttachmentsNotice: { [weak attachmentController] model in
+            attachmentController?.unsupportedAttachmentsNotice(for: model)
+        }, onSelect: { [weak self] modelId in
             self?.selectModel(modelId)
-        }
+        })
         let isReadOnly = isUpdatedCreateImageEnabled && toolPickerController?.selectedTool == .imageGeneration
         omniBarView.isAIChatModelPickerReadOnly = isReadOnly
         let menuWithShownPixel = menuFiringShownPixel(menu) {
@@ -1215,6 +1217,7 @@ extension DefaultOmniBarViewController {
     /// any anchored suggestions popover to follow the new height.
     private func handleAttachmentsChanged() {
         attachmentController?.handleAttachmentsChanged()
+        refreshModelPicker()
         refreshAttachButton()
         omniBarView.updateAttachmentsLayout(animated: true)
         promptLengthGate?.refresh()

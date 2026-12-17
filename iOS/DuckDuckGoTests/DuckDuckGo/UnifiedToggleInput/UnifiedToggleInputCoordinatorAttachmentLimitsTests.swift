@@ -152,6 +152,34 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
         XCTAssertEqual(sut.viewController.currentAttachments.count, 1)
     }
 
+    @available(iOS 16, *)
+    func testWhenAnImageIsAttachedThenTheModelWithoutImageUploadIsDisabledUntilTheImageIsRemoved() throws {
+        let prefs = StubAIChatPreferences()
+        prefs.selectedModelId = "image-model"
+        let sut = makeCoordinator(preferences: prefs, featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.aiChatPageContextErrors]))
+        sut.modelStore.models = [true, false].map { supportsImages in
+            AIChatModel(id: supportsImages ? "image-model" : "non-image-model", name: supportsImages ? "image-model" : "non-image-model",
+                        provider: .unknown, supportsImageUpload: supportsImages, entityHasAccess: true, accessTier: ["free"])
+        }
+        sut.modelStore.onModelsUpdated?()
+        func nonImageRow() -> UIAction? {
+            func actions(_ element: UIMenuElement) -> [UIAction] {
+                (element as? UIMenu)?.children.flatMap(actions) ?? [element as? UIAction].compactMap { $0 }
+            }
+            return sut.viewController.modelPickerMenu.flatMap(actions)?.first { $0.title == "non-image-model" }
+        }
+        XCTAssertEqual(nonImageRow()?.attributes, [])
+
+        sut.addImageAttachment(image: UIImage(systemName: "photo")!, fileName: "test.jpg")
+
+        XCTAssertEqual(nonImageRow()?.attributes, .disabled)
+        XCTAssertEqual(nonImageRow()?.subtitle, UserText.aiChatModelImagesNotSupported)
+
+        sut.removeAttachment(id: try XCTUnwrap(sut.viewController.currentAttachments.first).id)
+
+        XCTAssertEqual(nonImageRow()?.attributes, [])
+    }
+
     // MARK: - Image Button Enabled State
 
     func testWhenImageLimitReachedThenImageButtonIsDisabled() {

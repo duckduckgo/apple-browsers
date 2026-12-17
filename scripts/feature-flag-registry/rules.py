@@ -24,6 +24,7 @@ UNMATCHED_WEEKS_BEFORE_NOTICE = 1
 WEEKS_BETWEEN_NOTICES = 4
 WEEKS_AFTER_DUE_DATE = 4
 MAX_NOTICES_PER_RUN = 30
+WEEKS_OF_STATE_HISTORY = 52
 
 
 def weeks(count: int) -> datetime.timedelta:
@@ -164,9 +165,43 @@ def mention(owner_gid: str) -> str:
     return f'<a data-asana-gid="{owner_gid}"/>'
 
 
-def notice(task: RegistryTask, flag: str, platform: Optional[str], text: str, order: datetime.date) -> Action:
+def notice(task: RegistryTask, flag: str, platform: Optional[str], paragraphs: List[str],
+           order: datetime.date) -> Action:
     greeting = f"{mention(task.owner_gid)} " if task.owner_gid else ""
+    text = "\n\n".join(paragraphs)
     return Action(NOTIFY, task.gid, flag, platform, f"<body>{greeting}{text}</body>", task.owner_gid, order)
+
+
+@dataclass(frozen=True)
+class Since:
+    date: datetime.date
+    at_least: bool
+
+    def __str__(self) -> str:
+        return f"{'at least ' if self.at_least else ''}{self.date}"
+
+
+def state_since(case: FlagCase, states: Set[str], cutoff: datetime.date, facts: FlagFacts) -> Since:
+    """The first day of the unbroken run of `states` that covers `cutoff`, walking back a week at a time.
+
+    `at_least` when the run reaches past the readable history, or past a year.
+    """
+    start = cutoff
+    for _ in range(WEEKS_OF_STATE_HISTORY):
+        earlier = facts.state_at(case, start - weeks(1))
+        if earlier is None:
+            return Since(start, at_least=True)
+        if earlier not in states:
+            for offset in range(6, 0, -1):
+                day = start - datetime.timedelta(days=offset)
+                state = facts.state_at(case, day)
+                if state is None:
+                    return Since(start, at_least=True)
+                if state in states:
+                    return Since(day, at_least=False)
+            return Since(start, at_least=False)
+        start -= weeks(1)
+    return Since(start, at_least=True)
 
 
 def report(task: RegistryTask, flag: str, platform: Optional[str], reason: str) -> Action:
@@ -242,10 +277,11 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
     if not old_enough:
         return []
     where = f" on {platform}" if platform in ("iOS", "macOS") else ""
-    return [notice(task, logged_name, platform,
-                   f"No flag named {flag_code(name)}{where} links to this task, and its removal couldn't be found. "
-                   "If the flag was removed or never added, complete this task. If it was renamed, update the task "
-                   f"title, or add this task's link to the flag's doc comment. {POSTPONE}.", task.created)]
+    return [notice(task, logged_name, platform, [
+        f"No flag named {flag_code(name)}{where} links to this task, and its removal couldn't be found.",
+        "If the flag was removed or never added, complete this task. If it was renamed, update the task title, "
+        "or add this task's link to the flag's doc comment.",
+        f"{POSTPONE}."], task.created)]
 
 
 CLEANUP_WORKFLOW = "the Feature Flag Cleanup workflow then removes it and opens the PR."
@@ -263,29 +299,35 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         when = f"{'at least ' if since.at_least else ''}{since.version} ({since.date})"
         how = f", turned on by default in {since.change_url}" if since.change_url else ""
         safety = "It's marked as a safety switch, so check it's no longer needed. " if task.is_safety_switch else ""
-        return [notice(task, case.name, case.platform,
-                       f"{name} has been on by default in every public release since {when}{how}, "
-                       f"{(today - since.date).days // 7} weeks, and today's remote config doesn't switch it off. "
-                       f"{safety}Consider removing the flag. To have it removed for you, set Auto Removal to Keep "
-                       f"Feature: {CLEANUP_WORKFLOW} {POSTPONE_OR_KEEP}", since.date)]
+        return [notice(task, case.name, case.platform, [
+            f"{name} has been on by default in every public release since {when}{how}, "
+            f"{weeks_since(since.date, today)}, and today's remote config doesn't switch it off.",
+            f"{safety}To have the flag removed for you, set Auto Removal to Keep Feature: {CLEANUP_WORKFLOW}",
+            POSTPONE_OR_KEEP], since.date)]
     if state == ON_FOR_EVERYONE:
         cutoff = today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE)
         if facts.state_at(case, cutoff) != ON_FOR_EVERYONE:
             return []
-        return [notice(task, case.name, case.platform,
-                       f"{name} is on for everyone in the remote config today and was also on {cutoff}. If the "
-                       f"rollout is finished, set Auto Removal to Keep Feature: {CLEANUP_WORKFLOW} "
-                       f"{POSTPONE_OR_KEEP}", task.created)]
+        since = state_since(case, {ON_FOR_EVERYONE}, cutoff, facts)
+        return [notice(task, case.name, case.platform, [
+            f"{name} has been on for everyone in the remote config since {since}, "
+            f"{weeks_since(since.date, today)}.",
+            f"If the rollout is finished, set Auto Removal to Keep Feature: {CLEANUP_WORKFLOW}",
+            POSTPONE_OR_KEEP], since.date)]
     if state in OFF_STATES:
         cutoff = today - weeks(OFF_WEEKS_BEFORE_NOTICE)
-        then = facts.state_at(case, cutoff)
-        if then not in OFF_STATES:
+        if facts.state_at(case, cutoff) not in OFF_STATES:
             return []
-        return [notice(task, case.name, case.platform,
-                       f"{name} is off today ({state}) and was also off on {cutoff} ({then}). "
-                       "If it isn't going to ship, set Auto Removal to Remove Feature: "
-                       f"{CLEANUP_WORKFLOW} {POSTPONE_OR_KEEP}", task.created)]
+        since = state_since(case, set(OFF_STATES), cutoff, facts)
+        return [notice(task, case.name, case.platform, [
+            f"{name} has been off since {since}, {weeks_since(since.date, today)} (today: {state}).",
+            f"If it isn't going to ship, set Auto Removal to Remove Feature: {CLEANUP_WORKFLOW}",
+            POSTPONE_OR_KEEP], since.date)]
     return []
+
+
+def weeks_since(day: datetime.date, today: datetime.date) -> str:
+    return f"{(today - day).days // 7} weeks"
 
 
 def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],

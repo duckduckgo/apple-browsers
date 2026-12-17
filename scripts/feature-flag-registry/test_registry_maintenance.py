@@ -93,6 +93,58 @@ class FakeFacts:
         return self._removal
 
 
+class TimelineFacts(FakeFacts):
+    """The flag is in `state` from `start` on, in `before` until then, and unreadable before `history_from`."""
+
+    def __init__(self, state, start, before=rules.ROLLING_OUT, history_from=None):
+        super().__init__()
+        self.state, self.start, self.before, self.history_from = state, start, before, history_from
+
+    def state_at(self, flag_case, day):
+        if self.history_from and day < self.history_from:
+            return None
+        return self.state if day >= self.start else self.before
+
+
+class NoticeDateAndLayoutTests(unittest.TestCase):
+    def notice(self, state, facts):
+        [action] = rules.plan_task(task(), [case()], [state], facts, TODAY)
+        return action
+
+    def test_on_for_everyone_names_the_day_it_started(self):
+        start = TODAY - datetime.timedelta(days=200)
+
+        action = self.notice(rules.ON_FOR_EVERYONE, TimelineFacts(rules.ON_FOR_EVERYONE, start))
+
+        self.assertIn(f"on for everyone in the remote config since {start}, 28 weeks.", action.html_text)
+        self.assertNotIn("at least", action.html_text)
+        self.assertEqual(action.order, start)
+
+    def test_a_start_before_the_readable_history_says_at_least(self):
+        history_from = TODAY - datetime.timedelta(days=90)
+
+        action = self.notice(rules.OFF_IN_CONFIG,
+                             TimelineFacts(rules.OFF_IN_CONFIG, datetime.date(2025, 1, 1), history_from=history_from))
+
+        self.assertIn("has been off since at least ", action.html_text)
+        since = datetime.date.fromisoformat(action.html_text.split("at least ")[1][:10])
+        self.assertLess(since - history_from, rules.weeks(1))
+
+    def test_a_start_over_a_year_ago_says_at_least(self):
+        action = self.notice(rules.ON_FOR_EVERYONE, TimelineFacts(rules.ON_FOR_EVERYONE, datetime.date(2020, 1, 1)))
+
+        self.assertIn("since at least ", action.html_text)
+
+    def test_notice_parts_are_separate_paragraphs(self):
+        action = self.notice(rules.ON_FOR_EVERYONE,
+                             TimelineFacts(rules.ON_FOR_EVERYONE, TODAY - datetime.timedelta(days=60)))
+
+        state, request, postpone = rules.plain_text(action.html_text).split("\n\n")
+        self.assertIn("since", state)
+        self.assertIn("Auto Removal", request)
+        self.assertTrue(postpone.startswith(rules.POSTPONE))
+
+
 class FlagCodeParsingTests(unittest.TestCase):
     def test_reads_defaults_sources_and_task_links(self):
         cases = flag_code.parse_flag_cases("iOS", FLAG_FILE)

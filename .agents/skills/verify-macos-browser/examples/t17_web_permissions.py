@@ -1,0 +1,62 @@
+"""A site's location request shows the permission prompt under the address bar's permission button; Allow this visit moves it to its System Settings step (Location is off in the VM), and Never allow, after a reload, is saved: the permission center lists Location as "Never allow" and Settings → Website Permissions lists the site under Recents."""
+FLAGS = {"websitePermissionsPrompts": True}   # Allow this visit / Always allow / Never allow; off shows the legacy prompt
+LIVE = ["permission.site"]   # the public test page with one button per permission; no local page can ask for one
+AUTOMATION = True            # for navigate() and url()
+
+SITE = "https://permission.site"
+RECENT = "WebsitePermissions.Recent.permission.site|geolocation"   # <domain>|<PermissionType rawValue>
+
+
+def request_location(mac):
+    mac.click("Location", nth=0)   # the page's button; nth=1 would be "Location (approximate)"
+    mac.eventually("the permission prompt shows", lambda: mac.find("PermissionAuthorizationView.neverAllowButton"))
+
+
+def run(mac):
+    mac.navigate(SITE)   # setup; the request comes from the page's own button
+    mac.expect_url_contains("permission.site")
+    mac.eventually("the page shows its buttons", lambda: mac.find("Location (approximate)"), timeout=20)
+
+    # web-permissions-prompt: the request opens our prompt, anchored to the permission button
+    request_location(mac)
+    mac.check("the permission button shows in the address bar",
+              bool(mac.find("AddressBarButtonsViewController.permissionCenterButton")))
+    mac.shot("prompt")
+
+    # web-permissions-system-step: Allow this visit, with Location off system-wide, asks for System Settings instead
+    mac.press("PermissionAuthorizationView.allowThisVisitButton")
+    mac.eventually("the prompt moved to its System Settings step",
+                   lambda: mac.find("PermissionAuthorizationView.systemPermissionButton"))
+    mac.shot("system-step")
+    mac.press("PermissionAuthorizationView.closeButton")
+    mac.eventually("the prompt closed", lambda: not mac.find("PermissionAuthorizationView.systemPermissionButton"))
+
+    # web-permissions-prompt: Never allow is saved for the site (needs a fresh page: one prompt per request)
+    mac.key("cmd+r")
+    mac.eventually("the page reloaded", lambda: mac.find("Location (approximate)"), timeout=20)
+    request_location(mac)
+    mac.press("PermissionAuthorizationView.neverAllowButton")
+    mac.eventually("the prompt closed", lambda: not mac.find("PermissionAuthorizationView.neverAllowButton"))
+
+    # web-permissions-center: the address bar's permission button opens the site's permissions
+    mac.click("AddressBarButtonsViewController.permissionCenterButton")
+    mac.eventually("the permission center lists Location as Never allow",
+                   lambda: any("AXPopUpButton" in line and 'value="Never allow"' in line for line in mac.find("Never allow")))
+    mac.shot("permission-center")
+    mac.click("AddressBarButtonsViewController.permissionCenterButton")   # Escape doesn't close it; the button toggles
+    mac.eventually("the permission center closed", lambda: not mac.find("Never allow"))
+
+    # web-permissions-settings: Settings → Website Permissions lists the decision under Recents
+    # the sidebar button sits below a 900-point window (OFF WINDOW) and the harness can't scroll: open the pane by URL
+    mac.navigate("duck://settings/websitePermissions")
+    mac.eventually("Recents lists permission.site's Location", lambda: mac.find(RECENT))
+    # the row's id covers its children, so the picker's own `.Decision` id never reaches the AX tree: read the row's pop-up
+    mac.check("its decision reads Never allow",
+              any("AXPopUpButton" in line and 'value="Never allow"' in line for line in mac.find(RECENT)))
+    mac.press("WebsitePermissions.location")
+    mac.eventually("the Location detail opened", lambda: mac.find("WebsitePermissions.Detail.Default.ask"))
+    # `WebsitePermissions.Detail` covers every child but the default radios: find the row's pop-up by its description
+    mac.check("the Location detail lists the site as Never allow",
+              any("AXPopUpButton" in line and 'value="Never allow"' in line
+                  for line in mac.find("Permission for permission.site, Location")))
+    mac.shot("settings-location")

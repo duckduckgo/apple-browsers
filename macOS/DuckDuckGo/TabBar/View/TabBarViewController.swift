@@ -843,7 +843,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         if leavesRoom {
             setupConstraints()
         } else {
-            pinnedTabsViewLeadingConstraint.constant = 8
+            // Past the content column's rounded corner, so a selected first tab's ramp lands on the flat row, not in the curve.
+            pinnedTabsViewLeadingConstraint.constant = (TabSidebarPageCardView.cornerRadius / 2).rounded(.up) * 2
         }
     }
 

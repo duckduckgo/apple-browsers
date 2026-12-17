@@ -14,7 +14,8 @@ from remote_config import RemoteState
 FLAG_TASK_SECTIONS = ("Temporary", "Permanent", "For review")
 FLAG_TASK_NAME = re.compile(r"^Feature flag:\s*(\w+)\s*(\((?:iOS|macOS)\))?\s*$", re.I)
 LOOKS_LIKE_FLAG_TASK = re.compile(r"\bflag:", re.I)
-PLATFORM_IN_NAME = re.compile(r"\((iOS|macOS)\)")
+PLATFORM_IN_NAME = re.compile(r"\((iOS|macOS)\)", re.I)
+PLATFORMS = {"ios": "iOS", "macos": "macOS"}
 
 PUBLIC_WEEKS_BEFORE_NOTICE = 4
 ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE = 4
@@ -75,7 +76,7 @@ class RegistryTask:
         if self.platform:
             return self.platform
         match = PLATFORM_IN_NAME.search(self.name)
-        return match.group(1) if match else None
+        return PLATFORMS[match.group(1).lower()] if match else None
 
     @property
     def treated_as_permanent(self) -> bool:
@@ -310,6 +311,24 @@ def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
 
 
 REPORT_ITEM = re.compile(r'<li><a [^>]*data-asana-gid="(\d+)"[^>]*>.*?</a>(.*?)</li>', re.S)
+
+
+@dataclass(frozen=True)
+class Comment:
+    text: str
+    html_text: str
+    created_on: datetime.date
+
+
+def notice_already_posted(action: Action, comments: Iterable[Comment], today: datetime.date) -> bool:
+    """A notice to the same owner in the last 4 weeks, from a run that then failed to set Last reviewed.
+
+    Notice wording changes from day to day, so this matches the owner's mention and the postpone line, not the text.
+    """
+    since = today - weeks(WEEKS_BETWEEN_NOTICES)
+    owner = f'data-asana-gid="{action.owner_gid}"'
+    return any(comment.created_on >= since and POSTPONE in comment.text and owner in comment.html_text
+               for comment in comments)
 
 
 def comment_fingerprint(html_text: str) -> str:

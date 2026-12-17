@@ -100,10 +100,15 @@ def log_action(action: rules.Action, dry_run: bool, suffix: str = "") -> None:
     logger.info("%s (%s, %s): %s %s%s", action.task_gid, action.flag, action.platform or "?", verb, action.kind, suffix)
 
 
-def comment_once(asana: AsanaClient, action: rules.Action) -> None:
+def comment_once(asana: AsanaClient, action: rules.Action, today: datetime.date) -> None:
     """Comment unless an earlier run already did, so a run retried after a failed follow-up write doesn't repeat it."""
-    fingerprint = rules.comment_fingerprint(action.html_text)
-    if not any(fingerprint in text for text in asana.comment_texts(action.task_gid)):
+    comments = asana.comments(action.task_gid)
+    if action.kind == rules.NOTIFY:
+        already_posted = rules.notice_already_posted(action, comments, today)
+    else:
+        fingerprint = rules.comment_fingerprint(action.html_text)
+        already_posted = any(fingerprint in comment.text for comment in comments)
+    if not already_posted:
         asana.comment(action.task_gid, action.html_text)
 
 
@@ -114,10 +119,10 @@ def execute(asana: AsanaClient, actions: List[rules.Action], today: datetime.dat
         if dry_run:
             continue
         if action.kind == rules.CLOSE:
-            comment_once(asana, action)
+            comment_once(asana, action, today)
             asana.complete(action.task_gid)
         elif action.kind == rules.NOTIFY:
-            comment_once(asana, action)
+            comment_once(asana, action, today)
             asana.set_custom_fields(action.task_gid, {LAST_REVIEWED_FIELD_GID: {"date": today.isoformat()}})
         elif action.kind == rules.SET_PLATFORM:
             platform_options = platform_options or asana.enum_option_gids(PLATFORM_FIELD_GID)

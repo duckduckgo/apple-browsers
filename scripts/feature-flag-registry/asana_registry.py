@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from typing import Dict, Iterator, List, Optional
 
-from rules import RegistryTask
+from rules import Comment, RegistryTask
 
 ASANA_BASE = "https://app.asana.com/api/1.0"
 
@@ -85,9 +85,12 @@ class AsanaClient:
         self.pat = pat
 
     def registry_tasks(self) -> Iterator[dict]:
-        params = {"completed_since": "now", "limit": 100, "opt_fields": TASK_FIELDS}
+        return self._pages(f"/projects/{REGISTRY_PROJECT_GID}/tasks",
+                           {"completed_since": "now", "limit": 100, "opt_fields": TASK_FIELDS})
+
+    def _pages(self, path: str, params: dict) -> Iterator[dict]:
         while True:
-            response = self._request("GET", f"/projects/{REGISTRY_PROJECT_GID}/tasks", params=params)
+            response = self._request("GET", path, params=params)
             yield from response.get("data", [])
             next_page = response.get("next_page")
             if not next_page:
@@ -98,10 +101,12 @@ class AsanaClient:
         owner = self._request("GET", f"/projects/{REGISTRY_PROJECT_GID}", params={"opt_fields": "owner.gid"})
         return (owner["data"].get("owner") or {}).get("gid")
 
-    def comment_texts(self, task_gid: str) -> List[str]:
-        params = {"opt_fields": "resource_subtype,text", "limit": 100}
-        stories = self._request("GET", f"/tasks/{task_gid}/stories", params=params)["data"]
-        return [story.get("text", "") for story in stories if story.get("resource_subtype") == "comment_added"]
+    def comments(self, task_gid: str) -> List[Comment]:
+        return [Comment(story.get("text", ""), story.get("html_text", ""),
+                        datetime.date.fromisoformat(story["created_at"][:10]))
+                for story in self._pages(f"/tasks/{task_gid}/stories",
+                                         {"opt_fields": "resource_subtype,text,html_text,created_at", "limit": 100})
+                if story.get("resource_subtype") == "comment_added"]
 
     def task(self, gid: str) -> dict:
         return self._request("GET", f"/tasks/{gid}", params={"opt_fields": f"completed,{TASK_FIELDS}"})["data"]

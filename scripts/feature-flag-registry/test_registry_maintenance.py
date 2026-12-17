@@ -484,7 +484,7 @@ class RecordingAsana:
 
     def __init__(self, fail_once=()):
         self.writes = []
-        self.comments = {}
+        self.stored_comments = {}
         self.fail_once = set(fail_once)
 
     def fail_if_asked(self, method):
@@ -498,17 +498,19 @@ class RecordingAsana:
     def task(self, gid):
         return {"html_notes": ""}
 
-    def comment_texts(self, task_gid):
-        return self.comments.get(task_gid, [])
+    def comments(self, task_gid):
+        return self.stored_comments.get(task_gid, [])
 
     def enum_option_gids(self, field_gid):
         return {"iOS": "ios-option", "macOS": "macos-option"}
 
     def comment(self, task_gid, html_text):
         self.writes.append(("comment", task_gid))
-        # Asana stores the mention as the person's name.
-        stored = rules.plain_text(html_text.replace('<a data-asana-gid="owner"/>', "@Owner"))
-        self.comments.setdefault(task_gid, []).append(stored)
+        # Asana stores the mention as a link that reads as the person's name.
+        stored_html = html_text.replace('<a data-asana-gid="owner"/>',
+                                        '<a data-asana-gid="owner" data-asana-type="user">@Owner</a>')
+        comment = rules.Comment(rules.plain_text(stored_html), stored_html, datetime.date.today())
+        self.stored_comments.setdefault(task_gid, []).append(comment)
 
     def complete(self, task_gid):
         self.writes.append(("complete", task_gid))
@@ -652,6 +654,25 @@ class ReviewFixTests(unittest.TestCase):
 
         self.assertEqual((sent, held), ([], notices))
 
+    def test_a_notice_to_the_same_owner_in_the_last_four_weeks_counts_as_posted(self):
+        def posted(owner, days_ago, text=f"Wording from an earlier day. {rules.POSTPONE}."):
+            return rules.Comment(text, f'<body><a data-asana-gid="{owner}">@Someone</a> {text}</body>',
+                                 TODAY - datetime.timedelta(days=days_ago))
+
+        action = rules.Action(rules.NOTIFY, "1", "f", owner_gid="owner")
+        cases = [
+            ("same owner yesterday, other wording", [posted("owner", 1)], True),
+            ("same owner five weeks ago", [posted("owner", 35)], False),
+            ("previous owner yesterday", [posted("previous", 1)], False),
+            ("same owner yesterday, not a notice", [posted("owner", 1, "Thanks!")], False),
+        ]
+        for name, comments, expected in cases:
+            with self.subTest(name):
+                self.assertEqual(rules.notice_already_posted(action, comments, TODAY), expected)
+
+    def test_the_platform_suffix_in_a_title_is_read_in_any_case(self):
+        self.assertEqual(task(name="Feature flag: someFlag (macos)", platform=None).platform_hint, "macOS")
+
     def test_an_ambiguous_rename_is_reported_not_closed(self):
         removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True,
                           added_flags=("newA", "newB"))
@@ -674,6 +695,20 @@ class FlagHistoryFixTests(GitFixture, unittest.TestCase):
             self.git(repo, "init", "-q")
             self.commit(repo, self.flag_file(["kept"], ["retired", "active"]), "Add (#1)", path=self.FLAG_FILE)
             self.commit(repo, self.flag_file(["kept"], ["active"]), "Drop a cohort (#2)", path=self.FLAG_FILE)
+
+            removal = flag_code.FlagCode(repo).removal("retired", "iOS")
+
+        self.assertFalse(removal.in_flag_definition)
+
+    def test_cases_of_a_cohort_enum_nested_in_the_feature_flag_enum_are_not_removals(self):
+        def nested(cohorts):
+            return ("enum FeatureFlag {\n    case kept\n    enum Cohort {\n"
+                    + "".join(f"        case {cohort}\n" for cohort in cohorts) + "    }\n}\n")
+
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            self.commit(repo, nested(["retired", "active"]), "Add (#1)", path=self.FLAG_FILE)
+            self.commit(repo, nested(["active"]), "Drop a cohort (#2)", path=self.FLAG_FILE)
 
             removal = flag_code.FlagCode(repo).removal("retired", "iOS")
 

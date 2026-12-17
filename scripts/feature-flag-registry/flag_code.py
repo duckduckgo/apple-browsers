@@ -85,6 +85,15 @@ def enum_bodies(text: str, name_pattern: str) -> List[Tuple[str, str]]:
     return bodies
 
 
+def top_level(body: str) -> str:
+    """`body` without its nested `{ ... }` blocks."""
+    parts, index = [], 0
+    while (opening := body.find("{", index)) >= 0:
+        parts.append(body[index:opening])
+        index = block_end(body, opening + 1)
+    return "".join(parts) + body[index:]
+
+
 def enum_cases(body: str) -> Dict[str, str]:
     """Case name to raw value (the name itself when there's no raw value)."""
     cases = {}
@@ -291,7 +300,8 @@ class FlagCode:
         names = set()
         for path in paths:
             for _, body in enum_bodies(self.show(path, ref), "FeatureFlag"):
-                names.update(enum_cases(body))
+                # Cohort enums can be nested inside `FeatureFlag`; their cases aren't flags.
+                names.update(enum_cases(top_level(body)))
         return names
 
     def _mentions_word(self, name: str, ref: str) -> bool:

@@ -23,6 +23,7 @@ import XCTest
 
 final class LocalUITestWebsite {
     static let childLinkTitle = "Open child test page"
+    static let externalLinkTitle = "Open mail"
     static let refreshedHeading = "Refreshed browsing test page"
 
     struct Page {
@@ -55,7 +56,10 @@ final class LocalUITestWebsite {
             let childLink = page.path == Page.first.path
                 ? "<a href=\"\(Page.child.path)\" onclick=\"event.preventDefault()\">\(Self.childLinkTitle)</a>"
                 : ""
-            let html = "<title>\(page.title)</title><h1>\(page.title)</h1>\(childLink)"
+            let mailLink = page.path == Page.child.path
+                ? "<a href=\"mailto:test@example.com\">\(Self.externalLinkTitle)</a>"
+                : ""
+            let html = "<title>\(page.title)</title><h1>\(page.title)</h1>\(childLink)\(mailLink)"
             server[page.path] = { _ in
                 state.receivedRequest(for: page.path)
                 return .ok(.htmlBody(html))

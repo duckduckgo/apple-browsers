@@ -202,6 +202,11 @@ extension DefaultDataBrokerProtectionUserNotificationService: UNUserNotification
     }
 
     public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if let urlString = response.notification.request.content.userInfo[ScheduledTaskNotifier.urlUserInfoKey] as? String,
+           let url = URL(string: urlString) {
+            NSWorkspace.shared.open(url)
+            return
+        }
         guard let identifier = UNNotificationRequest.Identifier(rawValue: response.notification.request.identifier) else { return }
 
         let pixelMapper: [UNNotificationRequest.Identifier: DataBrokerProtectionMacOSPixels] = [.firstScanComplete: .dataBrokerProtectionNotificationOpenedFirstScanComplete,

@@ -49,7 +49,16 @@ public protocol DataBrokerProtectionAgentAssistedOptOutCommands {
     func startAssistedOptOut(id: String)
 }
 
+/// Scheduled jobs (price, stock and reminder watches). The request and reply are JSON-encoded `ScheduledTasksRequest` and `ScheduledTasksResponse`.
+public protocol DataBrokerProtectionAgentScheduledTasksCommands {
+    func handleScheduledTasksRequest(_ request: Data) async -> Data?
+}
+
+public extension DataBrokerProtectionAgentScheduledTasksCommands {
+    func handleScheduledTasksRequest(_ request: Data) async -> Data? { nil }
+}
+
 public protocol DataBrokerProtectionAppToAgentInterface: AnyObject, DataBrokerProtectionAgentAppEvents, DataBrokerProtectionAgentDebugCommands,
-                                                         DataBrokerProtectionAgentAssistedOptOutCommands {
+                                                         DataBrokerProtectionAgentAssistedOptOutCommands, DataBrokerProtectionAgentScheduledTasksCommands {
 
 }

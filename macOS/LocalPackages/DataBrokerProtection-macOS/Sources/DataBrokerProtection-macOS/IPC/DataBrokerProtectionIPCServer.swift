@@ -126,6 +126,10 @@ protocol XPCServerInterface {
     func getAssistedOptOuts(completion: @escaping (Data?) -> Void)
     func assistedOptOutDataDidChange()
     func startAssistedOptOut(id: String)
+
+    // MARK: - Scheduled tasks
+
+    func handleScheduledTasksRequest(_ request: Data, completion: @escaping (Data?) -> Void)
 }
 
 protocol DataBrokerProtectionIPCServer: IPCClientInterface, XPCServerInterface {
@@ -250,5 +254,11 @@ extension DefaultDataBrokerProtectionIPCServer: XPCServerInterface {
 
     func startAssistedOptOut(id: String) {
         serverDelegate?.startAssistedOptOut(id: id)
+    }
+
+    func handleScheduledTasksRequest(_ request: Data, completion: @escaping (Data?) -> Void) {
+        Task {
+            completion(await serverDelegate?.handleScheduledTasksRequest(request))
+        }
     }
 }

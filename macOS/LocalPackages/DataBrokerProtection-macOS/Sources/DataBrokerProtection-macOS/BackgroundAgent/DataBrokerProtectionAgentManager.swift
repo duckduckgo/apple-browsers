@@ -173,7 +173,8 @@ public class DataBrokerProtectionAgentManagerProvider {
             authenticationManager: authenticationManager,
             freemiumDBPUserStateManager: freemiumDBPUserStateManager,
             resourceMonitor: resourceMonitor,
-            wideEvent: wideEvent)
+            wideEvent: wideEvent,
+            scheduledTaskService: ScheduledTaskService(appGroup: Bundle.main.appGroupName))
     }
 }
 
@@ -200,6 +201,7 @@ public final class DataBrokerProtectionAgentManager {
     private let eventPixelRepository: DataBrokerProtectionEventPixelsRepository
     private let statsPixelRepository: DataBrokerProtectionStatsPixelsRepository
     private let agentStopper: DataBrokerProtectionAgentStopper
+    private let scheduledTaskService: ScheduledTaskService?
     private let configurationManger: DefaultConfigurationManager
     private let brokerUpdater: BrokerJSONServiceProvider
     private let privacyConfigurationManager: PrivacyConfigurationManaging
@@ -251,8 +253,10 @@ public final class DataBrokerProtectionAgentManager {
          freemiumDBPUserStateManager: FreemiumDBPUserStateManager,
          resourceMonitor: ResourceMonitoring? = nil,
          wideEvent: WideEventManaging? = nil,
-         assistedOptOutPresenter: AssistedOptOutPresenting? = nil
+         assistedOptOutPresenter: AssistedOptOutPresenting? = nil,
+         scheduledTaskService: ScheduledTaskService? = nil
     ) {
+        self.scheduledTaskService = scheduledTaskService
         self.injectedAssistedOptOutPresenter = assistedOptOutPresenter
         self.eventsHandler = eventsHandler
         self.activityScheduler = activityScheduler
@@ -290,6 +294,10 @@ public final class DataBrokerProtectionAgentManager {
             // The browser shouldn't start the agent if these prerequisites aren't met.
             // However, since the agent can auto-start after a reboot without the browser, we need to validate it again.
             // If the agent needs to be stopped, this function will stop it, so the subsequent calls after it will not be made.
+            // The agent also hosts scheduled jobs. With some of those and no PIR set up, keep it alive and skip PIR instead of exiting.
+            if scheduledTaskService?.startIfNeeded() == true, !(await agentStopper.satisfiesPIRRunPrerequisites()) {
+                return
+            }
             await agentStopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
             await activityScheduler.startScheduler()
@@ -671,6 +679,9 @@ extension DataBrokerProtectionAgentManager: DataBrokerProtectionAgentDebugComman
 
 extension DataBrokerProtectionAgentManager: DataBrokerProtectionAppToAgentInterface {
 
+    public func handleScheduledTasksRequest(_ request: Data) async -> Data? {
+        await scheduledTaskService?.handle(request)
+    }
 }
 
 extension DataBrokerProtectionAgentManager: DataBrokerProtectionAgentAssistedOptOutCommands {

@@ -221,6 +221,19 @@ extension DataBrokerProtectionIPCClient: IPCServerInterface {
         })
     }
 
+    public func scheduledTasksRequest(_ request: ScheduledTasksRequest) async -> ScheduledTasksResponse? {
+        guard let requestData = try? ScheduledTaskCoding.encoder().encode(request) else { return nil }
+        let data: Data? = await withCheckedContinuation { continuation in
+            xpc.execute(call: { server in
+                server.handleScheduledTasksRequest(requestData) { continuation.resume(returning: $0) }
+            }, xpcReplyErrorHandler: { error in
+                Logger.dataBrokerProtection.error("Error \(error.localizedDescription)")
+                continuation.resume(returning: nil)
+            })
+        }
+        return data.flatMap { try? ScheduledTaskCoding.decoder().decode(ScheduledTasksResponse.self, from: $0) }
+    }
+
     public func startAssistedOptOut(id: String) {
         xpc.execute(call: { server in
             server.startAssistedOptOut(id: id)

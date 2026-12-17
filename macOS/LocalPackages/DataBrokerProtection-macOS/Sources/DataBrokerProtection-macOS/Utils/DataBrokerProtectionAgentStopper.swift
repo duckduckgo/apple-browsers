@@ -27,9 +27,16 @@ protocol DataBrokerProtectionAgentStopper {
     /// Validates if the user is an active freemium user, OR if they have profile data, is authenticated, and has valid entitlement. If any of these conditions are not met, the agent will be stopped.
     func validateRunPrerequisitesAndStopAgentIfNecessary() async
 
+    /// Whether PIR may run: a saved profile and a signed-in or Freemium user. Never stops the agent.
+    func satisfiesPIRRunPrerequisites() async -> Bool
+
     /// Monitors the entitlement package. If the entitlement check returns false, and the user is NOT an active freemium user, the agent will be stopped.
     /// This function ensures that the agent is stopped if the user's subscription has expired, even if the browser is not active. Regularly checking for entitlement is required since notifications are not posted to agents.
     func monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: TimeInterval)
+}
+
+extension DataBrokerProtectionAgentStopper {
+    func satisfiesPIRRunPrerequisites() async -> Bool { true }
 }
 
 struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper {
@@ -59,6 +66,11 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
     /// Prerequisites are satisified if either:
     /// 1. The user is an active freemium user
     /// 2. The user has a subscription with valid entitlements
+    public func satisfiesPIRRunPrerequisites() async -> Bool {
+        guard (try? dataManager.fetchProfile()) != nil else { return false }
+        return await authenticationManager.isUserAuthenticated || freemiumDBPUserStateManager.didActivate
+    }
+
     public func validateRunPrerequisitesAndStopAgentIfNecessary() async {
 
         do {

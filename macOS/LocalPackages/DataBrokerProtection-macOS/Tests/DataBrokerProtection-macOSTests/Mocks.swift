@@ -184,6 +184,10 @@ final class MockIPCServer: DataBrokerProtectionIPCServer {
         serverDelegate?.startAssistedOptOut(id: id)
     }
 
+    func handleScheduledTasksRequest(_ request: Data, completion: @escaping (Data?) -> Void) {
+        completion(nil)
+    }
+
     var serverDelegate: DataBrokerProtectionAppToAgentInterface?
 
     init(machServiceName: String) {

@@ -73,6 +73,7 @@ enum IOSLaunchSettings {
                              keyValueStore: dependencies.keyValueStore,
                              syncNotifications: dependencies.syncNotificationSettings)
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
+            + [resetDuckAIReleasePreferences(defaults: dependencies.appConfigurationDefaults)]
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,

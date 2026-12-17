@@ -353,9 +353,9 @@ extension OnboardingManager: OnboardingDownloadReasonHandling {
 
 extension OnboardingManager: OnboardingAddToDockVisibilityManager {
 
-    // Every iPhone onboarding flow includes the Add to Dock promo while iPad flow doesn't.
+    // iPhone onboarding always shows the Add to Dock promo. On iPad, it counts once the returning-user setup screen opens the Add to Dock sheet.
     var userHasSeenAddToDockPromoDuringOnboarding: Bool {
-        isIphone
+        isIphone || tutorialSettings.hasOpenedAddToDockFromQuickSetup
     }
 
 }

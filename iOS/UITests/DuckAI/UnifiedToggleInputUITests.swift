@@ -76,7 +76,8 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AddressBar.Button.DuckAI")
 
         tapButton("AIChat.Header.Button.TabSwitcher")
-        // UIKit omits identifiers from the iOS 27 floating toolbar items; scope this system label to the toolbar.
+        // iOS 27's floating UIToolbar exposes these system-rendered symbol buttons by label, even though
+        // the app assigns accessibility identifiers to the underlying UIBarButtonItems.
         XCTAssertTrue(app.toolbars["Toolbar"].buttons["Ai Chat 24"].waitForExistence(timeout: UITestTimeouts.navigation))
         app.assertTabCount(1)
         let duckAIChatTab = app.tabCell(at: 0).buttons["TabSwitcher.Tab.Open"]
@@ -331,9 +332,12 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
         assertVisible("AIChat.ContextChip.AttachedTitle")
+        let attachedPageTitle = app.staticTexts["AIChat.ContextChip.AttachedTitle"].label
+        XCTAssertTrue(attachedPageTitle.contains("Address Bar Spoofing"),
+                      "Expected auto-attach to update the visible page context to Address Bar Spoofing; got '\(attachedPageTitle)'.")
+        // The visible Ask About Page quick action is the suggested chip; the page attachment menu action is separate.
         assertNotVisible("AIChat.ContextChip.Suggested")
-        let attachCopy = NSPredicate(format: "label == %@", "Attach Page Content")
-        XCTAssertFalse(app.descendants(matching: .any).matching(attachCopy).firstMatch.exists)
+        assertNotVisible("AIChat.AttachMenu.Page")
     }
 
     // .maestro/unified_toggle_input/test_contextual_web_uti_manual_attach_regression.yaml
@@ -409,9 +413,8 @@ final class UnifiedToggleInputUITests: UITestCase {
         XCTAssertTrue(tabs.waitForExistence(timeout: UITestTimeouts.navigation))
         app.assertTabCount(1)
         let chatID = app.tabCell(at: 0).identifier
-        // UIKit does not expose an AX identifier for the iOS 27 floating plus item.
-        let newTabButton = app.toolbars["Toolbar"].buttons["Add 24"]
-        newTabButton.tapWhenHittable(in: app)
+        // The iOS 27 floating toolbar exposes the Plus symbol as "Add 24" without its item identifier.
+        app.toolbars["Toolbar"].buttons["Add 24"].tapWhenHittable(in: app)
         assertVisible("searchEntry")
 
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
@@ -502,7 +505,10 @@ final class UnifiedToggleInputUITests: UITestCase {
     // .maestro/unified_toggle_input/test_unified_input_send_prompt.yaml
     func testUnifiedInputSendPrompt() throws {
         try requireUnscheduledFlowOptIn()
-        launch(flags: ["browsingMenuSheetEnabledByDefault": true], dismissChatModals: true)
+        mergeLaunchProfile(["settings.keyboard.onNewTab": false])
+        launch(launchArguments: ["-config.rollout.iOSBrowserConfig.browsingMenuSheetEnabledByDefault", "true"],
+               dismissChatModals: true,
+               skipDebugOnboarding: true)
         chooseAIFeature(.searchAndDuckAI)
 
         app.searchEntry.tapWhenHittable(in: app)
@@ -516,7 +522,10 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("AIChat.Toolbar.Button.Submit")
         acceptPromptConsentIfVisible()
 
-        assertVisible("AIChat.Header.Button.CloseTab")
+        // The current iPhone UI-test header uses Home in place of the older Close tab control.
+        // Chat-specific header controls and the rendered user bubble verify the destination.
+        assertVisible("AIChat.Header.Button.Chevron")
+        assertVisible("AIChat.Header.Button.RecentChats")
         assertTextVisibleInChat(prompt)
     }
 
@@ -612,7 +621,11 @@ final class UnifiedToggleInputUITests: UITestCase {
         app.dismissAddressBarEditing()
     }
 
-    private func launch(flags: [String: Bool] = [:], internalUser: Bool? = nil, dismissChatModals: Bool = false) {
+    private func launch(flags: [String: Bool] = [:],
+                        launchArguments: [String] = [],
+                        internalUser: Bool? = nil,
+                        dismissChatModals: Bool = false,
+                        skipDebugOnboarding: Bool = false) {
         var profile = flags.reduce(into: [String: Any]()) { result, flag in
             result["featureFlags.\(flag.key)"] = flag.value
         }
@@ -622,7 +635,14 @@ final class UnifiedToggleInputUITests: UITestCase {
         if !profile.isEmpty {
             mergeLaunchProfile(profile)
         }
+        app.launchArguments += launchArguments
         app.launch()
+        if skipDebugOnboarding {
+            let skipOnboarding = app.buttons["Onboarding.Debug.Skip"]
+            if skipOnboarding.waitForExistence(timeout: 10) {
+                skipOnboarding.tapWhenHittable(in: app)
+            }
+        }
         app.dismissLaunchKeyboard()
         if dismissChatModals {
             dismissChatOpenModals()

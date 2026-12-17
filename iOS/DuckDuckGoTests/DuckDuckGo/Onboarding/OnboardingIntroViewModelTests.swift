@@ -37,7 +37,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
     private var systemSettingsPiPTutorialManager: MockSystemSettingsPiPTutorialManager!
     private var tutorialSettingsMock: MockTutorialSettings!
     private var appIconProvider: (() -> AppIcon)!
-    private var addressBarPositionProvider: (() -> AddressBarPosition)!
+    private var addressBarPositionStore: AddressBarPositionStore!
     private var contentProviderMock: MockOnboardingIntroContentProvider!
 
     override func setUp() {
@@ -50,7 +50,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         tutorialSettingsMock = MockTutorialSettings(hasSeenOnboarding: false)
         contentProviderMock = MockOnboardingIntroContentProvider()
         appIconProvider = { .defaultAppIcon }
-        addressBarPositionProvider = { .top }
+        addressBarPositionStore = AddressBarPositionStore(.top)
     }
 
     override func tearDown() {
@@ -61,7 +61,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         systemSettingsPiPTutorialManager = nil
         tutorialSettingsMock = nil
         appIconProvider = nil
-        addressBarPositionProvider = nil
+        addressBarPositionStore = nil
         contentProviderMock = nil
         super.tearDown()
     }
@@ -564,7 +564,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenSelectAddressBarPositionActionIsCalledAndAddressBarPositionIsBottomThenPixelReporterMeasureChooseAddressBarPosition() {
         // GIVEN
-        addressBarPositionProvider = { .bottom }
+        addressBarPositionStore.currentAddressBarPosition = .bottom
         let sut = makeSUT()
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAddressBarPosition)
 
@@ -578,7 +578,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenSelectAddressBarPositionActionIsCalledAndAddressBarPositionIsTopThenPixelReporterMeasureChooseAddressBarPosition() {
         // GIVEN
-        addressBarPositionProvider = { .top }
+        addressBarPositionStore.currentAddressBarPosition = .top
         let sut = makeSUT()
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAddressBarPosition)
 
@@ -1408,7 +1408,7 @@ extension OnboardingIntroViewModelTests {
             currentOnboardingStep: currentOnboardingStep,
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: appIconProvider,
-            addressBarPositionProvider: addressBarPositionProvider,
+            addressBarPositionStore: addressBarPositionStore,
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettingsMock,
@@ -2296,7 +2296,7 @@ struct OnboardingTryVPNFollowUpTests {
             currentOnboardingStep: currentOnboardingStep,
             onboardingSearchExperienceProvider: MockOnboardingSearchExperienceProvider(),
             appIconProvider: { .defaultAppIcon },
-            addressBarPositionProvider: { .top },
+            addressBarPositionStore: AddressBarPositionStore(.top),
             featureFlagger: MockFeatureFlagger(),
             restorePromptHandler: MockRestorePromptHandler(),
             tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false),
@@ -2486,7 +2486,7 @@ struct OnboardingQuickSetupRoutingTests {
             currentOnboardingStep: .introDialog(isReturningUser: true),
             onboardingSearchExperienceProvider: MockOnboardingSearchExperienceProvider(),
             appIconProvider: { .defaultAppIcon },
-            addressBarPositionProvider: { .top },
+            addressBarPositionStore: AddressBarPositionStore(.top),
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettings,

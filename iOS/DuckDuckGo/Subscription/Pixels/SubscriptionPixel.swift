@@ -72,6 +72,7 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogPresentationFailure,
                 .subscriptionStripePurchaseSuccess,
                 .subscriptionStripePlanChangeSuccess,
+                .subscriptionStripeCheckoutOpened,
                 .subscriptionSettingsUndoCancellationShown,
                 .subscriptionSettingsUndoCancellationClick,
                 .subscriptionSettingsUndoCancellationSuccess,
@@ -134,6 +135,7 @@ enum SubscriptionPixel: PixelKit.Event {
     // Stripe
     case subscriptionStripePurchaseSuccess
     case subscriptionStripePlanChangeSuccess
+    case subscriptionStripeCheckoutOpened
     // Subscription Undo Cancellation
     case subscriptionSettingsUndoCancellationShown(isTrial: Bool)
     case subscriptionSettingsUndoCancellationClick(isTrial: Bool)
@@ -192,6 +194,7 @@ enum SubscriptionPixel: PixelKit.Event {
             // Stripe
         case .subscriptionStripePurchaseSuccess: return "subscription_stripe-purchase_success"
         case .subscriptionStripePlanChangeSuccess: return "subscription_stripe-plan-change_success"
+        case .subscriptionStripeCheckoutOpened: return "subscription_stripe-checkout_opened"
             // Subscription Undo Cancellation
         case .subscriptionSettingsUndoCancellationShown: return "subscription_settings_undo_cancellation_shown"
         case .subscriptionSettingsUndoCancellationClick: return "subscription_settings_undo_cancellation_click"
@@ -317,6 +320,7 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogPresentationFailure,
                 .subscriptionStripePurchaseSuccess,
                 .subscriptionStripePlanChangeSuccess,
+                .subscriptionStripeCheckoutOpened,
                 .subscriptionSettingsUndoCancellationShown,
                 .subscriptionSettingsUndoCancellationClick,
                 .subscriptionSettingsUndoCancellationSuccess,

@@ -61,6 +61,7 @@ struct SettingsMainSettingsView: View {
                 SettingsCellView(label: UserText.general,
                                  image: Image(uiImage: DesignSystemImages.Color.Size24.settings))
             }
+            .accessibilityIdentifier("Settings.Main.General")
 
             // The rest of settings comes from this array which is sorted by localised label
             ForEach(settingsArrangement, id: \.label) { entry in

@@ -41,7 +41,7 @@ def run(mac):
     mac.eventually("the star reads Bookmarked",
                    lambda: any('value="Bookmarked"' in l for l in mac.find("AddressBarButtonsViewController.bookmarkButton")))
     mac.eventually("the popover names the bookmark after the page",
-                   lambda: any(token in l for l in mac.find("bookmark.add.name.textfield")))
+                   lambda: any(f'value="{title}"' in l for l in mac.find("bookmark.add.name.textfield")))
     mac.shot("added-popover")
     mac.press("BookmarkDialogButtonsView.defaultButton")   # Done
 

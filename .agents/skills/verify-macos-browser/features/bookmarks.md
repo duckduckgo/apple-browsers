@@ -67,7 +67,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
   Appearance "Favorites" (`Preferences.AppearanceView.showFavoritesToggle`).
 - `bookmarks-bar`: `BookmarksBarViewController.bookmarksBarCollectionView` (an `AXList`); each item is an `AXGroup`
   with an image ("Bookmark 16" or a folder) and an `AXStaticText` with its name. Show/hide: Bookmarks → Bookmarks Bar
-  submenu and View → Bookmarks Bar submenu (`toggleBookmarksBarFromMenu:`, Shift+Cmd+B toggles; its items
+  submenu (`toggleBookmarksBarFromMenu:`, no id) and View → Bookmarks Bar submenu (`MainMenu.toggleBookmarksBar`, same
+  selector: press the id for View's, since the selector also matches the Bookmarks menu's copy; Shift+Cmd+B toggles; its items
   `performBlockAction:` "Always Show", "Only Show on New Tab", "Never Show", "Align Bookmarks to Left", "Align
   Bookmarks to Center"); Settings → Appearance → Bookmarks Bar (`Preferences.AppearanceView.showBookmarksBarPreferenceToggle`,
   `Preferences.AppearanceView.showBookmarksBarPopUp`). Right-click an item: open, edit, favorite, copy, delete, move
@@ -100,7 +101,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
   `bookmark.folder.folder.dropdown`, "Cancel", "Add Folder" ("Save" when editing). A folder row's menu:
   `openInNewTabs:`, `openAllInNewWindow:`, `editFolder:`, `deleteFolder:`, `reorderByName:`, `moveToEnd:`, `newFolder:`.
 - `bookmarks-delete`: the popover's Delete; a tab's "Delete Bookmark"; `ContextualMenu.deleteBookmark`; the manager's
-  Delete button on a selection; an item's Delete on the bar.
+  Delete button on a selection; an item's Delete on the bar; a New Tab Page favorite tile's "Delete Bookmark"
+  (`HomePage.Views.deleteBookmark`), next to "Remove Favorite" (`HomePage.Views.removeFavorite`), which keeps the bookmark.
 - `bookmarks-all-tabs`: Bookmarks → "Bookmark All Tabs…", More options → Bookmarks, a tab's context menu
   (`bookmarkAllOpenTabsAction:`). The dialog: a folder name field (no id; default "<yyyy-MM-dd> - Tabs (<n>)"),
   `bookmark.add.folder.dropdown`, "Cancel", "Save Bookmarks". Disabled until two tabs can be bookmarked (web pages; the
@@ -113,8 +115,9 @@ Permanently" (`bookmarksReorderByName`, on by default).
 Preconditions:
 
 - `FLAGS = {}`: nothing to pin, unless you drive Sort by Name Permanently (`bookmarksReorderByName`).
-- `AUTOMATION = True` and a fixture page (`LIVE = []`): any page with a URL can be bookmarked; the bookmark is named
-  after the page title (`fixture <token>`).
+- `AUTOMATION = True` and a fixture page (`LIVE = []`): bookmark a loaded web page; the bookmark is named after the
+  page title (`fixture <token>`). History, Settings, the bookmark manager, the New Tab Page and error pages can't be
+  bookmarked: Bookmark This Page… and Cmd+D are disabled there.
 - A VM run starts with no bookmarks, the bar hidden and the bar prompt not yet shown. On this Mac the Debug app keeps
   the engineer's bookmarks: never assume an empty list, and give every bookmark a fresh `token()`.
 - To skip the bar prompt, `DEFAULTS = {"bookmarks.bar.prompt.shown": True}`.
@@ -137,8 +140,9 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
 - `bookmarks-favorites`: Bookmarks → press `Favorites` (nth= while the View menu's copy is closed) →
   `MainMenu.favoriteThisPage` opens the popover with the checkbox at 1; the manager row's Add to Favorites; the
   bookmark then shows in the Favorites submenu (`openBookmark:`) and as a New Tab Page tile; pressing the Favorites
-  submenu's item opens it in the current tab. Driven. Removing from the New Tab Page's tile menu: not driven (covered by
-  `test_favorites_canBeRemovedFromNewTabViaContextClick`).
+  submenu's item opens it in the current tab. Driven. The New Tab Page tile menu: not driven. Remove Favorite is covered
+  by `test_favorites_canBeRemovedFromNewTabViaContextClick`, which only checks the tile goes; neither it nor any test
+  checks that Remove Favorite keeps the bookmark in the manager, or that Delete Bookmark removes it from the manager.
 - `bookmarks-bar`: driven: Bookmarks → Bookmarks Bar → "Align Bookmarks to Left" (`press("Align Bookmarks to Left",
   nth=1)`), Shift+Cmd+B hides and shows the bar (`find` of the collection view empty, then back). Not driven: clicking
   or right-clicking a bar item or folder, and the empty bar's menu: the harness refuses them (Gotchas). Settings →
@@ -163,7 +167,8 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
 - `bookmarks-all-tabs`: Bookmarks → `bookmarkAllOpenTabs:`, "Save Bookmarks": a folder "<date> - Tabs (2)" appears on
   the bar. Driven. The name is counted before saving, so it doesn't prove both pages were saved: open two distinct
   fixture pages and check both entries in the folder in the manager.
-- `bookmarks-import-export`: not driven. HTML-file import and export go through a file open or save panel. Import
+- `bookmarks-import-export`: not driven. HTML-file import and export go through a file open or save panel. Export
+  Bookmarks… is disabled while there are no bookmarks (a wiped VM): add one first. Import
   from a browser starts without a panel when one supported browser profile is readable and bookmarks are selected; the
   wiped VM has no such profile. Covered elsewhere by data import tests.
 - Drag and drop (reorder on the bar, in the manager or panel; a link onto the bar; onto the panel button): not driven:

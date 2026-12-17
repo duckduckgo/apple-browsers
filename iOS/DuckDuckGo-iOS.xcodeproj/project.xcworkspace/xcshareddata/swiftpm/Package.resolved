@@ -276,8 +276,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/translate-kit",
       "state" : {
-        "revision" : "1dffcddee2e6e0915ca57c4ee4e153d713f79207",
-        "version" : "0.5.0"
+        "revision" : "afa99dbb8e60c0788121c8ea8f068274edf3bb7b",
+        "version" : "0.5.1"
       }
     },
     {

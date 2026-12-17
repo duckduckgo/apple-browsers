@@ -61,9 +61,8 @@ final class DuckAIPlacesState {
     var recentlyClosedPages: [DuckAIParkedPage] = []
     /// A web tab opened from the sources sheet, which offers a way back to the chat.
     var backToChatTabUID: String?
-    /// Set when the user left Web from the focused address bar, so coming back picks up where they were.
-    var resumesWebFocus = false
-    var carriedWebText: String?
+    /// Typing carried from the other place; set only while the address bar is being focused.
+    var textCarriedIntoFocus: String?
     /// Each tab's tucked chat, as the way back to it shows it.
     var tuckedChatPreviews: [String: TuckedChatPreview] = [:]
 
@@ -93,6 +92,8 @@ extension MainViewController: DuckAIPlaceRouting {
         guard place != currentPlace else { return }
         DuckAIPlacesPrototype.logger.debug("Switching to \(String(describing: place), privacy: .public)")
         let carried = typingToCarry()
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] switchPlace \(String(describing: place), privacy: .public) carried=\(carried ?? "nil", privacy: .public)")
+        if carried != nil { unifiedToggleInputCoordinator?.discardDraftText() }
         rememberCurrentWebTab()
         dismissOmniBar(animated: false)
         switch place {
@@ -100,20 +101,32 @@ extension MainViewController: DuckAIPlaceRouting {
             if let placeTab = duckAIPlaceTab {
                 animatePlaceSwitch(to: place) {
                     self.selectTab(placeTab)
-                    guard let carried else { return }
-                    self.unifiedToggleInputCoordinator?.activateInput()
-                    if !carried.isEmpty { self.unifiedToggleInputCoordinator?.setText(carried) }
+                    if let carried { self.continueTypingInChat(carried) }
                 }
+            } else if let carried, !carried.isEmpty {
+                openNewChat(prefilledText: carried)
             } else {
                 openAIChat(source: .addressBarIcon)
             }
         case .web:
-            if carried != nil { DuckAIPlacesState.shared.resumesWebFocus = true }
             animatePlaceSwitch(to: place) {
                 self.showLastWebTab()
-                self.resumeWebFocusIfNeeded(carrying: carried ?? "")
+                if let carried { self.continueTypingInAddressBar(carried) }
             }
         }
+    }
+
+    private func continueTypingInChat(_ text: String) {
+        unifiedToggleInputCoordinator?.activateInput()
+        if !text.isEmpty { unifiedToggleInputCoordinator?.setText(text) }
+    }
+
+    private func continueTypingInAddressBar(_ text: String) {
+        guard presentedViewController == nil else { return }
+        showBars()
+        DuckAIPlacesState.shared.textCarriedIntoFocus = text
+        defer { DuckAIPlacesState.shared.textCarriedIntoFocus = nil }
+        viewCoordinator.omniBar.beginEditing(animated: false)
     }
 
     /// What the user was typing when they switched; nil when the keyboard was down.
@@ -128,16 +141,6 @@ extension MainViewController: DuckAIPlaceRouting {
         let hadPlaceTab = duckAIPlaceTab != nil
         switchPlace(to: .duckAI)
         if hadPlaceTab { startNewChat(in: currentTab) }
-    }
-
-    private func resumeWebFocusIfNeeded(carrying text: String = "") {
-        let state = DuckAIPlacesState.shared
-        guard state.resumesWebFocus else { return }
-        state.resumesWebFocus = false
-        guard presentedViewController == nil else { return }
-        showBars()
-        state.carriedWebText = text.isEmpty ? nil : text
-        viewCoordinator.omniBar.beginEditing(animated: false)
     }
 
     /// A chat gets its ID and title after the page loads, so the chrome re-reads them as they arrive.
@@ -525,7 +528,8 @@ extension MainViewController {
     private var isAddressFieldUntouched: Bool {
         guard let coordinator = unifiedToggleInputCoordinator else { return true }
         let text = coordinator.currentText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let url = currentTab?.url else { return true }
+        guard !text.isEmpty else { return true }
+        guard let url = currentTab?.url else { return false }
         return [url.absoluteString, url.host ?? "", url.host?.droppingWwwPrefix() ?? "", url.searchQuery ?? ""].contains(text)
     }
 
@@ -733,27 +737,16 @@ extension MainViewController {
 
     /// On search results the focused field shows the query, not the results URL.
     func placesPrefilledText(for currentText: String?) -> String? {
-        if let carried = DuckAIPlacesState.shared.carriedWebText {
-            DuckAIPlacesState.shared.carriedWebText = nil
-            return carried
-        }
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] prefill current=\(currentText ?? "nil", privacy: .public)")
         guard DuckAIPlacesPrototype.isOn, let url = currentTab?.url, currentText == url.absoluteString,
               let query = url.searchQuery else { return currentText }
         return query
     }
 
-    /// Picking Duck.ai while typing carries the words over as a new prompt.
     private func focusedHeaderDidSelect(_ place: DuckAIPlace) {
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] header select \(String(describing: place), privacy: .public) text=\(self.unifiedToggleInputCoordinator?.currentText ?? "nil", privacy: .public)")
         DuckAIPlacesPrototype.logger.debug("[HeaderDbg] place selected \(String(describing: place), privacy: .public)")
-        guard place == .duckAI else { return }
-        let text = unifiedToggleInputCoordinator?.currentText.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !isAddressFieldUntouched, !text.isEmpty else {
-            switchPlace(to: .duckAI)
-            DuckAIPlacesState.shared.resumesWebFocus = true
-            return
-        }
-        dismissOmniBar(animated: false)
-        openNewChat(prefilledText: text)
+        switchPlace(to: place)
     }
 
     /// Opens a new chat with the words already in its input, ready to edit and send.

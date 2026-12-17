@@ -1705,6 +1705,7 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
         coordinator.updateToggleEnabled(isToggleEnabled)
         resetSERPFlowForQuery(currentText)
         coordinator.activateFromOmnibar(prefilledText: placesPrefilledText(for: currentText),
+                                        typedText: DuckAIPlacesState.shared.textCarriedIntoFocus,
                                         inputMode: inputMode,
                                         cardPosition: position,
                                         isFocusRequestValid: isRequestValid,

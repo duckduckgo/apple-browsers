@@ -975,6 +975,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         // Before the snapshot, so the edited prompt isn't saved as the outgoing tab's draft.
         endEditMode(collapses: false)
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] activateForTab \(uid, privacy: .public) from=\(previous ?? "nil", privacy: .public) text=\(self.currentText, privacy: .public)")
         if let previous {
             let snapshot = snapshotCurrentState()
             Logger.unifiedInputState.debug("activateForTab [\(uid)]: flushing previous tab [\(previous)] — \(snapshot.summary)")
@@ -1140,6 +1141,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// defaults, and must not write through to global preferences.
     private func persistDraftToStore() {
         guard !isApplyingState, !isPerformingDismissCleanup, !isEditing, let uid = currentTabUID else { return }
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] persist draft \(self.currentText, privacy: .public) tab=\(uid, privacy: .public) omnibar=\(self.isOmnibarSession)")
         stateStore.update(snapshotCurrentState(), for: uid)
     }
 
@@ -1791,6 +1793,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     // MARK: - Omnibar State
 
     func activateFromOmnibar(prefilledText: String? = nil,
+                             typedText: String? = nil,
                              inputMode: TextEntryMode = .search,
                              cardPosition: UnifiedToggleInputCardPosition = .top,
                              allowsInactiveFocus: Bool = false,
@@ -1833,6 +1836,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // it fires inside applyCardLayout — otherwise textRightInset starts at the no-button value.
         if let tabAttachmentDraftText {
             textModel.setText(tabAttachmentDraftText)
+            omnibarPrefilledText = nil
+        } else if let typedText, !typedText.isEmpty {
+            textModel.setText(typedText)
             omnibarPrefilledText = nil
         } else if let text = prefilledText, !text.isEmpty {
             textModel.setText(text)
@@ -1946,6 +1952,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isInputVisibleForKeyboard = true
         syncInputBehaviorToHandler()
         // Text clear is deferred to dismiss completion — avoids placeholder flash mid-collapse.
+        if DuckAIPlacesPrototype.isOn { discardDraftText() }
         resetToolsSelection()
         clearAttachmentsForDismiss()
         updateFloatingReturnKeyState()
@@ -2009,6 +2016,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     // MARK: - Text Management
 
     func setText(_ text: String) {
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] setText \(text, privacy: .public) omnibar=\(self.isOmnibarSession) tab=\(self.currentTabUID ?? "nil", privacy: .public)")
         textModel.setText(text)
     }
 
@@ -2228,7 +2236,18 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         intentSubject.send(.showOmnibarActive)
     }
 
+    /// Drops the typed text and this tab's saved draft, so it can't come back in a later session.
+    func discardDraftText() {
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] discard draft was=\(self.currentText, privacy: .public)")
+        textModel.resetToEmpty()
+        guard let uid = currentTabUID else { return }
+        var state = stateStore.state(for: uid)
+        state.text = ""
+        stateStore.update(state, for: uid)
+    }
+
     func clearText() {
+        DuckAIPlacesPrototype.logger.debug("[CarryDbg] clearText was=\(self.currentText, privacy: .public)")
         textModel.clearForDismiss()
     }
 

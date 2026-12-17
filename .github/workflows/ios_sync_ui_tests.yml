@@ -27,6 +27,8 @@ jobs:
     name: Sync UI Tests (iOS ${{ matrix.ios-version }}, ${{ matrix.user-mode }})
     runs-on: ['image:osx-27-edge', ui-tests]
     timeout-minutes: 60
+    env:
+      IPHONE_DEVICE_NAME: iPhone 17
     strategy:
       fail-fast: false
       matrix:
@@ -54,7 +56,7 @@ jobs:
       uses: ./.github/actions/select-ios-simulator
       with:
         preferred-versions: ${{ matrix.ios-version }}
-        device-name: iPhone 17
+        device-name: ${{ env.IPHONE_DEVICE_NAME }}
 
     - name: Run native Sync tests
       env:
@@ -64,7 +66,12 @@ jobs:
         TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
       run: |
         set -euo pipefail
-        if [[ "$SELECTED_IOS" != "$REQUESTED_IOS" ]]; then
+        exact_ios="${DESTINATION##*,OS=}"
+        runtime="com.apple.CoreSimulator.SimRuntime.iOS-${exact_ios//./-}"
+        if [[ "$SELECTED_IOS" != "$REQUESTED_IOS" ]] || ! xcrun simctl list devices available --json \
+          | jq -e --arg runtime "$runtime" --arg name "$IPHONE_DEVICE_NAME" '
+              any(.devices[$runtime][]?; .name == $name)
+            ' > /dev/null; then
           echo "::error::The requested iOS $REQUESTED_IOS simulator is unavailable."
           exit 1
         fi
@@ -92,17 +99,23 @@ jobs:
         sync_selector="UI Tests/$sync_class"
         test_command=(xcodebuild test-without-building -xctestrun "${run_files[0]}" \
           -destination "$DESTINATION" -parallel-testing-enabled NO "-only-testing:$sync_selector")
-        "${test_command[@]}" -enumerate-tests -test-enumeration-format json \
+        if ! "${test_command[@]}" -enumerate-tests -test-enumeration-format json \
           -test-enumeration-style flat -test-enumeration-output-path "$work_dir/discovery.json" \
-          > "$work_dir/discovery.log" 2>&1
-        expected=$(jq -er --arg prefix "$sync_selector/" '
+          > "$work_dir/discovery.log" 2>&1; then
+          echo "::error::Could not enumerate the native Sync tests."
+          exit 1
+        fi
+        if ! expected=$(jq -er --arg prefix "$sync_selector/" '
           select(.errors == [])
           | select(all(.values[].disabledTests[]?; .identifier | startswith($prefix) | not))
           | [.values[].enabledTests[]? | .identifier | select(startswith($prefix))]
           | unique | length | select(. > 0)
-          ' "$work_dir/discovery.json")
+          ' "$work_dir/discovery.json"); then
+          echo "::error::Discovery must find at least one enabled native Sync test and no disabled native Sync tests."
+          exit 1
+        fi
 
-        # XCTest diagnostics can include recovery material. Keep the log and result bundle on the runner.
+        # XCTest diagnostics can include recovery material. Do not print or upload them.
         if ! "${test_command[@]}" -resultBundlePath "$result" > "$work_dir/test.log" 2>&1; then
           echo "::error::The native Sync tests failed."
           exit 1

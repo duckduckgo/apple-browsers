@@ -82,6 +82,7 @@ struct SettingsPrivacyProtectionsView: View {
                                      image: Image(uiImage: DesignSystemImages.Color.Size24.adsBlocked),
                                      statusIndicator: StatusIndicatorView(status: .on))
                 }
+                .accessibilityIdentifier("Settings.YouTubeAdBlocking")
             }
         }
 

@@ -348,13 +348,21 @@ class PlanTaskTests(unittest.TestCase):
         self.assertEqual(plan({}), [])
 
     def test_field_hygiene_and_platform(self):
-        actions = rules.plan_task(task(is_permanent=None, platform=None), [case()], [rules.INTERNAL_ONLY], FakeFacts(),
-                                  TODAY)
+        actions = rules.plan_task(task(is_permanent=None, platform=None, section="For review"), [case()],
+                                  [rules.INTERNAL_ONLY], FakeFacts(), TODAY)
         conflict = rules.plan_task(task(is_permanent=True, section="Temporary"), [case()], [rules.INTERNAL_ONLY],
                                    FakeFacts(), TODAY)
 
         self.assertEqual(self.kinds(actions), [rules.REPORT, rules.SET_PLATFORM])
         self.assertEqual(self.kinds(conflict), [rules.REPORT])
+
+    def test_unset_is_permanent_follows_the_section(self):
+        for section, kind in (("Temporary", rules.SET_TEMPORARY), ("Permanent", rules.SET_PERMANENT)):
+            with self.subTest(section):
+                actions = rules.plan_task(task(is_permanent=None, section=section), [case()], [rules.INTERNAL_ONLY],
+                                          FakeFacts(), TODAY)
+
+                self.assertEqual(self.kinds(actions), [kind])
 
     def test_notices_point_to_auto_removal_and_stop_once_it_is_set(self):
         since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
@@ -546,6 +554,7 @@ class RecordingAsana:
 
     def __init__(self, fail_once=()):
         self.writes = []
+        self.field_values = []
         self.stored_stories = {}
         self.fail_once = set(fail_once)
 
@@ -569,6 +578,8 @@ class RecordingAsana:
         self.stored_stories.setdefault(task_gid, []).append(story)
 
     def enum_option_gids(self, field_gid):
+        if field_gid == asana_registry.IS_PERMANENT_FIELD_GID:
+            return {"True": "true-option", "False": "false-option"}
         return {"iOS": "ios-option", "macOS": "macos-option"}
 
     def comment(self, task_gid, html_text):
@@ -585,10 +596,22 @@ class RecordingAsana:
 
     def set_custom_fields(self, task_gid, values):
         self.writes.append(("set_custom_fields", task_gid))
+        self.field_values.append(values)
         self.fail_if_asked("set_custom_fields")
 
     def set_description(self, task_gid, html_notes):
         self.writes.append(("set_description", task_gid))
+
+
+class ExecuteTests(unittest.TestCase):
+    def test_is_permanent_is_written_with_the_matching_option(self):
+        asana = RecordingAsana()
+        actions = [rules.Action(rules.SET_TEMPORARY, "1", "f"), rules.Action(rules.SET_PERMANENT, "2", "g")]
+
+        registry_maintenance.execute(asana, actions, TODAY, dry_run=False)
+
+        field = asana_registry.IS_PERMANENT_FIELD_GID
+        self.assertEqual(asana.field_values, [{field: "false-option"}, {field: "true-option"}])
 
 
 class MainRunTests(unittest.TestCase):

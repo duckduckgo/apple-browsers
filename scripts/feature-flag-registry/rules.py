@@ -47,6 +47,8 @@ OFF_STATES = (SWITCHED_OFF_IN_CODE, OFF_BY_DEFAULT, OFF_IN_CONFIG, PARENT_OFF)
 CLOSE = "close"
 NOTIFY = "notify owner"
 SET_PLATFORM = "set platform"
+SET_PERMANENT = "set Is permanent to True"
+SET_TEMPORARY = "set Is permanent to False"
 REPORT = "add to report"
 
 UNKNOWN_FLAG = "?"
@@ -245,6 +247,10 @@ def public_flag_name(task: RegistryTask, facts: FlagFacts) -> str:
 
 def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> List[Action]:
     if task.is_permanent is None:
+        if task.section == "Permanent":
+            return [Action(SET_PERMANENT, task.gid, flag, platform)]
+        if task.section == "Temporary":
+            return [Action(SET_TEMPORARY, task.gid, flag, platform)]
         return [report(task, flag, platform, '"Is permanent" is not set')]
     if (task.is_permanent and task.section == "Temporary") or (not task.is_permanent and task.section == "Permanent"):
         return [report(task, flag, platform, f'"Is permanent" disagrees with the {task.section} section')]

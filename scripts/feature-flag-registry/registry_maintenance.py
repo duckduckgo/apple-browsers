@@ -34,8 +34,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import rules
-from asana_registry import (LAST_REVIEWED_FIELD_GID, PLATFORM_FIELD_GID, REPORT_TASK_GID, AsanaClient, AsanaError,
-                            registry_task)
+from asana_registry import (IS_PERMANENT_FIELD_GID, LAST_REVIEWED_FIELD_GID, PLATFORM_FIELD_GID, REPORT_TASK_GID,
+                            AsanaClient, AsanaError, registry_task)
 from flag_code import FlagCase, FlagCode, PublicSince, Removal
 from remote_config import PrivacyConfigHistory, RemoteState, fetch_config, remote_state
 
@@ -119,7 +119,13 @@ def keep_reopened_tasks_open(asana: AsanaClient, actions: List[rules.Action]) ->
 
 
 def execute(asana: AsanaClient, actions: List[rules.Action], today: datetime.date, dry_run: bool) -> None:
-    platform_options: Dict[str, str] = {}
+    options: Dict[str, Dict[str, str]] = {}
+
+    def option_gid(field_gid: str, name: str) -> Optional[str]:
+        if field_gid not in options:
+            options[field_gid] = {option.lower(): gid for option, gid in asana.enum_option_gids(field_gid).items()}
+        return options[field_gid].get(name.lower())
+
     for action in actions:
         log_action(action, dry_run)
         if dry_run:
@@ -131,9 +137,11 @@ def execute(asana: AsanaClient, actions: List[rules.Action], today: datetime.dat
             comment_once(asana, action, today)
             asana.set_custom_fields(action.task_gid, {LAST_REVIEWED_FIELD_GID: {"date": today.isoformat()}})
         elif action.kind == rules.SET_PLATFORM:
-            platform_options = platform_options or asana.enum_option_gids(PLATFORM_FIELD_GID)
-            if action.platform in platform_options:
-                asana.set_custom_fields(action.task_gid, {PLATFORM_FIELD_GID: platform_options[action.platform]})
+            if gid := option_gid(PLATFORM_FIELD_GID, action.platform or ""):
+                asana.set_custom_fields(action.task_gid, {PLATFORM_FIELD_GID: gid})
+        elif action.kind in (rules.SET_PERMANENT, rules.SET_TEMPORARY):
+            if gid := option_gid(IS_PERMANENT_FIELD_GID, str(action.kind == rules.SET_PERMANENT)):
+                asana.set_custom_fields(action.task_gid, {IS_PERMANENT_FIELD_GID: gid})
 
 
 def update_report(asana: AsanaClient, items: List[rules.Action], today: datetime.date, dry_run: bool) -> int:
@@ -213,7 +221,8 @@ def main() -> int:
         if not notify_owners:
             logger.info("Owner notices are off for this run; holding back %d.", len(notices))
             notices, held = [], notices + held
-        writes = [action for action in actions if action.kind in (rules.CLOSE, rules.SET_PLATFORM)] + notices
+        field_writes = (rules.CLOSE, rules.SET_PLATFORM, rules.SET_PERMANENT, rules.SET_TEMPORARY)
+        writes = [action for action in actions if action.kind in field_writes] + notices
         execute(asana, writes, today, dry_run)
         report_items = [action for action in actions if action.kind == rules.REPORT]
         if not only_task_gid:

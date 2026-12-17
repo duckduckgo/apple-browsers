@@ -22,9 +22,9 @@
     {
       "selectedTests" : [
         "AppLaunchUITests",
+        "IPadDuckPlayerClassicUITests",
         "IPadDuckAIBarControlsUITests",
-        "DuckAIChromeShortcutUITests",
-        "IPadDuckPlayerClassicUITests"
+        "DuckAIChromeShortcutUITests"
       ],
       "target" : {
         "containerPath" : "container:DuckDuckGo-iOS.xcodeproj",

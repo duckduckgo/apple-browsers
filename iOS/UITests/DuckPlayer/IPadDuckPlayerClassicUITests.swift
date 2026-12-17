@@ -135,7 +135,7 @@ final class IPadDuckPlayerClassicUITests: UITestCase {
         } else {
             app.navigationBars["Duck Player"].buttons["Settings"].tapWhenHittable(in: app)
         }
-        settings.buttons["Settings.Done"].tapWhenHittable(in: app)
+        settings.buttons["Settings.Button.Done"].tapWhenHittable(in: app)
     }
 
     private func settingsSheetList(under navigationBar: XCUIElement) -> XCUIElement {

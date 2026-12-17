@@ -132,7 +132,7 @@ final class OnboardingUserScriptTests: XCTestCase {
 
                 let result = try await handler(["enabled": enabled], WKScriptMessage.mock())
 
-                XCTAssertNil(result)
+                XCTAssertEqual(try encodedJSON(result), "{}", message)
                 XCTAssertEqual(mockManager.personalizationChanges.last?.setting, setting, message)
                 XCTAssertEqual(mockManager.personalizationChanges.last?.enabled, enabled, message)
             }
@@ -145,7 +145,7 @@ final class OnboardingUserScriptTests: XCTestCase {
 
         let result = try await handler(["reason": "noAI"], WKScriptMessage.mock())
 
-        XCTAssertNil(result)
+        XCTAssertEqual(try encodedJSON(result), "{}")
         XCTAssertEqual(mockManager.downloadReasons, [.noAI])
     }
 
@@ -186,6 +186,31 @@ final class OnboardingUserScriptTests: XCTestCase {
         let result = try await handler([:], WKScriptMessage.mock())
 
         XCTAssertEqual(result as? OnboardingUserScript.SearchOrChatMode, .init(mode: .duckAi))
+    }
+
+    @MainActor
+    func testRequestAIModels_ReturnsTheManagersModels() async throws {
+        let models = OnboardingUserScript.AIModels(models: [.init(id: "claude", name: "Claude"), .init(id: "chatgpt", name: "ChatGPT")])
+        mockManager.aiModelsToReturn = models
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestAIModels"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.AIModels, models)
+    }
+
+    @MainActor
+    func testSetAiModel_PassesThePickedModel_AndIgnoresAMissingOne() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setAiModel"))
+
+        let picked = try await handler(["model": "gemma"], WKScriptMessage.mock())
+        let missing = try await handler([String: String](), WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.pickedAIModels, ["gemma"])
+        // The page awaits this request, so it needs a reply; nil would fail it.
+        let reply = try XCTUnwrap(picked)
+        XCTAssertEqual(String(data: try JSONEncoder().encode(reply), encoding: .utf8), "{}")
+        XCTAssertNil(missing)
     }
 
     @MainActor
@@ -390,6 +415,32 @@ final class OnboardingUserScriptTests: XCTestCase {
             .init(id: "newSite", url: URL(string: "https://new.example/path")!, title: "new.example"),
             .init(id: "", url: URL(string: "http://blank.example/")!, title: "blank.example")
         ])
+    }
+
+    /// The page awaits these, so each must reply with `{}`; a nil reply makes the broker fail the request.
+    @MainActor
+    func testSetMessagesThePageAwaits_ReplyWithAnEmptyObject_AndNilOnInvalidParams() async throws {
+        let cases: [(message: String, valid: Any, invalid: Any)] = [
+            ("setDownloadReason", ["reason": "noAI"], ["reason": "somethingNew"]),
+            ("setDuckAiEnabled", ["enabled": true], ["enabled": "yes"]),
+            ("setNewTabOpensDuckAi", ["enabled": false], [String: Bool]())
+        ]
+
+        for (message, valid, invalid) in cases {
+            let handler = try XCTUnwrap(script.handler(forMethodNamed: message), message)
+
+            let validResult = try await handler(valid, WKScriptMessage.mock())
+            let invalidResult = try await handler(invalid, WKScriptMessage.mock())
+
+            XCTAssertEqual(try encodedJSON(validResult), "{}", message)
+            XCTAssertNil(invalidResult, message)
+        }
+    }
+
+    private func encodedJSON(_ result: Encodable?) throws -> String {
+        let value = try XCTUnwrap(result)
+        let data = try JSONEncoder().encode(value)
+        return try XCTUnwrap(String(data: data, encoding: .utf8))
     }
 
 }

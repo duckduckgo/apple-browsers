@@ -55,6 +55,8 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case requestAISearchSettings
         case requestAdBlockingSettings
         case requestSearchOrChatMode
+        case requestAIModels
+        case setAiModel
         case requestAddToDock
         case requestImport
         case requestChromeExtensionInstall
@@ -98,6 +100,8 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .requestAISearchSettings: requestAISearchSettings,
             .requestAdBlockingSettings: requestAdBlockingSettings,
             .requestSearchOrChatMode: requestSearchOrChatMode,
+            .requestAIModels: requestAIModels,
+            .setAiModel: setAiModel,
             .stepCompleted: stepCompleted,
             .reportInitException: reportException,
             .reportPageException: reportException,
@@ -162,6 +166,16 @@ final class OnboardingUserScript: NSObject, Subfeature {
         }
 
         let mode: Mode
+    }
+
+    /// The models the AI model step offers, in display order.
+    struct AIModels: Encodable, Equatable {
+        let models: [AIModel]
+    }
+
+    struct AIModel: Encodable, Equatable {
+        let id: String
+        let name: String
     }
 
     // MARK: - AddFavorites
@@ -279,7 +293,7 @@ extension OnboardingUserScript {
         return { [weak self] params, _ in
             guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
             await self?.onboardingActionsManager.setPersonalization(setting, enabled: enabled)
-            return nil
+            return Result()
         }
     }
 
@@ -325,7 +339,7 @@ extension OnboardingUserScript {
         guard let params = params as? [String: String],
               let reason = params["reason"].flatMap(OnboardingDownloadReason.init(rawValue:)) else { return nil }
         await onboardingActionsManager.setDownloadReason(reason)
-        return nil
+        return Result()
     }
 
     private func requestAISearchSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
@@ -338,6 +352,16 @@ extension OnboardingUserScript {
 
     private func requestSearchOrChatMode(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         await onboardingActionsManager.searchOrChatMode()
+    }
+
+    private func requestAIModels(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.aiModels()
+    }
+
+    private func setAiModel(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let params = params as? [String: String], let model = params["model"] else { return nil }
+        await onboardingActionsManager.setAIModel(model)
+        return Result()
     }
 
     @MainActor

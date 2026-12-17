@@ -48,7 +48,7 @@ class JSAlertUITests: UITestCase {
     func testAlertIsDismissedWithOK() {
         showDialog(.alert)
 
-        dialogButton("OK").click()
+        answerWithOK()
 
         assertDialogIsGone(.alert)
         assertPageResult("alert closed")
@@ -56,13 +56,13 @@ class JSAlertUITests: UITestCase {
 
     func testConfirmReportsTheChosenButton() {
         showDialog(.confirm)
-        dialogButton("Cancel").click()
+        answerWithCancel()
         assertDialogIsGone(.confirm)
         assertPageResult("confirm false")
 
         app.windows.firstMatch.webViews[Self.dialogsPageTitle].buttons[Dialog.confirm.rawValue].click()
         XCTAssertTrue(dialogTitle.waitForExistence(timeout: UITests.Timeouts.elementExistence), "The confirm dialog didn't appear again.")
-        dialogButton("OK").click()
+        answerWithOK()
         assertDialogIsGone(.confirm)
         assertPageResult("confirm true")
     }
@@ -72,7 +72,7 @@ class JSAlertUITests: UITestCase {
 
         app.typeKey("a", modifierFlags: .command)
         app.typeText("typed answer")
-        dialogButton("OK").click()
+        answerWithOK()
 
         assertDialogIsGone(.prompt)
         assertPageResult("prompt typed answer")
@@ -81,7 +81,7 @@ class JSAlertUITests: UITestCase {
     func testPromptCancelReturnsNull() {
         showDialog(.prompt)
 
-        dialogButton("Cancel").click()
+        answerWithCancel()
 
         assertDialogIsGone(.prompt)
         assertPageResult("prompt null")
@@ -135,10 +135,19 @@ class JSAlertUITests: UITestCase {
         }).firstMatch
     }
 
-    private func dialogButton(_ title: String) -> XCUIElement {
-        let button = app.windows.firstMatch.buttons[title].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: UITests.Timeouts.elementExistence), "The \(title) button of the dialog didn't appear.")
-        return button
+    /// Clicking the dialog's buttons doesn't register on CI, while their key equivalents (Return for OK, Escape for Cancel) do.
+    private func answerWithOK() {
+        answer("OK", key: .return)
+    }
+
+    private func answerWithCancel() {
+        answer("Cancel", key: .escape)
+    }
+
+    private func answer(_ buttonTitle: String, key: XCUIKeyboardKey) {
+        let button = app.windows.firstMatch.buttons[buttonTitle].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: UITests.Timeouts.elementExistence), "The \(buttonTitle) button of the dialog didn't appear.")
+        app.typeKey(key, modifierFlags: [])
     }
 
     private func assertPageResult(_ result: String) {
@@ -189,12 +198,6 @@ class JSAlertUITests: UITestCase {
     }
 
     private func assertDialogIsGone(_ dialog: Dialog) {
-        if !dialogTitle.waitForNonExistence(timeout: 5) {
-            print("JSALERT-DEBUG still shown; title=\(dialogTitle.debugDescription)")
-            print("JSALERT-DEBUG window=\(app.windows.firstMatch.debugDescription)")
-            app.typeKey(.return, modifierFlags: [])
-            print("JSALERT-DEBUG gone after Return key: \(dialogTitle.waitForNonExistence(timeout: 5))")
-        }
         XCTAssertTrue(dialogTitle.waitForNonExistence(timeout: UITests.Timeouts.elementExistence), "The \(dialog) dialog is still shown.")
     }
 }

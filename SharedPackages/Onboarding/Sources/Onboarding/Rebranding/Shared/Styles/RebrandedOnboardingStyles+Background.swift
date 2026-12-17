@@ -55,6 +55,11 @@ public enum ContextualOnboardingBackgroundType {
         self == .tryVisitingASiteChatPath
     }
 
+    /// The new tab page hides its bars for this dialog but keeps their space, so the illustration sits at the screen bottom instead.
+    var extendsToScreenBottom: Bool {
+        self == .tryVisitingASiteChatPath
+    }
+
     var image: Image {
         switch self {
         case .tryASearch:
@@ -110,7 +115,6 @@ extension OnboardingRebranding.OnboardingStyles {
         @Environment(\.verticalSizeClass) private var vSizeClass
         @Environment(\.onboardingTheme) private var theme
         @Environment(\.layoutDirection) private var layoutDirection
-        @Environment(\.colorScheme) private var colorScheme
 
         #if os(iOS)
         @StateObject private var keyboardResponder: KeyboardResponder
@@ -160,12 +164,10 @@ extension OnboardingRebranding.OnboardingStyles {
                     .onPreferenceChange(OnboardingBubbleWidthPreferenceKey.self) { bubbleWidth = $0 }
                     .background {
                         backgroundLayer
-                            .ignoresSafeArea(.container, edges: ignoredBackgroundEdges)
+                            .ignoresSafeArea(.container, edges: backgroundType.extendsToScreenBottom ? ignoredBackgroundEdges.union(.bottom) : ignoredBackgroundEdges)
                     }
                     .background {
-                        if let bottomFillColor {
-                            bottomFill(bottomFillColor)
-                        }
+                        bottomFill
                     }
                     .ignoresSafeArea(.keyboard)
             } else {
@@ -178,22 +180,10 @@ extension OnboardingRebranding.OnboardingStyles {
             }
         }
 
-        /// Carries the illustration's bottom colour down behind the bottom bars, which would otherwise
-        /// show whatever the page draws there.
-        private var bottomFillColor: Color? {
-            switch backgroundType {
-            case .privacyProTrial:
-                return colorScheme == .dark
-                    ? Color(red: 0x05 / 255, green: 0x1E / 255, blue: 0x3D / 255)
-                    : Color(red: 0x4D / 255, green: 0x9D / 255, blue: 1)
-            default:
-                return nil
-            }
-        }
-
-        private func bottomFill(_ color: Color) -> some View {
+        /// Covers the area behind the bottom bars, which would otherwise show whatever the page draws there.
+        private var bottomFill: some View {
             GeometryReader { proxy in
-                color
+                theme.colorPalette.background
                     .frame(height: proxy.safeAreaInsets.bottom)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .offset(y: proxy.safeAreaInsets.bottom)

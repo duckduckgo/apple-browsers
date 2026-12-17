@@ -232,7 +232,7 @@ def main() -> int:
         return 1
 
     for action in held:
-        log_action(action, dry_run, " (held back)")
+        log_action(action, dry_run=True, suffix=" (held back)")
     counts = Counter(action.kind for action in writes + report_items)
     write_step_summary(counts, len(held), dry_run)
     if os.environ.get("FFR_REPORT_PATH"):

@@ -249,7 +249,8 @@ def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> Lis
     if task.is_permanent is None:
         if task.section == "Permanent":
             return [Action(SET_PERMANENT, task.gid, flag, platform)]
-        if task.section == "Temporary":
+        # A safety switch is meant to be removed eventually, so it counts as temporary unless filed as Permanent.
+        if task.section == "Temporary" or task.is_safety_switch:
             return [Action(SET_TEMPORARY, task.gid, flag, platform)]
         return [report(task, flag, platform, '"Is permanent" is not set')]
     if (task.is_permanent and task.section == "Temporary") or (not task.is_permanent and task.section == "Permanent"):

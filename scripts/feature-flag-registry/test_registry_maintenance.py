@@ -364,6 +364,14 @@ class PlanTaskTests(unittest.TestCase):
 
                 self.assertEqual(self.kinds(actions), [kind])
 
+    def test_unset_is_permanent_on_a_safety_switch_counts_as_temporary(self):
+        for section, kind in (("For review", rules.SET_TEMPORARY), ("Permanent", rules.SET_PERMANENT)):
+            with self.subTest(section):
+                actions = rules.plan_task(task(is_permanent=None, section=section, safety=True), [case()],
+                                          [rules.INTERNAL_ONLY], FakeFacts(), TODAY)
+
+                self.assertEqual(self.kinds(actions), [kind])
+
     def test_notices_point_to_auto_removal_and_stop_once_it_is_set(self):
         since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
         facts = FakeFacts(since=since, history={ON_FOR_EVERYONE_CUTOFF: rules.ON_FOR_EVERYONE,

@@ -79,6 +79,23 @@ Sync & Backup (details in [Sync & Backup](./sync.md)):
   with a code (True on "Sync & Backup enabled", False on "Sync failed."); allow the camera prompt each time it shows
   (it can show twice in a row); press an alert button, waiting when the runner reports the alert still up.
 
+Launch promos (details in [Launch promos](./launch-promos.md)):
+
+- `PROMO_FLAGS`, `PROMO_FLAG`, `promo_flags`: `skipPromosOnQuickReturn` off, so a relaunch shows prompts; each
+  promo's own flag, by name; `promo_flags(*keep)` turns every promo flag off except the ones named.
+- `promo_start`: reinstalls and launches without `debug.daysSinceInstall`, so no age-gated prompt covers the address
+  bar, then puts the age back into `PROFILE` for the next launch. `ios.mark()` after it counts the prompt's pixels.
+- `relaunch_for_prompt`: relaunches until the prompt shows (twice by default). The install's first statistics request
+  can reset the install date the profile set; the next launch sets it again.
+- `expect_no_prompt`: absence after a launch needs a wait, since a prompt appears a moment after the app.
+- `leave_address_bar`: answers the system slide-to-type introduction (Continue) a new simulator's first keyboard
+  brings, then `dismiss_address_bar`.
+- `open_debug_screen`, `close_debug`, `debug_action`: hold the browsing menu for the Debug list, type the row into
+  its Filter (pinned rows appear twice otherwise), open it. Back keeps the filter, and then `Debug.Close` does nothing:
+  iPhone cancels the filter first, iPad taps outside the popover.
+- `reset_modal_cooldown`: Debug > Prompt Coordination > Reset Modal Cooldown (Debug Only); "Last Modal Appearance"
+  then reads "Never".
+
 ## Starting state: `PROFILE`
 
 `PROFILE` sets the app's starting state as launch profile keys: settings, tabs, Debug menu values, install age.

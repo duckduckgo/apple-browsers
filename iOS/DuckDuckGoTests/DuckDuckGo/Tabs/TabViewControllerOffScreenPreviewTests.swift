@@ -26,6 +26,7 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
 
     func testWhenPreviewIsTakenOffScreenThenWebViewIsLentToHostAndReturnedWithPreview() {
         let tab = makeTab()
+        loadPage(in: tab)
         let home = tab.webView.superview
         let host = makeHost()
         let finished = expectation(description: "Preview finished")
@@ -98,6 +99,24 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
         XCTAssertTrue(tab.webView.superview === home)
     }
 
+    func testWhenPageDoesNotDrawThenWebViewReturnsAndPreviewIsDropped() {
+        let tab = makeTab()
+        let home = tab.webView.superview
+        // Out of a window, as while a context menu covers the app, WebKit doesn't draw the page.
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let finished = expectation(description: "Preview finished")
+        var preview: UIImage?
+
+        tab.preparePreviewOffScreen(in: host) { image in
+            preview = image
+            finished.fulfill()
+        }
+
+        wait(for: [finished], timeout: 5)
+        XCTAssertNil(preview)
+        XCTAssertTrue(tab.webView.superview === home)
+    }
+
     private func makeTab() -> TabViewController {
         let tab = TabViewController.fake()
         tab.loadViewIfNeeded()
@@ -105,9 +124,20 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
         return tab
     }
 
+    /// The preview is taken once a page has loaded, so there's something to draw.
+    private func loadPage(in tab: TabViewController) {
+        tab.webView.loadHTMLString("<body style='background: red'>Page</body>", baseURL: nil)
+        let loaded = expectation(for: NSPredicate { _, _ in !tab.webView.isLoading && tab.webView.url != nil },
+                                 evaluatedWith: nil)
+        wait(for: [loaded], timeout: 5)
+    }
+
     /// In a window, as `MainViewController`'s content container is, so the web view can draw.
     private func makeHost() -> UIView {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        // Attached to the app's scene: WebKit doesn't draw in a window without one.
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        window.frame = CGRect(x: 0, y: 0, width: 400, height: 800)
         let host = UIView(frame: window.bounds)
         window.addSubview(host)
         window.isHidden = false

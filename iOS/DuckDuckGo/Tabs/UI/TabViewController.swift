@@ -4110,8 +4110,14 @@ extension TabViewController: WKNavigationDelegate {
         host.insertSubview(webView, at: 0)
 
         // WebKit stops drawing out of a window, so a snapshot taken at once can come back blank.
-        Self.waitForNextFrame(in: webView) { [weak self] in
+        Self.waitForNextFrame(in: webView) { [weak self] didDraw in
             guard let self else { completion(nil); return }
+            // A page that hasn't drawn, such as while a context menu is open, snapshots blank.
+            guard didDraw else {
+                returnWebViewLentForPreview()
+                completion(nil)
+                return
+            }
             preparePreview { [weak self, weak host] image in
                 guard let self else { completion(nil); return }
                 // Dropped if the tab was shown or closed, or the host was cleared, before the capture finished:
@@ -4123,16 +4129,17 @@ extension TabViewController: WKNavigationDelegate {
         }
     }
 
-    private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping () -> Void) {
+    /// `next` gets false when the page didn't answer within `timeout`.
+    private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping (Bool) -> Void) {
         var isDone = false
-        let finish = {
+        let finish = { (didDraw: Bool) in
             guard !isDone else { return }
             isDone = true
-            next()
+            next(didDraw)
         }
         webView.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
-                                    arguments: [:], in: nil, in: .defaultClient) { _ in finish() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: finish)
+                                    arguments: [:], in: nil, in: .defaultClient) { _ in finish(true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
     }
 
     /// Also runs when the tab appears or is dismissed before its preview is taken.

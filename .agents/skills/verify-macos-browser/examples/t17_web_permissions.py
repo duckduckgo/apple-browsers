@@ -1,10 +1,9 @@
-"""A site's location request shows the permission prompt under the address bar's permission button; Allow this visit moves it to its System Settings step (Location is off in the VM), and Never allow, after a reload, is saved: the permission center lists Location as "Never allow" and Settings → Website Permissions lists the site under Recents."""
+"""A site's location request shows the permission prompt under the address bar's permission button; Allow this visit moves it to its System Settings step (Location is off in the VM), and Never allow, after a reload, is saved: the permission center lists Location as "Never allow"."""
 FLAGS = {"websitePermissionsPrompts": True}   # Allow this visit / Always allow / Never allow; off shows the legacy prompt
 LIVE = ["permission.site"]   # the public test page with one button per permission; no local page can ask for one
 AUTOMATION = True            # for navigate() and url()
 
 SITE = "https://permission.site"
-RECENT = "WebsitePermissions.Recent.permission.site|geolocation"   # <domain>|<PermissionType rawValue>
 
 
 def request_location(mac):
@@ -27,6 +26,10 @@ def run(mac):
     mac.press("PermissionAuthorizationView.allowThisVisitButton")
     mac.eventually("the prompt moved to its System Settings step",
                    lambda: mac.find("PermissionAuthorizationView.systemPermissionButton"))
+    # the same id is "Request Permission" or "Waiting…" while macOS can still ask: with Location off it must send to Settings
+    mac.check("its button reads Open Settings",
+              any("Open Settings" in line for line in mac.find("PermissionAuthorizationView.systemPermissionButton")))
+    mac.check("it says Location is off for the app", bool(mac.find("Location is turned off")))
     mac.shot("system-step")
     mac.press("PermissionAuthorizationView.closeButton")
     mac.eventually("the prompt closed", lambda: not mac.find("PermissionAuthorizationView.systemPermissionButton"))
@@ -46,17 +49,8 @@ def run(mac):
     mac.click("AddressBarButtonsViewController.permissionCenterButton")   # Escape doesn't close it; the button toggles
     mac.eventually("the permission center closed", lambda: not mac.find("Never allow"))
 
-    # web-permissions-settings: Settings → Website Permissions lists the decision under Recents
-    # the sidebar button sits below a 900-point window (OFF WINDOW) and the harness can't scroll: open the pane by URL
-    mac.navigate("duck://settings/websitePermissions")
-    mac.eventually("Recents lists permission.site's Location", lambda: mac.find(RECENT))
-    # the row's id covers its children, so the picker's own `.Decision` id never reaches the AX tree: read the row's pop-up
-    mac.check("its decision reads Never allow",
-              any("AXPopUpButton" in line and 'value="Never allow"' in line for line in mac.find(RECENT)))
-    mac.press("WebsitePermissions.location")
-    mac.eventually("the Location detail opened", lambda: mac.find("WebsitePermissions.Detail.Default.ask"))
-    # `WebsitePermissions.Detail` covers every child but the default radios: find the row's pop-up by its description
-    mac.check("the Location detail lists the site as Never allow",
-              any("AXPopUpButton" in line and 'value="Never allow"' in line
-                  for line in mac.find("Permission for permission.site, Location")))
-    mac.shot("settings-location")
+    # web-permissions-settings: both user paths (the sidebar's Website Permissions button and General's Permissions link)
+    # sit below a 900-point window, and the harness can't scroll (no wheel; arrows and space don't move the sidebar)
+    mac.unverified("Settings → Website Permissions lists the decision under Recents and in the Location detail",
+                   "its sidebar button and General's link are OFF WINDOW in the VM's 1440x900 screen, and the harness "
+                   "can't scroll to them; internal URLs can't stand in for the user's path")

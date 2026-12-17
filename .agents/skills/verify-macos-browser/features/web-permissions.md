@@ -17,13 +17,12 @@ recent decisions, a default per category and every saved site.
   always-allow checkbox and Cancel.
 - `web-permissions-popups`: a pop-up the page opens without a user gesture is blocked; the "Pop-Up Blocked"
   popover opens it or allows pop-ups.
-- `web-permissions-autoplay`: video on a page shows Autoplay in the permission center (Allow all, Block audio, Block
-  all), and once the Autoplay discoverability promo.
+- `web-permissions-autoplay`: video on a page shows Autoplay in the permission center (Video and audio, Stop videos
+  with sound, Never), and once, for a pre-existing user, the Autoplay discoverability promo.
 - `web-permissions-center`: the address bar's permission button and its popover: change or remove each decision,
   pause or resume a device in use, Reload when a change needs it.
 - `web-permissions-settings`: Settings → Website Permissions: Recents, the category rows, each category's default
   and its site list with search, decision pop-ups and remove.
-- `web-permissions-dashboard`: the Privacy Dashboard's list of permissions in use, with pause and decision.
 
 ## How to get to it (user POV)
 
@@ -43,16 +42,20 @@ listing stored permissions, not a user path).
 - `web-permissions-system-step`: Allow this visit or Always allow while the app lacks macOS's permission replaces
   the buttons with a message and `PermissionAuthorizationView.systemPermissionButton`: "Request Permission" (shows
   the macOS prompt), disabled while it waits, or "Open Settings" when macOS denied it or the service is off.
-- `web-permissions-external-app`: click a link to a scheme another app handles. The same popover, with the
-  "always allow" checkbox and Cancel instead of Never allow (`AddressBarButtonsViewController.openPermissionAuthorizationPopover`).
+- `web-permissions-external-app`: click a link to a scheme another app handles. With `websitePermissionsPrompts` on,
+  a site's link shows the same popover and buttons (Allow this visit, Always allow, Never allow, close); a link typed
+  in the address bar has no site to save for, so it shows only `.allowThisVisitButton` and `.closeButton`
+  (`AddressBarButtonsViewController.openPermissionAuthorizationPopover`).
   Saved as one row per scheme (`PermissionCenterView.externalSchemeDecisionPopUp`).
 - `web-permissions-popups`: a page's `window.open` outside a user gesture (`popupBlocking`, on by default). The
   "Pop-Up Blocked" popover (`Permissions/View/PopupBlockedPopover.swift`) with "Open" (or "Allow Pop-ups" when the
   pop-up has no URL). In the permission center the Pop-ups row lists each blocked pop-up as an "Open …" link and a
-  pop-up: Allow pop-ups for this page, Always ask, Always allow, Never allow.
+  pop-up: "Only allow pop-ups for this visit" (only with `popupBlocking`), "Notify", "Always allow", and "Never
+  allow" only while the Pop-ups default in Settings is already Never allow (a fresh VM's isn't: set it first).
 - `web-permissions-autoplay`: an http(s) page that plays or autoplays video shows the permission button; the
-  center's Autoplay row picks Allow all, Block audio or Block all. The discoverability promo opens the center once by
-  itself with a disclaimer and a "Website Permissions" link to Settings → Website Permissions → Autoplay.
+  center's Autoplay row picks "Video and audio", "Stop videos with sound" or "Never". The discoverability promo opens
+  the center once by itself with a disclaimer and a "Website Permissions" link to Settings → Website Permissions →
+  Autoplay, but only for a pre-existing user: it retires itself for a new user, so a wiped VM never shows it.
 - `web-permissions-center`: click `AddressBarButtonsViewController.permissionCenterButton` (it reacts on mouse
   down). Shown while the address bar isn't being edited and the site has a permission in use, requested or saved, a
   pop-up was opened, or video played. Header "Permissions for “<site>”"; per row an `AXPopUpButton` (Always ask,
@@ -60,7 +63,7 @@ listing stored permissions, not a user path).
   "Reload" button under "Reload for changes to take effect".
 - `web-permissions-settings`: Settings (cmd+,, `MainMenu.preferencesMenuItem`) → sidebar
   `PreferencesSidebar.websitePermissionsButton`, or Settings → General → Permissions link
-  `PreferencesGeneralView.showWebsitePermissions`, or `duck://settings/websitePermissions`. Overview: Recents rows `WebsitePermissions.Recent.<domain>|<type>`
+  `PreferencesGeneralView.showWebsitePermissions` (its text: "Autoplay settings moved to Website Permissions."). Overview: Recents rows `WebsitePermissions.Recent.<domain>|<type>`
   (each with `.Decision` and `.Remove`), category rows `WebsitePermissions.notifications`, `.location`, `.camera`,
   `.microphone`, `.externalApps`, `.popups`, `.autoplay`. Detail (`WebsitePermissions.Detail`): `….Detail.Back`,
   default radio group `….Detail.Default` (items `….Detail.Default.<decision>`), search `….Detail.Search`, groups
@@ -68,8 +71,9 @@ listing stored permissions, not a user path).
   `….Detail.Empty` and `….Detail.NoResults`. `<type>` is the stored raw value: `camera`, `microphone`, `geolocation`,
   `notification`, `popups`, `autoplay_policy`, `external_<scheme>`. Most of these ids never reach the AX tree
   (Gotchas): read the elements `find` actually returns.
-- `web-permissions-dashboard`: the shield (privacy dashboard) button in the address bar; the dashboard's web UI
-  lists permissions in use with pause and a decision (`PrivacyDashboard/PrivacyDashboardPermissionHandler.swift`).
+- Not an entry point: the privacy dashboard. Its handler always sends it an empty permission list ("handled by the
+  Permission Center", `PrivacyDashboard/PrivacyDashboardPermissionHandler.swift`), so check permissions in the
+  address bar's permission center.
 
 ## Driving it
 
@@ -98,14 +102,15 @@ Per sub-feature:
   `NewPermissionViewTests.test_externalSchemePermissions_whenDenied_doesNotOpenExternalApp` covers Never allow.
 - `web-permissions-popups`: not driven. permission.site's "Pop-up" button is a user gesture (allowed). A delayed
   `window.open` page is what `NewPermissionViewTests.test_popupPermissions_*` use (a local test page).
-- `web-permissions-autoplay`: not driven: needs a page with autoplaying video; the promo is once per user.
+- `web-permissions-autoplay`: not driven: needs a page with autoplaying video; the promo needs a pre-existing
+  profile, which a wiped VM isn't.
 - `web-permissions-center`: driven by `examples/t17_web_permissions.py` (open, read the Location row, close by clicking
   the button again). Changing a decision through the pop-up and Remove: not driven.
-- `web-permissions-settings`: opened with `navigate("duck://settings/websitePermissions")`; the Recents row's pop-up,
-  `press("WebsitePermissions.location")` and the detail's row pop-up: `examples/t17_web_permissions.py`. The sidebar
-  button and the General link: not driven (the sidebar button is OFF WINDOW, below). Defaults, search and Remove: not
+- `web-permissions-settings`: not driven by a proof: both user paths are OFF WINDOW (Gotchas), so
+  `examples/t17_web_permissions.py` records it as Unverified. Read live once through `duck://settings/websitePermissions`
+  (exploration only; a proof may not use internal URLs): Recents listed permission.site's Location as "Never allow",
+  and `press("WebsitePermissions.location")` opened the detail with the site's row. Defaults, search and Remove: not
   driven.
-- `web-permissions-dashboard`: not driven: the dashboard is a web view whose permission rows have no ids.
 - Notifications: not driven. After an allow, the app asks macOS for notification authorization, a system prompt.
 
 ## Gotchas
@@ -115,8 +120,9 @@ Per sub-feature:
   but the default radios (`….Detail.Default.ask`, `.deny`) reports `WebsitePermissions.Detail` (no `.Title`, `.Back`,
   `.Group…`, `.Row…`). Find the row's `AXPopUpButton` by the row id in Recents, and by its description "Permission
   for <domain>, <Permission>" in the detail. Use `….Detail.Default.ask` to tell the detail opened.
-- Settings → Website Permissions in the sidebar sits below a 900-point window: `press` stops with OFF WINDOW and the
-  harness can't scroll. Open it with `navigate("duck://settings/websitePermissions")`.
+- In the VM's 1440x900 screen, Settings → Website Permissions in the sidebar (y≈939) and General's link to it
+  (y≈1231) are below the window: `press` stops with OFF WINDOW, and the harness can't scroll (no wheel; down arrows and
+  space don't move the sidebar). Record the Settings claim as Unverified until the harness can scroll.
 - Escape doesn't close the permission center (the run warns "changed nothing"), and it stays open across navigation:
   click `AddressBarButtonsViewController.permissionCenterButton` again to close it.
 - On main after #8484 the CI build fails to sign: "Provisioning profile "match Direct
@@ -127,11 +133,14 @@ Per sub-feature:
   picker…" came up mid-run and took the front: every action then stops with `NOT FRONTMOST: UserNotificationCenter`.
   It's macOS re-confirming ssh's screen recording grant; the user answers it in the VM window, never the agent. A new
   VM shows the same for "screencapture" on its first proof run.
-- One prompt per request: after Never allow or close, the page must ask again (reload, click again) to show it.
+- One prompt per request: after close (or Allow this visit), the page must ask again (reload, click again) to show it.
+  Never allow and Always allow are saved: the next request is answered without a prompt, so remove the decision (the
+  permission center's remove button, or Settings) before asking again.
 - The prompt is an application-defined popover: clicking the page doesn't close it; use its close button.
 - The permission center's decision pop-ups have no ids (except External apps): match the `AXPopUpButton` by its
   value inside the open popover.
 - `find("Location")` also matches "Location (approximate)" and the menu's "Open Location…": pass `nth=` after reading
   `find`.
 - On duck.ai the button is hidden for the microphone (Duck.ai's voice chat owns it), and Settings hides duck.ai's
-  microphone row.
+  microphone row. Exception: while macOS denies the microphone and the address bar isn't in chat mode, the button
+  shows so the user can reach the "turn it on in System Settings" popover.

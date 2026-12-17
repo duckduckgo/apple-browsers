@@ -52,8 +52,9 @@ Permanently" (`bookmarksReorderByName`, on by default).
   plus `bookmark.add.url.textfield`; buttons "Cancel" and "Add Bookmark".
 - `bookmarks-favorites`: Bookmarks → Favorites → "Favorite This Page…" (`MainMenu.favoriteThisPage`, no shortcut);
   More options → Bookmarks → Favorites; the popover's checkbox; the manager's and panel's row menu "Add to
-  Favorites" / "Remove from Favorites" (`ContextualMenu.addBookmarkToFavoritesMenuItem`). Favorites list in both
-  Favorites submenus (`openBookmark:`) and as tiles (`AXLink` titled by name) on the New Tab Page, hidden by Settings →
+  Favorites" / "Remove from Favorites" (`ContextualMenu.addBookmarkToFavoritesMenuItem`, then
+  `ContextualMenu.removeBookmarkFromFavoritesMenuItem` once it's a favorite). Favorites list in both Favorites submenus
+  (`openBookmark:`; the first nine have Opt+Cmd+1…9), the New Tab Page's "Add Favorite" tile, and as tiles (`AXLink` titled by name) on the New Tab Page, hidden by Settings →
   Appearance "Favorites" (`Preferences.AppearanceView.showFavoritesToggle`).
 - `bookmarks-bar`: `BookmarksBarViewController.bookmarksBarCollectionView` (an `AXList`); each item is an `AXGroup`
   with an image ("Bookmark 16" or a folder) and an `AXStaticText` with its name. Show/hide: Bookmarks → Bookmarks Bar
@@ -74,7 +75,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
   Bookmarks Panel" (`openBookmarks:`). Ids: `BookmarkListViewController.newFolderButton`, `.sortBookmarksButton`,
   `.searchBookmarksButton`, `.searchBar`, a "Manage" button, rows with `BookmarkOutlineCellView.favIconImageView`.
 - `bookmarks-manager`: Manage Bookmarks (menu, Opt+Cmd+B, More options, the panel's Manage, the bar's context menu)
-  opens `duck://bookmarks` in a new tab. Ids: `BookmarkManagementDetailViewController.newBookmarkButton`,
+  opens `duck://bookmarks` in a new tab, or selects the manager's tab if one is open (it's a single tab): close it
+  before asserting a new tab. Ids: `BookmarkManagementDetailViewController.newBookmarkButton`,
   `.newFolderButton`, `.deleteItemsButton`, `.sortItemsButton`, `.searchBar`; rows are `AXStaticText` 824 pt wide
   (`BookmarkTableCellView.favIconImageView`; on hover `BookmarkTableCellView.menuButton`, otherwise
   `BookmarkTableCellView.accessoryImageView` with value "Favorited"/"Unfavorited"). Right-click a bookmark row:
@@ -89,7 +91,8 @@ Permanently" (`bookmarksReorderByName`, on by default).
   Delete button on a selection; an item's Delete on the bar.
 - `bookmarks-all-tabs`: Bookmarks → "Bookmark All Tabs…", More options → Bookmarks, a tab's context menu
   (`bookmarkAllOpenTabsAction:`). The dialog: a folder name field (no id; default "<yyyy-MM-dd> - Tabs (<n>)"),
-  `bookmark.add.folder.dropdown`, "Cancel", "Save Bookmarks". The New Tab Page tab isn't counted.
+  `bookmark.add.folder.dropdown`, "Cancel", "Save Bookmarks". Disabled until two tabs can be bookmarked (web pages; the
+  New Tab Page doesn't count): open two pages first.
 - `bookmarks-import-export`: Bookmarks → Import Bookmarks, File → Import Bookmarks and Passwords…, File → Export →
   Bookmarks…, Bookmarks → Export Bookmarks…, More options → Bookmarks.
 

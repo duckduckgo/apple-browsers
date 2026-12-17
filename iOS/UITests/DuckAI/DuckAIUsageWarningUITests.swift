@@ -142,7 +142,7 @@ final class DuckAIUsageWarningUITests: UITestCase {
         }
 
         openSettings()
-        scrollToAndTap(app.descendants(matching: .any)["Settings.Row.AIFeatures"])
+        scrollToAndTap(app.descendants(matching: .any)["Settings.ListItem.AIFeatures"])
         let picker = app.descendants(matching: .any)["Settings.AIFeatures.Picker.SearchAndDuckAI"]
         scrollToAndTap(picker)
         app.navigationBars.buttons["BackButton"].tapWhenHittable(in: app)
@@ -151,7 +151,7 @@ final class DuckAIUsageWarningUITests: UITestCase {
 
     private func seedUsage(_ seed: Seed) {
         openSettings()
-        scrollToAndTap(app.descendants(matching: .any)["Settings.Row.Debug"])
+        scrollToAndTap(app.descendants(matching: .any)["Settings.Debug.AllOptions"])
         XCTAssertTrue(app.descendants(matching: .any)["Settings.Debug.InternalUser.identifier"]
             .waitForExistence(timeout: UITestTimeouts.elementExistence))
         let debugList = app.collectionViews["Debug.List"]

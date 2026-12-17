@@ -98,7 +98,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         launch(flags: chatTabFlags.merging(["aiChatTabHomeButton": true], uniquingKeysWith: { _, latest in latest }),
                internalUser: true)
         tapButton("Browser.OmniBar.Button.AIChat")
-        tapIfVisible(app.buttons["AIChat.AddressMenu.NewChat"])
+        tapIfVisible(app.buttons["AIChat.AddressBar.Menu.NewChat"])
         dismissChatOpenModals()
 
         assertVisible("AIChat.Header.Button.RecentChats")
@@ -659,14 +659,14 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     private func openChatTab() {
         tapButton("Browser.OmniBar.Button.AIChat")
-        tapIfVisible(app.buttons["AIChat.AddressMenu.NewChat"])
+        tapIfVisible(app.buttons["AIChat.AddressBar.Menu.NewChat"])
         dismissChatOpenModals()
         assertVisible("AIChat.Header.Button.RecentChats")
     }
 
     private func openFullDuckAIChat() {
         tapButton("Browser.OmniBar.Button.AIChat")
-        tapIfVisible(app.buttons["AIChat.AddressMenu.NewChat"])
+        tapIfVisible(app.buttons["AIChat.AddressBar.Menu.NewChat"])
         dismissChatOpenModals()
         acceptPromptConsentIfVisible()
     }
@@ -765,7 +765,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     private func openContextualDuckAI() {
         tapButton("Browser.OmniBar.Button.AIChat")
-        XCTAssertTrue(app.buttons["AIChat.AddressMenu.NewChat"].waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
+        XCTAssertTrue(app.buttons["AIChat.AddressBar.Menu.NewChat"].waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
                       "Expected the contextual menu's New Chat action to appear.")
         let askAboutPageButton = app.buttons["AIChat.AddressMenu.Context"]
         XCTAssertTrue(askAboutPageButton.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
@@ -800,7 +800,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     private func chooseAIFeature(_ mode: AIFeatureMode) {
         app.openBrowsingMenuItem("Browser.Menu.Settings")
-        let row = app.descendants(matching: .any)["Settings.Row.AIFeatures"]
+        let row = app.descendants(matching: .any)["Settings.ListItem.AIFeatures"]
         app.swipeUpToReveal(row, timeout: UITestTimeouts.navigation)
         row.tapWhenHittable(in: app)
         let picker = app.descendants(matching: .any)[mode.pickerIdentifier]
@@ -812,7 +812,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     private func setAutomaticContextAttachmentEnabled(_ enabled: Bool) {
         app.openBrowsingMenuItem("Browser.Menu.Settings")
-        let aiFeatures = app.descendants(matching: .any)["Settings.Row.AIFeatures"]
+        let aiFeatures = app.descendants(matching: .any)["Settings.ListItem.AIFeatures"]
         app.swipeUpToReveal(aiFeatures, timeout: UITestTimeouts.navigation)
         aiFeatures.tapWhenHittable(in: app)
 

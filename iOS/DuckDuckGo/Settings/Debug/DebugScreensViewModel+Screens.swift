@@ -131,7 +131,7 @@ extension DebugScreensViewModel {
             .view(title: "Feature Flags", { _ in
                 FeatureFlagsMenuView()
             }),
-            .view(title: "UI Test Overrides", { _ in
+            .view(title: "UI Test Overrides", accessibilityIdentifier: "Debug.Screen.UITestOverrides", { _ in
                 UITestOverridesDebugView()
             }),
             .view(title: "ContentScope Experiments", { _ in
@@ -264,7 +264,7 @@ extension DebugScreensViewModel {
             .controller(title: "Keychain Items", { _ in
                 KeychainItemsDebugViewController()
             }),
-            .controller(title: "Autofill", { d in
+            .controller(title: "Autofill", accessibilityIdentifier: "Debug.Screen.Autofill", { d in
                 AutofillDebugViewController(keyValueStore: d.keyValueStore)
             }),
             .controller(title: "Logging", { _ in

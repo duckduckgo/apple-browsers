@@ -19,7 +19,7 @@ on:
       limit:
         description: "Maximum flags to queue"
         type: string
-        default: "1"
+        default: "5"
       task_gid:
         description: "Only consider this Registry task gid"
         type: string
@@ -52,6 +52,6 @@ jobs:
         env:
           ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
           FFC_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
-          FFC_LIMIT: ${{ inputs.limit || '1' }}
+          FFC_LIMIT: ${{ inputs.limit || '5' }}
           FFC_TASK_GID: ${{ inputs.task_gid }}
         run: python3 scripts/feature-flag-cleanup/feature_flag_cleanup.py

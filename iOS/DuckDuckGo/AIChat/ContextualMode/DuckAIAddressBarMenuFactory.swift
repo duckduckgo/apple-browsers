@@ -54,7 +54,8 @@ enum DuckAIAddressBarMenuFactory {
                                image: DesignSystemImages.Glyphs.Size16.compose) { _ in
             onNewChat()
         }
-        newChat.accessibilityIdentifier = "AIChat.AddressMenu.NewChat"
+        newChat.accessibilityIdentifier = "AIChat.AddressBar.Menu.NewChat"
+
         var chatActions: [UIMenuElement] = [newChat]
         if !isHomeTab {
             let context = UIAction(title: contextActionTitle,

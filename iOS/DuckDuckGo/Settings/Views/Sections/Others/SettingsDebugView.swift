@@ -32,7 +32,7 @@ struct SettingsDebugView: View {
                                  action: { viewModel.presentLegacyView(.debug) },
                                  disclosureIndicator: true,
                                  isButton: true)
-                    .accessibilityIdentifier("Settings.Row.Debug")
+                    .accessibilityIdentifier("Settings.Debug.AllOptions")
                 
             }
         }

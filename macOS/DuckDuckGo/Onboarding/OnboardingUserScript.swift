@@ -293,7 +293,7 @@ extension OnboardingUserScript {
         return { [weak self] params, _ in
             guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
             await self?.onboardingActionsManager.setPersonalization(setting, enabled: enabled)
-            return nil
+            return Result()
         }
     }
 
@@ -339,7 +339,7 @@ extension OnboardingUserScript {
         guard let params = params as? [String: String],
               let reason = params["reason"].flatMap(OnboardingDownloadReason.init(rawValue:)) else { return nil }
         await onboardingActionsManager.setDownloadReason(reason)
-        return nil
+        return Result()
     }
 
     private func requestAISearchSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {

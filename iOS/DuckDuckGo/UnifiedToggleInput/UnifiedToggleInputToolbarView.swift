@@ -78,15 +78,24 @@ final class UnifiedToggleInputToolbarView: UIView {
     }
 
     var isSubmitEnabled: Bool = false {
-        didSet { updateSubmitButtonState() }
+        didSet {
+            guard oldValue != isSubmitEnabled else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     var isSubmitBlockedByRecoveryCard: Bool = false {
-        didSet { updateSubmitButtonAppearance() }
+        didSet {
+            guard oldValue != isSubmitBlockedByRecoveryCard else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     var isSubmitBlockedByMissingPromptText = false {
-        didSet { updateSubmitButtonAppearance() }
+        didSet {
+            guard oldValue != isSubmitBlockedByMissingPromptText else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     var isPreparingInitialPrompt = false {
@@ -120,7 +129,10 @@ final class UnifiedToggleInputToolbarView: UIView {
     }
 
     var usesNewPromptSubmitStyle: Bool = false {
-        didSet { updateSubmitButtonAppearance() }
+        didSet {
+            guard oldValue != usesNewPromptSubmitStyle else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     /// Swaps the arrow for the label the Terms of Service disclaimer names ("Ask" or "Create") while it shows.
@@ -156,6 +168,7 @@ final class UnifiedToggleInputToolbarView: UIView {
     private var isImageButtonAvailable = true
 
     func refreshFireMode(fireMode: Bool) {
+        guard isFireTab != fireMode else { return }
         isFireTab = fireMode
         overrideUserInterfaceStyle = fireMode ? .dark : .unspecified
         updateSubmitButtonAppearance()
@@ -739,7 +752,7 @@ private extension UnifiedToggleInputToolbarView {
         ])
 
         updateChipVisibility()
-        updateSubmitButtonState()
+        updateSubmitButtonAppearance()
         updateToolbarControlsEnabledState()
     }
 
@@ -889,10 +902,6 @@ private extension UnifiedToggleInputToolbarView {
         selectedToolIconView.image = selectedTool?.toolbarChipIcon
         selectedToolChipView.accessibilityLabel = selectedTool?.toolbarChipAccessibilityLabel
         selectedToolMenuButton.accessibilityValue = selectedTool?.toolbarChipAccessibilityLabel
-    }
-
-    func updateSubmitButtonState() {
-        updateSubmitButtonAppearance()
     }
 
     private var isSubmitBlockedByPreparationOrLoading: Bool {

@@ -89,7 +89,7 @@ struct SettingsRootView: View {
         .navigationBarTitle(UserText.settingsTitle, displayMode: .inline)
         .navigationBarItems(trailing: Button(UserText.navigationTitleDone) {
             viewModel.onRequestDismissSettings?()
-        })
+        }.accessibilityIdentifier("Settings.Done"))
         .accentColor(Color(designSystemColor: .textPrimary))
         .environmentObject(viewModel)
         .conditionalInsetGroupedListStyle()

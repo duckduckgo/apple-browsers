@@ -106,7 +106,7 @@ struct SettingsMainSettingsView: View {
                 AnyView(NavigationLink(destination: SettingsDuckPlayerView().environmentObject(viewModel)) {
                     SettingsCellView(label: UserText.duckPlayerFeatureName,
                                      image: Image(uiImage: DesignSystemImages.Color.Size24.videoPlayer))
-                })
+                }.accessibilityIdentifier("Settings.DuckPlayer"))
             }
         }
 

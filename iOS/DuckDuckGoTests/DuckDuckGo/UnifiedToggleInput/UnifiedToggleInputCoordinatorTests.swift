@@ -165,6 +165,10 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
         XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
 
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: " ", mode: .aiChat, trigger: .sendButton)
+        XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
+        XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
+
         coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "Summarize", mode: .aiChat, trigger: .sendButton)
 
         let request = try XCTUnwrap(mockDelegate.pendingInitialPromptRequest)

@@ -45,8 +45,9 @@ def remote_state(config: dict, key: Optional[Tuple[str, str]]) -> Optional[Remot
     subfeature = (feature.get("features") or {}).get(subfeature_key)
     if not isinstance(subfeature, dict):
         return RemoteState(parent=feature.get("state"), state=None)
-    steps = [step.get("percent") for step in (subfeature.get("rollout") or {}).get("steps", [])]
-    partial = (bool(steps) and steps[-1] != 100) or bool(subfeature.get("cohorts")) or bool(subfeature.get("targets"))
+    # A finished rollout keeps its steps; the highest one reaching 100% means everyone has the feature.
+    steps = [step.get("percent") or 0 for step in (subfeature.get("rollout") or {}).get("steps", [])]
+    partial = (bool(steps) and max(steps) < 100) or bool(subfeature.get("cohorts")) or bool(subfeature.get("targets"))
     return RemoteState(feature.get("state"), subfeature.get("state"), partial, subfeature.get("minSupportedVersion"))
 
 

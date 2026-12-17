@@ -48,10 +48,10 @@ jobs:
           fetch-tags: true
 
       - name: Check out privacy configuration history
-        # Public repository; only the last ~5 months are needed to tell whether a flag was off 4 months ago.
+        # Public repository; only the last ~13 weeks are needed to tell whether a flag was off 8 weeks ago.
         run: |
           git clone --quiet --filter=blob:none --no-checkout \
-            --shallow-since="$(date -u -d '150 days ago' +%Y-%m-%d)" \
+            --shallow-since="$(date -u -d '13 weeks ago' +%Y-%m-%d)" \
             https://github.com/duckduckgo/privacy-configuration.git "$RUNNER_TEMP/privacy-configuration"
 
       - name: Test the script

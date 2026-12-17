@@ -110,10 +110,12 @@ class RemoteConfigTests(unittest.TestCase):
         config = {"features": {"aiChat": {"state": "enabled", "features": {
             "full": {"state": "enabled"},
             "half": {"state": "enabled", "rollout": {"steps": [{"percent": 10}, {"percent": 50}]}},
+            "done": {"state": "enabled", "rollout": {"steps": [{"percent": 10}, {"percent": 50}, {"percent": 100}]}},
         }}}}
 
         self.assertEqual(remote_config.remote_state(config, ("aiChat", "full")), RemoteState("enabled", "enabled"))
         self.assertTrue(remote_config.remote_state(config, ("aiChat", "half")).partial)
+        self.assertFalse(remote_config.remote_state(config, ("aiChat", "done")).partial)
         self.assertEqual(remote_config.remote_state(config, ("aiChat", "missing")), RemoteState("enabled", None))
         self.assertEqual(remote_config.remote_state(config, ("other", "x")), RemoteState(None, None))
 
@@ -236,7 +238,8 @@ class PlanTaskTests(unittest.TestCase):
 
         actions = rules.plan_task(task(platform=None), both, [rules.ROLLING_OUT, rules.ON_FOR_EVERYONE], FakeFacts(),
                                   TODAY)
-        agreed = rules.plan_task(task(platform=None), both, [rules.ON_FOR_EVERYONE] * 2, FakeFacts(), TODAY)
+        agreed = rules.plan_task(task(platform=None), both, [rules.ON_FOR_EVERYONE] * 2,
+                                 FakeFacts(off=rules.ON_FOR_EVERYONE), TODAY)
 
         self.assertEqual(self.kinds(actions), [rules.REPORT])
         self.assertIn("linked from 2 flags in different states", actions[0].html_text)
@@ -249,9 +252,9 @@ class PlanTaskTests(unittest.TestCase):
 
         self.assertEqual(self.kinds(actions), [rules.REPORT])
 
-    def test_unmatched_tasks_wait_six_weeks(self):
-        young = task(created=TODAY - datetime.timedelta(days=30))
-        old = task(created=TODAY - datetime.timedelta(days=50))
+    def test_unmatched_tasks_wait_a_week(self):
+        young = task(created=TODAY - datetime.timedelta(days=5))
+        old = task(created=TODAY - datetime.timedelta(days=10))
 
         self.assertEqual(rules.plan_task(young, [], [], FakeFacts(mentioned=True), TODAY), [])
         self.assertEqual(self.kinds(rules.plan_task(old, [], [], FakeFacts(mentioned=True), TODAY)), [rules.NOTIFY])
@@ -298,8 +301,19 @@ class PlanTaskTests(unittest.TestCase):
         self.assertEqual(self.kinds(conflict), [rules.REPORT])
 
     def test_on_for_everyone_skips_tasks_with_auto_removal(self):
-        self.assertEqual(rules.plan_task(task(auto_removal=True), [case()], [rules.ON_FOR_EVERYONE], FakeFacts(), TODAY),
+        on_before = FakeFacts(off=rules.ON_FOR_EVERYONE)
+
+        self.assertEqual(rules.plan_task(task(auto_removal=True), [case()], [rules.ON_FOR_EVERYONE], on_before, TODAY),
                          [])
+
+    def test_on_for_everyone_waits_four_weeks_at_full_rollout(self):
+        def plan(state_four_weeks_ago):
+            return self.kinds(rules.plan_task(task(), [case()], [rules.ON_FOR_EVERYONE],
+                                              FakeFacts(off=state_four_weeks_ago), TODAY))
+
+        self.assertEqual(plan(rules.ON_FOR_EVERYONE), [rules.NOTIFY])
+        self.assertEqual(plan(rules.ROLLING_OUT), [])
+        self.assertEqual(plan(None), [])
 
 
 class SelectNoticesTests(unittest.TestCase):

@@ -16,11 +16,17 @@ FLAG_TASK_NAME = re.compile(r"^Feature flag:\s*(\w+)\s*(\(.*\))?\s*$", re.I)
 LOOKS_LIKE_FLAG_TASK = re.compile(r"\bflag:", re.I)
 PLATFORM_IN_NAME = re.compile(r"\((iOS|macOS)\)")
 
-PUBLIC_DAYS_BEFORE_NOTICE = 28
-OFF_DAYS_BEFORE_NOTICE = 120
-UNMATCHED_DAYS_BEFORE_NOTICE = 42
-DAYS_BETWEEN_NOTICES = 56
+PUBLIC_WEEKS_BEFORE_NOTICE = 4
+ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE = 4
+OFF_WEEKS_BEFORE_NOTICE = 8
+UNMATCHED_WEEKS_BEFORE_NOTICE = 1
+WEEKS_BETWEEN_NOTICES = 4
 MAX_NOTICES_PER_RUN = 30
+
+
+def weeks(count: int) -> datetime.timedelta:
+    return datetime.timedelta(weeks=count)
+
 
 # Flag states.
 SWITCHED_OFF_IN_CODE = "switched off in code"
@@ -73,8 +79,8 @@ class RegistryTask:
     def treated_as_permanent(self) -> bool:
         return self.is_permanent is True or self.section == "Permanent"
 
-    def age_in_days(self, today: datetime.date) -> int:
-        return (today - self.created).days
+    def age(self, today: datetime.date) -> datetime.timedelta:
+        return today - self.created
 
 
 @dataclass(frozen=True)
@@ -204,7 +210,7 @@ def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> Lis
 
 def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -> List[Action]:
     name, platform, logged_name = task.flag_name, task.platform_hint, public_flag_name(task, facts)
-    old_enough = task.age_in_days(today) > UNMATCHED_DAYS_BEFORE_NOTICE
+    old_enough = task.age(today) > weeks(UNMATCHED_WEEKS_BEFORE_NOTICE)
     removal = facts.removal(name, platform)
     if removal and removal.renamed_to:
         return [report(task, name, platform,
@@ -234,23 +240,25 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
     name = f"{flag_code(case.name)} on {case.platform}"
     if state == ON_BY_DEFAULT:
         since = facts.public_since(case.platform, case.name)
-        if not since or (today - since.date).days <= PUBLIC_DAYS_BEFORE_NOTICE:
+        if not since or today - since.date <= weeks(PUBLIC_WEEKS_BEFORE_NOTICE):
             return []
         when = f"{'at least ' if since.at_least else ''}{since.version} ({since.date})"
         how = f", turned on by default in {since.change_url}" if since.change_url else ""
         safety = "It's marked as a safety switch, so check it's no longer needed. " if task.is_safety_switch else ""
         return [notice(task, case.name, case.platform,
                        f"{name} has been on by default in every public release since {when}{how}, "
-                       f"{(today - since.date).days} days, and today's remote config doesn't switch it off. "
+                       f"{(today - since.date).days // 7} weeks, and today's remote config doesn't switch it off. "
                        f"{safety}Consider removing the flag.", since.date)]
     if state == ON_FOR_EVERYONE:
-        if task.auto_removal_set:
+        cutoff = today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE)
+        if task.auto_removal_set or facts.state_at(case, cutoff) != ON_FOR_EVERYONE:
             return []
         return [notice(task, case.name, case.platform,
-                       f"{name} is on for everyone in the remote config. If the rollout is finished, set Auto Removal "
-                       "to Keep Feature and the cleanup workflow will remove the flag.", task.created)]
+                       f"{name} is on for everyone in the remote config today and was also on {cutoff}. If the "
+                       "rollout is finished, set Auto Removal to Keep Feature and the cleanup workflow will remove "
+                       "the flag.", task.created)]
     if state in OFF_STATES:
-        cutoff = today - datetime.timedelta(days=OFF_DAYS_BEFORE_NOTICE)
+        cutoff = today - weeks(OFF_WEEKS_BEFORE_NOTICE)
         then = facts.state_at(case, cutoff)
         if then not in OFF_STATES:
             return []
@@ -262,14 +270,14 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
 
 def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
                    today: datetime.date) -> Tuple[List[Action], List[Action]]:
-    """(sent, held back): oldest first, one per owner, at most 30, none within 8 weeks of a task's last review."""
+    """(sent, held back): oldest first, one per owner, at most 30, none within 4 weeks of a task's last review."""
     notices = sorted((action for action in actions if action.kind == NOTIFY), key=lambda action: action.order)
     sent: List[Action] = []
     held: List[Action] = []
     owners: Set[Optional[str]] = set()
     for action in notices:
         last = tasks[action.task_gid].last_reviewed
-        recently_reviewed = last is not None and (today - last).days < DAYS_BETWEEN_NOTICES
+        recently_reviewed = last is not None and today - last < weeks(WEEKS_BETWEEN_NOTICES)
         if recently_reviewed or action.owner_gid in owners or len(sent) >= MAX_NOTICES_PER_RUN:
             held.append(action)
             continue

@@ -32,12 +32,17 @@ final class FaviconDownloadTaskTests: XCTestCase {
     override func setUp() {
         super.setUp()
         destinationURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        task = FaviconDownloadTask(
+        task = makeTask()
+    }
+
+    private func makeTask(deferredCancelTimeout: TimeInterval = 30) -> FaviconDownloadTask {
+        FaviconDownloadTask(
             url: URL(string: "https://example.com/favicon.ico")!,
-            completion: { [unowned self] in results.append($0) },
-            cancelDownload: { [unowned self] didCancel in
-                cancelCount += 1
-                pendingDidCancel = didCancel
+            deferredCancelTimeout: deferredCancelTimeout,
+            completion: { [weak self] in self?.results.append($0) },
+            cancelDownload: { [weak self] didCancel in
+                self?.cancelCount += 1
+                self?.pendingDidCancel = didCancel
             }
         )
     }
@@ -114,6 +119,86 @@ final class FaviconDownloadTaskTests: XCTestCase {
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: destinationURL.path))
         XCTAssertEqual(cancelCount, 0)
+        assertCompletedOnce(withErrorCode: .cancelled)
+    }
+
+    // MARK: - Task outlives its owner
+
+    func testWhenNothingElseRetainsTheTaskThenDeferredCancelStillRunsOnFirstBytes() throws {
+        let progress = Progress(totalUnitCount: 100)
+        task.observeProgress(of: progress)
+        _ = task.provideDestination(destinationURL)
+        task.requestCancellation()
+        try Data("partial".utf8).write(to: destinationURL)
+        weak let weakTask = task
+        task = nil
+        XCTAssertNotNil(weakTask)
+
+        progress.completedUnitCount = 7
+        pendingDidCancel?()
+
+        XCTAssertEqual(cancelCount, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destinationURL.path))
+        XCTAssertNil(weakTask)
+        assertCompletedOnce(withErrorCode: .cancelled)
+    }
+
+    func testWhenDeferredCancelNeverGetsBytesThenFallbackCancelsAndRemovesTemporaryFile() throws {
+        task = makeTask(deferredCancelTimeout: 0.05)
+        _ = task.provideDestination(destinationURL)
+        try Data("partial".utf8).write(to: destinationURL)
+        task.requestCancellation()
+        task.requestCancellation()
+
+        let expectation = expectation(description: "fallback cancel")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { expectation.fulfill() }
+        wait(for: [expectation], timeout: 2)
+
+        XCTAssertEqual(cancelCount, 1)
+        XCTAssertEqual(task.state, .finished)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destinationURL.path))
+        assertCompletedOnce(withErrorCode: .cancelled)
+    }
+
+    func testWhenCancelledBeforeDestinationAndNothingAnswersThenFallbackFinishesTheTask() {
+        task = makeTask(deferredCancelTimeout: 0.05)
+        task.requestCancellation()
+
+        let expectation = expectation(description: "fallback finish")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { expectation.fulfill() }
+        wait(for: [expectation], timeout: 2)
+
+        XCTAssertEqual(task.state, .finished)
+        XCTAssertEqual(cancelCount, 1)
+        assertCompletedOnce(withErrorCode: .cancelled)
+    }
+
+    func testWhenFinishedThenOnFinishIsCalledOnceAndProgressIsNoLongerObserved() {
+        var finishCount = 0
+        task.onFinish = { finishCount += 1 }
+        let progress = Progress(totalUnitCount: 100)
+        task.observeProgress(of: progress)
+        _ = task.provideDestination(destinationURL)
+
+        task.didFail(with: URLError(.timedOut))
+        progress.completedUnitCount = FaviconDownloader.maxFaviconSize + 1
+
+        XCTAssertEqual(finishCount, 1)
+        XCTAssertEqual(cancelCount, 0)
+        assertCompletedOnce(withErrorCode: .timedOut)
+    }
+
+    // MARK: - Size limit
+
+    func testWhenReceivedBytesExceedTheLimitThenDownloadIsCancelledAndCallerFails() {
+        let progress = Progress(totalUnitCount: 10_000_000)
+        task.observeProgress(of: progress)
+        _ = task.provideDestination(destinationURL)
+
+        progress.completedUnitCount = FaviconDownloader.maxFaviconSize + 1
+
+        XCTAssertEqual(cancelCount, 1)
+        XCTAssertEqual(task.state, .finished)
         assertCompletedOnce(withErrorCode: .cancelled)
     }
 

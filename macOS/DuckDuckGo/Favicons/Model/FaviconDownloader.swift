@@ -29,16 +29,11 @@ import WebKit
 @MainActor
 final class FaviconDownloader: NSObject {
 
-    private struct PendingDownload {
-        let task: FaviconDownloadTask
-        let progressObservation: NSKeyValueObservation
-    }
-
     /// Maximum allowed size for favicon downloads (1MB)
     static nonisolated let maxFaviconSize: Int64 = 1024 * 1024
     private static nonisolated let faviconDownloadTimeout: TimeInterval = 15
 
-    private var pendingDownloads: [WKDownload: PendingDownload] = [:]
+    private var pendingDownloads: [WKDownload: FaviconDownloadTask] = [:]
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private lazy var faviconURLSession = URLSession(configuration: .ephemeral)
 
@@ -74,28 +69,26 @@ final class FaviconDownloader: NSObject {
 
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                let task = FaviconDownloadTask(url: url, completion: continuation.resume(with:)) { didCancel in
+                let task = FaviconDownloadTask(url: url, completion: { continuation.resume(with: $0) }) { didCancel in
                     download.delegate = nil
                     download.cancel { _ in didCancel() }
                 }
-                // Observe progress to track the first received bytes and to cancel if download exceeds size limit
-                let progressObservation = download.progress.observe(\.completedUnitCount) { [weak self, weak download] progress, _ in
-                    let completedUnitCount = progress.completedUnitCount
-                    DispatchQueue.main.asyncOrNow {
-                        guard let self, let download else { return }
-                        self.progressDidChange(for: download, completedUnitCount: completedUnitCount)
-                    }
+                // The task observes the download progress itself, so a deferred cancel and the temporary file
+                // cleanup still happen if this downloader is deallocated while the download is in flight.
+                task.observeProgress(of: download.progress)
+                task.onFinish = { [weak self] in
+                    self?.pendingDownloads[download] = nil
                 }
-                pendingDownloads[download] = PendingDownload(task: task, progressObservation: progressObservation)
+                pendingDownloads[download] = task
                 download.delegate = self
 
                 if Task.isCancelled {
-                    updateTask(for: download) { $0.requestCancellation() }
+                    task.requestCancellation()
                 }
             }
         } onCancel: {
             DispatchQueue.main.asyncOrNow {
-                self.updateTask(for: download) { $0.requestCancellation() }
+                self.pendingDownloads[download]?.requestCancellation()
             }
         }
     }
@@ -108,29 +101,8 @@ final class FaviconDownloader: NSObject {
         return webView
     }
 
-    private func progressDidChange(for download: WKDownload, completedUnitCount: Int64) {
-        updateTask(for: download) { task in
-            task.progressDidChange(completedUnitCount: completedUnitCount)
-            if completedUnitCount > Self.maxFaviconSize {
-                Logger.favicons.debug("FaviconDownloader: Cancelling favicon download - \(completedUnitCount) bytes exceeds limit of \(Self.maxFaviconSize) bytes")
-                task.requestCancellation()
-            }
-        }
-    }
-
-    /// Runs `body` on the download's task and forgets the download once the task is finished.
-    @discardableResult
-    private func updateTask<T>(for download: WKDownload, _ body: (FaviconDownloadTask) -> T) -> T? {
-        guard let task = pendingDownloads[download]?.task else { return nil }
-        let result = body(task)
-        if task.state == .finished {
-            pendingDownloads[download] = nil
-        }
-        return result
-    }
-
     deinit {
-        let tasks = pendingDownloads.values.map(\.task)
+        let tasks = Array(pendingDownloads.values)
         DispatchQueue.main.asyncOrNow {
             for task in tasks {
                 task.requestCancellation()
@@ -165,15 +137,15 @@ extension FaviconDownloader: WKDownloadDelegate {
         let tempDirectory = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
         let destinationURL = tempDirectory.appendingPathComponent(UUID().uuidString)
 
-        return updateTask(for: download) { $0.provideDestination(destinationURL) } ?? nil
+        return pendingDownloads[download]?.provideDestination(destinationURL)
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        updateTask(for: download) { $0.didFinish() }
+        pendingDownloads[download]?.didFinish()
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        updateTask(for: download) { $0.didFail(with: error) }
+        pendingDownloads[download]?.didFail(with: error)
     }
 }
 
@@ -184,6 +156,9 @@ extension FaviconDownloader: WKDownloadDelegate {
 /// UI process. If the download was cancelled in between, that report arrives for a download the UI process
 /// no longer knows, and WebKit terminates the Network process. So an earlier cancellation completes the
 /// caller straight away and either declines the destination or waits for the first bytes before cancelling.
+///
+/// The task observes the download progress itself and keeps itself alive until it is finished, so the deferred
+/// cancel and the temporary file cleanup do not depend on the `FaviconDownloader` that started the download.
 @MainActor
 final class FaviconDownloadTask {
 
@@ -195,18 +170,42 @@ final class FaviconDownloadTask {
     }
 
     let url: URL
-    private(set) var state: State = .awaitingDestination
+    private(set) var state: State = .awaitingDestination {
+        didSet {
+            guard state == .finished, oldValue != .finished else { return }
+            didEnterFinishedState()
+        }
+    }
     private(set) var isCancellationRequested = false
+    private var deferredCancelFallback: DispatchWorkItem?
+    /// Called once when the task is finished.
+    var onFinish: (() -> Void)?
     private var completion: ((Result<Data, Error>) -> Void)?
+    private var progressObservation: NSKeyValueObservation?
+    private let deferredCancelTimeout: TimeInterval
     /// Cancels the underlying download and calls the passed closure when WebKit has cancelled it.
     private let cancelDownload: (_ didCancel: @escaping () -> Void) -> Void
 
+    /// - Parameter deferredCancelTimeout: how long a cancellation waits for the first bytes. It has to be longer
+    ///   than the request timeout, after which WebKit has long since created the destination file.
     init(url: URL,
+         deferredCancelTimeout: TimeInterval = 30,
          completion: @escaping (Result<Data, Error>) -> Void,
          cancelDownload: @escaping (_ didCancel: @escaping () -> Void) -> Void) {
         self.url = url
+        self.deferredCancelTimeout = deferredCancelTimeout
         self.completion = completion
         self.cancelDownload = cancelDownload
+    }
+
+    /// Starts tracking the first received bytes and the size limit. The observation retains the task until it is finished.
+    func observeProgress(of progress: Progress) {
+        progressObservation = progress.observe(\.completedUnitCount) { [self] progress, _ in
+            let completedUnitCount = progress.completedUnitCount
+            DispatchQueue.main.asyncOrNow {
+                self.progressDidChange(completedUnitCount: completedUnitCount)
+            }
+        }
     }
 
     /// Completes the caller with `error` and cancels the download as soon as it is safe to.
@@ -219,10 +218,10 @@ final class FaviconDownloadTask {
             cancelNow()
         case .awaitingDestination:
             // The destination decision will decline the download.
-            break
+            scheduleDeferredCancelFallback()
         case .destinationProvided:
             // WebKit may still be creating the destination file: cancel when the first bytes arrive.
-            break
+            scheduleDeferredCancelFallback()
         case .finished:
             break
         }
@@ -240,11 +239,18 @@ final class FaviconDownloadTask {
     }
 
     func progressDidChange(completedUnitCount: Int64) {
-        guard completedUnitCount > 0, case .destinationProvided(let destinationURL) = state else { return }
-        state = .receivingData(destinationURL)
-        if isCancellationRequested {
-            cancelNow()
+        guard completedUnitCount > 0 else { return }
+
+        if case .destinationProvided(let destinationURL) = state {
+            state = .receivingData(destinationURL)
+            if isCancellationRequested {
+                cancelNow()
+            }
         }
+
+        guard completedUnitCount > FaviconDownloader.maxFaviconSize else { return }
+        Logger.favicons.debug("FaviconDownloader: Cancelling favicon download - \(completedUnitCount) bytes exceeds limit of \(FaviconDownloader.maxFaviconSize) bytes")
+        requestCancellation()
     }
 
     func didFinish() {
@@ -304,6 +310,42 @@ final class FaviconDownloadTask {
         cancelDownload {
             try? FileManager.default.removeItem(at: destinationURL)
         }
+    }
+
+    /// A deferred cancel needs the first bytes or a delegate callback to complete. When the downloader is gone neither
+    /// may ever come, so after the timeout the download is cancelled and its file removed regardless.
+    private func scheduleDeferredCancelFallback() {
+        guard deferredCancelFallback == nil else { return }
+        let fallback = DispatchWorkItem { [weak self] in
+            self?.runDeferredCancelFallback()
+        }
+        deferredCancelFallback = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + deferredCancelTimeout, execute: fallback)
+    }
+
+    private func runDeferredCancelFallback() {
+        switch state {
+        case .awaitingDestination:
+            // No destination was ever handed over, so cancelling is safe.
+            state = .finished
+            cancelDownload {}
+        case .destinationProvided(let destinationURL):
+            state = .receivingData(destinationURL)
+            try? FileManager.default.removeItem(at: destinationURL)
+            cancelNow()
+        case .receivingData, .finished:
+            break
+        }
+    }
+
+    private func didEnterFinishedState() {
+        deferredCancelFallback?.cancel()
+        deferredCancelFallback = nil
+        progressObservation?.invalidate()
+        progressObservation = nil
+        let onFinish = onFinish
+        self.onFinish = nil
+        onFinish?()
     }
 
     private func complete(with result: Result<Data, Error>) {

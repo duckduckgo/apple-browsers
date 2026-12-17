@@ -700,7 +700,7 @@ public enum FeatureFlag: String, CaseIterable {
     case aiChatSidebarSkills
 
     /// Entry points that open Duck.ai's import of chats from other AI chat apps.
-    /// https://app.asana.com/0/0/1221422775645423
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221422775645423
     case aiChatImport
 
     /// Removes tracking parameters without `URLComponents`, which is slow and memory-hungry on very large URLs.

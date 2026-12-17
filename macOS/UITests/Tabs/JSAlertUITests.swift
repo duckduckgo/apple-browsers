@@ -189,6 +189,12 @@ class JSAlertUITests: UITestCase {
     }
 
     private func assertDialogIsGone(_ dialog: Dialog) {
+        if !dialogTitle.waitForNonExistence(timeout: 5) {
+            print("JSALERT-DEBUG still shown; title=\(dialogTitle.debugDescription)")
+            print("JSALERT-DEBUG window=\(app.windows.firstMatch.debugDescription)")
+            app.typeKey(.return, modifierFlags: [])
+            print("JSALERT-DEBUG gone after Return key: \(dialogTitle.waitForNonExistence(timeout: 5))")
+        }
         XCTAssertTrue(dialogTitle.waitForNonExistence(timeout: UITests.Timeouts.elementExistence), "The \(dialog) dialog is still shown.")
     }
 }

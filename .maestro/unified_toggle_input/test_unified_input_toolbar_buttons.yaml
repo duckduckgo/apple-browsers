@@ -15,16 +15,13 @@ name: test_unified_input_toolbar_buttons
         isOnboardingCompleted: ${ONBOARDING_COMPLETED}
         currentAppVariant: ${APP_VARIANT}
         isRunningUITests: true
-        ff.browsingMenuSheetEnabledByDefault: "true"
+        launchProfile: '{"duckAI":{"enabled":true,"searchInput":true}}'
         ff.unifiedToggleInputSimplifiedPromptBox: "true"
 - runFlow: ../shared/dismiss_launch_keyboard.yaml
 
-# Dismiss any launch-time modal BEFORE navigating the Browsing Menu.
+# Dismiss launch-time modals before focusing the new-tab input.
 - runFlow:
     file: ../shared/dismiss_chat_open_modals.yaml
-
-- runFlow:
-    file: ../shared/set_search_and_duckai.yaml
 
 # Focus NTP omnibar and switch to Duck.ai mode
 - tapOn:

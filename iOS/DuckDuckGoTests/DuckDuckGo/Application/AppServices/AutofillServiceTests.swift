@@ -24,8 +24,12 @@ import Testing
 
 final class AutofillServiceTests {
 
+    private static let migrationKey = "com.duckduckgo.autofill.keystore.accessibility.migrated.v4"
+
     private var mockKeyValueStore: ThrowingKeyValueStoring!
     private var mockFeatureFlagger: MockFeatureFlagger!
+    private let migrationQueue = DispatchQueue(label: "AutofillServiceTests.migration")
+    private var migrationCallCount = 0
 
     init() throws {
         let store = MockKeyValueFileStore()
@@ -33,57 +37,98 @@ final class AutofillServiceTests {
         mockFeatureFlagger = MockFeatureFlagger()
     }
 
-    @Test("init() when feature enabled and migration not completed should attempt migration and set flag on success")
-    func initMigratesAccessibilityWhenFeatureEnabled() async {
-        // Given
-        mockFeatureFlagger.enabledFeatureFlags = [.migrateKeychainAccessibility]
-
-        // When
-        _ = AutofillService(keyValueStore: mockKeyValueStore, featureFlagger: mockFeatureFlagger)
-
-        // Then
-        let migrationCompleted = try? mockKeyValueStore.object(forKey: "com.duckduckgo.autofill.keystore.accessibility.migrated.v4") as? Bool
-        #expect(migrationCompleted == true || migrationCompleted == nil)
+    private func makeService(migrationResult: Bool) -> AutofillService {
+        AutofillService(keyValueStore: mockKeyValueStore,
+                        featureFlagger: mockFeatureFlagger,
+                        migrationQueue: migrationQueue,
+                        migrateKeychainAccessibility: { [weak self] in
+                            self?.migrationCallCount += 1
+                            return migrationResult
+                        })
     }
 
-    @Test("init() when feature disabled should not attempt migration")
-    func initSkipsMigrationWhenFeatureDisabled() async throws {
-        // Given
+    private func migrationFlag() -> Bool? {
+        try? mockKeyValueStore.object(forKey: Self.migrationKey) as? Bool
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("init() when feature enabled and migration not completed should migrate and set flag on success",
+          .timeLimit(.minutes(1)))
+    func initMigratesAccessibilityWhenFeatureEnabled() {
+        mockFeatureFlagger.enabledFeatureFlags = [.migrateKeychainAccessibility]
+
+        _ = makeService(migrationResult: true)
+        migrationQueue.sync {}
+
+        #expect(migrationCallCount == 1)
+        #expect(migrationFlag() == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("init() when feature disabled should not attempt migration", .timeLimit(.minutes(1)))
+    func initSkipsMigrationWhenFeatureDisabled() {
         mockFeatureFlagger.enabledFeatureFlags = []
 
-        // When
-        _ = AutofillService(keyValueStore: mockKeyValueStore, featureFlagger: mockFeatureFlagger)
+        _ = makeService(migrationResult: true)
+        migrationQueue.sync {}
 
-        // Then
-        let migrationCompleted = try? mockKeyValueStore.object(forKey: "com.duckduckgo.autofill.keystore.accessibility.migrated.v4") as? Bool
-        #expect(migrationCompleted == nil)
+        #expect(migrationCallCount == 0)
+        #expect(migrationFlag() == nil)
     }
 
-    @Test("init() when migration already completed should not set flag again")
-    func initSkipsMigrationWhenAlreadyCompleted() async throws {
-        // Given
+    @available(iOS 16, macOS 13, *)
+    @Test("init() when migration already completed should not migrate again", .timeLimit(.minutes(1)))
+    func initSkipsMigrationWhenAlreadyCompleted() throws {
         mockFeatureFlagger.enabledFeatureFlags = [.migrateKeychainAccessibility]
-        try mockKeyValueStore.set(true, forKey: "com.duckduckgo.autofill.keystore.accessibility.migrated.v4")
+        try mockKeyValueStore.set(true, forKey: Self.migrationKey)
 
-        // When
-        _ = AutofillService(keyValueStore: mockKeyValueStore, featureFlagger: mockFeatureFlagger)
+        _ = makeService(migrationResult: true)
+        migrationQueue.sync {}
 
-        // Then
-        let migrationCompleted = try mockKeyValueStore.object(forKey: "com.duckduckgo.autofill.keystore.accessibility.migrated.v4") as? Bool
-        #expect(migrationCompleted == true)
+        #expect(migrationCallCount == 0)
+        #expect(migrationFlag() == true)
     }
 
-    @Test("init() when migration fails should not set flag")
-    func initDoesNotSetFlagWhenMigrationFails() async {
-        // Given
+    @available(iOS 16, macOS 13, *)
+    @Test("init() when migration fails should not set flag, so the next launch retries", .timeLimit(.minutes(1)))
+    func initDoesNotSetFlagWhenMigrationFails() {
         mockFeatureFlagger.enabledFeatureFlags = [.migrateKeychainAccessibility]
 
-        // When
-        _ = AutofillService(keyValueStore: mockKeyValueStore, featureFlagger: mockFeatureFlagger)
+        _ = makeService(migrationResult: false)
+        migrationQueue.sync {}
+        #expect(migrationCallCount == 1)
+        #expect(migrationFlag() == nil)
 
-        // Then
-        let migrationCompleted = try? mockKeyValueStore.object(forKey: "com.duckduckgo.autofill.keystore.accessibility.migrated.v4") as? Bool
-        #expect(migrationCompleted == true || migrationCompleted == nil)
+        _ = makeService(migrationResult: true)
+        migrationQueue.sync {}
+        #expect(migrationCallCount == 2)
+        #expect(migrationFlag() == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("init() returns before the keychain migration runs and runs it on the migration queue", .timeLimit(.minutes(1)))
+    func initDoesNotRunMigrationSynchronously() {
+        mockFeatureFlagger.enabledFeatureFlags = [.migrateKeychainAccessibility]
+        let queue = DispatchQueue(label: "AutofillServiceTests.inactive", attributes: .initiallyInactive)
+        var ranOnMigrationQueue = false
+
+        _ = AutofillService(keyValueStore: mockKeyValueStore,
+                            featureFlagger: mockFeatureFlagger,
+                            migrationQueue: queue,
+                            migrateKeychainAccessibility: {
+                                dispatchPrecondition(condition: .onQueue(queue))
+                                ranOnMigrationQueue = true
+                                return true
+                            })
+
+        #expect(ranOnMigrationQueue == false)
+        #expect(migrationFlag() == nil)
+
+        queue.activate()
+        queue.sync {}
+
+        #expect(ranOnMigrationQueue == true)
+        #expect(migrationFlag() == true)
     }
 
 }

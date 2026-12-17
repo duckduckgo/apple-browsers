@@ -2067,6 +2067,23 @@ final class WebExtensionManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenEmbeddedExtensionsAreUnloadedForDataClearing_ThenStoreExtensionsStayLoaded() async throws {
+        let manager = makeManager()
+        installedExtensionStoringMock.installedExtensions = [
+            makeInstalledWebExtension(uniqueIdentifier: "embedded", embeddedType: .embedded),
+            makeInstalledWebExtension(uniqueIdentifier: "store")
+        ]
+        try await loadRealContext(identifier: "embedded", into: manager.controller, embeddedType: .embedded)
+        try await loadRealContext(identifier: "store", into: manager.controller)
+        defer { manager.unloadAllExtensions() }
+
+        manager.unloadEmbeddedExtensions()
+
+        XCTAssertNil(manager.context(for: "embedded"))
+        XCTAssertNotNil(manager.context(for: "store"))
+    }
+
+    @MainActor
     func testWhenReloadInstalledExtensionsCalledAfterUnload_ThenUsesLightweightReloadAndSkipsFullLoad() async throws {
         let manager = makeManager()
         installedExtensionStoringMock.installedExtensions = [makeInstalledWebExtension(uniqueIdentifier: "extension1")]

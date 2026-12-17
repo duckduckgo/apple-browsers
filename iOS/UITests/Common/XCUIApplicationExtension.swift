@@ -101,8 +101,7 @@ extension XCUIApplication {
         dismissAddressBarEditing(file: file, line: line)
     }
 
-    func dismissAddressBarEditing(file: StaticString = #filePath, line: UInt = #line) {
-        let timeout: TimeInterval = 20
+    func dismissAddressBarEditing(timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
         let startedAt = ProcessInfo.processInfo.systemUptime
         let deadline = startedAt + timeout
         var completedPasses = 0

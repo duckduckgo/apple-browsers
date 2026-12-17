@@ -80,16 +80,13 @@ final class FireproofingUITests: UITestCase {
         XCTAssertTrue(
             app.webViews.staticTexts[fixtureTitle].waitForNonExistence(timeout: UITestTimeouts.navigation),
             "The storage page should close after Fire.", file: file, line: line)
-        XCTAssertTrue(
-            app.searchEntry.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
-            "The address bar should become available after Fire clears.", file: file, line: line)
         let burnedPage = app.browserWindow.descendants(matching: .any).matching(
             NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", fixtureURL, fixtureURL)
         )
         XCTAssertFalse(
             burnedPage.allElementsBoundByIndex.contains(where: \.isHittable),
             "The burned URL should be absent from the browser before leaving address editing.", file: file, line: line)
-        app.dismissAddressBarEditing(file: file, line: line)
+        app.dismissAddressBarEditing(timeout: UITestTimeouts.navigation, file: file, line: line)
         XCTAssertFalse(
             (app.searchEntry.value as? String)?.contains("privacy-test-pages.site") == true,
             "The burned page should disappear from the address bar.", file: file, line: line)

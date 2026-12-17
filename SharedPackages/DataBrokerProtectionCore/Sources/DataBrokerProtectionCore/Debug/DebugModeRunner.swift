@@ -173,7 +173,7 @@ public final class DebugModeRunner: DebugModeEmailConfirmationLookup {
                      timeout: TimeInterval?,
                      stageCalculator: FakeStageDurationCalculator,
                      onWebRunnerStarted: ((any SubJobWebRunning) -> Void)? = nil) async throws -> [ExtractedProfile] {
-        let runner = BrokerProfileScanSubJobWebRunner(
+        let runner = await BrokerProfileScanSubJobWebRunner(
             privacyConfig: privacyConfigManager,
             prefs: contentScopeProperties,
             context: query,
@@ -209,7 +209,7 @@ public final class DebugModeRunner: DebugModeEmailConfirmationLookup {
                        assistanceObserver: OptOutAssistanceObserving? = nil,
                        shouldRunNextStep: @escaping () -> Bool = { true },
                        onWebRunnerStarted: ((any SubJobWebRunning) -> Void)? = nil) async throws -> Bool {
-        let runner = BrokerProfileOptOutSubJobWebRunner(
+        let runner = await BrokerProfileOptOutSubJobWebRunner(
             privacyConfig: privacyConfigManager,
             prefs: contentScopeProperties,
             context: optOutQueryData(for: scanResult, dataBroker: dataBroker),
@@ -245,7 +245,7 @@ public final class DebugModeRunner: DebugModeEmailConfirmationLookup {
                                timeout: TimeInterval? = nil,
                                stageCalculator: FakeStageDurationCalculator,
                                onWebRunnerStarted: ((any SubJobWebRunning) -> Void)? = nil) async throws {
-        let runner = BrokerProfileOptOutSubJobWebRunner(
+        let runner = await BrokerProfileOptOutSubJobWebRunner(
             privacyConfig: privacyConfigManager,
             prefs: contentScopeProperties,
             context: optOutQueryData(for: scanResult, dataBroker: scanResult.dataBroker),

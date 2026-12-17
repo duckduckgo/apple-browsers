@@ -204,6 +204,7 @@ final class BrokerProfileOptOutSubJobTests: XCTestCase {
 
     // MARK: - makeOptOutRunner
 
+    @MainActor
     func testMakeOptOutRunner_usesFactory() {
         var capturedBrokerData: BrokerProfileQueryData?
         var capturedCalculator: StageDurationCalculator?

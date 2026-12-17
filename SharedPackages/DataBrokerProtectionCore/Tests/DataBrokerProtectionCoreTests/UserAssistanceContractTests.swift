@@ -262,6 +262,7 @@ struct UserAssistanceContractTests {
         #expect(observer.events.filter { $0.hasPrefix("turn ended") } == ["turn ended assist"])
     }
 
+    @MainActor
     private static func makeRunner(actions: [Action], observer: OptOutAssistanceObserving? = nil) -> BrokerProfileOptOutSubJobWebRunner {
         BrokerProfileOptOutSubJobWebRunner(privacyConfig: PrivacyConfigurationManagingMock(), prefs: .mock,
                                           context: BrokerProfileQueryData.mock(with: [Step(type: .optOut, actions: actions)]),

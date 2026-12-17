@@ -87,21 +87,21 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
 
     public var retriesCountOnError: Int = 0
 
-    nonisolated public init(privacyConfig: PrivacyConfigurationManaging,
-                            prefs: ContentScopeProperties,
-                            context: SubJobContextProviding,
-                            emailConfirmationDataService: EmailConfirmationDataServiceProvider,
-                            captchaService: CaptchaServiceProtocol,
-                            featureFlagger: DBPFeatureFlagging,
-                            cookieHandler: CookieHandler = BrokerCookieHandler(),
-                            operationAwaitTime: TimeInterval = 3,
-                            stageCalculator: StageDurationCalculator,
-                            pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
-                            executionConfig: BrokerJobExecutionConfig,
-                            actionsHandlerMode: ActionsHandlerMode,
-                            contentBlocking: DBPWebViewContentBlocking? = nil,
-                            assistanceObserver: OptOutAssistanceObserving? = nil,
-                            shouldRunNextStep: @escaping () -> Bool) {
+    public init(privacyConfig: PrivacyConfigurationManaging,
+                prefs: ContentScopeProperties,
+                context: SubJobContextProviding,
+                emailConfirmationDataService: EmailConfirmationDataServiceProvider,
+                captchaService: CaptchaServiceProtocol,
+                featureFlagger: DBPFeatureFlagging,
+                cookieHandler: CookieHandler = BrokerCookieHandler(),
+                operationAwaitTime: TimeInterval = 3,
+                stageCalculator: StageDurationCalculator,
+                pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
+                executionConfig: BrokerJobExecutionConfig,
+                actionsHandlerMode: ActionsHandlerMode,
+                contentBlocking: DBPWebViewContentBlocking? = nil,
+                assistanceObserver: OptOutAssistanceObserving? = nil,
+                shouldRunNextStep: @escaping () -> Bool) {
         self.assistanceObserver = assistanceObserver
         self.privacyConfig = privacyConfig
         self.prefs = prefs

@@ -139,7 +139,7 @@ public extension SubJobWebRunning {
         }
 #endif
         let stepType = actionsHandler?.stepType
-        await assistanceObserver?.attemptWillRun(action)
+        assistanceObserver?.attemptWillRun(action)
 
         stageCalculator.setLastAction(action)
 
@@ -442,8 +442,8 @@ public extension SubJobWebRunning {
 
         // The assisted opt-out UI hosts the page itself, so the separate debug window stays closed.
         await webViewHandler?.initializeWebView(showWebView: showWebView && assistanceObserver == nil)
-        if let assistanceObserver, let webView = await (webViewHandler as? DataBrokerProtectionWebViewHandler)?.currentWebView {
-            await assistanceObserver.attemptDidCreate(webView: webView)
+        if let assistanceObserver, let webView = (webViewHandler as? DataBrokerProtectionWebViewHandler)?.currentWebView {
+            assistanceObserver.attemptDidCreate(webView: webView)
         }
     }
 
@@ -513,7 +513,7 @@ public extension SubJobWebRunning {
                          details: DebugHelper.prettyPrintedJSON(from: ["actionId": actionId, "actionType": actionType.rawValue]))
         let isForOptOut = actionsHandler?.isForOptOut == true
         if actionType == .userAssist {
-            await assistanceObserver?.attemptUserTurnEnded(actionID: actionId)
+            assistanceObserver?.attemptUserTurnEnded(actionID: actionId)
         }
 
         switch actionType {
@@ -533,7 +533,7 @@ public extension SubJobWebRunning {
 
     func userTurnNeeded(actionID: String) async {
         recordDebugEvent(kind: .actionResponse, actionType: .userAssist, details: "User turn needed for \(actionID)")
-        await assistanceObserver?.attemptNeedsUser(actionID: actionID)
+        assistanceObserver?.attemptNeedsUser(actionID: actionID)
     }
 
     func conditionSuccess(actions: [Action]) async {

@@ -108,7 +108,7 @@ struct BrokerProfileScanSubJob {
                 dependencies.pixelHandler.fire(.firstScan(isAuthenticated: isAuthenticated, isFreeScan: !isAuthenticated))
             }
 
-            let runner = makeScanRunner(brokerProfileQueryData: brokerProfileQueryData,
+            let runner = await makeScanRunner(brokerProfileQueryData: brokerProfileQueryData,
                                         stageCalculator: stageCalculator,
                                         shouldRunNextStep: shouldRunNextStep,
                                         runnerFactory: dependencies.createScanRunner)
@@ -236,10 +236,11 @@ struct BrokerProfileScanSubJob {
 #endif
     }
 
+    @MainActor
     internal func makeScanRunner(brokerProfileQueryData: BrokerProfileQueryData,
                                  stageCalculator: StageDurationCalculator,
                                  shouldRunNextStep: @escaping () -> Bool,
-                                 runnerFactory: (BrokerProfileQueryData,
+                                 runnerFactory: @MainActor (BrokerProfileQueryData,
                                                  StageDurationCalculator,
                                                  @escaping () -> Bool) -> BrokerProfileScanSubJobWebRunning) -> BrokerProfileScanSubJobWebRunning {
         // 4a. Create scan runner:

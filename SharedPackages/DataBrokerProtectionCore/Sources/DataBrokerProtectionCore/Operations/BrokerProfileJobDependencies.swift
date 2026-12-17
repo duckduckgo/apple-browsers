@@ -40,6 +40,7 @@ public protocol BrokerProfileJobDependencyProviding {
     var wideEvent: WideEventManaging? { get }
     var contentBlocking: DBPWebViewContentBlocking? { get }
 
+    @MainActor
     func createAssistedOptOutRunner(profileQuery: SubJobContextProviding,
                                     stageDurationCalculator: StageDurationCalculator,
                                     observer: OptOutAssistanceObserving,
@@ -47,10 +48,12 @@ public protocol BrokerProfileJobDependencyProviding {
 
     func isAuthenticatedUser() async -> Bool
 
+    @MainActor
     func createScanRunner(profileQuery: SubJobContextProviding,
                           stageDurationCalculator: StageDurationCalculator,
                           shouldRunNextStep: @escaping () -> Bool) -> BrokerProfileScanSubJobWebRunning
 
+    @MainActor
     func createOptOutRunner(profileQuery: SubJobContextProviding,
                             stageDurationCalculator: StageDurationCalculator,
                             shouldRunNextStep: @escaping () -> Bool) -> BrokerProfileOptOutSubJobWebRunning
@@ -109,6 +112,7 @@ public struct BrokerProfileJobDependencies: BrokerProfileJobDependencyProviding 
         self.isAuthenticatedUserProvider = isAuthenticatedUserProvider
     }
 
+    @MainActor
     public func createScanRunner(profileQuery: SubJobContextProviding,
                                  stageDurationCalculator: StageDurationCalculator,
                                  shouldRunNextStep: @escaping () -> Bool) -> BrokerProfileScanSubJobWebRunning {
@@ -127,6 +131,7 @@ public struct BrokerProfileJobDependencies: BrokerProfileJobDependencyProviding 
         )
     }
 
+    @MainActor
     public func createOptOutRunner(profileQuery: SubJobContextProviding,
                                    stageDurationCalculator: StageDurationCalculator,
                                    shouldRunNextStep: @escaping () -> Bool) -> BrokerProfileOptOutSubJobWebRunning {
@@ -146,6 +151,7 @@ public struct BrokerProfileJobDependencies: BrokerProfileJobDependencyProviding 
         )
     }
 
+    @MainActor
     public func createAssistedOptOutRunner(profileQuery: SubJobContextProviding,
                                            stageDurationCalculator: StageDurationCalculator,
                                            observer: OptOutAssistanceObserving,

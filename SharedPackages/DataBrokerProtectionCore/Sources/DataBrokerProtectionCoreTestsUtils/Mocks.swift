@@ -2367,18 +2367,21 @@ public final class MockBrokerProfileJobDependencies: BrokerProfileJobDependencyP
         self.featureFlagger = MockDBPFeatureFlagger()
     }
 
+    @MainActor
     public func createScanRunner(profileQuery: SubJobContextProviding,
                                  stageDurationCalculator: any StageDurationCalculator,
                                  shouldRunNextStep: @escaping () -> Bool) -> any BrokerProfileScanSubJobWebRunning {
         return mockScanRunner
     }
 
+    @MainActor
     public func createOptOutRunner(profileQuery: SubJobContextProviding,
                                    stageDurationCalculator: any StageDurationCalculator,
                                    shouldRunNextStep: @escaping () -> Bool) -> any BrokerProfileOptOutSubJobWebRunning {
         return mockOptOutRunner
     }
 
+    @MainActor
     public func createAssistedOptOutRunner(profileQuery: SubJobContextProviding,
                                            stageDurationCalculator: StageDurationCalculator,
                                            observer: OptOutAssistanceObserving,

@@ -225,7 +225,7 @@ public class EmailConfirmationJob: Operation, @unchecked Sendable {
         if let webRunnerForTesting = self.webRunnerForTesting {
             webRunner = webRunnerForTesting
         } else {
-            webRunner = BrokerProfileOptOutSubJobWebRunner(
+            webRunner = await BrokerProfileOptOutSubJobWebRunner(
                 privacyConfig: jobDependencies.privacyConfig,
                 prefs: jobDependencies.contentScopeProperties,
                 context: JobContext(dataBroker: broker, profileQuery: profileQuery),

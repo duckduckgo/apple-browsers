@@ -312,6 +312,7 @@ final class BrokerProfileScanSubJobTests: XCTestCase {
 
     // MARK: - makeScanRunner
 
+    @MainActor
     func testMakeScanRunner_usesFactory() {
         var capturedBrokerData: BrokerProfileQueryData?
         var capturedCalculator: StageDurationCalculator?

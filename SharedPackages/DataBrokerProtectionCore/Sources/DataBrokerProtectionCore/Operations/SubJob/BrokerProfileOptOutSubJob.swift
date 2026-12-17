@@ -132,7 +132,7 @@ struct BrokerProfileOptOutSubJob {
             let runner: BrokerProfileOptOutSubJobWebRunning
             switch kind {
             case .regular:
-                runner = makeOptOutRunner(brokerProfileQueryData: brokerProfileQueryData,
+                runner = await makeOptOutRunner(brokerProfileQueryData: brokerProfileQueryData,
                                           stageDurationCalculator: stageDurationContext.stageDurationCalculator,
                                           shouldRunNextStep: shouldRunNextStep,
                                           runnerFactory: dependencies.createOptOutRunner)
@@ -140,7 +140,7 @@ struct BrokerProfileOptOutSubJob {
                                         repository: dependencies.database,
                                         identifiers: identifiers)
             case .assisted(let observer):
-                runner = dependencies.createAssistedOptOutRunner(profileQuery: brokerProfileQueryData,
+                runner = await dependencies.createAssistedOptOutRunner(profileQuery: brokerProfileQueryData,
                                                                   stageDurationCalculator: stageDurationContext.stageDurationCalculator,
                                                                   observer: observer,
                                                                   shouldRunNextStep: shouldRunNextStep)
@@ -305,10 +305,11 @@ struct BrokerProfileOptOutSubJob {
                                type: .optOutStarted))
     }
 
+    @MainActor
     internal func makeOptOutRunner(brokerProfileQueryData: BrokerProfileQueryData,
                                    stageDurationCalculator: DataBrokerProtectionStageDurationCalculator,
                                    shouldRunNextStep: @escaping () -> Bool,
-                                   runnerFactory: (BrokerProfileQueryData,
+                                   runnerFactory: @MainActor (BrokerProfileQueryData,
                                                    StageDurationCalculator,
                                                    @escaping () -> Bool) -> BrokerProfileOptOutSubJobWebRunning) -> BrokerProfileOptOutSubJobWebRunning {
         // 8b. Make the opt-out runner:

@@ -1475,8 +1475,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         extensionUpdateGenerations.removeAll()
         await updateInstaller?.cancelAndWait()
         guard !unloadedExtensionsCache.isEmpty else {
-            if isDataClearingReloadPending, !controller.extensionContexts.isEmpty {
-                // The unload kept every loaded extension (store extensions stay loaded), so there is nothing to restore.
+            let isEveryEnabledExtensionLoaded = installationStore.installedExtensions.allSatisfy { $0.isDisabled || context(for: $0.uniqueIdentifier) != nil }
+            if isDataClearingReloadPending, !controller.extensionContexts.isEmpty, isEveryEnabledExtensionLoaded {
+                // The unload kept every enabled extension loaded (store extensions stay loaded), so there is nothing to restore.
                 isDataClearingReloadPending = false
                 dataClearingReloadIdentifiers.removeAll()
                 return

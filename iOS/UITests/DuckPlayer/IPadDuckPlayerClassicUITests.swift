@@ -111,9 +111,16 @@ final class IPadDuckPlayerClassicUITests: UITestCase {
         // The system-rendered Settings menu action exposes no stable identifier.
         browsingMenu.buttons["Settings"].tapWhenHittable(in: app)
         let settings = app.navigationBars["Settings"]
-        let duckPlayer = app.descendants(matching: .any)["Settings.DuckPlayer"]
-        app.swipeUpToReveal(duckPlayer)
-        duckPlayer.tapWhenHittable(in: app)
+        if #available(iOS 18.4, *) {
+            let adBlocking = app.buttons["Settings.YouTubeAdBlocking"]
+            settingsSheetList(under: settings).swipeUpToReveal(adBlocking, timeout: UITestTimeouts.navigation)
+            adBlocking.tapWhenHittable(in: app)
+            app.buttons["Settings.DuckPlayer.Entry"].tapWhenHittable(in: app)
+        } else {
+            let duckPlayer = app.descendants(matching: .any)["Settings.DuckPlayer"]
+            settingsSheetList(under: settings).swipeUpToReveal(duckPlayer, timeout: UITestTimeouts.navigation)
+            duckPlayer.tapWhenHittable(in: app)
+        }
         app.buttons["Settings.DuckPlayer.Classic.Mode"].tapWhenHittable(in: app)
         // SwiftUI presents this choice as a system menu action without a stable identifier.
         // Exclude the app-owned picker value, which repeats the selected option's label.
@@ -121,9 +128,25 @@ final class IPadDuckPlayerClassicUITests: UITestCase {
             NSPredicate(format: "label == %@ AND identifier != %@", mode, "Settings.DuckPlayer.Classic.Mode")
         ).firstMatch
         modeOption.tapWhenHittable(in: app)
-        // SwiftUI generates this navigation back button using the previous page title.
-        app.navigationBars["Duck Player"].buttons["Settings"].tapWhenHittable(in: app)
+        // SwiftUI generates these navigation back buttons using the previous page titles.
+        if #available(iOS 18.4, *) {
+            app.navigationBars["Duck Player"].buttons["Ad Blocking"].tapWhenHittable(in: app)
+            app.navigationBars["Ad Blocking"].buttons["Settings"].tapWhenHittable(in: app)
+        } else {
+            app.navigationBars["Duck Player"].buttons["Settings"].tapWhenHittable(in: app)
+        }
         settings.buttons["Settings.Done"].tapWhenHittable(in: app)
+    }
+
+    private func settingsSheetList(under navigationBar: XCUIElement) -> XCUIElement {
+        XCTAssertTrue(navigationBar.waitForExistence(timeout: UITestTimeouts.navigation))
+        let frame = app.frame
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        guard let list = app.collectionViews.allElementsBoundByIndex.first(where: { $0.frame.contains(center) }) else {
+            XCTFail("The Settings sheet list was not found.")
+            return app.collectionViews.firstMatch
+        }
+        return list
     }
 
     private func openSerpWatchResult() {

@@ -73,6 +73,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let toolbarForward = "Browser.Toolbar.Button.Forward"
         static let toolbarFire = "Browser.Toolbar.Button.Fire"
         static let toolbarMenu = "Browser.Toolbar.Button.Menu"
+        static let omnibarMenu = "Browser.OmniBar.Button.BrowsingMenu"
         static let domainCapsule = "Browser.FloatingDomainCapsule"
         static let chromeMorphTrace = "Browser.ChromeMorphTrace"
         static let aiChat = "Browser.OmniBar.Button.AIChat"
@@ -88,6 +89,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let scrollEdgeHeading = "Floating UI Scroll Edge"
         static let edgeHeading = "Floating UI Edge Controls"
         static let viewportHeightHeading = "Floating UI Viewport Height"
+        static let optionPickerHeading = "Option Picker"
         static let slowHeading = "Floating UI Slow Page"
         static let swipeOneHeading = "Floating UI Swipe Page One"
         static let swipeTwoHeading = "Floating UI Swipe Page Two"
@@ -458,6 +460,24 @@ class FloatingUIXCUITestCase: XCTestCase {
         verifyUnifiedToggleInputKeyboardGeometry()
     }
 
+    func verifyWebPickerStaysOpenWhenKeyboardAppears() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Requires iPhone viewport sizing")
+        openPage(path: "/option-picker", heading: Page.optionPickerHeading)
+
+        webView.buttons["Choose an option"].tap()
+        let input = webView.textFields["Search options"]
+        XCTAssertTrue(input.waitForHittable(timeout: timeout))
+        input.tap()
+
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(waitUntil(timeout: timeout) {
+            keyboard.exists && keyboard.frame.intersects(self.app.frame)
+        }, "The software keyboard did not stay visible.")
+        XCTAssertTrue(input.isHittable, "The picker closed when the keyboard opened.")
+        input.typeText("German")
+        XCTAssertTrue(webView.buttons["German"].waitForHittable(timeout: timeout))
+    }
+
     func verifyWebInputChromeAfterAddressBarRelocation() {
         openPage(path: "/bottom-pinned-chat", heading: "Bottom pinned chat")
         let input = app.webViews.textViews["Message"]
@@ -630,6 +650,20 @@ class FloatingUIXCUITestCase: XCTestCase {
             XCTAssertLessThanOrEqual(bottomControl.frame.maxY, domainCapsule.frame.minY + 1,
                                      "The bottom control should clear the pill: \(bottomControl.frame), pill \(domainCapsule.frame).")
         }
+    }
+
+    func verifyScrollLockedViewportHeightUnitClearsTheChrome() {
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        let bottomControl = app.buttons["Viewport bottom control"]
+        XCTAssertTrue(app.staticTexts["100vh matches 100lvh"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["100vh fits the visible viewport"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(bottomControl.waitForHittable(timeout: timeout))
+        assertClearsBottomChrome(bottomControl)
+
+        bottomControl.tap()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["100vh exceeds the visible viewport"].waitForExistence(timeout: timeout))
+        collapseChrome()
     }
 
     /// The footer's frame from its label, which is vertically centred in the 56pt footer.
@@ -865,6 +899,177 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(app.staticTexts[Page.swipeTwoHeading].waitForExistence(timeout: timeout))
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
         assertConfiguredBarPosition()
+    }
+
+    func verifyToolbarTipDismissal() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/long-page", heading: Page.longHeading)
+
+        let tip = app.staticTexts["Tap the address to show toolbars"]
+        let closeButton = app.buttons["xmark.circle.fill"]
+
+        hideToolbarFromMenu()
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        hideToolbarFromMenu()
+        XCTAssertFalse(tip.waitForExistence(timeout: 2))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        webView.swipeUp(velocity: .fast)
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout))
+        XCTAssertTrue(closeButton.waitForHittable(timeout: timeout))
+        closeButton.tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        XCTAssertFalse(searchField.isHittable)
+    }
+
+    func verifyScrollLockToolbarTip() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        let menuTip = app.staticTexts["Hide the toolbars"]
+        let menuTipMessage = app.staticTexts["Give this site the whole screen with Hide Toolbars in the menu. Tap the address to bring them back."]
+        let capsuleTip = app.staticTexts["Tap the address to show toolbars"]
+        openPage(path: "/long-page", heading: Page.longHeading)
+        XCTAssertFalse(menuTip.waitForExistence(timeout: 2))
+
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+        XCTAssertTrue(menuTipMessage.exists)
+        hideToolbarFromMenu()
+        XCTAssertFalse(menuTip.exists)
+        XCTAssertFalse(capsuleTip.waitForExistence(timeout: 2))
+
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        XCTAssertFalse(menuTip.exists)
+
+        app.buttons["Viewport bottom control"].tap()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        webView.swipeUp(velocity: .fast)
+        XCTAssertTrue(capsuleTip.waitForExistence(timeout: timeout))
+    }
+
+    func verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: Bool) {
+        let unlockPage = DispatchSemaphore(value: 0)
+        server["/toolbar-tip-unlock"] = { _ in
+            let result = unlockPage.wait(timeout: .now() + 60)
+            return .ok(.text(result == .success ? "unlock" : ""))
+        }
+        defer { unlockPage.signal() }
+
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        let menuTip = app.staticTexts["Hide the toolbars"]
+        openPage(path: "/viewport-height?locked&unlock=server", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+
+        unlockPage.signal()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        XCTAssertFalse(menuTip.waitForNonExistence(timeout: 2))
+
+        if closeButton {
+            app.buttons["xmark.circle.fill"].tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        }
+        XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
+    }
+
+    func verifyHideToolbarsIsUnavailableOnIPad() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertFalse(app.staticTexts["Hide the toolbars"].waitForExistence(timeout: 2))
+
+        element(withIdentifier: AccessibilityID.omnibarMenu).tap()
+        let menuList = element(withIdentifier: "Browser.Menu.List")
+        XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
+        for _ in 0..<4 {
+            XCTAssertFalse(element(withIdentifier: "BrowsingMenu.HideToolbar").exists)
+            menuList.swipeUp()
+        }
+        XCTAssertFalse(element(withIdentifier: "BrowsingMenu.HideToolbar").exists)
+        XCTAssertFalse(app.buttons["Hide Toolbars"].exists)
+    }
+
+    func verifyScrollLockedToolbarHideDuringRotation() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "Requires iPhone landscape chrome")
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(app.staticTexts["Hide the toolbars"].waitForExistence(timeout: timeout))
+
+        hideToolbarFromMenu()
+        rotateToolbarTest(to: .landscapeLeft)
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.omnibarMenu).waitForHittable(timeout: timeout))
+
+        hideToolbarFromMenu(menuID: AccessibilityID.omnibarMenu)
+        assertHiddenToolbarCapsule()
+        rotateToolbarTest(to: .portrait)
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).waitForHittable(timeout: timeout))
+    }
+
+    private func rotateToolbarTest(to orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let window = app.windows.firstMatch
+        guard waitUntil(timeout: timeout, condition: {
+            let frame = window.frame
+            return (frame.width > frame.height) == orientation.isLandscape
+        }) else {
+            add(XCTAttachment(screenshot: app.screenshot()))
+            return XCTFail("Browser window did not rotate to \(orientation.rawValue).")
+        }
+    }
+
+    private func assertHiddenToolbarCapsule() {
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        XCTAssertFalse(searchField.isHittable)
+        XCTAssertEqual(domainCapsule.frame.midX, app.frame.midX, accuracy: 4)
+        XCTAssertEqual(domainCapsule.frame.midY < app.frame.midY, barPosition == .top)
+    }
+
+    private func hideToolbarFromMenu(menuID: String = AccessibilityID.toolbarMenu) {
+        let hideToolbar = app.buttons["BrowsingMenu.HideToolbar"]
+        let menuList = element(withIdentifier: "Browser.Menu.List")
+
+        element(withIdentifier: menuID).tap()
+        XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
+        for _ in 0..<4 where !hideToolbar.isHittable {
+            menuList.swipeUp()
+        }
+        XCTAssertTrue(hideToolbar.waitForHittable(timeout: timeout))
+        XCTAssertEqual(hideToolbar.label, "Hide Toolbars")
+        hideToolbar.tap()
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
     }
 
     func verifyBrowsingMenuOpens() {
@@ -1653,6 +1858,9 @@ class FloatingUIXCUITestCase: XCTestCase {
     }
 
     private func startServer() throws {
+        server["/toolbar-tip-config"] = { _ in
+            .ok(.text(#"{"version":1,"features":{"browserUiLock":{"state":"disabled","exceptions":[]}},"unprotectedTemporary":[]}"#))
+        }
         server["/page-one"] = { _ in
             .ok(.html(Self.pageOneHTML))
         }
@@ -1699,6 +1907,9 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
         server["/viewport-height"] = { _ in
             .ok(.html(Self.viewportHeightHTML))
+        }
+        server["/option-picker"] = { _ in
+            .ok(.html(Self.optionPickerHTML))
         }
         server["/bottom-pinned-chat"] = { _ in
             .ok(.html(Self.bottomPinnedChatHTML))
@@ -1865,8 +2076,13 @@ class FloatingUIXCUITestCase: XCTestCase {
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <title>Viewport Height</title>
+        <script>
+          const params = new URLSearchParams(location.search);
+          if (params.has('locked')) document.documentElement.classList.add('locked');
+        </script>
         <style>
           body { min-height: 5000px; margin: 0; }
+          html.locked, html.locked body { height: 100vh; min-height: 0; overflow: hidden; }
           #overlay { position: fixed; top: 0; left: 0; right: 0; height: 100vh; display: flex; flex-direction: column;
                      justify-content: space-between; background: #eef3ff; }
           #overlay button { min-height: 44px; }
@@ -1875,12 +2091,21 @@ class FloatingUIXCUITestCase: XCTestCase {
       </head>
       <body>
         <div id="overlay">
-          <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p></div>
-          <button aria-label="Viewport bottom control">Bottom</button>
+          <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p><p id="fit"></p><p id="status"></p></div>
+          <button aria-label="Viewport bottom control" onclick="unlockPage()">Bottom</button>
         </div>
         <div id="vh" class="probe" style="height: 100vh"></div>
         <div id="lvh" class="probe" style="height: 100lvh"></div>
         <script>
+          function unlockPage() {
+            document.documentElement.classList.remove('locked');
+            document.getElementById('status').textContent = 'Page unlocked';
+          }
+          if (params.get('unlock') === 'server') {
+            fetch('/toolbar-tip-unlock').then(response => response.text()).then(result => {
+              if (result === 'unlock') unlockPage();
+            });
+          }
           const height = id => Math.round(document.getElementById(id).getBoundingClientRect().height);
           const update = () => {
             const viewportHeight = height('vh');
@@ -1888,10 +2113,51 @@ class FloatingUIXCUITestCase: XCTestCase {
             document.getElementById('units').textContent = viewportHeight === largeViewportHeight
               ? '100vh matches 100lvh'
               : '100vh is ' + viewportHeight + ', 100lvh is ' + largeViewportHeight;
+            document.getElementById('fit').textContent = viewportHeight <= innerHeight + 1
+              ? '100vh fits the visible viewport'
+              : '100vh exceeds the visible viewport';
           };
           addEventListener('resize', update);
-          setInterval(update, 200);
+          const observer = new ResizeObserver(update);
+          observer.observe(document.getElementById('vh'));
+          observer.observe(document.getElementById('lvh'));
           update();
+        </script>
+      </body>
+    </html>
+    """
+
+    private static let optionPickerHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>\(Page.optionPickerHeading)</title>
+        <style>
+          body { font: 16px system-ui; min-height: 1500px; }
+          input, button { font-size: 16px; min-height: 44px; }
+        </style>
+      </head>
+      <body>
+        <h1>\(Page.optionPickerHeading)</h1>
+        <button id="open">Choose an option</button>
+        <div id="picker" hidden>
+          <input id="search" aria-label="Search options">
+          <button id="result" hidden>German</button>
+        </div>
+        <script>
+          const picker = document.getElementById('picker');
+          const search = document.getElementById('search');
+          const result = document.getElementById('result');
+          let layoutHeight;
+          document.getElementById('open').onclick = () => {
+            layoutHeight = window.innerHeight;
+            picker.hidden = false;
+          };
+          search.oninput = () => { result.hidden = search.value !== 'German'; };
+          window.addEventListener('resize', () => {
+            if (window.innerHeight !== layoutHeight) picker.hidden = true;
+          });
         </script>
       </body>
     </html>
@@ -1971,6 +2237,15 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     override var barPosition: FloatingUIBarPosition { .top }
 
+    func testToolbarTipDismissal() { verifyToolbarTipDismissal() }
+    func testScrollLockToolbarTip() { verifyScrollLockToolbarTip() }
+    func testHideToolbarsIsUnavailableOnIPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires iPad")
+        verifyHideToolbarsIsUnavailableOnIPad()
+    }
+    func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: true) }
+    func testMenuTipStaysVisibleUntilTappedOutside() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: false) }
+    func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
     func testDelegateSessionAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: true) }
     func testLegacyFindAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: false) }
@@ -2003,8 +2278,10 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     func testStatusBarScrollEdgeInBothBarPositions() { verifyStatusBarScrollEdgeInBothBarPositions() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
     func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
+    func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
+    func testWebPickerStaysOpenWhenKeyboardAppears() throws { try verifyWebPickerStaysOpenWhenKeyboardAppears() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
     func testCollapsedChromeTransitions() { verifyCollapsedChromeTransitions() }
     func testScrollingPerformance() { verifyScrollingPerformance() }
@@ -2019,6 +2296,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 }
 
 final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
+    func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
 
     override var barPosition: FloatingUIBarPosition { .bottom }
 
@@ -2045,8 +2323,10 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testNewTabPageAddressBarRelocation() { verifyNewTabPageAddressBarRelocation() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
     func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
+    func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
+    func testWebPickerStaysOpenWhenKeyboardAppears() throws { try verifyWebPickerStaysOpenWhenKeyboardAppears() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
     func testCollapsedChromeTransitions() { verifyCollapsedChromeTransitions() }
     func testChromeMorphIsOneContinuousMotion() { verifyChromeMorphIsOneContinuousMotion() }

@@ -92,6 +92,7 @@ public enum AIChatEntryPointSource: String, CaseIterable {
     case widgetFavorite = "widget_favorite"
     case widgetLockScreen = "widget_lock_screen"
     case widgetControlCenter = "widget_control_center"
+    case widgetRecentChats = "widget_recent_chats"
     case addressBarCustomButton = "address_bar_custom_button"
     case toolbarCustomButton = "toolbar_custom_button"
     case siri
@@ -100,6 +101,7 @@ public enum AIChatEntryPointSource: String, CaseIterable {
     case appOpen = "app_open"
     case tabSwipe = "tab_swipe"
     case ddgHomepage = "ddg_homepage"
+    case shareSheet = "share_sheet"
 }
 
 extension AIChatEntryPointSource {
@@ -123,10 +125,11 @@ extension AIChatEntryPointSource {
         if let widgetSource = WidgetSourceType(rawValue: rawValue) {
             return widgetSource.aiChatEntryPointSource
         }
-        // `AIVoiceChatIntent` and Settings → Subscription write these, and they are not a `WidgetSourceType`.
+        // Siri, Settings → Subscription and Ask Duck.ai in the share sheet write these. They are not a `WidgetSourceType`.
         switch rawValue {
         case VoiceEntryPointSource.siri.rawValue: return .siri
         case AIChatEntryPointSource.paidSettings.rawValue: return .paidSettings
+        case AIChatShareDeepLink.sourceValue: return .shareSheet
         default: return .deepLinkOther
         }
     }
@@ -169,6 +172,7 @@ extension WidgetSourceType {
         case .favorite: return .widgetFavorite
         case .lockscreenComplication: return .widgetLockScreen
         case .controlCenter: return .widgetControlCenter
+        case .recentChats: return .widgetRecentChats
         }
     }
 }

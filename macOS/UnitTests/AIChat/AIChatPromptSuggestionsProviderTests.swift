@@ -80,30 +80,279 @@ struct AIChatPromptSuggestionsProviderTests {
         #expect(provider.promptSuggestions != nil)
     }
 
+    // MARK: - Per-set latch
+
+    private let allSets = AIChatPromptSuggestionsProvider.ChipSet.allCases
+
+    /// A native row appears: pixel and seen, then held until its trigger ends.
+    private func showRow(_ provider: AIChatPromptSuggestionsProvider, _ set: AIChatPromptSuggestionsProvider.ChipSet) {
+        provider.reportShown(set: set, surface: .promptBar)
+        provider.holdRow(set: set)
+    }
+
+    /// `holding` is the set the asking composer already shows a row for.
+    private func isShowing(_ provider: AIChatPromptSuggestionsProvider, _ set: AIChatPromptSuggestionsProvider.ChipSet,
+                           holding: AIChatPromptSuggestionsProvider.ChipSet? = nil) -> Bool {
+        switch set {
+        case .image: !chipIDs(provider, [image], holding: holding).isEmpty
+        case .file: !chipIDs(provider, [file], holding: holding).isEmpty
+        case .createImage: !chipIDs(provider, [], createImage: true, holding: holding).isEmpty
+        }
+    }
+
     @available(iOS 16, macOS 13, *)
-    @Test("Reaching 5 chats hides the chips and persists the latch", .timeLimit(.minutes(1)))
-    func fiveChatsLatch() async throws {
+    @Test("A set never seen shows with 5+ chats", .timeLimit(.minutes(1)))
+    func unseenShowsPastLimit() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(9)
+
+        #expect(allSets.allSatisfy { isShowing(provider, $0) })
+        #expect(provider.promptSuggestions == AIChatPromptSuggestionsProvider.chipSets)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A set seen under 5 chats latches when the count reaches 5", .timeLimit(.minutes(1)))
+    func seenThenLimit() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(2)
+        showRow(provider, .image)
+        provider.reportRowEnded(set: .image)
+        #expect(isShowing(provider, .image))
+
+        await setChatCount(5)
+
+        #expect(!isShowing(provider, .image))
+        #expect(isShowing(provider, .file), "A set that was not seen stays eligible")
+        #expect(isShowing(provider, .createImage))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Seen at 5+ chats latches once the row ends, per set", .timeLimit(.minutes(1)))
+    func seenPastLimit() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(6)
+        showRow(provider, .image)
+        provider.reportRowEnded(set: .image)
+
+        #expect(!isShowing(provider, .image))
+        #expect(isShowing(provider, .file))
+        #expect(isShowing(provider, .createImage))
+        showRow(provider, .file)
+        provider.reportRowEnded(set: .file)
+        #expect(!isShowing(provider, .file))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Recording seen never hides the row on screen", .timeLimit(.minutes(1)))
+    func shownRowIsNotHidden() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(8)
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        showRow(provider, .image)
+        #expect(isShowing(provider, .image, holding: .image))
+
+        await setChatCount(9)
+        #expect(isShowing(provider, .image, holding: .image), "The count changing doesn't hide it either")
+        #expect(changes == 0)
+
+        provider.reportRowEnded(set: .image)
+        #expect(!isShowing(provider, .image), "The next attachment finds the set latched")
+        #expect(changes == 1)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A second composer can't start a row for a latched set another one still holds", .timeLimit(.minutes(1)))
+    func secondComposerIsRefused() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        showRow(provider, .image)
+
+        #expect(isShowing(provider, .image, holding: .image))
+        #expect(!isShowing(provider, .image), "A composer that isn't showing the row finds the set latched")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Fire Window impression records nothing", .timeLimit(.minutes(1)))
+    func burnerRecordsNothing() async {
         setFlag(true)
         let provider = makeProvider()
         await setChatCount(5)
 
-        #expect(provider.promptSuggestions == nil)
-        #expect(makeProvider().promptSuggestions == nil, "A relaunch reads the latch")
+        provider.reportShown(set: .image, surface: .addressBar, isBurner: true)
+        await setChatCount(6)
+
+        #expect(isShowing(provider, .image))
+        #expect(isShowing(makeProvider(), .image))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("The latch survives the chat count dropping and the flag cycling", .timeLimit(.minutes(1)))
+    @Test("Chats cleared while the flag is off don't qualify a set on the old count", .timeLimit(.minutes(1)))
+    func staleCountAfterFlagOff() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(7)
+        setFlag(false)
+        storage.chats.send([])
+        setFlag(true)
+
+        provider.reportShown(set: .image, surface: .newTabPage)
+        await drainMainQueue()
+
+        #expect(isShowing(provider, .image))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A latch write that failed is retried when the row ends", .timeLimit(.minutes(1)))
+    func latchRetriedOnRowEnd() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(4)
+        showRow(provider, .createImage)
+        store.throwOnSet = InMemoryThrowingKeyValueStore.MockError.setError
+        await setChatCount(5)
+        store.throwOnSet = nil
+
+        provider.reportRowEnded(set: .createImage)
+
+        #expect(!isShowing(makeProvider(), .createImage))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The NTP seen record keeps its chips until the next config", .timeLimit(.minutes(1)))
+    func ntpSeen() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(7)
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        provider.reportShown(set: .file, surface: .newTabPage)
+
+        #expect(changes == 0, "No republish: the chips on the page stay")
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+        #expect(provider.promptSuggestions == .init(image: sets.image, file: [], createImage: sets.createImage))
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The NTP payload is nil once every set is latched", .timeLimit(.minutes(1)))
+    func allLatched() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        for set in allSets { provider.reportShown(set: set, surface: .newTabPage) }
+
+        #expect(provider.promptSuggestions == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Latches survive the count dropping, the flag cycling and a relaunch", .timeLimit(.minutes(1)))
     func latchSurvives() async {
         setFlag(true)
         let provider = makeProvider()
         await setChatCount(5)
+        provider.reportShown(set: .image, surface: .newTabPage)
         await setChatCount(0)
-        #expect(provider.promptSuggestions == nil)
+        #expect(!isShowing(provider, .image))
 
         setFlag(false)
         setFlag(true)
         await drainMainQueue()
+        #expect(!isShowing(provider, .image))
+        #expect(!isShowing(makeProvider(), .image))
+        #expect(isShowing(makeProvider(), .file))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A seen set latches after a relaunch with 5+ chats", .timeLimit(.minutes(1)))
+    func seenSurvivesRelaunch() async {
+        setFlag(true)
+        await setChatCount(2)
+        let first = makeProvider()
+        showRow(first, .createImage)
+
+        let second = makeProvider()
+        await setChatCount(5)
+
+        #expect(!isShowing(second, .createImage))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Flag off records nothing and shows nothing", .timeLimit(.minutes(1)))
+    func flagOffRecordsNothing() async {
+        setFlag(false)
+        let provider = makeProvider()
+        provider.reportShown(set: .image, surface: .newTabPage)
+        setFlag(true)
+        await setChatCount(5)
+
+        #expect(isShowing(provider, .image))
+        setFlag(false)
+        #expect(!isShowing(provider, .image))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed write still latches in memory and is retried once the store recovers", .timeLimit(.minutes(1)))
+    func latchWriteFails() async {
+        store.throwOnSet = InMemoryThrowingKeyValueStore.MockError.setError
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        provider.reportShown(set: .image, surface: .newTabPage)
+
+        await setChatCount(0)
+        #expect(!isShowing(provider, .image))
+
+        store.throwOnSet = nil
+        await setChatCount(1)
+        #expect(!isShowing(makeProvider(), .image), "The latch and the seen flag were written")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A set that qualified while its row was held latches even if the count drops first", .timeLimit(.minutes(1)))
+    func qualifiedWhileHeld() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(4)
+        showRow(provider, .file)
+        await setChatCount(5)
+        await setChatCount(0)
+        #expect(isShowing(provider, .file, holding: .file), "Still held")
+
+        provider.reportRowEnded(set: .file)
+
+        #expect(!isShowing(provider, .file))
+        #expect(!isShowing(makeProvider(), .file))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Reset clears every latch and seen flag and notifies", .timeLimit(.minutes(1)))
+    func resetLatch() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        for set in allSets { provider.reportShown(set: set, surface: .newTabPage) }
         #expect(provider.promptSuggestions == nil)
+
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+        provider.resetLatch()
+
+        #expect(allSets.allSatisfy { isShowing(provider, $0) })
+        #expect(allSets.allSatisfy { isShowing(makeProvider(), $0) }, "A relaunch no longer reads them")
+        #expect(changes == 1)
+
+        await setChatCount(6)
+        #expect(allSets.allSatisfy { isShowing(provider, $0) }, "Seen is cleared too, so 5+ chats alone latch nothing")
+        cancellable.cancel()
     }
 
     @available(iOS 16, macOS 13, *)
@@ -123,22 +372,6 @@ struct AIChatPromptSuggestionsProviderTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A failed latch write still hides the chips", .timeLimit(.minutes(1)))
-    func latchWriteFails() async {
-        store.throwOnSet = InMemoryThrowingKeyValueStore.MockError.setError
-        setFlag(true)
-        let provider = makeProvider()
-
-        await setChatCount(5)
-        await setChatCount(0)
-        #expect(provider.promptSuggestions == nil)
-
-        store.throwOnSet = nil
-        await setChatCount(1)
-        #expect(makeProvider().promptSuggestions == nil, "The write is retried once the store recovers")
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A flag refresh that doesn't change the flag doesn't notify", .timeLimit(.minutes(1)))
     func unchangedFlagRefreshIsSilent() {
         setFlag(true)
@@ -150,34 +383,6 @@ struct AIChatPromptSuggestionsProviderTests {
 
         #expect(changes == 0)
         cancellable.cancel()
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Reaching the limit notifies once", .timeLimit(.minutes(1)))
-    func latchNotifies() async {
-        setFlag(true)
-        let provider = makeProvider()
-        var changes = 0
-        let cancellable = provider.changesPublisher.sink { changes += 1 }
-
-        await setChatCount(5)
-        await setChatCount(6)
-
-        #expect(changes == 1)
-        cancellable.cancel()
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Chips already past the limit stay hidden when the flag turns on later", .timeLimit(.minutes(1)))
-    func flagOnAfterLimit() async {
-        setFlag(false)
-        let provider = makeProvider()
-        await setChatCount(7)
-        #expect(provider.promptSuggestions == nil)
-
-        setFlag(true)
-        await drainMainQueue()
-        #expect(provider.promptSuggestions == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -260,8 +465,9 @@ struct AIChatPromptSuggestionsProviderTests {
     private func chipIDs(_ provider: AIChatPromptSuggestionsProvider,
                          _ attachments: [AIChatPanelAttachment],
                          createImage: Bool = false,
-                         text: String = "") -> [String] {
-        provider.chips(attachments: attachments, isCreateImageOn: createImage, text: text).map(\.id)
+                         text: String = "",
+                         holding: AIChatPromptSuggestionsProvider.ChipSet? = nil) -> [String] {
+        provider.chips(attachments: attachments, isCreateImageOn: createImage, text: text, holding: holding).map(\.id)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -310,18 +516,6 @@ struct AIChatPromptSuggestionsProviderTests {
     func chipsFlagOff() {
         setFlag(false)
         let provider = makeProvider()
-
-        #expect(chipIDs(provider, [image]).isEmpty)
-        #expect(chipIDs(provider, [file]).isEmpty)
-        #expect(chipIDs(provider, [], createImage: true).isEmpty)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("No set shows once the user reached the chat limit", .timeLimit(.minutes(1)))
-    func chipsIneligible() async {
-        setFlag(true)
-        let provider = makeProvider()
-        await setChatCount(AIChatPromptSuggestionsProvider.chatLimit)
 
         #expect(chipIDs(provider, [image]).isEmpty)
         #expect(chipIDs(provider, [file]).isEmpty)

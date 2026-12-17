@@ -262,54 +262,6 @@
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
     },
-    "m_mac_web_extension_dark_reader_installed": {
-        "description": "Fires when the Dark Reader web extension is successfully installed for the first time.",
-        "owners": ["ayoy"],
-        "triggers": ["other"],
-        "suffixes": ["daily_standard"],
-        "parameters": ["appVersion", "pixelSource"]
-    },
-    "m_mac_web_extension_dark_reader_upgraded": {
-        "description": "Fires when the Dark Reader web extension is upgraded to a newer version.",
-        "owners": ["ayoy"],
-        "triggers": ["other"],
-        "suffixes": ["daily_standard"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            {
-                "key": "from_version",
-                "type": "string",
-                "description": "The previous version of the Dark Reader extension before upgrade"
-            },
-            {
-                "key": "to_version",
-                "type": "string",
-                "description": "The new version of the Dark Reader extension after upgrade"
-            }
-        ]
-    },
-    "m_mac_web_extension_dark_reader_install_error": {
-        "description": "Fires when installing or upgrading the Dark Reader web extension fails.",
-        "owners": ["ayoy"],
-        "triggers": ["exception"],
-        "suffixes": ["daily_standard"],
-        "parameters": ["appVersion", "pixelSource", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
-    },
-    "m_mac_web_extension_dark_reader_enabled": {
-        "description": "Fires when the user enables force dark mode on websites.",
-        "owners": ["ayoy"],
-        "triggers": ["other"],
-        "suffixes": ["daily_count"],
-        "parameters": ["appVersion", "pixelSource"]
-    },
-    "m_mac_web_extension_dark_reader_disabled": {
-        "description": "Fires when the user disables force dark mode on websites.",
-        "owners": ["ayoy"],
-        "triggers": ["other"],
-        "suffixes": ["daily_count"],
-        "parameters": ["appVersion", "pixelSource"]
-    },
     "m_mac_web_extension_ad_blocking_installed": {
         "description": "Fires when the ad blocking web extension is successfully installed for the first time.",
         "owners": ["miasma13"],
@@ -631,6 +583,34 @@
             "channel"
         ]
     },
+    "web_extension_api_gaps_nordpass_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the NordPass extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
+    "web_extension_api_gaps_roboform_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the RoboForm extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
     "m_mac_web_extension_state_checked_macos": {
         "description": "Fires on each web-extension consistency check (denominator for the not-loaded rate).",
         "owners": ["miasma13"],
@@ -640,13 +620,6 @@
     },
     "m_mac_web_extension_embedded_not_loaded_macos": {
         "description": "Fires when the embedded (autoconsent) extension is enabled but not loaded into the controller.",
-        "owners": ["miasma13"],
-        "triggers": ["exception"],
-        "suffixes": ["daily_standard"],
-        "parameters": ["appVersion", "pixelSource", "channel"]
-    },
-    "m_mac_web_extension_dark_reader_not_loaded_macos": {
-        "description": "Fires when the Dark Reader extension is enabled but not loaded into the controller.",
         "owners": ["miasma13"],
         "triggers": ["exception"],
         "suffixes": ["daily_standard"],

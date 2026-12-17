@@ -30,7 +30,21 @@ struct RedesignedNewTabPageEscapeHatchView: View {
             RedesignedEscapeHatchView(model: escapeHatch)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, Metrics.horizontalPadding)
-                .padding(.bottom, Metrics.bottomPadding)
+                .padding(.top, RedesignedNewTabPageModulesView.Metrics.moduleGap)
+                .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+        }
+    }
+}
+
+/// Removes the redesigned hatch, along with any spacing applied to it, once the user has turned the return
+/// shortcut off. The tab switcher pill that remains after the target tab closes is kept.
+struct RedesignedEscapeHatchVisibility: ViewModifier {
+    @ObservedObject var model: EscapeHatchModel
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if model.isLastTabShortcutEnabled {
+            content
         }
     }
 }
@@ -39,22 +53,26 @@ struct RedesignedNewTabPageEscapeHatchView: View {
 struct RedesignedEscapeHatchView: View {
     @ObservedObject var model: EscapeHatchModel
     @State private var menuFrameInWindow: CGRect = .zero
+    @State private var chatImage: UIImage?
 
     var body: some View {
         Group {
-            if model.isReturnToTabCardVisible {
+            // Stays mounted after the card's tab closes, so the module collapses into its Show All Tabs row.
+            if model.hasReturnToTabCard {
                 RedesignedEscapeHatchModuleView(
                     title: model.title,
                     domain: model.subtitle.isEmpty ? nil : model.subtitle,
-                    lastVisitedText: lastVisitedText,
-                    thumbnail: model.thumbnail,
+                    thumbnail: thumbnail,
+                    chatPreview: chatPreview,
                     favicon: specialTabIcon,
                     faviconDomain: model.domain,
                     onMenuFrameChange: { menuFrameInWindow = $0 },
                     swipeActionLabel: model.primarySwipeAction.label,
                     onSwipeCommit: model.performPrimarySwipeAction,
                     onTap: model.onCardTap,
-                    onShowAllTap: model.onTabSwitcherTap) {
+                    onShowAllTap: model.onTabSwitcherTap,
+                    tabCount: model.openTabCount,
+                    showsReturnToRow: model.isReturnToTabCardVisible) {
                         menuContent
                     }
             } else {
@@ -62,12 +80,35 @@ struct RedesignedEscapeHatchView: View {
             }
         }
         .animation(.easeInOut(duration: Metrics.collapseDuration), value: model.isReturnToTabCardVisible)
+        .task(id: chatImageFileRef) { await loadChatImage() }
         .id(model.targetTab.uid)
     }
 
-    private var lastVisitedText: String? {
-        guard !model.isFireTab, let lastViewedDate = model.targetTab.lastViewedDate else { return nil }
-        return lastViewedDate.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+    private var thumbnail: UIImage? {
+        // A chat screenshot is unreadable at thumbnail size, so Duck.ai tabs show the chat's content or the Duck.ai icon.
+        model.tabType == .aiChat ? chatImage : model.thumbnail
+    }
+
+    private var chatPreview: RedesignedEscapeHatchChatPreview? {
+        switch model.duckAIGridItem {
+        case .text(let title, let snippet), .transcript(let title, let snippet):
+            return RedesignedEscapeHatchChatPreview(title: title, snippet: snippet)
+        default:
+            return nil
+        }
+    }
+
+    private var chatImageFileRef: String? {
+        guard case .image(_, let fileRef) = model.duckAIGridItem else { return nil }
+        return fileRef
+    }
+
+    private func loadChatImage() async {
+        guard let chatImageFileRef, let loader = model.duckAIThumbnailLoader else {
+            chatImage = nil
+            return
+        }
+        chatImage = await loader.loadImage(fileRef: chatImageFileRef)
     }
 
     private var specialTabIcon: UIImage? {
@@ -75,7 +116,7 @@ struct RedesignedEscapeHatchView: View {
         case .fire:
             return DesignSystemImages.Color.Size96.fireTab
         case .aiChat:
-            return DesignSystemImages.Color.Size16.duckAI
+            return DesignSystemImages.Color.Size24.duckAI
         case .regular:
             return nil
         }
@@ -135,6 +176,5 @@ struct RedesignedEscapeHatchView: View {
 
 private enum Metrics {
     static let horizontalPadding: CGFloat = 16
-    static let bottomPadding: CGFloat = 20
     static let collapseDuration: Double = 0.25
 }

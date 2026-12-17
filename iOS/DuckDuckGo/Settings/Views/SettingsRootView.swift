@@ -92,11 +92,13 @@ struct SettingsRootView: View {
                 SettingsCloseButton {
                     viewModel.onRequestDismissSettings?()
                 }
+                .accessibilityIdentifier("Settings.Button.Done")
             }
         }
         .accentColor(Color(designSystemColor: .textPrimary))
         .environmentObject(viewModel)
         .conditionalInsetGroupedListStyle()
+        .accessibilityIdentifier("Settings.List.Main")
         .onFirstAppear {
             viewModel.onFirstAppear()
         } subsequently: {

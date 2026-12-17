@@ -121,11 +121,6 @@ struct DebugScreensView: View {
                                         Text(verbatim: "Default: \(model.featureFlagDefaultValue(flag))")
                                             .font(.caption)
                                             .foregroundColor(.gray)
-                                        if flag == .promoPresentationCoordination {
-                                            Text(verbatim: "Relaunch required for changes to take effect.")
-                                                .font(.caption)
-                                                .foregroundColor(.gray)
-                                        }
                                     }
                                 }
                                 Button(action: {
@@ -169,13 +164,14 @@ struct DebugScreensListView: View {
         Section {
             ForEach(screens) { screen in
                 switch screen {
-                case .controller(let title, _):
+                case .controller(let title, _, _):
                     SettingsCellView(label: title, action: {
                         model.navigateToController(screen)
                     }, disclosureIndicator: true, isButton: true)
                     .swipeActions {
                         togglePinButton(screen)
                     }
+                    .accessibilityIdentifier(ifPresent: screen.accessibilityIdentifier)
 
                 case .view(let title, _, _):
                     NavigationLink(destination: LazyView(model.buildView(screen))) {

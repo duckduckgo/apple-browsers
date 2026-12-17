@@ -23,6 +23,7 @@ import BrowserServicesKit
 import Cocoa
 import Combine
 import Common
+import DesignResourcesKit
 import FoundationExtensions
 import DataBrokerProtection_macOS
 import FeatureFlags_macOS
@@ -152,6 +153,7 @@ final class BrowserTabViewController: NSViewController {
     private var pinnedTabsDelegatesCancellable: AnyCancellable?
     private var keyWindowSelectedTabCancellable: AnyCancellable?
     private var contentOverlayWindowResizeCancellable: AnyCancellable?
+    private var webViewContainerAppearanceCancellable: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
 
     private weak var previouslySelectedTab: Tab?
@@ -670,6 +672,21 @@ final class BrowserTabViewController: NSViewController {
     private func addWebViewToViewHierarchy(_ webView: WebView, tab: Tab) {
         let container = WebViewContainerView(tab: tab, webView: webView, frame: view.bounds)
         self.webViewContainer = container
+        // The tab keeps a web view transparent until its first page is on screen; show a dark-aware background behind it.
+        // Only for the tab's own web view: the shared New Tab Page web view is always transparent and its model
+        // paints the container in the page's theme colour.
+        webViewContainerAppearanceCancellable = nil
+        if webView === tab.webView, webView.value(forKey: "drawsBackground") as? Bool == false {
+            container.wantsLayer = true
+            // A CGColor doesn't follow appearance changes, so resolve it again on each change.
+            let background = NSColor(singleUseColor: .duckAIWebViewBackground)
+            webViewContainerAppearanceCancellable = container.publisher(for: \.effectiveAppearance)
+                .sink { [weak container] appearance in
+                    appearance.performAsCurrentDrawingAppearance {
+                        container?.layer?.backgroundColor = background.cgColor
+                    }
+                }
+        }
         self.webViewContainer?.setContentHuggingPriority(.defaultLow, for: .vertical)
         self.webViewContainer?.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
         containerStackView.orientation = .vertical
@@ -710,8 +727,8 @@ final class BrowserTabViewController: NSViewController {
     }
 
     private func abandonContextualOnboardingDialog() {
-        if presentedContextualOnboardingDialogType == .subscriptionUpsell,
-           onboardingDialogTypeProvider.lastDialog == .subscriptionUpsell {
+        if case .subscriptionUpsell = presentedContextualOnboardingDialogType,
+           case .subscriptionUpsell = onboardingDialogTypeProvider.lastDialog {
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
         removeExistingDialog()
@@ -894,7 +911,7 @@ final class BrowserTabViewController: NSViewController {
     private func handleContextualOnboardingOnManualDismiss(dialogType: ContextualDialogType) {
         let displayedDialogType = displayedDialogType(forRoot: dialogType)
         onboardingPixelReporter.measureDialogManuallyDismissed(dialogType: displayedDialogType)
-        if displayedDialogType == .subscriptionUpsell,
+        if case .subscriptionUpsell = displayedDialogType,
            onboardingDialogTypeProvider.lastDialog == displayedDialogType {
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
@@ -920,9 +937,11 @@ final class BrowserTabViewController: NSViewController {
     }
 
     private func displayedDialogType(forRoot rootDialogType: ContextualDialogType) -> ContextualDialogType {
-        if let presentedContextualOnboardingDialogType,
-           [.highFive, .tryDuckAI, .subscriptionUpsell].contains(presentedContextualOnboardingDialogType) {
-            return presentedContextualOnboardingDialogType
+        if let presented = presentedContextualOnboardingDialogType {
+            switch presented {
+            case .highFive, .tryDuckAI, .subscriptionUpsell: return presented
+            default: break
+            }
         }
         switch rootDialogType {
         case .highFive, .tryDuckAI, .subscriptionUpsell:

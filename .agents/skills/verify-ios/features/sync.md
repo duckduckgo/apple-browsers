@@ -37,8 +37,8 @@ off, optionally deleting the account from the server.
   "sync another device" in the bookmarks and passwords lists once synced.
 
 There is one setup UI. The V1 UI and the `simplifiedSyncSetupV2` flag were removed from iOS in #6653 (September 2026);
-the former V2 screens are the only ones, and `FLAGS` can't select V1. Remote `syncImprovedPairingFlow` (on by default)
-picks between two versions of some texts and of when the passcode is asked; everything here was driven with it on.
+the former V2 screens are the only ones, and `FLAGS` can't select V1. The `syncImprovedPairingFlow` flag was removed
+in December 2026; its texts and its passcode timing (asked at the choice, not on the toggle) are the only ones.
 
 ## How to get to it (user POV)
 
@@ -49,24 +49,23 @@ picks between two versions of some texts and of when the passcode is asked; ever
   Desktop Passwords" (iOS 18.2 and later; older iOS has "Import Passwords" open the same screen), then "How to Sync
   Desktop Passwords" > "Sync With Desktop" opens the Sync & Backup screen. The empty passwords list has the same "Sync
   Desktop Passwords" action. Driven on both.
-- **Promos.** Each opens Sync & Backup; the redesigned ones (`syncPromotionRedesign`, on by default) also start "Sync This
-  Device" for the user, so the "Sync This Device Only" prompt appears. Driven on both: the standard bookmarks promo
-  (`syncPromotionRedesign` pinned off), and with an aged install the redesigned bookmarks promo and "sync another
-  device" in the bookmarks list. Age the install with the launch-profile key `debug.daysSinceInstall` (for example 8)
+- **Promos.** Each opens Sync & Backup; the bookmarks and passwords setup promos also start "Sync This Device" for the
+  user, so the "Sync This Device Only" prompt appears. Driven on both, with an aged install: the bookmarks promo and
+  "sync another device" in the bookmarks list. Age the install with the launch-profile key `debug.daysSinceInstall` (for example 8)
   in `PROFILE`. `fresh_start` applies it, but a fresh install's first statistics request then resets the install date
   to today, so relaunch once more with `ios.launch()`, which reapplies `PROFILE`. If that first request is still in
   flight at the relaunch, it can reset the date again: check Remote Messaging's "Days Since Installed", or relaunch
   again when a promo is missing. An aged install also gets launch prompts to answer first: "Set As Default Browser" (Don't Ask
   Again) and the subscription's "Did you know?" (No thanks). What each promo needs:
-  - Bookmarks list header: sync off, `syncPromotionBookmarks` on, at least one bookmark, not dismissed, and with the
-    redesign an install older than 3 days. Hidden while editing, searching or inside a folder. Standard: "Sync & Back Up
-    Your Bookmarks", "Set Up Sync" / "No Thanks"; redesigned: "Start Syncing" and an X ("Dismiss sync promotion").
+  - Bookmarks list header: sync off, `syncPromotionBookmarks` on, at least one bookmark, not dismissed, and an install
+    older than 3 days. Hidden while editing, searching or inside a folder. "Sync & Back Up Your Bookmarks", "Start
+    Syncing" and an X ("Dismiss sync promotion").
   - Passwords list header: the same with `syncPromotionPasswords` and at least one saved login. It yields to the
     survey and the import promo. "Sync & Back Up Your Passwords". Not driven: it needs a saved login.
-  - "Sync another device" (bookmarks and passwords lists): sync on, `syncPromotionSyncAnotherDevice` on, fewer than 2
-    synced devices, an install older than 7 days, 24 h after a setup promo was confirmed. "Sync bookmarks with your
-    desktop app too?" / "Sync passwords …", "Get App" and "Connect"; Connect opens the code screen. The passwords
-    one is not driven: it needs a saved login.
+  - "Sync another device" (bookmarks and passwords lists): sync on, fewer than 2 synced devices, an install older
+    than 7 days, 24 h after a setup promo was confirmed. "Sync bookmarks with your desktop app too?" / "Sync passwords
+    …", "Get App" and "Connect"; Connect opens the code screen. The passwords one is not driven: it needs a saved
+    login.
   - Data-import summary: after an import, with sync off and `dataImportSummarySyncPromotion` on: "Sync & Back Up Your
     Data" (or Passwords, Bookmarks, Credit Cards), "No Thanks" / "Start Syncing". Not driven: it needs a completed
     import from a file.
@@ -89,12 +88,11 @@ Preconditions:
   before Sync starts. The key is saved, so later relaunches stay on dev too. Proof of it: the Sync & Backup screen
   shows a red "Dev environment" badge, and Settings > All debug options > Sync > Environment reads "Development"
   ("Click to switch to Production"); `sync_backup_manage` checks both once. Declare
-  `LIVE = ["dev-sync-use.duckduckgo.com"]`. A dev-server failure is environment, not a product bug. A build from
+  `LIVE = ["sync-staging.duckduckgo.com"]`. A dev-server failure is environment, not a product bug. A build from
   before launch profiles (an old `--base`) ignores `PROFILE`; the launch then fails rather than run on production.
-- **Pin the setup UI and pairing protocol.** `FLAGS = {**steps.SYNC_FLAGS}` pins `syncImprovedPairingFlow` (remote,
-  on by default; off, texts differ and the synced screen offers the older delete action instead of Turn Off Sync &
-  Backup), and `syncCanUseV2ConnectFlow` and `syncCanShowV2ConnectCode` (remote, off by default; off, the app makes
-  a legacy code and neither device asks "Sync new device?"). Pass the same `FLAGS` to a peer.
+- **Pin the pairing protocol.** `FLAGS = {**steps.SYNC_FLAGS}` pins `syncCanUseV2ConnectFlow` and
+  `syncCanShowV2ConnectCode` (remote, off by default; off, the app makes a legacy code and neither device asks
+  "Sync new device?"). Pass the same `FLAGS` to a peer.
 - **Evidence holds dev recovery codes.** Transcripts, screenshots and recordings show recovery and pairing codes of
   dev accounts that stay active. Keep sync evidence private, or redact it before publishing it.
 - **Accounts.** Every backup creates a real dev account. They can stay on the dev server: proofs don't delete them
@@ -150,8 +148,8 @@ Steps (in `lib/verify_ios/steps.py`; quirks in [shared steps](./shared-steps.md)
 Worked proofs (kept with the evidence, not committed): `sync_backup_manage` (environment, invalid code, backup, copy,
 PDF, devices, favorites, rename, turn off and delete), `sync_recover` (remove this device, reinstall, recover),
 `sync_pair` (pair with the other simulator, recorded on both; the switch-account alert; remove the other device),
-`sync_entry_points` (Passwords & Autofill link, standard bookmarks promo), `sync_promos_aged` (redesigned bookmarks
-promo and "sync another device", with `debug.daysSinceInstall`).
+`sync_entry_points` (Passwords & Autofill link), `sync_promos_aged` (bookmarks promo and "sync another device", with
+`debug.daysSinceInstall`).
 
 Already covered elsewhere: Maestro `.maestro/sync_tests/` 01 to 06 (create, login with a code, recover, data sync,
 delete). They run against production with the CI recovery code; don't copy their environment.
@@ -191,8 +189,7 @@ delete). They run against production with the CI recovery code; don't copy their
   PROFILE = {**steps.SYNC_DEV_PROFILE, "internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)}
   ```
 
-  Each launch waits until the app logs `CONFIG_OVERRIDE_APPLIED` for that URL. Pin `syncPromotionRedesign` off in
-  `FLAGS` to get the standard design, which has no install-age rule.
+  Each launch waits until the app logs `CONFIG_OVERRIDE_APPLIED` for that URL.
 - **A removed device's account outlives it.** "Sync This Device" off and Remove Device keep the account on the server;
   only Turn Off with "Also delete server data?" deletes it.
 - **The switch-account alert closes itself.** `promptToSwitchAccounts`

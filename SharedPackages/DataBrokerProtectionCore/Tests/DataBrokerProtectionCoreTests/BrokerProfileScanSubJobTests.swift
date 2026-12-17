@@ -635,6 +635,36 @@ final class BrokerProfileScanSubJobTests: XCTestCase {
         XCTAssertNil(success?.params?[DataBrokerProtectionSharedPixels.Consts.emailSent])
     }
 
+    func testMarkSavedProfilesAsRemovedAndNotifyUser_successPixelCarriesUserAssistedOnlyForAssistedBrokers() throws {
+        let identifiers = makeFixtureIdentifiers()
+        let brokerData = makeFixtureBrokerProfileQueryData()
+        let privacyConfig = PrivacyConfigurationMock()
+        privacyConfig.subfeatureSettings = #"{"enabledBrokers":["\#(brokerData.dataBroker.url)"]}"#
+        let privacyConfigManager = PrivacyConfigurationManagingMock()
+        privacyConfigManager.privacyConfig = privacyConfig
+        mockDependencies.privacyConfig = privacyConfigManager
+
+        for isUserAssistanceOn in [true, false] {
+            mockDependencies.featureFlagger = MockDBPFeatureFlagger(isUserAssistanceOn: isUserAssistanceOn)
+            mockDatabase.attemptInformation = .mock
+
+            try sut.markSavedProfilesAsRemovedAndNotifyUser(
+                removedProfiles: [.mockWithoutRemovedDate],
+                brokerId: identifiers.brokerId,
+                profileQueryId: identifiers.profileQueryId,
+                brokerProfileQueryData: brokerData,
+                database: mockDatabase,
+                pixelHandler: mockPixelHandler,
+                eventsHandler: mockEventsHandler
+            )
+
+            let success = mockPixelHandler.firedEvents.last { $0.name == "dbp_optout_process_success" }
+            XCTAssertNotNil(success)
+            XCTAssertEqual(success?.params?[DataBrokerProtectionSharedPixels.Consts.userAssistedKey],
+                           isUserAssistanceOn ? "true" : nil)
+        }
+    }
+
     func testMarkSavedProfilesAsRemovedAndNotifyUser_whenHistoryReadFails_stillMarksTheRemovalAndFiresWithoutEmailSent() throws {
         mockDatabase.attemptInformation = .mock
         mockDatabase.fetchOptOutHistoryEventsError = MockDatabase.MockError.fetchFailed

@@ -20,26 +20,37 @@
 import Foundation
 import WebPageTranslation
 
-/// What the browsing menu's translate row says, whether it can be tapped and whether it repeats the menu button's dot,
-/// for the page's translation state.
+/// What the browsing menu's translate row says and whether it can be tapped, for the page's translation state.
 enum TranslateMenuRow {
 
     struct Content: Equatable {
         let name: String
+        /// Shown on the row's trailing edge, like Zoom's percentage.
+        var detail: String?
+        var accessibilityLabel: String?
         let isEnabled: Bool
-        let showsDot: Bool
     }
 
-    static func content(for offer: TranslationOffer, state: PageTranslationSession.State, locale: Locale) -> Content {
+    /// - Parameter languageInDetail: false for the popup menu, which has no trailing text, so the language goes in the name.
+    static func content(for offer: TranslationOffer,
+                        state: PageTranslationSession.State,
+                        locale: Locale,
+                        languageInDetail: Bool = true) -> Content {
         switch state {
         case .idle:
-            return Content(name: UserText.translationMenuTranslate(language: locale.translationLanguageName(offer.target)),
-                           isEnabled: true,
-                           showsDot: false)
+            let language = locale.translationLanguageName(offer.target)
+            let nameWithLanguage = UserText.translationMenuTranslate(language: language)
+            guard languageInDetail else {
+                return Content(name: nameWithLanguage, isEnabled: true)
+            }
+            return Content(name: UserText.translationMenuTranslatePage,
+                           detail: language,
+                           accessibilityLabel: nameWithLanguage,
+                           isEnabled: true)
         case .translating:
-            return Content(name: UserText.translationMenuTranslating, isEnabled: false, showsDot: false)
+            return Content(name: UserText.translationMenuTranslating, isEnabled: false)
         case .partiallyTranslated, .fullyTranslated:
-            return Content(name: UserText.translationMenuShowOriginal, isEnabled: true, showsDot: true)
+            return Content(name: UserText.translationMenuShowOriginal, isEnabled: true)
         }
     }
 }

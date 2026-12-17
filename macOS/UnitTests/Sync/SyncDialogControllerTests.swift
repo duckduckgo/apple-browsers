@@ -41,6 +41,9 @@ private final class MockUserAuthenticator: UserAuthenticating {
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool {
         stubIsAuthenticationPromptNeeded
     }
+    func canAuthenticate() -> Bool {
+        true
+    }
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason, result: @escaping (DeviceAuthenticationResult) -> Void) {
         result(nextResult())
     }
@@ -256,34 +259,25 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
     }
 
-    func testSyncWithServerPressed_whenAuthenticationCancelled_showsAuthenticationCancelledDialog() async {
+    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelled_showsAuthenticationCancelledDialog() async {
         authenticator.stubAuthenticateUser = .failure
         let coordinationDelegate = MockDeviceSyncCoordinationDelegate()
         var didEndFlowCalled = false
         coordinationDelegate.didEndFlowCalled = { didEndFlowCalled = true }
         syncDialogController.coordinationDelegate = coordinationDelegate
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         XCTAssertEqual(managementDialogModel.currentDialog, .syncAuthenticationCancelled)
         XCTAssertFalse(didEndFlowCalled)
     }
 
-    func testSyncWithServerPressed_whenNoAuthAvailable_stillShowsUnableToAuthenticateError() async {
-        authenticator.stubAuthenticateUser = .noAuthAvailable
-
-        await syncDialogController.syncWithServerPressed()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .empty)
-        XCTAssertEqual(managementDialogModel.syncErrorMessage?.type, .unableToAuthenticateOnDevice)
-    }
-
-    func testSyncWithServerPressed_whenAuthenticationCancelled_isShownAtMostTwiceThenEndsFlow() async {
+    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelled_isShownAtMostTwiceThenEndsFlow() async {
         authenticator.stubAuthenticateUser = .failure
 
         for _ in 0..<2 {
             managementDialogModel.currentDialog = nil
-            await syncDialogController.syncWithServerPressed()
+            await syncDialogController.syncWithAnotherDevicePressed(source: nil)
             XCTAssertEqual(managementDialogModel.currentDialog, .syncAuthenticationCancelled)
         }
 
@@ -293,16 +287,16 @@ final class SyncDialogControllerTests: XCTestCase {
         syncDialogController.coordinationDelegate = coordinationDelegate
         managementDialogModel.currentDialog = nil
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         XCTAssertNotEqual(managementDialogModel.currentDialog, .syncAuthenticationCancelled)
         XCTAssertTrue(didEndFlowCalled)
     }
 
-    func testSyncWithServerPressed_whenAuthenticationCancelled_doesNotRetryAuthenticationUntilPromptClosed() async {
+    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelled_doesNotRetryAuthenticationUntilPromptClosed() async {
         authenticator.stubAuthenticateUser = .failure
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
         XCTAssertEqual(managementDialogModel.currentDialog, .syncAuthenticationCancelled)
@@ -310,7 +304,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testAuthenticationCancelledPromptClosePressed_dismissesPromptBeforeRetryingAuthentication() async {
         authenticator.stubAuthenticateUser = .failure
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
         var dialogWhenRetrying: ManagementDialogKind?
         authenticator.onAuthenticateUser = { [managementDialogModel] in
             dialogWhenRetrying = managementDialogModel?.currentDialog
@@ -321,20 +315,20 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertNil(dialogWhenRetrying)
     }
 
-    func testSyncWithServerPressed_whenAuthenticationCancelledFirstTime_promptOffersRetry() async {
+    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelledFirstTime_promptOffersRetry() async {
         authenticator.stubAuthenticateUser = .failure
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         XCTAssertTrue(managementDialogModel.authenticationCancelledPromptOffersRetry)
     }
 
-    func testSyncWithServerPressed_whenAuthenticationCancelledSecondTime_promptDoesNotOfferRetry() async {
+    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelledSecondTime_promptDoesNotOfferRetry() async {
         authenticator.stubAuthenticateUser = .failure
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
         await syncDialogController.authenticationCancelledPromptClosePressed()
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         XCTAssertEqual(managementDialogModel.currentDialog, .syncAuthenticationCancelled)
         XCTAssertFalse(managementDialogModel.authenticationCancelledPromptOffersRetry)
@@ -342,25 +336,16 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testAuthenticationCancelledPromptClosePressed_retriesAuthenticationOnce() async {
         authenticator.stubAuthenticateUser = .failure
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         await syncDialogController.authenticationCancelledPromptClosePressed()
 
         XCTAssertEqual(authenticator.authenticateUserCallCount, 2)
     }
 
-    func testAuthenticationCancelledPromptClosePressed_whenRetrySucceeds_continuesFlow() async {
-        authenticator.stubbedAuthenticationResults = [.failure, .success]
-        await syncDialogController.syncWithServerPressed()
-
-        await syncDialogController.authenticationCancelledPromptClosePressed()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
-    }
-
     func testAuthenticationCancelledPromptClosePressed_whenRetryDenied_endsFlowWithoutShowingPromptAgain() async {
         authenticator.stubAuthenticateUser = .failure
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         await syncDialogController.authenticationCancelledPromptClosePressed()
 
@@ -388,9 +373,9 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testAuthenticationCancelledPromptClosePressed_onSecondPromptPresentation_doesNotRetryAuthentication() async {
         authenticator.stubAuthenticateUser = .failure
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
         await syncDialogController.authenticationCancelledPromptClosePressed()
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
         let callCountBeforeClose = authenticator.authenticateUserCallCount
 
         await syncDialogController.authenticationCancelledPromptClosePressed()
@@ -403,65 +388,71 @@ final class SyncDialogControllerTests: XCTestCase {
         authenticator.stubAuthenticateUser = .failure
         mockKeyValueStore.set(2, forKey: "sync.authentication-cancelled-prompt.presented-count")
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
     }
 
-    func testSyncWithServerPressed_whenAuthenticationCancelled_persistsPresentationCount() async {
+    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelled_persistsPresentationCount() async {
         authenticator.stubAuthenticateUser = .failure
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         XCTAssertEqual(mockKeyValueStore.object(forKey: "sync.authentication-cancelled-prompt.presented-count") as? Int, 1)
     }
 
-    func testSyncWithServerPressed_whenAuthenticationCancelled_firesShownPixelOncePerPresentationUpToCap() async {
+    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelled_firesShownPixelOncePerPresentationUpToCap() async {
         authenticator.stubAuthenticateUser = .failure
 
         for _ in 0..<3 {
             managementDialogModel.currentDialog = nil
-            await syncDialogController.syncWithServerPressed()
+            await syncDialogController.syncWithAnotherDevicePressed(source: nil)
         }
 
         let fireCount = pixelKitMock.actualFireCalls.filter { $0.pixel.name == "sync_settings_authentication_cancelled_prompt_shown_mac" }.count
         XCTAssertEqual(fireCount, 2)
     }
 
-    func testSyncWithAnotherDevicePressed_whenAuthenticationCancelled_showsAuthenticationCancelledDialog() async {
-        authenticator.stubAuthenticateUser = .failure
-
-        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .syncAuthenticationCancelled)
-    }
-
-    private func enableImprovedPairingFlow() {
-        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = true
-    }
-
-    func testSyncWithServerPressed_whenImprovedPairingFlowEnabled_showsPromptWithoutAuthenticating() async {
-        enableImprovedPairingFlow()
-
+    func testSyncWithServerPressed_showsPromptWithoutAuthenticating() async {
         await syncDialogController.syncWithServerPressed()
 
         XCTAssertEqual(authenticator.authenticateUserCallCount, 0)
         XCTAssertEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
-        XCTAssertTrue(managementDialogModel.isImprovedPairingFlowEnabled)
     }
 
-    func testSyncWithServerPressed_whenImprovedPairingFlowDisabled_authenticatesBeforeShowingPrompt() async {
-        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = false
+    func testSyncSetupPressed_whenNotSynced_showsPromptWithoutAuthenticating() async {
+        ddgSyncing.account = nil
 
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncSetupPressed(source: .moreMenu)
+
+        XCTAssertEqual(authenticator.authenticateUserCallCount, 0)
+        XCTAssertEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
+        XCTAssertFalse(pixelKitMock.actualFireCalls.contains { $0.pixel.name == SyncSettingsPixelKitEvent.backUpThisDeviceTapped.name })
+    }
+
+    func testSyncSetupPressed_thenSyncThisDeviceOnlyFromPrompt_authenticatesAndAttributesSignupToSource() async throws {
+        ddgSyncing.account = nil
+        ddgSyncing.recoveryCodeOverride = testRecoveryCode
+        await syncDialogController.syncSetupPressed(source: .moreMenu)
+
+        await syncDialogController.syncThisDeviceOnlyFromPrompt()
 
         XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
-        XCTAssertEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
-        XCTAssertFalse(managementDialogModel.isImprovedPairingFlowEnabled)
+        XCTAssertEqual(managementDialogModel.currentDialog, .saveRecoveryCode(testRecoveryCode))
+        let signup = try XCTUnwrap(pixelKitMock.actualFireCalls.first { $0.pixel.name == "m_mac_sync_signup_direct" })
+        XCTAssertEqual(signup.additionalParameters?["source"], SyncDeviceButtonTouchpoint.moreMenu.rawValue)
+    }
+
+    func testSyncSetupPressed_whenAlreadySynced_authenticatesImmediately() async {
+        ddgSyncing.account = SyncAccount(deviceId: "1", deviceName: "", deviceType: "", userId: "", primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+
+        await syncDialogController.syncSetupPressed(source: .moreMenu)
+
+        XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
+        XCTAssertNotEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferred_authenticatesThenCreatesAccount() async {
-        enableImprovedPairingFlow()
         ddgSyncing.recoveryCodeOverride = testRecoveryCode
         await syncDialogController.syncWithServerPressed()
         var createAccountCallCountWhenAuthenticating: Int?
@@ -478,7 +469,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferred_setsAuthenticatingWhileAuthenticating() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         var isAuthenticatingDuringAuthentication: Bool?
         authenticator.onAuthenticateUser = { [managementDialogModel] in
@@ -492,7 +482,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferredAndCancelled_showsAuthenticationCancelledDialogWithoutCreatingAccount() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         authenticator.stubAuthenticateUser = .failure
         var createAccountCalled = false
@@ -507,7 +496,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferredAndRetrySucceeds_createsAccount() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         authenticator.stubbedAuthenticationResults = [.failure, .success]
         let accountCreated = expectation(description: "Account created after retry")
@@ -521,7 +509,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferredAndRetrySucceeds_returnsToPromptWhileConnecting() async {
-        enableImprovedPairingFlow()
         ddgSyncing.recoveryCodeOverride = testRecoveryCode
         await syncDialogController.syncWithServerPressed()
         authenticator.stubbedAuthenticationResults = [.failure, .success]
@@ -543,7 +530,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithAnotherDeviceFromPrompt_whenAuthenticationDeferredAndRetrySucceeds_returnsToPromptWhileConnecting() async {
-        enableImprovedPairingFlow()
         ddgSyncing.account = nil
         await syncDialogController.syncWithServerPressed()
         authenticator.stubbedAuthenticationResults = [.failure, .success]
@@ -563,7 +549,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncAnotherDevicePromptDidAppear_whenReturningAfterRetry_doesNotFirePromptShownPixelAgain() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         syncDialogController.syncAnotherDevicePromptDidAppear()
         authenticator.stubbedAuthenticationResults = [.failure, .success]
@@ -576,7 +561,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncAnotherDevicePromptDidAppear_inNextFlowAfterReturningAfterRetry_firesPromptShownPixel() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         authenticator.stubbedAuthenticationResults = [.failure, .success]
         await syncDialogController.syncWithAnotherDeviceFromPrompt()
@@ -590,7 +574,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferredAndNoAuthAvailable_showsUnableToAuthenticateError() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         authenticator.stubAuthenticateUser = .noAuthAvailable
         var createAccountCalled = false
@@ -603,7 +586,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whileAuthenticating_isNoOp() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         managementDialogModel.isAuthenticating = true
 
@@ -613,7 +595,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithAnotherDeviceFromPrompt_whenAuthenticationDeferred_authenticatesThenShowsCode() async throws {
-        enableImprovedPairingFlow()
         featureFlagger.isFeatureOn[FeatureFlag.syncSetupBarcodeIsUrlBased.rawValue] = false
         ddgSyncing.account = nil
         connectionController.startConnectModeStub = PairingInfo(base64Code: "test_code", deviceName: "test_device")
@@ -630,7 +611,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithAnotherDeviceFromPrompt_whenAuthenticationDeferredAndCancelled_showsAuthenticationCancelledDialogWithoutConnecting() async {
-        enableImprovedPairingFlow()
         ddgSyncing.account = nil
         await syncDialogController.syncWithServerPressed()
         authenticator.stubAuthenticateUser = .failure
@@ -642,7 +622,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferredAndCancelledWithPromptLimitReached_clearsPromptAndEndsFlow() async {
-        enableImprovedPairingFlow()
         mockKeyValueStore.set(2, forKey: "sync.authentication-cancelled-prompt.presented-count")
         await syncDialogController.syncWithServerPressed()
         XCTAssertEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
@@ -659,7 +638,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithAnotherDevicePressed_afterDeferredAuthenticationCancelledWithPromptLimitReached_doesNotShowAnotherDevicePrompt() async {
-        enableImprovedPairingFlow()
         mockKeyValueStore.set(2, forKey: "sync.authentication-cancelled-prompt.presented-count")
         await syncDialogController.syncWithServerPressed()
         authenticator.stubAuthenticateUser = .failure
@@ -676,7 +654,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithAnotherDeviceFromPrompt_whenAuthenticationDeferredAndRetrySucceeds_showsCode() async throws {
-        enableImprovedPairingFlow()
         featureFlagger.isFeatureOn[FeatureFlag.syncSetupBarcodeIsUrlBased.rawValue] = false
         ddgSyncing.account = nil
         connectionController.startConnectModeStub = PairingInfo(base64Code: "test_code", deviceName: "test_device")
@@ -694,7 +671,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testPromptAction_afterDeferredAuthenticationSucceeded_doesNotAuthenticateAgain() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         ddgSyncing.createAccountError = SyncError.failedToLoadAccount
         await syncDialogController.syncThisDeviceOnlyFromPrompt()
@@ -707,7 +683,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithServerPressed_afterDeferredFlowEnded_defersAuthenticationAgain() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         await syncDialogController.syncThisDeviceOnlyFromPrompt()
         managementDialogModel.endFlow()
@@ -720,7 +695,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithAnotherDevicePressed_afterDeferredFlow_stillAuthenticatesUpFront() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         managementDialogModel.endFlow()
 
@@ -729,28 +703,14 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
     }
 
-    func testRecoverDataPressed_whenImprovedPairingFlowEnabled_showsRecoverDialogWithoutAuthenticating() async {
-        enableImprovedPairingFlow()
-
+    func testRecoverDataPressed_showsRecoverDialogWithoutAuthenticating() async {
         await syncDialogController.recoverDataPressed()
 
         XCTAssertEqual(authenticator.authenticateUserCallCount, 0)
         XCTAssertEqual(managementDialogModel.currentDialog, .recoverSyncedData)
-        XCTAssertTrue(managementDialogModel.isImprovedPairingFlowEnabled)
-    }
-
-    func testRecoverDataPressed_whenImprovedPairingFlowDisabled_authenticatesBeforeShowingRecoverDialog() async {
-        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = false
-
-        await syncDialogController.recoverDataPressed()
-
-        XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
-        XCTAssertEqual(managementDialogModel.currentDialog, .recoverSyncedData)
-        XCTAssertFalse(managementDialogModel.isImprovedPairingFlowEnabled)
     }
 
     func testEnterRecoveryCodePressed_whenAuthenticationDeferred_authenticatesThenShowsRecoveryCode() async throws {
-        enableImprovedPairingFlow()
         featureFlagger.isFeatureOn[FeatureFlag.syncSetupBarcodeIsUrlBased.rawValue] = false
         connectionController.startConnectModeStub = PairingInfo(base64Code: "test_code", deviceName: "test_device")
         await syncDialogController.recoverDataPressed()
@@ -766,7 +726,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testEnterRecoveryCodePressed_whenAuthenticationDeferredAndCancelled_showsAuthenticationCancelledDialog() async {
-        enableImprovedPairingFlow()
         await syncDialogController.recoverDataPressed()
         authenticator.stubAuthenticateUser = .failure
 
@@ -777,7 +736,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testEnterRecoveryCodePressed_whenAuthenticationDeferredAndRetrySucceeds_showsRecoveryCode() async throws {
-        enableImprovedPairingFlow()
         featureFlagger.isFeatureOn[FeatureFlag.syncSetupBarcodeIsUrlBased.rawValue] = false
         connectionController.startConnectModeStub = PairingInfo(base64Code: "test_code", deviceName: "test_device")
         await syncDialogController.recoverDataPressed()
@@ -794,7 +752,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testEnterRecoveryCodePressed_whileAuthenticating_isNoOp() async {
-        enableImprovedPairingFlow()
         await syncDialogController.recoverDataPressed()
         managementDialogModel.isAuthenticating = true
 
@@ -804,74 +761,12 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testOnPresentTurnOffSyncConfirmDialogThenTurnOffSyncShown() {
-        syncDialogController.turnOffSyncPressed()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .turnOffSync)
-    }
-
-    @MainActor
-    func testPresentRemoveDevice_showsRemoveDevice() {
-        let device = SyncDevice(kind: .desktop, name: "test", id: "test")
-
-        syncDialogController.presentRemoveDevice(device)
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .removeDevice(device))
-    }
-
-    @MainActor
     func testPresentDeviceDetails_whenAuthenticated_showsDeviceDetails() async {
         let device = SyncDevice(kind: .current, name: "test", id: "test")
 
         await syncDialogController.presentDeviceDetails(device)
 
         XCTAssertEqual(managementDialogModel.currentDialog, .deviceDetails(device))
-    }
-
-    @MainActor
-    func testPresentDeviceDetails_whenImprovedPairingFlowEnabled_enablesImprovedPairingFlowOnDialogModel() async {
-        enableImprovedPairingFlow()
-        let device = SyncDevice(kind: .current, name: "test", id: "test")
-
-        await syncDialogController.presentDeviceDetails(device)
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .deviceDetails(device))
-        XCTAssertTrue(managementDialogModel.isImprovedPairingFlowEnabled)
-    }
-
-    @MainActor
-    func testPresentDeviceDetails_whenImprovedPairingFlowDisabled_disablesImprovedPairingFlowOnDialogModel() async {
-        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = false
-        managementDialogModel.isImprovedPairingFlowEnabled = true
-        let device = SyncDevice(kind: .current, name: "test", id: "test")
-
-        await syncDialogController.presentDeviceDetails(device)
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .deviceDetails(device))
-        XCTAssertFalse(managementDialogModel.isImprovedPairingFlowEnabled)
-    }
-
-    @MainActor
-    func testPresentRemoveDevice_whenImprovedPairingFlowEnabled_enablesImprovedPairingFlowOnDialogModel() {
-        enableImprovedPairingFlow()
-        let device = SyncDevice(kind: .desktop, name: "test", id: "test")
-
-        syncDialogController.presentRemoveDevice(device)
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .removeDevice(device))
-        XCTAssertTrue(managementDialogModel.isImprovedPairingFlowEnabled)
-    }
-
-    @MainActor
-    func testPresentRemoveDevice_whenImprovedPairingFlowDisabled_disablesImprovedPairingFlowOnDialogModel() {
-        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = false
-        managementDialogModel.isImprovedPairingFlowEnabled = true
-        let device = SyncDevice(kind: .desktop, name: "test", id: "test")
-
-        syncDialogController.presentRemoveDevice(device)
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .removeDevice(device))
-        XCTAssertFalse(managementDialogModel.isImprovedPairingFlowEnabled)
     }
 
     @MainActor
@@ -1527,18 +1422,6 @@ final class SyncDialogControllerTests: XCTestCase {
 
     // MARK: - Dialog Flow Management
 
-    func testPresentDeleteAccount_whenAuthenticated_presentsDeleteAccountWithDevices() async {
-        let testDevices = [
-            SyncDevice(kind: .current, name: "Work Laptop", id: "current"),
-            SyncDevice(kind: .mobile, name: "Androidz", id: "mobile")
-        ]
-        syncDialogController.devices = testDevices
-
-        await syncDialogController.presentDeleteAccount()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .deleteAccount(testDevices))
-    }
-
     func testPresentDeleteAccount_whenAuthenticationCancelled_doesNotPresentDialogAndEndsFlow() async {
         authenticator.stubAuthenticateUser = .failure
         let coordinationDelegate = MockDeviceSyncCoordinationDelegate()
@@ -1563,8 +1446,7 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertEqual(managementDialogModel.syncErrorMessage?.type, .unableToAuthenticateOnDevice)
     }
 
-    func testPresentDeleteAccount_whenImprovedPairingFlowEnabledWithOtherDevices_presentsTurnOffSyncOptionsWithDeleteServerDataOff() async {
-        enableImprovedPairingFlow()
+    func testPresentDeleteAccount_withOtherDevices_presentsTurnOffSyncOptionsWithDeleteServerDataOff() async {
         let testDevices = [
             SyncDevice(kind: .current, name: "Work Laptop", id: "current"),
             SyncDevice(kind: .mobile, name: "Androidz", id: "mobile")
@@ -1575,12 +1457,10 @@ final class SyncDialogControllerTests: XCTestCase {
 
         XCTAssertEqual(managementDialogModel.currentDialog,
                        .turnOffSyncOptions(thisDevice: testDevices[0], devices: testDevices, deletesServerDataByDefault: false))
-        XCTAssertTrue(managementDialogModel.isImprovedPairingFlowEnabled)
         XCTAssertEqual(pixelKitMock.actualFireCalls.map(\.pixel.name), ["sync_turn_off_sheet_shown_mac"])
     }
 
-    func testPresentDeleteAccount_whenImprovedPairingFlowEnabledWithOnlyThisDevice_presentsTurnOffSyncOptionsWithDeleteServerDataOn() async {
-        enableImprovedPairingFlow()
+    func testPresentDeleteAccount_withOnlyThisDevice_presentsTurnOffSyncOptionsWithDeleteServerDataOn() async {
         let testDevices = [SyncDevice(kind: .current, name: "Work Laptop", id: "current")]
         syncDialogController.devices = testDevices
 
@@ -1590,8 +1470,7 @@ final class SyncDialogControllerTests: XCTestCase {
                        .turnOffSyncOptions(thisDevice: testDevices[0], devices: testDevices, deletesServerDataByDefault: true))
     }
 
-    func testPresentDeleteAccount_whenImprovedPairingFlowEnabledAndDevicesNotLoaded_usesDeviceNameAndKeepsDeleteServerDataOff() async {
-        enableImprovedPairingFlow()
+    func testPresentDeleteAccount_whenDevicesNotLoaded_usesDeviceNameAndKeepsDeleteServerDataOff() async {
         syncDialogController.devices = []
 
         await syncDialogController.presentDeleteAccount()
@@ -1605,25 +1484,13 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertFalse(deletesServerDataByDefault)
     }
 
-    func testPresentDeleteAccount_whenImprovedPairingFlowEnabledAndAuthenticationCancelled_doesNotPresentDialogOrFirePixel() async {
-        enableImprovedPairingFlow()
+    func testPresentDeleteAccount_whenAuthenticationCancelled_doesNotFireSheetShownPixel() async {
         authenticator.stubAuthenticateUser = .failure
         syncDialogController.devices = [SyncDevice(kind: .current, name: "Work Laptop", id: "current")]
 
         await syncDialogController.presentDeleteAccount()
 
         XCTAssertNil(managementDialogModel.currentDialog)
-        XCTAssertFalse(pixelKitMock.actualFireCalls.contains { $0.pixel.name == "sync_turn_off_sheet_shown_mac" })
-    }
-
-    func testPresentDeleteAccount_whenImprovedPairingFlowDisabled_presentsDeleteAccount() async {
-        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = false
-        let testDevices = [SyncDevice(kind: .current, name: "Work Laptop", id: "current")]
-        syncDialogController.devices = testDevices
-
-        await syncDialogController.presentDeleteAccount()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .deleteAccount(testDevices))
         XCTAssertFalse(pixelKitMock.actualFireCalls.contains { $0.pixel.name == "sync_turn_off_sheet_shown_mac" })
     }
 
@@ -1683,18 +1550,6 @@ final class SyncDialogControllerTests: XCTestCase {
         }
     }
 
-    func testSyncWithServerPressed_whenNoAuthAvailable_callsDidEndFlowOnCoordinationDelegate() async {
-        await assertWhenAuthenticationDoesNotSucceed_callsDidEndFlow(authenticationResults: [.noAuthAvailable]) {
-            await syncDialogController.syncWithServerPressed()
-        }
-    }
-
-    func testRecoverDataPressed_whenAuthenticationDoesNotSucceed_forAnyReason_callsDidEndFlowOnCoordinationDelegate() async {
-        await assertWhenAuthenticationDoesNotSucceed_callsDidEndFlow {
-            await syncDialogController.recoverDataPressed()
-        }
-    }
-
     func testSaveRecoveryPDF_whenAuthenticationDoesNotSucceed_forAnyReason_callsDidEndFlowOnCoordinationDelegate() async {
         let coordinationDelegate = MockDeviceSyncCoordinationDelegate()
         syncDialogController.coordinationDelegate = coordinationDelegate
@@ -1731,35 +1586,6 @@ final class SyncDialogControllerTests: XCTestCase {
 
             XCTAssertTrue(didEndFlowCalled, file: file, line: line)
         }
-    }
-
-    func testSyncWithServerPressed_whenAuthenticationFails_setsErrorMessage() async {
-        authenticator.stubAuthenticateUser = .noAuthAvailable
-
-        await syncDialogController.syncWithServerPressed()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .empty)
-        XCTAssertEqual(managementDialogModel.syncErrorMessage?.type, .unableToAuthenticateOnDevice)
-    }
-
-    func testRecoverDataPressed_whenAuthenticationFails_setsErrorMessage() async {
-        authenticator.stubAuthenticateUser = .noAuthAvailable
-        syncDialogController = SyncDialogController(
-            syncService: ddgSyncing,
-            managementDialogModel: managementDialogModel,
-            userAuthenticator: authenticator,
-            syncPausedStateManager: pausedStateManager,
-            connectionControllerFactory: { [weak self] _, _ in
-                guard let self else { return MockSyncConnectionControlling() }
-                return connectionController
-            },
-            featureFlagger: featureFlagger
-        )
-
-        await syncDialogController.recoverDataPressed()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .empty)
-        XCTAssertEqual(managementDialogModel.syncErrorMessage?.type, .unableToAuthenticateOnDevice)
     }
 
     // MARK: - Account Creation and Management
@@ -2545,9 +2371,10 @@ final class SyncDialogControllerTests: XCTestCase {
 
     // MARK: - Closing the setup flow
 
-    func testCancellingPairing_whenUserConfirms_endsTheFlow() async {
+    func testCancellingPairing_whenUserConfirmsAndSyncOn_endsTheFlow() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
         makeControllerWithCloseSetupConfirmation(confirmation)
+        setUpWithSingleDevice(id: "1")
         managementDialogModel.currentDialog = .syncWithAnotherDevice(codeForDisplayOrPasting: testRecoveryCode, stringForQRCode: testRecoveryCode)
 
         await managementDialogModel.cancelPressedWithConfirmation()
@@ -2579,9 +2406,10 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertNil(managementDialogModel.currentDialog)
     }
 
-    func testCancellingPairing_whenUserDeclinesThenConfirms_endsTheFlow() async {
+    func testCancellingPairing_whenUserDeclinesThenConfirmsAndSyncOn_endsTheFlow() async {
         let confirmation = StubCloseSetupConfirmation(answer: false)
         makeControllerWithCloseSetupConfirmation(confirmation)
+        setUpWithSingleDevice(id: "1")
         let dialog = ManagementDialogKind.syncWithAnotherDevice(codeForDisplayOrPasting: testRecoveryCode, stringForQRCode: testRecoveryCode)
         managementDialogModel.currentDialog = dialog
 
@@ -2597,15 +2425,14 @@ final class SyncDialogControllerTests: XCTestCase {
 
     // MARK: - Sync this device fallback
 
-    private func presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: StubCloseSetupConfirmation) {
-        enableImprovedPairingFlow()
+    private func presentSyncWithAnotherDevice(confirmation: StubCloseSetupConfirmation) {
         makeControllerWithCloseSetupConfirmation(confirmation)
         managementDialogModel.currentDialog = .syncWithAnotherDevice(codeForDisplayOrPasting: testRecoveryCode, stringForQRCode: testRecoveryCode)
     }
 
-    func testCancellingPairing_whenImprovedPairingFlowEnabledAndSyncOff_showsSyncThisDeviceFallback() async {
+    func testCancellingPairing_whenSyncOff_showsSyncThisDeviceFallback() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         ddgSyncing.account = nil
         var didCancelConnection = false
         connectionController.cancelCalled = { didCancelConnection = true }
@@ -2617,9 +2444,9 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertEqual(firedPixelNames(matching: "sync_settings_sync_this_device_fallback_shown_mac").count, 1)
     }
 
-    func testCancellingPairing_whenImprovedPairingFlowEnabledAndSyncOn_endsTheFlow() async {
+    func testCancellingPairing_whenSyncOn_endsTheFlowWithoutFallback() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         setUpWithSingleDevice(id: "1")
 
         await managementDialogModel.cancelPressedWithConfirmation()
@@ -2628,22 +2455,9 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertTrue(firedPixelNames(matching: "sync_settings_sync_this_device_fallback_shown_mac").isEmpty)
     }
 
-    func testCancellingPairing_whenImprovedPairingFlowDisabled_endsTheFlow() async {
-        let confirmation = StubCloseSetupConfirmation(answer: true)
-        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = false
-        makeControllerWithCloseSetupConfirmation(confirmation)
-        managementDialogModel.currentDialog = .syncWithAnotherDevice(codeForDisplayOrPasting: testRecoveryCode, stringForQRCode: testRecoveryCode)
-        ddgSyncing.account = nil
-
-        await managementDialogModel.cancelPressedWithConfirmation()
-
-        XCTAssertNil(managementDialogModel.currentDialog)
-        XCTAssertTrue(firedPixelNames(matching: "sync_settings_sync_this_device_fallback_shown_mac").isEmpty)
-    }
-
-    func testCancellingPairing_whenImprovedPairingFlowEnabledAndUserDeclines_keepsTheDialogOpen() async {
+    func testCancellingPairing_whenSyncOffAndUserDeclines_keepsTheDialogOpen() async {
         let confirmation = StubCloseSetupConfirmation(answer: false)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         let dialog = managementDialogModel.currentDialog
         ddgSyncing.account = nil
 
@@ -2655,7 +2469,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testSyncThisDeviceFromFallback_createsAccountAndShowsRecoveryCodeWithoutAuthenticating() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         ddgSyncing.account = nil
         ddgSyncing.recoveryCodeOverride = testRecoveryCode
         await managementDialogModel.cancelPressedWithConfirmation()
@@ -2689,7 +2503,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testCancellingSyncThisDeviceFallback_endsTheFlow() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         ddgSyncing.account = nil
         await managementDialogModel.cancelPressedWithConfirmation()
 
@@ -2700,7 +2514,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testCancellingPairing_whenFallbackNotOffered_firesSetupEndedAbandoned() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         setUpWithSingleDevice(id: "1")
 
         await managementDialogModel.cancelPressedWithConfirmation()
@@ -2712,7 +2526,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testCancellingPairing_whenSyncThisDeviceFallbackShown_doesNotFireSetupEndedAbandonedYet() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         ddgSyncing.account = nil
 
         await managementDialogModel.cancelPressedWithConfirmation()
@@ -2723,7 +2537,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testCancellingSyncThisDeviceFallback_firesCancelTappedAndSetupEndedAbandoned() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         ddgSyncing.account = nil
         await managementDialogModel.cancelPressedWithConfirmation()
 
@@ -2738,7 +2552,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testSyncThisDeviceFromFallback_firesSetupEndedSuccessfulWithFallbackSourceAndNoAbandoned() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         ddgSyncing.account = nil
         ddgSyncing.recoveryCodeOverride = testRecoveryCode
         await managementDialogModel.cancelPressedWithConfirmation()
@@ -2755,7 +2569,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testSyncThisDeviceFromFallback_whenAccountCreationFails_firesSetupEndedAbandonedWhenFlowEnds() async {
         let confirmation = StubCloseSetupConfirmation(answer: true)
-        presentSyncWithAnotherDeviceWithImprovedPairingFlow(confirmation: confirmation)
+        presentSyncWithAnotherDevice(confirmation: confirmation)
         ddgSyncing.account = nil
         await managementDialogModel.cancelPressedWithConfirmation()
         ddgSyncing.createAccountError = SyncError.failedToLoadAccount
@@ -2811,14 +2625,7 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertTrue(firedAuthenticationResults().isEmpty)
     }
 
-    func testSyncWithServerPressed_whenImprovedPairingFlowDisabled_firesAuthenticationResultWithSettingsNotSynced() async {
-        await syncDialogController.syncWithServerPressed()
-
-        XCTAssertEqual(firedAuthenticationResults(), [["result": "succeeded", "source": "settings_not_synced"]])
-    }
-
-    func testSyncWithServerPressed_whenImprovedPairingFlowEnabled_doesNotFireAuthenticationResultUntilAnOptionIsChosen() async {
-        enableImprovedPairingFlow()
+    func testSyncWithServerPressed_doesNotFireAuthenticationResultUntilAnOptionIsChosen() async {
 
         await syncDialogController.syncWithServerPressed()
 
@@ -2826,7 +2633,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferred_firesAuthenticationResultWithThisDevice() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
 
         await syncDialogController.syncThisDeviceOnlyFromPrompt()
@@ -2835,7 +2641,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whenDeferredAuthenticationCancelled_firesAuthenticationResultFailed() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
         authenticator.stubAuthenticateUser = .failure
 
@@ -2845,7 +2650,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testSyncWithAnotherDeviceFromPrompt_whenAuthenticationDeferred_firesAuthenticationResultWithSettingsNotSynced() async {
-        enableImprovedPairingFlow()
         await syncDialogController.syncWithServerPressed()
 
         await syncDialogController.syncWithAnotherDeviceFromPrompt()
@@ -2853,14 +2657,7 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertEqual(firedAuthenticationResults(), [["result": "succeeded", "source": "settings_not_synced"]])
     }
 
-    func testRecoverDataPressed_whenImprovedPairingFlowDisabled_firesAuthenticationResultWithRecover() async {
-        await syncDialogController.recoverDataPressed()
-
-        XCTAssertEqual(firedAuthenticationResults(), [["result": "succeeded", "source": "recover"]])
-    }
-
     func testEnterRecoveryCodePressed_whenAuthenticationDeferred_firesAuthenticationResultWithRecover() async {
-        enableImprovedPairingFlow()
         await syncDialogController.recoverDataPressed()
         XCTAssertTrue(firedAuthenticationResults().isEmpty)
 
@@ -2892,7 +2689,7 @@ final class SyncDialogControllerTests: XCTestCase {
             featureFlagger: featureFlagger,
             pixelFiring: pixelKitMock,
             keyValueStore: mockKeyValueStore,
-            confirmCloseSetup: { _ in await confirmation.present() }
+            confirmCloseSetup: { await confirmation.present() }
         )
     }
 
@@ -3012,7 +2809,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testAuthenticationCancelledPromptClosePressed_whenRetryOfferedAndRetrySucceeds_firesRetryTappedAndSucceededPixels() async {
         authenticator.stubbedAuthenticationResults = [.failure, .success]
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         await syncDialogController.authenticationCancelledPromptClosePressed()
 
@@ -3023,7 +2820,7 @@ final class SyncDialogControllerTests: XCTestCase {
 
     func testAuthenticationCancelledPromptClosePressed_whenRetryFails_firesRetryFailedPixel() async {
         authenticator.stubAuthenticateUser = .failure
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         await syncDialogController.authenticationCancelledPromptClosePressed()
 
@@ -3034,7 +2831,7 @@ final class SyncDialogControllerTests: XCTestCase {
     func testAuthenticationCancelledPromptClosePressed_whenRetryNotOffered_firesDismissedPixel() async {
         authenticator.stubAuthenticateUser = .failure
         mockKeyValueStore.set(1, forKey: "sync.authentication-cancelled-prompt.presented-count")
-        await syncDialogController.syncWithServerPressed()
+        await syncDialogController.syncWithAnotherDevicePressed(source: nil)
 
         await syncDialogController.authenticationCancelledPromptClosePressed()
 

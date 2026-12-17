@@ -81,6 +81,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
     private static let textPlaceholder = DynamicColor(lightColor: x1F1F1F.opacity(0.4), darkColor: .tint(0.4))
 
     // Container
+    private static let containerFillTertiary = DynamicColor(lightColor: x000000.opacity(0.04), darkColor: xFFFFFF.opacity(0.09))
     private static let containerBorderPrimary = DynamicColor(lightColor: x000000.opacity(0.06), darkColor: xFFFFFF.opacity(0.09))
 
     // System
@@ -202,6 +203,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
         case .iconsSecondary: return iconsSecondary
         case .iconsTertiary: return iconsTertiary
         case .textPrimary: return textPrimary
+        case .containerFillTertiary: return containerFillTertiary
         case .containerBorderPrimary: return containerBorderPrimary
         case .lines: return lines
         case .shadowPrimary: return shadowPrimary
@@ -332,8 +334,8 @@ struct DefaultColorPalette: ColorPaletteDefinition {
             return DynamicColor(lightColor: xF9F9F9, darkColor: x282828)
         case .inputContentSeparator:
             return DynamicColor(lightColor: x1F1F1F.opacity(0.16), darkColor: highlightDecoration.darkColor)
-        case .whatsNewBackground:
-            return DynamicColor(lightColor: .white, darkColor: x282828)
+        case .whatsNewSectionBadgeBackground:
+            return DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater10, darkColor: RebrandingColor.Pondwater.pondwater90)
         case .duckAIContextualSheetBackground:
             return DynamicColor(lightColor: .white, darkColor: .x161616)
         case .duckAIWebViewBackground:
@@ -365,9 +367,9 @@ struct DefaultColorPalette: ColorPaletteDefinition {
         case .duckAIVoiceCellBackground: return duckAIVoiceCellBackground
         case .duckAIVoiceModeBackground: return duckAIVoiceModeBackground
         case .newTabPageModuleTint:
-            return DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.03), darkColor: .tint(0.06))
+            return DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.03), darkColor: RebrandingColor.Pondwater.pondwater70.opacity(0.35))
         case .newTabPageSearchCardBackground:
-            return DynamicColor(lightColor: surfaceSecondary.lightColor, darkColor: RebrandingColor.Pondwater.pondwater100)
+            return DynamicColor(lightColor: surfaceSecondary.lightColor, darkColor: RebrandingColor.Pondwater.pondwater80)
         case .confettiMandarinFill:
             return DynamicColor(staticColor: RebrandingColor.Mandarin.mandarin50)
         case .confettiMandarinStroke:

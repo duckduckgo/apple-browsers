@@ -118,6 +118,9 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "Tabs and data cleared";
 
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "Hide Toolbars";
+
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "Open in Background";
 
@@ -135,6 +138,9 @@
 
 /* Open action */
 "action.title.open" = "Open";
+
+/* Image menu action for opening the image address in a new tab */
+"action.title.openImageInNewTab" = "Open Image in New Tab";
 
 /* Button: Open passwords list */
 "action.title.passwords" = "Passwords";
@@ -174,6 +180,9 @@
 
 /* Add to Favorites action */
 "action.title.save.favorite" = "Add Favorite";
+
+/* Image menu action for saving to the photo library */
+"action.title.saveImageToPhotos" = "Save to Photos";
 
 /* Edit-menu action shown on text selected in the browser; opens a DuckDuckGo search for the selected text in a new tab */
 "action.title.searchWithDuckDuckGo" = "Search";
@@ -466,6 +475,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "Hide Chats";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "New";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "Show Chats";
 
@@ -543,6 +555,12 @@
 
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Reasoning";
+
+/* Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read */
+"aichat.shareSheet.filesNotAttached" = "Couldn’t attach files";
+
+/* Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma' */
+"aichat.shareSheet.modelSwitch.privacyPreserving.subtitle" = "%@ can't read these files. Zero Provider Visibility won't apply until you switch back.";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "Sync With Another Device";
@@ -1162,12 +1180,6 @@
 /* Login name label for login details on autofill */
 "autofill.logins.details.login-name" = "Title";
 
-/* Message for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.message" = "To save this password, enter a website or username.";
-
-/* Title for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.title" = "Website or Username Required";
-
 /* Title when adding new autofill login */
 "autofill.logins.details.new-title" = "Add password";
 
@@ -1179,15 +1191,6 @@
 
 /* Password label for login details on autofill */
 "autofill.logins.details.password" = "Password";
-
-/* Action text for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.action" = "OK";
-
-/* Message for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.message" = "You already have a password saved for this username and website.";
-
-/* Title for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.title" = "Duplicate Password";
 
 /* Username label for login details on autofill */
 "autofill.logins.details.username" = "Username";
@@ -2920,6 +2923,9 @@
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Return to…";
 
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Return to";
+
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Return to %1$@, %2$@";
 
@@ -3301,6 +3307,18 @@
 /* Toast shown after the user successfully adds an event from a .ics calendar link to their Apple Calendar */
 "ics.event-added-to-calendar" = "Event added to Apple Calendar";
 
+/* Message shown when Duck.ai cannot attach an image from the image menu */
+"imageMenu.attachFailed" = "Couldn’t attach image";
+
+/* Message shown when an image menu action cannot retrieve the image */
+"imageMenu.loadFailed" = "Couldn’t load the image";
+
+/* Accessibility label for a loading image attachment from the image menu */
+"imageMenu.loading" = "Loading image";
+
+/* Message shown when saving an image to the photo library fails */
+"imageMenu.saveFailed" = "Couldn’t save the image to Photos";
+
 /* Title for button of the Import Passwords Promotion banner */
 "import.passwords.promo.button.title" = "Import Passwords";
 
@@ -3519,6 +3537,9 @@ https://duckduckgo.com/mac";
 
 /* iPad menu bar command */
 "menuHideTabs" = "Hide Tabs";
+
+/* iPad keyboard shortcut that opens the New Tab Page in the current tab */
+"menuHome" = "Home";
 
 /* iPad menu bar command */
 "menuImportBookmarks" = "Import Bookmarks...";
@@ -4024,6 +4045,12 @@ https://duckduckgo.com/mac";
 /* Title for the new address bar picker modal */
 "new.address.bar.picker.title" = "Address bar option";
 
+/* Button on the no-connection error page that opens games that work offline */
+"offline-games.play" = "Play a game?";
+
+/* Title of the screen that lists games that work offline */
+"offline-games.title" = "Games";
+
 /* Display title for Duck.ai in our address bar */
 "omnibar.full-ai-chat-mode.display.title" = "Duck.ai";
 
@@ -4262,13 +4289,13 @@ https://duckduckgo.com/mac";
 "onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Block video ads on YouTube";
 
 /* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
-"onboarding.personalization.addressBarToggle.cta.primary" = "Open tabs with AI chat";
+"onboarding.personalization.addressBarToggle.cta.primary" = "Open Tabs With AI Chat";
 
 /* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.cta.secondary" = "Not Now";
 
 /* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
-"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap";
+"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap.";
 
 /* Title of the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.title" = "Want new tabs to open with AI chat?";
@@ -4621,14 +4648,35 @@ https://duckduckgo.com/mac";
 /* Error page message shown after repeated tab terminations */
 "prompt.tab-termination-error-page.message" = "This page stopped loading multiple times. Try reloading or send us feedback.";
 
+/* Error page message shown after repeated tab terminations, above the button that reloads the page with our protection scripts off in embedded content */
+"prompt.tab-termination-error-page.message-try-reloading-with-features-off" = "Try reloading with some browser features turned off.";
+
 /* Button that reloads a page after repeated tab terminations */
 "prompt.tab-termination-error-page.reload" = "Reload";
+
+/* Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations */
+"prompt.tab-termination-error-page.reload-page" = "Reload Page";
 
 /* Button that opens site feedback after repeated tab terminations */
 "prompt.tab-termination-error-page.send-feedback" = "Send Feedback";
 
+/* Error page button that opens site feedback, below the button that reloads the page with some browser features turned off */
+"prompt.tab-termination-error-page.share-feedback" = "Share Feedback";
+
 /* Error page title shown after repeated tab terminations */
 "prompt.tab-termination-error-page.title" = "We couldn’t load this page";
+
+/* Error page title shown after repeated tab terminations, when it offers to reload the page with our protection scripts off in embedded content */
+"prompt.tab-termination-error-page.title-keeps-crashing" = "This page keeps crashing.";
+
+/* Sentence appended to the error page message about reloading with some browser features turned off, shown only on sites where our protections are on */
+"prompt.tab-termination-error-page.tracker-blocking-will-stay-on" = "Tracker blocking will stay on.";
+
+/* Toast button that opens the Privacy Dashboard after a page was reloaded with our protection scripts off in embedded content */
+"prompt.tab-termination.reload-succeeded-toast.details" = "Details";
+
+/* Toast shown after a page that kept crashing was reloaded with our protection scripts off in embedded content */
+"prompt.tab-termination.reload-succeeded-toast.message" = "Page load successful!";
 
 /* Default native error page message */
 "prompt.web-page-load-error.message" = "This website has an invalid security certificate and might not be safe to visit.";
@@ -4899,6 +4947,9 @@ Take back control of your personal information with the browser designed for dat
 
 /* Footer (iPad only) shown below the Hide Tab Bar While Scrolling toggle, explaining where the behavior applies */
 "settings.appearance.hide.tab.bar.while.scrolling.footer" = "Available on most websites. Duck.ai, maps, and games may keep the tab bar visible.";
+
+/* Settings screen toggle (iPad only) that shows a Home button in the address bar, which opens a New Tab Page in the current tab */
+"settings.appearance.show.home.button" = "Show Home Button";
 
 /* Settings screen cell for opening links in associated apps */
 "settings.associated.apps" = "Open Links in Associated Apps";
@@ -5411,7 +5462,7 @@ Take back control of your personal information with the browser designed for dat
 "settings.translations.ask.to.translate.footer" = "You can also translate pages from the browser menu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo privately translates pages on your device in a few languages.";
+"settings.translations.description.accuracy" = "DuckDuckGo privately translates pages on your device in a few languages. Translations may not always be accurate.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Language Packs";
@@ -5584,6 +5635,9 @@ Take back control of your personal information with the browser designed for dat
 /* Subtitle in header when the subscription has been cancelled but is still active until it expires */
 "subscription.expiring" = "Expiring";
 
+/* Text in the Subscription Settings header when the subscription has been cancelled but is still active until it expires. Parameter is the expiration date. This reads as 'Your subscription will expire on (date).' */
+"subscription.expiring.header.caption" = "Your subscription will expire on %@.";
+
 /* FAQ Button */
 "subscription.faq" = "FAQs and Support";
 
@@ -5604,6 +5658,12 @@ Take back control of your personal information with the browser designed for dat
 
 /* Help and support Section header */
 "subscription.help" = "Help and support";
+
+/* Button in the header of an expiring subscription that turns renewal back on */
+"subscription.keep.subscription" = "Keep Subscription";
+
+/* Accessibility label for the Keep Subscription button while turning renewal back on is in progress */
+"subscription.keep.subscription.loading" = "Loading";
 
 /* Manage Payment or cancel action title */
 "subscription.manage.payment" = "Manage Payment or Cancel";
@@ -5809,9 +5869,6 @@ Take back control of your personal information with the browser designed for dat
 /* Shown below the withdrawal confirmation. Parameter is the refunded amount with currency. */
 "subscription.withdrawn.refund.info" = "Your refund of %@ is being processed.";
 
-/* Caption for a button to delete Sync server data */
-"sync.delete.all.confirm.action" = "Delete Server Data";
-
 /* Notification for one new Sync login */
 "sync.login-notification.body" = "A new device has been added to Sync & Backup.";
 
@@ -5848,9 +5905,6 @@ Take back control of your personal information with the browser designed for dat
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Sync bookmarks with your desktop app too?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "No account needed. End-to-end encryption means nobody but you can see your bookmarks, not even us.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "End-to-end encrypted. Nobody can see your bookmarks, not even us.";
 
@@ -5859,9 +5913,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Dismiss sync promotion";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Set Up Sync";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Sync & Back Up Your Credit Cards";
@@ -5874,9 +5925,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Sync passwords with your desktop app too?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "No account needed. End-to-end encryption means nobody but you can see your passwords, not even us.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "End-to-end encrypted. Nobody can see your passwords, not even us.";
@@ -5928,12 +5976,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Toast message shown after synced server data is deleted */
 "sync.simplified.data-deleted.toast" = "Server Data Deleted";
-
-/* Message for the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.message" = "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server.";
-
-/* Title of the dialog to confirm turning off sync and deleting server data */
-"sync.simplified.delete.all.confirm.title" = "Turn Off Sync & Backup and Delete Server Data?";
 
 /* Toast message shown after copying recovery code to clipboard from settings */
 "sync.simplified.recovery.code.copied.toast" = "Recovery code copied";
@@ -6124,7 +6166,10 @@ Take back control of your personal information with the browser designed for dat
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Show Original Page";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Translate Page";
+
+/* What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
 "translation.menu.translate-page.language" = "Translate Page (%@)";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */

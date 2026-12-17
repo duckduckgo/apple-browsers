@@ -54,6 +54,7 @@ class AutofillLoginDetailsViewController: UIViewController {
         let attributes = [NSAttributedString.Key.font: UIFont.preferredFont(forTextStyle: .headline)]
         barButtonItem.setTitleTextAttributes(attributes, for: [.normal])
         barButtonItem.setTitleTextAttributes(attributes, for: [.disabled])
+        barButtonItem.accessibilityIdentifier = "Autofill.Passwords.Editor.Save"
         return barButtonItem
     }()
 
@@ -61,6 +62,7 @@ class AutofillLoginDetailsViewController: UIViewController {
         let barButtonItem = UIBarButtonItem(barButtonSystemItem: .edit, target: self, action: #selector(toggleEditMode))
         let attributes = [NSAttributedString.Key.font: UIFont.preferredFont(forTextStyle: .headline)]
         barButtonItem.setTitleTextAttributes(attributes, for: .normal)
+        barButtonItem.accessibilityIdentifier = "Autofill.Passwords.Details.Edit"
         return barButtonItem
     }()
 
@@ -290,24 +292,6 @@ extension AutofillLoginDetailsViewController: AutofillLoginDetailsViewModelDeleg
         }
     }
     
-    func autofillLoginDetailsViewModelDidAttemptToSaveDuplicateLogin() {
-        let alert = UIAlertController(title: UserText.autofillLoginDetailsSaveDuplicateLoginAlertTitle,
-                                      message: UserText.autofillLoginDetailsSaveDuplicateLoginAlertMessage,
-                                      preferredStyle: .alert)
-        let action = UIAlertAction(title: UserText.autofillLoginDetailsSaveDuplicateLoginAlertAction, style: .default)
-        alert.addAction(action)
-        present(alert, animated: true)
-    }
-
-    func autofillLoginDetailsViewModelDidAttemptToSaveNoteWithoutDomain() {
-        let alert = UIAlertController(title: UserText.autofillLoginDetailsNoteRequiresDomainAlertTitle,
-                                      message: UserText.autofillLoginDetailsNoteRequiresDomainAlertMessage,
-                                      preferredStyle: .alert)
-        let action = UIAlertAction(title: UserText.autofillLoginDetailsSaveDuplicateLoginAlertAction, style: .default)
-        alert.addAction(action)
-        present(alert, animated: true)
-    }
-
     func autofillLoginDetailsViewModelDelete(account: SecureVaultModels.WebsiteAccount, title: String) {
         delegate?.autofillLoginDetailsViewControllerDelete(account: account, title: title)
         navigationController?.popViewController(animated: true)

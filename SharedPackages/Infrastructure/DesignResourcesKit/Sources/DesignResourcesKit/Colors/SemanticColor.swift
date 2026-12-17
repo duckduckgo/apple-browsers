@@ -74,6 +74,7 @@ public enum DesignSystemColor {
     case accentAltContentPrimary
 
     // Container
+    case containerFillTertiary
     case containerBorderPrimary
 
     // Accent Brand

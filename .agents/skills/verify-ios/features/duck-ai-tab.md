@@ -24,9 +24,8 @@ with what they need.
   - iPhone: `Browser.OmniBar.Button.AIChat` on the address bar and the new-tab page. On a blank tab its menu has
     "New Chat" and "Chats"; its "Ask About Page" items belong to [contextual chat](./duck-ai-contextual.md).
   - iPad: `Browser.TabsBar.AIChatMenuButton` (label "Open Duck.ai"), with the same menu. It shows only when the
-    Duck.ai settings' "Tab Bar" toggle, `aiChatChromeShortcutIPad` (on by default) and the internal-only
-    `aiChatChromeMenuButtonIPad` flag are all on; debug builds have all three. Without the menu flag the tab bar can
-    show the older `Browser.TabsBar.AIChatChip` instead.
+    Duck.ai settings' "Tab Bar" toggle and the internal-only `aiChatChromeMenuButtonIPad` flag are both on; debug
+    builds have both. Without the menu flag the tab bar shows the older `Browser.TabsBar.AIChatChip` instead.
   - "Chats" opens history: the native Chats sheet on iPhone (empty, it offers "Open Duck.ai"), Duck.ai's web sidebar
     on iPad.
 - Tab switcher Duck.ai button: `TabSwitcher.Button.DuckChat`, or the icon label `Ai Chat 24` in the switcher layout

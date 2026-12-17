@@ -20,7 +20,7 @@ let package = Package(
         .package(path: "../../../SharedPackages/Persistence"),
         .package(path: "../../../SharedPackages/PixelKit"),
         .package(path: "../../../SharedPackages/Infrastructure/SystemFrameworksExtensions"),
-        .package(url: "https://github.com/duckduckgo/TrackerRadarKit.git", exact: "4.0.0"),
+        .package(url: "https://github.com/duckduckgo/TrackerRadarKit.git", exact: "4.1.0"),
         .package(path: "../../../SharedPackages/UserScript")
     ],
     targets: [

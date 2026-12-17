@@ -22,6 +22,7 @@ import Persistence
 protocol ContextualOnboardingProgressReading: AnyObject {
     func hasSeen(_ dialog: ContextualDialogType) -> Bool
     var fireButtonUsedOnce: Bool { get }
+    var pathKind: ContextualOnboardingPathKind? { get }
 }
 
 struct ContextualOnboardingSettings: StoringKeys {

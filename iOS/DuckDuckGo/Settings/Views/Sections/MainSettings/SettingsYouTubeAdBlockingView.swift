@@ -97,6 +97,7 @@ struct SettingsYouTubeAdBlockingView: View {
                 }
                 .listRowBackground(Color(designSystemColor: .surfaceTertiary))
                 .disabled(viewModel.shouldDisplayDuckPlayerContingencyMessage)
+                .accessibilityIdentifier("Settings.DuckPlayer.Entry")
             }
         }
         .applySettingsListModifiers(title: UserText.youTubeAdBlockingTitle,

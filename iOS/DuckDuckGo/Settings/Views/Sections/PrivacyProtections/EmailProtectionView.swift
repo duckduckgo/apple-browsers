@@ -105,6 +105,7 @@ struct EmailProtectionViewSettings: View {
                                  },
                                  webLinkIndicator: true,
                                  isButton: true)
+                .accessibilityIdentifier("Settings.ListItem.EnableEmailProtection")
             }
         }
     }

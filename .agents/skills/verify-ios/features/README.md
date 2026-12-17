@@ -35,7 +35,7 @@ so the steps can be ported to Swift from this map when the app's XCUITest UI tes
 - `ios.navigate` fails on the new-tab page (it has no web view): load the first page through the address bar.
 - Many controls are labelled with their **icon asset name**, not words: `Add 24`, `Fire Solid 24`, `Share Apple 24`
   (on `Browser.OmniBar.Button.Customizable`). Prefer `id=` where one exists; use these labels where none does (the
-  iPad Fire button, the icon-layout tab switcher's `Add 24`).
+  iPad tab bar's plus button and the icon-layout tab switcher's `Add 24`).
 - The app is single-scene (`UIApplicationSupportsMultipleScenes = false`): there is no second iPad window.
 - When a locator is ambiguous, pick with `nth=` only after checking `find` output; the iPad tab bar and switcher
   expose the same tab label twice and one copy is covered.
@@ -71,6 +71,8 @@ before a proof uses a step, and update it when you change one.
 
 ## Features
 
+- [Address bar](./address-bar.md) covers focus, editing, navigation, suggestions, page controls, and placement
+  on iPhone and iPad (example t17).
 - Duck.ai
   - [Full-tab chat](./duck-ai-tab.md): open Duck.ai, send a prompt, read the answer, chat history, attachments,
     deleting a chat; native input on iPhone, web input on iPad (examples t8, t12).
@@ -80,6 +82,7 @@ before a proof uses a step, and update it when you change one.
   "Got it! I’ll skip the other tips." dialog (example t14).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
+- [Toolbar](./toolbar.md) covers navigation, Fire, the tab switcher, the browsing menu, and iPhone customization (example t18).
 
 ## Worked examples
 
@@ -89,3 +92,5 @@ alert, t7 the Fire button with pixels and a wide event, t10 capture conditions. 
 because it needs no live service. t8 is the Duck.ai proof, t11 the contextual chat proof, and t12 deletes a chat and
 reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a new user, then as
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
+t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
+t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).

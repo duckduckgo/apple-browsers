@@ -4116,13 +4116,19 @@ extension UnifiedToggleInputCoordinator {
             }
         }
         if let text = input.text {
-            setText(text)
+            applySharedText(text)
         }
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()
         }
         reportFilesLeftOut(imagesOverLimit: imagesOverLimit, filesNotAttached: filesNotAttached,
                            unreadable: input.unreadableFileCount, instrumentation: pending.instrumentation)
+    }
+
+    /// Long shared text lands as a pasted-text attachment, as the same text pasted would.
+    private func applySharedText(_ text: String) {
+        guard !attachmentController.pasteHandler.attachInsertedTextIfLong(text) else { return }
+        setText(text)
     }
 
     private func settlePendingSharedInputWithoutModels() {
@@ -4142,7 +4148,7 @@ extension UnifiedToggleInputCoordinator {
         }
         guard pending.tabUID == currentTabUID else { return }
         if let text = input.text {
-            setText(text)
+            applySharedText(text)
         }
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()

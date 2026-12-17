@@ -97,7 +97,8 @@ struct AutoClearSettingsView: View {
                     isSelected: viewModel.selectedTiming == timing,
                     action: {
                         viewModel.selectedTimingBinding.wrappedValue = timing
-                    }
+                    },
+                    accessibilityIdentifier: timing == .delay5min ? "Settings.AutoClear.Timing.FiveMinutes" : nil
                 )
             }
         } header: {
@@ -116,6 +117,7 @@ private struct TimingOptionRow: View {
     let label: String
     let isSelected: Bool
     let action: () -> Void
+    let accessibilityIdentifier: String?
     
     var body: some View {
         Button(action: action) {
@@ -140,6 +142,7 @@ private struct TimingOptionRow: View {
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
         .accessibilityLabel(label)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(ifPresent: accessibilityIdentifier)
     }
 }
 

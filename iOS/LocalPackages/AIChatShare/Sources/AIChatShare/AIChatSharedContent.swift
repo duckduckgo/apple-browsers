@@ -62,20 +62,22 @@ public struct AIChatSharedContent: Codable, Equatable, Sendable {
     public let text: String?
     /// Images and PDFs the extension was handed but couldn't copy, so the app can say they weren't attached.
     public let failedFileCount: Int
+    /// The DuckDuckGo extension redirected an oversized search. The app decides whether to open chat or search.
+    public let isSearchRedirect: Bool
 
-    public init(id: UUID, createdAt: Date, files: [File], text: String?, failedFileCount: Int = 0) {
+    public init(id: UUID, createdAt: Date, files: [File], text: String?, failedFileCount: Int = 0, isSearchRedirect: Bool = false) {
         self.id = id
         self.createdAt = createdAt
         self.files = files
         self.text = text
         self.failedFileCount = failedFileCount
+        self.isSearchRedirect = isSearchRedirect
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, createdAt, files, text, failedFileCount
+        case id, createdAt, files, text, failedFileCount, isSearchRedirect
     }
 
-    /// A manifest from before `failedFileCount` existed reads as having none.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -83,6 +85,7 @@ public struct AIChatSharedContent: Codable, Equatable, Sendable {
         files = try container.decode([File].self, forKey: .files)
         text = try container.decodeIfPresent(String.self, forKey: .text)
         failedFileCount = try container.decodeIfPresent(Int.self, forKey: .failedFileCount) ?? 0
+        isSearchRedirect = try container.decodeIfPresent(Bool.self, forKey: .isSearchRedirect) ?? false
     }
 
     /// Past the store's 24-hour limit. The sweep that removes such shares runs in the background as the app starts,

@@ -38,6 +38,11 @@ class ShareViewController: SLComposeServiceViewController {
     /// Absent from Release builds' Info.plist.
     private static let sharesFilesToAIChatKey = "AIChatShareFiles"
 
+    private enum ChatShare {
+        case items([NSItemProvider])
+        case searchText(String)
+    }
+
     private var hasStarted = false
 
     override func configurationItems() -> [Any]! {
@@ -51,17 +56,17 @@ class ShareViewController: SLComposeServiceViewController {
         Self.sharedItems(in: providers) { [weak self] items in
             guard let self else { return }
             if items.goesToAIChat {
-                self.shareToAIChat(providers)
+                self.shareToAIChat(.items(providers))
             } else {
-                self.searchOrAskAIChat(providers)
+                self.searchOrAskAIChat()
             }
         }
         return []
     }
 
-    /// Text too long for a search opens Duck.ai with the text instead of a search that fails.
+    /// Hands oversized search text to the app, which checks whether Duck.ai is available.
     /// A link shared as text still opens, however long.
-    private func searchOrAskAIChat(_ providers: [NSItemProvider]) {
+    private func searchOrAskAIChat() {
         guard getItemProvider(identifier: Identifier.url) == nil,
               let textProvider = getItemProvider(identifier: Identifier.text) else {
             openLinkOrSearch()
@@ -70,16 +75,17 @@ class ShareViewController: SLComposeServiceViewController {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         textProvider.loadItem(forTypeIdentifier: Identifier.text, options: nil) { [weak self] item, _ in
             let query = item as? String
-            let url = query.map { SearchURLBuilder(isPad: isPad) { StatisticsUserDefaults().atbWithVariant }.makeSearchURL(query: $0) }
-            let asksAIChat = query.map { AIChatShareItem.isTooLongToSearch($0) && URLInputClassifier.webUrl(from: $0) == nil } ?? false
             DispatchQueue.main.async {
                 guard let self else { return }
-                if asksAIChat {
-                    self.shareToAIChat(providers)
-                    return
-                }
-                if let url {
-                    self.open(url: url)
+                if let query {
+                    if AIChatShareItem.isTooLongToSearch(query),
+                       !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                       URLInputClassifier.webUrl(from: query) == nil {
+                        self.shareToAIChat(.searchText(query))
+                        return
+                    }
+                    let builder = SearchURLBuilder(isPad: isPad) { StatisticsUserDefaults().atbWithVariant }
+                    self.open(url: builder.makeSearchURL(query: query))
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     self.cancel()
@@ -146,27 +152,43 @@ class ShareViewController: SLComposeServiceViewController {
     }
 
     /// Uses the statistics group, the only app group this extension has.
-    private func shareToAIChat(_ providers: [NSItemProvider]) {
+    private func shareToAIChat(_ share: ChatShare) {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "STATISTICS_APP_GROUP") as? String,
               let store = AIChatSharedContentStore.appGroup(group) else {
             cancel()
             return
         }
-        let appBundleIdentifier = (Bundle.main.bundleIdentifier ?? "").components(separatedBy: ".").dropLast().joined(separator: ".")
-        AIChatSharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                guard let contentID else {
-                    self.cancel()
-                    return
-                }
-                self.openDeepLink(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier)) { opened in
-                    if !opened {
-                        store.remove(contentID: contentID)
+        switch share {
+        case .items(let providers):
+            AIChatSharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    guard let contentID else {
+                        self.cancel()
+                        return
                     }
-                    self.cancel()
+                    self.openSharedContent(contentID, store: store)
                 }
             }
+        case .searchText(let text):
+            let content = AIChatSharedContent(id: UUID(), createdAt: Date(), files: [], text: text, isSearchRedirect: true)
+            do {
+                try store.write(content)
+                openSharedContent(content.id, store: store)
+            } catch {
+                store.remove(contentID: content.id)
+                cancel()
+            }
+        }
+    }
+
+    private func openSharedContent(_ contentID: UUID, store: AIChatSharedContentStore) {
+        let appBundleIdentifier = (Bundle.main.bundleIdentifier ?? "").components(separatedBy: ".").dropLast().joined(separator: ".")
+        openDeepLink(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier)) { opened in
+            if !opened {
+                store.remove(contentID: contentID)
+            }
+            self.cancel()
         }
     }
 

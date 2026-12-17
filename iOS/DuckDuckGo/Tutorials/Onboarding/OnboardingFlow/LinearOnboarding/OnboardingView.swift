@@ -230,7 +230,6 @@ extension OnboardingView {
                             }
                             .buttonStyle(SecondaryFillButtonStyle(compact: true, fullWidth: false))
                             .padding(.bottom, 8)
-                            .accessibilityIdentifier("Onboarding.Debug.Skip")
                         }
 #endif
                 }

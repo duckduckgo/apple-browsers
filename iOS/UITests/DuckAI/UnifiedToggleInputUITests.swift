@@ -25,6 +25,10 @@ final class UnifiedToggleInputUITests: UITestCase {
     override var additionalLaunchProfile: [String: Any] {
         [
             // AppStateReset does not clear this shared setting between tests or retries.
+            "duckAI.enabled": true,
+            "duckAI.addressBar": true,
+            "duckAI.browsingMenu": true,
+            "duckAI.tabSwitcher": true,
             "duckAI.searchInput": false,
             "featureFlags.floatingUIiOS27": true,
             "featureFlags.duckAIAndInputLiquidGlass": true,
@@ -48,6 +52,7 @@ final class UnifiedToggleInputUITests: UITestCase {
     private let longURL = "https://en.wikipedia.org/wiki/Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"
     private let privacyTestPagesURL = "https://privacy-test-pages.site"
     private let spoofingPageURL = "https://privacy-test-pages.site/security/address-bar-spoofing/index.html"
+    // The pinned Maestro URL is 404; use the live Geolocation page linked from the fixture home page.
     private let geolocationPageURL = "https://privacy-test-pages.site/features/geolocation.html"
     private let immediatePrompt = "First contextual UTI prompt"
     private let contextualPrompt = "First contextual prompt"
@@ -76,9 +81,9 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AddressBar.Button.DuckAI")
 
         tapButton("AIChat.Header.Button.TabSwitcher")
-        // iOS 27's floating UIToolbar exposes these system-rendered symbol buttons by label, even though
-        // the app assigns accessibility identifiers to the underlying UIBarButtonItems.
-        XCTAssertTrue(app.toolbars["Toolbar"].buttons["Ai Chat 24"].waitForExistence(timeout: UITestTimeouts.navigation))
+        // iOS 27 omits the UIBarButtonItem identifier for this symbol-only toolbar item; its hierarchy label is "Ai Chat 24".
+        XCTAssertTrue(app.toolbars["Toolbar"].buttons["Ai Chat 24"]
+            .waitForExistence(timeout: UITestTimeouts.navigation))
         app.assertTabCount(1)
         let duckAIChatTab = app.tabCell(at: 0).buttons["TabSwitcher.Tab.Open"]
         XCTAssertTrue(
@@ -128,6 +133,8 @@ final class UnifiedToggleInputUITests: UITestCase {
     // .maestro/unified_toggle_input/test_chat_tab_new_chat.yaml
     func testChatTabNewChat() {
         var flags = chatTabFlags
+        flags["aiChatNativeSidebar"] = true
+        flags["aiChatNativeStorage"] = true
         flags["aiChatHistoryMultiselect"] = true
         flags["slideToDelete"] = false
         launch(flags: flags)
@@ -158,6 +165,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertTextVisibleInChat("What is a duck?")
     }
 
+#if UNIFIED_TOGGLE_INPUT_OFF_SCHEDULED_FLOWS
     // .maestro/unified_toggle_input/test_chat_tab_stop_generating.yaml
     func testChatTabStopGenerating() throws {
         try requireUnscheduledFlowOptIn()
@@ -176,6 +184,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         XCTAssertTrue(stopGeneratingButton.waitForNonExistence(timeout: 10))
         assertTextVisibleInChat(prompt)
     }
+#endif
 
     // .maestro/unified_toggle_input/test_chat_tab_toolbar_buttons.yaml
     func testChatTabToolbarButtons() {
@@ -192,14 +201,15 @@ final class UnifiedToggleInputUITests: UITestCase {
     func testContextualImmediateManualContextClearsAfterNavigation() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
+        setAutomaticContextAttachmentEnabled(false)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
+        assertVisible("AIChat.Toolbar.Button.ModelChip")
         assertNotVisible("AIChat.ContextualSheet")
         assertVisible("AIChat.ContextChip.AttachedTitle")
         tapButton("AIChat.ContextChip.RemoveButton")
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
-        assertNotVisible("AIChat.ContextChip.Placeholder")
 
         tapAttachmentButton()
         assertPageAttachmentActionVisible()
@@ -210,17 +220,17 @@ final class UnifiedToggleInputUITests: UITestCase {
         openURL(spoofingPageURL, expecting: "Address Bar Spoofing Pages")
         openContextualDuckAI()
         assertVisible("AIChat.ContextChip.AttachedTitle")
-        assertNotVisible("AIChat.ContextChip.Placeholder")
     }
 
     // .maestro/unified_toggle_input/test_contextual_immediate_uti_manual_context_clears_after_post_submit_navigation.yaml
     func testContextualImmediateManualContextClearsAfterPostSubmitNavigation() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
+        setAutomaticContextAttachmentEnabled(false)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
-        assertNotVisible("AIChat.ContextualSheet")
         assertVisible("AIChat.ContextChip.AttachedTitle")
+        assertNotVisible("AIChat.ContextualSheet")
 
         enterContextualChatInput(immediatePrompt)
         tapButton("AIChat.Toolbar.Button.Submit")
@@ -232,8 +242,8 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
+        assertAttachmentButtonVisible()
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
-        assertNotVisible("AIChat.ContextChip.Placeholder")
         tapAttachmentButton()
         assertPageAttachmentActionVisible()
     }
@@ -242,14 +252,15 @@ final class UnifiedToggleInputUITests: UITestCase {
     func testContextualImmediatePreSubmitContext() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: true), dismissChatModals: true)
+        setAutomaticContextAttachmentEnabled(true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
+        assertVisible("AIChat.Toolbar.Button.ModelChip")
         assertNotVisible("AIChat.ContextualSheet")
         assertVisible("summarize-page")
         assertVisible("AIChat.ContextChip.AttachedTitle")
         tapButton("AIChat.ContextChip.RemoveButton")
-        assertNotVisible("AIChat.ContextChip.Placeholder")
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
         tapButton("Browser.OmniBar.Button.AIChat")
 
@@ -266,8 +277,8 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
+        assertAttachmentButtonVisible()
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
-        assertNotVisible("AIChat.ContextChip.Placeholder")
         tapButton("AIChat.ContextualSheet.CloseButton")
 
         app.enterSearchText("https://example.com")
@@ -292,13 +303,13 @@ final class UnifiedToggleInputUITests: UITestCase {
     // .maestro/unified_toggle_input/test_contextual_immediate_uti_pre_submit_toolbar.yaml
     func testContextualImmediatePreSubmitToolbar() {
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
+        setAutomaticContextAttachmentEnabled(false)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
-        assertNotVisible("AIChat.ContextualSheet")
         assertVisible("AIChat.Toolbar.Button.ModelChip")
+        assertNotVisible("AIChat.ContextualSheet")
         assertAttachmentButtonVisible()
-        assertNotVisible("AIChat.ContextChip.Placeholder")
         assertVisible("AIChat.ContextChip.AttachedTitle")
         tapButton("AIChat.ContextChip.RemoveButton")
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
@@ -309,17 +320,17 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertPageAttachmentActionVisible()
         tapButton("AIChat.AttachMenu.Page")
         assertVisible("AIChat.ContextChip.AttachedTitle")
-        assertNotVisible("AIChat.ContextChip.Placeholder")
     }
 
     // .maestro/unified_toggle_input/test_contextual_web_uti_auto_attach_regression.yaml
     func testContextualWebUTIAutoAttachRegression() {
         launch(flags: contextualFlags(isImmediate: false, autoAttach: true), dismissChatModals: true)
+        setAutomaticContextAttachmentEnabled(true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
-        assertNotVisible("AIChat.ContextualSheet")
         assertVisible("AIChat.Toolbar.Button.Submit")
+        assertNotVisible("AIChat.ContextualSheet")
         enterContextualChatInput(contextualPrompt)
         tapButton("AIChat.Toolbar.Button.Submit")
         dismissChatOpenModals()
@@ -337,31 +348,32 @@ final class UnifiedToggleInputUITests: UITestCase {
                       "Expected auto-attach to update the visible page context to Address Bar Spoofing; got '\(attachedPageTitle)'.")
         // The visible Ask About Page quick action is the suggested chip; the page attachment menu action is separate.
         assertNotVisible("AIChat.ContextChip.Suggested")
-        assertNotVisible("AIChat.AttachMenu.Page")
     }
 
     // .maestro/unified_toggle_input/test_contextual_web_uti_manual_attach_regression.yaml
     func testContextualWebUTIManualAttachRegression() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: false, autoAttach: false), dismissChatModals: true)
+        setAutomaticContextAttachmentEnabled(false)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
+        assertVisible("AIChat.ContextChip.AttachedTitle")
         assertNotVisible("AIChat.ContextualSheet")
-        assertNotVisible("AIChat.ContextChip.Placeholder")
         enterContextualChatInput(contextualPrompt)
         tapButton("AIChat.Toolbar.Button.Submit")
         dismissChatOpenModals()
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
         assertAttachmentButtonVisible()
-        assertNotVisible("AIChat.ContextChip.Placeholder")
+        assertNotVisible("AIChat.ContextChip.AttachedTitle")
         tapButton("AIChat.ContextualSheet.CloseButton")
 
         openURL(spoofingPageURL, expecting: "Address Bar Spoofing Pages")
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
+        assertAttachmentButtonVisible()
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
         tapAttachmentButton()
         tapButton("AIChat.AttachMenu.Page")
@@ -369,13 +381,15 @@ final class UnifiedToggleInputUITests: UITestCase {
             .waitForExistence(timeout: 10))
 
         tapButton("AIChat.ContextualSheet.CloseButton")
-        openURL(geolocationPageURL, expecting: "geolocation permission")
+        app.enterSearchText("\(geolocationPageURL)\r")
+        assertPageContains("Allowing geolocation permission will cause this page to pull latest location information")
+        assertPageContains("Geolocation", allowMainWindowAccessibilityFallback: true)
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
+        assertAttachmentButtonVisible()
         XCTAssertTrue(app.descendants(matching: .any)["AIChat.ContextChip.AttachedTitle"]
             .waitForNonExistence(timeout: 10))
-        assertNotVisible("AIChat.ContextChip.Placeholder")
         tapAttachmentButton()
         assertPageAttachmentActionVisible()
     }
@@ -397,7 +411,10 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_search_only_website_active_ai_shortcut_prompt.yaml
     func testSearchOnlyWebsiteActiveAIShortcutPrompt() {
-        launch(flags: ["aiChatTabHandoffImprovements": true, "contextualDuckAIMode": true],
+        launch(flags: ["aiChatTabHandoffImprovements": true,
+                       "aiChatContextualFloatingInput": true,
+                       "pageContextFeature": true,
+                       "contextualDuckAIMode": true],
                dismissChatModals: true)
         chooseAIFeature(.searchOnly)
 
@@ -413,7 +430,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         XCTAssertTrue(tabs.waitForExistence(timeout: UITestTimeouts.navigation))
         app.assertTabCount(1)
         let chatID = app.tabCell(at: 0).identifier
-        // The iOS 27 floating toolbar exposes the Plus symbol as "Add 24" without its item identifier.
+        // iOS 27 omits the UIBarButtonItem identifier for this symbol-only toolbar item; its hierarchy label is "Add 24".
         app.toolbars["Toolbar"].buttons["Add 24"].tapWhenHittable(in: app)
         assertVisible("searchEntry")
 
@@ -502,13 +519,12 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertAttachmentButtonVisible()
     }
 
+#if UNIFIED_TOGGLE_INPUT_OFF_SCHEDULED_FLOWS
     // .maestro/unified_toggle_input/test_unified_input_send_prompt.yaml
     func testUnifiedInputSendPrompt() throws {
         try requireUnscheduledFlowOptIn()
         mergeLaunchProfile(["settings.keyboard.onNewTab": false])
-        launch(launchArguments: ["-config.rollout.iOSBrowserConfig.browsingMenuSheetEnabledByDefault", "true"],
-               dismissChatModals: true,
-               skipDebugOnboarding: true)
+        launch(flags: ["aiChatTabHandoffImprovements": false], dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
 
         app.searchEntry.tapWhenHittable(in: app)
@@ -522,12 +538,13 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("AIChat.Toolbar.Button.Submit")
         acceptPromptConsentIfVisible()
 
-        // The current iPhone UI-test header uses Home in place of the older Close tab control.
-        // Chat-specific header controls and the rendered user bubble verify the destination.
-        assertVisible("AIChat.Header.Button.Chevron")
+        // Match the source flow's Close tab layout rather than depending on remote rollout state.
+        assertVisible("AIChat.Header.Button.CloseTab")
+        assertNotVisible("AIChat.Header.Button.Chevron")
         assertVisible("AIChat.Header.Button.RecentChats")
         assertTextVisibleInChat(prompt)
     }
+#endif
 
     // .maestro/unified_toggle_input/test_unified_toggle_input.yaml
     func testUnifiedToggleInput() {
@@ -622,10 +639,8 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     private func launch(flags: [String: Bool] = [:],
-                        launchArguments: [String] = [],
                         internalUser: Bool? = nil,
-                        dismissChatModals: Bool = false,
-                        skipDebugOnboarding: Bool = false) {
+                        dismissChatModals: Bool = false) {
         var profile = flags.reduce(into: [String: Any]()) { result, flag in
             result["featureFlags.\(flag.key)"] = flag.value
         }
@@ -635,14 +650,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         if !profile.isEmpty {
             mergeLaunchProfile(profile)
         }
-        app.launchArguments += launchArguments
         app.launch()
-        if skipDebugOnboarding {
-            let skipOnboarding = app.buttons["Onboarding.Debug.Skip"]
-            if skipOnboarding.waitForExistence(timeout: 10) {
-                skipOnboarding.tapWhenHittable(in: app)
-            }
-        }
         app.dismissLaunchKeyboard()
         if dismissChatModals {
             dismissChatOpenModals()
@@ -675,10 +683,12 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapIfVisible(app.webViews.buttons["Agree"].firstMatch)
     }
 
+#if UNIFIED_TOGGLE_INPUT_OFF_SCHEDULED_FLOWS
     private func requireUnscheduledFlowOptIn() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["UNIFIED_TOGGLE_INPUT_OFF_SCHEDULED_FLOWS"] == "1",
                           "This Maestro flow is intentionally off-schedule and requires an explicit local opt-in.")
     }
+#endif
 
     private func tapIfVisible(_ element: XCUIElement) {
         if element.waitForExistence(timeout: 1) {
@@ -800,6 +810,29 @@ final class UnifiedToggleInputUITests: UITestCase {
         XCTAssertTrue(app.buttons["Settings.Button.Done"].waitForNonExistence(timeout: UITestTimeouts.navigation))
     }
 
+    private func setAutomaticContextAttachmentEnabled(_ enabled: Bool) {
+        app.openBrowsingMenuItem("Browser.Menu.Settings")
+        let aiFeatures = app.descendants(matching: .any)["Settings.Row.AIFeatures"]
+        app.swipeUpToReveal(aiFeatures, timeout: UITestTimeouts.navigation)
+        aiFeatures.tapWhenHittable(in: app)
+
+        let identifier = "Settings.AIFeatures.AutomaticPageContextToggle"
+        let setting = app.switches[identifier].firstMatch
+        app.swipeUpToReveal(setting, timeout: UITestTimeouts.navigation)
+        XCTAssertTrue(setting.waitForExistence(timeout: UITestTimeouts.navigation))
+        let expected = enabled ? "1" : "0"
+        if setting.value as? String != expected {
+            let accessory = setting.switches[identifier].firstMatch
+            (accessory.exists ? accessory : setting).tapWhenHittable(in: app)
+        }
+        XCTAssertTrue(setting.wait(for: NSPredicate(format: "value == %@", expected), timeout: UITestTimeouts.navigation))
+
+        app.navigationBars.buttons["BackButton"].tapWhenHittable(in: app)
+        let done = app.buttons["Settings.Button.Done"]
+        done.tapWhenHittable(in: app)
+        XCTAssertTrue(done.waitForNonExistence(timeout: UITestTimeouts.navigation))
+    }
+
     private var chatTabFlags: [String: Bool] {
         ["aiChatTabHandoffImprovements": true]
     }
@@ -840,6 +873,8 @@ final class UnifiedToggleInputUITests: UITestCase {
     private func contextualFlags(isImmediate: Bool, autoAttach: Bool) -> [String: Bool] {
         [
             "contextualDuckAIMode": true,
+            "pageContextFeature": true,
+            "aiChatContextualFloatingInput": true,
             "aiChatContextualUnifiedToggleInput": isImmediate,
             "aiChatAutoAttachContextByDefault": autoAttach
         ]

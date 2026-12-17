@@ -64,6 +64,18 @@ class UserScriptTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenWKUserScriptIsMadeThenItPointsToItsUserScriptWithoutRetainingIt() async throws {
+        var us: TestUserScript? = try TestUserScript(val: "Test", injectionTime: .atDocumentStart, forMainFrameOnly: false, messageNames: [])
+        let script = await us!.makeWKUserScript().wkUserScript
+        let syncScript = us!.makeWKUserScriptSync()
+
+        XCTAssertTrue(script.userScript === us)
+        XCTAssertTrue(syncScript.userScript === us)
+        us = nil
+        XCTAssertNil(script.userScript)
+    }
+
+    @MainActor
     func testWhenLoadJSFails_ExpectedErrorIsThrown() {
         let fileName = "testUserScript"
         let mockBundle = MockBundle()

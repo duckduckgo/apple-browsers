@@ -41,7 +41,7 @@ Driven live on both devices unless marked otherwise.
   absent on iPad.
 - **iPad tabs-bar chip, sheet half** (from source, not driven). `Browser.TabsBar.AIChatChip.SheetToggleButton`
   ("Toggle Duck.ai sheet") toggles the sheet without Ask About Page, so the page is attached only in auto mode.
-  Prerequisite: `aiChatChromeShortcutIPad` on, `aiChatChromeMenuButtonIPad` off (the menu button replaces the chip),
+  Prerequisite: `aiChatChromeMenuButtonIPad` off (the menu button replaces the chip),
   the Tab Bar shortcut on, and the chip's sheet half shown (Duck.ai shortcut settings, or the chip's long-press menu).
 - **iPad menu bar, Open Recent Chat** (from source, not driven). For a chat that lives in a tab's sheet, it selects
   that tab and opens the sheet. Prerequisite: a hardware-keyboard menu bar and an earlier contextual chat.

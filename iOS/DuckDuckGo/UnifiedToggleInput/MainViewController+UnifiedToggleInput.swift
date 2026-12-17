@@ -62,7 +62,7 @@ extension MainViewController {
     }
 
     func setUpUnifiedToggleInputIfNeeded() {
-        // Idempotent: callable from viewDidLoad, MainCoordinator.startOnboardingFlowIfNotSeenBefore,
+        // Idempotent: callable from loadInitialViewIfNeeded, MainCoordinator.startOnboardingFlowIfNotSeenBefore,
         // and onboardingCompleted — first call that passes the gates wins.
         guard unifiedToggleInputCoordinator == nil,
               unifiedToggleInputFeature.isFullTabChatInputAvailable else { return }
@@ -2102,6 +2102,7 @@ extension MainViewController {
         unifiedToggleInputCoordinator?.handleNavigationCommit(
             tabUID: tab.tabModel.uid,
             didChangeChat: didChangeChat,
+            isExistingChat: tab.url?.duckAIChatID != nil,
             // Voice-mode documents assert hidden input natively before the FE can (`refreshAITab`).
             startsWithHiddenInput: tab.webView.url?.isDuckAIVoiceMode == true
         )

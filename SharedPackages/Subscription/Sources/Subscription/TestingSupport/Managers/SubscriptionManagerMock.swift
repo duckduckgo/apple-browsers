@@ -54,6 +54,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     }
 
     public var resultSubscription: Result<DuckDuckGoSubscription, Error>?
+    public var onGetSubscription: (() -> Void)?
     public func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription? {
         switch resultSubscription {
         case .success(let success):
@@ -202,6 +203,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     }
 
     public func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription? {
+        onGetSubscription?()
         switch resultSubscription {
         case .success(let success):
             return success

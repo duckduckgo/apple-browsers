@@ -360,15 +360,12 @@ class PlanTaskTests(unittest.TestCase):
         since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
         facts = FakeFacts(since=since, history={ON_FOR_EVERYONE_CUTOFF: rules.ON_FOR_EVERYONE,
                                                 OFF_CUTOFF: rules.OFF_BY_DEFAULT})
-        expected_option = {rules.ON_BY_DEFAULT: "Keep Feature", rules.ON_FOR_EVERYONE: "Keep Feature",
-                           rules.OFF_IN_CONFIG: "Remove Feature"}
-
-        for state, option in expected_option.items():
+        for state in (rules.ON_BY_DEFAULT, rules.ON_FOR_EVERYONE, rules.OFF_IN_CONFIG):
             with self.subTest(state):
                 flag = case(default="enabled" if state == rules.ON_BY_DEFAULT else "disabled")
                 [action] = rules.plan_task(task(), [flag], [state], facts, TODAY)
 
-                self.assertIn(f"set Auto Removal to {option}", action.html_text)
+                self.assertIn("set Auto Removal", action.html_text)
                 self.assertIn("Is permanent to True", action.html_text)
                 self.assertEqual(rules.plan_task(task(auto_removal=True), [flag], [state], facts, TODAY), [])
 

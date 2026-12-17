@@ -284,9 +284,8 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
         f"{POSTPONE}."], task.created)]
 
 
-CLEANUP_WORKFLOW = "the Feature Flag Cleanup workflow then removes it and opens the PR."
-POSTPONE = "Not now? Move the due date later"
-POSTPONE_OR_KEEP = f"{POSTPONE}, or set Is permanent to True if the flag stays."
+POSTPONE = "Not ready yet? Move the due date later"
+POSTPONE_OR_KEEP = f"{POSTPONE}, or set Is permanent to True if the flag is here to stay."
 
 
 def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
@@ -302,7 +301,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         return [notice(task, case.name, case.platform, [
             f"{name} has been on by default in every public release since {when}{how}, "
             f"{weeks_since(since.date, today)}, and today's remote config doesn't switch it off.",
-            f"{safety}To have the flag removed for you, set Auto Removal to Keep Feature: {CLEANUP_WORKFLOW}",
+            f"Looks like it's ready to clean up. {safety}Remove the flag yourself, or set Auto Removal "
+            "and a PR will be opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state == ON_FOR_EVERYONE:
         cutoff = today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE)
@@ -312,7 +312,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         return [notice(task, case.name, case.platform, [
             f"{name} has been on for everyone in the remote config since {since}, "
             f"{weeks_since(since.date, today)}.",
-            f"If the rollout is finished, set Auto Removal to Keep Feature: {CLEANUP_WORKFLOW}",
+            "Looks like the rollout is done. Remove the flag yourself, or set Auto Removal "
+            "and a PR will be opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state in OFF_STATES:
         cutoff = today - weeks(OFF_WEEKS_BEFORE_NOTICE)
@@ -321,7 +322,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         since = state_since(case, set(OFF_STATES), cutoff, facts)
         return [notice(task, case.name, case.platform, [
             f"{name} has been off since {since}, {weeks_since(since.date, today)} (today: {state}).",
-            f"If it isn't going to ship, set Auto Removal to Remove Feature: {CLEANUP_WORKFLOW}",
+            "Looks like it isn't going to ship. Remove the flag yourself, or set Auto Removal "
+            "and a PR will be opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     return []
 

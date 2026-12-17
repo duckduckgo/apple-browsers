@@ -68,15 +68,29 @@ final class BrowserUiLockSubfeature: NSObject, Subfeature {
 
 struct BrowserUiLockConfigPatch: CustomisedPrivacyConfigurationJSONGenerating {
     let base: CustomisedPrivacyConfigurationJSONGenerating
-    let featureFlagger: FeatureFlagger
-    private let devicePlatform: DevicePlatformProviding.Type
+    private let isDetectionEnabled: () -> Bool
 
+    /// Whether pages are asked to report that they handle their own vertical gestures. Read this on the main thread.
+    static func isDetectionEnabled(featureFlagger: FeatureFlagger,
+                                   devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) -> Bool {
+        devicePlatform.isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
+    }
+
+    /// Reads the flag each time the configuration is generated, which must then happen on the main thread.
     init(base: CustomisedPrivacyConfigurationJSONGenerating,
          featureFlagger: FeatureFlagger,
          devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) {
+        self.init(base: base, isDetectionEnabled: { Self.isDetectionEnabled(featureFlagger: featureFlagger, devicePlatform: devicePlatform) })
+    }
+
+    /// For a configuration generated off the main thread, from a value read beforehand.
+    init(base: CustomisedPrivacyConfigurationJSONGenerating, isDetectionEnabled: Bool) {
+        self.init(base: base, isDetectionEnabled: { isDetectionEnabled })
+    }
+
+    private init(base: CustomisedPrivacyConfigurationJSONGenerating, isDetectionEnabled: @escaping () -> Bool) {
         self.base = base
-        self.featureFlagger = featureFlagger
-        self.devicePlatform = devicePlatform
+        self.isDetectionEnabled = isDetectionEnabled
     }
 
     private static let cache: NSCache<NSData, NSData> = {
@@ -87,7 +101,7 @@ struct BrowserUiLockConfigPatch: CustomisedPrivacyConfigurationJSONGenerating {
 
     var privacyConfiguration: Data? {
         guard let config = base.privacyConfiguration else { return nil }
-        guard devicePlatform.isIphone, featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return config }
+        guard isDetectionEnabled() else { return config }
         if let cached = Self.cache.object(forKey: config as NSData) {
             return cached as Data
         }

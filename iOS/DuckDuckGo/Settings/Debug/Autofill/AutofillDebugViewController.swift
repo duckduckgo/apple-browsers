@@ -120,6 +120,7 @@ class AutofillDebugViewController: UITableViewController {
             cell.accessoryType = .none
         }
 
+        cell.accessibilityIdentifier = row == .deleteAllCredentials ? "Debug.Autofill.DeleteAllCredentials" : nil
         return cell
     }
 
@@ -150,10 +151,15 @@ class AutofillDebugViewController: UITableViewController {
             tableView.cellForRow(at: indexPath)?.accessoryType = defaults.autofillDebugScriptEnabled ? .checkmark : .none
             NotificationCenter.default.post(Notification(name: AppUserDefaults.Notifications.autofillDebugScriptToggled))
         case .deleteAllCredentials:
-            let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
-            // delete all credential related data
-            try? secureVault?.deleteAllWebsiteCredentials()
-            ActionMessageView.present(message: "All credentials deleted")
+            do {
+                let secureVault = try AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
+                try secureVault.deleteAllWebsiteCredentials()
+                ActionMessageView.presentTracked(
+                    message: "All credentials deleted",
+                    messageAccessibilityIdentifier: "Debug.Autofill.CredentialsDeleted")
+            } catch {
+                ActionMessageView.present(message: "Failed to delete all credentials")
+            }
         case .deleteAllCreditCards:
             let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
             // delete all credit card related data

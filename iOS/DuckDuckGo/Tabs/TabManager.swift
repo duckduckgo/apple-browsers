@@ -490,6 +490,14 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         return reservation
     }
 
+    func makeSpecialErrorPageNavigationHandler() -> SpecialErrorPageManaging {
+        SpecialErrorPageNavigationHandler(
+            maliciousSiteProtectionNavigationHandler: MaliciousSiteProtectionNavigationHandler(
+                maliciousSiteProtectionManager: maliciousSiteProtectionManager
+            )
+        )
+    }
+
     @MainActor
     private func buildController(forTab tab: Tab, inheritedAttribution: AdClickAttributionLogic.State?, interactionState: Data?) -> TabViewController {
         let url = tab.link?.url
@@ -515,12 +523,6 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
             configuration.attachWebExtensions(of: webExtensionManager)
         }
 
-        let specialErrorPageNavigationHandler = SpecialErrorPageNavigationHandler(
-            maliciousSiteProtectionNavigationHandler: MaliciousSiteProtectionNavigationHandler(
-                maliciousSiteProtectionManager: maliciousSiteProtectionManager
-            )
-        )
-
         let textZoomCoordinator = textZoomCoordinatorProvider.coordinator(for: tab.textZoomContext)
         let autoconsentManagement = autoconsentManagementProvider.management(for: tab.autoconsentContext)
         let controller = TabViewController.loadFromStoryboard(model: tab,
@@ -543,7 +545,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                               fireproofing: fireproofing,
                                                               favicons: favicons,
                                                               tabInteractionStateSource: interactionStateSource,
-                                                              specialErrorPageNavigationHandler: specialErrorPageNavigationHandler,
+                                                              specialErrorPageNavigationHandler: makeSpecialErrorPageNavigationHandler(),
                                                               featureDiscovery: featureDiscovery,
                                                               keyValueStore: keyValueStore,
                                                               daxDialogsManager: daxDialogsManager,
@@ -676,12 +678,6 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
             tabsAwaitingFirstSelection.insert(ObjectIdentifier(tab))
         }
 
-        let specialErrorPageNavigationHandler = SpecialErrorPageNavigationHandler(
-            maliciousSiteProtectionNavigationHandler: MaliciousSiteProtectionNavigationHandler(
-                maliciousSiteProtectionManager: maliciousSiteProtectionManager
-            )
-        )
-
         let textZoomCoordinator = textZoomCoordinatorProvider.coordinator(for: tab.textZoomContext)
         let autoconsentManagement = autoconsentManagementProvider.management(for: tab.autoconsentContext)
         let controller = TabViewController.loadFromStoryboard(model: tab,
@@ -704,7 +700,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                               fireproofing: fireproofing,
                                                               favicons: favicons,
                                                               tabInteractionStateSource: interactionStateSource,
-                                                              specialErrorPageNavigationHandler: specialErrorPageNavigationHandler,
+                                                              specialErrorPageNavigationHandler: makeSpecialErrorPageNavigationHandler(),
                                                               featureDiscovery: featureDiscovery,
                                                               keyValueStore: keyValueStore,
                                                               daxDialogsManager: daxDialogsManager,

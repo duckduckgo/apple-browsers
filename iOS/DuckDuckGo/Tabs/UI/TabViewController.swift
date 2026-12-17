@@ -263,9 +263,16 @@ class TabViewController: UIViewController {
     let tabInteractionStateSource: TabInteractionStateSource?
 
     var isLinkPreview = false
+    var isLinkAttachmentPreview = false
+    var isBackgroundLinkAttachment = false
     var imageLongPressMenu: ImageLongPressMenu?
     var longPressLinkPreview: LongPressLinkPreview?
     var linkPreviewNavigationCancellable: AnyCancellable?
+    private var failedLinkPreviewNavigationID: UUID?
+
+    var hasLinkAttachmentError: Bool {
+        failedLinkPreviewNavigationID == pageContextNavigationID || specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+    }
 
     // A workaround for an issue when in some cases webview reports `isLoading == true` when it was stoppped.
     var isLoading: Bool {
@@ -1499,13 +1506,17 @@ class TabViewController: UIViewController {
                                                             barsVisibilityPercent: CGFloat,
                                                             tracksChrome: Bool) {
         let isChromeMidTransition = barsVisibilityPercent > 0 && barsVisibilityPercent < 1
+        let editingLayoutInsets = chromeDelegate?.floatingChromeObscuredInsets(for: barsVisibilityPercent) == nil
+            ? (webView as? WebView)?.floatingChromeInsets : nil
         if tracksChrome {
-            updateWebViewViewportInsetRange()
+            if editingLayoutInsets == nil {
+                updateWebViewViewportInsetRange()
+            }
             if isChromeMidTransition {
                 setInteractiveObscuredInsetsChange(active: true)
             }
         }
-        setWebViewObscuredContentInsetsIfSupported(insets)
+        setWebViewObscuredContentInsetsIfSupported(editingLayoutInsets?.current ?? insets)
         if !isChromeMidTransition {
             setInteractiveObscuredInsetsChange(active: false)
         }
@@ -1541,11 +1552,9 @@ class TabViewController: UIViewController {
                       bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
     }
 
-    /// The range comes from the bars alone, so the keyboard doesn't change `vh`. The layout size only follows the
-    /// chrome once it settles, so the page isn't relaid out on every frame of a collapse.
+    /// Use chrome insets so the keyboard doesn't resize the layout viewport.
     @available(iOS 26, *)
-    private func updateWebViewViewportSizesOverride(obscuredInsets: UIEdgeInsets,
-                                                    contextualOnboardingTopInset: CGFloat,
+    private func updateWebViewViewportSizesOverride(contextualOnboardingTopInset: CGFloat,
                                                     barsVisibilityPercent: CGFloat,
                                                     tracksChrome: Bool) {
         guard let webView = webView as? WebView else { return }
@@ -1557,19 +1566,16 @@ class TabViewController: UIViewController {
             webView.floatingChromeInsets = nil
             return
         }
-        let range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets)
-        if let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
-           let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1) {
-            // The onboarding dialog moves the web view down, so the bars cover that much less of it.
-            let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
-            range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
-        } else if let previous = webView.floatingChromeInsets {
-            range = (previous.minimum, previous.maximum)
-        } else {
-            return
-        }
+        guard let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
+              let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1),
+              let chrome = chromeDelegate.floatingChromeObscuredInsets(for: barsVisibilityPercent) else { return }
+
+        // Onboarding moves the web view down, reducing chrome coverage.
+        let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
+        let range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
+        let chromeInsets = Self.inset(chrome, by: onboardingOffset)
         let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
-        let current = isChromeSettled ? obscuredInsets : (webView.floatingChromeInsets?.current ?? obscuredInsets)
+        let current = isChromeSettled ? chromeInsets : (webView.floatingChromeInsets?.current ?? chromeInsets)
         webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: current)
     }
 
@@ -1646,8 +1652,7 @@ class TabViewController: UIViewController {
         // Clear before either setter: WebKit can synchronously call back into scrollViewDidScroll.
         hasDeferredFloatingUIInsets = false
         // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
-        updateWebViewViewportSizesOverride(obscuredInsets: obscuredInsets,
-                                           contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
+        updateWebViewViewportSizesOverride(contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
                                            barsVisibilityPercent: barsVisibilityPercent,
                                            tracksChrome: !isUnifiedToggleInputAffectingLayout)
         updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
@@ -2926,6 +2931,8 @@ class TabViewController: UIViewController {
         alert.addAction(UIAlertAction(title: dontOpen, style: .cancel, handler: { _ in
             if self.webView.url == nil {
                 self.delegate?.tabDidRequestClose(self)
+            } else if self.openingTab != nil {
+                self.delegate?.tabDidRequestCloseOnBack(self)
             } else {
                 self.url = self.webView.url
             }
@@ -3279,6 +3286,10 @@ extension TabViewController: WKNavigationDelegate {
 
         switch challenge.protectionSpace.authenticationMethod {
         case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest:
+            guard !isBackgroundLinkAttachment else {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
             performHTTPAuthentication(protectionSpace: challenge.protectionSpace, completionHandler: completionHandler)
 
         case NSURLAuthenticationMethodServerTrust:
@@ -3373,7 +3384,9 @@ extension TabViewController: WKNavigationDelegate {
                 if let event { webExtensionManager.cpmMessagingHealthMonitor.handle(event) }
             }
             let finalURL = duckPlayerNavigationHandler.getDuckURLFor(url)
-            viewModel.captureWebviewDidCommit(finalURL)
+            if !isBackgroundLinkAttachment {
+                viewModel.captureWebviewDidCommit(finalURL)
+            }
             instrumentation.willLoad(url: url)
         }
 
@@ -3762,6 +3775,15 @@ extension TabViewController: WKNavigationDelegate {
 
         let isSuccessfulResponse = httpResponse?.isSuccessfulResponse ?? false
         lastHttpStatusCode = httpResponse?.statusCode
+        if isLinkAttachmentPreview, navigationResponse.isForMainFrame {
+            failedLinkPreviewNavigationID = isSuccessfulResponse ? nil : pageContextNavigationID
+        }
+
+        if isBackgroundLinkAttachment {
+            guard navigationResponse.canShowMIMEType, !shouldTriggerDownloadAction(for: navigationResponse),
+                  !navigationResponse.isForMainFrame || isSuccessfulResponse else { return .cancel }
+            return .allow
+        }
 
         let shape = NavigationResponseRouter.ResponseShape(
             url: navigationResponse.response.url,
@@ -4638,6 +4660,16 @@ extension TabViewController: WKNavigationDelegate {
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
 
+        if isBackgroundLinkAttachment {
+            let allowedSchemes: [URL.NavigationalScheme] = navigationAction.isTargetingMainFrame
+                ? [.http, .https] : [.http, .https, .about, .data, .blob]
+            guard let scheme = navigationAction.request.url?.navigationalScheme,
+                  allowedSchemes.contains(scheme), !navigationAction.shouldDownload else {
+                decisionHandler(.cancel)
+                return
+            }
+        }
+
         let isSetupWaitCandidate = webView === self.webView && navigationAction.isTargetingMainFrame
             && [.http, .https].contains(navigationAction.request.url?.navigationalScheme)
         let isMainFrameOfThisTab = webView === self.webView && navigationAction.isTargetingMainFrame
@@ -4687,6 +4719,10 @@ extension TabViewController: WKNavigationDelegate {
             }
             if case .allow = decision {
                 self?.navigationPixelResponder.willStart(navigationAction)
+                if self?.isBackgroundLinkAttachment == true {
+                    decisionHandler(TabNavigationDecision.allow(appLinks: .disabled).webKitPolicy)
+                    return
+                }
             }
             decisionHandler(decision.webKitPolicy)
         }

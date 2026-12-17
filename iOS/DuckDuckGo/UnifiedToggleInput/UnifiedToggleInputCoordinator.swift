@@ -2669,7 +2669,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         tabAttachmentSource = source
         tabAttachmentFeature = feature
         tabAttachmentContext = MultiTabAttachmentContext(source: source, feature: feature, includesCurrentTab: host == .omnibar)
+        viewController.tabAttachmentsRequirePromptText = false
         if source != nil, case .available = feature.state {
+            viewController.tabAttachmentsRequirePromptText = host == .omnibar
             let mentionController = MultiTabMentionController(environment: .init(
                 isEnabled: { [weak self] in
                     guard let self else { return false }
@@ -2735,24 +2737,23 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         guard !isSynchronizingTabAttachments, !isApplyingState else { return }
         isSynchronizingTabAttachments = true
         defer { isSynchronizingTabAttachments = false }
-        let attachments = viewController.currentAttachments.compactMap(\.tabAttachment)
-        let hasLinkPreview = synchronizeLinkPreviewAttachments(attachments.filter { $0.linkPreview != nil })
-        let browserAttachments = attachments.filter { $0.linkPreview == nil }
-        let ids = Set(browserAttachments.map(\.id))
+        let tabAttachments = viewController.currentAttachments.compactMap(\.tabAttachment)
+        removeDisabledLinkPreviewAttachments(from: tabAttachments)
+        let attachments = tabAttachments.filter { $0.linkPreview == nil }
+        let ids = Set(attachments.map(\.id))
         transferredTabAttachmentIDs.formIntersection(ids)
         for id in Array(tabAttachmentPreparations.keys) where !ids.contains(id) {
             tabAttachmentPreparations.removeValue(forKey: id)?.cancel()
         }
         let canPrepareBrowserAttachments = isTabAttachmentFeatureAvailable
             && (host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID)
-        let switcherContext = tabSwitcherAttachmentContext(for: browserAttachments)
-        viewController.tabAttachmentsRequirePromptText = (host == .omnibar && tabAttachmentSource != nil && isTabAttachmentFeatureAvailable)
-            || switcherContext != nil || hasLinkPreview
-        guard canPrepareBrowserAttachments || browserAttachments.contains(where: \.isFromTabSwitcher) else { return }
+        let switcherContext = tabSwitcherAttachmentContext(for: attachments)
+        guard canPrepareBrowserAttachments || attachments.contains(where: \.isFromTabSwitcher) else { return }
+        viewController.tabAttachmentsRequirePromptText = viewController.tabAttachmentsRequirePromptText || switcherContext != nil
         if let currentTabUID, tabsPreparingInitialPrompt.contains(currentTabUID) { return }
         let browserContext = canPrepareBrowserAttachments ? tabAttachmentContext : nil
         let candidateIDs = Set(tabAttachmentSource?.candidates().map(\.tabId) ?? [])
-        for attachment in browserAttachments {
+        for attachment in attachments {
             if attachment.isFromTabSwitcher, switcherContext == nil {
                 tabAttachmentPreparations.removeValue(forKey: attachment.id)?.cancel()
                 removeAttachment(id: attachment.id)
@@ -2772,12 +2773,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
     }
 
-    private func synchronizeLinkPreviewAttachments(_ previews: [UnifiedToggleInputTabAttachment]) -> Bool {
-        guard tabSwitcherMenusFeature.isAvailable else {
-            previews.forEach { removeAttachment(id: $0.id) }
-            return false
+    private func removeDisabledLinkPreviewAttachments(from attachments: [UnifiedToggleInputTabAttachment]) {
+        guard !tabSwitcherMenusFeature.isAvailable else { return }
+        for attachment in attachments where attachment.linkPreview != nil {
+            removeAttachment(id: attachment.id)
         }
-        return !previews.isEmpty
     }
 
     private func prepareTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, using context: MultiTabAttachmentContext?) {
@@ -2809,9 +2809,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func takeTabAttachmentRequest() -> MultiTabAttachmentRequest? {
-        synchronizeTabAttachmentPreparations()
         let attachments = viewController.currentAttachments.compactMap(\.tabAttachment)
         let switcherContext = tabSwitcherAttachmentContext(for: attachments)
+        synchronizeTabAttachmentPreparations()
         let previews = tabSwitcherMenusFeature.isAvailable ? attachments.compactMap(\.linkPreview) : []
         guard isTabAttachmentFeatureAvailable || switcherContext != nil || !previews.isEmpty else { return nil }
         let preparations = viewController.currentAttachments.compactMap { tabAttachmentPreparations[$0.id] }
@@ -3131,10 +3131,10 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     private func handleAIChatSubmission(text: String, trigger: TextSubmissionTrigger) {
-        if viewController.tabAttachmentsRequirePromptText,
+        let currentAttachments = viewController.currentAttachments
+        if viewController.tabAttachmentsRequirePromptText || currentAttachments.hasLinkPreview,
            text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           !viewController.currentAttachments.isEmpty,
-           viewController.currentAttachments.allSatisfy(\.isTab) {
+           !currentAttachments.isEmpty, currentAttachments.allSatisfy(\.isTab) {
             return
         }
         guard !promptLengthGate.blocksSubmission(of: text) else { return }
@@ -4150,13 +4150,19 @@ extension UnifiedToggleInputCoordinator {
             }
         }
         if let text = input.text {
-            setText(text)
+            applySharedText(text)
         }
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()
         }
         reportFilesLeftOut(imagesOverLimit: imagesOverLimit, filesNotAttached: filesNotAttached,
                            unreadable: input.unreadableFileCount, instrumentation: pending.instrumentation)
+    }
+
+    /// Long shared text lands as a pasted-text attachment, as the same text pasted would.
+    private func applySharedText(_ text: String) {
+        guard !attachmentController.pasteHandler.attachInsertedTextIfLong(text) else { return }
+        setText(text)
     }
 
     private func settlePendingSharedInputWithoutModels() {
@@ -4176,7 +4182,7 @@ extension UnifiedToggleInputCoordinator {
         }
         guard pending.tabUID == currentTabUID else { return }
         if let text = input.text {
-            setText(text)
+            applySharedText(text)
         }
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()

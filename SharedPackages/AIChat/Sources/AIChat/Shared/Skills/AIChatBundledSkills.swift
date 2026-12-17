@@ -19,10 +19,10 @@
 import Foundation
 import os.log
 
-/// The selection skills shipped in `Bundled/<name>/SKILL.md`.
+/// The skills shipped in `Bundled/<name>/SKILL.md`.
 ///
-/// The files are copies of the Windows browser's `Application/AiChat/Skills/Bundled/*-selection` skills, so both
-/// browsers offer the same actions with the same prompts. Change them in both repositories.
+/// The files are copies of the Windows browser's `Application/AiChat/Skills/Bundled` skills, except `ask-about-page`,
+/// so both browsers offer the same actions and chips with the same prompts. Change them in both repositories.
 public enum AIChatBundledSkills {
 
     /// The skills native code runs through its own Duck.ai actions rather than as a prompt.
@@ -30,7 +30,9 @@ public enum AIChatBundledSkills {
     public static let translateSelection = "translate-selection"
 
     /// Read once, on first use, in no particular order.
-    public static let selectionSkills: [AIChatSkill] = load(from: Bundle.aiChat.url(forResource: "Bundled", withExtension: nil))
+    public static let all: [AIChatSkill] = load(from: Bundle.aiChat.url(forResource: "Bundled", withExtension: nil))
+
+    public static let selectionSkills: [AIChatSkill] = all.filter { $0.scope == .selection }
 
     static func load(from folder: URL?) -> [AIChatSkill] {
         guard let folder,
@@ -40,15 +42,14 @@ public enum AIChatBundledSkills {
         }
 
         return skillFolders
-            .filter { $0.lastPathComponent.hasSuffix("-selection") }
             .compactMap { skillFolder in
                 let file = skillFolder.appendingPathComponent("SKILL.md")
                 guard let content = try? String(contentsOf: file, encoding: .utf8),
-                      let skill = AIChatSkillParser.parse(content),
-                      skill.scope == .selection else {
+                      let skill = AIChatSkillParser.parse(content) else {
                     Logger.aiChat.error("Skipping invalid bundled skill \(skillFolder.lastPathComponent, privacy: .public)")
                     return nil
                 }
+                // Page skills have no native label: Duck.ai localizes its chips itself.
                 return skill.withLocalizedLabel(AIChatSkillLabels.localizedLabel(forSkillNamed: skill.name))
             }
     }

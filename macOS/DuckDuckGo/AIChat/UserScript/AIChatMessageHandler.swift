@@ -152,14 +152,12 @@ extension AIChatMessageHandler {
             supportsTabPicker: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.aiChatSidebarAttachMoreTabs),
             supportsNativeStorage: featureFlagger.isFeatureOn(.aiChatNativeStorage) && isNativeStorageBridgeAvailable,
             supportsSuggestions: featureFlagger.isFeatureOn(.aiChatPageContext),
-            supportsNativeVoicePermissionHandler: featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow),
+            supportsNativeVoicePermissionHandler: true,
             supportsNativeDictationPermissionHandler: true,
             supportsBlobSafeDataClearing: true,
             installType: installTypeProvider(),
             installAge: AIChatNativeConfigValues.installAgeBucket(installDate: installDateProvider()),
-            attachmentLimits: featureFlagger.isFeatureOn(.aiChatTabAttachmentLimit)
-                ? AIChatNativeAttachmentLimits(tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments))
-                : nil,
+            attachmentLimits: AIChatNativeAttachmentLimits(tabs: .init(maxAttached: AIChatOmnibarController.maxTabAttachments)),
             // Prevent older Duck.ai clients from starting the removed MCP handshake; new clients use clientTools.
             supportsBrowserTools: false,
             supportsAttachmentPrivacyDisplay: true,

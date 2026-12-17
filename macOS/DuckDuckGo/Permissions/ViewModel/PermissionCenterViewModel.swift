@@ -560,10 +560,7 @@ final class PermissionCenterViewModel: ObservableObject {
             otherPermissions.append(.autoplayPolicy)
         }
 
-        let nativeVoiceFlowEnabled = featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow)
-        otherPermissions.removeAll {
-            !$0.isUserEditable(forDomain: domain, nativeVoiceFlowEnabled: nativeVoiceFlowEnabled)
-        }
+        otherPermissions.removeAll { !$0.isUserEditable(forDomain: domain) }
 
         return (externalSchemePermissions, otherPermissions)
     }

@@ -75,7 +75,7 @@ extension SelectionSkillActions {
     private func unreportedActions(fitting selectedText: String) -> [SelectionAction] {
         let length = SelectionActionRanking.trimmedLength(selectedText)
         return Self.unreportedActions.filter { action in
-            guard let skill = skills.first(where: { $0.name == action.id }) else { return true }
+            guard let skill = skills.first(where: { Self.isNamed($0.name, action.id) }) else { return true }
             return (skill.minLength.map { length >= $0 } ?? true) && (skill.maxLength.map { length <= $0 } ?? true)
         }
     }

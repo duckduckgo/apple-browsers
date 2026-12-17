@@ -194,6 +194,9 @@ final class TabBarItemCellView: NSView {
         static let audioAndCrashButtonSide: CGFloat = 16
         static let closeButtonDimension: CGFloat = 20
         static let faviconImageSide: CGFloat = 20
+        /// The favicon view's padding around its 16pt image.
+        static let faviconImageInset: CGFloat = 2
+        static let railCloseButtonTrailingInset: CGFloat = 4
         static let titleHeight: CGFloat = 16
         static let titlePaddingOnCompact: CGFloat = 16
     }
@@ -410,6 +413,10 @@ final class TabBarItemCellView: NSView {
     }
 
     private func layoutForCompactMode() {
+        if isVertical, faviconView.isShown, closeButton.isShown {
+            layoutForRailWithCloseButton()
+            return
+        }
         let isAudioOrCrashShown = crashIndicatorButton.isShown || audioButton.isShown
         let numberOfElements: CGFloat =
             (faviconView.isShown        ? 1 : 0) +
@@ -451,6 +458,18 @@ final class TabBarItemCellView: NSView {
             closeButton.frame = NSRect(x: x.rounded(), y: bounds.midY - Metrics.closeButtonDimension * 0.5, width: Metrics.closeButtonDimension, height: Metrics.closeButtonDimension)
             x = closeButton.frame.maxX + spacing
         }
+    }
+
+    /// In the sidebar rail the favicon stays put, so clicking it still selects the tab, and the close button
+    /// sits at the row's trailing edge, shrunk if needed to clear the favicon's 16pt image.
+    private func layoutForRailWithCloseButton() {
+        let width = contentWidth ?? bounds.width
+        let faviconX = ((width - Metrics.faviconImageSide) / 2).rounded()
+        faviconView.frame = NSRect(x: faviconX, y: bounds.midY - 10, width: Metrics.faviconImageSide, height: Metrics.faviconImageSide)
+
+        let faviconImageMaxX = faviconView.frame.maxX - Metrics.faviconImageInset
+        let side = min(Metrics.closeButtonDimension, width - Metrics.railCloseButtonTrailingInset - faviconImageMaxX)
+        closeButton.frame = NSRect(x: (width - Metrics.railCloseButtonTrailingInset - side).rounded(), y: (bounds.midY - side / 2).rounded(), width: side, height: side)
     }
 
     private func layoutForPinnedMode() {

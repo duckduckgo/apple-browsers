@@ -435,10 +435,13 @@ final class MainView: NSView {
         ])
     }
 
-    func updateAIChatOmnibarContainerHeight(_ height: CGFloat, animated: Bool) {
+    /// `inCurrentAnimationContext` animates with the caller's duration and curve instead of the default ones.
+    func updateAIChatOmnibarContainerHeight(_ height: CGFloat, animated: Bool, inCurrentAnimationContext: Bool = false) {
         let clampedHeight = max(Constants.aiChatOmnibarContainerMinHeight, min(height, calculateMaxAIChatOmnibarHeight()))
 
-        if animated {
+        if inCurrentAnimationContext {
+            aiChatOmnibarContainerHeightConstraint.animator().constant = clampedHeight
+        } else if animated {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.2
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)

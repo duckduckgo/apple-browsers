@@ -489,7 +489,7 @@ final class AddressBarTextField: NSTextField {
             return
         }
 
-        if case .passwordManagerPromo(let listing, _) = selectedRowContent {
+        if case .passwordManagerPromo(let listing) = selectedRowContent {
             openPasswordManagerPromo(listing)
             return
         }
@@ -1626,7 +1626,7 @@ extension AddressBarTextField: SuggestionViewControllerDelegate {
             return
         }
 
-        if case .passwordManagerPromo(let listing, _) = selectedRowContent {
+        if case .passwordManagerPromo(let listing) = selectedRowContent {
             openPasswordManagerPromo(listing)
             return
         }

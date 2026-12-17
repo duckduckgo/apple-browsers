@@ -73,7 +73,6 @@ extension Preferences {
                 if let offer = model.extensionsPromoOffer {
                     ExtensionsPasswordSettingsPromoView(offer: offer,
                                                         onViewExtensions: showExtensions,
-                                                        onAddExtension: model.addPromotedExtension,
                                                         onDismiss: model.dismissExtensionsPromo)
                 } else if model.isManagedByExtension {
                     ManagedByExtensionNotice(onManageExtensions: showExtensions)

@@ -16,7 +16,6 @@
 //  limitations under the License.
 //
 
-import BrowserServicesKit
 import Cocoa
 import Combine
 import FeatureFlags_macOS
@@ -573,8 +572,8 @@ extension SuggestionViewController: NSTableViewDelegate {
             return makeSectionDividerView()
         }
 
-        if case .passwordManagerPromo(let listing, let browser) = rowContent {
-            return makePasswordManagerPromoView(for: listing, detectedIn: browser)
+        if case .passwordManagerPromo(let listing) = rowContent {
+            return makePasswordManagerPromoView(for: listing)
         }
 
         let cell = tableView.makeView(withIdentifier: SuggestionTableCellView.identifier,
@@ -604,14 +603,14 @@ extension SuggestionViewController: NSTableViewDelegate {
         return cell
     }
 
-    private func makePasswordManagerPromoView(for listing: ChromeWebStoreListing, detectedIn browser: DataImport.Source?) -> NSView {
+    private func makePasswordManagerPromoView(for listing: ChromeWebStoreListing) -> NSView {
         let cell = tableView.makeView(withIdentifier: PasswordManagerPromoSuggestionCellView.identifier,
                                       owner: self) as? PasswordManagerPromoSuggestionCellView ?? PasswordManagerPromoSuggestionCellView(frame: .zero)
         cell.setActionTarget(self,
                              openAction: #selector(confirmButtonAction(_:)),
                              dismissAction: #selector(passwordManagerPromoDismissAction(_:)))
         cell.theme = themeManager.theme
-        cell.display(listing, detectedIn: browser)
+        cell.display(listing)
         return cell
     }
 

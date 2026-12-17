@@ -26,7 +26,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866473245911
     case scamSiteProtection
 
-    // https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614987519
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614987519
     case freemiumDBP
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866470686549
@@ -57,7 +57,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216512684334175
     case fireDialogSimplified
 
-    // https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866715698981
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866715698981
     case unknownUsernameCategorization
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614369626
@@ -184,6 +184,7 @@ public enum FeatureFlag: String, CaseIterable {
     case dbpCustomWebViewUserAgent
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1212843034975366
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221377105402435
     case dbpOptOutRetryError96Hours
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217396600005661

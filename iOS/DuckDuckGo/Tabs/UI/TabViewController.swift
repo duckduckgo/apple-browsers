@@ -2252,7 +2252,13 @@ class TabViewController: UIViewController {
         webView.loadHTMLString("", baseURL: nil)
     }
     
+    private var isLinkAttachmentPage: Bool {
+        isLinkAttachmentPreview || isBackgroundLinkAttachment
+    }
+
     private func load(urlRequest: URLRequest) {
+        // A pending link rewrite can finish after the temporary page has been retired.
+        guard !isLinkAttachmentPage || webView.navigationDelegate != nil else { return }
         replaceWebExtensionNavigationWait()
         loadViewIfNeeded()
 
@@ -4703,7 +4709,11 @@ extension TabViewController: WKNavigationDelegate {
         // WebKit moves the back/forward list to the target item before it asks, and the decision below can wait.
         let userScriptScopeDecision = isMainFrameOfThisTab ? userScriptScope.beginDecision() : nil
         let currentItemAtDecision = isMainFrameOfThisTab ? webView.backForwardList.currentItem : nil
-        let wrappedHandler: (TabNavigationDecision) -> Void = { [weak self] decision in
+        let wrappedHandler: (TabNavigationDecision) -> Void = { [weak self, isLinkAttachmentPage] decision in
+            guard !isLinkAttachmentPage || webView.navigationDelegate != nil else {
+                decisionHandler(.cancel)
+                return
+            }
             if let self, webView === self.webView, navigationAction.isTargetingMainFrame {
                 var allowed = false
                 if case .allow = decision { allowed = true }

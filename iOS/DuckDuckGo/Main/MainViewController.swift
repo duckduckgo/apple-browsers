@@ -10475,6 +10475,9 @@ extension MainViewController: TabManagerFireModeDelegate {
 extension MainViewController: FireExecutorDelegate {
     
     func willStartBurning(fireRequest: FireRequest) {
+        if fireRequest.options.contains(.data) {
+            tabManager.cancelLongPressLinkAttachments(for: fireRequest.scope)
+        }
         searchPageHeaderMemory.clear()
         switch fireRequest.trigger {
         case .manualFire:

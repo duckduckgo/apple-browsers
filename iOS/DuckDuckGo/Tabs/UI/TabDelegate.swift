@@ -171,7 +171,7 @@ protocol TabDelegate: AnyObject {
     func tabDidRequestSettingsToCreditCardManagement(_ tab: TabViewController,
                                                      source: AutofillSettingsSource)
 
-    func tabDidRequestSettingsToVPN(_ tab: TabViewController)
+    func tabDidRequestSettingsToVPN(_ tab: TabViewController, origin: SubscriptionFunnelOrigin)
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController)
 

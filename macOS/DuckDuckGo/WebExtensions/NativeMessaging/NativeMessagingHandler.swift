@@ -232,6 +232,14 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
         sessions.values.contains { $0.extensionIdentifier == context.uniqueIdentifier }
     }
 
+    func closePorts(forExtensionWithIdentifier identifier: String) {
+        for (key, session) in sessions where session.extensionIdentifier == identifier {
+            Logger.webExtensions.info("[NativeMessaging] port-closed-by-unload session=\(session.diagnosticIdentifier, privacy: .public)")
+            sessions[key] = nil
+            session.stop()
+        }
+    }
+
     func sendMessage(_ message: Any,
                      applicationIdentifier: String?,
                      for context: WKWebExtensionContext) async throws -> Any? {

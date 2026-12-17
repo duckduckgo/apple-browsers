@@ -260,6 +260,10 @@ final class UnifiedToggleInputView: UIView {
         didSet { toolsToolbar.isPreparingInitialPrompt = isPreparingInitialPrompt }
     }
 
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        attachmentsStrip.setLongPressImageLoading(isLoading)
+    }
+
     var isInputFrozenForInitialPromptPreparation = false {
         didSet {
             guard oldValue != isInputFrozenForInitialPromptPreparation else { return }
@@ -2010,6 +2014,7 @@ final class UnifiedToggleInputView: UIView {
 
     private func updateAttachmentsStripLayout() {
         let hasVisibleStripItems = !attachmentsStrip.attachments.isEmpty
+            || attachmentsStrip.showsLongPressImageLoading
             || attachmentsStrip.hasVisiblePageContext
             || attachmentsStrip.hasVisibleSelectionContext
         let showStrip = hasVisibleStripItems && isExpanded && handler.currentToggleState == .aiChat
@@ -2025,6 +2030,7 @@ final class UnifiedToggleInputView: UIView {
 
         toolsToolbar.isSubmitBlockedByMissingPromptText = tabAttachmentsRequirePromptText && isAIChatMode
             && !hasText && hasValidAttachment && attachmentsStrip.attachments.allSatisfy(\.isTab)
+        toolsToolbar.isSubmitBlockedByImageLoading = isAIChatMode && attachmentsStrip.showsLongPressImageLoading
         toolsToolbar.isSubmitEnabled = !hasInvalidAttachment && (hasText || hasValidAttachment)
         updateSubmitButtonStyle()
     }

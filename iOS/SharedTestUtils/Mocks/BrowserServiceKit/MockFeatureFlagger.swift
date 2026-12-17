@@ -29,8 +29,8 @@ final class MockFeatureFlagger: FeatureFlagger {
 
     var enabledFeatureFlags: [FeatureFlag] = []
 
-    /// The cohort `resolveCohort` and `assignedCohort` return for each experiment flag.
-    var cohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
+    /// Cohorts `resolveCohort(for:allowOverride:)` returns, by flag.
+    var resolvedCohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
 
     private let updatesSubject = PassthroughSubject<Void, Never>()
 
@@ -78,15 +78,16 @@ final class MockFeatureFlagger: FeatureFlagger {
 
     func resolveCohort<Flag>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? where Flag: FeatureFlagDescribing {
         didCallResolveCohort = true
-        return cohort(for: featureFlag)
+        guard let flag = featureFlag as? FeatureFlag else { return nil }
+        return resolvedCohorts[flag]
     }
+
+    /// Cohorts `assignedCohort(for:allowOverride:)` returns, by flag.
+    var assignedCohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
 
     func assignedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
-        return cohort(for: featureFlag)
-    }
-
-    private func cohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> (any FeatureFlagCohortDescribing)? {
-        (featureFlag as? FeatureFlag).flatMap { cohorts[$0] }
+        guard let flag = featureFlag as? FeatureFlag else { return nil }
+        return assignedCohorts[flag]
     }
 
     var allActiveExperiments: Experiments { [:] }

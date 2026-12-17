@@ -53,6 +53,11 @@ public final class SystemCheckDefaultBrowserService: CheckDefaultBrowserService 
         self.application = application
     }
 
+    /// iOS below 18.3 is never asked: 18.2 crashed for some users.
+    public static var isSupported: Bool {
+        if #available(iOS 18.3, *) { true } else { false }
+    }
+
     public func isDefaultWebBrowser() -> Result<Bool, CheckDefaultBrowserServiceError> {
         // The feature is available since iOS 18.2 but users experienced a few crashes only in iOS 18.2.
         // Bumping min required version to 18.3. For more info: https://app.asana.com/1/137249556945/project/1206329551987282/task/1210878147492704?focus=true

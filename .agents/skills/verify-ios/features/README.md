@@ -71,6 +71,8 @@ before a proof uses a step, and update it when you change one.
 
 ## Features
 
+- [Address bar](./address-bar.md) covers focus, editing, navigation, suggestions, page controls, and placement
+  on iPhone and iPad (example t17).
 - Duck.ai
   - [Full-tab chat](./duck-ai-tab.md): open Duck.ai, send a prompt, read the answer, chat history, attachments,
     deleting a chat; native input on iPhone, web input on iPad (examples t8, t12).
@@ -89,3 +91,4 @@ alert, t7 the Fire button with pixels and a wide event, t10 capture conditions. 
 because it needs no live service. t8 is the Duck.ai proof, t11 the contextual chat proof, and t12 deletes a chat and
 reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a new user, then as
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
+t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).

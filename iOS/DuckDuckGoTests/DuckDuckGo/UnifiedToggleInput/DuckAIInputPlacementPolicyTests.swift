@@ -124,7 +124,7 @@ struct DuckAIInputPlacementPolicyTests {
 
     private func makeFlagger(isOn: Bool, cohort: Cohort) -> MockFeatureFlagger {
         let flagger = MockFeatureFlagger(enabledFeatureFlags: isOn ? [Self.flag] : [])
-        flagger.cohorts = [Self.flag: cohort]
+        flagger.resolvedCohorts = [Self.flag: cohort]
         return flagger
     }
 }

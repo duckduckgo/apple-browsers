@@ -167,6 +167,7 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     /// Unloads DuckDuckGo's own extensions from memory, so clearing browser data resets their state.
     /// Extensions installed from a store stay loaded, as they would in other browsers.
     @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
     func unloadEmbeddedExtensions()
 
     /// Reloads an extension by unloading it from memory and loading it again from disk.

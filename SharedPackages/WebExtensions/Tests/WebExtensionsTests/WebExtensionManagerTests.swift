@@ -2067,20 +2067,43 @@ final class WebExtensionManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenEmbeddedExtensionsAreUnloadedForDataClearing_ThenStoreExtensionsStayLoaded() async throws {
+    func testWhenFireUnloadsExtensions_ThenStoreExtensionStaysLoaded() async throws {
         let manager = makeManager()
         installedExtensionStoringMock.installedExtensions = [
             makeInstalledWebExtension(uniqueIdentifier: "embedded", embeddedType: .embedded),
-            makeInstalledWebExtension(uniqueIdentifier: "store")
+            storeInstalledWebExtension(uniqueIdentifier: "store")
         ]
         try await loadRealContext(identifier: "embedded", into: manager.controller, embeddedType: .embedded)
-        try await loadRealContext(identifier: "store", into: manager.controller)
+        let storeContext = try await loadRealContext(identifier: "store", into: manager.controller)
         defer { manager.unloadAllExtensions() }
 
         manager.unloadEmbeddedExtensions()
 
         XCTAssertNil(manager.context(for: "embedded"))
-        XCTAssertNotNil(manager.context(for: "store"))
+        XCTAssertTrue(manager.context(for: "store") === storeContext)
+    }
+
+    @MainActor
+    func testWhenFireReloadsWithOnlyStoreExtensionsLoaded_ThenNothingIsLoadedAgain() async throws {
+        let manager = makeManager()
+        installedExtensionStoringMock.installedExtensions = [storeInstalledWebExtension(uniqueIdentifier: "store")]
+        let storeContext = try await loadRealContext(identifier: "store", into: manager.controller)
+        defer { manager.unloadAllExtensions() }
+        manager.unloadEmbeddedExtensions()
+
+        await manager.reloadInstalledExtensions()
+
+        XCTAssertTrue(manager.context(for: "store") === storeContext)
+        XCTAssertFalse(webExtensionLoadingMock.loadWebExtensionsCalled)
+        XCTAssertFalse(storageProvidingMock.cleanupOrphanedExtensionsCalled)
+    }
+
+    private func storeInstalledWebExtension(uniqueIdentifier: String) -> InstalledWebExtension {
+        InstalledWebExtension(uniqueIdentifier: uniqueIdentifier,
+                              filename: "extension.zip",
+                              name: nil,
+                              version: nil,
+                              storeIdentity: .init(store: .chromeWebStore, id: String(repeating: "a", count: 32)))
     }
 
     @MainActor

@@ -137380,7 +137380,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Password manager extensions now work in DuckDuckGo"
+            "value" : "DuckDuckGo now supports password manager extensions"
           }
         }
       }

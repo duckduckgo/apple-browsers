@@ -46,6 +46,23 @@ final class TabDragAndDropManager {
 
     @discardableResult
     func performDragAndDropIfNeeded() -> Bool {
+        // PROTOTYPE: within one window, a drop moves a tab between the sidebar and the tab bar; it stays pinned or not.
+        if let viewModel = sourceUnit?.tabCollectionViewModel, let source = sourceUnit,
+           destinationUnit == nil || destinationUnit?.tabCollectionViewModel === viewModel,
+           let id = viewModel.tabID(at: source.index) {
+            if let drop = sidebarDrop {
+                viewModel.moveTabToSidebar(id, before: drop.before, after: drop.after)
+                liftedFromSidebar = nil
+                return true
+            }
+            if liftedFromSidebar == id {
+                // The tab bar took it in on hover and moved it under the pointer; it stays where it was dropped.
+                liftedFromSidebar = nil
+                viewModel.select(at: source.index)
+                return true
+            }
+        }
+
         if let sourceUnit = sourceUnit,
            sourceUnit.index.isPinnedTab == false,
            let destinationUnit = destinationUnit,
@@ -75,9 +92,46 @@ final class TabDragAndDropManager {
         sourceTabCollectionViewModel.moveTab(at: sourceUnit.index.item, to: destinationTabCollectionViewModel, at: targetIndex)
     }
 
+    /// PROTOTYPE: where in the sidebar a dragged tab lands: before one of its tabs, or after the last.
+    var sidebarDrop: (before: TabIdentifier?, after: TabIdentifier?)?
+    /// PROTOTYPE: a sidebar tab the tab bar took in while it was dragged over it; it goes back if the drag ends elsewhere.
+    var liftedFromSidebar: TabIdentifier?
+
     func clear() {
+        if let id = liftedFromSidebar {
+            sourceUnit?.tabCollectionViewModel?.sidebarTabIDs.insert(id)
+        }
+        liftedFromSidebar = nil
+        sidebarDrop = nil
         sourceUnit = nil
         destinationUnit = nil
     }
 
+}
+
+extension TabCollectionViewModel {
+
+    func tabID(at index: TabIndex) -> TabIdentifier? {
+        let tabs = index.isPinnedTab ? pinnedTabsCollection?.tabs : tabCollection.tabs
+        guard let tabs, tabs.indices.contains(index.item) else { return nil }
+        return tabs[index.item].uuid
+    }
+
+    /// PROTOTYPE: shows tab `id` in the sidebar, before `before` or after `after` there, and selects it.
+    func moveTabToSidebar(_ id: TabIdentifier, before: TabIdentifier?, after: TabIdentifier?) {
+        if let from = indexInAllTabs(where: { $0.uuid == id }), let anchorID = before ?? after, anchorID != id,
+           let anchor = indexInAllTabs(where: { $0.uuid == anchorID }), anchor.isInSameSection(as: from) {
+            var to = anchor.item
+            if before != nil, from.item < to { to -= 1 }
+            if before == nil, from.item > to { to += 1 }
+            let target: TabIndex = from.isPinnedTab ? .pinned(to) : .unpinned(to)
+            if target != from {
+                moveTab(at: from, to: target)
+            }
+        }
+        sidebarTabIDs.insert(id)
+        if let index = indexInAllTabs(where: { $0.uuid == id }) {
+            select(at: index)
+        }
+    }
 }

@@ -63,6 +63,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private(set) var collectionView: TabBarCollectionView!
     private var scrollView: TabBarScrollView!
     private(set) var pinnedTabsViewLeadingConstraint: NSLayoutConstraint!
+    /// Keeps the tabs clear of the traffic lights when the pinned tabs area is narrower; it stretches that area otherwise.
+    private var leftSideStackFallbackLeading: NSLayoutConstraint!
     private(set) var pinnedTabsWindowDraggingView: WindowDraggingView!
     private(set) var rightScrollButton: MouseOverButton!
     private(set) var leftScrollButton: MouseOverButton!
@@ -399,7 +401,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         collectionView.allowsEmptySelection = false
         collectionView.autoresizingMask = [.height]
         collectionView.backgroundColors = [.clear]
-        let flowLayout = NSCollectionViewFlowLayout()
+        let flowLayout = TabBarFlowLayout()
         flowLayout.scrollDirection = .horizontal
         flowLayout.itemSize = LayoutConstants.itemSize
         flowLayout.sectionInset = NSEdgeInsets(top: 2, left: 0, bottom: 0, right: 0)
@@ -502,7 +504,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             .constraint(equalTo: scrollView.leadingAnchor)
         windowDraggingViewLeadingConstraint.priority = .init(250)
 
-        let leftSideStackFallbackLeading = leftSideStackView.leadingAnchor
+        leftSideStackFallbackLeading = leftSideStackView.leadingAnchor
             .constraint(equalTo: view.leadingAnchor, constant: LayoutConstants.pinnedTabsLeading)
         leftSideStackFallbackLeading.priority = .init(600)
 
@@ -636,7 +638,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         pinnedTabsCollectionView?.isSelectable = true
         pinnedTabsCollectionView?.backgroundColors = [.clear]
 
-        let layout = NSCollectionViewFlowLayout()
+        let layout = TabBarFlowLayout()
         layout.scrollDirection = .horizontal
         layout.itemSize = NSSize(width: 120, height: 32)
         layout.sectionInset = NSEdgeInsets(top: 2, left: 0, bottom: 0, right: 0)
@@ -840,19 +842,41 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     /// PROTOTYPE: drops the room kept for the traffic lights when the tab bar sits beside the sidebar instead of under them.
     func setLeavesRoomForTrafficLights(_ leavesRoom: Bool) {
-        startsAtContentCorner = !leavesRoom
-        collectionView?.visibleItems().forEach { ($0.view as? TabBarItemCellView)?.dropsLeadingRampAtStart = startsAtContentCorner }
+        sitsBesideSidebar = !leavesRoom
+        // Beside the sidebar there are no traffic lights to clear, and the minimum would leave an empty pinned tabs area.
+        leftSideStackFallbackLeading.constant = leavesRoom ? LayoutConstants.pinnedTabsLeading : 0
         if leavesRoom {
             setupConstraints()
-        } else {
-            // The first tab draws no leading ramp and a square top-left corner (see `dropsLeadingRampAtStart`), so the
-            // strip starts at the content column's edge and the column's rounded corner is the tab's only curve.
-            pinnedTabsViewLeadingConstraint.constant = 0
         }
+        updateContentCornerStart()
     }
 
-    /// PROTOTYPE: the tab row starts at the content column's corner, in the sidebar-first split.
-    private var startsAtContentCorner = false
+    /// PROTOTYPE: the tab bar sits beside the sidebar, at the content column's rounded corner.
+    private var sitsBesideSidebar = false
+    private lazy var pinnedTabsCollapsedConstraint = pinnedTabsContainerView.widthAnchor.constraint(equalToConstant: 0)
+
+    /// PROTOTYPE: the row whose first tab runs into the content column's corner: the pinned tabs on top, else the others.
+    private var cornerTabsCollectionView: NSCollectionView? {
+        guard sitsBesideSidebar else { return nil }
+        let hasPinnedTabsOnTop = tabCollectionViewModel.pinnedTabsCollection?.tabs.contains { !sidebarTabIDs.contains($0.uuid) } ?? false
+        return hasPinnedTabsOnTop ? pinnedTabsCollectionView : collectionView
+    }
+
+    private func updateContentCornerStart() {
+        let corner = cornerTabsCollectionView
+        for collectionView in [collectionView, pinnedTabsCollectionView].compactMap({ $0 }) {
+            let drops = collectionView === corner
+            collectionView.visibleItems().forEach { ($0.view as? TabBarItemCellView)?.dropsLeadingRampAtStart = drops }
+        }
+        // With no pinned tabs on top their empty area takes no room, so an unpinned first tab's favicon lines up with the
+        // sidebar toggle above it.
+        pinnedTabsCollapsedConstraint.isActive = corner === collectionView
+        guard sitsBesideSidebar else { return }
+        // The first tab, pinned or not, draws no leading ramp and a square top-left corner (see `dropsLeadingRampAtStart`),
+        // so the strip starts at the column's edge and the column's corner is the tab's only curve. A pinned tab's favicon
+        // sits nearer its leading edge, so pinned tabs start 4pt in to put it under the sidebar toggle too.
+        pinnedTabsViewLeadingConstraint.constant = corner === pinnedTabsCollectionView ? 4 : 0
+    }
 
     private func setupConstraints() {
         var pinnedTabsLeadingSpace: TabBarViewController.HorizontalSpace = .pinnedTabsScrollViewPadding
@@ -1004,18 +1028,34 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     // MARK: - PROTOTYPE: split layout
 
-    private lazy var pinnedTabsCollapsedConstraint = pinnedTabsContainerView.widthAnchor.constraint(equalToConstant: 0)
+    /// PROTOTYPE: the tabs the sidebar shows, which the bar leaves out while both show tabs.
+    private var sidebarTabIDs = Set<TabIdentifier>()
+    private var sidebarTabsCancellable: AnyCancellable?
 
-    /// Hides the pinned tabs while the tab sidebar shows them.
-    func setPinnedTabsHiddenForTabSidebar(_ isHidden: Bool) {
-        guard isHidden != pinnedTabsCollapsedConstraint.isActive else { return }
-        if isHidden {
-            pinnedTabsCollectionView?.removeFromSuperview()
-        } else {
-            layoutPinnedTabsCollectionView()
+    func setLeavesOutSidebarTabs(_ leavesOut: Bool) {
+        sidebarTabsCancellable = leavesOut ? tabCollectionViewModel.$sidebarTabIDs.sink { [weak self] ids in
+            self?.sidebarTabIDs = ids
+            self?.reloadForSidebarTabs()
+        } : nil
+        if !leavesOut {
+            sidebarTabIDs = []
+            reloadForSidebarTabs()
         }
-        pinnedTabsContainerView.isHidden = isHidden
-        pinnedTabsCollapsedConstraint.isActive = isHidden
+    }
+
+    private func isShownInSidebar(_ collectionView: NSCollectionView, _ item: Int) -> Bool {
+        guard !sidebarTabIDs.isEmpty else { return false }
+        let tabs = collectionView == pinnedTabsCollectionView ? tabCollectionViewModel.pinnedTabsCollection?.tabs : tabCollectionViewModel.tabCollection.tabs
+        guard let tabs, tabs.indices.contains(item) else { return false }
+        return sidebarTabIDs.contains(tabs[item].uuid)
+    }
+
+    private func reloadForSidebarTabs() {
+        guard isViewLoaded else { return }
+        collectionView.reloadData()
+        pinnedTabsCollectionView?.reloadData()
+        updateLayout()
+        updateContentCornerStart()
     }
 
     // MARK: - Trailing buttons
@@ -2119,6 +2159,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 self?.pinnedTabsCollectionView?.reloadData()
+                self?.updateContentCornerStart()
             }
     }
 
@@ -2246,12 +2287,22 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     // MARK: - Drag and Drop
 
+    /// PROTOTYPE: a sidebar tab dragged over the bar joins it at once, so it moves under the pointer like the bar's own tabs.
+    private func liftFromSidebarIfNeeded() {
+        guard let source = tabDragAndDropManager.sourceUnit, source.tabCollectionViewModel === tabCollectionViewModel,
+              let id = tabCollectionViewModel.tabID(at: source.index), sidebarTabIDs.contains(id) else { return }
+        tabDragAndDropManager.liftedFromSidebar = id
+        tabCollectionViewModel.sidebarTabIDs.remove(id)
+    }
+
     private func moveItemIfNeeded(to newIndex: TabIndex) {
         let tabCollection = newIndex.isPinnedTab ? tabCollectionViewModel.pinnedTabsCollection : tabCollectionViewModel.tabCollection
         guard let tabCollection,
               tabDragAndDropManager.sourceUnit?.tabCollectionViewModel === tabCollectionViewModel,
               tabCollection.tabs.indices.contains(newIndex.item),
               let oldIndex = tabDragAndDropManager.sourceUnit?.index,
+              // PROTOTYPE: pinned and unpinned tabs don't trade places mid-drag.
+              oldIndex.isInSameSection(as: newIndex),
               oldIndex != newIndex else { return }
 
         tabCollectionViewModel.moveTab(at: oldIndex, to: newIndex)
@@ -2357,7 +2408,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private var cachedLayoutNumberOfItems: Int?
     private func layoutNumberOfItems(removedIndex: Int? = nil) -> Int {
+        // PROTOTYPE: the sidebar's tabs take no room in the bar.
         let actualNumber = collectionView.numberOfItems(inSection: 0)
+            - tabCollectionViewModel.tabCollection.tabs.filter { sidebarTabIDs.contains($0.uuid) }.count
 
         guard let numberOfItems = self.cachedLayoutNumberOfItems,
               // skip updating number of items when closing not last Tab
@@ -3004,6 +3057,9 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
 extension TabBarViewController: NSCollectionViewDelegateFlowLayout {
 
     func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> NSSize {
+        if isShownInSidebar(collectionView, indexPath.item) {
+            return NSSize(width: 0, height: collectionView == pinnedTabsCollectionView ? pinnedTabHeight : standardTabHeight)
+        }
         guard collectionView != pinnedTabsCollectionView else {
             return NSSize(width: pinnedTabWidth, height: pinnedTabHeight)
         }
@@ -3066,7 +3122,7 @@ extension TabBarViewController: NSCollectionViewDataSource {
         tabBarViewItem.delegate = self
         tabBarViewItem.isBurner = tabCollectionViewModel.isBurner
         tabBarViewItem.subscribe(to: viewModel)
-        (tabBarViewItem.view as? TabBarItemCellView)?.dropsLeadingRampAtStart = collectionView == self.collectionView && startsAtContentCorner
+        (tabBarViewItem.view as? TabBarItemCellView)?.dropsLeadingRampAtStart = collectionView === cornerTabsCollectionView
 
         if let pinnedTabsCollectionView, pinnedTabsCollectionView == collectionView {
             tabBarViewItem.isLeftToSelected = pinnedTabsCollectionView.isLastItemInSection(indexPath: indexPath) && shouldHideLastPinnedSeparator
@@ -3157,6 +3213,7 @@ extension TabBarViewController: NSCollectionViewDelegate {
             return .none
         }
 
+        liftFromSidebarIfNeeded()
         moveItemIfNeeded(to: tabIndex)
 
         return .private

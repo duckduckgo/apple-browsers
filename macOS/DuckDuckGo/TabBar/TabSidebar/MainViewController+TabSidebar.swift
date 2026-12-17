@@ -44,7 +44,11 @@ extension MainViewController {
                 guard let self else { return }
                 tabBarViewController.moveToNewWindow(unpinnedIndex: index, droppingPoint: point, burner: tabCollectionViewModel.isBurner)
             })
-            adapter.showsOnlyPinned = splitsPinnedTabs
+            adapter.showsOnlySidebarTabs = splitsPinnedTabs
+            if splitsPinnedTabs, tabCollectionViewModel.sidebarTabIDs.isEmpty {
+                // PROTOTYPE: the sidebar starts with the window's pinned tabs; drag any tab in or out.
+                tabCollectionViewModel.sidebarTabIDs = Set(tabCollectionViewModel.pinnedTabsCollection?.tabs.map(\.uuid) ?? [])
+            }
             adapter.contextMenu = { [weak self, weak adapter] id in
                 guard let self, let index = adapter?.tabIndex(of: id) else { return nil }
                 return tabBarViewController.tabSidebarMenu(for: index)
@@ -58,7 +62,7 @@ extension MainViewController {
             sidebar.hideTabPreview = { [weak self] in self?.tabBarViewController.hideTabPreview(allowQuickRedisplay: true) }
             tabSidebarViewController = sidebar
             mainView.tabSidebarSplitLayout = splitsPinnedTabs ? .current : nil
-            tabBarViewController.setPinnedTabsHiddenForTabSidebar(splitsPinnedTabs)
+            tabBarViewController.setLeavesOutSidebarTabs(splitsPinnedTabs)
             tabBarViewController.setHiddenForTabSidebar(!splitsPinnedTabs)
             tabBarViewController.setLeavesRoomForTrafficLights(mainView.tabSidebarSplitLayout != .sidebarFirst)
             sidebar.install(in: mainView, parent: self, navigationBar: navigationBarViewController)
@@ -73,7 +77,7 @@ extension MainViewController {
             moveTabBarButtons(toNavigationBar: false)
             navigationBarViewController.setTabSidebarLayout(false)
             tabBarViewController.setHiddenForTabSidebar(false)
-            tabBarViewController.setPinnedTabsHiddenForTabSidebar(false)
+            tabBarViewController.setLeavesOutSidebarTabs(false)
             tabBarViewController.setLeavesRoomForTrafficLights(true)
             mainView.tabSidebarSplitLayout = nil
         }

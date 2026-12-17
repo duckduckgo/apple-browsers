@@ -419,9 +419,9 @@ final class TabSidebarListViewController: NSViewController {
             return info.draggingPasteboard.string(forType: .string).map(Drop.text)
         case .tab:
             // This list is the session's source; the row only starts it.
-            if (info.draggingSource as AnyObject?) === self, let draggingID {
+            // PROTOTYPE: a row the tab bar took in mid-drag isn't listed any more; it comes back as a tab dropped in.
+            if (info.draggingSource as AnyObject?) === self, let draggingID, let (_, section) = itemsByID[draggingID] {
                 // Pinned and unpinned tabs don't trade places; each section takes drops over its own rows, tabs also below them, New Tab included.
-                guard let (_, section) = itemsByID[draggingID] else { return nil }
                 let location = location(of: info, in: section)
                 var zone = rowFrames(section).values.reduce(CGRect.null) { $0.union($1) }
                 if section == .tabs, !zone.isNull {
@@ -430,10 +430,16 @@ final class TabSidebarListViewController: NSViewController {
                 guard zone.minX <= location.x, location.x <= zone.maxX, zone.minY <= location.y, location.y <= zone.maxY else { return nil }
                 return .reorder(draggingID, section: section, gap: gap(in: section, at: location))
             }
-            return .tab(gap: gap(in: .tabs, at: location(of: info, in: .tabs)))
+            return .tab(gap: gap(in: receivingSection, at: location(of: info, in: receivingSection)))
         case nil:
             return nil
         }
+    }
+
+    /// PROTOTYPE: a tab dragged in from the tab bar keeps its pinned state, so it joins the matching section.
+    private var receivingSection: Section {
+        NSApp.delegateTyped.tabDragAndDropManager.sourceUnit?.index.isPinnedTab == true
+            && NSApp.delegateTyped.appearancePreferences.tabSidebarSplitsPinnedTabs ? .pinned : .tabs
     }
 
     private func isGrid(_ section: Section) -> Bool {
@@ -462,7 +468,7 @@ final class TabSidebarListViewController: NSViewController {
             showInsertionIndicator(in: section, gap: moves ? gap : nil, at: location(of: info, in: section))
             return .private
         case .tab(let gap):
-            showInsertionIndicator(in: .tabs, gap: gap, at: location(of: info, in: .tabs))
+            showInsertionIndicator(in: receivingSection, gap: gap, at: location(of: info, in: receivingSection))
             return .private
         case .url(_, let gap):
             showInsertionIndicator(in: .tabs, gap: gap, at: location(of: info, in: .tabs))
@@ -475,9 +481,12 @@ final class TabSidebarListViewController: NSViewController {
 
     /// A line between rows, or on the pinned grid a bar beside the tile on the pointer's row.
     private func showInsertionIndicator(in section: Section, gap: Int?, at location: NSPoint) {
-        let spacing = TabSidebarMetrics.rowSpacing
+        let spacing = section == .pinned ? TabSidebarPinnedGrid.spacing : TabSidebarMetrics.rowSpacing
         let frames = rowFrames(section)
         let thickness = TabSidebarMetrics.insertionIndicatorHeight
+        if frames.isEmpty, gap != nil, showInsertionIndicatorAboveNewTab() {
+            return
+        }
         let collectionView = list(section).collectionView
         if insertionIndicator.superview !== collectionView {
             collectionView.addSubview(insertionIndicator)
@@ -497,6 +506,22 @@ final class TabSidebarListViewController: NSViewController {
         }
         insertionIndicator.frame = NSRect(x: rowFrame.minX, y: y - thickness / 2, width: rowFrame.width, height: thickness)
         insertionIndicator.isHidden = false
+    }
+
+    /// With no tabs yet to drop between, the first one lands just above New Tab; the line goes there.
+    private func showInsertionIndicatorAboveNewTab() -> Bool {
+        let collectionView = tabsList.collectionView
+        guard let button = collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.newTabKind)
+            .compactMap({ ($0 as? TabSidebarNewTabFooter)?.button }).first else { return false }
+        if insertionIndicator.superview !== collectionView {
+            collectionView.addSubview(insertionIndicator)
+        }
+        let frame = button.convert(button.bounds, to: collectionView)
+        let thickness = TabSidebarMetrics.insertionIndicatorHeight
+        let y = frame.minY - TabSidebarMetrics.rowSpacing / 2
+        insertionIndicator.frame = NSRect(x: frame.minX, y: y - thickness / 2, width: frame.width, height: thickness)
+        insertionIndicator.isHidden = false
+        return true
     }
 
     fileprivate func performDrop(_ info: NSDraggingInfo) -> Bool {
@@ -679,7 +704,9 @@ private final class TabSidebarCollectionView: NSCollectionView {
         if hasPinnedSection, let section = children?.first as? NSObject, section.responds(to: setLabel) {
             section.perform(setLabel, with: pinnedTabsLabel)
         }
-        return children
+        // Supplementary views aren't among a collection view's accessibility children; New Tab is one, at the foot.
+        let footers = visibleSupplementaryViews(ofKind: TabSidebarListLayout.newTabKind).compactMap { ($0 as? TabSidebarNewTabFooter)?.button }
+        return (children ?? []) + footers
     }
 }
 
@@ -726,38 +753,12 @@ final class TabSidebarNewTabFooter: NSView, NSCollectionViewElement {
 
 extension TabSidebarPlateButton {
     static func newTab() -> TabSidebarPlateButton {
-        // PROTOTYPE: with only pinned tabs in the sidebar, New Tab opens a pinned tab and says so.
-        let isPinned = NSApp.delegateTyped.appearancePreferences.tabSidebarSplitsPinnedTabs
-        let glyph = isPinned ? Self.pinAddGlyph : DesignSystemImages.Glyphs.Size16.add
-        let button = TabSidebarPlateButton(glyph: glyph, cornerRadius: TabSidebarMetrics.cornerRadius)
+        let button = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.add, cornerRadius: TabSidebarMetrics.cornerRadius)
         button.restColor = .controlsFillPrimary
-        button.label = isPinned ? "New Pinned Tab" : UserText.mainMenuFileNewTab
+        button.label = UserText.mainMenuFileNewTab
         button.setAccessibilityIdentifier("TabSidebar.newTabButton")
         return button
     }
-}
-
-extension TabSidebarPlateButton {
-    /// PROTOTYPE: Pin-16 with a small plus knocked into its empty top-right corner, until the design system has one.
-    static let pinAddGlyph: NSImage = {
-        let size = NSSize(width: 16, height: 16)
-        let image = NSImage(size: size, flipped: true) { _ in
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            DesignSystemImages.Glyphs.Size16.pin.draw(in: NSRect(origin: .zero, size: size))
-            // Clear a ring around the plus so it reads as an accessory, not part of the pin.
-            context.setBlendMode(.clear)
-            context.fillEllipse(in: CGRect(x: 9.25, y: -0.75, width: 7.5, height: 7.5))
-            context.setBlendMode(.normal)
-            context.setStrokeColor(NSColor.black.cgColor)
-            context.setLineWidth(1.25)
-            context.setLineCap(.round)
-            context.strokeLineSegments(between: [CGPoint(x: 13, y: 0.75), CGPoint(x: 13, y: 5.25),
-                                                 CGPoint(x: 10.75, y: 3), CGPoint(x: 15.25, y: 3)])
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }()
 }
 
 // MARK: - Layout
@@ -804,10 +805,10 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         switch section {
         case .pinned:
             guard counts.pinned > 0 else { return 0 }
-            let rows = pinnedGrid(width: width)?.height(tileCount: counts.pinned) ?? rowsHeight(counts.pinned)
+            let rows = pinnedGrid(width: width)?.height(tileCount: counts.pinned) ?? rowsHeight(counts.pinned, spacing: TabSidebarPinnedGrid.spacing)
             return 2 * metrics.listTopPadding + rows + 1
         case .tabs:
-            return metrics.listTopPadding + metrics.listBottomPadding + (counts.tabs > 0 ? rowsHeight(counts.tabs) : 0)
+            return metrics.listTopPadding + metrics.listBottomPadding + (counts.tabs > 0 ? rowsHeight(counts.tabs, spacing: metrics.rowSpacing) : 0)
         }
     }
 
@@ -819,8 +820,8 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         max(0, width - 2 * horizontalPadding)
     }
 
-    private func rowsHeight(_ count: Int) -> CGFloat {
-        CGFloat(count) * TabSidebarMetrics.rowHeight + CGFloat(count - 1) * TabSidebarMetrics.rowSpacing
+    private func rowsHeight(_ count: Int, spacing: CGFloat) -> CGFloat {
+        CGFloat(count) * TabSidebarMetrics.rowHeight + CGFloat(count - 1) * spacing
     }
 
     /// The pinned tiles' geometry at this list width, while pinned tabs show as a grid.
@@ -864,7 +865,8 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
             }
             y += grid.height(tileCount: counts.pinned)
         } else {
-            addRows(count: counts.pinned, section: 0, spacing: metrics.rowSpacing)
+            // PROTOTYPE: pinned rows in the rail sit as far apart as the open sidebar's pinned tiles.
+            addRows(count: counts.pinned, section: 0, spacing: TabSidebarPinnedGrid.spacing)
         }
         // PROTOTYPE: with only pinned tabs in the sidebar, nothing follows the pins to set apart.
         if counts.pinned > 0, !NSApp.delegateTyped.appearancePreferences.tabSidebarSplitsPinnedTabs {

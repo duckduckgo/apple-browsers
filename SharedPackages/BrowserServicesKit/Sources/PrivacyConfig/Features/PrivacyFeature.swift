@@ -675,6 +675,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Local SKILL.md skills offered to Duck.ai, and the sidebar chips built from them. Same name as on Windows.
     /// https://app.asana.com/1/137249556945/project/1216952547341829/task/1216952663396294
     case sidebarSkills
+
+    /// Entry points that open Duck.ai's import of chats from other AI chat apps.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221422775645423
+    case chatImport
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool

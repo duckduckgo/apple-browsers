@@ -583,19 +583,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private func makeExtensionsPromoDelegate(offersDiscovery: Bool = true) -> ExtensionsPromoDelegate {
         ExtensionsPromoDelegate(
-            decider: PasswordManagerPromoOfferDecider(
-                availability: webExtensionAvailability,
-                featureFlagger: featureFlagger,
-                webExtensionManager: { [weak self] in self?.webExtensionManager },
-                detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger)
-            ),
+            decider: makePasswordManagerPromoOfferDecider(),
             offersDiscovery: offersDiscovery,
-            offerChanges: featureFlagger.updatesPublisher
-                .merge(with: NotificationCenter.default.publisher(for: .chromeWebStoreExtensionChanged).asVoid())
-                .merge(with: NotificationCenter.default.publisher(for: .dataImportComplete).asVoid())
-                .merge(with: NotificationCenter.default.publisher(for: .dataImportStarted).asVoid())
-                .eraseToAnyPublisher()
+            offerChanges: passwordManagerPromoOfferChanges
         )
+    }
+
+    @MainActor
+    func makePasswordManagerPromoOfferDecider() -> PasswordManagerPromoOfferDecider {
+        PasswordManagerPromoOfferDecider(
+            availability: webExtensionAvailability,
+            featureFlagger: featureFlagger,
+            webExtensionManager: { [weak self] in self?.webExtensionManager },
+            detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger)
+        )
+    }
+
+    /// Fires when the password manager offer may have changed.
+    var passwordManagerPromoOfferChanges: AnyPublisher<Void, Never> {
+        featureFlagger.updatesPublisher
+            .merge(with: NotificationCenter.default.publisher(for: .chromeWebStoreExtensionChanged).asVoid())
+            .merge(with: NotificationCenter.default.publisher(for: .dataImportComplete).asVoid())
+            .merge(with: NotificationCenter.default.publisher(for: .dataImportStarted).asVoid())
+            .eraseToAnyPublisher()
     }
 
     lazy var vpnUpsellUserDefaultsPersistor: VPNUpsellUserDefaultsPersistor = {

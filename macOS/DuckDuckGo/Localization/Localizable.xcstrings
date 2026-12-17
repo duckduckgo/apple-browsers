@@ -137361,6 +137361,30 @@
         }
       }
     },
+    "webExtensions.promo.emptyState.button" : {
+      "comment" : "Button under the Passwords panel empty state for adding a password manager extension",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add a Password Manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.emptyState.install.caption" : {
+      "comment" : "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like %@ now work in DuckDuckGo."
+          }
+        }
+      }
+    },
     "webExtensions.promo.install.button" : {
       "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
       "extractionState" : "extracted_with_value",

@@ -22,6 +22,7 @@ extension PromoServiceFactory {
 
     static let extensionsPasswordSettingsPromoID = "extensions-password-settings"
     static let extensionsImportFlowPromoID = "extensions-import-flow"
+    static let extensionsPasswordsEmptyStatePromoID = "extensions-passwords-empty-state"
 
     /// Extensions promo at the top of Passwords & Autofill settings. The sync setup promo goes first there; this one shows when it doesn't.
     @MainActor
@@ -47,6 +48,19 @@ extension PromoServiceFactory {
             promoType: PromoType(.inlineTip),
             context: .global,
             delegate: dependencies.extensionsImportFlowPromoDelegate
+        )
+    }
+
+    /// Extensions promo under the Passwords panel empty state.
+    @MainActor
+    static func extensionsPasswordsEmptyState(dependencies: PromoDependencies) -> Promo {
+        InternalPromo(
+            id: extensionsPasswordsEmptyStatePromoID,
+            triggers: [.passwordsPanelOpened, .passwordsPanelEmptyStateShown, .extensionsPromoBecameEligible],
+            initiated: .app,
+            promoType: PromoType(.emptyStateMessage),
+            context: .global,
+            delegate: dependencies.extensionsPasswordsEmptyStatePromoDelegate
         )
     }
 }

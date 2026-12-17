@@ -323,7 +323,7 @@ class PlanTaskTests(unittest.TestCase):
     def test_unmatched_notice_offers_to_postpone(self):
         [action] = rules.plan_task(task(), [], [], FakeFacts(), TODAY)
 
-        self.assertIn("Set Last reviewed to a later date", action.html_text)
+        self.assertIn("Move the due date later", action.html_text)
 
     def test_on_for_everyone_waits_four_weeks_at_full_rollout(self):
         def plan(history):

@@ -238,8 +238,8 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
 
 
 CLEANUP_WORKFLOW = "the Feature Flag Cleanup workflow then removes it and opens the PR."
-POSTPONE = "Not now? Set Last reviewed to a later date"
-POSTPONE_OR_KEEP = f"{POSTPONE}, or Is permanent to True if the flag stays."
+POSTPONE = "Not now? Move the due date later"
+POSTPONE_OR_KEEP = f"{POSTPONE}, or set Is permanent to True if the flag stays."
 
 
 def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
@@ -320,7 +320,7 @@ def render_report(items: Iterable[Action], today: datetime.date) -> str:
     lines = [f'<li><a data-asana-gid="{item.task_gid}"/>: {item.html_text}</li>'
              for item in sorted(items, key=lambda item: (item.html_text, item.task_gid))]
     body = f"<ul>{''.join(lines)}</ul>" if lines else "Nothing to report."
-    return (f"<body>Kept by the weekly registry maintenance job, which rewrites this description on each run. "
+    return (f"<body>Kept by the registry maintenance job, which rewrites this description on each run. "
             f"Last run: {today}.\n{body}</body>")
 
 

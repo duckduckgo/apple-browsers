@@ -458,6 +458,13 @@ class AsanaTaskTests(unittest.TestCase):
         self.assertEqual(author.due_on, datetime.date(2027, 2, 1))
         self.assertEqual(asana_registry.registry_task({**raw, "html_notes": ""}, "99").owner_gid, "99")
 
+    def test_an_owner_line_with_several_people_names_the_first_one(self):
+        notes = ('<body><strong>Owner:</strong> <a href="u" data-asana-gid="42" data-asana-accessible="true" '
+                 'data-asana-type="user">@First</a>; <a href="v" data-asana-gid="43" data-asana-type="user">@Second'
+                 '</a>\n<strong>Flag name:</strong> <code>f</code></body>')
+
+        self.assertEqual(asana_registry.author_gid(notes), "42")
+
 
 class PrivacyConfigHistoryTests(unittest.TestCase):
     LAYOUTS = {

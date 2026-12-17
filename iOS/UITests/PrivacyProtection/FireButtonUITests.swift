@@ -148,6 +148,10 @@ final class FireButtonUITests: UITestCase {
     }
 
     private func verifyOnlyOneBlankTab(file: StaticString = #filePath, line: UInt = #line) {
+        let tabSwitcher = app.browserWindow.buttons["Browser.Toolbar.Button.TabSwitcher"]
+        XCTAssertTrue(
+            tabSwitcher.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
+            "The tab switcher should become available after Fire clears.", file: file, line: line)
         app.openTabSwitcher(file: file, line: line)
         assertOnePrivateTab(file: file, line: line)
         let tab = app.tabCell(at: 0).buttons["TabSwitcher.Tab.Open"]

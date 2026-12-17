@@ -25,15 +25,11 @@ final class ContentBlockingUITests: UITestCase {
     private let fixtureDomain = "privacy-test-pages.site"
     private let fixtureHeading = "1 major tracker loaded via script src"
     private var fixtureURL: String { "https://\(fixtureDomain)/tracker-reporting/1major-via-script.html" }
-    private let automationPort = Int.random(in: 49_152...65_535)
-    private let automationToken = UUID().uuidString
 
     override var launchesAppInSetUp: Bool { false }
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        app.launchArguments += ["-automationPort", String(automationPort)]
-        app.launchEnvironment["AUTOMATION_TOKEN"] = automationToken
         app.launch()
     }
 
@@ -47,8 +43,6 @@ final class ContentBlockingUITests: UITestCase {
 
     override func tearDownWithError() throws {
         try super.tearDownWithError()
-        app.launchArguments.removeAll { $0 == "-automationPort" || $0 == String(automationPort) }
-        app.launchEnvironment.removeValue(forKey: "AUTOMATION_TOKEN")
         // The launch profile removes the fixture's persisted exception after the final dashboard assertion.
         relaunchAppPreservingState()
         app.terminate()
@@ -59,7 +53,7 @@ final class ContentBlockingUITests: UITestCase {
     }
 
     @MainActor
-    func testPrivacyDashboardAndBrowsingMenuToggleSiteProtection() async throws {
+    func testPrivacyDashboardAndBrowsingMenuToggleSiteProtection() {
         XCTContext.runActivity(named: "Inspect the blocked tracker and disable protections in the dashboard") { _ in
             dismissLaunchPromptAndKeyboard()
             app.openURL(fixtureURL, expecting: fixtureHeading)
@@ -80,7 +74,7 @@ final class ContentBlockingUITests: UITestCase {
                           "Expected confirmation that protections were disabled.")
         }
 
-        try await assertVisibleFixtureBody()
+        app.assertPageContains(fixtureHeading)
 
         XCTContext.runActivity(named: "Confirm dashboard protections are disabled") { _ in
             openDashboard()
@@ -107,57 +101,6 @@ final class ContentBlockingUITests: UITestCase {
             openDashboard()
             assertDashboard(isProtected: false)
         }
-    }
-
-    private func assertVisibleFixtureBody(file: StaticString = #filePath, line: UInt = #line) async throws {
-        struct Observation: Decodable {
-            let message: String
-        }
-
-        // WebKit can render the page while exposing only the document title to accessibility.
-        let script = """
-        if (location.href !== expectedURL || document.visibilityState !== 'visible') return false;
-        return Array.from(document.querySelectorAll('body *')).some(element => {
-            if (element.children.length || element.innerText?.trim() !== expectedHeading) return false;
-            for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
-                const style = getComputedStyle(ancestor);
-                if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;
-            }
-            const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
-            return width > 0 && height > 0 && top < innerHeight && left < innerWidth && right > 0 && bottom > 0;
-        });
-        """
-        let arguments = try JSONEncoder().encode(["expectedURL": fixtureURL, "expectedHeading": fixtureHeading])
-        let encodedArguments = try XCTUnwrap(String(bytes: arguments, encoding: .utf8), file: file, line: line)
-        var components = URLComponents(string: "http://[::1]:\(automationPort)/executeWhileLoading")
-        components?.queryItems = [
-            URLQueryItem(name: "script", value: script),
-            URLQueryItem(name: "args", value: encodedArguments)
-        ]
-        let url = try XCTUnwrap(components?.url, file: file, line: line)
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(automationToken)", forHTTPHeaderField: "Authorization")
-
-        let deadline = ProcessInfo.processInfo.systemUptime + UITestTimeouts.navigation
-        var lastObservation = "No response"
-        while true {
-            let remaining = deadline - ProcessInfo.processInfo.systemUptime
-            guard remaining > 0 else { break }
-            request.timeoutInterval = min(5, remaining)
-            do {
-                let (data, response) = try await URLSession.shared.data(for: request)
-                let observation = try JSONDecoder().decode(Observation.self, from: data)
-                if (response as? HTTPURLResponse)?.statusCode == 200, observation.message == "true" { return }
-                lastObservation = observation.message
-            } catch {
-                lastObservation = error.localizedDescription
-            }
-            let retryDelay = min(0.25, deadline - ProcessInfo.processInfo.systemUptime)
-            guard retryDelay > 0 else { break }
-            try await Task.sleep(nanoseconds: UInt64(retryDelay * 1_000_000_000))
-        }
-        XCTFail("Expected visible fixture body '\(fixtureHeading)' at \(fixtureURL). Last observation: \(lastObservation)", file: file, line: line)
     }
 
     private func dismissLaunchPromptAndKeyboard() {

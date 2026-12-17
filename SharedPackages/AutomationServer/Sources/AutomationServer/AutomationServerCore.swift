@@ -285,10 +285,6 @@ public final class AutomationServerCore {
     }
 
     public func processContentWhenReady(content: Data) async -> ConnectionResultWithPath {
-        if provider.isLoading, isExecuteWhileLoadingRequest(content) {
-            // The normal handler still validates the bearer before executing any script.
-            return await handleConnection(content)
-        }
         let timeout = Date().addingTimeInterval(30) // 30 second timeout
         while provider.isLoading {
             guard Date() < timeout else {
@@ -299,13 +295,6 @@ public final class AutomationServerCore {
             try? await Task.sleep(nanoseconds: 200_000_000) // 0.2 seconds
         }
         return await handleConnection(content)
-    }
-
-    private func isExecuteWhileLoadingRequest(_ content: Data) -> Bool {
-        guard let request = String(data: content, encoding: .utf8),
-              let (method, path) = extractMethodAndPath(from: request),
-              method == "POST" else { return false }
-        return URLComponents(string: path)?.path == "/executeWhileLoading"
     }
 
     public func handleConnection(_ content: Data) async -> ConnectionResultWithPath {
@@ -335,8 +324,8 @@ public final class AutomationServerCore {
                 Logger.automationServer.error("Unauthorized request - invalid or missing auth token")
                 return ("unauthorized", .failure(.unauthorized))
             }
-        } else if ["/clearWebsiteData", "/executeWhileLoading"].contains(url.path) {
-            Logger.automationServer.error("Unauthorized request to \(url.path) - automation token is not configured")
+        } else if url.path == "/clearWebsiteData" {
+            Logger.automationServer.error("Unauthorized website data clearing request - automation token is not configured")
             return ("unauthorized", .failure(.unauthorized))
         }
 
@@ -400,7 +389,7 @@ public final class AutomationServerCore {
         case "/navigate":
             guard method == "GET" || method == "POST" else { return .failure(.methodNotAllowed) }
             return navigate(url: url)
-        case "/execute", "/executeWhileLoading":
+        case "/execute":
             guard method == "POST" else { return .failure(.methodNotAllowed) }
             return await execute(url: url)
         case "/getUrl":

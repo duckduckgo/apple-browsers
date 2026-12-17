@@ -45,6 +45,40 @@ struct OnboardingConfigurationTests {
         #expect(noAI?["steps"] as? [String] == ["makeDefaultSingle", "aiSearchSettings"])
     }
 
+    @available(macOS 13, *)
+    @Test("Without customization, init omits the customize entry", .timeLimit(.minutes(1)))
+    func encodesWithoutCustomize() throws {
+        let json = try encode(makeConfiguration(paths: nil))
+        let stepDefinitions = try #require(json["stepDefinitions"] as? [String: Any])
+
+        #expect(stepDefinitions["customize"] == nil)
+        #expect(Set(stepDefinitions.keys) == ["systemSettings", "getStarted"])
+    }
+
+    @available(macOS 13, *)
+    @Test("Customization uses the page's row and colour names in both onboarding flows", .timeLimit(.minutes(1)))
+    func encodesCustomizeInBothFlows() throws {
+        let paths = OnboardingPaths(downloadReason: [
+            "noAI": OnboardingPath(steps: ["makeDefaultSingle", "customize"])
+        ])
+
+        for flowPaths in [nil, paths] {
+            var configuration = makeConfiguration(paths: flowPaths)
+            configuration.stepDefinitions.themeVariantCustomization = Customize(
+                rows: ["theme", "bookmarks", "session-restore", "home-shortcut"],
+                themeVariant: "slateBlue"
+            )
+
+            let json = try encode(configuration)
+            let stepDefinitions = try #require(json["stepDefinitions"] as? [String: Any])
+            let customize = try #require(stepDefinitions["customize"] as? [String: Any])
+
+            #expect(customize["rows"] as? [String] == ["theme", "bookmarks", "session-restore", "home-shortcut"])
+            #expect(customize["themeVariant"] as? String == "slateBlue")
+            #expect(Set(customize.keys) == ["rows", "themeVariant"])
+        }
+    }
+
     private func makeConfiguration(paths: OnboardingPaths?) -> OnboardingConfiguration {
         OnboardingConfiguration(
             stepDefinitions: StepDefinitions(systemSettings: SystemSettings(rows: []), getStarted: GetStarted(options: [])),

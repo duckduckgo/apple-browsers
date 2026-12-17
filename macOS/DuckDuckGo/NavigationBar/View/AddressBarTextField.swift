@@ -30,6 +30,7 @@ import PixelKit
 import Subscription
 import Suggestions
 import UIComponents
+import WebExtensions
 
 protocol AddressBarTextFieldFocusDelegate: AnyObject {
     func addressBarDidFocus(_ addressBarTextField: AddressBarTextField)
@@ -485,6 +486,11 @@ final class AddressBarTextField: NSTextField {
         if case .aiChatCell = selectedRowContent {
             openAIChatWithPrompt(inputMethod: .keyboard)
             hideSuggestionWindow()
+            return
+        }
+
+        if case .passwordManagerPromo(let listing, _) = selectedRowContent {
+            openPasswordManagerPromo(listing)
             return
         }
 
@@ -1630,8 +1636,21 @@ extension AddressBarTextField: SuggestionViewControllerDelegate {
             return
         }
 
+        if case .passwordManagerPromo(let listing, _) = selectedRowContent {
+            openPasswordManagerPromo(listing)
+            return
+        }
+
         fireSuggestionSubmittedPixel(inputMethod: .mouse, selectedSuggestionCategory: selectedSuggestionCategory)
         navigate(suggestion: selectedSuggestion)
+    }
+
+    private func openPasswordManagerPromo(_ listing: ChromeWebStoreListing) {
+        // Hides the suggestions and puts the page's address back.
+        clearValue()
+        tabCollectionViewModel?.selectedTabViewModel?.lastAddressBarTextFieldValue = nil
+        updateValue(selectedTabViewModel: nil, addressBarString: nil)
+        Application.appDelegate.windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 
 }

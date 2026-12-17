@@ -91,6 +91,7 @@ struct PromoServiceFactory {
             extensionsPasswordSettings(dependencies: dependencies),
             extensionsImportFlow(dependencies: dependencies),
             extensionsPasswordsEmptyState(dependencies: dependencies),
+            extensionsAddressBar(dependencies: dependencies),
             bookmarksBarSync(dependencies: dependencies),
             bookmarkAddedSync(dependencies: dependencies),
             bookmarksEmptyStateImportSync(dependencies: dependencies),

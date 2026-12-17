@@ -137325,6 +137325,30 @@
         }
       }
     },
+    "webExtensions.promo.addressBar.subtitle" : {
+      "comment" : "Subtitle of the promo row above the address bar suggestions that offers to add a password manager extension",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Password manager extensions now work in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.addressBar.title" : {
+      "comment" : "Title of the promo row above the address bar suggestions that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add the %@ Extension"
+          }
+        }
+      }
+    },
     "webExtensions.promo.discover.button" : {
       "comment" : "Button in the extensions promo that opens the Extensions settings pane",
       "extractionState" : "extracted_with_value",

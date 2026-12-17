@@ -282,6 +282,10 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
             webExtensionPageStubUserScript = nil
         }
 
+        if let applePayPaymentRequestUserScript = ApplePayPaymentRequestUserScript.make(featureFlagger: featureFlagger) {
+            userScripts.append(applePayPaymentRequestUserScript)
+        }
+
         if sourceProvider.webExtensionAvailability?.isAutoconsentExtensionAvailable != true {
             userScripts.append(autoconsentUserScript)
         }

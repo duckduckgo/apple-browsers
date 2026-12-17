@@ -23,6 +23,7 @@ import PrivacyConfig
 import Core
 import ContentScopeScripts
 import FeatureFlags_iOS
+import PixelKit
 
 class FeatureFlagsSettingViewModel: ObservableObject {
 
@@ -80,6 +81,11 @@ class FeatureFlagsSettingViewModel: ObservableObject {
         return experiment.cohortType?.cohorts.map { $0.rawValue } ?? []
     }
 
+    /// Debug builds enroll a forced cohort for real; other builds only return it.
+    var enrollsForcedCohorts: Bool {
+        (featureFlagger as? DefaultFeatureFlagger)?.enrollForcedCohorts == true
+    }
+
     func setExperimentCohort(for experiment: any FeatureFlagDescribing, cohort: String) {
         featureFlagger.localOverrides?.setExperimentCohortOverride(for: experiment, cohort: cohort)
         objectWillChange.send()
@@ -87,6 +93,23 @@ class FeatureFlagsSettingViewModel: ObservableObject {
 
     func getCurrentCohort(for experiment: any FeatureFlagDescribing) -> String? {
         return featureFlagger.localOverrides?.experimentOverride(for: experiment) ?? defaultExperimentCohort(for: experiment)
+    }
+
+    func resetAndEnrollOnNextTrigger(for experiment: any FeatureFlagDescribing, cohort: String) {
+        featureFlagger.localOverrides?.resetExperimentCohortOverride(for: experiment, cohort: cohort)
+        objectWillChange.send()
+    }
+
+    func forcedCohort(for experiment: any FeatureFlagDescribing) -> CohortID? {
+        featureFlagger.localOverrides?.experimentOverride(for: experiment)
+    }
+
+    func enrolledCohort(for experiment: any FeatureFlagDescribing) -> CohortID? {
+        featureFlagger.assignedCohort(for: experiment)?.rawValue
+    }
+
+    func resetExperimentPixelHistory() {
+        PixelKit.shared?.clearFrequencyHistoryForExperimentPixels()
     }
 
     func resetOverride(for flag: any FeatureFlagDescribing) {

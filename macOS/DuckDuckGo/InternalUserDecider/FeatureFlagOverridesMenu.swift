@@ -18,6 +18,7 @@
 
 import AppKit
 import FeatureFlags_macOS
+import PixelKit
 import PrivacyConfig
 
 final class FeatureFlagOverridesMenu: NSMenu {
@@ -67,6 +68,9 @@ final class FeatureFlagOverridesMenu: NSMenu {
 
                 sectionHeader(title: "Experiments")
                 experimentFeatureMenuItems()
+                if enrollsForcedCohorts {
+                    NSMenuItem(title: "Reset Experiment Pixel History", action: #selector(resetExperimentPixelHistory(_:)), target: self)
+                }
                 NSMenuItem.separator()
                 resetAllOverridesMenuItem()
             }
@@ -212,6 +216,15 @@ final class FeatureFlagOverridesMenu: NSMenu {
         featureFlagger.localOverrides?.setExperimentCohortOverride(for: experimentFeature, cohort: cohort)
     }
 
+    @objc func resetAndEnrollOnNextTrigger(_ sender: NSMenuItem) {
+        guard case let (experiment, cohort)? = sender.representedObject as? (FeatureFlag, String) else { return }
+        featureFlagger.localOverrides?.resetExperimentCohortOverride(for: experiment, cohort: cohort)
+    }
+
+    @objc func resetExperimentPixelHistory(_ sender: NSMenuItem) {
+        PixelKit.shared?.clearFrequencyHistoryForExperimentPixels()
+    }
+
     @objc func resetOverride(_ sender: NSMenuItem) {
         guard let featureFlag = sender.representedObject as? FeatureFlag else { return }
         featureFlagger.localOverrides?.clearOverride(for: featureFlag)
@@ -227,7 +240,16 @@ final class FeatureFlagOverridesMenu: NSMenu {
         return "\(flag.rawValue)"
     }
 
+    /// Debug builds enroll a forced cohort for real; other builds only return it.
+    private var enrollsForcedCohorts: Bool {
+        (featureFlagger as? DefaultFeatureFlagger)?.enrollForcedCohorts == true
+    }
+
     private func experimentMenuItemTitle(for flag: FeatureFlag) -> String {
+        if enrollsForcedCohorts {
+            let enrolled = featureFlagger.assignedCohort(for: flag)?.rawValue ?? "none"
+            return "\(flag.rawValue) (forced: \(experimentOverrideValue(for: flag)), enrolled: \(enrolled))"
+        }
         return "\(flag.rawValue) (default: \(defaultExperimentValue(for: flag)), override: \(experimentOverrideValue(for: flag)))"
     }
 
@@ -295,7 +317,7 @@ final class FeatureFlagOverridesMenu: NSMenu {
         // Add cohort options
         for cohort in cohorts {
             let cohortItem = NSMenuItem(
-                title: "Cohort: \(cohort.rawValue)",
+                title: enrollsForcedCohorts ? "Switch Cohort → \(cohort.rawValue)" : "Cohort: \(cohort.rawValue)",
                 action: #selector(toggleExperimentFeatureFlag(_:)),
                 target: self
             )
@@ -309,9 +331,23 @@ final class FeatureFlagOverridesMenu: NSMenu {
 
         submenu.addItem(NSMenuItem.separator())
 
+        if enrollsForcedCohorts {
+            for cohort in cohorts {
+                let item = NSMenuItem(title: "Reset and Enroll on Next Trigger → \(cohort.rawValue)",
+                                      action: #selector(resetAndEnrollOnNextTrigger(_:)),
+                                      target: self)
+                item.representedObject = (flag, cohort.rawValue)
+                submenu.addItem(item)
+            }
+            submenu.addItem(NSMenuItem.separator())
+        }
+
         // "Remove Override" only if an override exists
         let removeOverrideItem = removeExperimentOverrideSubmenuItem(for: flag)
         removeOverrideItem.isHidden = currentOverride == nil
+        if enrollsForcedCohorts {
+            removeOverrideItem.title = "Clear"
+        }
 
         submenu.addItem(removeOverrideItem)
 

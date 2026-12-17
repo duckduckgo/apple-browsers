@@ -99,6 +99,13 @@ struct FeatureFlagsMenuView: View {
             ForEach(viewModel.experiments, id: \.self) { flag in
                 experimentRow(flag: flag)
             }
+            if viewModel.enrollsForcedCohorts {
+                Button(action: {
+                    viewModel.resetExperimentPixelHistory()
+                }, label: {
+                    Text(verbatim: "Reset Experiment Pixel History")
+                })
+            }
         }
     }
 
@@ -107,7 +114,9 @@ struct FeatureFlagsMenuView: View {
             VStack(alignment: .leading) {
                 Text(verbatim: flag.rawValue)
                     .font(.headline)
-                Text(verbatim: "Current cohort: \(viewModel.getCurrentCohort(for: flag) ?? "None")")
+                Text(verbatim: viewModel.enrollsForcedCohorts
+                     ? "Forced: \(viewModel.forcedCohort(for: flag) ?? "None"), enrolled: \(viewModel.enrolledCohort(for: flag) ?? "None")"
+                     : "Current cohort: \(viewModel.getCurrentCohort(for: flag) ?? "None")")
                     .font(.caption)
                     .foregroundColor(.gray)
                 if flag as? FeatureFlag == .blankFrameOptimizations {

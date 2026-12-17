@@ -1288,11 +1288,11 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
 
     @MainActor
     func testGetTabContentReturnsPDFTypeAndData() async throws {
-        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarPageContext(
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: NewTabPageDataModel.OmnibarPageContext(
             tabId: "tab-1", title: "Report", url: "https://example.com/report.pdf", favicon: nil,
             content: "", truncated: false, fullContentLength: 0,
             mimeType: "application/pdf", data: "JVBERi0="
-        )
+        ))
 
         let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "tab-1")
         let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)

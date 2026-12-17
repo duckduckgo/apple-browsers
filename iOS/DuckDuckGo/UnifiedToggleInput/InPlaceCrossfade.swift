@@ -31,9 +31,11 @@ enum InPlaceCrossfade {
     private static let revealKey = "inPlaceCrossfadeReveal"
 
     /// Hides the view behind a fading bitmap of how it looks now. The view stays hidden until `reveal`.
-    static func fadeOutCurrentLook(of view: UIView) {
+    /// `includesPendingChanges` redraws the view first, which costs a full render: pass it only for changes made
+    /// this turn that must stay out of the picture.
+    static func fadeOutCurrentLook(of view: UIView, includesPendingChanges: Bool = true) {
         guard let container = view.superview else { return }
-        let snapshot = frozenSnapshot(of: view)
+        let snapshot = frozenSnapshot(of: view, afterScreenUpdates: includesPendingChanges)
         UIView.performWithoutAnimation {
             snapshot.frame = view.frame
             snapshot.isUserInteractionEnabled = false
@@ -61,10 +63,9 @@ enum InPlaceCrossfade {
     }
 
     /// `snapshotView` returns a live replica that keeps mirroring SwiftUI content as it changes; a bitmap stays put.
-    /// Drawn after pending updates, so content just taken out of the look stays out of it.
-    private static func frozenSnapshot(of view: UIView) -> UIView {
+    private static func frozenSnapshot(of view: UIView, afterScreenUpdates: Bool) -> UIView {
         let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
-            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: afterScreenUpdates)
         }
         return UIImageView(image: image)
     }

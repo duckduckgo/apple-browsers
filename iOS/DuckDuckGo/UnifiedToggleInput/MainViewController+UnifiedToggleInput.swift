@@ -789,7 +789,7 @@ extension MainViewController {
         guard coordinator.isOmnibarSession, placement != coordinator.placement else { return }
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
-        backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
+        backdropView.map { InPlaceCrossfade.fadeOutCurrentLook(of: $0) }
         coordinator.placeOmnibarCardInPlace(at: placement, for: mode)
         viewCoordinator.focusedCardSlot.placeBesideBottomBar(placement)
         if let backdropView {
@@ -806,8 +806,11 @@ extension MainViewController {
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
         // The hatch rests on the card, so it moves with it instead of crossfading in place.
-        coordinator.contentViewController.holdEscapeHatch()
-        backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
+        let heldShownHatch = coordinator.contentViewController.holdEscapeHatch()
+        backdropView.map {
+            // Only a hatch in the pictured content is a pending change the picture must leave out.
+            InPlaceCrossfade.fadeOutCurrentLook(of: $0, includesPendingChanges: heldShownHatch && backdrop == .focusedContent)
+        }
         // The content crossfades in place, so its insets for the new card position apply at once.
         let glide = coordinator.contentViewController.placeContentWithoutAnimation {
             coordinator.placeOmnibarCard(at: placement, for: mode)

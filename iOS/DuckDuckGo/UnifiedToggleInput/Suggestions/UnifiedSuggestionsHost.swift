@@ -353,8 +353,8 @@ final class UnifiedSuggestionsHost {
         viewModel.setFireTab(value)
     }
 
-    /// Hides the escape hatch while the input card moves.
-    func holdEscapeHatch() {
+    /// Hides the escape hatch while the input card moves; returns whether a shown hatch went away.
+    func holdEscapeHatch() -> Bool {
         viewModel.holdEscapeHatch()
     }
 

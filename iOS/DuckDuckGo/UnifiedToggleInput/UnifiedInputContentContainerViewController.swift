@@ -382,8 +382,9 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     }
 
     /// Takes the escape hatch out of the content's look; `rideWithCard` brings it back with the card.
-    func holdEscapeHatch() {
-        unifiedSuggestionsHost?.holdEscapeHatch()
+    /// Returns whether the look changed.
+    func holdEscapeHatch() -> Bool {
+        unifiedSuggestionsHost?.holdEscapeHatch() ?? false
     }
 
     /// Content resting on the card, the escape hatch included, glides in with it.

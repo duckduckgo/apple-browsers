@@ -350,8 +350,11 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
         setEmbeddedEscapeHatchGeometry(nil)
     }
 
-    func holdEscapeHatch() {
+    /// Returns whether the hatch was showing, so the content's look changes.
+    func holdEscapeHatch() -> Bool {
+        let hidesShownHatch = escapeHatchPlacement != .hidden && !isEscapeHatchHeld
         withoutAnimation { isEscapeHatchHeld = true }
+        return hidesShownHatch
     }
 
     /// The held hatch comes back riding in with the card, so the ride's fade-in is its reveal.

@@ -219,11 +219,6 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
         monitor.incrementCalls(function: #function.cleaningFunctionName())
     }
 
-    func confirmAndDeleteAllData() async -> Bool {
-        monitor.incrementCalls(function: #function.cleaningFunctionName())
-        return true
-    }
-
     func deleteAllData() async -> Bool {
         monitor.incrementCalls(function: #function.cleaningFunctionName())
         return true

@@ -28,8 +28,7 @@ extension SyncPairingURL {
         guard !isSuggestionSelected,
               featureFlagger.isFeatureOn(.syncPairingUrl),
               syncService.featureFlags.contains(.connectFlows),
-              let url = URL(trimmedAddressBarString: addressBarQuery.trimmingCharacters(in: .whitespacesAndNewlines),
-                            useUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor)) else {
+              let url = URL.addressBarURL(from: addressBarQuery.trimmingCharacters(in: .whitespacesAndNewlines)) else {
             return nil
         }
         self.init(url: url)

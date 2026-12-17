@@ -1,5 +1,5 @@
 {
-  "originHash" : "3671d8cc21c6634833fdefed2d655a82c659d7ebcb3c294be7c37024b4bee99c",
+  "originHash" : "7b24edbd5df89736a1f85d86a4d51f21e5e606f7d4c5ade6fb680cb484d04e2c",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "branch" : "pr-releases/dominik/apple-pay-payment-request",
-        "revision" : "78e99db1bdb283588997c4e8791142937de3929a"
+        "revision" : "939729a13efd4229efadc66f35677e68938759fb",
+        "version" : "24.12.0"
       }
     },
     {
@@ -114,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "a6cf527b218b39fad618387f8bb087fa067c9b0e",
-        "version" : "9.12.1"
+        "revision" : "52fb749ab1900175441eec1329df5bd92106650e",
+        "version" : "9.13.0"
       }
     },
     {
@@ -267,8 +267,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/TrackerRadarKit.git",
       "state" : {
-        "revision" : "6ae7e79e77a4deb03fb5f21a73d701cae4132281",
-        "version" : "4.0.0"
+        "revision" : "5f10f47bafb944a9e81f0ea67d6e7981267de827",
+        "version" : "4.1.0"
       }
     },
     {

@@ -242,7 +242,8 @@ struct Launching: LaunchingHandling {
                                     onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(
                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore))
         let configurationService = RemoteConfigurationService()
-        let crashCollectionService = CrashCollectionService()
+        let crashReportPrompt = CrashReportPrompt()
+        let crashCollectionService = CrashCollectionService(crashReportPrompt: crashReportPrompt)
         let launchTimeMetricsService = LaunchTimeMetricsService()
         let hangMetricsService = HangMetricsService()
         let statisticsService = StatisticsService()
@@ -404,7 +405,8 @@ struct Launching: LaunchingHandling {
                 subscriptionPromoExistingUserCoordinator: subscriptionPromoExistingUserCoordinator,
                 userScriptsDependencies: contentBlockingService.userScriptsDependencies,
                 omniBarFocuser: omniBarFocuser,
-                promptExposureReporter: promptExposureReporter
+                promptExposureReporter: promptExposureReporter,
+                lastBackgroundDateProvider: { (try? backgroundDateStorage.lastBackgroundDate) ?? nil }
             )
         )
 
@@ -456,6 +458,7 @@ struct Launching: LaunchingHandling {
                                               freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                               profileStateManager: dbpService.profileStateManager,
                                               promoCoordinationService: promoCoordinationService,
+                                              crashReportPrompt: crashReportPrompt,
                                               mobileCustomization: mobileCustomization,
                                               productSurfaceTelemetry: productSurfaceTelemetry,
                                               whatsNewRepository: whatsNewRepository,
@@ -488,9 +491,12 @@ struct Launching: LaunchingHandling {
         let inactivityStateStore = InactivityNotificationStateStore(
             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore
         )
+        let launchSourceManager = launchSourceManager
+        OpenedWithIntentSignal.handler = { launchSourceManager.markOpenedWithIntent() }
         let notificationServiceManager = NotificationServiceManager(
             mainCoordinator: mainCoordinator,
             inactivityStateStore: inactivityStateStore,
+            launchSourceManager: launchSourceManager,
             handleAppAction: { action in
                 (UIApplication.shared.delegate as? AppDelegate)?.appStateMachine.handle(action)
             }

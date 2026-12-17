@@ -63,6 +63,7 @@ final class UTIFooterController {
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
     private var voiceUnavailableReason: String?
+    private var hasLongPressImageFailure = false
     static let voiceUnavailableDisplayDuration: TimeInterval = 4
     private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
     private var voiceUnavailableHide: DispatchWorkItem?
@@ -155,6 +156,7 @@ final class UTIFooterController {
         sharedFilesNotAttached = nil
         sharedFilesNotAttachedHide?.cancel()
         sharedFilesNotAttachedHide = nil
+        hasLongPressImageFailure = false
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -285,12 +287,25 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    func showLongPressImageFailure() {
+        hasLongPressImageFailure = true
+        applyCurrentState()
+    }
+
+    func clearLongPressImageFailure() {
+        guard hasLongPressImageFailure else { return }
+        hasLongPressImageFailure = false
+        applyCurrentState()
+    }
+
     func dismiss(_ id: UTIFooterItem.ID) {
         guard visibleIDs.contains(id), currentMessages.first(where: { $0.id == id })?.message.isDismissible == true else { return }
         beginDismissal()
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
+        case .longPressImageFailure:
+            hasLongPressImageFailure = false
         case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached: return
         case .modelSwitch:
             if modelSwitchNotice?.reason == .imageCreation {
@@ -494,6 +509,11 @@ final class UTIFooterController {
         if let promptOverLimit {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
+        }
+        if hasLongPressImageFailure {
+            let message = UTIFooterMessage(icon: .alert, title: UserText.imageMenuAttachFailed, subtitle: nil,
+                                           primaryAction: nil, isDismissible: true, titleStyle: .error)
+            items.append(.init(id: .longPressImageFailure, message: message))
         }
         items += temporaryErrors()
         if let modelSwitchNotice {

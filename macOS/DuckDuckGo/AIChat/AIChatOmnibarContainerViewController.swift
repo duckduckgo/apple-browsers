@@ -232,6 +232,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var backgroundViewBottomConstraint: NSLayoutConstraint?
     /// Re-set on theme changes, since the overlap is derived from the panel's corner radius.
     private var usageWarningTopConstraint: NSLayoutConstraint?
+    private var usageWarningBottomConstraint: NSLayoutConstraint?
+    /// Holds the card's height while it slides, when it no longer reaches the view's bottom.
+    private lazy var usageWarningSlideHeightConstraint = usageWarningCardView.heightAnchor.constraint(equalToConstant: 0)
+    /// Bumped per slide, so a slide that was overtaken leaves the constraints to the newer one.
+    private var usageWarningSlideGeneration = 0
 
     /// Mirrors the card's constraint so the reservation and the layout can't disagree.
     private var isUsageWarningVisible = false
@@ -411,6 +416,27 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// Callback when the passthrough height needs to be recalculated (e.g., when tools visibility changes)
     var onPassthroughHeightNeedsUpdate: (() -> Void)?
+
+    /// Same as `onPassthroughHeightNeedsUpdate`, but the host animates the resize in the current
+    /// animation context. Without it, the usage warning card doesn't slide.
+    var onPassthroughHeightNeedsAnimatedUpdate: (() -> Void)?
+
+    /// Matches the Duck.ai drawer's transition.
+    static let usageWarningSlideDuration: TimeInterval = 0.28
+    static let usageWarningSlideTimingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
+
+    /// While the card slides, the slide owns the panel's height: a resize that snaps mid-slide flickers.
+    private var isSlidingUsageWarning = false
+
+    private func notifyPassthroughHeightChanged() {
+        guard !isSlidingUsageWarning else { return }
+        onPassthroughHeightNeedsUpdate?()
+    }
+
+    private func notifySuggestionsHeightChanged(_ height: CGFloat) {
+        guard !isSlidingUsageWarning else { return }
+        onSuggestionsHeightChanged?(height)
+    }
 
     // MARK: - Tab Navigation Callbacks
 
@@ -969,7 +995,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         updateToolsLeadingConstraint()
         updateToolModeUI()
         updateReasoningPickerVisibility()
-        onPassthroughHeightNeedsUpdate?()
+        notifyPassthroughHeightChanged()
     }
 
     /// Switches the tools button's leading constraint between chaining after the upload button
@@ -1420,11 +1446,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let topConstraint = usageWarningCardView.topAnchor.constraint(equalTo: backgroundView.bottomAnchor,
                                                                      constant: -usageWarningOverlap)
         usageWarningTopConstraint = topConstraint
+        let cardBottomConstraint = usageWarningCardView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        usageWarningBottomConstraint = cardBottomConstraint
 
         NSLayoutConstraint.activate([
             usageWarningCardView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             usageWarningCardView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            usageWarningCardView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            cardBottomConstraint,
             topConstraint
         ])
 
@@ -1772,10 +1800,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         refreshUsageCard()
     }
 
-    private func setUsageWarningVisible(_ visible: Bool) {
+    private func setUsageWarningVisible(_ visible: Bool, animated: Bool = true) {
         if visible && !isShowingLauncherPromo {
             isLauncherPromoDeferred = true
         }
+        let wasVisible = isUsageWarningVisible
+        let previousReservation = usageWarningReservation
         let didChangeVisibility = applyUsageWarningVisibility(visible)
 
         // Reported off the reveal rather than the resolve: the message is resolved while the panel
@@ -1788,9 +1818,71 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         guard didChangeVisibility else { return }
 
-        onSuggestionsHeightChanged?(suggestionsHeight)
-        onPassthroughHeightNeedsUpdate?()
+        if animated, wasVisible != visible, canSlideUsageWarningCard {
+            slideUsageWarningCard(in: visible,
+                                  cardHeight: (visible ? usageWarningReservation : previousReservation) + usageWarningOverlap)
+            return
+        }
+
+        notifySuggestionsHeightChanged(suggestionsHeight)
+        notifyPassthroughHeightChanged()
         layoutShadowView()
+    }
+
+    /// Over host-drawn chrome the card would slide across the chrome rather than behind it.
+    private var canSlideUsageWarningCard: Bool {
+        omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+            && !hostDrawsChrome
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && view.window?.isVisible == true
+            // Opening resolves the card before the panel is shown, and must size it in one step.
+            && !view.isHiddenOrHasHiddenAncestor
+            && usageWarningTopConstraint != nil
+            && onPassthroughHeightNeedsAnimatedUpdate != nil
+    }
+
+    /// Duck.ai's drawer motion: the card slides out from (or back behind) the panel's bottom edge
+    /// while the panel grows or shrinks by the band, with no fade.
+    private func slideUsageWarningCard(in visible: Bool, cardHeight: CGFloat) {
+        guard let topConstraint = usageWarningTopConstraint,
+              let backgroundViewBottomConstraint else { return }
+
+        usageWarningSlideGeneration += 1
+        let generation = usageWarningSlideGeneration
+        let restingTop = -usageWarningOverlap
+        let tuckedTop = -cardHeight
+        let reservation = usageWarningReservation
+
+        // Start from where the card was before this change, which `applyUsageWarningVisibility` already moved.
+        usageWarningBottomConstraint?.isActive = false
+        usageWarningSlideHeightConstraint.constant = cardHeight
+        usageWarningSlideHeightConstraint.isActive = true
+        usageWarningCardView.isHidden = false
+        backgroundViewBottomConstraint.constant = visible ? 0 : -(cardHeight - usageWarningOverlap)
+        topConstraint.constant = visible ? tuckedTop : restingTop
+        view.layoutSubtreeIfNeeded()
+
+        isSlidingUsageWarning = true
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.usageWarningSlideDuration
+            context.timingFunction = Self.usageWarningSlideTimingFunction
+            backgroundViewBottomConstraint.animator().constant = -reservation
+            topConstraint.animator().constant = visible ? restingTop : tuckedTop
+            onPassthroughHeightNeedsAnimatedUpdate?()
+        } completionHandler: { [weak self] in
+            guard let self, generation == self.usageWarningSlideGeneration else { return }
+            self.isSlidingUsageWarning = false
+            self.usageWarningSlideHeightConstraint.isActive = false
+            self.usageWarningBottomConstraint?.isActive = true
+            self.usageWarningTopConstraint?.constant = -self.usageWarningOverlap
+            // A change during the slide wrote the band directly, and the slide's own target may have won.
+            self.backgroundViewBottomConstraint?.constant = -self.usageWarningReservation
+            self.usageWarningCardView.isHidden = !self.isUsageWarningVisible
+            // Settles anything that changed while the slide held the panel's height.
+            self.notifySuggestionsHeightChanged(self.suggestionsHeight)
+            self.notifyPassthroughHeightChanged()
+            self.layoutShadowView()
+        }
     }
 
     /// The layout half, without asking the host to resize: teardown resets heights itself and must
@@ -1861,10 +1953,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         isSuggestionsCollapsedByUnfocus = collapsed
         suggestionsView.isHidden = shouldSuppressSuggestions
         // The panel shrinks to a single line on unfocus, so the card goes with it.
-        setUsageWarningVisible(!collapsed && omnibarController.usageWarningViewModel?.warning != nil)
+        setUsageWarningVisible(!collapsed && omnibarController.usageWarningViewModel?.warning != nil, animated: false)
         suggestionsHeight = -1
         updateSuggestionsHeight(shouldSuppressSuggestions ? 0 : lastKnownSuggestionsHeight)
-        onPassthroughHeightNeedsUpdate?()
+        notifyPassthroughHeightChanged()
     }
 
     private var pixelSurface: AIChatPromptSuggestionsPixelSurface {
@@ -1934,7 +2026,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         suggestionsHeightConstraint?.constant = effectiveHeight
 
         // Notify about height change for container resize
-        onSuggestionsHeightChanged?(effectiveHeight)
+        notifySuggestionsHeightChanged(effectiveHeight)
     }
 
     /// Starts event monitoring. Call this when the view controller becomes visible.
@@ -2896,7 +2988,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         suggestionsHeight = -1
         updateSuggestionsHeight(suppress ? 0 : lastKnownSuggestionsHeight)
 
-        onPassthroughHeightNeedsUpdate?()
+        notifyPassthroughHeightChanged()
     }
 
     /// Pushes the unified attachments list (from `AddressBarSharedTextState.aiChatPanelAttachments`)
@@ -2965,7 +3057,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         suggestionsView.isHidden = suppress
         suggestionsHeight = -1
         updateSuggestionsHeight(suppress ? 0 : lastKnownSuggestionsHeight)
-        onPassthroughHeightNeedsUpdate?()
+        notifyPassthroughHeightChanged()
     }
 
     @objc private func modelPickerButtonClicked() {
@@ -3052,8 +3144,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         for item in items {
             switch item {
             case .model(let model, let subtitle, let isSelected):
-                menu.addItem(modelRow(for: model, subtitle: subtitle, isSelected: isSelected,
-                                      action: #selector(modelSelected(_:))))
+                // Disabled rather than picked and then dropping what the user staged.
+                let notice = isSelected ? nil : omnibarController.unsupportedAttachmentsNotice(for: model)
+                let row = modelRow(for: model, subtitle: notice ?? subtitle, isSelected: isSelected,
+                                   action: #selector(modelSelected(_:)))
+                row.isEnabled = notice == nil
+                menu.addItem(row)
             case .separator:
                 menu.addItem(.separator())
             case .sectionHeader(let title):
@@ -3090,7 +3186,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         return item
     }
 
-    /// Two-line row title: name plus an optional grey subtitle. Shared by the model and
+    /// Row title: name plus an optional grey subtitle. Shared by the model and
     /// reasoning-effort pickers so their rows match.
     private static func menuRowTitle(title: String, subtitle: String?) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
@@ -3265,7 +3361,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         updateSubmitButtonState(for: omnibarController.currentText)
         updateToolsLeadingConstraint()
-        onPassthroughHeightNeedsUpdate?()
+        notifyPassthroughHeightChanged()
     }
 
     private func applyTheme(theme: ThemeStyleProviding) {

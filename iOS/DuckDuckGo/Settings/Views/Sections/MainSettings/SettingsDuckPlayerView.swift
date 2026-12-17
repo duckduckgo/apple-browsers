@@ -91,14 +91,16 @@ struct SettingsDuckPlayerView: View {
                 // Duck Player Native UI
                 Section(footer: Text(UserText.duckPlayerSearchResultsFooter)) {
                     SettingsCellView(label: UserText.duckPlayerSearchResultsLabel,
-                                     accessory: .toggle(isOn: viewModel.duckPlayerNativeUISERPEnabled))
+                                     accessory: .toggle(isOn: viewModel.duckPlayerNativeUISERPEnabled),
+                                     accessoryAccessibilityIdentifier: "Settings.DuckPlayer.SearchResults.Toggle")
                                      .disabled(viewModel.shouldDisplayDuckPlayerContingencyMessage)
                 }
 
                 Section(footer: Text(UserText.duckPlayerYoutubeFooter)) {
                 SettingsPickerCellView(label: UserText.duckPlayerYoutubeLabel,
                                        options: NativeDuckPlayerYoutubeMode.allCases,
-                                       selectedOption: viewModel.duckPlayerNativeYoutubeModeBinding)
+                                       selectedOption: viewModel.duckPlayerNativeYoutubeModeBinding,
+                                       accessibilityIdentifier: "Settings.DuckPlayer.YouTubeMode")
                     .disabled(viewModel.shouldDisplayDuckPlayerContingencyMessage)
                 }
 

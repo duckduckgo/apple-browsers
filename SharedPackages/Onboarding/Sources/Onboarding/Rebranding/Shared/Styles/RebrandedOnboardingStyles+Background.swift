@@ -172,9 +172,9 @@ extension OnboardingRebranding.OnboardingStyles {
                                     #endif
                             }
                         }
-                        .ignoresSafeArea(.container, edges: backgroundType.extendsToScreenBottom ? .bottom : [])
                     )
                     .clipped()
+                    .ignoresSafeArea(.container, edges: backgroundType.extendsToScreenBottom ? .bottom : [])
                     .onPreferenceChange(BackgroundIllustrationHeightPreferenceKey.self) { height in
                         imageHeight = height
                     }

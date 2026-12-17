@@ -147,6 +147,10 @@ public final class DataBrokerProtectionManager {
 
     // MARK: - Debugging Features
 
+    func scheduledTasksRequest(_ request: ScheduledTasksRequest) async -> ScheduledTasksResponse? {
+        await ipcClient.scheduledTasksRequest(request)
+    }
+
     public func showAgentIPAddress() {
         ipcClient.openBrowser(domain: "https://www.whatismyip.com")
     }

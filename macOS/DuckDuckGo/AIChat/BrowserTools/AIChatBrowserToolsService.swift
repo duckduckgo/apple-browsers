@@ -19,6 +19,7 @@
 import AIChat
 import Combine
 import ConcurrencyExtensions
+import DataBrokerProtection_macOS
 import FeatureFlags_macOS
 import Foundation
 import History
@@ -43,6 +44,8 @@ final class AIChatBrowserToolsService {
     private let skillStore: (any AIChatSkillProviding)?
     private var lastIsSkillsEnabled: Bool
     private var skillChanges: AnyCancellable?
+    let scheduledTasks: ScheduledTasksService
+    private var scheduledTaskChanges: AnyCancellable?
     private var featureFlagChanges: AnyCancellable?
     private var fireBurns: AnyCancellable?
 
@@ -58,15 +61,20 @@ final class AIChatBrowserToolsService {
          bookmarkManager: BookmarkManager,
          permissionManager: PermissionManagerProtocol,
          skillStore: (any AIChatSkillProviding)? = nil,
+         scheduledTasks: ScheduledTasksService? = nil,
          tools: [any BrowserTool]? = nil) {
+        let scheduledTasks = scheduledTasks ?? ScheduledTasksService()
+        self.scheduledTasks = scheduledTasks
         let tools = tools ?? Self.defaultTools(windowControllersManager: windowControllersManager,
                                                historyCoordinator: historyCoordinator,
                                                bookmarkManager: bookmarkManager,
-                                               skillStore: skillStore)
+                                               skillStore: skillStore,
+                                               scheduledTasks: scheduledTasks)
         let configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger,
                                                             askToolNames: Set(tools.filter { $0.permissionMode == .ask }.map(\.name)),
                                                             hasSkillStore: skillStore != nil)
-        let catalog = BrowserToolCatalog(tools: tools, configuration: configuration)
+        let catalog = BrowserToolCatalog(tools: tools, configuration: configuration,
+                                         capabilities: ClientToolCapability.browserTools + [.loadUserSkill, .scheduleTask])
         let permissions = BrowserToolSitePermissions(permissionManager: permissionManager)
         let clientToolPermissions = ClientToolPermissionCoordinator(permissions: permissions)
         let instrumentation = BrowserToolsPixelInstrumentation(pixelFiring: PixelKit.shared)
@@ -91,6 +99,9 @@ final class AIChatBrowserToolsService {
                 self.pushSkillsListChanged()
             }
         }
+        self.scheduledTaskChanges = scheduledTasks.didChange.sink { [weak self] in
+            Task { @MainActor in await self?.pushScheduledTasksChanged() }
+        }
         self.featureFlagChanges = featureFlagger.updatesPublisher.sink { [weak self] in
             Task { @MainActor in
                 self?.pushClientToolsChangedIfNeeded()
@@ -110,7 +121,8 @@ final class AIChatBrowserToolsService {
     private static func defaultTools(windowControllersManager: WindowControllersManagerProtocol,
                                      historyCoordinator: HistoryCoordinating,
                                      bookmarkManager: BookmarkManager,
-                                     skillStore: (any AIChatSkillProviding)?) -> [any BrowserTool] {
+                                     skillStore: (any AIChatSkillProviding)?,
+                                     scheduledTasks: ScheduledTasksService) -> [any BrowserTool] {
         let reader = BrowserToolPageContentReader(windowControllersManager: windowControllersManager)
         let browserActions: [any BrowserTool] = [
             ListOpenTabsBrowserTool(windowControllersManager: windowControllersManager),
@@ -124,7 +136,8 @@ final class AIChatBrowserToolsService {
             CloseTabsBrowserTool(windowControllersManager: windowControllersManager),
             BookmarkTabBrowserTool(windowControllersManager: windowControllersManager, bookmarkManager: bookmarkManager),
             SearchDownloadsBrowserTool(),
-            SearchBookmarksBrowserTool(bookmarkManager: bookmarkManager)
+            SearchBookmarksBrowserTool(bookmarkManager: bookmarkManager),
+            ScheduleTaskBrowserTool(service: scheduledTasks)
         ]
         return browserActions + (skillStore.map { [LoadUserSkillBrowserTool(store: $0)] } ?? [])
     }
@@ -149,6 +162,36 @@ final class AIChatBrowserToolsService {
     func userSkillsList(isFireWindow: Bool) -> AIChatUserSkillsListResponse {
         guard let skillStore, isSkillsEnabled, !isFireWindow else { return .empty }
         return AIChatUserSkillsListResponse(publishing: skillStore.skills)
+    }
+
+    // MARK: - Scheduled tasks
+
+    /// The `scheduledTasks/list` reply. Empty when the flag is off or in Fire.
+    func scheduledTasksList(isFireWindow: Bool) async -> ScheduledTasksWirePayload {
+        guard isScheduledTasksAvailable, !isFireWindow else { return ScheduledTasksWirePayload(tasks: []) }
+        return ScheduledTasksWirePayload(tasks: await scheduledTasks.list())
+    }
+
+    /// The `scheduledTasks/update` reply: the list after the action, or nil when the request is malformed.
+    func scheduledTasksUpdate(params: Any, isFireWindow: Bool) async -> ScheduledTasksWirePayload? {
+        guard isScheduledTasksAvailable, !isFireWindow,
+              let params = params as? [String: Any],
+              let taskId = params["taskId"] as? String,
+              let action = (params["action"] as? String).flatMap(ScheduledTaskAction.init(rawValue:)),
+              let tasks = await scheduledTasks.update(taskId: taskId, action: action) else { return nil }
+        return ScheduledTasksWirePayload(tasks: tasks)
+    }
+
+    private var isScheduledTasksAvailable: Bool {
+        configuration.isToolEnabled(named: ClientToolCapability.scheduleTask.name)
+    }
+
+    private func pushScheduledTasksChanged() async {
+        guard isScheduledTasksAvailable else { return }
+        let payload = ScheduledTasksWirePayload(tasks: await scheduledTasks.list())
+        for pusher in livePushers {
+            pusher.pushScheduledTasksChanged(payload)
+        }
     }
 
     // MARK: - Pushes
@@ -211,6 +254,12 @@ protocol AIChatBrowserToolsPushing: AnyObject {
 
     /// Tells Duck.ai to request `skills/list` and `userSkills/list` again.
     func pushSkillsListChanged()
+
+    func pushScheduledTasksChanged(_ payload: ScheduledTasksWirePayload)
+}
+
+extension AIChatBrowserToolsPushing {
+    func pushScheduledTasksChanged(_ payload: ScheduledTasksWirePayload) {}
 }
 
 /// Maps browser-tools sub-features onto macOS feature flags. A tool's `name` is its sub-feature's
@@ -265,6 +314,7 @@ final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
         case .bookmarkTab: .aiChatBrowserToolBookmarkTab
         case .searchDownloads: .aiChatBrowserToolSearchDownloads
         case .searchBookmarks: .aiChatBrowserToolSearchBookmarks
+        case .scheduleTask: .aiChatBrowserToolScheduleTask
         case .requestAccess: nil // Not a tool: see `isRequestAccessEnabled`.
         }
     }

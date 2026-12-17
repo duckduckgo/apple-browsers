@@ -124,4 +124,19 @@ final class ScheduledTasksTests: XCTestCase {
         XCTAssertEqual(ScheduledTaskEvaluator.evaluate(task, observation: .init(inStock: false)).outcome, .ok)
         XCTAssertEqual(ScheduledTaskEvaluator.evaluate(task, observation: .init()).outcome, .failed)
     }
+
+    // MARK: Wire
+
+    func test_wirePayloadMatchesTheDuckAIContract() throws {
+        var task = watch(nextRunAt: now)
+        task.lastRun = .init(at: now, outcome: .conditionMet, summary: "Price dropped")
+        let data = try JSONEncoder().encode(ScheduledTasksWirePayload(tasks: [task]))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: [[String: Any]]])
+        let wire = try XCTUnwrap(json["tasks"]?.first)
+
+        XCTAssertEqual(wire["kind"] as? String, "priceWatch")
+        XCTAssertEqual(wire["status"] as? String, "active")
+        XCTAssertEqual(wire["nextRunAt"] as? String, "2027-01-15T08:00:00Z")
+        XCTAssertEqual((wire["lastRun"] as? [String: Any])?["outcome"] as? String, "conditionMet")
+    }
 }

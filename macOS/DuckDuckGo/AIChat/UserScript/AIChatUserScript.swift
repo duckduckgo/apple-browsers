@@ -20,6 +20,7 @@ import AIChat
 import Combine
 import Common
 import ConcurrencyExtensions
+import DataBrokerProtection_macOS
 import FoundationExtensions
 import Foundation
 import os.log
@@ -308,6 +309,17 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return self.browserTools?.userSkillsList(isFireWindow: !self.mayOfferSkills(to: message)) ?? AIChatUserSkillsListResponse.empty
             }
 
+        case .scheduledTasksList:
+            return { @MainActor [weak self] _, message in
+                guard let self, self.mayOfferSkills(to: message) else { return ScheduledTasksWirePayload(tasks: []) }
+                return await self.browserTools?.scheduledTasksList(isFireWindow: false) ?? ScheduledTasksWirePayload(tasks: [])
+            }
+        case .scheduledTasksUpdate:
+            return { @MainActor [weak self] params, message in
+                guard let self, self.mayOfferSkills(to: message) else { return nil }
+                return await self.browserTools?.scheduledTasksUpdate(params: params, isFireWindow: false)
+            }
+
         case .reportMetric:
             return handler.reportMetric
         case .togglePageContextTelemetry:
@@ -571,6 +583,12 @@ extension AIChatUserScript: AIChatBrowserToolsPushing {
         }
         broker.push(method: AIChatUserScriptMessages.skillsListChanged.rawValue, params: [String: String](), for: self, into: webView)
         Logger.aiChat.info("Skills list_changed pushed to \(webView.url?.host ?? "nil", privacy: .private)")
+    }
+
+    @MainActor
+    func pushScheduledTasksChanged(_ payload: ScheduledTasksWirePayload) {
+        guard handler.isFireWindowProvider?() != true, let webView, let broker, isClientToolsPage(webView.url) else { return }
+        broker.push(method: AIChatUserScriptMessages.scheduledTasksChanged.rawValue, params: payload, for: self, into: webView)
     }
 
     @MainActor

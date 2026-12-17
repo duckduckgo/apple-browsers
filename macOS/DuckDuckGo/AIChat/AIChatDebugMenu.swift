@@ -22,6 +22,7 @@ import DebugServer
 import AppKit
 import AppKitExtensions
 import ConcurrencyExtensions
+import DataBrokerProtection_macOS
 import os.log
 import Persistence
 
@@ -134,6 +135,13 @@ final class AIChatDebugMenu: NSMenu {
 
             NSMenuItem(title: "Browser Tools Panel", action: #selector(showBrowserToolsPanel))
                 .targetting(self)
+
+            NSMenuItem(title: "Scheduled Tasks")
+                .submenu(NSMenu(items: [
+                    NSMenuItem(title: "Add Sample Price Watch", action: #selector(addSampleScheduledTask)).targetting(self),
+                    NSMenuItem(title: "Run Due Jobs Now", action: #selector(runDueScheduledTasks)).targetting(self),
+                    NSMenuItem(title: "Print Run Log", action: #selector(printScheduledTasksRunLog)).targetting(self)
+                ]))
 #endif
         }
     }
@@ -149,6 +157,51 @@ final class AIChatDebugMenu: NSMenu {
         let coordinator = NSApp.delegateTyped.windowControllersManager
             .lastKeyMainWindowController?.mainViewController.aiChatCoordinator as? AIChatCoordinator
         coordinator?.showBrowserToolsDebugPanel()
+    }
+
+    // MARK: - Scheduled tasks
+
+    @MainActor
+    @objc private func addSampleScheduledTask() {
+        let service = NSApp.delegateTyped.aiChatBrowserToolsService.scheduledTasks
+        let sample = NewScheduledTask(kind: .priceWatch, title: "Sample price watch", url: "https://example.com", targetPrice: 100, intervalMinutes: 15)
+        Task { @MainActor in
+            switch await service.add(sample) {
+            case .success(let task): self.showScheduledTasksAlert("Added \(task.id)")
+            case .failure(let error): self.showScheduledTasksAlert("Could not add the job: \(error)")
+            }
+        }
+    }
+
+    @MainActor
+    @objc private func runDueScheduledTasks() {
+        let service = NSApp.delegateTyped.aiChatBrowserToolsService.scheduledTasks
+        Task { @MainActor in
+            let tasks = await service.send(debug: .runDue)?.tasks ?? []
+            self.showScheduledTasksAlert("Ran due jobs. \(tasks.count) job(s) in the store.")
+        }
+    }
+
+    @MainActor
+    @objc private func printScheduledTasksRunLog() {
+        let service = NSApp.delegateTyped.aiChatBrowserToolsService.scheduledTasks
+        Task { @MainActor in
+            let log = await service.send(debug: .runLog)?.runLog ?? []
+            let formatter = ISO8601DateFormatter()
+            let text = log.suffix(20).map { entry in
+                "\(formatter.string(from: entry.actualAt)) [\(entry.reason)] planned \(entry.plannedAt.map(formatter.string(from:)) ?? "-") \(entry.outcome.rawValue): \(entry.summary)"
+            }.joined(separator: "\n")
+            Logger.aiChat.info("Scheduled tasks run log:\n\(text, privacy: .public)")
+            self.showScheduledTasksAlert(text.isEmpty ? "Run log is empty." : text)
+        }
+    }
+
+    @MainActor
+    private func showScheduledTasksAlert(_ text: String) {
+        let alert = NSAlert()
+        alert.messageText = "Scheduled Tasks"
+        alert.informativeText = text
+        alert.runModal()
     }
 
 #endif

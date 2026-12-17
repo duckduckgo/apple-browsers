@@ -35,6 +35,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         static let peekCloseDelay: TimeInterval = 0.1
         /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the options button).
         static let toolbarButtonInset: CGFloat = 10
+        /// PROTOTYPE: in split layouts the toggle's centre (8 + 28 / 2) sits over the first tab's favicon centre (22pt in).
+        static let splitToggleInset: CGFloat = 8
     }
 
     let themeManager: ThemeManaging
@@ -339,7 +341,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     private var navigationBarToggleSlot: CGFloat? {
         // PROTOTYPE: split layouts give the sidebar no toolbar row, so the toggle always leads the navigation bar.
         guard presentation == .compact || mainView?.tabSidebarSplitLayout != nil else { return nil }
-        return Constants.toolbarButtonInset + themeManager.theme.addressBarStyleProvider.addressBarButtonSize
+        let inset = mainView?.tabSidebarSplitLayout != nil ? Constants.splitToggleInset : Constants.toolbarButtonInset
+        return inset + themeManager.theme.addressBarStyleProvider.addressBarButtonSize
     }
 
     /// Fades the options button with the titles.
@@ -398,7 +401,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let toggleLeading: NSLayoutConstraint
         if splitLayout != nil {
             toggleLeading = toggleButton.leadingAnchor.constraint(equalTo: mainView.navigationBarContainerView.leadingAnchor,
-                                                                  constant: Constants.toolbarButtonInset)
+                                                                  constant: Constants.splitToggleInset)
         } else {
             toggleLeading = toggleButton.leadingAnchor.constraint(equalTo: mainView.leadingAnchor)
             toggleLeadingConstraint = toggleLeading

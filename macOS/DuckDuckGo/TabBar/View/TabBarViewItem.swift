@@ -172,6 +172,19 @@ final class TabBarItemCellView: NSView {
         }
     }
 
+    /// PROTOTYPE: with the tab row starting at the content column's rounded corner, the first tab draws no leading ramp.
+    var dropsLeadingRampAtStart = false {
+        didSet { updateLeadingRamp() }
+    }
+
+    override var frame: NSRect {
+        didSet { updateLeadingRamp() }
+    }
+
+    private func updateLeadingRamp() {
+        backgroundView.displaysLeadingRamp = !(dropsLeadingRampAtStart && frame.minX <= TabBarViewItem.horizontalInset + 0.5)
+    }
+
     /// In the vertical tab sidebar: a plain rounded plate with no ramps, and no separator.
     var isVertical = false {
         didSet {

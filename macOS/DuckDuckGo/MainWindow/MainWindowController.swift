@@ -283,8 +283,11 @@ final class MainWindowController: NSWindowController {
         let closeFrame = close.convert(close.bounds, to: nil)
         let zoomFrame = zoom.convert(zoom.bounds, to: nil)
         let faviconInset = TabSidebarMetrics.rowHorizontalPadding + TabSidebarMetrics.faviconSize / 2
+        // PROTOTYPE: with the tab bar out of the titlebar the close button sits too near the edge to align under,
+        // so the open list keeps the rail's inset and its tiles start where the rail's do.
+        let expandedListPadding = isTabSidebarSplit ? TabSidebarMetrics.railListPadding : max(0, closeFrame.midX - faviconInset)
         mainViewController.tabSidebarViewController?.setTrafficLightMetrics(railWidth: zoomFrame.maxX + closeFrame.minX,
-                                                                            expandedListPadding: max(0, closeFrame.midX - faviconInset))
+                                                                            expandedListPadding: expandedListPadding)
     }
 
     private func subscribeToKeyWindow() {

@@ -840,13 +840,19 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     /// PROTOTYPE: drops the room kept for the traffic lights when the tab bar sits beside the sidebar instead of under them.
     func setLeavesRoomForTrafficLights(_ leavesRoom: Bool) {
+        startsAtContentCorner = !leavesRoom
+        collectionView?.visibleItems().forEach { ($0.view as? TabBarItemCellView)?.dropsLeadingRampAtStart = startsAtContentCorner }
         if leavesRoom {
             setupConstraints()
         } else {
-            // Past the content column's rounded corner, so a selected first tab's ramp lands on the flat row, not in the curve.
-            pinnedTabsViewLeadingConstraint.constant = (TabSidebarPageCardView.cornerRadius / 2).rounded(.up) * 2
+            // The first tab draws no leading ramp and a square top-left corner (see `dropsLeadingRampAtStart`), so the
+            // strip starts at the content column's edge and the column's rounded corner is the tab's only curve.
+            pinnedTabsViewLeadingConstraint.constant = 0
         }
     }
+
+    /// PROTOTYPE: the tab row starts at the content column's corner, in the sidebar-first split.
+    private var startsAtContentCorner = false
 
     private func setupConstraints() {
         var pinnedTabsLeadingSpace: TabBarViewController.HorizontalSpace = .pinnedTabsScrollViewPadding
@@ -3060,6 +3066,7 @@ extension TabBarViewController: NSCollectionViewDataSource {
         tabBarViewItem.delegate = self
         tabBarViewItem.isBurner = tabCollectionViewModel.isBurner
         tabBarViewItem.subscribe(to: viewModel)
+        (tabBarViewItem.view as? TabBarItemCellView)?.dropsLeadingRampAtStart = collectionView == self.collectionView && startsAtContentCorner
 
         if let pinnedTabsCollectionView, pinnedTabsCollectionView == collectionView {
             tabBarViewItem.isLeftToSelected = pinnedTabsCollectionView.isLastItemInSection(indexPath: indexPath) && shouldHideLastPinnedSeparator

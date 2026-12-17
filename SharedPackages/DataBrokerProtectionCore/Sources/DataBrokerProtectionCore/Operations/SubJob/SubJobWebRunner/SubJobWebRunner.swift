@@ -210,6 +210,11 @@ public extension SubJobWebRunning {
                         attemptId: stageCalculator.attemptId
                     )
                 }
+                // The job may have its result while the request was in flight.
+                guard !hasFinished else {
+                    await webViewHandler?.finish()
+                    return
+                }
                 recordDebugEvent(kind: .wait,
                                  actionType: generateEmailAction.actionType,
                                  details: "Email address received")
@@ -276,6 +281,11 @@ public extension SubJobWebRunning {
                     extractedProfileId: extractedProfile?.id,
                     attemptId: stageCalculator.attemptId
                 )
+                // The job may have its result while the request was in flight.
+                guard !hasFinished else {
+                    await webViewHandler?.finish()
+                    return
+                }
                 recordDebugEvent(kind: .wait,
                                  actionType: action.actionType,
                                  details: "Email address received")

@@ -154,6 +154,38 @@ final class DataBrokerJobTests: XCTestCase {
         XCTAssertEqual(stageCalculator.lastActionID, first.id)
     }
 
+    func testWhenScanGetsItsResultDuringThePauseBetweenActions_thenTheNextActionIsNotRecorded() async throws {
+        let first = ExpectationAction(id: "first", actionType: .expectation)
+        let second = NavigateAction(id: "second", actionType: .navigate, url: "https://example.com")
+        let stageCalculator = MockStageDurationCalculator()
+        let sut = makeScanJob(actions: [first, second], operationAwaitTime: 1, stageDurationCalculator: stageCalculator)
+        let webViewHandler = WebViewHandlerMock()
+        let firstDispatched = expectation(description: "First action dispatched")
+        webViewHandler.executeHandler = {
+            firstDispatched.fulfill()
+        }
+
+        let runTask = Task { @MainActor in
+            try await sut.run(inputValue: (), webViewHandler: webViewHandler, actionsHandler: nil, showWebView: false)
+        }
+        await fulfillment(of: [firstDispatched], timeout: 5)
+        webViewHandler.executeHandler = nil
+
+        // The reply to the first action starts the pause before the next action.
+        let replyTask = Task { @MainActor in
+            await sut.success(actionId: first.id, actionType: first.actionType)
+        }
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        // Another chain gives the job its result while that pause is running.
+        await sut.extractedProfiles(profiles: [], meta: nil)
+        _ = try await runTask.value
+        await replyTask.value
+
+        XCTAssertEqual(webViewHandler.executeCallCount, 1)
+        XCTAssertEqual(stageCalculator.lastActionID, first.id)
+    }
+
     func testWhenScanIsCancelledAfterDispatchingAction_thenFinishesAndIgnoresLateCallbacks() async {
         let action = NavigateAction(id: "navigate", actionType: .navigate, url: "https://example.com")
         let stageCalculator = MockStageDurationCalculator()

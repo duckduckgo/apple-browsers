@@ -24,6 +24,7 @@ import FoundationExtensions
 import Foundation
 import os.log
 import PrivacyConfig
+import UIKit
 
 // MARK: - Protocol
 
@@ -50,17 +51,24 @@ protocol AIChatSuggestionsReading {
 final class AIChatSuggestionsReader: AIChatSuggestionsReading {
     private let suggestionsReader: SuggestionsReading
     private let historySettings: AIChatHistorySettings
+    private let waitUntilActive: @MainActor () async -> Void
 
     var maxHistoryCount: Int {
         historySettings.maxHistoryCount
     }
 
-    init(suggestionsReader: SuggestionsReading, historySettings: AIChatHistorySettings) {
+    init(suggestionsReader: SuggestionsReading,
+         historySettings: AIChatHistorySettings,
+         waitUntilActive: @escaping @MainActor () async -> Void) {
         self.suggestionsReader = suggestionsReader
         self.historySettings = historySettings
+        self.waitUntilActive = waitUntilActive
     }
 
     func fetchSuggestions(query: String?, maxChats: Int) async -> (pinned: [AIChatSuggestion], recent: [AIChatSuggestion]) {
+        await waitUntilActive()
+        guard !Task.isCancelled else { return (pinned: [], recent: []) }
+
         let result = await suggestionsReader.fetchSuggestions(query: query, maxChats: maxChats)
 
         switch result {
@@ -93,7 +101,11 @@ extension AIChatSuggestionsReader {
                                            privacyConfig: privacyConfig,
                                            nativeStorageHandler: nativeStorageHandler,
                                            featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger))
-            return AIChatSuggestionsReader(suggestionsReader: reader, historySettings: historySettings)
+            // The reader may build the process's first WKWebView, which blocks the main thread on system IPC.
+            // During a background launch that can outlast the scene-create watchdog (0x8BADF00D), so wait until active.
+            return AIChatSuggestionsReader(suggestionsReader: reader,
+                                           historySettings: historySettings,
+                                           waitUntilActive: { await UIApplication.shared.waitUntilActive() })
         }
         return makeFireModeReader(storageHandler: fireModeStorageHandler, historySettings: historySettings)
     }
@@ -101,8 +113,10 @@ extension AIChatSuggestionsReader {
     private static func makeFireModeReader(storageHandler: DuckAiNativeStorageHandling?,
                                            historySettings: AIChatHistorySettings) -> AIChatSuggestionsReading {
         guard let storageHandler else { return NilSuggestionsReader() }
+        // Fire storage is native only, so there's no webview to keep out of a background launch.
         return AIChatSuggestionsReader(suggestionsReader: LocalSuggestionsReader(storageHandler: storageHandler),
-                                       historySettings: historySettings)
+                                       historySettings: historySettings,
+                                       waitUntilActive: {})
     }
 }
 

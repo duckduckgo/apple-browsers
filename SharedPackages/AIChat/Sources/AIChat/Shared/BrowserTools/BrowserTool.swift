@@ -52,6 +52,10 @@ public protocol BrowserTool: AnyObject {
 
     /// How many items a search or list tool returned in a `clientToolResult` value. Nil for every other tool.
     func resultCount(of value: JSONValue) -> Int?
+
+    /// `false` for a tool that serves Duck.ai rather than acting on the browser, such as `loadUserSkill`. It has its
+    /// own flag instead of the browser-tools ones, runs without asking or showing as in use, and isn't reported.
+    var isBrowserAction: Bool { get }
 }
 
 public extension BrowserTool {
@@ -61,6 +65,7 @@ public extension BrowserTool {
     func clientToolResult(from value: JSONValue) -> BrowserToolResult { .success(value) }
     func permissionTarget(arguments: JSONValue?, context: BrowserToolCallContext) -> String? { nil }
     func resultCount(of value: JSONValue) -> Int? { nil }
+    var isBrowserAction: Bool { true }
 }
 
 public enum BrowserToolPermissionMode: String, Equatable, Sendable {
@@ -110,7 +115,8 @@ public protocol BrowserToolsConfiguration: AnyObject {
     /// The parent feature. When false there are no tools at all, and every call is `unavailable`.
     var isEnabled: Bool { get }
 
-    /// The tool's own sub-feature, already combined with the parent.
+    /// The tool's own sub-feature. For a browser action it is already combined with the parent; any other tool
+    /// has only its own gate.
     func isToolEnabled(named name: String) -> Bool
 
     /// The `requestAccess` sub-feature, already combined with the parent.

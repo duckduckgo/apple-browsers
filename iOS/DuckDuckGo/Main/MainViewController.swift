@@ -4434,7 +4434,7 @@ class MainViewController: UIViewController {
             && !isCurrentTabUsingUnifiedInputAIChrome
     }
 
-    /// Duck.ai's header moves its back, chats, Plus menu and tabs buttons into the vertical bar.
+    /// Duck.ai's header moves its back, chats, Plus menu and tabs buttons into the vertical bar, and its input bar its fire and menu buttons.
     private var shouldHostAIChatControlsInVerticalBar: Bool {
         isVerticalBarHostingControls && isCurrentTabUsingUnifiedInputAIChrome
     }
@@ -4450,7 +4450,19 @@ class MainViewController: UIViewController {
     func updateAIChatControlsInVerticalBar() {
         let hosts = shouldHostAIChatControlsInVerticalBar
         aiChatTabChatHeaderView?.hostsButtonsInVerticalBar = hosts
-        viewCoordinator.toolbarHandler.setVerticalBarButtonsOverride(hosts ? aiChatTabChatHeaderView?.verticalBarButtons : nil)
+        if let coordinator = unifiedToggleInputCoordinator, coordinator.hostsAITabAccessoriesElsewhere != hosts {
+            coordinator.setHostsAITabAccessoriesElsewhere(hosts)
+            coordinator.viewController.setFlankingAccessoriesVisible(!hosts && coordinator.isAITabCollapsed ? .all : [])
+        }
+        viewCoordinator.toolbarHandler.setVerticalBarButtonsOverride(hosts ? aiChatVerticalBarButtons : nil)
+    }
+
+    private var aiChatVerticalBarButtons: VerticalBarControlsView.Buttons? {
+        guard let header = aiChatTabChatHeaderView else { return nil }
+        let bottom = unifiedToggleInputCoordinator.map {
+            [VerticalBarControlsView.ButtonGroup(buttons: [$0.verticalBarFireButton, $0.verticalBarMenuButton])]
+        } ?? []
+        return VerticalBarControlsView.Buttons(top: header.verticalBarButtonGroups, bottom: bottom)
     }
 
     private func setMinimalChromeMode(_ enabled: Bool, expandsAddressBar: Bool = true) {
@@ -10071,7 +10083,9 @@ extension MainViewController {
         guard let window = view.window else { return }
         
         let fireButtonView: UIView?
-        if let utiCoordinator = unifiedToggleInputCoordinator, !utiCoordinator.aiTabFireButton.isHidden {
+        if let utiCoordinator = unifiedToggleInputCoordinator, utiCoordinator.hostsAITabAccessoriesElsewhere {
+            fireButtonView = utiCoordinator.verticalBarFireButton
+        } else if let utiCoordinator = unifiedToggleInputCoordinator, !utiCoordinator.aiTabFireButton.isHidden {
             // In the AI-tab collapsed pose the fire button is the flanking pill button on the
             // left of the UTI input bar — use it instead of the (hidden) legacy toolbar.
             fireButtonView = utiCoordinator.aiTabFireButton

@@ -1201,7 +1201,7 @@ extension MainViewController {
         coordinator.contentViewController.forceBottomBarLayout = coordinator.isAITabState
 
         let isAITabCollapsed = coordinator.isAITabCollapsed
-        coordinator.viewController.setFlankingAccessoriesVisible(isAITabCollapsed ? .all : [])
+        coordinator.viewController.setFlankingAccessoriesVisible(isAITabCollapsed && !coordinator.hostsAITabAccessoriesElsewhere ? .all : [])
         viewCoordinator.setAITabCollapsedTopSeparatorVisible(isAITabCollapsed)
 
         applyTopChromeState(renderState: renderState, isOnAITab: isOnAITab, coordinator: coordinator)

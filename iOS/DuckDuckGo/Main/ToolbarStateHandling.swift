@@ -52,10 +52,11 @@ protocol ToolbarStateHandling {
 
     var verticalBarControls: VerticalBarControlsView? { get set }
     var hostsButtonsInVerticalBar: Bool { get }
+    var verticalBarButtonsOverride: VerticalBarControlsView.Buttons? { get }
 
     func setTabSwitcherView(_ view: UIView)
     func setHostsButtonsInVerticalBar(_ hosts: Bool)
-    func setVerticalBarButtonsOverride(_ buttons: (top: [UIView], bottom: [UIView])?)
+    func setVerticalBarButtonsOverride(_ buttons: VerticalBarControlsView.Buttons?)
     func updateToolbarWithState(_ state: ToolbarContentState)
 
     /// Views the toolbar shows for a new tab page or a loaded page, in display order.
@@ -72,7 +73,7 @@ final class ToolbarHandler: ToolbarStateHandling {
     private(set) var hostsButtonsInVerticalBar = false
 
     /// Buttons the vertical bar shows in place of the browser's, such as a Duck.ai tab's own.
-    private(set) var verticalBarButtonsOverride: (top: [UIView], bottom: [UIView])?
+    private(set) var verticalBarButtonsOverride: VerticalBarControlsView.Buttons?
 
     lazy var backButton = {
         let button = BrowserChromeButton.createToolbarButton(title: UserText.keyCommandBrowserBack, image: DesignSystemImages.Glyphs.Size24.arrowLeft)
@@ -151,7 +152,7 @@ final class ToolbarHandler: ToolbarStateHandling {
         }
     }
 
-    func setVerticalBarButtonsOverride(_ buttons: (top: [UIView], bottom: [UIView])?) {
+    func setVerticalBarButtonsOverride(_ buttons: VerticalBarControlsView.Buttons?) {
         guard buttons != nil || verticalBarButtonsOverride != nil else { return }
         verticalBarButtonsOverride = buttons
         if let state {
@@ -187,7 +188,7 @@ final class ToolbarHandler: ToolbarStateHandling {
         }()
 
         if let verticalBarButtonsOverride, let verticalBarControls {
-            verticalBarControls.setButtons(top: verticalBarButtonsOverride.top, bottom: verticalBarButtonsOverride.bottom)
+            verticalBarControls.setButtons(verticalBarButtonsOverride)
             toolbar.setToolbarButtons(toolbarButtonViews(showsNewTabPage: showsNewTabPage))
         } else if hostsButtonsInVerticalBar, let verticalBarControls {
             toolbar.setToolbarButtons([])

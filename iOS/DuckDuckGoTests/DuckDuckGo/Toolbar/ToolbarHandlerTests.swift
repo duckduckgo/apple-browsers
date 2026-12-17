@@ -154,13 +154,18 @@ class ToolbarHandlerTests: XCTestCase {
         let controls = VerticalBarControlsView()
         toolbarHandler.verticalBarControls = controls
         toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: mockNavigatable))
-        let top = UIButton()
+        let single = UIButton()
+        let pair = [UIButton(), UIButton()]
         let bottom = UIButton()
 
-        toolbarHandler.setVerticalBarButtonsOverride((top: [top], bottom: [bottom]))
+        toolbarHandler.setVerticalBarButtonsOverride(VerticalBarControlsView.Buttons(
+            top: [.init(buttons: [single], foldsIntoOverflow: true), .init(buttons: pair)],
+            bottom: [.init(buttons: [bottom])]
+        ))
 
-        XCTAssertTrue(top.isDescendant(of: controls))
-        XCTAssertTrue(bottom.isDescendant(of: controls))
+        XCTAssertTrue(([single, bottom] + pair).allSatisfy { $0.isDescendant(of: controls) })
+        XCTAssertNotIdentical(single.superview, pair[0].superview, "Each group gets its own capsule")
+        XCTAssertIdentical(pair[0].superview, pair[1].superview, "A group's buttons share a capsule")
         XCTAssertFalse(toolbarHandler.backButton.isDescendant(of: controls))
         XCTAssertEqual(mockToolbar.arrangedToolbarButtonViews.count, 5)
     }
@@ -171,7 +176,7 @@ class ToolbarHandlerTests: XCTestCase {
         toolbarHandler.updateToolbarWithState(.pageLoaded(currentTab: mockNavigatable))
         toolbarHandler.setHostsButtonsInVerticalBar(true)
         let top = UIButton()
-        toolbarHandler.setVerticalBarButtonsOverride((top: [top], bottom: []))
+        toolbarHandler.setVerticalBarButtonsOverride(VerticalBarControlsView.Buttons(top: [.init(buttons: [top])], bottom: []))
 
         toolbarHandler.setVerticalBarButtonsOverride(nil)
 

@@ -138,6 +138,8 @@ sync_ax() {
 
 ax() {
     build_tool ax
+    # ax.swift changed since vm/build shipped it: ship the new binary before using it.
+    [[ "$RUN_DIR/ax.synced" -nt "$AX_BIN" ]] || { sync_ax; touch "$RUN_DIR/ax.synced"; }
     on_target 'cd ~/verify 2>/dev/null || true; t=$1; shift; VERIFY_APP="verify-$t" "${AX:-./ax}" "$@"' "$topic" "$@"
 }
 [[ -z "$VM" ]] && ax() {

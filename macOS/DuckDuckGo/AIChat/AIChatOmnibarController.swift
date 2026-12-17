@@ -915,6 +915,31 @@ final class AIChatOmnibarController {
         checksFileTypesForModel && isHiddenByModel(attachment)
     }
 
+    /// Why a model picker row is disabled: `model` can't take some staged attachments, so picking it would drop them; address bar only.
+    func unsupportedAttachmentsNotice(for model: AIChatModel) -> String? {
+        guard checksFileTypesForModel else { return nil }
+        var unsupported: Set<String> = []
+        func checkFile(_ mimeType: String) {
+            guard !model.supportedFileTypes.contains(mimeType) else { return }
+            unsupported.insert(mimeType == AIChatPageContextData.pdfMIMEType ? UserText.aiChatPDFsNotSupportedByModel : UserText.aiChatFilesNotSupportedByModel)
+        }
+        // What the selected model already hides is lost under any model, so it disables none.
+        for attachment in activePanelAttachments where !isHiddenByModel(attachment) {
+            switch attachment {
+            case .file(let file):
+                checkFile(file.mimeType)
+            case .tab(let tab):
+                if let file = tab.pageRead?.file { checkFile(file.mimeType) }
+            case .image:
+                let isShown = selectedModelSupportsImageUpload || isImageGenerationMode
+                if isShown && !model.supportsImageUpload { unsupported.insert(UserText.aiChatImagesNotSupportedByModel) }
+            case .pastedText:
+                break
+            }
+        }
+        return unsupported.count > 1 ? UserText.aiChatAttachmentsNotSupportedByModel : unsupported.first
+    }
+
     /// The currently selected model, or `nil` when models haven't loaded.
     var selectedModel: AIChatModel? {
         models.first(where: { $0.id == persistedModelId })

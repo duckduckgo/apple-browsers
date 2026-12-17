@@ -23,6 +23,7 @@ import Crashes
 struct CrashDebugScreen: View {
 
     @State private var forcedOnboarding: CrashCollectionOnboarding?
+    @State private var forcedPrompt: CrashReportPrompt?
 
     var body: some View {
         List {
@@ -96,7 +97,10 @@ struct CrashDebugScreen: View {
         }
 
         let presenter = root.presentedViewController ?? root
-        onboarding.presentOnboardingIfNeeded(for: [payload], from: presenter, sendReport: {
+        let prompt = CrashReportPrompt()
+        prompt.anchorProvider = { presenter }
+        forcedPrompt = prompt
+        onboarding.presentOnboardingIfNeeded(for: [payload], prompt: prompt, sendReport: {
             print("[CrashDebug] sendReport invoked")
         })
     }

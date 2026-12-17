@@ -305,6 +305,7 @@ class TabsBarCell: UICollectionViewCell {
 
         hidesCloseButtonUntilHover = hidesInactiveCloseButton && !isCurrent
         updateCloseButtonVisibility()
+        label.accessibilityIdentifier = isCurrent ? "Browser.TabsBar.Tab.Current" : "Browser.TabsBar.Tab.Open"
     }
 
     private func updateSeparators() {
@@ -407,6 +408,7 @@ class TabsBarCell: UICollectionViewCell {
             removeButton.accessibilityLabel = UserText.closeTab(withTitle: model.link?.displayTitle ?? "", atAddress: model.link?.url.host ?? "")
         }
 
+        accessibilityIdentifier = "Browser.TabsBar.Tab.\(model.uid)"
     }
     
     private func updateEmptyTabLabel(for tab: Tab, label: FadeOutLabel) {

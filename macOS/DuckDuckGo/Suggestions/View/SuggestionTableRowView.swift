@@ -55,7 +55,8 @@ final class SuggestionTableRowView: NSTableRowView {
     }
 
     override func drawBackground(in dirtyRect: NSRect) {
-        guard isSelected, let theme else {
+        // The promo row highlights its own card.
+        guard isSelected, let theme, promoCellView == nil else {
             return
         }
 
@@ -80,6 +81,11 @@ final class SuggestionTableRowView: NSTableRowView {
                 isBurner = cellView.isBurner
             }
         }
+        promoCellView?.isSelected = isSelected
+    }
+
+    private var promoCellView: PasswordManagerPromoSuggestionCellView? {
+        subviews.lazy.compactMap { $0 as? PasswordManagerPromoSuggestionCellView }.first
     }
 
     override func layout() {

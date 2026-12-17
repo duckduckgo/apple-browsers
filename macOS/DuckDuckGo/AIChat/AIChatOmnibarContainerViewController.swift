@@ -3144,8 +3144,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         for item in items {
             switch item {
             case .model(let model, let subtitle, let isSelected):
-                menu.addItem(modelRow(for: model, subtitle: subtitle, isSelected: isSelected,
-                                      action: #selector(modelSelected(_:))))
+                // Disabled rather than picked and then dropping what the user staged.
+                let notice = isSelected ? nil : omnibarController.unsupportedAttachmentsNotice(for: model)
+                let row = modelRow(for: model, subtitle: notice ?? subtitle, isSelected: isSelected,
+                                   action: #selector(modelSelected(_:)))
+                row.isEnabled = notice == nil
+                menu.addItem(row)
             case .separator:
                 menu.addItem(.separator())
             case .sectionHeader(let title):
@@ -3182,7 +3186,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         return item
     }
 
-    /// Two-line row title: name plus an optional grey subtitle. Shared by the model and
+    /// Row title: name plus an optional grey subtitle. Shared by the model and
     /// reasoning-effort pickers so their rows match.
     private static func menuRowTitle(title: String, subtitle: String?) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()

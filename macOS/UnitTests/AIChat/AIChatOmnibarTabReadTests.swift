@@ -17,6 +17,7 @@
 //
 
 import AIChat
+import AppKit
 import Combine
 import CoreGraphics
 import FeatureFlags_macOS
@@ -886,11 +887,145 @@ struct AIChatOmnibarTabReadTests {
         #expect(promptBar.hiddenFileError == nil)
     }
 
+    // MARK: - Model picker notice
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A staged PDF warns on a model that can't take PDFs, and not on one that can", .timeLimit(.minutes(1)))
+    func pdfWarnsOnModelWithoutPDFs() async throws {
+        await loadPDFModel()
+        addFiles(1)
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatPDFsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textFileModelId)) == UserText.aiChatPDFsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF warns on a model that can't take PDFs, and not on one that can", .timeLimit(.minutes(1)))
+    func tabPDFWarnsOnModelWithoutPDFs() async throws {
+        await loadPDFModel()
+        try await pickTabPDF(Self.pdf(pages: 1))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatPDFsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A staged image warns on a model without image upload", .timeLimit(.minutes(1)))
+    func imageWarnsOnModelWithoutImageUpload() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.pdfImageModelId)
+        #expect(controller.addImageAttachmentToActiveTab(Self.image()))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatImagesNotSupportedByModel)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A staged file that isn't a PDF names files on a model that can't take it", .timeLimit(.minutes(1)))
+    func otherFileNamesFiles() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.textFileModelId)
+        controller.addFileAttachmentToActiveTab(AIChatFileAttachment(data: Data("notes".utf8), fileName: "notes.txt", mimeType: "text/plain",
+                                                                     fileSizeBytes: 5, pageCount: nil))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatFilesNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatFilesNotSupportedByModel)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A staged PDF and image on a model that takes neither get the generic notice", .timeLimit(.minutes(1)))
+    func severalKindsGetGenericNotice() async throws {
+        await loadPDFModel()
+        controller.updateSelectedModel(Self.pdfImageModelId)
+        addFiles(1)
+        #expect(controller.addImageAttachmentToActiveTab(Self.image()))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatAttachmentsNotSupportedByModel)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatImagesNotSupportedByModel)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A PDF the selected model already hides disables no other model", .timeLimit(.minutes(1)))
+    func hiddenPDFDisablesNoModel() async throws {
+        await loadPDFModel()
+        addFiles(1)
+        controller.updateSelectedModel(Self.textModelId)
+        #expect(visibleAttachments.isEmpty)
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textFileModelId)) == nil)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An image the selected model already hides disables no other model", .timeLimit(.minutes(1)))
+    func hiddenImageDisablesNoModel() async throws {
+        await loadPDFModel()
+        #expect(controller.addImageAttachmentToActiveTab(Self.image()))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Pasted text alone never warns", .timeLimit(.minutes(1)))
+    func pastedTextNeverWarns() async throws {
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContextErrors, .aiChatOmnibarTools, .aiChatPasteText]
+        await loadPDFModel()
+        #expect(controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000)))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With nothing staged no model warns", .timeLimit(.minutes(1)))
+    func nothingStagedNeverWarns() async {
+        await loadPDFModel()
+
+        #expect(controller.models.allSatisfy { controller.unsupportedAttachmentsNotice(for: $0) == nil })
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off a staged PDF and image don't warn", .timeLimit(.minutes(1)))
+    func flagOffNeverWarns() async throws {
+        await loadPDFModel()
+        addFiles(1)
+        #expect(controller.addImageAttachmentToActiveTab(Self.image()))
+        featureFlagger.enabledFeatureFlags = []
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In the Prompt Bar a staged PDF doesn't warn", .timeLimit(.minutes(1)))
+    func promptBarNeverWarns() async throws {
+        await loadPDFModel()
+        let tabs = TabCollectionViewModel(isPopup: false)
+        let promptBar = AIChatOmnibarController(
+            aiChatTabOpener: tabOpener,
+            surface: .promptBar,
+            draftSource: TabPromptDraftSource(tabCollectionViewModel: tabs),
+            origin: WindowPromptOrigin(tabCollectionViewModel: tabs),
+            pixelHandler: pixels,
+            featureFlagger: featureFlagger,
+            searchPreferencesPersistor: StubSearchPreferencesPersistor(),
+            preferences: preferences,
+            modelsService: modelsService,
+            subscriptionManager: SubscriptionManagerMock(),
+            subscriptionUpsellPresenter: StubSubscriptionUpsellPresenter()
+        )
+        promptBar.onOmnibarActivated()
+        await waitUntil { promptBar.selectedModelSupportsFileUpload }
+        promptBar.addFileAttachmentToActiveTab(Self.file(byteCount: 1_000))
+
+        let textModel = try #require(promptBar.models.first { $0.id == Self.textModelId })
+        #expect(promptBar.unsupportedAttachmentsNotice(for: textModel) == nil)
+    }
+
     // MARK: - Helpers
 
     private static let pdfModelId = "pdf-model"
     private static let textModelId = "text-model"
     private static let textFileModelId = "text-file-model"
+    private static let pdfImageModelId = "pdf-image-model"
 
     /// What the carousel shows: everything the selected model doesn't hide.
     private var visibleAttachments: [AIChatPanelAttachment] {
@@ -930,12 +1065,23 @@ struct AIChatOmnibarTabReadTests {
                                        supportedTools: [], accessTier: ["free"]),
                      AIChatRemoteModel(id: Self.textFileModelId, name: Self.textFileModelId, provider: "openai", entityHasAccess: true,
                                        supportsImageUpload: false, supportedFileTypes: ["text/plain"],
+                                       supportedTools: [], accessTier: ["free"]),
+                     AIChatRemoteModel(id: Self.pdfImageModelId, name: Self.pdfImageModelId, provider: "openai", entityHasAccess: true,
+                                       supportsImageUpload: true, supportedFileTypes: [AIChatPageContextData.pdfMIMEType],
                                        supportedTools: [], accessTier: ["free"])],
             attachmentLimits: AIChatAttachmentLimits(free: tier, plus: tier, pro: tier)
         )
         preferences.selectedModelId = Self.pdfModelId
         controller.onOmnibarActivated()
         await waitUntil { controller.attachmentLimits != nil && controller.selectedModelSupportsFileUpload }
+    }
+
+    private func model(_ id: String) throws -> AIChatModel {
+        try #require(controller.models.first { $0.id == id })
+    }
+
+    private static func image() -> AIChatImageAttachment {
+        AIChatImageAttachment(id: UUID(), image: NSImage(), fileName: "pasted.png", fileURL: nil, skipResize: true)
     }
 
     private func addFiles(_ count: Int) {

@@ -67,6 +67,13 @@ final class BrowserToolPermissionsPreferencesTests: XCTestCase {
         XCTAssertFalse(model.canResetAll)
     }
 
+    func testToolsThatAreNotBrowserActionsAreNotListed() {
+        let tools = [FakeTool(name: "pinTab", permissionMode: .auto), FakeTool(name: "loadUserSkill", permissionMode: .auto, isBrowserAction: false)]
+        catalog = BrowserToolCatalog(tools: tools, configuration: configuration)
+
+        XCTAssertEqual(makeModel().rows.map(\.name), ["pinTab"])
+    }
+
     func testWhenAToolIsSetAwayFromItsDefaultThenTheChoiceIsStored() {
         let pinTab = model.rows[1]
 
@@ -168,11 +175,13 @@ final class BrowserToolPermissionsPreferencesTests: XCTestCase {
 private final class FakeTool: BrowserTool {
     let name: String
     let permissionMode: BrowserToolPermissionMode
+    let isBrowserAction: Bool
     var inputSchema: JSONValue { ["type": "object"] }
 
-    init(name: String, permissionMode: BrowserToolPermissionMode) {
+    init(name: String, permissionMode: BrowserToolPermissionMode, isBrowserAction: Bool = true) {
         self.name = name
         self.permissionMode = permissionMode
+        self.isBrowserAction = isBrowserAction
     }
 
     func execute(arguments: JSONValue?, context: BrowserToolCallContext) async -> BrowserToolResult {

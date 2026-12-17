@@ -173,6 +173,18 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertFalse(privacyDisplayStore.hasShown)
     }
 
+    func testLongPressImageFailureRemainsVisibleWhileEditingAndCanBeDismissed() {
+        sut.setEditing(true)
+        sut.showLongPressImageFailure()
+
+        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuAttachFailed)
+        sut.footerVisibilityChanged(visible: [.longPressImageFailure])
+        sut.dismiss(.longPressImageFailure)
+        sut.refresh()
+
+        XCTAssertNil(sut.currentMessage)
+    }
+
     func testEndingVisibleMessageImmediatelyFillsItsSlot() {
         limitsProvider.limits = weeklyUsage(75)
         selectedModel = (id: "claude-opus-4-8", shortName: "Opus 4.8")
@@ -1895,8 +1907,16 @@ final class UTIFooterControllerTests: XCTestCase {
     }
 
     func testVisibleMatchesThePreviousRuleForEveryCombinationOfTheEarlierMessages() {
-        let earlierIDs = UTIFooterItem.ID.allCases.filter { ![.promptTooLong, .voiceUnavailable, .sharedFilesNotAttached].contains($0) }
-        XCTAssertEqual(earlierIDs.count, 8)
+        let earlierIDs: [UTIFooterItem.ID] = [
+            .termsConsent,
+            .outOfUsage,
+            .attachmentPrivacy,
+            .modelSwitch,
+            .usageWarning,
+            .highUsage,
+            .defaultModelNudge,
+            .multiTabPromotion,
+        ]
         let message = UTIFooterMessageMapper().attachmentPrivacyMessage()
         for mask in 0..<(1 << earlierIDs.count) {
             let items = earlierIDs.enumerated()
@@ -2095,6 +2115,7 @@ final class UTIFooterControllerTests: XCTestCase {
             snapshotProvider: limitsProvider,
             dismissalStore: dismissalStore,
             modelSuggester: StubCheaperModelSuggester(),
+            selectedModelId: { nil },
             isTrialEligible: { [unowned self] in isTrialEligible },
             dateProvider: { [unowned self] in now }
         )

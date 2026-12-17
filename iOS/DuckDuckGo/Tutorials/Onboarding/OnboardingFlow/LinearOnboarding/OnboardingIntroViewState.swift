@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import Onboarding
 
 enum OnboardingIntroViewState: Equatable {
     case landing(OnboardingLandingContent)
@@ -70,6 +71,7 @@ extension OnboardingIntroViewState.Intro {
         case tryVPNDialog(content: OnboardingTryVPNContent)
         case vpnActivationDialog(content: OnboardingVPNActivationContent)
         case subscriptionReminderDialog(content: OnboardingSubscriptionReminderContent)
+        case quickSetupDialog(content: OnboardingQuickSetupContent)
     }
 
     struct StepInfo: Equatable {

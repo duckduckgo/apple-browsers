@@ -298,6 +298,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214336846806516?focus=true
     case onboardingDuckAIFlow
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221423154484928
+    case onboardingReinstallerQuickSetup
+
     /// https://app.asana.com/1/137249556945/project/1142021229838617/task/1214846580751519
     case onboardingDuckAIQueryTrackersDemoExperiment
 
@@ -462,6 +465,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
 
+    /// Skips launch modals when the user comes back soon after leaving, for example after copying a password.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221393140624580
+    case skipPromosOnQuickReturn
+
     /// Test-only feature flag for verifying UI test override mechanism.
     /// Used in Debug > UI Test Overrides screen.
     case uiTestFeatureFlag
@@ -479,6 +486,11 @@ public enum FeatureFlag: String {
     /// Kill switch for the web content freeze pixels.
     /// https://app.asana.com/1/137249556945/project/414709148257752/task/1219446662051332
     case webContentFreezeTelemetry
+
+    /// When a tab's terminations reach the error page's `terminationCount`, reload it once with only essential user scripts
+    /// in subframes before showing the error page.
+    /// https://app.asana.com/1/137249556945/task/1220371387171552
+    case tabTerminationReducedReload
 
     /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
     case startupFailureMetrics
@@ -786,6 +798,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221089270250297
     case backgroundTabPreviews
 
+    /// Home button in the iPad address bar, shown when the user turns it on.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330688003504
+    case iPadHomeButton
+
     /// On-device web page translation. Gated by the top-level `pageTranslation` feature, which also gates
     /// the C-S-S `pageTranslation` script, so one config entry controls both.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220370569025326?focus=true
@@ -1059,6 +1075,8 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .onboardingDuckAIFlow:
             // To be removed in https://app.asana.com/1/137249556945/task/1220838451285071
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.customProductPageDuckAiOnboardingFlow))
+        case .onboardingReinstallerQuickSetup:
+            Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.onboardingReinstallerQuickSetup))
         case .onboardingDuckAIQueryTrackersDemoExperiment:
             Config(source: .remoteReleasable(AIChatSubfeature.onboardingDuckAIQueryTrackersDemoExperiment))
         case .standaloneMigration:
@@ -1161,6 +1179,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.showNTPAfterIdleReturn))
         case .appRatingPromptCoordination:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.appRatingPromptCoordination))
+        case .skipPromosOnQuickReturn:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.skipPromosOnQuickReturn))
         case .uiTestFeatureFlag:
             Config(source: .disabled)
         case .uiTestExperiment:
@@ -1175,6 +1195,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.tabEvictionOnMemoryWarning), supportsLocalOverriding: true)
         case .webContentFreezeTelemetry:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.webContentFreezeTelemetry), supportsLocalOverriding: true)
+        case .tabTerminationReducedReload:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.tabTerminationReducedReload), supportsLocalOverriding: true)
         case .startupFailureMetrics:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.startupFailureMetrics))
         case .tabLRUEviction:
@@ -1349,6 +1371,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.downloadsCountBadge))
         case .backgroundTabPreviews:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.backgroundTabPreviews))
+        case .iPadHomeButton:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.iPadHomeButton))
         case .pageTranslation:
             Config(defaultValue: .disabled, source: .remoteReleasable(PageTranslationSubfeature.featureEnabled))
         case .aiChatLocalModels:

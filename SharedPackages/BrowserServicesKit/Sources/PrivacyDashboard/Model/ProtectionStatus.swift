@@ -24,12 +24,15 @@ public struct ProtectionStatus: Encodable {
     let enabledFeatures: [String]
     let allowlisted: Bool
     let denylisted: Bool
+    /// The page's user scripts run in the main frame only, to help it load. Independent of the protections toggle.
+    let userScriptsMainFrameOnly: Bool
 
-    public init(unprotectedTemporary: Bool, enabledFeatures: [String], allowlisted: Bool, denylisted: Bool) {
+    public init(unprotectedTemporary: Bool, enabledFeatures: [String], allowlisted: Bool, denylisted: Bool, userScriptsMainFrameOnly: Bool = false) {
         self.unprotectedTemporary = unprotectedTemporary
         self.enabledFeatures = enabledFeatures
         self.allowlisted = allowlisted
         self.denylisted = denylisted
+        self.userScriptsMainFrameOnly = userScriptsMainFrameOnly
     }
 
 }

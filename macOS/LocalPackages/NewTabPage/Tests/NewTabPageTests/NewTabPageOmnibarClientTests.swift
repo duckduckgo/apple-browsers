@@ -1265,6 +1265,23 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     }
 
     @MainActor
+    func testGetTabContentReturnsPDFTypeAndData() async throws {
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarPageContext(
+            tabId: "tab-1", title: "Report", url: "https://example.com/report.pdf", favicon: nil,
+            content: "", truncated: false, fullContentLength: 0,
+            mimeType: "application/pdf", data: "JVBERi0="
+        )
+
+        let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "tab-1")
+        let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(response)) as? [String: Any]
+        let pageContext = json?["pageContext"] as? [String: Any]
+
+        XCTAssertEqual(pageContext?["mimeType"] as? String, "application/pdf")
+        XCTAssertEqual(pageContext?["data"] as? String, "JVBERi0=")
+    }
+
+    @MainActor
     func testGetTabContentReturnsNullWhenProviderReturnsNil() async throws {
         tabsProvider.tabContentResult = nil
 

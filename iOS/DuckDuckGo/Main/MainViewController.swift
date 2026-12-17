@@ -71,7 +71,8 @@ struct StartupOnboardingDecision {
              .addressBarPositionSelection, .searchExperienceSelection,
              .duckAIQuerySelection, .interludeDuckAI,
              .aiSearchSettingsSelection, .aiModelSelection,
-             .toggleInputModeSelection, .keepDuckAISelection, .adBlockingPersonalization, .tryVPN, .tryVPNFollowUp:
+             .toggleInputModeSelection, .keepDuckAISelection, .adBlockingPersonalization, .tryVPN, .tryVPNFollowUp,
+             .quickSetup:
             shouldShowOnboarding = true
             return
         case .duckAIAnswerStep:
@@ -1184,6 +1185,7 @@ class MainViewController: UIViewController {
         subscribeToDeletedAIChats()
         subscribeToDuckAIChatCount()
         subscribeToRefreshButtonSettingsEvents()
+        subscribeToHomeButtonSettingsEvents()
         subscribeToCustomizationSettingsEvents()
         subscribeToDaxEasterEggLogoChanges()
 
@@ -1735,15 +1737,32 @@ class MainViewController: UIViewController {
 
     func presentNetworkProtectionStatusSettingsModal(entryPoint: VPNEntryPoint, scrollToStrictRouting: Bool = false) {
         Task {
-            if let canShowVPNInUI = try? await subscriptionManager.isFeatureIncludedInSubscription(.networkProtection),
-               canShowVPNInUI {
+            // An expired plan can still list VPN even after the user loses the entitlement.
+            if (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) == true {
                 segueToVPN(source: entryPoint.screenSource, scrollToStrictRouting: scrollToStrictRouting)
+                return
+            }
+
+            // The entitlement check can sign the user out if token recovery fails.
+            if subscriptionManager.isUserAuthenticated {
+                presentSubscriptionSettingsOrPurchaseFlow(origin: entryPoint.subscriptionFunnelOrigin)
             } else {
-                let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
-                PixelKit.fire(entryPoint.subscriptionFunnelClickPixel(isSubscriptionActive), frequency: .dailyAndCount)
                 segueToDuckDuckGoSubscription(origin: entryPoint.subscriptionFunnelOrigin.rawValue)
             }
+
+            await entryPoint.fireSubscriptionFunnelClick(using: pixelFiring, subscriptionManager: subscriptionManager)
         }
+    }
+
+    private func presentSubscriptionSettingsOrPurchaseFlow(origin: SubscriptionFunnelOrigin) {
+        var isNewPresentation = false
+        launchSettings(completion: { settingsViewModel in
+            guard !isNewPresentation else { return }
+            Task { await settingsViewModel.refreshSubscriptionAndNavigateIfNeeded(origin: origin) }
+        }, configure: { settingsViewModel, _ in
+            isNewPresentation = true
+            settingsViewModel.initialSubscriptionOrigin = origin
+        })
     }
 
     func presentDataBrokerProtectionDashboard(freeScanEntryPoint: FreemiumDBPEntryPoint? = nil) {
@@ -3265,8 +3284,7 @@ class MainViewController: UIViewController {
         performCancel()
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
-        recordDuckAISessionPendingExit(.backOrClose)
-        currentTab?.goBack()
+        goBackIncludingHomeButtonHistory()
     }
 
     @IBAction func onForwardPressed() {
@@ -3274,7 +3292,81 @@ class MainViewController: UIViewController {
         performCancel()
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
-        currentTab?.goForward()
+        goForwardIncludingHomeButtonHistory()
+    }
+
+    func goBackIncludingHomeButtonHistory() {
+        guard newTabPageViewController == nil else {
+            if restorePageFromHomeButtonHistory(goingBack: true) {
+                endNewTabPageSessionWithBackButton()
+            }
+            return
+        }
+        recordDuckAISessionPendingExit(.backOrClose)
+        if canGoBackInHomeButtonHistory {
+            showNewTabPageFromHomeButtonHistory(goingBack: true)
+        } else {
+            currentTab?.goBack()
+        }
+    }
+
+    func goForwardIncludingHomeButtonHistory() {
+        guard newTabPageViewController == nil else {
+            if restorePageFromHomeButtonHistory(goingBack: false) {
+                endNewTabPageSessionWithForwardButton()
+            }
+            return
+        }
+        if canGoForwardInHomeButtonHistory {
+            showNewTabPageFromHomeButtonHistory(goingBack: false)
+        } else {
+            currentTab?.goForward()
+        }
+    }
+
+    /// Whether back leads to an entry added by the Home button: from the New Tab Page, or from the start of a page's own history.
+    var canGoBackInHomeButtonHistory: Bool {
+        guard let tab = tabManager.currentTabsModel.currentTab, tab.homeButtonHistory.canGoBack else { return false }
+        guard newTabPageViewController == nil else { return true }
+        guard let controller = currentTab else { return false }
+        return !controller.webView.canGoBack
+    }
+
+    /// Whether forward leads to an entry added by the Home button: from the New Tab Page, or from the end of a page's own history.
+    var canGoForwardInHomeButtonHistory: Bool {
+        guard let tab = tabManager.currentTabsModel.currentTab, tab.homeButtonHistory.canGoForward else { return false }
+        guard newTabPageViewController == nil else { return true }
+        guard let controller = currentTab, !controller.webView.canGoForward else { return false }
+        return tab.homeButtonHistory.canGoForward(fromPageEndingAt: controller.webView.backForwardList.lastItemPosition)
+    }
+
+    private func restorePageFromHomeButtonHistory(goingBack: Bool) -> Bool {
+        guard let tab = tabManager.currentTabsModel.currentTab else { return false }
+        let entry = goingBack ? tab.homeButtonHistory.goBack(leaving: .newTabPage) : tab.homeButtonHistory.goForward(leaving: .newTabPage)
+        guard let page = entry?.page else { return false }
+        tabManager.restorePage(page, in: tab)
+        updateCurrentTab()
+        return true
+    }
+
+    private func showNewTabPageFromHomeButtonHistory(goingBack: Bool) {
+        guard let tab = tabManager.currentTabsModel.currentTab, let controller = currentTab else { return }
+        // Navigating within the page since it was entered invalidates the entries that followed it.
+        tab.homeButtonHistory.dropForwardEntries(unlessPageEndsAt: controller.webView.backForwardList.lastItemPosition)
+        guard let page = tabManager.replacePageWithNewTabPage(in: tab) else { return }
+        if goingBack {
+            tab.homeButtonHistory.goBack(leaving: .page(page))
+        } else {
+            tab.homeButtonHistory.goForward(leaving: .page(page))
+        }
+        showNewTabPageInCurrentTab()
+    }
+
+    private func showNewTabPageInCurrentTab() {
+        attachHomeScreen(sessionTrigger: .newTabOpened)
+        themeColorManager.updateThemeColor()
+        refreshTabBar()
+        showBars()
     }
     
     func onForeground() {
@@ -3680,6 +3772,9 @@ class MainViewController: UIViewController {
         }
 
         tab.tabModel.openedAfterIdle = false
+        if tab.tabModel.link == nil, !tab.tabModel.homeButtonHistory.isEmpty {
+            tab.tabModel.homeButtonHistory.navigate(leaving: .newTabPage)
+        }
         tab.userDidRequestNavigation()
         request()
         lastActiveTabStore.recordActiveTab(uid: tab.tabModel.uid)
@@ -4106,6 +4201,12 @@ class MainViewController: UIViewController {
     }
 
     func refreshBackForwardButtons() {
+        if canGoBackInHomeButtonHistory {
+            viewCoordinator.toolbarBackButton.isEnabled = true
+        }
+        if canGoForwardInHomeButtonHistory {
+            viewCoordinator.toolbarForwardButton.isEnabled = true
+        }
         viewCoordinator.omniBar.isBackButtonEnabled = viewCoordinator.toolbarBackButton.isEnabled
         viewCoordinator.omniBar.isForwardButtonEnabled = viewCoordinator.toolbarForwardButton.isEnabled
     }
@@ -5260,6 +5361,15 @@ class MainViewController: UIViewController {
                 self.closeTabs(tabs, in: self.tabManager.tabsModel(for: mode)) { _ in true }
             }
             .store(in: &aiChatCancellables)
+    }
+
+    private func subscribeToHomeButtonSettingsEvents() {
+        NotificationCenter.default.publisher(for: AppUserDefaults.Notifications.showHomeButtonOnIPadChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshOmniBar()
+            }
+            .store(in: &settingsCancellables)
     }
 
     private func subscribeToRefreshButtonSettingsEvents() {
@@ -7273,7 +7383,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     private func launchSheetBrowsingMenu(in context: BrowsingMenuContext, tabController tab: TabViewController) {
-        guard let model = tab.buildSheetBrowsingMenu(
+        guard var model = tab.buildSheetBrowsingMenu(
             context: context,
             with: menuBookmarksViewModel,
             browsingMenuSheetCapability: browsingMenuSheetCapability,
@@ -7282,6 +7392,8 @@ extension MainViewController: OmniBarDelegate {
             viewCoordinator.menuToolbarButton.isEnabled = true
             return
         }
+        let usesRegularCloseButton = floatingUIManager.isFloatingUIEnabled
+        model.usesRegularCloseButton = usesRegularCloseButton
 
         let highlightTag = menuHighlightingTag
         func makeView(_ model: BrowsingMenuModel) -> BrowsingMenuSheetView {
@@ -7306,10 +7418,11 @@ extension MainViewController: OmniBarDelegate {
         if context == .website {
             refreshOpenBrowsingMenu = { [weak self, weak controller, weak tab] in
                 guard let self, let controller, let tab,
-                      let model = tab.buildSheetBrowsingMenu(context: context,
+                      var model = tab.buildSheetBrowsingMenu(context: context,
                                                              with: menuBookmarksViewModel,
                                                              browsingMenuSheetCapability: browsingMenuSheetCapability,
                                                              clearTabsAndData: onFirePressed) else { return }
+                model.usesRegularCloseButton = usesRegularCloseButton
                 controller.rootView = makeView(model)
             }
         }
@@ -7835,6 +7948,17 @@ extension MainViewController: OmniBarDelegate {
 
     func resetSERPFlowAfterOmnibarFocus() {
         skipSERPFlow = false
+    }
+
+    func onHomePressed() {
+        guard newTabPageViewController == nil, let tab = tabManager.currentTabsModel.currentTab else { return }
+        hideSuggestionTray()
+        hideNotificationBarIfBrokenSitePromptShown()
+        guard let page = tabManager.replacePageWithNewTabPage(in: tab) else { return }
+        pixelFiring?.fire(AddressBarHomeButtonPixel.pressed, frequency: .dailyAndCount)
+        tab.homeButtonHistory.navigate(leaving: .page(page))
+        showNewTabPageInCurrentTab()
+        showKeyboardOnNewTabPageIfAllowed()
     }
 
     func onRefreshPressed() {
@@ -9187,6 +9311,47 @@ extension MainViewController: TabDelegate {
         return view.convert(card, to: nil).minY
     }
 
+    func openChatWithLongPressImage(from tab: TabViewController,
+                                    isImageDocument: Bool,
+                                    isCurrentDocument: @escaping @MainActor () -> Bool,
+                                    load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
+        guard isImageDocument, UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
+            openLongPressImageInNewChat(from: tab, load: load)
+            return
+        }
+
+        Task { @MainActor [weak self, weak tab] in
+            guard let self, let tab else { return }
+            let canPresent: @MainActor () -> Bool = { [weak self, weak tab] in
+                guard let self, let tab else { return false }
+                return tab === self.currentTab && !self.clearInProgress && isCurrentDocument()
+            }
+            guard canPresent() else { return }
+            if await tab.presentContextualAIChat(withLongPressImage: load, from: self, canPresent: canPresent) {
+                return
+            }
+            guard canPresent() else { return }
+            self.openLongPressImageInNewChat(from: tab, load: load)
+        }
+    }
+
+    private func openLongPressImageInNewChat(from tab: TabViewController, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        guard let input = unifiedToggleInputCoordinator else { return }
+        let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+        let mode = tab.tabModel.mode
+        let sourceID = tab.tabModel.uid
+        loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input] recipient in
+            // Opening a tab clears animations in the shared input before revealing the new page.
+            self?.newTabTransitions.afterNewTabOpens { [weak self, weak input] in
+                guard let self, let input, !self.clearInProgress,
+                      self.currentTab?.tabModel === recipient, recipient.mode == mode,
+                      self.tabManager.tabsModel(for: mode).tabs.contains(where: { $0.uid == sourceID }) else { return }
+                input.prepareLongPressImage(for: recipient.uid, load: load)
+            }
+        }
+    }
+
     func tab(_ tab: TabViewController, didRequestAIChatForSelectedText text: String) {
         // The sheet bypasses `openAIChat`, so fire the entry pixel directly.
         fireAIChatEntryPointPixel(source: .contextualChat, opensNewTab: false, hasPrompt: true)
@@ -9312,10 +9477,10 @@ extension MainViewController: TabDelegate {
         segueToSettingsAutofillWith(account: nil, card: nil, showCardManagement: true, source: source)
     }
 
-    func tabDidRequestSettingsToVPN(_ tab: TabViewController) {
+    func tabDidRequestSettingsToVPN(_ tab: TabViewController, origin: SubscriptionFunnelOrigin) {
         recordNewTabPageSessionMenuEntry(.menuVpn)
         noteNewTabPageSessionVPNStateBeforeLeaving()
-        segueToVPN(source: .browserMenu)
+        presentNetworkProtectionStatusSettingsModal(entryPoint: .browsingMenu(origin: origin))
     }
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController) {
@@ -9687,6 +9852,11 @@ extension MainViewController: TabSwitcherDelegate {
             swipeTabsCoordinator?.refresh(tabsModel: model, scrollToSelected: true)
         }
         return closedIDs
+    }
+
+    func closeCurrentTabAndOpenNewTabPage() {
+        guard let tab = currentTab?.tabModel else { return }
+        closeTab(tab, behavior: .createEmptyTabAtSamePosition)
     }
 
     func closeTab(_ tab: Tab,
@@ -11040,8 +11210,7 @@ extension MainViewController {
 
         switch button {
         case .home:
-            guard let tab = self.currentTab?.tabModel else { return }
-            self.closeTab(tab, behavior: .createEmptyTabAtSamePosition)
+            self.closeCurrentTabAndOpenNewTabPage()
 
         case .newTab:
             self.recordUserOpenedTab()
@@ -11154,8 +11323,7 @@ extension MainViewController {
             showTextZoomEditorIfPossible()
 
         case .home:
-            guard let tab = currentTab?.tabModel else { return }
-            closeTab(tab, behavior: .createEmptyTabAtSamePosition)
+            closeCurrentTabAndOpenNewTabPage()
 
         case .newTab:
             recordUserOpenedTab()

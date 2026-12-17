@@ -899,7 +899,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.clicked(.dismiss)))
             case .theme:
-                themeVariantExperiment.record(.themeRowSkipped(restoredThemeVariant: Self.themeVariantAtRowStart?.rawValue))
+                themeVariantExperiment.record(.themeRowSkipped(themeVariantAtRowStart: Self.themeVariantAtRowStart?.rawValue))
                 Self.themeVariantAtRowStart = nil
             case .bookmarks, .sessionRestore, .homeShortcut:
                 break

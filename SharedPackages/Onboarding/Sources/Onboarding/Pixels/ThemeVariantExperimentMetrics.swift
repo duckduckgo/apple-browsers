@@ -41,7 +41,7 @@ public final class ThemeVariantExperimentMetrics {
         case customizeStepShown
         case themeRowShown
         case themeRowCompleted(currentThemeVariant: String)
-        case themeRowSkipped(restoredThemeVariant: String?)
+        case themeRowSkipped(themeVariantAtRowStart: String?)
         case themeVariantChanged
         case customizeStepCompleted(currentThemeVariant: String)
         case onboardingCompleted(currentThemeVariant: String)
@@ -114,10 +114,10 @@ public final class ThemeVariantExperimentMetrics {
         case .themeRowShown:
             guard cohort == .treatment else { return }
             fireMetric(.themeRowShown, Self.interactionWindow, Self.occurrenceValue)
-        case .themeRowSkipped(let restoredVariant):
+        case .themeRowSkipped(let themeVariantAtRowStart):
             guard cohort == .treatment else { return }
             fireMetric(.themeRowSkipped, Self.interactionWindow, Self.occurrenceValue)
-            finalizeSelection(for: cohort, currentThemeVariant: restoredVariant)
+            finalizeSelection(for: cohort, currentThemeVariant: themeVariantAtRowStart)
         }
     }
 

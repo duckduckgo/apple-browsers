@@ -672,7 +672,7 @@ class OnboardingManagerTests: XCTestCase {
 
         installed.reportTelemetryEvent(.rowSkipped(.theme))
 
-        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(restoredThemeVariant: ThemeName.violet.rawValue))
+        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(themeVariantAtRowStart: ThemeName.violet.rawValue))
         XCTAssertEqual(appearancePreferences.themeName, .orange)
     }
 
@@ -690,7 +690,7 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertEqual(instrumentation.events, [
             .themeRowShown, .themeVariantChanged, .themeVariantChanged,
-            .themeRowSkipped(restoredThemeVariant: ThemeName.violet.rawValue)
+            .themeRowSkipped(themeVariantAtRowStart: ThemeName.violet.rawValue)
         ])
         XCTAssertEqual(appearancePreferences.themeName, .violet)
     }
@@ -704,7 +704,7 @@ class OnboardingManagerTests: XCTestCase {
         manager.onboardingStarted()
         manager.reportTelemetryEvent(.rowSkipped(.theme))
 
-        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(restoredThemeVariant: nil))
+        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(themeVariantAtRowStart: nil))
     }
 
     // MARK: Shared pixels

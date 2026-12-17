@@ -58,7 +58,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
 
             metrics.record(.onboardingStarted(initialThemeVariant: "default"))
             metrics.record(.themeRowShown)
-            metrics.record(.themeRowSkipped(restoredThemeVariant: "default"))
+            metrics.record(.themeRowSkipped(themeVariantAtRowStart: "default"))
             XCTAssertEqual(fixture.sent, cohort == .treatment ? [
                 Sent(.themeRowShown, 0...14), Sent(.themeRowSkipped, 0...14)
             ] : [])
@@ -129,7 +129,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "coolGray"))
         metrics.record(.themeVariantChanged)
-        metrics.record(.themeRowSkipped(restoredThemeVariant: "coolGray"))
+        metrics.record(.themeRowSkipped(themeVariantAtRowStart: "coolGray"))
         metrics.record(.themeVariantChanged)
 
         metrics.record(.customizeStepCompleted(currentThemeVariant: "coolGray"))
@@ -151,7 +151,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-        metrics.record(.themeRowSkipped(restoredThemeVariant: "default"))
+        metrics.record(.themeRowSkipped(themeVariantAtRowStart: "default"))
 
         let resumed = fixture.makeMetrics()
         resumed.record(.onboardingStarted(initialThemeVariant: "default"))
@@ -171,7 +171,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             metrics = fixture.makeMetrics()
             metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
             if previewsAnotherColor { metrics.record(.themeVariantChanged) }
-            metrics.record(.themeRowSkipped(restoredThemeVariant: "violet"))
+            metrics.record(.themeRowSkipped(themeVariantAtRowStart: "violet"))
             XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "violet")])
             if previewsAnotherColor { metrics.record(.themeVariantChanged) }
 
@@ -189,7 +189,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
         metrics.record(.themeVariantChanged)
-        metrics.record(.themeRowSkipped(restoredThemeVariant: nil))
+        metrics.record(.themeRowSkipped(themeVariantAtRowStart: nil))
         XCTAssertTrue(fixture.selections.isEmpty)
 
         metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))

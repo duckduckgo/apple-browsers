@@ -726,12 +726,38 @@ final class TabSidebarNewTabFooter: NSView, NSCollectionViewElement {
 
 extension TabSidebarPlateButton {
     static func newTab() -> TabSidebarPlateButton {
-        let button = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.add, cornerRadius: TabSidebarMetrics.cornerRadius)
+        // PROTOTYPE: with only pinned tabs in the sidebar, New Tab opens a pinned tab and says so.
+        let isPinned = NSApp.delegateTyped.appearancePreferences.tabSidebarSplitsPinnedTabs
+        let glyph = isPinned ? Self.pinAddGlyph : DesignSystemImages.Glyphs.Size16.add
+        let button = TabSidebarPlateButton(glyph: glyph, cornerRadius: TabSidebarMetrics.cornerRadius)
         button.restColor = .controlsFillPrimary
-        button.label = UserText.mainMenuFileNewTab
+        button.label = isPinned ? "New Pinned Tab" : UserText.mainMenuFileNewTab
         button.setAccessibilityIdentifier("TabSidebar.newTabButton")
         return button
     }
+}
+
+extension TabSidebarPlateButton {
+    /// PROTOTYPE: Pin-16 with a small plus knocked into its empty top-right corner, until the design system has one.
+    static let pinAddGlyph: NSImage = {
+        let size = NSSize(width: 16, height: 16)
+        let image = NSImage(size: size, flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            DesignSystemImages.Glyphs.Size16.pin.draw(in: NSRect(origin: .zero, size: size))
+            // Clear a ring around the plus so it reads as an accessory, not part of the pin.
+            context.setBlendMode(.clear)
+            context.fillEllipse(in: CGRect(x: 9.25, y: -0.75, width: 7.5, height: 7.5))
+            context.setBlendMode(.normal)
+            context.setStrokeColor(NSColor.black.cgColor)
+            context.setLineWidth(1.25)
+            context.setLineCap(.round)
+            context.strokeLineSegments(between: [CGPoint(x: 13, y: 0.75), CGPoint(x: 13, y: 5.25),
+                                                 CGPoint(x: 10.75, y: 3), CGPoint(x: 15.25, y: 3)])
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
 }
 
 // MARK: - Layout

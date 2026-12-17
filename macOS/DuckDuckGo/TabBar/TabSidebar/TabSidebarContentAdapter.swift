@@ -116,7 +116,11 @@ final class TabSidebarContentAdapter {
                 return
             }
         case .newTab:
-            tabCollectionViewModel.insertOrAppendNewTab()
+            if showsOnlyPinned, tabCollectionViewModel.pinnedTabsCollection != nil {
+                insertBlankPinnedTab()
+            } else {
+                tabCollectionViewModel.insertOrAppendNewTab()
+            }
         case .toggleMute(let id):
             guard let index = tabIndex(of: id) else { return }
             tabCollectionViewModel.tabViewModel(at: index)?.tab.muteUnmuteTab()
@@ -159,6 +163,31 @@ final class TabSidebarContentAdapter {
         }
     }
 
+    // MARK: - PROTOTYPE: pinned New Tab
+
+    /// A pinned tab opened from the sidebar that hasn't loaded a site yet; it closes once the user leaves it blank.
+    private var blankPinnedTabID: TabIdentifier?
+
+    /// Opens a New Tab page straight into the pinned section, selected, so the address bar takes the site to keep.
+    private func insertBlankPinnedTab() {
+        let tab = Tab(content: .newtab, burnerMode: tabCollectionViewModel.burnerMode)
+        tabCollectionViewModel.insert(tab, at: .unpinned(tabCollectionViewModel.tabCollection.tabs.count), selected: true)
+        guard case .unpinned(let index)? = tabIndex(of: tab.uuid) else { return }
+        tabCollectionViewModel.pinTab(at: index)
+        blankPinnedTabID = tab.uuid
+    }
+
+    /// Closes the blank pinned tab when another tab is selected and it still shows the New Tab page.
+    private func closeBlankPinnedTabIfLeft() {
+        guard let id = blankPinnedTabID,
+              tabCollectionViewModel.selectedTabViewModel?.tab.uuid != id else { return }
+        blankPinnedTabID = nil
+        guard let index = tabIndex(of: id), case .pinned = index,
+              let tab = tabCollectionViewModel.tabViewModel(at: index)?.tab,
+              case .newtab = tab.content else { return }
+        tabCollectionViewModel.remove(at: index)
+    }
+
     func tabIndex(of id: TabIdentifier) -> TabIndex? {
         tabCollectionViewModel.indexInAllTabs(where: { $0.uuid == id })
     }
@@ -183,7 +212,11 @@ final class TabSidebarContentAdapter {
 
         tabCollectionViewModel.$selectionIndex
             .dropFirst()
-            .sink { [weak self] _ in self?.setNeedsRebuild() }
+            .sink { [weak self] _ in
+                self?.setNeedsRebuild()
+                // Removing a tab inside a selection change re-enters the collection; do it on the next turn.
+                DispatchQueue.main.async { self?.closeBlankPinnedTabIfLeft() }
+            }
             .store(in: &collectionCancellables)
     }
 

@@ -48,6 +48,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
     private var mockEventReporter: MockSubscriptionEventReporter!
     private var mockRequestValidator: ScriptRequestValidatorMock!
     private var mockBuildType: ApplicationBuildTypeMock!
+    private var mockPixelFiring: PixelKitMock!
     private var broker: UserScriptMessageBroker!
 
     private struct Constants {
@@ -75,6 +76,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockEventReporter = MockSubscriptionEventReporter()
         mockRequestValidator = ScriptRequestValidatorMock()
         mockBuildType = ApplicationBuildTypeMock()
+        mockPixelFiring = PixelKitMock()
 
         let flowPerformer = DefaultSubscriptionFlowsExecuter(
             subscriptionManager: subscriptionManager,
@@ -101,7 +103,8 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
                                                       pendingTransactionHandler: MockPendingTransactionHandler(),
                                                       flowPerformer: flowPerformer,
                                                       requestValidator: mockRequestValidator,
-                                                      buildType: mockBuildType)
+                                                      buildType: mockBuildType,
+                                                      pixelFiring: mockPixelFiring)
         sut.with(broker: broker)
     }
 
@@ -117,6 +120,8 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockWideEvent = nil
         mockEventReporter = nil
         mockRequestValidator = nil
+        mockBuildType = nil
+        mockPixelFiring = nil
         subscriptionManager = nil
         subscriptionSuccessPixelHandler = nil
         sut = nil
@@ -1103,6 +1108,175 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         let completion = try XCTUnwrap(mockWideEvent.completions.first)
         XCTAssertTrue(completion.0 is SubscriptionPlanChangeWideEventData)
         XCTAssertEqual(completion.1, .success(reason: nil))
+    }
+
+    // MARK: - Hybrid Stripe Checkout
+
+    private static let stripeCheckoutURL = URL(string: "https://checkout.stripe.com/c/pay/cs_test_123")!
+    private static let subscriptionPageURL = URL(string: "https://duckduckgo.com/subscriptions?origin=funnel_appmenu_macos")!
+    private static let stripeAuthTokens = ["accessToken": "access", "refreshToken": "refresh"]
+
+    private func configureHybridStripeSession() {
+        mockBuildType.isSparkleBuild = true
+        mockSubscriptionFeatureAvailability.isSupportsAlternateStripePaymentFlowEnabled = true
+        subscriptionManager.currentEnvironment = .init(serviceEnvironment: .staging, purchasePlatform: .stripe)
+    }
+
+    private func firedPixelNames() -> [String] {
+        mockPixelFiring.actualFireCalls.map(\.pixel.name)
+    }
+
+    private func assertCheckoutNavigationStartsNoPurchase(to url: URL = stripeCheckoutURL,
+                                                          from sourceURL: URL = subscriptionPageURL,
+                                                          file: StaticString = #filePath,
+                                                          line: UInt = #line) {
+        sut.mainFrameNavigationWillStart(to: url, from: sourceURL)
+
+        XCTAssertFalse(mockWideEvent.started.contains { $0 is SubscriptionPurchaseWideEventData }, file: file, line: line)
+        XCTAssertFalse(firedPixelNames().contains(SubscriptionPixel.subscriptionPurchaseAttempt(origin: nil).name), file: file, line: line)
+    }
+
+    func testStripeCheckoutOpenedFromSubscriptionPage_InHybridSession_StartsStripePurchaseWideEvent() throws {
+        configureHybridStripeSession()
+
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+
+        XCTAssertEqual(mockWideEvent.started.count, 1)
+        let started = try XCTUnwrap(mockWideEvent.started.first as? SubscriptionPurchaseWideEventData)
+        XCTAssertEqual(started.purchasePlatform, .stripe)
+        XCTAssertEqual(started.entryPoint, .appMenu)
+        XCTAssertNil(started.activateAccountDuration)
+    }
+
+    func testStripeCheckoutOpenedFromSubscriptionPage_InHybridSession_FiresPurchaseAttemptPixelWithOrigin() throws {
+        configureHybridStripeSession()
+
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+
+        let attempt = SubscriptionPixel.subscriptionPurchaseAttempt(origin: "funnel_appmenu_macos")
+        let fired = try XCTUnwrap(mockPixelFiring.actualFireCalls.first)
+        XCTAssertEqual(mockPixelFiring.actualFireCalls.count, 1)
+        XCTAssertEqual(fired.pixel.name, attempt.name)
+        XCTAssertEqual(fired.pixel.parameters, attempt.parameters)
+        XCTAssertEqual(fired.frequency, .legacyDailyAndCount)
+    }
+
+    func testStripeCheckoutOpenedFromSubscriptionPage_InHybridSession_SetsAttributionOrigin() {
+        configureHybridStripeSession()
+
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+
+        XCTAssertEqual(subscriptionSuccessPixelHandler.origin, "funnel_appmenu_macos")
+    }
+
+    func testStripeCheckoutOpenedTwice_StartsOneWideEventAndFiresOneAttemptPixel() {
+        configureHybridStripeSession()
+
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+
+        XCTAssertEqual(mockWideEvent.started.count, 1)
+        XCTAssertEqual(mockPixelFiring.actualFireCalls.count, 1)
+    }
+
+    func testStripeCheckoutOpenedFromOtherSite_DoesNotStartWideEvent() {
+        configureHybridStripeSession()
+
+        assertCheckoutNavigationStartsNoPurchase(from: URL(string: "https://example.com/shop")!)
+    }
+
+    func testNonStripeNavigationFromSubscriptionPage_DoesNotStartWideEvent() {
+        configureHybridStripeSession()
+
+        assertCheckoutNavigationStartsNoPurchase(to: URL(string: "https://duckduckgo.com/subscriptions/welcome")!)
+    }
+
+    func testStripeCheckoutOpened_WhenNotSparkleBuild_DoesNotStartWideEvent() {
+        configureHybridStripeSession()
+        mockBuildType.isSparkleBuild = false
+
+        assertCheckoutNavigationStartsNoPurchase()
+    }
+
+    func testStripeCheckoutOpened_WhenAlternateStripePaymentFlowDisabled_DoesNotStartWideEvent() {
+        configureHybridStripeSession()
+        mockSubscriptionFeatureAvailability.isSupportsAlternateStripePaymentFlowEnabled = false
+
+        assertCheckoutNavigationStartsNoPurchase()
+    }
+
+    func testStripeCheckoutOpened_WhenAppStorePlatform_DoesNotStartWideEvent() {
+        configureHybridStripeSession()
+        subscriptionManager.currentEnvironment = .init(serviceEnvironment: .staging, purchasePlatform: .appStore)
+
+        assertCheckoutNavigationStartsNoPurchase()
+    }
+
+    @MainActor
+    func testStripeCheckoutOpened_DuringStripePlanChange_DoesNotStartPurchaseWideEvent() async throws {
+        configureHybridStripeSession()
+        subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        _ = try await sut.subscriptionChangeSelected(params: ["id": "stripe-yearly-pro", "change": "upgrade"], original: Constants.mockScriptMessage)
+
+        assertCheckoutNavigationStartsNoPurchase()
+        XCTAssertTrue(mockWideEvent.started.first is SubscriptionPlanChangeWideEventData)
+    }
+
+    @MainActor
+    func testStripeCheckoutOpened_ThenCompleteStripePayment_CompletesPurchaseWideEventWithSuccess() async throws {
+        configureHybridStripeSession()
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+
+        _ = try await sut.completeStripePayment(params: [String: String](), original: Constants.mockScriptMessage)
+
+        XCTAssertEqual(mockWideEvent.completions.count, 1)
+        let completion = try XCTUnwrap(mockWideEvent.completions.first)
+        let data = try XCTUnwrap(completion.0 as? SubscriptionPurchaseWideEventData)
+        XCTAssertEqual(data.purchasePlatform, .stripe)
+        XCTAssertEqual(completion.1, .success(reason: nil))
+        XCTAssertNotNil(data.activateAccountDuration?.start)
+        XCTAssertNotNil(data.activateAccountDuration?.end)
+    }
+
+    @MainActor
+    func testStripeCheckoutOpened_ThenSetAuthTokensAndCompleteStripePayment_KeepsActivationStartFromAuthTokens() async throws {
+        configureHybridStripeSession()
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+
+        subscriptionManager.adoptResult = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        _ = try await sut.setAuthTokens(params: Self.stripeAuthTokens, original: Constants.mockScriptMessage)
+        let started = try XCTUnwrap(mockWideEvent.started.first as? SubscriptionPurchaseWideEventData)
+        let activationStart = try XCTUnwrap(started.activateAccountDuration?.start)
+
+        _ = try await sut.completeStripePayment(params: [String: String](), original: Constants.mockScriptMessage)
+
+        XCTAssertEqual(mockWideEvent.completions.count, 1)
+        let data = try XCTUnwrap(mockWideEvent.completions.first?.0 as? SubscriptionPurchaseWideEventData)
+        XCTAssertEqual(data.activateAccountDuration?.start, activationStart)
+        XCTAssertNotNil(data.activateAccountDuration?.end)
+    }
+
+    @MainActor
+    func testSetAuthTokens_AfterStripeCheckoutOpened_DoesNotFireRestoreEmailSuccessPixel() async throws {
+        configureHybridStripeSession()
+        sut.mainFrameNavigationWillStart(to: Self.stripeCheckoutURL, from: Self.subscriptionPageURL)
+
+        subscriptionManager.adoptResult = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        _ = try await sut.setAuthTokens(params: Self.stripeAuthTokens, original: Constants.mockScriptMessage)
+
+        XCTAssertFalse(firedPixelNames().contains(SubscriptionPixel.subscriptionRestorePurchaseEmailSuccess.name))
+    }
+
+    @MainActor
+    func testSetAuthTokens_WithoutStripeCheckout_FiresRestoreEmailSuccessPixelAndDoesNotTouchPurchaseWideEvent() async throws {
+        configureHybridStripeSession()
+
+        subscriptionManager.adoptResult = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        _ = try await sut.setAuthTokens(params: Self.stripeAuthTokens, original: Constants.mockScriptMessage)
+
+        XCTAssertEqual(firedPixelNames(), [SubscriptionPixel.subscriptionRestorePurchaseEmailSuccess.name])
+        XCTAssertTrue(mockWideEvent.started.isEmpty)
+        XCTAssertFalse(mockWideEvent.updates.contains { $0 is SubscriptionPurchaseWideEventData })
     }
 }
 

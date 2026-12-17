@@ -1,0 +1,83 @@
+"""Bookmarks: Cmd+D bookmarks the page (the star turns Bookmarked), the first bookmark's "Show Bookmarks Bar?" prompt shows the bar with it, the Bookmarks menu lists it, Manage Bookmarks opens the manager with it, and Delete in the manager's context menu removes it everywhere."""
+FLAGS = {}          # adding, the bar, the menu and the manager have no feature flag
+LIVE = []           # local fixture pages only
+AUTOMATION = True   # for navigate() and url()
+
+
+def visible(line):
+    """An element `find` lists with a frame of positive size: a closed menu's items are listed at 0x0."""
+    w, h = line.rsplit(" ", 1)[1].split("x")
+    return int(w) > 0 and int(h) > 0
+
+
+def box(line):
+    """(x, y, w, h) of an element `find` lists."""
+    xy, wh = line.rsplit(" ", 2)[1:]
+    x, y = xy.lstrip("@").split(",")
+    w, h = wh.split("x")
+    return int(x), int(y), int(w), int(h)
+
+
+def on_bar(mac, title):
+    """The bookmark's title inside the bookmarks bar's frame (the tab's title matches too, outside it)."""
+    bars = [box(l) for l in mac.find("BookmarksBarViewController.bookmarksBarCollectionView") if visible(l)]
+    items = [box(l) for l in mac.find(title) if f'AXStaticText value="{title}"' in l and visible(l)]
+    return any(bx <= x < bx + bw and by <= y < by + bh for bx, by, bw, bh in bars for x, y, _, _ in items)
+
+
+def run(mac):
+    token = mac.token("t18")
+    title = f"fixture {token}"   # the fixture page's title, and so the bookmark's name
+    mac.navigate(mac.fixture_url(token))   # setup: a page to bookmark
+    mac.expect_url_contains(token)
+    mac.eventually("the tab shows the page's title", lambda: mac.find(title))
+
+    # bookmarks-add: Bookmarks → Bookmark This Page… by its key equivalent
+    mac.key("cmd+d")
+    mac.eventually("the star reads Bookmarked",
+                   lambda: any('value="Bookmarked"' in l for l in mac.find("AddressBarButtonsViewController.bookmarkButton")))
+    mac.eventually("the popover names the bookmark after the page",
+                   lambda: any(token in l for l in mac.find("bookmark.add.name.textfield")))
+    mac.shot("added-popover")
+    mac.press("BookmarkDialogButtonsView.defaultButton")   # Done
+
+    # bookmarks-bar-prompt: a wiped container's first bookmark offers the bar
+    mac.eventually("Show Bookmarks Bar? asks", lambda: mac.find("BookmarksBarPopover.show"), timeout=10)
+    mac.press("BookmarksBarPopover.show")
+    mac.eventually("the prompt closed", lambda: not mac.find("BookmarksBarPopover.show"))
+    # the prompt reveals the bar to anchor itself: a new tab shows it only if Show saved the setting
+    mac.key("cmd+t")
+    mac.expect_tab_count(2)
+    mac.eventually("a new tab still shows the bar with the bookmark", lambda: on_bar(mac, title))
+    mac.shot("bar-shown")
+    mac.key("cmd+w")
+    mac.expect_tab_count(1)
+
+    # bookmarks-menu: the Bookmarks menu lists it; its items only exist while it is open
+    mac.press("MainMenu.bookmarks")
+    mac.eventually("the Bookmarks menu lists the bookmark",
+                   lambda: any(token in l and visible(l) for l in mac.find("openBookmark:")))
+    mac.shot("bookmarks-menu")
+
+    # bookmarks-manager: Manage Bookmarks opens duck://bookmarks in a new tab
+    mac.press("MainMenu.manageBookmarksMenuItem")
+    mac.expect_tab_count(2)
+    mac.expect_url_contains("duck://bookmarks")
+    mac.eventually("the manager lists the bookmark", lambda: mac.find("BookmarkTableCellView.favIconImageView"))
+    mac.shot("manager")
+
+    # bookmarks-delete: right-click the manager's row → Delete
+    # The title also matches the bar's item and the tab, and a hovered row's value adds the URL: aim at the row's
+    # favicon instead, unique while the manager holds one bookmark.
+    texts = sum(l.lstrip().startswith("AXStaticText") for l in mac.find(title))   # the bar's, the row's and the tab's
+    mac.click("BookmarkTableCellView.favIconImageView", button="right")
+    mac.press("ContextualMenu.deleteBookmark")
+    mac.eventually("the bookmark is gone from the bar and the manager (only the tab's title is left)",
+                   lambda: sum(l.lstrip().startswith("AXStaticText") for l in mac.find(title)) == texts - 2)
+    mac.shot("deleted")
+    # the menu is rebuilt when it opens: reopen it, and read a known item to be sure it is open
+    mac.press("MainMenu.bookmarks")
+    mac.eventually("the Bookmarks menu is open", lambda: any(visible(l) for l in mac.find("MainMenu.manageBookmarksMenuItem")))
+    mac.check("the reopened Bookmarks menu no longer lists it",
+              not any(token in l and visible(l) for l in mac.find("openBookmark:")))
+    mac.key("escape")

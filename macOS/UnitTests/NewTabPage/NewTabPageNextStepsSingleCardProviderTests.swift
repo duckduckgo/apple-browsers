@@ -1100,7 +1100,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenThereIsAnInstallOfferThenOnlyTheInstallCardIsVisibleAndNamesTheExtensionAndBrowser() throws {
+    func testWhenThereIsAnInstallOfferThenOnlyTheInstallCardIsVisibleAndNamesTheExtension() throws {
         passwordManagerPromoOfferDecider.offer = .install(try onePasswordListing(), detectedIn: .chrome)
         persistor.orderedCardIDs = [.passwordManagerDiscover, .passwordManagerInstall]
         let testProvider = createProvider()
@@ -1108,8 +1108,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
 
         XCTAssertTrue(testProvider.cards.contains(.passwordManagerInstall))
         XCTAssertFalse(testProvider.cards.contains(.passwordManagerDiscover))
-        XCTAssertEqual(testProvider.replacements(for: .passwordManagerInstall),
-                       ["extensionName": "1Password", "browserName": DataImport.Source.chrome.importSourceName])
+        XCTAssertEqual(testProvider.replacements(for: .passwordManagerInstall), ["extensionName": "1Password"])
         XCTAssertEqual(testProvider.iconUri(for: .passwordManagerInstall), "https://example.com/1password-80.png")
         XCTAssertNil(testProvider.replacements(for: .passwordManagerDiscover))
     }

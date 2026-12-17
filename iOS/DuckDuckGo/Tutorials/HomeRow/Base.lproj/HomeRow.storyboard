@@ -80,7 +80,9 @@
                                         <rect key="frame" x="0.0" y="114" width="296" height="197"/>
                                         <color key="backgroundColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                                         <constraints>
-                                            <constraint firstAttribute="height" constant="197" id="Brm-Rw-XFc"/>
+                                            <constraint firstAttribute="height" constant="197" id="Brm-Rw-XFc">
+                                                <variation key="heightClass=compact" constant="120"/>
+                                            </constraint>
                                             <constraint firstAttribute="width" constant="296" id="Tjv-GE-9Jo"/>
                                         </constraints>
                                     </view>
@@ -108,7 +110,7 @@
                                     <constraint firstItem="DBH-J5-aEO" firstAttribute="width" secondItem="WkQ-rU-dTC" secondAttribute="width" constant="-32" id="OO8-D3-aVQ"/>
                                     <constraint firstItem="gZO-bI-rzI" firstAttribute="centerX" secondItem="WkQ-rU-dTC" secondAttribute="centerX" id="PC4-xd-C15"/>
                                     <constraint firstItem="DBH-J5-aEO" firstAttribute="top" secondItem="xKc-IP-PMy" secondAttribute="bottom" constant="16" id="PhI-Ys-hLb">
-                                        <variation key="heightClass=compact" constant="-86"/>
+                                        <variation key="heightClass=compact" constant="8"/>
                                     </constraint>
                                     <constraint firstItem="xKc-IP-PMy" firstAttribute="centerX" secondItem="WkQ-rU-dTC" secondAttribute="centerX" id="RAx-gh-8eu"/>
                                     <constraint firstItem="xKc-IP-PMy" firstAttribute="top" secondItem="gZO-bI-rzI" secondAttribute="bottom" constant="-1" id="Tdm-ZZ-7SW"/>

@@ -1151,21 +1151,16 @@ extension MainViewController {
         let applyLift = {
             self.view.layoutIfNeeded()
             self.keepToolbarGlass(above: showsTab ? tabTop + 4 : 0)
+            self.view.layoutIfNeeded()
             self.viewCoordinator.applyAITabCollapsedBarFloatingOffset()
         }
         guard view.window != nil else { return applyLift() }
         UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, animations: applyLift)
     }
 
-    /// The glass floats by its own margin from the device bottom, so it is measured once and corrected to `height`.
+    /// The glass floats by its own margin from the device bottom; this sits it on top of the tab, one unit with it.
     private func keepToolbarGlass(above height: CGFloat) {
-        guard let toolbar = viewCoordinator.toolbar else { return }
-        toolbar.minimumFloatingBottomMargin = height
-        guard height > 0 else { return }
-        view.layoutIfNeeded()
-        let glass = toolbar.capsuleView
-        let glassDistanceFromBottom = view.bounds.height - glass.convert(glass.bounds, to: view).maxY
-        toolbar.minimumFloatingBottomMargin = max(1, height - (glassDistanceFromBottom - height))
-        DuckAIPlacesPrototype.logger.debug("[PlaceDbg] glass \(glassDistanceFromBottom, privacy: .public) -> margin \(toolbar.minimumFloatingBottomMargin, privacy: .public)")
+        viewCoordinator.toolbar?.minimumFloatingBottomMargin = height
+        DuckAIPlacesPrototype.logger.debug("[PlaceDbg] glass margin \(height, privacy: .public)")
     }
 }

@@ -49,8 +49,6 @@ final class DuckAIPlaceToggleView: UIView {
 
     private let pill = AIChatHeaderGlassPill(cornerRadius: Metrics.height / 2, shadowStyle: .restingOnChrome, usesFloatingAIChrome: true)
     private let indicator = UIView()
-    /// A faint well behind the segments, so the raised indicator reads against a white page.
-    private let track = UIView()
     private lazy var webSegment = makeSegment(icon: DesignSystemImages.Glyphs.Size24.globe, title: "Web", place: .web)
     private lazy var duckAISegment = makeSegment(icon: DesignSystemImages.Glyphs.Size24.aiChat, title: "Duck.ai", place: .duckAI)
     private lazy var stack = UIStackView(arrangedSubviews: [webSegment.button, duckAISegment.button])
@@ -145,12 +143,6 @@ final class DuckAIPlaceToggleView: UIView {
         addSubview(pill)
         defer { setUpWebMark() }
 
-        track.translatesAutoresizingMaskIntoConstraints = false
-        track.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.06) : UIColor(white: 0, alpha: 0.06) }
-        track.layer.cornerRadius = Metrics.height / 2 - Metrics.inset
-        track.isUserInteractionEnabled = false
-        pill.contentView.addSubview(track)
-
         indicator.translatesAutoresizingMaskIntoConstraints = false
         indicator.backgroundColor = UIColor(designSystemColor: .controlsRaisedFillPrimary)
         indicator.layer.cornerRadius = Metrics.height / 2 - Metrics.inset
@@ -158,8 +150,6 @@ final class DuckAIPlaceToggleView: UIView {
         indicator.layer.shadowOpacity = 1
         indicator.layer.shadowOffset = CGSize(width: 0, height: 2)
         indicator.layer.shadowRadius = 4
-        indicator.layer.borderWidth = 0.5
-        indicator.layer.borderColor = UIColor(white: 0, alpha: 0.08).cgColor
         pill.contentView.addSubview(indicator)
 
         stack.axis = .horizontal
@@ -183,11 +173,6 @@ final class DuckAIPlaceToggleView: UIView {
             stack.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.inset),
             stack.topAnchor.constraint(equalTo: pill.topAnchor, constant: Metrics.inset),
             stack.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -Metrics.inset),
-
-            track.topAnchor.constraint(equalTo: stack.topAnchor),
-            track.bottomAnchor.constraint(equalTo: stack.bottomAnchor),
-            track.leadingAnchor.constraint(equalTo: stack.leadingAnchor),
-            track.trailingAnchor.constraint(equalTo: stack.trailingAnchor),
 
             indicator.topAnchor.constraint(equalTo: stack.topAnchor),
             indicator.bottomAnchor.constraint(equalTo: stack.bottomAnchor),

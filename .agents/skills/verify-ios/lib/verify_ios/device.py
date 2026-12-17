@@ -46,7 +46,8 @@ def flat_profile(profile, prefix=""):
 def internal_user_keys(profile):
     """The keys in `profile` the app honours only with "internalUser": true in the same profile (IOSLaunchSettings'
     `requires:`). Flags and experiments don't need it in UI-test mode, which every launch here uses."""
-    return sorted(k for k in flat_profile(profile) if k == "privacyConfigURL" or k.startswith("debug.configURLs."))
+    return sorted(k for k in flat_profile(profile)
+                  if k == "privacyConfigURL" or k.startswith(("debug.configURLs.", "debug.subscription.")))
 
 
 def config_override_line(log, url):

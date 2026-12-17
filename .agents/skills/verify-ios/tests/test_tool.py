@@ -480,6 +480,8 @@ class LaunchArgsTests(unittest.TestCase):
                          ["debug.configURLs.privacyConfiguration"])
         self.assertEqual(device.internal_user_keys({"debug.configURLs": {"surrogates": url}}), ["debug.configURLs.surrogates"])
         self.assertEqual(device.internal_user_keys({"tabs": [url], "debug": {"daysSinceInstall": 8}}), [])
+        self.assertEqual(device.internal_user_keys({"debug": {"subscription": {"simulatedState": "active"}}}),
+                         ["debug.subscription.simulatedState"])
 
 
 class ServeTests(unittest.TestCase):
@@ -591,6 +593,9 @@ class PreflightTests(unittest.TestCase):
             "a key that needs internal user without it": (
                 '"""x"""\nPROFILE = {"debug": {"configURLs": {"surrogates": "http://127.0.0.1:9/s.json"}}}\n'
                 'def run(ios): pass\n', '"internalUser": true'),
+            "a simulated subscription state without internal user": (
+                '"""x"""\nPROFILE = {"debug.subscription.simulatedState": "active"}\ndef run(ios): pass\n',
+                '"internalUser": true'),
         }
         for name, (body, expected) in cases.items():
             with self.subTest(name):
@@ -601,7 +606,8 @@ class PreflightTests(unittest.TestCase):
         url = '"http://127.0.0.1:9/c.json"'
         for profile in (f'{{"internalUser": True, "privacyConfigURL": {url}}}',
                         f'{{"internalUser": True, "debug": {{"configURLs": {{"privacyConfiguration": {url}}}}}}}',
-                        f'{{"internalUser": True, "debug.configURLs.privacyConfiguration": {url}}}'):
+                        f'{{"internalUser": True, "debug.configURLs.privacyConfiguration": {url}}}',
+                        '{"internalUser": True, "debug.subscription.simulatedState": "active"}'):
             with self.subTest(profile):
                 _, problems = harness.load(self.write(f'"""x"""\nPROFILE = {profile}\ndef run(ios): pass\n'))
                 self.assertEqual(problems, [])

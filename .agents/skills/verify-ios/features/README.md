@@ -82,6 +82,8 @@ before a proof uses a step, and update it when you change one.
   "Got it! I’ll skip the other tips." dialog (example t14).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
+- [VPN](./vpn.md): the DuckDuckGo VPN screen, its location and settings, under the simulated subscription; turning
+  it on is blocked (example t19).
 
 ## Worked examples
 
@@ -92,3 +94,4 @@ because it needs no live service. t8 is the Duck.ai proof, t11 the contextual ch
 reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a new user, then as
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
+t19 opens the VPN screen and flips a VPN setting ([VPN](vpn.md)).

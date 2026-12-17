@@ -821,5 +821,8 @@ class MockExperimentCohortsManager: ExperimentCohortsManaging {
         return nil
     }
 
+    func switchCohort(_ cohort: CohortID, for subfeatureID: SubfeatureID) {}
+    func removeCohort(for subfeatureID: SubfeatureID) {}
+
     var experiments: Experiments?
 }

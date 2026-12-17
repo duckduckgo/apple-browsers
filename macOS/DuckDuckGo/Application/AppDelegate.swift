@@ -921,6 +921,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     store: ExperimentsDataStore(),
                     fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
                 ),
+                enrollForcedCohorts: StandardApplicationBuildType().isDebugBuild,
                 for: FeatureFlag.self,
                 clearOverridesForNonInternalUser: true
             )

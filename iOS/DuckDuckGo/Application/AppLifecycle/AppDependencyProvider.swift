@@ -205,6 +205,7 @@ final class AppDependencyProvider: DependencyProvider {
                                                                   internalUserDecider.isInternalUser || isUITesting
                                                               },
                                                               experimentManager: experimentManager,
+                                                              enrollForcedCohorts: isDebugBuild,
                                                               for: FeatureFlag.self,
                                                               clearOverridesForNonInternalUser: true)
             self.contentScopeExperimentsManager = defaultFeatureFlagger

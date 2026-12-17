@@ -803,34 +803,20 @@ extension MainViewController {
                                         coordinator: UnifiedToggleInputCoordinator,
                                         motion: FocusedCardMotion = .glide) {
         guard let placement = topBarCardDestination(for: mode, coordinator: coordinator) else { return }
-        let t0 = CACurrentMediaTime()
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
         // The hatch rests on the card, so it moves with it instead of crossfading in place.
         coordinator.contentViewController.holdEscapeHatch()
-        let t1 = CACurrentMediaTime()
         backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
-        let t2 = CACurrentMediaTime()
-        ModeSyncDebug.log.debug("move prep backdrop+hatch=\((t1 - t0) * 1000, privacy: .public)ms fadeOut=\((t2 - t1) * 1000, privacy: .public)ms")
-        defer { ModeSyncDebug.log.debug("move total=\((CACurrentMediaTime() - t0) * 1000, privacy: .public)ms") }
         // The content crossfades in place, so its insets for the new card position apply at once.
         let glide = coordinator.contentViewController.placeContentWithoutAnimation {
-            let p0 = CACurrentMediaTime()
             coordinator.placeOmnibarCard(at: placement, for: mode)
-            ModeSyncDebug.log.debug("move placeOmnibarCard=\((CACurrentMediaTime() - p0) * 1000, privacy: .public)ms")
-            let p1 = CACurrentMediaTime()
-            defer { ModeSyncDebug.log.debug("move slot.move=\((CACurrentMediaTime() - p1) * 1000, privacy: .public)ms") }
             return viewCoordinator.focusedCardSlot.move(to: placement, motion: motion) { [weak self] in
-                let a0 = CACurrentMediaTime()
                 self?.resizeCard(committing: mode, coordinator: coordinator)
-                let a1 = CACurrentMediaTime()
                 // The page's modules sit against the card, so they move to their new pose with it.
                 self?.refreshFocusedNewTabPagePose(animated: false)
-                ModeSyncDebug.log.debug("move anim resizeCard=\((a1 - a0) * 1000, privacy: .public)ms pose=\((CACurrentMediaTime() - a1) * 1000, privacy: .public)ms")
             }
         }
-        let r0 = CACurrentMediaTime()
-        defer { ModeSyncDebug.log.debug("move after-glide reveal=\((CACurrentMediaTime() - r0) * 1000, privacy: .public)ms") }
         revealNewTabPageModulesUnderGlidingCard(arrivingAfter: glide.arrivalTime)
         coordinator.contentViewController.rideWithCard(glide)
         // The glide commits the mode, so the new look is the new mode's.
@@ -849,9 +835,7 @@ extension MainViewController {
     /// Runs on the card's motion, so the card resizes for the picked mode on the same timing as it moves.
     private func resizeCard(committing mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
         viewCoordinator.constraints.navigationBarContainerHeight.constant = coordinator.commitModeForCardMove(mode)
-        let l0 = CACurrentMediaTime()
         view.layoutIfNeeded()
-        ModeSyncDebug.log.debug("resizeCard root layout=\((CACurrentMediaTime() - l0) * 1000, privacy: .public)")
     }
 
     func handleModeChange(_ mode: TextEntryMode) {
@@ -1990,14 +1974,9 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidChangeHeight() {
-        let navLog = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump")
-        navLog.debug("didChangeHeight start keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public) inherited=\(UIView.inheritedAnimationDuration)")
         resizeParkedNewTabPageInputSlot()
-        navLog.debug("didChangeHeight afterSlot keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         recomputeNavigationBarContainerHeightIfNeeded()
-        navLog.debug("didChangeHeight afterRecompute keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         refreshFocusedNewTabPagePose()
-        navLog.debug("didChangeHeight afterPose keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
     }
 
     func unifiedToggleInputDidRequestFire() {

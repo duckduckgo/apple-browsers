@@ -19,7 +19,6 @@
 
 import SwiftUI
 import UIKit
-import os
 
 /// A glide of the focused card: when it first reaches its slot, and how far it travels to get there.
 struct FocusedCardGlide {
@@ -85,13 +84,7 @@ final class FocusedCardMover {
         }
         runningGlide = glide
         glide.startAnimation()
-        startGlideProbe()
         return FocusedCardGlide(arrivalTime: Self.glideSpring.arrivalTime, travel: travel)
-    }
-
-    private func startGlideProbe() {
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("glide start travel=\(self.card.transform.ty, privacy: .public)")
-        GlideProbe.start(card)
     }
 
     /// Moves the card to its new layout inside an animation already running, such as a rotation, on that animation's timing.
@@ -255,23 +248,5 @@ private struct GlideSpring {
     var arrivalTime: TimeInterval {
         let dampedShare = (1 - dampingRatio * dampingRatio).squareRoot()
         return (.pi - atan2(dampedShare, dampingRatio)) / (angularFrequency * dampedShare)
-    }
-}
-
-private final class GlideProbe: NSObject {
-    private static var current: GlideProbe?
-    private let card: UIView
-    private var frames = 0
-    init(card: UIView) { self.card = card }
-    static func start(_ card: UIView) {
-        let probe = GlideProbe(card: card)
-        current = probe
-        CADisplayLink(target: probe, selector: #selector(tick(_:))).add(to: .main, forMode: .common)
-    }
-    @objc private func tick(_ link: CADisplayLink) {
-        frames += 1
-        let layer = card.layer.presentation()
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("glide probe \(self.frames, privacy: .public) ty=\(layer?.affineTransform().ty ?? -999, privacy: .public) h=\(layer?.bounds.height ?? -1, privacy: .public)")
-        if frames >= 30 { link.invalidate() }
     }
 }

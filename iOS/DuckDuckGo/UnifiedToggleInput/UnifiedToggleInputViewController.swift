@@ -548,8 +548,6 @@ final class UnifiedToggleInputViewController: UIViewController {
     }
 
     func setInputMode(_ mode: TextEntryMode, animated: Bool) {
-        let frames = Thread.callStackSymbols.dropFirst().prefix(5).map { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).first.map(String.init) ?? "" }
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump").debug("setInputMode \(String(describing: mode), privacy: .public) animated=\(animated) inherited=\(UIView.inheritedAnimationDuration) viewH=\(self.view.bounds.height) callers=\(frames.joined(separator: " < "), privacy: .public)")
         inputBarView.setInputMode(mode, animated: animated)
     }
 

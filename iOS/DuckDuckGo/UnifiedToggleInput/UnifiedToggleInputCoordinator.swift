@@ -1773,13 +1773,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     // MARK: - Omnibar State
 
 
-    private func logAnimKeys(_ step: String) {
-        var chain: [String] = []
-        var v: UIView? = viewController.view
-        for _ in 0..<3 { chain.append("\(v?.layer.animationKeys() ?? [])"); v = v?.superview }
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump").debug("activate \(step, privacy: .public): inherited=\(UIView.inheritedAnimationDuration) keys=\(chain.joined(separator: " / "), privacy: .public)")
-    }
-
     func activateFromOmnibar(prefilledText: String? = nil,
                              inputMode: TextEntryMode = .search,
                              placement: FocusedInputPlacement = .top,
@@ -1789,9 +1782,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // The resting card is already expanded, and its tools carry into the session.
         let startsFromRestingCard = isParkedOnNewTabPage
         let restingCardMode = viewController.inputMode
-        logAnimKeys("start")
         onWillActivateFromOmnibar?()
-        logAnimKeys("afterWillActivate")
         restoreAttachmentsRetainedForDismiss()
         let tabAttachmentDraftText = browserTabAttachmentDraftText()
         keyboardMonitor.arm(awaiting: placement.cardPosition == .top)
@@ -1838,16 +1829,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         updateFloatingReturnKeyState()
 
-        logAnimKeys("beforeApply")
         // A mode picked on the resting card changes the card's height here; the show, not the host, sizes it.
         viewController.performInputModeChanges {
             viewController.apply(renderState.viewConfig, animated: false)
         }
-        logAnimKeys("afterApply")
         applyToolbarPresentation()
-        logAnimKeys("afterToolbarPresentation")
         fetchModels()
-        logAnimKeys("afterFetchModels")
 
         let expandedHeight = editingHeight()
 
@@ -1859,7 +1846,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             viewController.prepareForOmnibarEditingShow()
         }
         let initialHeight = editingHeight()
-        logAnimKeys("beforeIntent")
         intentSubject.send(.showOmnibarEditing(expandedHeight: initialHeight, pendingExpandedHeight: expandedHeight))
 
         if placement.cardPosition == .top {
@@ -1904,14 +1890,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// on the same timing as it moves; returns the card's new editing height.
     func commitModeForCardMove(_ inputMode: TextEntryMode) -> CGFloat {
         guard isOmnibarSession else { return editingHeight() }
-        let c0 = CACurrentMediaTime()
         notifyingFloatingReturnKeyAvailability { updateInputMode(inputMode, animated: true) }
-        let c1 = CACurrentMediaTime()
         viewController.apply(computeRenderState().viewConfig, animated: false)
-        let c2 = CACurrentMediaTime()
         viewController.view.layoutIfNeeded()
-        let c3 = CACurrentMediaTime()
-        defer { ModeSyncDebug.log.debug("commit updateInputMode=\((c1 - c0) * 1000, privacy: .public) apply=\((c2 - c1) * 1000, privacy: .public) layout=\((c3 - c2) * 1000, privacy: .public) height=\((CACurrentMediaTime() - c3) * 1000, privacy: .public)") }
         return editingHeight()
     }
 
@@ -2363,7 +2344,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// until the session that starts from it grows the card into the mode as it travels.
     private func switchRestingCardMode(to mode: TextEntryMode) {
         let effectiveMode = effectiveInputMode(for: mode)
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump").debug("switchRestingCardMode \(String(describing: mode), privacy: .public) viewH=\(self.viewController.view.bounds.height)")
         guard effectiveMode != inputMode else { return }
         if host == .omnibar {
             pixelReporter.reportModeSwitched(to: effectiveMode, currentText: currentText, defaultOmnibarMode: aiChatSettings.defaultOmnibarMode)
@@ -3329,9 +3309,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             onNewTabPageRestingModePicked?()
             return
         }
-        ModeSyncDebug.startKeyboardLog()
         let swapsKeys = vc.switchKeyboardAhead(to: mode)
-        ModeSyncDebug.log.debug("didChangeMode \(String(describing: mode), privacy: .public) swapsKeys=\(swapsKeys, privacy: .public)")
         if swapsKeys, let performKeyboardSwappingChange {
             performKeyboardSwappingChange { changeInputMode(to: mode, in: vc) }
         } else {
@@ -3340,7 +3318,6 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     private func changeInputMode(to mode: TextEntryMode, in vc: UnifiedToggleInputViewController) {
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("changeInputMode \(String(describing: mode), privacy: .public)")
         onModeChangeStarted?(mode)
         contentViewController.performInputModeChange(to: mode, onResizeStarted: { [weak vc] in
             guard let vc else { return }
@@ -4201,24 +4178,4 @@ extension UnifiedToggleInputCoordinator {
 
 private struct PendingImageGeneration {
     let entryPoint: CreateImageEntryPoint?
-}
-
-enum ModeSyncDebug {
-    static let log = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle")
-    private static var observers: [NSObjectProtocol] = []
-    static func startKeyboardLog() {
-        guard observers.isEmpty else { return }
-        let names: [Notification.Name] = [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification,
-                                          UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidHideNotification,
-                                          UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification]
-        observers = names.map { name in
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
-                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
-                let begin = (note.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect) ?? .zero
-                let dur = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? -1
-                let curve = (note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int) ?? -1
-                log.debug("kb \(name.rawValue.replacingOccurrences(of: "UIKeyboard", with: ""), privacy: .public) beginY=\(begin.minY, privacy: .public) endY=\(end.minY, privacy: .public) h=\(end.height, privacy: .public) dur=\(dur, privacy: .public) curve=\(curve, privacy: .public) animEnabled=\(UIView.areAnimationsEnabled, privacy: .public) inAnim=\(UIView.inheritedAnimationDuration, privacy: .public)")
-            }
-        }
-    }
 }

@@ -20,7 +20,6 @@
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import UIKit
-import os
 
 /// Pill-shaped segmented toggle for switching between Search and Duck.ai modes.
 final class UnifiedToggleInputToggleView: UIView {
@@ -137,7 +136,6 @@ final class UnifiedToggleInputToggleView: UIView {
 
     /// Sets the selected mode without firing the callback.
     func setMode(_ mode: TextEntryMode, animated: Bool) {
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("toggle setMode \(String(describing: mode), privacy: .public) animated=\(animated, privacy: .public) from=\(String(describing: self.selectedMode), privacy: .public)")
         guard mode != selectedMode else { return }
         selectedMode = mode
         updateIndicator(animated: animated)
@@ -229,26 +227,11 @@ final class UnifiedToggleInputToggleView: UIView {
 
     @objc private func segmentTapped(_ sender: UIButton) {
         let mode: TextEntryMode = sender.tag == 0 ? .search : .aiChat
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("toggle tapped \(String(describing: mode), privacy: .public)")
         guard mode != selectedMode else { return }
         selectedMode = mode
         updateIndicator(animated: true)
         updateButtonAppearance()
-        startWiggleProbe()
         onModeChanged?(mode)
-    }
-
-    private var wiggleProbeFrames = 0
-    private func startWiggleProbe() {
-        wiggleProbeFrames = 0
-        CADisplayLink(target: self, selector: #selector(wiggleProbeTick(_:))).add(to: .main, forMode: .common)
-    }
-
-    @objc private func wiggleProbeTick(_ link: CADisplayLink) {
-        wiggleProbeFrames += 1
-        let keys = indicator.layer.animationKeys()?.joined(separator: ",") ?? "-"
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("probe \(self.wiggleProbeFrames, privacy: .public) presX=\(self.indicator.layer.presentation()?.frame.minX ?? -1, privacy: .public) modelX=\(self.indicator.frame.minX, privacy: .public) keys=\(keys, privacy: .public) win=\(self.window != nil, privacy: .public)")
-        if wiggleProbeFrames >= 45 { link.invalidate() }
     }
 
     // MARK: - Drag

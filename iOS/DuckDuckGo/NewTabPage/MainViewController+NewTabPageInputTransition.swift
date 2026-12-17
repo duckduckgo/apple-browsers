@@ -18,20 +18,12 @@
 //
 
 import GameController
-import os
 import UIKit
-
-private let jumpLogger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump")
 
 extension MainViewController {
 
     func showInlineNewTabPageInput(coordinator: UnifiedToggleInputCoordinator, height: CGFloat, pendingHeight: CGFloat?) {
         let showsFocusedSurfaceDirectly = isPerformingOnboardingInputHandoff || isPresentingNewTabInputDirectly
-        if let anim = viewCoordinator.navigationBarContainer.layer.animation(forKey: "position") as? CABasicAnimation {
-            jumpLogger.debug("entry anim: from=\(String(describing: anim.fromValue), privacy: .public) to=\(String(describing: anim.toValue), privacy: .public) dur=\(anim.duration, privacy: .public) begin=\(anim.beginTime, privacy: .public) now=\(CACurrentMediaTime(), privacy: .public) additive=\(anim.isAdditive, privacy: .public)")
-        }
-        jumpLogger.debug("step entry stack: \(Thread.callStackSymbols.prefix(14).joined(separator: " | "), privacy: .public)")
-        jumpLogger.debug("step entry: inherited=\(UIView.inheritedAnimationDuration, privacy: .public) navY=\(self.viewCoordinator.navigationBarContainer.frame.minY, privacy: .public) keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         // A focus that interrupts a dismiss takes the input over from that dismiss's hold.
         releaseAnyBottomInputHold()
         coordinator.contentViewController.refreshSuggestionsCaches()
@@ -45,7 +37,6 @@ extension MainViewController {
         contentContainer.transform = .identity
         viewCoordinator.showUnifiedToggleInputOmnibar(expandedHeight: height, placement: coordinator.placement)
         viewCoordinator.suggestionTrayContainer.isHidden = true
-        jumpLogger.debug("step afterShowOmnibar: inherited=\(UIView.inheritedAnimationDuration, privacy: .public) navY=\(self.viewCoordinator.navigationBarContainer.frame.minY, privacy: .public) keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         updateUnifiedInputContentVisibility(for: coordinator)
 
         if coordinator.cardPosition.isBottom {
@@ -60,9 +51,7 @@ extension MainViewController {
             holdBottomInputAtPredictedKeyboardTop(coordinator: coordinator)
         }
         coordinator.viewController.setTextHorizontalShift(0)
-        jumpLogger.debug("step beforeLayout: inherited=\(UIView.inheritedAnimationDuration, privacy: .public) navY=\(self.viewCoordinator.navigationBarContainer.frame.minY, privacy: .public) keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         view.layoutIfNeeded()
-        jumpLogger.debug("step afterLayout: inherited=\(UIView.inheritedAnimationDuration, privacy: .public) navY=\(self.viewCoordinator.navigationBarContainer.frame.minY, privacy: .public) keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         let inputContainer: UIView = viewCoordinator.unifiedToggleInputContainer
         inputContainer.transform = .identity
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
@@ -74,8 +63,6 @@ extension MainViewController {
         if !showsFocusedSurfaceDirectly, !UIAccessibility.isReduceMotionEnabled, let focusedPose {
             inputContainer.transform = focusedPose.focusedInputRestingTransform
         }
-        let cardNow = coordinator.viewController.inputCardFrame(in: inputContainer)
-        jumpLogger.debug("show: pose=\(String(describing: focusedPose), privacy: .public) containerFrame=\(NSCoder.string(for: inputContainer.frame), privacy: .public) cardInContainer=\(NSCoder.string(for: cardNow), privacy: .public) cardInView=\(NSCoder.string(for: inputContainer.convert(cardNow, to: self.view)), privacy: .public) resting=\(NSCoder.string(for: transitionSource?.searchInputTransitionFrame(in: self.view) ?? .zero), privacy: .public) direct=\(showsFocusedSurfaceDirectly, privacy: .public)")
         inputContainer.alpha = 1
 
         let revealsBackControl = !showsFocusedSurfaceDirectly && DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
@@ -118,7 +105,6 @@ extension MainViewController {
             self?.refreshFloatingToolbarBackdrop()
         }
         animator.startAnimation()
-        JumpProbe.start(container: inputContainer, nav: viewCoordinator.navigationBarContainer, in: view)
     }
 
     private func layOutFocusedCard(coordinator: UnifiedToggleInputCoordinator,
@@ -366,35 +352,6 @@ extension MainViewController {
         let focusedInputViewFrame = inputContainer.untransformedFrame(of: inputContainer.bounds, in: view)
         pose.inputOffset = focusedInputViewFrame.minY - restingFrame.minY
         return pose
-    }
-}
-
-final class JumpProbe: NSObject {
-    static var current: JumpProbe?
-    weak var container: UIView?
-    weak var nav: UIView?
-    weak var root: UIView?
-    var link: CADisplayLink?
-    var start = CACurrentMediaTime()
-
-    static func start(container: UIView, nav: UIView, in root: UIView) {
-        current?.link?.invalidate()
-        let probe = JumpProbe()
-        probe.container = container
-        probe.nav = nav
-        probe.root = root
-        probe.link = CADisplayLink(target: probe, selector: #selector(tick))
-        probe.link?.add(to: .main, forMode: .common)
-        current = probe
-        probe.tick()
-    }
-
-    @objc func tick() {
-        guard let container, let nav, let root else { return }
-        let elapsed = CACurrentMediaTime() - start
-        let presented = container.layer.presentation()?.convert(container.layer.presentation()?.bounds ?? .zero, to: root.layer) ?? .zero
-        jumpLogger.debug("probe t=\(String(format: "%.3f", elapsed), privacy: .public) presented=\(NSCoder.string(for: presented), privacy: .public) model=\(NSCoder.string(for: container.convert(container.bounds, to: root)), privacy: .public) nav=\(NSCoder.string(for: nav.frame), privacy: .public) navPres=\(NSCoder.string(for: nav.layer.presentation()?.frame ?? .zero), privacy: .public)")
-        if elapsed > 0.7 { link?.invalidate() }
     }
 }
 

@@ -23,6 +23,7 @@ public final class SubJobRunnerContinuationState<ReturnValue>: @unchecked Sendab
 
     private let lock = NSLock()
     private var continuation: CheckedContinuation<ReturnValue, Error>?
+    private var resumed = false
 
     public init() {}
 
@@ -35,7 +36,13 @@ public final class SubJobRunnerContinuationState<ReturnValue>: @unchecked Sendab
     public func take() -> CheckedContinuation<ReturnValue, Error>? {
         lock.withLock {
             defer { continuation = nil }
+            if continuation != nil { resumed = true }
             return continuation
         }
+    }
+
+    /// `true` once a callback has taken the continuation to finish the operation.
+    public var hasResumed: Bool {
+        lock.withLock { resumed }
     }
 }

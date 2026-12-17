@@ -348,6 +348,7 @@ public extension ContentScopeFeatureToggles {
     }
 }
 
+@MainActor
 public final class WebViewHandlerMock: NSObject, WebViewHandler {
     public var wasInitializeWebViewCalled = false
     public var wasLoadCalledWithURL: URL?

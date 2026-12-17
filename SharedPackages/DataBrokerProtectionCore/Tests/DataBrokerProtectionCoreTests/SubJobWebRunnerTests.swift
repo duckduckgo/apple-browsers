@@ -21,6 +21,7 @@ import Foundation
 @testable import DataBrokerProtectionCore
 import DataBrokerProtectionCoreTestsUtils
 
+@MainActor
 final class DataBrokerJobTests: XCTestCase {
 
     func testWhenTerminalCallbacksRace_thenOnlyOneTakesTheContinuation() async throws {
@@ -123,6 +124,36 @@ final class DataBrokerJobTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenScanHasItsResult_thenLateCallbacksDoNotRunMoreActions() async throws {
+        let first = ExpectationAction(id: "first", actionType: .expectation)
+        let second = NavigateAction(id: "second", actionType: .navigate, url: "https://example.com")
+        let stageCalculator = MockStageDurationCalculator()
+        let sut = makeScanJob(actions: [first, second], operationAwaitTime: 0, stageDurationCalculator: stageCalculator)
+        let webViewHandler = WebViewHandlerMock()
+        let firstDispatched = expectation(description: "First action dispatched")
+        webViewHandler.executeHandler = {
+            firstDispatched.fulfill()
+        }
+
+        let runTask = Task { @MainActor in
+            try await sut.run(inputValue: (), webViewHandler: webViewHandler, actionsHandler: nil, showWebView: false)
+        }
+        await fulfillment(of: [firstDispatched], timeout: 5)
+        webViewHandler.executeHandler = nil
+
+        await sut.extractedProfiles(profiles: [], meta: nil)
+        let profiles = try await runTask.value
+
+        // A late reply after the job has its result must not touch state the job now reads.
+        await sut.success(actionId: first.id, actionType: first.actionType)
+        await sut.onError(error: DataBrokerProtectionError.actionFailed(actionID: first.id, message: "Late error"))
+
+        XCTAssertTrue(profiles.isEmpty)
+        XCTAssertEqual(webViewHandler.executeCallCount, 1)
+        XCTAssertTrue(webViewHandler.wasFinishCalled)
+        XCTAssertEqual(stageCalculator.lastActionID, first.id)
+    }
+
     func testWhenScanIsCancelledAfterDispatchingAction_thenFinishesAndIgnoresLateCallbacks() async {
         let action = NavigateAction(id: "navigate", actionType: .navigate, url: "https://example.com")
         let stageCalculator = MockStageDurationCalculator()

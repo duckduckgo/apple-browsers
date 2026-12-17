@@ -48,6 +48,7 @@ extension BrokerProfileOptOutSubJobWebTesting {
     }
 }
 
+@MainActor
 public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerProfileOptOutSubJobWebProtocol {
     public enum ActionsHandlerMode {
         case testing // for injecting custom actionsHandler
@@ -86,21 +87,21 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
 
     public var retriesCountOnError: Int = 0
 
-    public init(privacyConfig: PrivacyConfigurationManaging,
-                prefs: ContentScopeProperties,
-                context: SubJobContextProviding,
-                emailConfirmationDataService: EmailConfirmationDataServiceProvider,
-                captchaService: CaptchaServiceProtocol,
-                featureFlagger: DBPFeatureFlagging,
-                cookieHandler: CookieHandler = BrokerCookieHandler(),
-                operationAwaitTime: TimeInterval = 3,
-                stageCalculator: StageDurationCalculator,
-                pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
-                executionConfig: BrokerJobExecutionConfig,
-                actionsHandlerMode: ActionsHandlerMode,
-                contentBlocking: DBPWebViewContentBlocking? = nil,
-                assistanceObserver: OptOutAssistanceObserving? = nil,
-                shouldRunNextStep: @escaping () -> Bool) {
+    nonisolated public init(privacyConfig: PrivacyConfigurationManaging,
+                            prefs: ContentScopeProperties,
+                            context: SubJobContextProviding,
+                            emailConfirmationDataService: EmailConfirmationDataServiceProvider,
+                            captchaService: CaptchaServiceProtocol,
+                            featureFlagger: DBPFeatureFlagging,
+                            cookieHandler: CookieHandler = BrokerCookieHandler(),
+                            operationAwaitTime: TimeInterval = 3,
+                            stageCalculator: StageDurationCalculator,
+                            pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
+                            executionConfig: BrokerJobExecutionConfig,
+                            actionsHandlerMode: ActionsHandlerMode,
+                            contentBlocking: DBPWebViewContentBlocking? = nil,
+                            assistanceObserver: OptOutAssistanceObserving? = nil,
+                            shouldRunNextStep: @escaping () -> Bool) {
         self.assistanceObserver = assistanceObserver
         self.privacyConfig = privacyConfig
         self.prefs = prefs
@@ -211,6 +212,11 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
     }
 
     public func executeNextStep() async {
+        guard !hasFinished else {
+            await webViewHandler?.finish()
+            return
+        }
+
         guard !isCancelled else {
             await failAsCancelledAndTearDown()
             return

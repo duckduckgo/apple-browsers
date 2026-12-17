@@ -346,6 +346,7 @@ struct RunDBPDebugModeView: View {
 
 // MARK: - View Model
 
+@MainActor
 final class RunDBPDebugModeViewModel: ObservableObject {
     @Published var firstName: String = ""
     @Published var middleName: String = ""

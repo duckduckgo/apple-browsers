@@ -41,9 +41,10 @@ public extension DebugEventReporting {
 public extension SubJobWebRunning {
     func recordDebugEvent(kind: DebugEventKind,
                           actionType: ActionType? = nil,
-                          details: String) {
+                          details: @autoclosure () -> String) {
+        // Lazy, so production runs don't build debug JSON on the main actor.
         guard let reporter = stageCalculator as? DebugEventReporting else { return }
-        reporter.recordDebugEvent(kind: kind, actionType: actionType, details: details)
+        reporter.recordDebugEvent(kind: kind, actionType: actionType, details: details())
     }
 
     func errorDetails(_ error: Error) -> String {

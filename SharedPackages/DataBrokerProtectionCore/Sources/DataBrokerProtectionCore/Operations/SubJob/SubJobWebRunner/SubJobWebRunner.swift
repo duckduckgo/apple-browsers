@@ -29,6 +29,9 @@ public protocol SubJobContextProviding {
     var profileQuery: ProfileQuery { get }
 }
 
+/// Runners live on the main actor: script replies, timeouts, cancellation and retries all reach the same
+/// runner from overlapping tasks, and one executor keeps its state (and the stage calculator it writes) race-free.
+@MainActor
 public protocol SubJobWebRunning: CCFCommunicationDelegate {
     associatedtype ReturnValue
     associatedtype InputValue
@@ -96,8 +99,14 @@ public extension SubJobWebRunning {
     }
 
     /// Returns `false` when invoked after the runner is released.
+    /// Captures only the locked cancellation state, so services can poll it off the main actor.
     var shouldRunNextStep: () -> Bool {
-        { [weak self] in self?.runnerCancellation.shouldRunNextStep ?? false }
+        { [weak runnerCancellation] in runnerCancellation?.shouldRunNextStep ?? false }
+    }
+
+    /// Once the job has its result, late callbacks must not touch state the job now reads off the main actor.
+    var hasFinished: Bool {
+        runnerContinuation.hasResumed
     }
 
     /// Claims the terminal result before teardown can trigger more callbacks.
@@ -119,6 +128,7 @@ public extension SubJobWebRunning {
 
     // swiftlint:disable:next cyclomatic_complexity
     func runNextAction(_ action: Action) async {
+        guard !hasFinished else { return }
 #if DEBUG
         if capturesDebugSnapshots {
             await captureDebugSnapshot(.before, action: action)
@@ -590,6 +600,11 @@ public extension SubJobWebRunning {
     }
 
     func onError(error: Error) async {
+        guard !hasFinished else {
+            await webViewHandler?.finish()
+            return
+        }
+
 #if DEBUG
         if capturesDebugSnapshots {
             await captureDebugSnapshot(.error, action: actionsHandler?.currentAction())

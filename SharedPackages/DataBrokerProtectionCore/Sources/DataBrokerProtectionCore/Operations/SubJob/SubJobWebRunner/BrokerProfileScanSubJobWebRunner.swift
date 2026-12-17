@@ -29,6 +29,7 @@ public protocol BrokerProfileScanSubJobWebRunning {
               shouldRunNextStep: @escaping () -> Bool) async throws -> [ExtractedProfile]
 }
 
+@MainActor
 public final class BrokerProfileScanSubJobWebRunner: SubJobWebRunning, BrokerProfileScanSubJobWebRunning {
     public typealias ReturnValue = [ExtractedProfile]
     public typealias InputValue = Void
@@ -58,19 +59,19 @@ public final class BrokerProfileScanSubJobWebRunner: SubJobWebRunning, BrokerPro
     public var fetchedEmail: String?
     public var emailData: ExtractedEmailData = [:]
 
-    public init(privacyConfig: PrivacyConfigurationManaging,
-                prefs: ContentScopeProperties,
-                context: SubJobContextProviding,
-                emailConfirmationDataService: EmailConfirmationDataServiceProvider,
-                captchaService: CaptchaServiceProtocol,
-                featureFlagger: DBPFeatureFlagging,
-                cookieHandler: CookieHandler = BrokerCookieHandler(),
-                operationAwaitTime: TimeInterval = 3,
-                stageDurationCalculator: StageDurationCalculator,
-                pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
-                executionConfig: BrokerJobExecutionConfig,
-                contentBlocking: DBPWebViewContentBlocking? = nil,
-                shouldRunNextStep: @escaping () -> Bool
+    nonisolated public init(privacyConfig: PrivacyConfigurationManaging,
+                            prefs: ContentScopeProperties,
+                            context: SubJobContextProviding,
+                            emailConfirmationDataService: EmailConfirmationDataServiceProvider,
+                            captchaService: CaptchaServiceProtocol,
+                            featureFlagger: DBPFeatureFlagging,
+                            cookieHandler: CookieHandler = BrokerCookieHandler(),
+                            operationAwaitTime: TimeInterval = 3,
+                            stageDurationCalculator: StageDurationCalculator,
+                            pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
+                            executionConfig: BrokerJobExecutionConfig,
+                            contentBlocking: DBPWebViewContentBlocking? = nil,
+                            shouldRunNextStep: @escaping () -> Bool
     ) {
         self.privacyConfig = privacyConfig
         self.prefs = prefs
@@ -159,6 +160,11 @@ public final class BrokerProfileScanSubJobWebRunner: SubJobWebRunning, BrokerPro
     }
 
     public func executeNextStep() async {
+        guard !hasFinished else {
+            await webViewHandler?.finish()
+            return
+        }
+
         guard !isCancelled else {
             await failAsCancelledAndTearDown()
             return

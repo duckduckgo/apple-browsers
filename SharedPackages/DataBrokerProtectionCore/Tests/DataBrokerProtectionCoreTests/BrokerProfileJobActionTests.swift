@@ -24,6 +24,7 @@ import XCTest
 @testable import DataBrokerProtectionCore
 import DataBrokerProtectionCoreTestsUtils
 
+@MainActor
 final class BrokerProfileJobActionTests: XCTestCase {
     let webViewHandler = WebViewHandlerMock()
     let emailConfirmationDataService = MockEmailConfirmationDataServiceProvider()

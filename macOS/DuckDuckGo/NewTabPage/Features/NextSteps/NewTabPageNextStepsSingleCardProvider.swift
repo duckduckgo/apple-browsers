@@ -81,10 +81,9 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         static let maxVisibleCards = 3
     }
 
-    /// Placeholder names in the `passwordManagerInstall` card's copy, spelled as in the New Tab Page's strings.
+    /// Placeholder in the `passwordManagerInstall` card's summary, spelled as in the New Tab Page's strings.
     private enum PasswordManagerInstallPlaceholder {
         static let extensionName = "extensionName"
-        static let browserName = "browserName"
     }
 
     /// Which card level to show first in the list of cards.
@@ -131,11 +130,8 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
     private var passwordManagerOffer: PasswordManagerPromoOffer?
 
     func replacements(for card: NewTabPageDataModel.CardID) -> [String: String]? {
-        guard card == .passwordManagerInstall, case .install(let listing, let browser) = passwordManagerOffer else { return nil }
-        return [
-            PasswordManagerInstallPlaceholder.extensionName: listing.shortName,
-            PasswordManagerInstallPlaceholder.browserName: browser.importSourceName
-        ]
+        guard card == .passwordManagerInstall, case .install(let listing, _) = passwordManagerOffer else { return nil }
+        return [PasswordManagerInstallPlaceholder.extensionName: listing.shortName]
     }
 
     func iconUri(for card: NewTabPageDataModel.CardID) -> String? {

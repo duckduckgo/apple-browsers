@@ -277,9 +277,6 @@ public enum FeatureFlag: String {
     ///  https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866712760360
     case syncCreditCards
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866613993355
-    case unifiedURLPredictor
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220345796572420
     case debounceLogic2026
 
@@ -1059,8 +1056,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncCreditCards))
         case .debounceLogic2026:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.debounceLogic2026))
-        case .unifiedURLPredictor:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.unifiedURLPredictor))
         case .vpnMenuItem:
             Config(source: .remoteReleasable(PrivacyProSubfeature.vpnMenuItem))
         case .vpnStrictRoutingToggle:

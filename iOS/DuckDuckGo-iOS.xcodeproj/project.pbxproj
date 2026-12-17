@@ -223,7 +223,6 @@
 		5E65E7000000000000000002 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7000000000000000001 /* SegmentSkipPrefixList */; };
 		FCFC00031F00000000010001 /* DDGError in Frameworks */ = {isa = PBXBuildFile; productRef = FCFC00021F00000000010001 /* DDGError */; };
 		FCFC00031F00000000020001 /* DDGError in Frameworks */ = {isa = PBXBuildFile; productRef = FCFC00021F00000000020001 /* DDGError */; };
-		FCFC00031F00000000030001 /* URLPredictor in Frameworks */ = {isa = PBXBuildFile; productRef = FCFC00021F00000000030001 /* URLPredictor */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -985,7 +984,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				75F9178AB05048B7B847DE10 /* WideEvent in Frameworks */,
-				FCFC00031F00000000030001 /* URLPredictor in Frameworks */,
 				A64F1A050000000000000005 /* FeatureFlags-iOS in Frameworks */,
 				C1A60F242F1FE5EC0078851C /* Common in Frameworks */,
 				4BC95E812D7416D7002FAB32 /* Bookmarks in Frameworks */,
@@ -1679,7 +1677,6 @@
 			name = Core;
 			packageProductDependencies = (
 				F65BA8F830862DB77E43E2C1 /* WideEvent */,
-				FCFC00021F00000000030001 /* URLPredictor */,
 				A64F1A020000000000000002 /* FeatureFlags-iOS */,
 				CB6CC7E32CD2529000320907 /* BrokenSitePrompt */,
 				CBECDB6E2CD3DFBE005B8B87 /* PageRefreshMonitor */,
@@ -1820,7 +1817,6 @@
 			);
 			mainGroup = 84E341891E2F7EFB00BDBA6F;
 			packageReferences = (
-				FCFC00011F00000000050001 /* XCLocalSwiftPackageReference "../SharedPackages/URLPredictor" */,
 				FCFC00011F00000000010001 /* XCLocalSwiftPackageReference "../SharedPackages/DDGError" */,
 				FCFC00011F00000000020001 /* XCLocalSwiftPackageReference "../SharedPackages/Common" */,
 				FCFC00011F00000000030001 /* XCLocalSwiftPackageReference "../SharedPackages/Persistence" */,
@@ -5260,10 +5256,6 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/PixelKit;
 		};
-		FCFC00011F00000000050001 /* XCLocalSwiftPackageReference "../SharedPackages/URLPredictor" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../SharedPackages/URLPredictor;
-		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -6187,10 +6179,6 @@
 		FCFC00021F00000000020001 /* DDGError */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DDGError;
-		};
-		FCFC00021F00000000030001 /* URLPredictor */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = URLPredictor;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -278,9 +278,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219579052808597?focus=true
     case moreProminentUpdates
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866720696560
-    case unifiedURLPredictor
-
     /// Address-bar render-performance instrumentation kill switch.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214767817210667?focus=true
     case addressBarPerformanceInstrumentation
@@ -926,8 +923,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.skipReleaseNotesUpdateCheck), category: .updates)
         case .moreProminentUpdates:
             Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.moreProminentUpdates), category: .updates)
-        case .unifiedURLPredictor:
-            Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.unifiedURLPredictor))
         case .addressBarPerformanceInstrumentation:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.addressBarPerformanceInstrumentation))
         case .startupFailureMetrics:

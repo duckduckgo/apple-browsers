@@ -6,21 +6,21 @@ name: Feature Flag Registry Maintenance
 # automation report task. Rules: scripts/feature-flag-registry/rules.py.
 #
 # Manual only for now: runs default to dry-run (no Asana writes); uncheck
-# dry_run to write for real. Once the dry runs look right, it's meant to run
-# weekly on Wednesdays at 07:00 UTC, after Monday's release and Tuesday's fixes.
+# dry_run to write for real. Owner notices go out only when notify_owners is
+# checked. Once the runs look right, it's meant to run weekly on Wednesdays at
+# 07:00 UTC, after Monday's release and Tuesday's fixes.
 
 on:
-  # TEMPORARY: dry runs on this PR before the workflow is on main. Remove before merging.
-  pull_request:
-    paths:
-      - .github/workflows/feature_flag_registry.yml
-      - scripts/feature-flag-registry/**
   workflow_dispatch:
     inputs:
       dry_run:
         description: "Skip Asana writes"
         type: boolean
         default: true
+      notify_owners:
+        description: "Comment on tasks to notify their owners"
+        type: boolean
+        default: false
       task_gid:
         description: "Only consider this Registry task gid"
         type: string
@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: feature-flag-registry-${{ (github.event_name != 'workflow_dispatch' || inputs.dry_run) && 'dry-run' || 'write' }}
+  group: feature-flag-registry-${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) && 'write' || 'dry-run' }}
   cancel-in-progress: false
 
 jobs:
@@ -71,7 +71,8 @@ jobs:
         env:
           ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
           # Anything but a manual run with dry_run unchecked stays a dry run.
-          FFR_DRY_RUN: ${{ (github.event_name != 'workflow_dispatch' || inputs.dry_run) && '1' || '0' }}
+          FFR_DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) && '0' || '1' }}
+          FFR_NOTIFY_OWNERS: ${{ (github.event_name == 'workflow_dispatch' && inputs.notify_owners) && '1' || '0' }}
           FFR_TASK_GID: ${{ inputs.task_gid }}
           FFR_FALLBACK_OWNER_GID: ${{ steps.fallback-owner.outputs.asanaUserId }}
           FFR_PRIVACY_CONFIG_PATH: ${{ runner.temp }}/privacy-configuration

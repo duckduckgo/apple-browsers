@@ -447,6 +447,14 @@ class SettingsTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FFR_DRY_RUN": "false"}, clear=True), self.assertRaises(ValueError):
             registry_maintenance.settings()
 
+    def test_owner_notices_off_unless_explicitly_one(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(registry_maintenance.settings()[1])
+        with mock.patch.dict(os.environ, {"FFR_NOTIFY_OWNERS": "1"}, clear=True):
+            self.assertTrue(registry_maintenance.settings()[1])
+        with mock.patch.dict(os.environ, {"FFR_NOTIFY_OWNERS": "no"}, clear=True), self.assertRaises(ValueError):
+            registry_maintenance.settings()
+
 
 if __name__ == "__main__":
     unittest.main()

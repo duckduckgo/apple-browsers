@@ -15,6 +15,7 @@ owners or comment text.
 Environment:
     ASANA_PAT                 Asana personal access token (required)
     FFR_DRY_RUN               "1" (default) logs what would happen; "0" writes to Asana. Other values are rejected
+    FFR_NOTIFY_OWNERS         "0" (default) holds back every owner notice; "1" sends them. Other values are rejected
     FFR_TASK_GID              Only consider this registry task (the report task is left alone)
     FFR_FALLBACK_OWNER_GID    Asana user notified when a task has no assignee and no Author
     FFR_PRIVACY_CONFIG_PATH   Clone of duckduckgo/privacy-configuration, for how long a flag has been off remotely
@@ -154,14 +155,19 @@ def load_tasks(asana: AsanaClient, only_task_gid: Optional[str], fallback_owner:
     return [registry_task(task, fallback_owner) for task in raw if not task.get("completed")]
 
 
-def settings() -> Tuple[bool, Optional[str], Optional[str]]:
-    dry_run_value = os.environ.get("FFR_DRY_RUN", "1").strip()
-    if dry_run_value not in ("0", "1"):
-        raise ValueError(f'FFR_DRY_RUN must be "0" or "1", not "{dry_run_value}".')
-    dry_run = dry_run_value == "1"
+def switch_setting(name: str, default: str) -> bool:
+    value = os.environ.get(name, default).strip()
+    if value not in ("0", "1"):
+        raise ValueError(f'{name} must be "0" or "1", not "{value}".')
+    return value == "1"
+
+
+def settings() -> Tuple[bool, bool, Optional[str], Optional[str]]:
+    dry_run = switch_setting("FFR_DRY_RUN", "1")
+    notify_owners = switch_setting("FFR_NOTIFY_OWNERS", "0")
     only_task_gid = os.environ.get("FFR_TASK_GID", "").strip() or None
     fallback_owner = os.environ.get("FFR_FALLBACK_OWNER_GID", "").strip() or None
-    return dry_run, only_task_gid, fallback_owner
+    return dry_run, notify_owners, only_task_gid, fallback_owner
 
 
 def main() -> int:
@@ -171,7 +177,7 @@ def main() -> int:
         logger.error("ASANA_PAT is not set.")
         return 1
     try:
-        dry_run, only_task_gid, fallback_owner = settings()
+        dry_run, notify_owners, only_task_gid, fallback_owner = settings()
     except ValueError as error:
         logger.error("%s", error)
         return 1
@@ -185,6 +191,9 @@ def main() -> int:
         tasks = load_tasks(asana, only_task_gid, fallback_owner)
         actions = plan(tasks, facts, today)
         notices, held = rules.select_notices(actions, {task.gid: task for task in tasks}, today)
+        if not notify_owners:
+            logger.info("Owner notices are off for this run; holding back %d.", len(notices))
+            notices, held = [], notices + held
         writes = [action for action in actions if action.kind in (rules.CLOSE, rules.SET_PLATFORM)] + notices
         execute(asana, writes, today, dry_run)
         report_items = [action for action in actions if action.kind == rules.REPORT]

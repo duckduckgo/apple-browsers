@@ -848,7 +848,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
     @MainActor
     public func unloadEmbeddedExtensions() {
-        unloadForDataClearing(controller.extensionContexts)
+        unloadForDataClearing(controller.extensionContexts.filter {
+            installationStore.installedExtension(withUniqueIdentifier: $0.uniqueIdentifier)?.isEmbedded == true
+        })
     }
 
     @MainActor

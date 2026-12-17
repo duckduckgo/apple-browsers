@@ -239,6 +239,7 @@ class PlanTaskTests(unittest.TestCase):
         agreed = rules.plan_task(task(platform=None), both, [rules.ON_FOR_EVERYONE] * 2, FakeFacts(), TODAY)
 
         self.assertEqual(self.kinds(actions), [rules.REPORT])
+        self.assertIn("linked from 2 flags in different states", actions[0].html_text)
         self.assertEqual(self.kinds(agreed), [rules.NOTIFY])
 
     def test_reports_a_rename_instead_of_closing(self):
@@ -359,8 +360,9 @@ class RemovalHistoryTests(unittest.TestCase):
     def git(self, repo, *args):
         subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True)
 
-    def commit(self, repo, text, message):
-        Path(repo, "Code.swift").write_text(text)
+    def commit(self, repo, text, message, path="Code.swift"):
+        Path(repo, path).parent.mkdir(parents=True, exist_ok=True)
+        Path(repo, path).write_text(text)
         self.git(repo, "add", "-A")
         self.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
 
@@ -377,6 +379,20 @@ class RemovalHistoryTests(unittest.TestCase):
         self.assertEqual(removal.pr, 2)
         self.assertFalse(removal.in_flag_definition)
         self.assertIsNone(never_a_word)
+
+    def test_finds_removals_from_an_older_flag_file_path(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            self.commit(repo, "enum FeatureFlag {\n    case oldFlag\n    case kept\n}\n", "Add (#1)",
+                        path="iOS/Core/FeatureFlag.swift")
+            self.commit(repo, "enum FeatureFlag {\n    case kept\n}\n", "Remove oldFlag (#2)",
+                        path="iOS/Core/FeatureFlag.swift")
+
+            removal = flag_code.FlagCode(repo).removal("oldFlag", "iOS")
+            on_macos = flag_code.FlagCode(repo).removal("oldFlag", "macOS")
+
+        self.assertEqual((removal.pr, removal.in_flag_definition), (2, True))
+        self.assertFalse(on_macos.in_flag_definition)
 
 
 class SettingsTests(unittest.TestCase):

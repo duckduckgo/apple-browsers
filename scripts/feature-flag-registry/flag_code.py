@@ -14,6 +14,14 @@ FLAG_FILES = {
     "iOS": "iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/FeatureFlag.swift",
     "macOS": "macOS/LocalPackages/FeatureFlags-macOS/Sources/FeatureFlags/FeatureFlag.swift",
 }
+# Every path each platform's flag file has had, for finding old removals. The paths without a platform folder are
+# from before the iOS and macOS repositories were merged.
+FLAG_FILE_HISTORY = {
+    "iOS": [FLAG_FILES["iOS"], "iOS/Core/FeatureFlag.swift", "Core/FeatureFlag.swift"],
+    "macOS": [FLAG_FILES["macOS"], "macOS/LocalPackages/FeatureFlags/Sources/FeatureFlags/FeatureFlag.swift",
+              "LocalPackages/FeatureFlags/Sources/FeatureFlags/FeatureFlag.swift",
+              "DuckDuckGo/FeatureFlagging/Model/FeatureFlag.swift"],
+}
 TAG_SUFFIX = {"iOS": "ios", "macOS": "macos"}
 PRIVACY_FEATURE_FILE = "SharedPackages/BrowserServicesKit/Sources/PrivacyConfig/Features/PrivacyFeature.swift"
 PUBLIC_TAGS_SCANNED = 26
@@ -48,7 +56,7 @@ class Removal:
     pr: Optional[int]
     renamed_to: Optional[str] = None
     in_flag_definition: bool = False
-    """True when the commit deletes the `case` from a FeatureFlag.swift, not only some other Swift code."""
+    """True when the commit deletes the `case` from the platform's flag file, today's or an older one."""
 
     @property
     def url(self) -> str:
@@ -255,8 +263,8 @@ class FlagCode:
         return self._removals[key]
 
     def _find_removal(self, name: str, platform: Optional[str]) -> Optional[Removal]:
-        """The newest commit that deletes the flag's `case` from a flag file, else the one that removed its last mention."""
-        flag_files = [FLAG_FILES[platform]] if platform else list(FLAG_FILES.values())
+        """The newest commit deleting the flag's `case` from a flag file, else the one removing its last mention."""
+        flag_files = FLAG_FILE_HISTORY[platform] if platform else sum(FLAG_FILE_HISTORY.values(), [])
         declaration = re.compile(r"^-\s*case\s+" + re.escape(name) + r"\b", re.M)
         for line in self._log("-G", r"case +" + re.escape(name), *flag_files):
             sha = line.split("|", 1)[0]

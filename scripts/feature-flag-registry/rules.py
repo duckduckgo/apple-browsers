@@ -178,8 +178,8 @@ def plan_task(task: RegistryTask, cases: List[FlagCase], states: List[str], fact
     if task.treated_as_permanent:
         return actions
     if len(set(states)) > 1:
-        detail = ", ".join(f"{case.platform}: {state}" for case, state in zip(cases, states))
-        return actions + [report(task, flag, None, f"linked from both platforms, which differ ({detail})")]
+        detail = ", ".join(f"{flag_code(case.name)} on {case.platform}: {state}" for case, state in zip(cases, states))
+        return actions + [report(task, flag, None, f"linked from {len(cases)} flags in different states ({detail})")]
     # A task shared by both platforms gets a notice only when both are ready, and the later one decides the wording.
     plans = [plan_matched(task, case, state, facts, today) for case, state in zip(cases, states)]
     if not all(plans):

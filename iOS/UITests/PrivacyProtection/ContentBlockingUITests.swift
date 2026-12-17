@@ -166,7 +166,7 @@ final class ContentBlockingUITests: UITestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: UITestTimeouts.elementExistence), file: file, line: line)
         // Scroll before querying the offscreen row, which the menu may not have exposed to XCTest yet.
         menu.swipeUp(velocity: .slow)
-        menu.swipeUpToReveal(item, file: file, line: line)
+        menu.swipeUpToReveal(item, timeout: UITestTimeouts.navigation, file: file, line: line)
         XCTAssertEqual(item.label, menuItemLabel, file: file, line: line)
         item.tap()
 

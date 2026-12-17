@@ -437,7 +437,7 @@ class PrivacyConfigHistoryTests(unittest.TestCase):
                 self.assertEqual(state, RemoteState("enabled", "enabled"))
 
 
-class RemovalHistoryTests(unittest.TestCase):
+class GitFixture:
     def git(self, repo, *args):
         subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True)
 
@@ -446,6 +446,9 @@ class RemovalHistoryTests(unittest.TestCase):
         Path(repo, path).write_text(text)
         self.git(repo, "add", "-A")
         self.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-gpg-sign", "-m", message)
+
+
+class RemovalHistoryTests(GitFixture, unittest.TestCase):
 
     def test_fallback_names_the_commit_that_dropped_the_last_whole_word(self):
         with tempfile.TemporaryDirectory() as repo:
@@ -477,23 +480,43 @@ class RemovalHistoryTests(unittest.TestCase):
 
 
 class RecordingAsana:
-    def __init__(self):
+    """Records writes. `fail_once` names write methods that raise on their first call, like a dropped request."""
+
+    def __init__(self, fail_once=()):
         self.writes = []
+        self.comments = {}
+        self.fail_once = set(fail_once)
+
+    def fail_if_asked(self, method):
+        if method in self.fail_once:
+            self.fail_once.discard(method)
+            raise asana_registry.AsanaError(f"{method} failed")
+
+    def project_owner_gid(self):
+        return "project-owner"
 
     def task(self, gid):
         return {"html_notes": ""}
+
+    def comment_texts(self, task_gid):
+        return self.comments.get(task_gid, [])
 
     def enum_option_gids(self, field_gid):
         return {"iOS": "ios-option", "macOS": "macos-option"}
 
     def comment(self, task_gid, html_text):
         self.writes.append(("comment", task_gid))
+        # Asana stores the mention as the person's name.
+        stored = rules.plain_text(html_text.replace('<a data-asana-gid="owner"/>', "@Owner"))
+        self.comments.setdefault(task_gid, []).append(stored)
 
     def complete(self, task_gid):
         self.writes.append(("complete", task_gid))
+        self.fail_if_asked("complete")
 
     def set_custom_fields(self, task_gid, values):
         self.writes.append(("set_custom_fields", task_gid))
+        self.fail_if_asked("set_custom_fields")
 
     def set_description(self, task_gid, html_notes):
         self.writes.append(("set_description", task_gid))
@@ -502,15 +525,16 @@ class RecordingAsana:
 class MainRunTests(unittest.TestCase):
     """Runs `main()` end to end with Asana, the flag code and the remote config replaced by fakes."""
 
-    def run_main(self, tasks, facts, env):
-        asana = RecordingAsana()
+    def run_main(self, tasks, facts, env, asana=None, load_tasks=None):
+        asana = asana or RecordingAsana()
+        load_tasks = load_tasks or mock.Mock(return_value=tasks)
         with mock.patch.dict(os.environ, {"ASANA_PAT": "test", **env}, clear=True), \
                 mock.patch.object(registry_maintenance, "AsanaClient", return_value=asana), \
                 mock.patch.object(registry_maintenance, "FlagCode"), \
                 mock.patch.object(registry_maintenance, "PrivacyConfigHistory"), \
                 mock.patch.object(registry_maintenance, "fetch_config", return_value={}), \
                 mock.patch.object(registry_maintenance, "Facts", return_value=facts), \
-                mock.patch.object(registry_maintenance, "load_tasks", return_value=tasks), \
+                mock.patch.object(registry_maintenance, "load_tasks", load_tasks), \
                 self.assertLogs("feature-flag-registry", "INFO") as logs:
             exit_code = registry_maintenance.main()
         return exit_code, asana.writes, "\n".join(logs.output)
@@ -551,6 +575,149 @@ class MainRunTests(unittest.TestCase):
         self.assertIn("publicFlagName", log)
         self.assertNotIn("privateFlagName", log)
         self.assertNotIn("Private project", log)
+
+    def test_a_retry_after_a_failed_follow_up_write_comments_once(self):
+        old = TODAY - datetime.timedelta(days=50)
+        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
+        runs = [
+            ("notice", task("1", created=old), FakeFacts(), "set_custom_fields"),
+            ("close", task("1", created=datetime.date(2026, 1, 1)), FakeFacts(removal=removal), "complete"),
+        ]
+        write_run = {"FFR_DRY_RUN": "0", "FFR_NOTIFY_OWNERS": "1"}
+        for name, registry_task, facts, failing_write in runs:
+            with self.subTest(name):
+                asana = RecordingAsana(fail_once=[failing_write])
+
+                first_exit, _, _ = self.run_main([registry_task], facts, write_run, asana)
+                second_exit, writes, _ = self.run_main([registry_task], facts, write_run, asana)
+
+                self.assertEqual((first_exit, second_exit), (1, 0))
+                self.assertEqual(writes.count(("comment", "1")), 1)
+                self.assertEqual(writes.count((failing_write, "1")), 2)
+
+    def test_fallback_owner_defaults_to_the_registry_project_owner(self):
+        load_tasks = mock.Mock(return_value=[])
+
+        self.run_main([], FakeFacts(), {}, load_tasks=load_tasks)
+
+        self.assertEqual(load_tasks.call_args.args[2], "project-owner")
+
+
+class WorkflowTests(unittest.TestCase):
+    WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/feature_flag_registry.yml"
+
+    def test_runs_only_by_hand_and_keeps_owner_ids_out_of_the_step_environment(self):
+        text = self.WORKFLOW.read_text()
+        triggers = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+
+        self.assertIn("workflow_dispatch:", triggers)
+        for trigger in ("pull_request", "push:", "schedule:"):
+            self.assertNotIn(trigger, triggers)
+        # The runner prints a step's environment in the public log.
+        self.assertNotIn("FFR_FALLBACK_OWNER_GID", text)
+        self.assertNotIn("steps.", text)
+
+
+class ReviewFixTests(unittest.TestCase):
+    def kinds(self, actions):
+        return [action.kind for action in actions]
+
+    def test_titles_take_only_a_platform_suffix(self):
+        self.assertTrue(rules.is_flag_task(task(name="Feature flag: retired (macOS)")))
+        draft = task(name="Feature flag: retired (draft)")
+
+        self.assertFalse(rules.is_flag_task(draft))
+        self.assertTrue(rules.needs_rename(draft))
+
+    def test_platform_is_set_when_every_match_is_on_one_platform(self):
+        both_ios = [case("first", gids=["1"]), case("second", gids=["1"])]
+
+        actions = rules.plan_task(task(platform=None), both_ios, [rules.INTERNAL_ONLY] * 2, FakeFacts(), TODAY)
+
+        self.assertEqual([(action.kind, action.platform) for action in actions], [(rules.SET_PLATFORM, "iOS")])
+
+    def test_auto_removal_stops_the_disagreement_report_too(self):
+        both = [case(gids=["1"]), case(platform="macOS", gids=["1"])]
+
+        actions = rules.plan_task(task(platform=None, auto_removal=True), both,
+                                  [rules.ROLLING_OUT, rules.ON_FOR_EVERYONE], FakeFacts(), TODAY)
+
+        self.assertEqual(actions, [])
+
+    def test_notices_without_an_owner_are_held(self):
+        tasks = {"1": task("1", owner=None)}
+        notices = [rules.Action(rules.NOTIFY, "1", "f", owner_gid=None)]
+
+        sent, held = rules.select_notices(notices, tasks, TODAY)
+
+        self.assertEqual((sent, held), ([], notices))
+
+    def test_an_ambiguous_rename_is_reported_not_closed(self):
+        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True,
+                          added_flags=("newA", "newB"))
+
+        actions = rules.plan_task(task(), [], [], FakeFacts(removal=removal), TODAY)
+
+        self.assertEqual(self.kinds(actions), [rules.REPORT])
+        self.assertIn("newA", actions[0].html_text)
+
+
+class FlagHistoryFixTests(GitFixture, unittest.TestCase):
+    FLAG_FILE = "iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/FeatureFlag.swift"
+
+    def flag_file(self, flags, cohorts):
+        return ("enum FeatureFlag {\n" + "".join(f"    case {flag}\n" for flag in flags) + "}\n"
+                "enum TrialGroup {\n" + "".join(f"    case {cohort}\n" for cohort in cohorts) + "}\n")
+
+    def test_only_cases_of_the_feature_flag_enum_count_as_removals(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            self.commit(repo, self.flag_file(["kept"], ["retired", "active"]), "Add (#1)", path=self.FLAG_FILE)
+            self.commit(repo, self.flag_file(["kept"], ["active"]), "Drop a cohort (#2)", path=self.FLAG_FILE)
+
+            removal = flag_code.FlagCode(repo).removal("retired", "iOS")
+
+        self.assertFalse(removal.in_flag_definition)
+
+    def test_a_removal_that_adds_several_flags_is_not_a_rename(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            self.commit(repo, self.flag_file(["old", "kept"], []), "Add (#1)", path=self.FLAG_FILE)
+            self.commit(repo, self.flag_file(["kept", "newA", "newB"], []), "Split old (#2)", path=self.FLAG_FILE)
+
+            removal = flag_code.FlagCode(repo).removal("old", "iOS")
+
+        self.assertEqual((removal.in_flag_definition, removal.renamed_to, removal.added_flags),
+                         (True, None, ("newA", "newB")))
+
+    def test_public_versions_include_patch_releases_and_follow_the_day(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            for version, day in (("7.1.0", "2026-11-02"), ("7.1.1", "2026-11-05"), ("7.2.0-3", "2026-11-09")):
+                self.commit(repo, version, version)
+                subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "tag", "-a",
+                                "--no-sign", "-m", version, f"{version}+ios"], check=True,
+                               env={**os.environ, "GIT_COMMITTER_DATE": f"{day}T12:00:00"})
+            code = flag_code.FlagCode(repo)
+
+            self.assertEqual([name for name, _ in code.public_tags("iOS")], ["7.1.0+ios", "7.1.1+ios"])
+            self.assertEqual(code.latest_public_version("iOS"), (7, 1, 1))
+            self.assertEqual(code.latest_public_version("iOS", datetime.date(2026, 11, 3)), (7, 1, 0))
+
+
+class FactsVersionGateTests(unittest.TestCase):
+    def test_history_uses_the_version_public_on_that_day(self):
+        code = mock.Mock()
+        code.flag_cases.return_value = {"iOS": {}}
+        code.subfeature_keys.return_value = {"AIChatSubfeature.someFlag": ("aiChat", "someFlag")}
+        code.case_at.return_value = case()
+        code.latest_public_version.side_effect = lambda platform, day=None: (7, 250, 0) if day else (7, 251, 0)
+        history = mock.Mock()
+        history.state_at.return_value = RemoteState("enabled", "enabled", min_version="7.251.0")
+
+        facts = registry_maintenance.Facts(code, history, {"iOS": {}})
+
+        self.assertEqual(facts.state_at(case(), ON_FOR_EVERYONE_CUTOFF), rules.ROLLING_OUT)
 
 
 if __name__ == "__main__":

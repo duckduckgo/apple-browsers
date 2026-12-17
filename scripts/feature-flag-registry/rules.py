@@ -12,7 +12,7 @@ from flag_code import FlagCase, PublicSince, Removal, parse_version
 from remote_config import RemoteState
 
 FLAG_TASK_SECTIONS = ("Temporary", "Permanent", "For review")
-FLAG_TASK_NAME = re.compile(r"^Feature flag:\s*(\w+)\s*(\(.*\))?\s*$", re.I)
+FLAG_TASK_NAME = re.compile(r"^Feature flag:\s*(\w+)\s*(\((?:iOS|macOS)\))?\s*$", re.I)
 LOOKS_LIKE_FLAG_TASK = re.compile(r"\bflag:", re.I)
 PLATFORM_IN_NAME = re.compile(r"\((iOS|macOS)\)")
 
@@ -179,11 +179,13 @@ def plan_task(task: RegistryTask, cases: List[FlagCase], states: List[str], fact
         hygiene = field_hygiene(task, public_flag_name(task, facts), task.platform_hint)
         return hygiene + plan_unmatched(task, facts, today)
     flag = cases[0].name
-    platform = cases[0].platform if len(cases) == 1 else None
+    platforms = {case.platform for case in cases}
+    platform = platforms.pop() if len(platforms) == 1 else None
     actions = field_hygiene(task, flag, platform)
     if task.platform is None and platform:
         actions.append(Action(SET_PLATFORM, task.gid, flag, platform))
-    if task.treated_as_permanent:
+    # The Feature Flag Cleanup workflow handles a task once Auto Removal is set.
+    if task.treated_as_permanent or task.auto_removal_set:
         return actions
     if len(set(states)) > 1:
         detail = ", ".join(f"{flag_code(case.name)} on {case.platform}: {state}" for case, state in zip(cases, states))
@@ -218,6 +220,11 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
         return [report(task, name, platform,
                        f"renamed to {flag_code(removal.renamed_to)} in {removal.url} ({removal.date}). "
                        "Update the task title instead of closing it")]
+    if removal and removal.added_flags:
+        added = ", ".join(flag_code(flag) for flag in removal.added_flags)
+        return [report(task, name, platform,
+                       f"removed in {removal.url} ({removal.date}), which also added {added}. If it was renamed, "
+                       "update the task title; otherwise complete it")]
     if removal and removal.in_flag_definition and removal.date >= task.created:
         return [Action(CLOSE, task.gid, name, platform,
                        f"<body>{flag_code(name)} was removed from the code in {removal.url} "
@@ -244,8 +251,6 @@ POSTPONE_OR_KEEP = f"{POSTPONE}, or set Is permanent to True if the flag stays."
 
 def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
                  today: datetime.date) -> List[Action]:
-    if task.auto_removal_set:
-        return []
     name = f"{flag_code(case.name)} on {case.platform}"
     if state == ON_BY_DEFAULT:
         since = facts.public_since(case.platform, case.name)
@@ -283,7 +288,8 @@ def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
                    today: datetime.date) -> Tuple[List[Action], List[Action]]:
     """(sent, held back): oldest first, one per owner, at most 30.
 
-    None within 4 weeks of a task's last review, and none before 4 weeks past its due date: the registry's own
+    None without an owner to mention, none within 4 weeks of a task's last review, and none before 4 weeks past its
+    due date: the registry's own
     rule comments when a task falls due, and owners move the due date to postpone.
     """
     notices = sorted((action for action in actions if action.kind == NOTIFY), key=lambda action: action.order)
@@ -295,7 +301,7 @@ def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
         recently_reviewed = last is not None and today - last < weeks(WEEKS_BETWEEN_NOTICES)
         due_on = tasks[action.task_gid].due_on
         not_yet_due = due_on is not None and today - due_on < weeks(WEEKS_AFTER_DUE_DATE)
-        if recently_reviewed or not_yet_due or action.owner_gid in owners or len(sent) >= MAX_NOTICES_PER_RUN:
+        if action.owner_gid is None or recently_reviewed or not_yet_due or action.owner_gid in owners or len(sent) >= MAX_NOTICES_PER_RUN:
             held.append(action)
             continue
         owners.add(action.owner_gid)
@@ -304,6 +310,11 @@ def select_notices(actions: List[Action], tasks: Dict[str, RegistryTask],
 
 
 REPORT_ITEM = re.compile(r'<li><a [^>]*data-asana-gid="(\d+)"[^>]*>.*?</a>(.*?)</li>', re.S)
+
+
+def comment_fingerprint(html_text: str) -> str:
+    """A comment's text without its mention, as it reads in the story Asana stores."""
+    return plain_text(re.sub(r"<a data-asana-gid=\"\d+\"/>", "", html_text))
 
 
 def plain_text(html_text: str) -> str:

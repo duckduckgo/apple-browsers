@@ -57,16 +57,6 @@ jobs:
       - name: Test the script
         run: python3 -m unittest discover -s scripts/feature-flag-registry
 
-      # Notified about tasks with no assignee and no Author in their notes.
-      - name: Resolve fallback owner
-        id: fallback-owner
-        continue-on-error: true  # Without it, such notices go out with no mention.
-        uses: duckduckgo/native-github-asana-sync@v2.5.1
-        with:
-          action: get-asana-user-id
-          github-username: dus7
-          github-pat: ${{ secrets.APPLE_GH_RO_PAT }}
-
       - name: Maintain the registry
         env:
           ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
@@ -74,6 +64,5 @@ jobs:
           FFR_DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) && '0' || '1' }}
           FFR_NOTIFY_OWNERS: ${{ (github.event_name == 'workflow_dispatch' && inputs.notify_owners) && '1' || '0' }}
           FFR_TASK_GID: ${{ inputs.task_gid }}
-          FFR_FALLBACK_OWNER_GID: ${{ steps.fallback-owner.outputs.asanaUserId }}
           FFR_PRIVACY_CONFIG_PATH: ${{ runner.temp }}/privacy-configuration
         run: python3 scripts/feature-flag-registry/registry_maintenance.py

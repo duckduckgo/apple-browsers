@@ -8,7 +8,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Dict, Iterator, Optional
+from typing import Dict, Iterator, List, Optional
 
 from rules import RegistryTask
 
@@ -93,6 +93,15 @@ class AsanaClient:
             if not next_page:
                 return
             params = {**params, "offset": next_page["offset"]}
+
+    def project_owner_gid(self) -> Optional[str]:
+        owner = self._request("GET", f"/projects/{REGISTRY_PROJECT_GID}", params={"opt_fields": "owner.gid"})
+        return (owner["data"].get("owner") or {}).get("gid")
+
+    def comment_texts(self, task_gid: str) -> List[str]:
+        params = {"opt_fields": "resource_subtype,text", "limit": 100}
+        stories = self._request("GET", f"/tasks/{task_gid}/stories", params=params)["data"]
+        return [story.get("text", "") for story in stories if story.get("resource_subtype") == "comment_added"]
 
     def task(self, gid: str) -> dict:
         return self._request("GET", f"/tasks/{gid}", params={"opt_fields": f"completed,{TASK_FIELDS}"})["data"]

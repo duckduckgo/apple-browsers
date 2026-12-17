@@ -17,7 +17,8 @@ Environment:
     FFR_DRY_RUN               "1" (default) logs what would happen; "0" writes to Asana. Other values are rejected
     FFR_NOTIFY_OWNERS         "0" (default) holds back every owner notice; "1" sends them. Other values are rejected
     FFR_TASK_GID              Only consider this registry task (the report task is left alone)
-    FFR_FALLBACK_OWNER_GID    Asana user notified when a task has no assignee and no Author
+    FFR_FALLBACK_OWNER_GID    Asana user notified when a task has no assignee and no Author. Default: the registry
+                              project's owner, read from Asana so the ID stays out of the workflow log
     FFR_PRIVACY_CONFIG_PATH   Clone of duckduckgo/privacy-configuration, for how long a flag has been off remotely
     FFR_REPORT_PATH           Write a full Markdown report here, with comment text and owners. Local runs only.
 """
@@ -71,7 +72,7 @@ class Facts:
             remote_then = self.history.state_at(case.platform, self.subfeature_keys.get(then.source), day)
             if remote_then is None:
                 return None
-        return rules.flag_state(then, remote_then, None)
+        return rules.flag_state(then, remote_then, self.code.latest_public_version(case.platform, day))
 
     def mentioned_in_code(self, name: str) -> bool:
         return self.code.mentioned_in_code(name)
@@ -99,6 +100,13 @@ def log_action(action: rules.Action, dry_run: bool, suffix: str = "") -> None:
     logger.info("%s (%s, %s): %s %s%s", action.task_gid, action.flag, action.platform or "?", verb, action.kind, suffix)
 
 
+def comment_once(asana: AsanaClient, action: rules.Action) -> None:
+    """Comment unless an earlier run already did, so a run retried after a failed follow-up write doesn't repeat it."""
+    fingerprint = rules.comment_fingerprint(action.html_text)
+    if not any(fingerprint in text for text in asana.comment_texts(action.task_gid)):
+        asana.comment(action.task_gid, action.html_text)
+
+
 def execute(asana: AsanaClient, actions: List[rules.Action], today: datetime.date, dry_run: bool) -> None:
     platform_options: Dict[str, str] = {}
     for action in actions:
@@ -106,10 +114,10 @@ def execute(asana: AsanaClient, actions: List[rules.Action], today: datetime.dat
         if dry_run:
             continue
         if action.kind == rules.CLOSE:
-            asana.comment(action.task_gid, action.html_text)
+            comment_once(asana, action)
             asana.complete(action.task_gid)
         elif action.kind == rules.NOTIFY:
-            asana.comment(action.task_gid, action.html_text)
+            comment_once(asana, action)
             asana.set_custom_fields(action.task_gid, {LAST_REVIEWED_FIELD_GID: {"date": today.isoformat()}})
         elif action.kind == rules.SET_PLATFORM:
             platform_options = platform_options or asana.enum_option_gids(PLATFORM_FIELD_GID)
@@ -188,7 +196,7 @@ def main() -> int:
 
     try:
         facts = Facts(FlagCode(repo_path), history, {platform: fetch_config(platform) for platform in ("iOS", "macOS")})
-        tasks = load_tasks(asana, only_task_gid, fallback_owner)
+        tasks = load_tasks(asana, only_task_gid, fallback_owner or asana.project_owner_gid())
         actions = plan(tasks, facts, today)
         notices, held = rules.select_notices(actions, {task.gid: task for task in tasks}, today)
         if not notify_owners:

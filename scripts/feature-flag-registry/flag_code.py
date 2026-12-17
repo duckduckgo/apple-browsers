@@ -24,7 +24,7 @@ FLAG_FILE_HISTORY = {
 }
 TAG_SUFFIX = {"iOS": "ios", "macOS": "macos"}
 PRIVACY_FEATURE_FILE = "SharedPackages/BrowserServicesKit/Sources/PrivacyConfig/Features/PrivacyFeature.swift"
-PUBLIC_TAGS_SCANNED = 26
+PUBLIC_TAGS_SCANNED = 40
 PR_NUMBER = re.compile(r"\(#(\d+)\)\s*$")
 
 
@@ -56,7 +56,9 @@ class Removal:
     pr: Optional[int]
     renamed_to: Optional[str] = None
     in_flag_definition: bool = False
-    """True when the commit deletes the `case` from the platform's flag file, today's or an older one."""
+    """True when the commit deletes the case from the `FeatureFlag` enum, in today's flag file or an older one."""
+    added_flags: Tuple[str, ...] = ()
+    """Flags the same commit added, when it isn't a plain one-for-one rename."""
 
     @property
     def url(self) -> str:
@@ -189,7 +191,8 @@ class FlagCode:
         return parse_subfeature_keys([self.show(path) for path in sorted(paths | {PRIVACY_FEATURE_FILE})])
 
     def public_tags(self, platform: str) -> List[Tuple[str, datetime.date]]:
-        """The newest public `.0` release tags, oldest first. A tag's date is the day its rollout started."""
+        """The newest public release tags, patch releases included, oldest first. A tag's date is the day its rollout
+        started."""
         if platform not in self._public_tags:
             self._public_tags[platform] = self._read_public_tags(platform)
         return self._public_tags[platform]
@@ -197,7 +200,7 @@ class FlagCode:
     def _read_public_tags(self, platform: str) -> List[Tuple[str, datetime.date]]:
         listing = self.git("for-each-ref", "--sort=creatordate", "--format=%(refname:short) %(creatordate:short)",
                            "refs/tags")
-        pattern = re.compile(r"\d+\.\d+\.0\+" + TAG_SUFFIX[platform])
+        pattern = re.compile(r"\d+\.\d+\.\d+\+" + TAG_SUFFIX[platform])
         tags = []
         for line in listing.splitlines():
             name, day = line.split()
@@ -205,9 +208,10 @@ class FlagCode:
                 tags.append((name, datetime.date.fromisoformat(day)))
         return tags[-PUBLIC_TAGS_SCANNED:]
 
-    def latest_public_version(self, platform: str) -> Optional[Tuple[int, ...]]:
-        tags = self.public_tags(platform)
-        return parse_version(tags[-1][0]) if tags else None
+    def latest_public_version(self, platform: str, day: Optional[datetime.date] = None) -> Optional[Tuple[int, ...]]:
+        """The newest public version, or the newest one whose rollout had started by `day`."""
+        tags = [name for name, released in self.public_tags(platform) if day is None or released <= day]
+        return parse_version(tags[-1]) if tags else None
 
     def configs_at(self, platform: str, ref: str) -> Dict[str, dict]:
         key = (platform, ref)
@@ -265,15 +269,15 @@ class FlagCode:
     def _find_removal(self, name: str, platform: Optional[str]) -> Optional[Removal]:
         """The newest commit deleting the flag's `case` from a flag file, else the one removing its last mention."""
         flag_files = FLAG_FILE_HISTORY[platform] if platform else sum(FLAG_FILE_HISTORY.values(), [])
-        declaration = re.compile(r"^-\s*case\s+" + re.escape(name) + r"\b", re.M)
         for line in self._log("-G", r"case +" + re.escape(name), *flag_files):
             sha = line.split("|", 1)[0]
-            diff = self.git("show", sha, "-U0", "--format=", "--", *flag_files)
-            if declaration.search(diff):
-                removed = set(re.findall(r"^-\s*case\s+(\w+)\s*$", diff, re.M))
-                added = set(re.findall(r"^\+\s*case\s+(\w+)\s*$", diff, re.M)) - removed
-                renamed_to = next(iter(added)) if len(removed) == 1 and len(added) == 1 else None
-                return self._removal_from_log_line(line, renamed_to, in_flag_definition=True)
+            before, after = self._flag_names(f"{sha}^", flag_files), self._flag_names(sha, flag_files)
+            # Only the `FeatureFlag` enum counts: the flag file also declares cohort and other enums.
+            if name in before and name not in after:
+                removed, added = before - after, sorted(after - before)
+                renamed_to = added[0] if removed == {name} and len(added) == 1 else None
+                return self._removal_from_log_line(line, renamed_to, in_flag_definition=True,
+                                                   added_flags=() if renamed_to else tuple(added))
         # The last mention alone can name a later PR that only dropped a leftover reference, so it's the fallback.
         for line in self._log("-S", name, "*.swift"):
             sha = line.split("|", 1)[0]
@@ -281,6 +285,14 @@ class FlagCode:
             if self._mentions_word(name, f"{sha}^") and not self._mentions_word(name, sha):
                 return self._removal_from_log_line(line, None)
         return None
+
+    def _flag_names(self, ref: str, paths: List[str]) -> set:
+        """Case names of the `FeatureFlag` enum in any of `paths` at `ref`."""
+        names = set()
+        for path in paths:
+            for _, body in enum_bodies(self.show(path, ref), "FeatureFlag"):
+                names.update(enum_cases(body))
+        return names
 
     def _mentions_word(self, name: str, ref: str) -> bool:
         return bool(self.git("grep", "-l", "-w", name, ref, "--", "*.swift").strip())
@@ -290,8 +302,9 @@ class FlagCode:
                         *paths).splitlines()
 
     @staticmethod
-    def _removal_from_log_line(line: str, renamed_to: Optional[str], in_flag_definition: bool = False) -> Removal:
+    def _removal_from_log_line(line: str, renamed_to: Optional[str], in_flag_definition: bool = False,
+                               added_flags: Tuple[str, ...] = ()) -> Removal:
         sha, day, subject = line.split("|", 2)
         pr = PR_NUMBER.search(subject)
         return Removal(sha[:10], datetime.date.fromisoformat(day), int(pr.group(1)) if pr else None, renamed_to,
-                       in_flag_definition)
+                       in_flag_definition, added_flags)

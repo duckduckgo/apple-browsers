@@ -256,14 +256,14 @@ final class WebCacheManagerTests: XCTestCase {
     func testWhenClearedForBaseDomainsThenOtherSitesKeepTheirDataAndGamesData() async {
         let dataStore = MockDataStore()
         dataStore.cookieStore = MockHTTPCookieStore()
-        dataStore.records = [siteDataRecord("burned.com"), siteDataRecord("other.com"), cacheOnlyRecord("cached.com")]
+        dataStore.records = [siteDataRecord("burned.com"), cacheOnlyRecord("fireproof.com"), siteDataRecord("other.com"), cacheOnlyRecord("cached.com")]
         var eraseCount = 0
-        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: ["fireproof.com"]),
                                               websiteDataStore: dataStore,
                                               isOfflineGamesEnabled: { true },
                                               eraseOfflineGamesData: { eraseCount += 1 })
 
-        await webCacheManager.clear(baseDomains: ["burned.com"])
+        await webCacheManager.clear(baseDomains: ["burned.com", "fireproof.com"])
 
         XCTAssertEqual(dataStore.records.map(\.displayName), ["other.com", "cached.com"])
         XCTAssertEqual(eraseCount, 0)

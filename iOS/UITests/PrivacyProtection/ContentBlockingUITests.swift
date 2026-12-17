@@ -54,9 +54,14 @@ final class ContentBlockingUITests: UITestCase {
 
     @MainActor
     func testPrivacyDashboardAndBrowsingMenuToggleSiteProtection() {
+        var originalFixtureHeading: XCUIElement?
         XCTContext.runActivity(named: "Inspect the blocked tracker and disable protections in the dashboard") { _ in
             dismissLaunchPromptAndKeyboard()
             app.openURL(fixtureURL, expecting: fixtureHeading)
+            // Bind the original AX element so the later wait cannot match the same static text on a replacement page.
+            originalFixtureHeading = app.webViews.staticTexts.matching(identifier: fixtureHeading)
+                .allElementsBoundByAccessibilityElement.first
+            XCTAssertNotNil(originalFixtureHeading, "Expected the original fixture heading in web content.")
             openDashboard()
             assertDashboard(isProtected: true)
 
@@ -74,7 +79,13 @@ final class ContentBlockingUITests: UITestCase {
                           "Expected confirmation that protections were disabled.")
         }
 
+        XCTAssertTrue(originalFixtureHeading?.waitForNonExistence(timeout: UITestTimeouts.navigation) ?? false,
+                      "Expected the feedback-triggered navigation to replace the original fixture document.")
         app.assertPageContains(fixtureHeading)
+        XCTAssertTrue(app.buttons["Browser.OmniBar.Button.Refresh"].waitForExistence(timeout: UITestTimeouts.navigation),
+                      "Expected the replacement fixture page to finish loading before reopening the dashboard.")
+        XCTAssertFalse(originalFixtureHeading?.exists ?? true,
+                       "Expected the original fixture accessibility element to remain absent after navigation completed.")
 
         XCTContext.runActivity(named: "Confirm dashboard protections are disabled") { _ in
             openDashboard()

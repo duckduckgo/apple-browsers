@@ -41,8 +41,7 @@ final class AppUseDaysExperimentMetric: AppUseDaysExperimentMetricProtocol {
 
     private let appUseDaysMetric = "app_use_days"
     private let experiments: [SubfeatureID] = [
-        MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment.rawValue,
-        MacOSBrowserConfigSubfeature.onboardingThemeVariantExperiment.rawValue
+        MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment.rawValue
     ]
     private let appUseDaysThresholdsByWindow: [(window: ConversionWindow, thresholds: ClosedRange<NumberOfCalls>)] = [
         (1...14, 1...14),

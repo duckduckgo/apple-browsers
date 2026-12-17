@@ -5,10 +5,6 @@
         "onboardingThemeVariantExperiment": {
             "cohorts": ["control", "treatment"],
             "metrics": {
-                "app_use_days": {
-                    "description": "Number of distinct app-use days in D1-14, D1-7 and D8-14",
-                    "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]
-                },
                 "onboarding_completed": {
                     "description": "Onboarding completed within D0-1 or D0-7, in either cohort",
                     "enum": ["true"]

@@ -662,7 +662,8 @@ class ReviewFixTests(unittest.TestCase):
         action = rules.Action(rules.NOTIFY, "1", "f", owner_gid="owner")
         cases = [
             ("same owner yesterday, other wording", [posted("owner", 1)], True),
-            ("same owner five weeks ago", [posted("owner", 35)], False),
+            ("same owner 27 days ago, so the notice is still held", [posted("owner", 27)], True),
+            ("same owner 28 days ago, when the notice is due again", [posted("owner", 28)], False),
             ("previous owner yesterday", [posted("previous", 1)], False),
             ("same owner yesterday, not a notice", [posted("owner", 1, "Thanks!")], False),
         ]

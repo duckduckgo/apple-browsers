@@ -327,7 +327,7 @@ def notice_already_posted(action: Action, comments: Iterable[Comment], today: da
     """
     since = today - weeks(WEEKS_BETWEEN_NOTICES)
     owner = f'data-asana-gid="{action.owner_gid}"'
-    return any(comment.created_on >= since and POSTPONE in comment.text and owner in comment.html_text
+    return any(comment.created_on > since and POSTPONE in comment.text and owner in comment.html_text
                for comment in comments)
 
 

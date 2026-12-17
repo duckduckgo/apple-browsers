@@ -147,6 +147,10 @@ final class PromoRegistryTests: XCTestCase {
             extensionsAddressBarPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
                 offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
             )
         )
         let promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)

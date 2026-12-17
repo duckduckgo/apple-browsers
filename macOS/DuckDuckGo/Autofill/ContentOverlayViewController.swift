@@ -52,7 +52,9 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
     }()
 
     lazy var credentialsImportManager: AutofillCredentialsImportManager = {
-        let manager = AutofillCredentialsImportManager(isBurnerWindow: false)
+        let manager = AutofillCredentialsImportManager(isBurnerWindow: false,
+                                                       extensionsPromo: extensionsPromo,
+                                                       webExtensionManager: { Application.appDelegate.webExtensionManager })
         manager.presentationDelegate = self
         return manager
     }()
@@ -84,6 +86,7 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
     lazy var passwordManagerCoordinator: PasswordManagerCoordinating = Application.appDelegate.passwordManagerCoordinator
 
     lazy var autofillImportPromoReporter: AutofillImportPromoReporting = Application.appDelegate.autofillImportPromoObserver
+    lazy var extensionsPromo: ExtensionsPromoDelegate = Application.appDelegate.extensionsAutofillDropdownPromoDelegate
 
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let webTrackingProtectionPreferences: WebTrackingProtectionPreferences
@@ -193,6 +196,7 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
         topAutofillUserScript.emailDelegate = emailManager
         topAutofillUserScript.vaultDelegate = vaultManager
         topAutofillUserScript.passwordImportDelegate = credentialsImportManager
+        topAutofillUserScript.passwordManagerPromoDelegate = credentialsImportManager
     }
 
     // EmailManagerRequestDelegate
@@ -457,5 +461,9 @@ extension ContentOverlayViewController: AutofillCredentialsImportPresentationDel
 
     public func autofillDidPermanentlyDismissCredentialsImportPrompt() {
         autofillImportPromoReporter.overlayDidPermanentlyDismissImportPrompt(self)
+    }
+
+    public func autofillDidOpenPasswordManagerPromo() {
+        Application.appDelegate.windowControllersManager.showTab(with: .settings(pane: .extensions))
     }
 }

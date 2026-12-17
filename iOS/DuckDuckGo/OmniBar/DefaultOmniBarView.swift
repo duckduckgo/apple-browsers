@@ -2098,6 +2098,12 @@ extension DefaultOmniBarView {
 
     func setIconContainersAlpha(_ alpha: CGFloat) { searchAreaView.setIconContainersAlpha(alpha) }
 
+    /// Places prototype: leaves only the field's icons on screen while it hands over to the focused input.
+    func setPlacesHandoffChromeHidden(_ hidden: Bool) {
+        if hidden { hideBarChrome() } else { restoreBarChrome() }
+        glassEffect.isHidden = hidden
+    }
+
     func hideBarChrome() {
         if savedBarChromeBackgroundColor == nil {
             savedBarChromeBackgroundColor = searchAreaContainerView.backgroundColor

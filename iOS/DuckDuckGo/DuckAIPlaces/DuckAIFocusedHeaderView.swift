@@ -25,6 +25,8 @@ import UIKit
 final class DuckAIFocusedHeaderView: UIView {
 
     var onClose: (() -> Void)?
+    /// After the switch has shrunk back, so a resting switch can take its place without a double.
+    var onHidden: (() -> Void)?
     var onPlaceSelected: ((DuckAIPlace) -> Void)? {
         get { placeToggle.onPlaceSelected }
         set { placeToggle.onPlaceSelected = newValue }
@@ -98,12 +100,15 @@ final class DuckAIFocusedHeaderView: UIView {
             closeChanges()
             placeToggle.setLabeled(shown, animated: false)
             isHidden = !shown
+            if !shown { onHidden?() }
             return
         }
         placeToggle.setLabeled(shown, animated: true)
-        UIView.animate(withDuration: 0.36, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0,
+        UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
                        options: [.beginFromCurrentState, .allowUserInteraction], animations: closeChanges) { _ in
-            if !self.targetShown { self.isHidden = true }
+            guard !self.targetShown else { return }
+            self.isHidden = true
+            self.onHidden?()
         }
     }
 }

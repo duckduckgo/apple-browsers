@@ -414,9 +414,10 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
             scrollView.addSubview(placeToggle)
             placeToggle.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
-                placeToggle.centerYAnchor.constraint(equalTo: customizeButton.centerYAnchor),
+                // Same spot as the focused header's switch, so focusing grows it in place.
+                placeToggle.topAnchor.constraint(equalTo: customizeButtonTopAnchor, constant: DuckAIPlacesPrototype.focusedHeaderTopMargin),
                 placeToggle.trailingAnchor.constraint(equalTo: customizeButtonTrailingAnchor,
-                                                      constant: -Metrics.customizeButtonTrailingMargin),
+                                                      constant: -DuckAIPlacesPrototype.focusedHeaderSideMargin),
             ])
         }
     }
@@ -791,7 +792,16 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
 
+    /// Places prototype: the header's buttons fade back while the field travels home, not once it has landed.
+    func revealRestingHeaderButtons() {
+        UIView.animate(withDuration: 0.3, delay: 0.1, options: [.curveEaseOut, .beginFromCurrentState]) {
+            self.customizeButton.alpha = 1
+            self.chatsButton?.alpha = 1
+        }
+    }
+
     func setSearchInputEditing(_ isEditing: Bool) {
+        DuckAIPlacesPrototype.logger.debug("[NTPDbg] setSearchInputEditing \(isEditing, privacy: .public) t=\(CACurrentMediaTime(), privacy: .public) inputAlpha=\(self.searchInputView?.alpha ?? -1, privacy: .public) animating=\(UIView.inheritedAnimationDuration, privacy: .public)")
         if isEditing, inputEditingLayout == nil {
             finishEntranceAnimation()
             view.layoutIfNeeded()

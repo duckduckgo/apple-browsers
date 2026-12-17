@@ -68,7 +68,7 @@ final class UnifiedToggleInputViewController: UIViewController {
     /// Places prototype: the bottom of the visible input card.
     var cardBottomAnchor: NSLayoutYAxisAnchor { inputBarView.cardBottomAnchor }
     func setPlacesLeadingIcon(_ image: UIImage?, tinted: Bool) { inputBarView.setPlacesLeadingIcon(image, tinted: tinted) }
-
+    func setPlacesFieldIconsAlpha(_ alpha: CGFloat) { inputBarView.setPlacesFieldIconsAlpha(alpha) }
 
     private lazy var inputBarView = UnifiedToggleInputView(handler: handler,
                                                           isToggleEnabled: isToggleEnabled,

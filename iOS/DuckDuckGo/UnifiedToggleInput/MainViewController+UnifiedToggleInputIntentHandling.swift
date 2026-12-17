@@ -235,7 +235,8 @@ private extension MainViewController {
         // Measure the resting omnibar pill + placeholder text before ownership transfer detaches the
         // omnibar from the toolbar (bottom floating), so the collapsed UTI pose and its text can
         // align to them with no hand-off snap. Measured live first; once detached it reads `nil`.
-        let omnibarPillWindowFrame = coordinator.cardPosition.isBottom ? currentOmnibarPillWindowFrame() : nil
+        let measuresPill = coordinator.cardPosition.isBottom || UnifiedToggleInputView.matchesMeasuredTopPill
+        let omnibarPillWindowFrame = measuresPill ? currentOmnibarPillWindowFrame() : nil
         coordinator.viewController.omnibarPillWindowFrame = omnibarPillWindowFrame
         let omnibarPlaceholderWindowX = currentOmnibarPlaceholderWindowX()
         // Cached so the symmetric dismiss can slide the text back onto the omnibar even though the
@@ -275,9 +276,10 @@ private extension MainViewController {
 
         // The container is now laid out at its editing-start frame; pin the collapsed card to the
         // measured pill so frame 0 of the focus animation matches the omnibar exactly (bottom only).
-        if coordinator.cardPosition == .bottom {
+        if measuresPill {
             coordinator.viewController.captureOmnibarMatchedInsets()
         }
+        beginPlacesOmnibarIconHandoff(toInput: true, duration: duration)
 
         if !isLogoToLogo {
             // Hide the real NTP favorites while focusing so the UTI's embedded favorites don't

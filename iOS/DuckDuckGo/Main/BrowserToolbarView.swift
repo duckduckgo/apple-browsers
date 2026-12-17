@@ -1071,7 +1071,19 @@ final class BrowserToolbarView: UIView {
         }
     }
 
+    /// Keeps the glass clear of something waiting at the bottom edge, such as a Duck.ai places tab.
+    var minimumFloatingBottomMargin: CGFloat = 0 {
+        didSet {
+            guard minimumFloatingBottomMargin != oldValue else { return }
+            updateFloatingBottomOffset()
+        }
+    }
+
     var floatingBottomMargin: CGFloat {
+        max(restingFloatingBottomMargin, minimumFloatingBottomMargin)
+    }
+
+    private var restingFloatingBottomMargin: CGFloat {
         if usesCompactStandaloneHeight, isFloatingStyleEnabled, let host = layoutHost {
             return host.safeAreaInsets.bottom + DefaultOmniBarView.bottomPositionFieldBottomPadding
         }

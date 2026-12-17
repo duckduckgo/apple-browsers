@@ -612,11 +612,13 @@ extension MainViewController {
             self?.unifiedToggleInputCoordinator?.requestInlineDismiss()
         }
         header.onPlaceSelected = { [weak self] place in self?.focusedHeaderDidSelect(place) }
+        header.onHidden = { [weak self] in self?.restingPlaceToggle?.alpha = 1 }
         view.addSubview(header)
         NSLayoutConstraint.activate([
-            header.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            header.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            header.topAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.topAnchor, constant: 8),
+            header.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: DuckAIPlacesPrototype.focusedHeaderSideMargin),
+            header.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -DuckAIPlacesPrototype.focusedHeaderSideMargin),
+            // The safe area, not the input container: the container moves while focus animates, the header must not.
+            header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: DuckAIPlacesPrototype.focusedHeaderTopMargin),
         ])
         objc_setAssociatedObject(self, &Self.focusedHeaderKey, header, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         return header
@@ -649,9 +651,52 @@ extension MainViewController {
     private func refreshFocusedHeader() {
         installTapProbeIfNeeded()
         let shows = currentPlace == .web && unifiedToggleInputCoordinator?.isInputEditing == true
-        if shows { view.bringSubviewToFront(focusedHeader) }
+        if shows {
+            view.bringSubviewToFront(focusedHeader)
+            restingPlaceToggle?.alpha = 0
+        }
         focusedHeader.setShown(shows, animated: currentPlace == .web)
         logHeaderHitOwner()
+    }
+
+    /// The omnibar's switch; the focused header grows from the same spot and hands it back when it shrinks.
+    private var restingPlaceToggle: DuckAIPlaceToggleView? {
+        (viewCoordinator.omniBar.barView as? DefaultOmniBarView)?.placeToggle
+    }
+
+    /// Leaving the focused field: the header shrinks with the field rather than after it has landed.
+    func placesFocusWillEnd() {
+        guard DuckAIPlacesPrototype.isOn else { return }
+        focusedHeader.setShown(false, animated: true)
+        unifiedToggleInputCoordinator?.placesFocusWillEnd()
+        (newTabPageViewController as? RedesignedNewTabPageViewController)?.revealRestingHeaderButtons()
+    }
+
+    /// The resting field's icons cross-fade with the focused field's while the field travels between the two.
+    func beginPlacesOmnibarIconHandoff(toInput: Bool, duration: TimeInterval) {
+        guard DuckAIPlacesPrototype.isOn, !viewCoordinator.addressBarPosition.isBottom,
+              viewCoordinator.newTabPageInputPresentation.transition != .inlineInput,
+              let barView = viewCoordinator.omniBar.barView as? DefaultOmniBarView,
+              let input = viewCoordinator.unifiedToggleInputViewController,
+              let collection = viewCoordinator.navigationBarCollectionView else { return }
+        barView.setPlacesHandoffChromeHidden(true)
+        barView.placeToggle?.alpha = 0
+        collection.alpha = 1
+        viewCoordinator.navigationBarContainer.bringSubviewToFront(collection)
+        barView.setIconContainersAlpha(toInput ? 1 : 0)
+        input.setPlacesFieldIconsAlpha(toInput ? 0 : 1)
+        UIView.animate(withDuration: duration * 0.6, delay: toInput ? 0 : duration * 0.4,
+                       options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
+            barView.setIconContainersAlpha(toInput ? 0 : 1)
+            input.setPlacesFieldIconsAlpha(toInput ? 1 : 0)
+        } completion: { [weak self] _ in
+            barView.setPlacesHandoffChromeHidden(false)
+            input.setPlacesFieldIconsAlpha(1)
+            guard toInput, let self, self.unifiedToggleInputCoordinator?.isInputEditing == true else { return }
+            collection.alpha = 0
+            barView.setIconContainersAlpha(1)
+            self.viewCoordinator.navigationBarContainer.bringSubviewToFront(self.viewCoordinator.unifiedToggleInputContainer)
+        }
     }
 
     private func logHeaderHitOwner() {
@@ -1099,13 +1144,28 @@ extension MainViewController {
         let tabTop = DuckAIBottomTabBackground.height + DuckAIBottomTabBackground.edgeInset + 4
         let systemInset = view.safeAreaInsets.bottom - additionalSafeAreaInsets.bottom
         let lift = showsTab ? max(0, tabTop - systemInset) : 0
-        guard additionalSafeAreaInsets.bottom != lift else { return }
+        let glassWasLifted = viewCoordinator.toolbar.minimumFloatingBottomMargin > 0
+        guard additionalSafeAreaInsets.bottom != lift || glassWasLifted != showsTab else { return }
         DuckAIPlacesPrototype.logger.debug("[PlaceDbg] chrome lift \(lift, privacy: .public)")
         additionalSafeAreaInsets.bottom = lift
-        guard view.window != nil else { return viewCoordinator.applyAITabCollapsedBarFloatingOffset() }
-        UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0) {
+        let applyLift = {
             self.view.layoutIfNeeded()
+            self.keepToolbarGlass(above: showsTab ? tabTop + 4 : 0)
             self.viewCoordinator.applyAITabCollapsedBarFloatingOffset()
         }
+        guard view.window != nil else { return applyLift() }
+        UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, animations: applyLift)
+    }
+
+    /// The glass floats by its own margin from the device bottom, so it is measured once and corrected to `height`.
+    private func keepToolbarGlass(above height: CGFloat) {
+        guard let toolbar = viewCoordinator.toolbar else { return }
+        toolbar.minimumFloatingBottomMargin = height
+        guard height > 0 else { return }
+        view.layoutIfNeeded()
+        let glass = toolbar.capsuleView
+        let glassDistanceFromBottom = view.bounds.height - glass.convert(glass.bounds, to: view).maxY
+        toolbar.minimumFloatingBottomMargin = max(1, height - (glassDistanceFromBottom - height))
+        DuckAIPlacesPrototype.logger.debug("[PlaceDbg] glass \(glassDistanceFromBottom, privacy: .public) -> margin \(toolbar.minimumFloatingBottomMargin, privacy: .public)")
     }
 }

@@ -145,6 +145,11 @@ class SwitchBarTextEntryView: UIView {
     }
     private let placeholderLabel = UILabel()
     private var buttonsView = SwitchBarButtonsView()
+    /// Places prototype: the trailing buttons cross-fade with the resting omnibar's icons.
+    var trailingButtonsAlpha: CGFloat {
+        get { buttonsView.alpha }
+        set { buttonsView.alpha = newValue }
+    }
     var usesFloatingAIStopButtonSpacing: Bool = false {
         didSet { buttonsView.usesFloatingAIStopButtonSpacing = usesFloatingAIStopButtonSpacing }
     }

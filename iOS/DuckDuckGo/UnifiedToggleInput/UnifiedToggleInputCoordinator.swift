@@ -265,6 +265,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// user emptying the bar. Synchronous: `clearAttachments` calls back inline.
     private var isClearingAttachmentsForDismiss = false
     private var isAIChatShortcutWanted = false
+    /// Places prototype: the field is travelling back to rest, so its Duck.ai shortcut returns with it.
+    private var isPlacesFocusEnding = false
     /// The attachments stripped from the bar at dismiss time. While this is set it — not the now
     /// empty bar — is what a snapshot reports, so a later persist (the omnibar refresh writes the
     /// new URL into the field, which persists the draft) can't overwrite the tab's attachments
@@ -2179,12 +2181,18 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// With places on, the Duck.ai switch above the field takes over while it is focused.
     private func applyAIChatShortcutAvailability() {
-        let hiddenByPlaces = DuckAIPlacesPrototype.isOn && isInputEditing
+        let hiddenByPlaces = DuckAIPlacesPrototype.isOn && isInputEditing && !isPlacesFocusEnding
         viewController.handler.isAIChatShortcutAvailable = isAIChatShortcutWanted && !hiddenByPlaces
+    }
+
+    func placesFocusWillEnd() {
+        isPlacesFocusEnding = true
+        applyAIChatShortcutAvailability()
     }
 
     private func inputStateDidChangeForPlaces() {
         guard DuckAIPlacesPrototype.isOn else { return }
+        if !isInputEditing { isPlacesFocusEnding = false }
         applyAIChatShortcutAvailability()
         onInputStateChangedForPlaces?()
     }

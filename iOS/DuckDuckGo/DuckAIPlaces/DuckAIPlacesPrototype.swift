@@ -26,6 +26,12 @@ enum DuckAIPlacesPrototype {
 
     static let logger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "DuckAIPlaces")
 
+    /// Where the focused header (✕ and the place switch) sits; resting switches line up with it.
+    static let focusedHeaderTopMargin: CGFloat = 8
+    static let focusedHeaderSideMargin: CGFloat = 16
+    /// Long enough for the field's slide to keep pace with the switch spelling itself out.
+    static let topFocusTransitionDuration: TimeInterval = 0.4
+
     static var isOn: Bool {
         UIDevice.current.userInterfaceIdiom == .phone
             && AppDependencyProvider.shared.featureFlagger.isFeatureOn(.duckAIPlacesPrototype)

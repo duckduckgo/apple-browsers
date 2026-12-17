@@ -738,6 +738,12 @@ final class UnifiedToggleInputView: UIView {
     private var lastShowsFieldRowInlineDismiss = false
     private static let placesLeadingIconRoom: CGFloat = 26
 
+    /// The field's own icons, faded against the resting omnibar's while the two hand over.
+    func setPlacesFieldIconsAlpha(_ alpha: CGFloat) {
+        placesLeadingIcon.alpha = alpha
+        textEntryView.trailingButtonsAlpha = alpha
+    }
+
     func setPlacesLeadingIcon(_ image: UIImage?, tinted: Bool) {
         guard placesLeadingIcon.image !== image else { return }
         if placesLeadingIcon.superview == nil { installPlacesLeadingIcon() }
@@ -918,6 +924,11 @@ final class UnifiedToggleInputView: UIView {
     /// The insets are point offsets against the container's width, so they only describe the window
     /// size they were measured at — a rotation between focus and dismiss invalidates them.
     private var cachedOmnibarMatchedInsetsWindowSize: CGSize?
+    private var hasValidCachedOmnibarMatchedInsets: Bool {
+        cachedOmnibarMatchedInsets != nil && cachedOmnibarMatchedInsetsWindowSize == window?.bounds.size
+    }
+    /// Places prototype: the top field rests beside the place switch, narrower than the fixed omnibar margins assume.
+    static var matchesMeasuredTopPill: Bool { DuckAIPlacesPrototype.isOn }
     private var omnibarMaterialTransitionBackgroundColor: UIColor?
     private var omnibarMaterialBackdropView: UIView?
     /// Opaque editing surface whose alpha crossfades over `omnibarMaterialBackdropView`.
@@ -1769,6 +1780,8 @@ final class UnifiedToggleInputView: UIView {
     /// so the UTI ↔ omnibar transition has no visible chrome snap at hand-off.
     private func alignWithOmnibarChrome(matchingPill: OmnibarMatchedInsets? = nil) {
         switch cardPosition {
+        case .top where Self.matchesMeasuredTopPill && hasValidCachedOmnibarMatchedInsets:
+            cachedOmnibarMatchedInsets.map(applyOmnibarMatchedInsets)
         case .top:
             // Match the omnibar's symmetric 8pt nav-bar insets; otherwise the top override alone
             // would stretch the pinned 44pt height to 46pt (defaultHigh priority loses to bottom).
@@ -1779,8 +1792,7 @@ final class UnifiedToggleInputView: UIView {
         case .bottom:
             if let matchingPill {
                 applyOmnibarMatchedInsets(matchingPill)
-            } else if let cached = cachedOmnibarMatchedInsets,
-                      cachedOmnibarMatchedInsetsWindowSize == window?.bounds.size {
+            } else if hasValidCachedOmnibarMatchedInsets, let cached = cachedOmnibarMatchedInsets {
                 // Reproduce the measured pill pose (cached at focus) so the dismiss collapse lands
                 // back on the pill without re-measuring — it's no longer in the toolbar by then.
                 applyOmnibarMatchedInsets(cached)
@@ -1807,7 +1819,7 @@ final class UnifiedToggleInputView: UIView {
     /// collapse. Must be called once the hosting container is laid out at its editing-start frame
     /// (bottom position only); a no-op otherwise.
     func captureOmnibarMatchedInsets() {
-        guard cardPosition == .bottom, let pill = omnibarPillWindowFrame, !pill.isEmpty,
+        guard cardPosition == .bottom || Self.matchesMeasuredTopPill, let pill = omnibarPillWindowFrame, !pill.isEmpty,
               window != nil, bounds.width > 0 else { return }
         let insets = OmnibarMatchedInsets(pillFrame: convert(pill, from: nil), hostBounds: bounds)
         cachedOmnibarMatchedInsets = insets

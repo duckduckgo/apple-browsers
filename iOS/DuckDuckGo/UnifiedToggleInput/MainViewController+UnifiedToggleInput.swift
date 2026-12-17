@@ -1467,6 +1467,8 @@ extension MainViewController {
         }
 
         viewCoordinator.prepareOmnibarForInlineDismissReveal()
+        placesFocusWillEnd()
+        beginPlacesOmnibarIconHandoff(toInput: false, duration: duration)
         viewCoordinator.hideUnifiedToggleInputOmnibar(
             omnibarPlaceholderWindowX: omnibarPlaceholderWindowX,
             contentSnapshot: stationaryContentSnapshot,
@@ -1529,6 +1531,8 @@ extension MainViewController {
 
     func finishUnifiedToggleInputToOmnibarDismiss(completion: (() -> Void)?) {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
+        DuckAIPlacesPrototype.logger.debug("[NTPDbg] finish dismiss t=\(CACurrentMediaTime(), privacy: .public) presentation=\(String(describing: self.viewCoordinator.newTabPageInputPresentation), privacy: .public)")
+        defer { DuckAIPlacesPrototype.logger.debug("[NTPDbg] finish dismiss done t=\(CACurrentMediaTime(), privacy: .public) presentation=\(String(describing: self.viewCoordinator.newTabPageInputPresentation), privacy: .public)") }
         applyUnifiedInputChromeBackground(.standardChrome)
         applyFloatingUIIfNeeded()
         coordinator.contentViewController.setActive(false)

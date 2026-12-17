@@ -189,7 +189,10 @@ extension MainViewController {
         let inputContainer: UIView = viewCoordinator.unifiedToggleInputContainer
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
         let measuredPose = measureFocusedPose(coordinator: coordinator, transitionSource: transitionSource)
-        let restingTransform = measuredPose?.focusedInputRestingTransform ?? .identity
+        // The return pose drops the header room, so the card lands on the slot without it.
+        let restingTransform = measuredPose.map {
+            CGAffineTransform(translationX: 0, y: placesHeaderRoom(for: coordinator) - $0.inputOffset)
+        } ?? .identity
         let contentContainer: UIView = viewCoordinator.unifiedInputContentContainer
         let contentOffset = UIAccessibility.isReduceMotionEnabled ? 0 : InlineNTPTransitionMetrics.contentTravel
         // The coordinator may already have reset its card position for the dismiss, so the bar position decides.
@@ -237,6 +240,7 @@ extension MainViewController {
         }
         let focusedPose = transitionSource?.focusedPose
         coordinator.beginReturnToNewTabPage(inputMode: restingMode)
+        placesFocusWillEnd()
 
         viewCoordinator.hideUnifiedToggleInputOmnibar(
             transition: .inlineInput,
@@ -329,8 +333,13 @@ extension MainViewController {
         // The same input view travels between the chrome and the slot, top pinned in both, and its height changes with the
         // mode. Aligning its top keeps it landing on the slot whatever height it had when the slot was measured.
         let focusedInputViewFrame = inputContainer.untransformedFrame(of: inputContainer.bounds, in: view)
-        pose.inputOffset = focusedInputViewFrame.minY - restingFrame.minY
+        pose.inputOffset = focusedInputViewFrame.minY + placesHeaderRoom(for: coordinator) - restingFrame.minY
         return pose
+    }
+
+    /// Places prototype: the focused card sits below room left for the header; the resting card has none.
+    private func placesHeaderRoom(for coordinator: UnifiedToggleInputCoordinator) -> CGFloat {
+        coordinator.cardPosition == .top ? UnifiedToggleInputView.placesHeaderInset : 0
     }
 }
 

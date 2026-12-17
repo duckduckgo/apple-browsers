@@ -26,6 +26,7 @@ enum FloatingOmnibarTransitionMetrics {
     static let floatingDurationScale: TimeInterval = 3.0 / 4.0
 
     static func duration(isBottom: Bool, isFloatingUIEnabled: Bool) -> TimeInterval {
+        if DuckAIPlacesPrototype.isOn, !isBottom { return DuckAIPlacesPrototype.topFocusTransitionDuration }
         let legacy = isBottom ? legacyBottomDuration : legacyTopDuration
         return isFloatingUIEnabled ? legacy * floatingDurationScale : legacy
     }

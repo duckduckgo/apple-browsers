@@ -7350,9 +7350,10 @@ extension MainViewController: OmniBarDelegate {
         }
 
 #if canImport(UIKit, _version: 9127.0.85)
-        if #available(iOS 27.1, *), !isiPad,
-           traitCollection.horizontalSizeClass == .regular, traitCollection.verticalSizeClass == .regular {
-            // On iPhone Duo's inner screen a page sheet spans the whole width; a form sheet keeps the menu at its own width, on the right
+        let isOnDuo = !isiPad && (Self.isRegularInBothDimensions(traitCollection) || VerticalBarControlsView.hasVerticalBar(traits: traitCollection))
+        if #available(iOS 27.1, *), isOnDuo {
+            // On iPhone Duo's inner screen a page sheet spans the whole width; a form sheet keeps the menu at its own width,
+            // on the right, and the front screen uses one too, so a menu left open while unfolding moves into that column
             controller.modalPresentationStyle = .formSheet
             controller.preferredContentSize = menuSize
             controller.sheetPresentationController?.preferredPlacement = .trailing
@@ -7360,11 +7361,38 @@ extension MainViewController: OmniBarDelegate {
 #endif
 
         if let sheet = controller.sheetPresentationController {
-           configureSheetPresentationController(sheet)
+            configureSheetPresentationController(sheet)
+#if canImport(UIKit, _version: 9127.0.85)
+            if #available(iOS 27.1, *), isOnDuo {
+                configureDuoSheetDetents(sheet, contentHeight: contentHeight)
+            }
+#endif
         }
 
         self.present(controller, animated: true)
     }
+
+#if canImport(UIKit, _version: 9127.0.85)
+    private static func isRegularInBothDimensions(_ traits: UITraitCollection) -> Bool {
+        traits.horizontalSizeClass == .regular && traits.verticalSizeClass == .regular
+    }
+
+    /// The inner screen's menu sits in a column beside the page, so it opens as tall as it can below the status items.
+    @available(iOS 27.1, *)
+    private func configureDuoSheetDetents(_ sheet: UISheetPresentationController, contentHeight: CGFloat) {
+        let frontScreenDetents = sheet.detents
+        guard let firstFrontScreenDetent = frontScreenDetents.first else { return }
+        sheet.detents = [
+            .custom { [weak self] context in
+                guard Self.isRegularInBothDimensions(context.containerTraitCollection) else {
+                    return firstFrontScreenDetent.resolvedValue(in: context) ?? context.maximumDetentValue
+                }
+                let height = min(contentHeight, context.maximumDetentValue)
+                return min(height, self?.view.sheetHeightLimitBelowReservedRegions() ?? height)
+            }
+        ] + frontScreenDetents.dropFirst()
+    }
+#endif
 
     /// The menu's height limit depends on where the reserved regions are, which rotation moves, and a sheet only
     /// resolves its detents again when asked.

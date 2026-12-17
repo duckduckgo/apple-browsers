@@ -576,9 +576,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// The too-large and hidden-file errors come last: they leave Send enabled, so they never hide a count error or a required disclosure.
     /// A newly hidden file clears the too-large error, so whichever came last shows.
     private var attachmentErrorText: String? {
-        lastAttachmentError ?? persistentAttachmentError ?? (isPageTooLargeErrorShown
+        lastAttachmentError ?? persistentAttachmentError ?? pageTooLargeErrorText ?? hiddenFileErrorText
+    }
+
+    private var pageTooLargeErrorText: String? {
+        isPageTooLargeErrorShown
             ? UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
-            : nil) ?? hiddenFileErrorText
+            : nil
     }
 
     /// What the notice area shows for attachments; nil with the flag off, where the label above the chips does.
@@ -1703,7 +1707,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var termsOfServiceStackedLine: AIChatUsageWarningCardView.StackedLine? {
         .underTermsOfService(
             pageContextErrorsEnabled: omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) && omnibarController.isPasteTextEnabled,
-            temporaryError: lastAttachmentError,
+            // Too large expires like a rejection, so it is temporary here too.
+            temporaryError: lastAttachmentError ?? pageTooLargeErrorText,
             // Under the ToS it is the only sign a file went; after the privacy disclosure, which a sent image still needs.
             persistentError: isPageTooLargeErrorShown ? nil : hiddenFileErrorText,
             showsAttachmentPrivacy: { shouldShowAttachmentPrivacyDisclosure })

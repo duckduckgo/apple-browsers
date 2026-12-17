@@ -13,9 +13,9 @@
             "channel",
             {
                 "key": "entry_point",
-                "description": "Which native surface started the import.",
+                "description": "Which native surface started the import. settings is the Duck.ai Settings row, which ships separately.",
                 "type": "string",
-                "enum": ["main_menu", "more_options_menu"]
+                "enum": ["main_menu", "more_options_menu", "settings"]
             }
         ]
     }

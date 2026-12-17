@@ -18,11 +18,13 @@
 
 import PixelKit
 
-/// The native surface that sent the user to Duck.ai's chat import. A new surface, such as a Settings row, adds a case here
-/// and its value to the pixel definition.
+/// The native surface that sent the user to Duck.ai's chat import. A new surface adds a case here and its value to the
+/// pixel definition.
 enum AIChatImportEntryPoint: String {
     case mainMenu = "main_menu"
     case moreOptionsMenu = "more_options_menu"
+    /// Declared ahead of its caller so the Settings row ships without touching the pixel.
+    case settings
 }
 
 /// The import itself runs on Duck.ai, so native only sees the start. Comparing these starts with the web's own

@@ -93,7 +93,8 @@ struct AIChatImportActionTests {
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [
         (AIChatImportEntryPoint.mainMenu, "main_menu"),
-        (AIChatImportEntryPoint.moreOptionsMenu, "more_options_menu")
+        (AIChatImportEntryPoint.moreOptionsMenu, "more_options_menu"),
+        (AIChatImportEntryPoint.settings, "settings")
     ])
     func eachOpenReportsOneStartForItsEntryPoint(entryPoint: AIChatImportEntryPoint, expectedValue: String) {
         featureFlagger.featuresStub = [FeatureFlag.aiChatImport.rawValue: true]

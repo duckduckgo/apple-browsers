@@ -7472,6 +7472,15 @@ extension MainViewController: OmniBarDelegate {
                         belowReservedRegions(fitsWithinMediumHeight(in: context) ? contentHeight : context.maximumDetentValue)
                     }
                 ]
+            } else if #available(iOS 16.0, *), let limit = sheetHeightLimitBelowReservedRegions(),
+                      limit < view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom {
+                // Only when the large detent could reach a reserved region; otherwise keep the system detents
+                sheet.detents = [
+                    .custom { context in
+                        belowReservedRegions(UISheetPresentationController.Detent.medium().resolvedValue(in: context) ?? context.maximumDetentValue / 2)
+                    },
+                    .custom { context in belowReservedRegions(context.maximumDetentValue) }
+                ]
             } else {
                 sheet.detents = [.medium(), .large()]
             }

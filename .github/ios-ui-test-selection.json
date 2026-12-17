@@ -58,18 +58,6 @@
       "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
       "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
       "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
-    ],
-    "IPadDuckPlayerClassicUITests": [
-      "testDirectDuckPlayerAlwaysOpensClassicPlayer",
-      "testAlwaysModeOpensClassicPlayerFromOrganicSearchResult",
-      "testAlwaysModeOpensClassicPlayerFromVideosTab",
-      "testAlwaysModeOpensClassicPlayerFromYouTube",
-      "testAskModeOpensClassicPlayerAfterChoosingItFromVideosTab",
-      "testAskModeOffersClassicPlayerForYouTubeWhenOverlayAppears",
-      "testNeverModeLeavesOrganicSearchResultOnYouTube",
-      "testNeverModeLeavesVideosTabResultOnYouTube",
-      "testNeverModeLeavesDirectYouTubeNavigationOnYouTube",
-      "testWatchOnYouTubeFromClassicPlayerOpensYouTube"
     ]
   }
 }

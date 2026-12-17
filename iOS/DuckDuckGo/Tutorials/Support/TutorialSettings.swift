@@ -50,6 +50,9 @@ protocol TutorialSettings: AnyObject {
     /// that don't show the Download Screen (e.g. the Duck.ai Custom Product Page flow).
     var onboardingDownloadReason: OnboardingDownloadReason? { get set }
 
+    /// Set when the returning-user setup screen opens the Add to Dock sheet; stops the iPad home row reminder.
+    var hasOpenedAddToDockFromQuickSetup: Bool { get set }
+
 }
 
 final class DefaultTutorialSettings: TutorialSettings {
@@ -66,6 +69,7 @@ final class DefaultTutorialSettings: TutorialSettings {
         static let onboardingFlowType = "com.duckduckgo.tutorials.onboardingFlowType"
         static let onboardingSource = "com.duckduckgo.tutorials.onboardingSource"
         static let onboardingDownloadReason = OnboardingDownloadReasonStore.key
+        static let hasOpenedAddToDockFromQuickSetup = "com.duckduckgo.tutorials.hasOpenedAddToDockFromQuickSetup"
     }
 
     private func userDefaults() -> UserDefaults {
@@ -131,6 +135,15 @@ final class DefaultTutorialSettings: TutorialSettings {
         }
         set {
             userDefaults().set(newValue?.rawValue, forKey: Keys.onboardingDownloadReason)
+        }
+    }
+
+    public var hasOpenedAddToDockFromQuickSetup: Bool {
+        get {
+            userDefaults().bool(forKey: Keys.hasOpenedAddToDockFromQuickSetup, defaultValue: false)
+        }
+        set {
+            userDefaults().set(newValue, forKey: Keys.hasOpenedAddToDockFromQuickSetup)
         }
     }
 

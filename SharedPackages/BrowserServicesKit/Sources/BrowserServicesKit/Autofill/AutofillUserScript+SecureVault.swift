@@ -95,6 +95,12 @@ public protocol AutofillPasswordImportDelegate: AnyObject {
     func autofillUserScriptDidRequestPermanentCredentialsImportPromptDismissal()
 }
 
+public protocol AutofillPasswordManagerPromoDelegate: AnyObject {
+    func autofillUserScriptPasswordManagerPromo(_: AutofillUserScript) -> AutofillUserScript.PasswordManagerPromo?
+    func autofillUserScriptDidOpenPasswordManagerPromo(_: AutofillUserScript)
+    func autofillUserScriptDidDismissPasswordManagerPromo(_: AutofillUserScript)
+}
+
 extension AutofillUserScript {
 
     // MARK: - Response Objects
@@ -300,6 +306,24 @@ extension AutofillUserScript {
         case unlocked
     }
 
+    public struct PasswordManagerPromo: Codable, Equatable {
+
+        public enum Kind: String, Codable {
+            case discover
+            case install
+        }
+
+        public let kind: Kind
+        public let extensionName: String
+        public let iconUri: String?
+
+        public init(kind: Kind, extensionName: String, iconUri: String? = nil) {
+            self.kind = kind
+            self.extensionName = extensionName
+            self.iconUri = iconUri
+        }
+    }
+
     struct AvailableInputTypesSuccess: Codable {
 
         struct AvailableInputTypesCredentials: Codable {
@@ -338,6 +362,7 @@ extension AutofillUserScript {
         let email: Bool
         let credentialsProviderStatus: CredentialProviderStatus
         let credentialsImport: Bool
+        let passwordManagerPromo: PasswordManagerPromo?
 
     }
 
@@ -525,12 +550,14 @@ extension AutofillUserScript {
                 return
             }
             let credentialsImport = self.passwordImportDelegate?.autofillUserScriptShouldShowPasswordImportDialog(domain: domain, credentials: credentials, credentialsProvider: credentialsProvider, totalCredentialsCount: totalCredentialsCount) ?? false
+            let passwordManagerPromo = (credentialsImport || !credentials.isEmpty) ? self.passwordManagerPromoDelegate?.autofillUserScriptPasswordManagerPromo(self) : nil
             let response = RequestAvailableInputTypesResponse(credentials: credentials,
                                                               identities: identities,
                                                               cards: cards,
                                                               email: email,
                                                               credentialsProvider: credentialsProvider,
-                                                              credentialsImport: credentialsImport)
+                                                              credentialsImport: credentialsImport,
+                                                              passwordManagerPromo: passwordManagerPromo)
             if let json = try? JSONEncoder().encode(response), let jsonString = String(data: json, encoding: .utf8) {
                 replyHandler(jsonString)
             }
@@ -873,6 +900,16 @@ extension AutofillUserScript {
         NotificationCenter.default.post(name: .passwordImportDidCloseImportDialog, object: nil)
     }
 
+    func openPasswordManagerPromo(_ message: UserScriptMessage, replyHandler: @escaping MessageReplyHandler) {
+        passwordManagerPromoDelegate?.autofillUserScriptDidOpenPasswordManagerPromo(self)
+        replyHandler(nil)
+    }
+
+    func passwordManagerPromoDismissed(_ message: UserScriptMessage, replyHandler: @escaping MessageReplyHandler) {
+        passwordManagerPromoDelegate?.autofillUserScriptDidDismissPasswordManagerPromo(self)
+        replyHandler(nil)
+    }
+
     // MARK: Pixels
 
     public struct JSPixel: Equatable {
@@ -962,7 +999,8 @@ extension AutofillUserScript.RequestAvailableInputTypesResponse {
          cards: [SecureVaultModels.CreditCard],
          email: Bool,
          credentialsProvider: SecureVaultModels.CredentialsProvider,
-         credentialsImport: Bool) {
+         credentialsImport: Bool,
+         passwordManagerPromo: AutofillUserScript.PasswordManagerPromo?) {
         let credentialObjects: [AutofillUserScript.CredentialObject] = accounts.compactMap {
             guard let id = $0.id, let username = $0.username else { return nil }
             return .init(id: id, username: username, credentialsProvider: credentialsProvider.name.rawValue)
@@ -978,7 +1016,8 @@ extension AutofillUserScript.RequestAvailableInputTypesResponse {
             creditCards: cards,
             email: email,
             credentialsProviderStatus: credentialsProvider.locked ? .locked : .unlocked,
-            credentialsImport: credentialsImport
+            credentialsImport: credentialsImport,
+            passwordManagerPromo: passwordManagerPromo
         )
         self.init(success: success, error: nil)
     }
@@ -988,7 +1027,8 @@ extension AutofillUserScript.RequestAvailableInputTypesResponse {
          cards: [SecureVaultModels.CreditCard],
          email: Bool,
          credentialsProvider: SecureVaultModels.CredentialsProvider,
-         credentialsImport: Bool) {
+         credentialsImport: Bool,
+         passwordManagerPromo: AutofillUserScript.PasswordManagerPromo?) {
         let username = credentialsProvider.locked || credentials.hasAtLeastOneUsername
         let password = credentialsProvider.locked || credentials.hasAtLeastOnePassword
         let credentials = AutofillUserScript.AvailableInputTypesSuccess.AvailableInputTypesCredentials(username: username, password: password)
@@ -998,7 +1038,8 @@ extension AutofillUserScript.RequestAvailableInputTypesResponse {
             creditCards: AutofillUserScript.AvailableInputTypesSuccess.AvailableInputTypesCreditCards(creditCards: cards),
             email: email,
             credentialsProviderStatus: credentialsProvider.locked ? .locked : .unlocked,
-            credentialsImport: credentialsImport
+            credentialsImport: credentialsImport,
+            passwordManagerPromo: passwordManagerPromo
         )
         self.init(success: success, error: nil)
     }
@@ -1100,7 +1141,8 @@ extension AutofillUserScript.AskToUnlockProviderResponse {
                                                                                                 cards: cards,
                                                                                                 email: email,
                                                                                                 credentialsProvider: credentialsProvider,
-                                                                                                credentialsImport: false)
+                                                                                                credentialsImport: false,
+                                                                                                passwordManagerPromo: nil)
         let status = credentialsProvider.locked ? AutofillUserScript.CredentialProviderStatus.locked : .unlocked
         let credentialsArray: [AutofillUserScript.CredentialResponse] = credentials.compactMap { credential in
             guard let id = credential.account.id,

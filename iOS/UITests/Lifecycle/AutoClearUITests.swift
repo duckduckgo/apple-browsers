@@ -130,7 +130,7 @@ final class AutoClearUITests: UITestCase {
         app.navigationBars["Automatically Delete Data"].buttons["Data Clearing"].tapWhenHittable(in: app)
         XCTAssertTrue(autoClearRow.waitForExistence(timeout: UITestTimeouts.elementExistence))
         app.navigationBars["Data Clearing"].buttons["Settings"].tapWhenHittable(in: app)
-        app.buttons["Settings.Navigation.Done"].tapWhenHittable(in: app)
+        app.buttons["Settings.Button.Done"].tapWhenHittable(in: app)
     }
 
     private func assertEmptyStorageCounters(file: StaticString = #filePath, line: UInt = #line) {

@@ -143,15 +143,22 @@ struct TabSidebarItemPointerTests {
     }
 
     @available(macOS 13, *)
-    @Test("In the rail, close replaces a hovered tab's favicon; pinned tabs never close", .timeLimit(.minutes(1)))
-    func railCloseReplacesFavicon() {
+    @Test("In the rail, a hovered tab keeps its favicon in place and shows close at the trailing edge; pinned tabs never close",
+          .timeLimit(.minutes(1)))
+    func railCloseSitsBesideFavicon() {
         let host = RowHost()
         defer { host.close() }
         let tab = host.railRow(TabSidebarItem(id: "a", title: "A"))
+        tab.view.layoutSubtreeIfNeeded()
         #expect(tab.cell.closeButton.isHidden)
+        let restingFavicon = tab.cell.faviconView.frame
         tab.refreshHover(atWindowPoint: tab.view.convert(NSPoint(x: 26, y: 18), to: nil))
+        tab.view.layoutSubtreeIfNeeded()
         #expect(!tab.cell.closeButton.isHidden)
-        #expect(tab.cell.faviconView.isHidden)
+        #expect(!tab.cell.faviconView.isHidden)
+        #expect(tab.cell.faviconView.frame == restingFavicon)
+        // Clear of the favicon's 16pt image, which is inset 2pt in its 20pt view.
+        #expect(tab.cell.closeButton.frame.minX >= tab.cell.faviconView.frame.maxX - 2)
 
         let pinned = host.railRow(TabSidebarItem(id: "p", title: "P"), isPinned: true)
         pinned.refreshHover(atWindowPoint: pinned.view.convert(NSPoint(x: 26, y: 18), to: nil))

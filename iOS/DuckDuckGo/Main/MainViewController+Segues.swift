@@ -38,17 +38,33 @@ import FeatureFlags_iOS
 struct VPNEntryPoint {
     let screenSource: VPNConnectionWideEventData.ScreenSource
     let subscriptionFunnelOrigin: SubscriptionFunnelOrigin
-    let subscriptionFunnelClickPixel: (_ isSubscriptionActive: Bool?) -> SubscriptionPixel
+    private let subscriptionFunnelClickPixel: ((any SubscriptionManager) async -> SubscriptionPixel)?
+
+    @MainActor
+    func fireSubscriptionFunnelClick(using pixelFiring: (any PixelKitFiring)?, subscriptionManager: any SubscriptionManager) async {
+        guard let pixelFiring, let subscriptionFunnelClickPixel else { return }
+        let pixel = await subscriptionFunnelClickPixel(subscriptionManager)
+        pixelFiring.fire(pixel, frequency: .dailyAndCount)
+    }
+
+    /// The browsing menu fires its own subscription pixels when the item is tapped.
+    static func browsingMenu(origin: SubscriptionFunnelOrigin) -> VPNEntryPoint {
+        VPNEntryPoint(screenSource: .browserMenu, subscriptionFunnelOrigin: origin, subscriptionFunnelClickPixel: nil)
+    }
 
     static let toolbar = VPNEntryPoint(
         screenSource: .toolbar,
         subscriptionFunnelOrigin: .toolbarVPN,
-        subscriptionFunnelClickPixel: { .subscriptionVPNToolbarClick(isSubscriptionActive: $0) })
+        subscriptionFunnelClickPixel: { manager in
+            .subscriptionVPNToolbarClick(isSubscriptionActive: (try? await manager.getSubscription())?.isActive)
+        })
 
     static let addressBar = VPNEntryPoint(
         screenSource: .addressBar,
         subscriptionFunnelOrigin: .addressBarVPN,
-        subscriptionFunnelClickPixel: { .subscriptionVPNAddressBarClick(isSubscriptionActive: $0) })
+        subscriptionFunnelClickPixel: { manager in
+            .subscriptionVPNAddressBarClick(isSubscriptionActive: (try? await manager.getSubscription())?.isActive)
+        })
 
     static let widget = VPNEntryPoint(
         screenSource: .widget,
@@ -64,14 +80,6 @@ struct VPNEntryPoint {
         screenSource: .notification,
         subscriptionFunnelOrigin: .notificationVPN,
         subscriptionFunnelClickPixel: { _ in .subscriptionVPNNotificationClick })
-
-    private init(screenSource: VPNConnectionWideEventData.ScreenSource,
-                 subscriptionFunnelOrigin: SubscriptionFunnelOrigin,
-                 subscriptionFunnelClickPixel: @escaping (_ isSubscriptionActive: Bool?) -> SubscriptionPixel) {
-        self.screenSource = screenSource
-        self.subscriptionFunnelOrigin = subscriptionFunnelOrigin
-        self.subscriptionFunnelClickPixel = subscriptionFunnelClickPixel
-    }
 }
 
 extension MainViewController {
@@ -324,14 +332,10 @@ extension MainViewController {
     func segueToDuckDuckGoSubscription(origin: String?) {
         Logger.lifecycle.debug(#function)
         hideAllHighlightsIfNeeded()
-        let components: URLComponents? = origin.map {
-            var components = URLComponents()
-            components.queryItems = [URLQueryItem(name: AttributionParameter.origin, value: $0)]
-            return components
-        }
+        let target = SettingsViewModel.SettingsDeepLinkSection.subscriptionFlow(origin: origin)
         launchSettings(completion: {
-            $0.triggerDeepLinkNavigation(to: .subscriptionFlow(redirectURLComponents: components))
-        }, deepLinkTarget: .subscriptionFlow(redirectURLComponents: components))
+            $0.triggerDeepLinkNavigation(to: target)
+        }, deepLinkTarget: target)
     }
 
     func segueToSubscriptionRestoreFlow() {
@@ -731,6 +735,7 @@ extension MainViewController {
             segmentSkipPrefixList: self.userScriptsDependencies.segmentSkipPrefixList))
 
         let closeButton = UIBarButtonItem(barButtonSystemItem: .close, target: debug, action: #selector(DebugScreensViewController.dismissSelf))
+        closeButton.accessibilityIdentifier = "Debug.Close"
         debug.navigationItem.rightBarButtonItem = closeButton
 
         let controller = UINavigationController(rootViewController: debug)

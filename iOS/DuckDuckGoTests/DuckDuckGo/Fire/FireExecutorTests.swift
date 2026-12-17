@@ -201,7 +201,8 @@ final class FireExecutorTests: XCTestCase {
         dataStoreWarmUp: @escaping DataStoreWarmupWorker.WarmUp = { _, _ in true },
         backgroundTask: FireBackgroundTasking = MockFireBackgroundTask(),
         clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {},
-        sharedContentClearing: AIChatSharedContentClearing = SpyAIChatSharedContentClearing()
+        sharedContentClearing: AIChatSharedContentClearing = SpyAIChatSharedContentClearing(),
+        favicons: FaviconManaging = Favicons()
     ) -> FireExecutor {
         let executor = FireExecutor(
             tabManager: mockTabManager,
@@ -212,7 +213,7 @@ final class FireExecutorTests: XCTestCase {
             syncService: syncService ?? mockSyncService,
             bookmarksDatabaseCleaner: bookmarksDatabaseCleaner ?? mockBookmarkDatabaseCleaner,
             fireproofing: fireproofing ?? mockFireproofing,
-            favicons: Favicons(),
+            favicons: favicons,
             textZoomCoordinatorProvider: mockTextZoomCoordinatorProvider,
             autoconsentManagementProvider: mockAutoconsentManagementProvider,
             historyManager: mockHistoryManager,
@@ -1792,6 +1793,24 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(mockTabManager.removeAllBrowsingMode, .fire)
     }
 
+    func testWhenFireTabsAreBurnedThenFailedFaviconLoadsAreForgotten() async {
+        let favicons = SpyFavicons()
+        let executor = makeFireExecutor(favicons: favicons)
+
+        await executor.burn(request: makeFireRequest(options: .tabs, scope: .fireMode), applicationState: .unknown)
+
+        XCTAssertEqual(favicons.forgetFailedFaviconLoadsCallCount, 1)
+    }
+
+    func testWhenAllTabsAreBurnedThenFailedFaviconLoadsAreForgotten() async {
+        let favicons = SpyFavicons()
+        let executor = makeFireExecutor(favicons: favicons)
+
+        await executor.burn(request: makeFireRequest(options: .tabs, scope: .all), applicationState: .unknown)
+
+        XCTAssertEqual(favicons.forgetFailedFaviconLoadsCallCount, 1)
+    }
+
     // MARK: - Fire Mode AI History Tests
 
     func testWhenBurningAIHistoryWithFireModeScope_ThenCleanerIsCalledAndSyncIsNotRecorded() async {
@@ -1898,5 +1917,14 @@ private final class SpyAIChatSharedContentClearing: AIChatSharedContentClearing 
 
     func clear(for trigger: FireRequest.Trigger) {
         clearedTriggers.append(trigger)
+    }
+}
+
+private final class SpyFavicons: Favicons {
+    private(set) var forgetFailedFaviconLoadsCallCount = 0
+
+    override func forgetFailedFaviconLoads() {
+        forgetFailedFaviconLoadsCallCount += 1
+        super.forgetFailedFaviconLoads()
     }
 }

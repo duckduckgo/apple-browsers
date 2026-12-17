@@ -758,6 +758,7 @@ class FireExecutor: FireExecuting {
             if case .success = result, let browserToolsToken {
                 tabManager.browserToolsService.didClear(browserToolsToken, target: .chats(ids: [chatID]))
             }
+            if case .success = result { AIChatsDeletedByUser.post(.ids([chatID]), isFireMode: tabViewModel.tab.fireTab) }
             if let report = aiChatDeleter.lastClearingReport {
                 dataClearingWideEventService?.recordAIChatClearing(report)
             }

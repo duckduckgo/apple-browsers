@@ -9485,8 +9485,10 @@ extension MainViewController: TabDelegate {
                                      privacyConfig: privacyConfigurationManager,
                                      nativeStorageHandler: duckAiNativeStorageHandler,
                                      featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger))
+        let isFireMode = tab.tabModel.fireTab
         Task { @MainActor in
-            await cleaner.deleteAIChat(chatID: chatID)
+            guard case .success = await cleaner.deleteAIChat(chatID: chatID) else { return }
+            AIChatsDeletedByUser.post(.ids([chatID]), isFireMode: isFireMode)
         }
     }
     

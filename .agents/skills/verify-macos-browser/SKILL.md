@@ -49,8 +49,7 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 `t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
 `t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
 from a local server), `t13_onboarding` (Reset Onboarding, the Welcome flow), `t14_contextual_onboarding` (the dialogs
-after it) (see `features/`), `t15_relaunch` (`relaunch()`), `t17_duckai_import_chats` (one item in two menus, a
-submenu opened with `hover`). The docstring is the claim
+after it) (see `features/`), `t15_relaunch` (`relaunch()`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
@@ -69,8 +68,8 @@ had set for the key is gone after the run.
 never in the repo (only `examples/` are kept).
 
 What `mac` gives you (`scripts/harness.py`):
-- **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)` (real pointer),
-  `type(text)`, `key("cmd+t")`. A target is an AX
+- **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`
+  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
 - **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.

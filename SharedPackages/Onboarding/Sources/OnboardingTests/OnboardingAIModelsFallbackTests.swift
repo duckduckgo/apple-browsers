@@ -1,6 +1,5 @@
 //
 //  OnboardingAIModelsFallbackTests.swift
-//  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -19,11 +18,8 @@
 
 import Foundation
 import PrivacyConfig
-import PrivacyConfigTestsUtils
-import BrowserPrivacy
-import EmbeddedPrivacyConfiguration
 import Testing
-@testable import DuckDuckGo
+@testable import Onboarding
 
 @Suite("Onboarding - AI Models Fallback")
 struct OnboardingAIModelsFallbackTests {
@@ -49,16 +45,15 @@ struct OnboardingAIModelsFallbackTests {
     """
 
     private func makeSUT(settingsJSON: String?) -> OnboardingAIModelsFallback {
-        let privacyConfig = PrivacyConfigurationMock()
+        var settings: [String: Any] = [:]
         if let settingsJSON, let value = try? JSONSerialization.jsonObject(with: Data(settingsJSON.utf8), options: .fragmentsAllowed) {
-            privacyConfig.settings[.iOSBrowserConfig] = ["onboardingAIModelsFallback": value]
+            settings["onboardingAIModelsFallback"] = value
         }
-        let manager = PrivacyConfigurationManagerMock()
-        manager.privacyConfig = privacyConfig
-        return OnboardingAIModelsFallback(privacyConfigurationManager: manager)
+        return OnboardingAIModelsFallback(remoteSettings: { settings })
     }
 
-    @Test("Check valid config settings are decoded and used")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check valid config settings are decoded and used", .timeLimit(.minutes(1)))
     func validConfigIsUsed() {
         // GIVEN
         let sut = makeSUT(settingsJSON: Self.supportedAIModelsJSON)
@@ -72,7 +67,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == "config-openai")
     }
 
-    @Test("Check config entries with an unsupported provider are dropped, the rest kept")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check config entries with an unsupported provider are dropped, the rest kept", .timeLimit(.minutes(1)))
     func unsupportedProviderIsDropped() {
         // GIVEN
         let sut = makeSUT(settingsJSON: Self.modelsWithUnsupportedProviderJSON)
@@ -85,7 +81,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == "o")
     }
 
-    @Test("Check a malformed model entry is dropped, the rest kept")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check a malformed model entry is dropped, the rest kept", .timeLimit(.minutes(1)))
     func malformedEntryIsDropped() {
         // GIVEN the second entry has a numeric id and the third is missing its provider
         let sut = makeSUT(settingsJSON: """
@@ -100,7 +97,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == "o")
     }
 
-    @Test("Check a default id not among the kept models falls back to the OpenAI model")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check a default id not among the kept models falls back to the OpenAI model", .timeLimit(.minutes(1)))
     func unknownDefaultFallsBackToOpenAIModel() {
         // GIVEN the default points at a model dropped for its unsupported provider
         let sut = makeSUT(settingsJSON: """
@@ -115,7 +113,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == "o")
     }
 
-    @Test("Check a default id not among the kept models falls back to the first model when there is no OpenAI model")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check a default id not among the kept models falls back to the first model when there is no OpenAI model", .timeLimit(.minutes(1)))
     func unknownDefaultWithoutOpenAIFallsBackToFirstModel() {
         // GIVEN no OpenAI model and a default that isn't in the list
         let sut = makeSUT(settingsJSON: """
@@ -130,7 +129,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == "c")
     }
 
-    @Test("Check settings that are not an object fall back to the baked default")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check settings that are not an object fall back to the baked default", .timeLimit(.minutes(1)))
     func malformedConfigFallsBackToBaked() {
         // GIVEN
         let sut = makeSUT(settingsJSON: #""not-an-object""#)
@@ -144,7 +144,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == BakedDefault.defaultModelId)
     }
 
-    @Test("Check settings whose models are not an array fall back to the baked default")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check settings whose models are not an array fall back to the baked default", .timeLimit(.minutes(1)))
     func malformedModelsFallsBackToBaked() {
         // GIVEN models encoded as a string instead of an array
         let sut = makeSUT(settingsJSON: #"{ "defaultModelId": "x", "models": "[{\"id\":\"x\",\"provider\":\"openai\"}]" }"#)
@@ -158,7 +159,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == BakedDefault.defaultModelId)
     }
 
-    @Test("Absent config settings fall back to the baked default")
+    @available(iOS 16, macOS 13, *)
+    @Test("Absent config settings fall back to the baked default", .timeLimit(.minutes(1)))
     func absentConfigFallsBackToBaked() {
         // GIVEN
         let sut = makeSUT(settingsJSON: nil)
@@ -172,7 +174,8 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == BakedDefault.defaultModelId)
     }
 
-    @Test("Check the remote config entry is parsed into the fallback models")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check the remote config entry is parsed into the fallback models", .timeLimit(.minutes(1)))
     func remoteConfigEntryIsParsed() throws {
         // GIVEN the iOSBrowserConfig settings as shipped in the remote privacy config
         let configJSON = """
@@ -198,12 +201,8 @@ struct OnboardingAIModelsFallbackTests {
         }
         """
         let configData = try PrivacyConfigurationData(data: Data(configJSON.utf8))
-        let manager = PrivacyConfigurationManagerMock()
-        manager.privacyConfig = AppPrivacyConfiguration(data: configData,
-                                                        identifier: "",
-                                                        localProtection: MockDomainsProtectionStore(),
-                                                        internalUserDecider: DefaultInternalUserDecider(store: InternalUserStore()))
-        let sut = OnboardingAIModelsFallback(privacyConfigurationManager: manager)
+        let settings = try #require(configData.features[PrivacyFeature.iOSBrowserConfig.rawValue]?.settings)
+        let sut = OnboardingAIModelsFallback(remoteSettings: { settings })
 
         // WHEN
         let result = sut.aiModels
@@ -215,7 +214,24 @@ struct OnboardingAIModelsFallbackTests {
         #expect(result.defaultModelId == "gpt-5.4-nano")
     }
 
-    @Test("Check config entries with all unsupported providers fallback to last resort")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check a remote config change after creation is picked up on the next read", .timeLimit(.minutes(1)))
+    func remoteSettingsChangeIsPickedUp() throws {
+        // GIVEN no remote settings when the fallback is created
+        var settings: [String: Any] = [:]
+        let sut = OnboardingAIModelsFallback(remoteSettings: { settings })
+        #expect(sut.aiModels.models.map(\.id) == BakedDefault.ids)
+
+        // WHEN the remote config arrives
+        let value = try JSONSerialization.jsonObject(with: Data(Self.supportedAIModelsJSON.utf8))
+        settings["onboardingAIModelsFallback"] = value
+
+        // THEN
+        #expect(sut.aiModels.models.map(\.id) == ["config-openai", "config-claude"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Check config entries with all unsupported providers fallback to last resort", .timeLimit(.minutes(1)))
     func allUnsupportedProviderFallbackToLastResort() {
         // GIVEN
         let sut = makeSUT(settingsJSON: Self.modelsWithAllUnsupportedProviderJSON)

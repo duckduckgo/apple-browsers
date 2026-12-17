@@ -1,6 +1,5 @@
 //
 //  OnboardingAIModelsFallback.swift
-//  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -19,23 +18,21 @@
 
 import Foundation
 import PrivacyConfig
-import BrowserPrivacy
-import EmbeddedPrivacyConfiguration
 
 // MARK: - Fallback
 
 /// Supplies a curated fallback AI model list, used when the `/models` API is unavailable.
-/// Backed by the `onboardingAIModelsFallback` key in `iOSBrowserConfig` settings in privacy config.
-protocol OnboardingAIModelsFallbackProviding {
+/// Backed by the `onboardingAIModelsFallback` key in the platform's browser config settings in privacy config.
+public protocol OnboardingAIModelsFallbackProviding {
     var aiModels: OnboardingAIModelResponse { get }
 }
 
-/// Reads the fallback payload from the `onboardingAIModelsFallback` key in `iOSBrowserConfig` settings.
+/// Reads the fallback payload from the `onboardingAIModelsFallback` key in the given remote settings.
 ///
 /// ```json
 /// { "defaultModelId": "gpt-5", "models": [{ "id": "gpt-5", "provider": "openai", "modelShortName": "GPT-5" }] }
 /// ```
-struct OnboardingAIModelsFallback: OnboardingAIModelsFallbackProviding {
+public struct OnboardingAIModelsFallback: OnboardingAIModelsFallbackProviding {
     /// Compiled-in last resort so the picker is never empty, even with no config and no network.
     /// Mirrors what the resolver picks from the models API: one accessible model per supported
     /// provider, in display order (ChatGPT, Claude, Gemma). Bypasses the resolver, so this array
@@ -49,21 +46,20 @@ struct OnboardingAIModelsFallback: OnboardingAIModelsFallbackProviding {
         defaultModelId: "gpt-5.4-nano"
     )
 
-    private let privacyConfigurationManager: PrivacyConfigurationManaging
+    // Read on every access so remote config updates apply without rebuilding the fallback.
+    private let remoteSettings: () -> PrivacyConfigurationData.PrivacyFeature.FeatureSettings
 
-    init(privacyConfigurationManager: PrivacyConfigurationManaging = ContentBlocking.shared.privacyConfigurationManager) {
-        self.privacyConfigurationManager = privacyConfigurationManager
+    public init(remoteSettings: @escaping () -> PrivacyConfigurationData.PrivacyFeature.FeatureSettings = { [:] }) {
+        self.remoteSettings = remoteSettings
     }
 
-    var aiModels: OnboardingAIModelResponse {
+    public var aiModels: OnboardingAIModelResponse {
         remoteFallback ?? Self.lastResortFallback
     }
 
     private var remoteFallback: OnboardingAIModelResponse? {
-        let remoteSettings = privacyConfigurationManager.privacyConfig.settings(for: .iOSBrowserConfig)
-
         guard
-            let aiModelsFallback = remoteSettings[OnboardingAIModelsFallbackPayload.settingsKey] as? [String: Any],
+            let aiModelsFallback = remoteSettings()[OnboardingAIModelsFallbackPayload.settingsKey] as? [String: Any],
             let data = try? JSONSerialization.data(withJSONObject: aiModelsFallback),
             let payload = try? JSONDecoder().decode(OnboardingAIModelsFallbackPayload.self, from: data),
             !payload.response.models.isEmpty // If models is empty fallback to hardcoded version

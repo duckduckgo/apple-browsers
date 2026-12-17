@@ -1,6 +1,5 @@
 //
 //  OnboardingAIModelsResolverTests.swift
-//  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -18,27 +17,18 @@
 //
 
 import Foundation
-import AIChat
 import Testing
-@testable import DuckDuckGo
+@testable import Onboarding
 
 @Suite("Onboarding - AI Models Resolver")
 struct OnboardingAIModelsResolverTests {
 
-    private func model(id: String, provider: String, hasAccess: Bool = true, shortName: String? = nil) -> AIChatRemoteModel {
-        AIChatRemoteModel(
-            id: id,
-            name: id,
-            modelShortName: shortName,
-            provider: provider,
-            entityHasAccess: hasAccess,
-            supportsImageUpload: false,
-            supportedTools: [],
-            accessTier: []
-        )
+    private func model(id: String, provider: String, hasAccess: Bool = true, shortName: String? = nil) -> OnboardingRemoteAIModel {
+        OnboardingRemoteAIModel(id: id, provider: provider, modelShortName: shortName, hasAccess: hasAccess)
     }
 
-    @Test("Check models the entity has no access to are dropped")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check models the entity has no access to are dropped", .timeLimit(.minutes(1)))
     func dropsInaccessibleModels() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -50,7 +40,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.models.map(\.id) == ["openai-yes"])
     }
 
-    @Test("Check models from unsupported providers are dropped")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check models from unsupported providers are dropped", .timeLimit(.minutes(1)))
     func dropsUnsupportedProviders() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -63,7 +54,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.models.map(\.id) == ["openai"])
     }
 
-    @Test("Check only the first accessible model per provider is kept, in appearance order")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check only the first accessible model per provider is kept, in appearance order", .timeLimit(.minutes(1)))
     func onePerProviderFirstInAppearanceOrder() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -75,7 +67,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.models.map(\.id) == ["openai-1"])
     }
 
-    @Test("Check only Gemma models are kept from the tinfoil provider")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check only Gemma models are kept from the tinfoil provider", .timeLimit(.minutes(1)))
     func onlyGemmaIsKeptFromTinfoil() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -89,7 +82,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.models.map(\.modelShortName) == ["Gemma"])
     }
 
-    @Test("Check Mistral models are dropped")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check Mistral models are dropped", .timeLimit(.minutes(1)))
     func mistralIsDropped() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -101,7 +95,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.models.map(\.id) == ["openai"])
     }
 
-    @Test("Check providers are returned in the API (first-appearance) order")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check providers are returned in the API (first-appearance) order", .timeLimit(.minutes(1)))
     func ordersByProviderAppearanceOrder() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -115,7 +110,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.models.map(\.id) == ["tinfoil/gemma4-31b", "openai", "anthropic"])
     }
 
-    @Test("Check default is the OpenAI model when present")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check default is the OpenAI model when present", .timeLimit(.minutes(1)))
     func defaultIsOpenAIWhenPresent() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -128,7 +124,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.defaultModelId == "openai")
     }
 
-    @Test("Check default falls back to the first model shown when OpenAI is absent")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check default falls back to the first model shown when OpenAI is absent", .timeLimit(.minutes(1)))
     func defaultFallsBackToFirstShownWhenNoOpenAI() {
         // WHEN
         let result = OnboardingAIModelsResolver.resolve(from: [
@@ -140,7 +137,8 @@ struct OnboardingAIModelsResolverTests {
         #expect(result.defaultModelId == "tinfoil/gemma4-31b")
     }
 
-    @Test("Check empty input yields no models and no default")
+    @available(iOS 16, macOS 13, *)
+    @Test("Check empty input yields no models and no default", .timeLimit(.minutes(1)))
     func emptyInput() {
         let result = OnboardingAIModelsResolver.resolve(from: [])
 

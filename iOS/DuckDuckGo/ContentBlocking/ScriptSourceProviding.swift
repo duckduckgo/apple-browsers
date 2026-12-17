@@ -27,6 +27,7 @@ import DDGSync
 import enum UserScript.UserScriptError
 import SegmentSkipPrefixList
 import WebExtensions
+import SitePermissions
 
 public protocol ScriptSourceProviding {
 
@@ -36,6 +37,14 @@ public protocol ScriptSourceProviding {
     var privacyConfigurationManager: PrivacyConfigurationManaging { get }
     var autofillSourceProvider: AutofillUserScriptSourceProvider { get }
     var contentScopeProperties: ContentScopeProperties { get }
+    /// The page-world Content Scope Scripts source every tab of this update shares.
+    var contentScopeSource: ContentScopeScriptSource { get }
+    /// The isolated Content Scope Scripts source every tab of this update shares.
+    var contentScopeIsolatedSource: ContentScopeScriptSource { get }
+    /// The page-world source for a web view that installs the given site permission scripts. Shared by every such web view of this update.
+    func contentScopeSource(sitePermissions: SitePermissionsScripts) -> ContentScopeScriptSource
+    /// The isolated source for a web view that installs the given site permission scripts. Shared by every such web view of this update.
+    func contentScopeIsolatedSource(sitePermissions: SitePermissionsScripts) -> ContentScopeScriptSource
     var sessionKey: String { get }
     var messageSecret: String { get }
     var currentCohorts: [ContentScopeExperimentData] { get }
@@ -48,6 +57,45 @@ public protocol ScriptSourceProviding {
     /// Read once at launch, so a change applies after an app restart.
     var isBlankFrameOptimizationEnabled: Bool { get }
 
+}
+
+/// The site permission scripts a web view installs. Their content-scope features run only when the configuration
+/// carries their settings, so only the sources of web views that install the scripts get them: without the scripts,
+/// nothing would answer the features' messages.
+public struct SitePermissionsScripts: OptionSet, Hashable {
+    public let rawValue: Int
+
+    public init(rawValue: Int) {
+        self.rawValue = rawValue
+    }
+
+    public static let mediaCapture = SitePermissionsScripts(rawValue: 1 << 0)
+    public static let geolocation = SitePermissionsScripts(rawValue: 1 << 1)
+
+    /// What a tab installs: media capture always, geolocation where site permissions are supported.
+    /// Used only to pick the sources to build ahead; a tab asks for the scripts it really has.
+    static var tab: SitePermissionsScripts {
+        if #available(iOS 16.0, *) {
+            [.mediaCapture, .geolocation]
+        } else {
+            [.mediaCapture]
+        }
+    }
+
+    fileprivate var contentScopeFeatures: [String: [String: Any]] {
+        var features = [String: [String: Any]]()
+        if contains(.mediaCapture) {
+            features[MediaCaptureUserScript.featureNameValue] = MediaCaptureUserScript.featureSettings
+        }
+        if contains(.geolocation) {
+            features[GeolocationUserScript.featureNameValue] = GeolocationUserScript.featureSettings
+        }
+        return features
+    }
+
+    fileprivate var contentScopeIsolatedFeatures: [String: [String: Any]] {
+        contains(.geolocation) ? [GeolocationUserScript.policyFeatureName: GeolocationUserScript.policyFeatureSettings] : [:]
+    }
 }
 
 struct DefaultScriptSourceProvider: ScriptSourceProviding {
@@ -90,8 +138,31 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
     let aiChatLocalModel: AIChatLocalModelDependencies?
     let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let isBlankFrameOptimizationEnabled: Bool
+    private let contentScopeSources: ContentScopeScriptSources
+    /// The sources with site permission settings, for each set of scripts a web view can install
+    private let sitePermissionsContentScopeSources: [SitePermissionsScripts: ContentScopeScriptSources]
 
-    init(dependencies: Dependencies) {
+    var contentScopeSource: ContentScopeScriptSource { contentScopeSources.contentScope }
+    var contentScopeIsolatedSource: ContentScopeScriptSource { contentScopeSources.contentScopeIsolated }
+
+    func contentScopeSource(sitePermissions: SitePermissionsScripts) -> ContentScopeScriptSource {
+        contentScopeSources(sitePermissions: sitePermissions).contentScope
+    }
+
+    func contentScopeIsolatedSource(sitePermissions: SitePermissionsScripts) -> ContentScopeScriptSource {
+        contentScopeSources(sitePermissions: sitePermissions).contentScopeIsolated
+    }
+
+    private func contentScopeSources(sitePermissions: SitePermissionsScripts) -> ContentScopeScriptSources {
+        sitePermissionsContentScopeSources[sitePermissions] ?? contentScopeSources
+    }
+
+    /// - Parameter isBrowserUiLockDetectionEnabled: Whether the isolated script asks pages to report that they handle their own
+    ///   vertical gestures, from `BrowserUiLockConfigPatch.isDetectionEnabled`. Only tabs listen for those reports.
+    /// - Parameter isAppleSurrogateRedirectionEnabled: `WebExtensionAvailabilityProviding.isAppleSurrogateRedirectionEnabled`,
+    ///   read on the main thread by the caller. It asks WebKit for the loaded extensions, which is main-actor state, and
+    ///   this initializer runs off the main thread.
+    init(dependencies: Dependencies, isBrowserUiLockDetectionEnabled: Bool = false, isAppleSurrogateRedirectionEnabled: Bool = false) {
 
         sendDoNotSell = dependencies.appSettings.sendDoNotSell
 
@@ -124,6 +195,41 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         autofillSourceProvider = Self.makeAutofillSource(privacyConfigurationManager: privacyConfigurationManager,
                                                          properties: contentScopeProperties,
                                                          isBlankFrameOptimizationEnabled: dependencies.isBlankFrameOptimizationEnabled)
+        contentScopeSources = ContentScopeScriptSources(privacyConfigurationManager: privacyConfigurationManager,
+                                                        properties: contentScopeProperties,
+                                                        surrogateTrackerData: trackerProtectionDataSource?.surrogateFilteredTrackerData,
+                                                        disableScriptSurrogateInjection: isAppleSurrogateRedirectionEnabled,
+                                                        contentScopeExcludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue,
+                                                                                       PrivacyFeature.aiChatBrowserTools.rawValue],
+                                                        contentScopeIsolatedExcludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                            + [PrivacyFeature.aiChatBrowserTools.rawValue],
+                                                        contentScopeIsolatedConfigPatch: { BrowserUiLockConfigPatch(base: $0, isDetectionEnabled: isBrowserUiLockDetectionEnabled) },
+                                                        isBlankFrameOptimized: dependencies.isBlankFrameOptimizationEnabled,
+                                                        onFailure: { error in
+            if let error = error as? UserScriptError {
+                error.fireLoadJSFailedPixelIfNeeded()
+            }
+            fatalError("Failed to build the Content Scope Scripts source: \(error)")
+        })
+        let contentScopeSources = self.contentScopeSources
+        let sitePermissionsScripts: [SitePermissionsScripts] = [[.mediaCapture], [.geolocation], [.mediaCapture, .geolocation]]
+        sitePermissionsContentScopeSources = Dictionary(uniqueKeysWithValues: sitePermissionsScripts.map {
+            ($0, contentScopeSources.addingNativeFeatures(contentScope: $0.contentScopeFeatures,
+                                                          contentScopeIsolated: $0.contentScopeIsolatedFeatures))
+        })
+    }
+
+    /// Builds the Content Scope Scripts sources tabs use now, on the calling thread, rather than when the first tab asks for them.
+    /// Also builds the isolated source without site permissions, which Duck Player uses.
+    func buildContentScopeSources() {
+        contentScopeSources(sitePermissions: .tab).build()
+        contentScopeSources.contentScopeIsolated.prepareForInjection()
+    }
+
+    /// Builds the page-world source without site permissions, which only web views other than tabs use.
+    /// Kept apart so tabs don't wait for it; call it off the main thread.
+    func buildContentScopeSourcesForOtherWebViews() {
+        contentScopeSources.contentScope.prepareForInjection()
     }
 
     private static func generateSessionKey() -> String { UUID().uuidString }

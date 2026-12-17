@@ -1,6 +1,5 @@
 //
 //  OnboardingAIModelsPrefetcher.swift
-//  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -18,40 +17,74 @@
 //
 
 import Foundation
-import AIChat
 
 // MARK: - Model
 
-enum OnboardingAIProvider: String, CaseIterable {
+public enum OnboardingAIProvider: String, CaseIterable {
     case anthropic
     case openai
     case tinfoil
 
     /// Maps a model from the `/models` API or the fallback config to the provider shown in the picker.
     /// `tinfoil` serves more than one model family, and the picker offers only its Gemma models.
-    init?(modelId: String, provider: String) {
+    public init?(modelId: String, provider: String) {
         guard let provider = OnboardingAIProvider(rawValue: provider) else { return nil }
         if provider == .tinfoil, !modelId.localizedCaseInsensitiveContains("gemma") { return nil }
         self = provider
     }
 }
 
-struct OnboardingAIModelOption: Identifiable, Equatable {
-    let id: String
-    let provider: OnboardingAIProvider
-    let modelShortName: String?
+public struct OnboardingAIModelOption: Identifiable, Equatable {
+    public let id: String
+    public let provider: OnboardingAIProvider
+    public let modelShortName: String?
+
+    public init(id: String, provider: OnboardingAIProvider, modelShortName: String?) {
+        self.id = id
+        self.provider = provider
+        self.modelShortName = modelShortName
+    }
 }
 
-struct OnboardingAIModelResponse: Equatable {
-    let models: [OnboardingAIModelOption]
-    let defaultModelId: String?
+public struct OnboardingAIModelResponse: Equatable {
+    public let models: [OnboardingAIModelOption]
+    public let defaultModelId: String?
+
+    public init(models: [OnboardingAIModelOption], defaultModelId: String?) {
+        self.models = models
+        self.defaultModelId = defaultModelId
+    }
+}
+
+/// A model from the AI Chat `/models` API, reduced to what the onboarding picker needs.
+public struct OnboardingRemoteAIModel: Equatable {
+    public let id: String
+    public let provider: String
+    public let modelShortName: String?
+    public let hasAccess: Bool
+
+    public init(id: String, provider: String, modelShortName: String?, hasAccess: Bool) {
+        self.id = id
+        self.provider = provider
+        self.modelShortName = modelShortName
+        self.hasAccess = hasAccess
+    }
+}
+
+/// Fetches the models from the AI Chat `/models` API. Each app adapts its models service to this.
+@MainActor
+public protocol OnboardingAIModelsFetching {
+    func fetchModels() async throws -> [OnboardingRemoteAIModel]
 }
 
 // MARK: - Prefetcher
 
 @MainActor
-protocol OnboardingAIModelsPrefetching {
+public protocol OnboardingAIModelsPrefetching {
     var resolvedModel: OnboardingAIModelResponse { get }
+
+    /// The models a finished fetch returned, `nil` until one succeeds. Unlike `resolvedModel`, never the fallback list.
+    var fetchedModel: OnboardingAIModelResponse? { get }
 
     @discardableResult
     func prefetch() -> Task<Void, Never>
@@ -64,13 +97,13 @@ protocol OnboardingAIModelsPrefetching {
 /// before the model step — and the result is read synchronously via `resolvedModel`. If the fetch
 /// isn't finished (or failed), `resolvedModel` returns the fallback list, so callers never wait.
 @MainActor
-final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
-    // The service to fetch the AIChatModels from
-    private let service: AIChatModelsProviding
+public final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
+    // The service to fetch the AI Chat models from
+    private let service: OnboardingAIModelsFetching
     // The fallback providing AI models in case the service fails
     private let fallback: OnboardingAIModelsFallbackProviding
     // Resolve the AI Chat Models according to the Onboarding requirements
-    private let resolver: ([AIChatRemoteModel]) -> OnboardingAIModelResponse
+    private let resolver: ([OnboardingRemoteAIModel]) -> OnboardingAIModelResponse
 
     // The current in-flight fetch, if any. Calls while one is running share it instead of starting another
     private var inFlight: Task<Void, Never>?
@@ -78,20 +111,22 @@ final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
     // The mapped result, computed once when the fetch completes.
     private var resolved: OnboardingAIModelResponse?
 
-    var resolvedModel: OnboardingAIModelResponse {
+    public var resolvedModel: OnboardingAIModelResponse {
         resolved ?? fallback.aiModels
     }
 
-    init(
-        service: AIChatModelsProviding = AIChatModelsService(),
+    public private(set) var fetchedModel: OnboardingAIModelResponse?
+
+    public init(
+        service: OnboardingAIModelsFetching,
         fallback: OnboardingAIModelsFallbackProviding = OnboardingAIModelsFallback(),
-        resolver: @escaping ([AIChatRemoteModel]) -> OnboardingAIModelResponse = OnboardingAIModelsResolver.resolve
+        resolver: @escaping ([OnboardingRemoteAIModel]) -> OnboardingAIModelResponse = OnboardingAIModelsResolver.resolve
     ) {
         self.service = service
         self.fallback = fallback
         self.resolver = resolver
     }
-    
+
     /// Prefetch the AI Models shown in the Onboarding flow. If the fetch fails, the fallback list is used instead.
     ///
     /// Fire-and-forget in production — the result is read synchronously via `resolvedModel`. The
@@ -99,17 +134,18 @@ final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
     ///
     /// - Returns: The in-flight prefetch `Task`.
     @discardableResult
-    func prefetch() -> Task<Void, Never> {
+    public func prefetch() -> Task<Void, Never> {
         if let inFlight { return inFlight }
 
         let task = Task { [weak self, service] in
             guard let self else { return }
             defer { self.inFlight = nil }
             do {
-                let apiModels = try await service.fetchModels().models
+                let apiModels = try await service.fetchModels()
                 let resolved = self.resolver(apiModels)
                 // If the fetch resolves to zero usable models, fall back.
                 self.resolved = resolved.models.isEmpty ? self.fallback.aiModels : resolved
+                self.fetchedModel = resolved
             } catch {
                 self.resolved = self.fallback.aiModels
             }
@@ -121,13 +157,13 @@ final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
 
 // MARK: - Private
 
-enum OnboardingAIModelsResolver {
+public enum OnboardingAIModelsResolver {
 
     /// Maps raw models to options (accessible only, one per provider in first-appearance order) and
     /// picks the default (OpenAI, falling back to the first available).
-    static func resolve(from models: [AIChatRemoteModel]) -> OnboardingAIModelResponse {
+    public static func resolve(from models: [OnboardingRemoteAIModel]) -> OnboardingAIModelResponse {
         let aiModels = models
-            .filter(\.entityHasAccess)
+            .filter(\.hasAccess)
             .compactMap(OnboardingAIModelOption.init)
 
         // Keep the first model per provider, preserving the order providers first appear in the API response.
@@ -142,11 +178,11 @@ enum OnboardingAIModelsResolver {
 
 }
 
-// MARK: - OnboardingAIModelOption + AIChatRemoteModel
+// MARK: - OnboardingAIModelOption + OnboardingRemoteAIModel
 
 extension OnboardingAIModelOption {
 
-    init?(_ value: AIChatRemoteModel) {
+    init?(_ value: OnboardingRemoteAIModel) {
         guard let provider = OnboardingAIProvider(modelId: value.id, provider: value.provider) else { return nil }
         self.init(id: value.id, provider: provider, modelShortName: value.modelShortName)
     }

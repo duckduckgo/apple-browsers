@@ -36,6 +36,7 @@ import PixelKit
 import PrivacyConfig
 import PrivacyDashboard
 import SegmentSkipPrefixList
+import SERPSettings
 import Subscription
 import SwiftUI
 import Utilities
@@ -865,7 +866,33 @@ extension AppDelegate {
          "aichat.hasInteractedWithSearchDuckAIToggle",
          UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue,
          UserDefaultsKeys.onboardingDownloadReason.rawValue,
-         UserDefaultsKeys.onboardingResumeStep.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
+         UserDefaultsKeys.onboardingResumeStep.rawValue,
+         UserDefaultsKeys.onboardingAIModel.rawValue,
+         // The segmented onboarding's settings fall back to their defaults: Duck.ai, YouTube ad blocking, cookie pop-ups.
+         "aichat.enabled",
+         UserDefaultsKeys.youTubeAdBlockingEnabled.rawValue,
+         UserDefaultsWrapper<Any>.Key.autoconsentEnabled.rawValue,
+         UserDefaultsWrapper<Any>.Key.cookiePopupPreference.rawValue,
+         UserDefaultsWrapper<Any>.Key.didMigrateCookiePopupPreference.rawValue,
+         UserDefaultsKeys.youTubeAnalyticsEnabled.rawValue,
+         HomepageSearchModeSeedUserDefaultsPersistor.Key.pendingShowSearchModeToggle.rawValue,
+         // The classic steps' settings, the Duck Player default applied on finish and the contextual onboarding's flags.
+         UserDefaultsWrapper<Any>.Key.showBookmarksBar.rawValue,
+         UserDefaultsWrapper<Any>.Key.restorePreviousSession.rawValue,
+         UserDefaultsWrapper<Any>.Key.homeButtonPosition.rawValue,
+         UserDefaultsWrapper<Any>.Key.duckPlayerMode.rawValue,
+         UserDefaultsKeys.contextualOnboardingBlockedTrackers.rawValue,
+         "onboarding.website-visited"].forEach(UserDefaults.standard.removeObject(forKey:))
+        pinningManager.unpin(.homeButton)
+        let serpSettings = SERPSettingsProvider(keyValueStore: keyValueStore)
+        serpSettings.setSERPSetting(nil, forKey: SERPSettingsConstants.searchAssistKey)
+        serpSettings.setSERPSetting(nil, forKey: SERPSettingsConstants.hideAIGeneratedImagesKey)
+        try? keyValueStore.removeObject(forKey: NewTabPageOmnibarModeStore.key)
+        // Turning Duck.ai off hides its New Tab Page shortcut, which counts as a customization and hides the Next Steps card.
+        try? keyValueStore.removeObject(forKey: AppearancePreferencesUserDefaultsPersistor.Key.newTabPageDidChangeAnyCustomizationSetting.rawValue)
+        // Quits so live settings objects can't write their old values back; onboarding shows on the next launch.
+        // Not from a main queue block: quitting waits for main actor tasks, which that block would hold up.
+        RunLoop.main.perform { NSApp.terminate(nil) }
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {

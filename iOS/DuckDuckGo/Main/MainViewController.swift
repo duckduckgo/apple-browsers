@@ -1745,15 +1745,32 @@ class MainViewController: UIViewController {
 
     func presentNetworkProtectionStatusSettingsModal(entryPoint: VPNEntryPoint, scrollToStrictRouting: Bool = false) {
         Task {
-            if let canShowVPNInUI = try? await subscriptionManager.isFeatureIncludedInSubscription(.networkProtection),
-               canShowVPNInUI {
+            // An expired plan can still list VPN even after the user loses the entitlement.
+            if (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) == true {
                 segueToVPN(source: entryPoint.screenSource, scrollToStrictRouting: scrollToStrictRouting)
+                return
+            }
+
+            // The entitlement check can sign the user out if token recovery fails.
+            if subscriptionManager.isUserAuthenticated {
+                presentSubscriptionSettingsOrPurchaseFlow(origin: entryPoint.subscriptionFunnelOrigin)
             } else {
-                let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
-                PixelKit.fire(entryPoint.subscriptionFunnelClickPixel(isSubscriptionActive), frequency: .dailyAndCount)
                 segueToDuckDuckGoSubscription(origin: entryPoint.subscriptionFunnelOrigin.rawValue)
             }
+
+            await entryPoint.fireSubscriptionFunnelClick(using: pixelFiring, subscriptionManager: subscriptionManager)
         }
+    }
+
+    private func presentSubscriptionSettingsOrPurchaseFlow(origin: SubscriptionFunnelOrigin) {
+        var isNewPresentation = false
+        launchSettings(completion: { settingsViewModel in
+            guard !isNewPresentation else { return }
+            Task { await settingsViewModel.refreshSubscriptionAndNavigateIfNeeded(origin: origin) }
+        }, configure: { settingsViewModel, _ in
+            isNewPresentation = true
+            settingsViewModel.initialSubscriptionOrigin = origin
+        })
     }
 
     func presentDataBrokerProtectionDashboard(freeScanEntryPoint: FreemiumDBPEntryPoint? = nil) {
@@ -9468,10 +9485,10 @@ extension MainViewController: TabDelegate {
         segueToSettingsAutofillWith(account: nil, card: nil, showCardManagement: true, source: source)
     }
 
-    func tabDidRequestSettingsToVPN(_ tab: TabViewController) {
+    func tabDidRequestSettingsToVPN(_ tab: TabViewController, origin: SubscriptionFunnelOrigin) {
         recordNewTabPageSessionMenuEntry(.menuVpn)
         noteNewTabPageSessionVPNStateBeforeLeaving()
-        segueToVPN(source: .browserMenu)
+        presentNetworkProtectionStatusSettingsModal(entryPoint: .browsingMenu(origin: origin))
     }
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController) {

@@ -52,7 +52,7 @@ let package = Package(
         .package(url: "https://github.com/httpswift/swifter.git", exact: "1.5.0"),
         .package(url: "https://github.com/1024jp/GzipSwift.git", exact: "6.0.1"),
         .package(url: "https://github.com/pointfreeco/swift-clocks.git", exact: "1.1.1"),
-        .package(url: "https://github.com/duckduckgo/content-scope-scripts.git", revision: "83b4da14f0ce6ca74a39239f222ad6bc5a12ad4d"),
+        .package(url: "https://github.com/duckduckgo/content-scope-scripts.git", revision: "f756b6442f6d2d2a6e6263690d386f98fc0401b8"),
         .package(path: "../DDGError"),
         .package(path: "../Common"),
         .package(path: "../Persistence"),

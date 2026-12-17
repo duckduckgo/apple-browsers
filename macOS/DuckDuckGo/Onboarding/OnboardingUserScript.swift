@@ -142,6 +142,10 @@ final class OnboardingUserScript: NSObject, Subfeature {
 
     // MARK: - Personalization requests
 
+    private struct ThemeVariantSelection: Decodable {
+        let themeVariant: String
+    }
+
     /// Starting values for the Search without AI step.
     struct AISearchSettings: Encodable, Equatable {
         let searchAssist: Bool
@@ -258,8 +262,8 @@ extension OnboardingUserScript {
 
     @MainActor
     private func setThemeVariant(params: Any, original: WKScriptMessage) async throws -> Encodable? {
-        guard let params = params as? [String: String],
-              let themeVariant = params["themeVariant"].flatMap(ThemeName.init(rawValue:)) else { return nil }
+        guard let selection: ThemeVariantSelection = DecodableHelper.decode(from: params),
+              let themeVariant = ThemeName(rawValue: selection.themeVariant) else { return nil }
         onboardingActionsManager.setThemeVariant(themeVariant)
         return nil
     }

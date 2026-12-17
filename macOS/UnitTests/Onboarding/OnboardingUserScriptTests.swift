@@ -217,7 +217,10 @@ final class OnboardingUserScriptTests: XCTestCase {
             ("theme", .theme), ("bookmarks", .bookmarks), ("session-restore", .sessionRestore), ("home-shortcut", .homeShortcut)
         ]
         for (value, row) in rows {
-            for (name, expected) in [("row_shown", OnboardingUserScript.TelemetryEvent.rowShown(row)), ("row_skipped", .rowSkipped(row))] {
+            let events: [(String, OnboardingUserScript.TelemetryEvent)] = [
+                ("row_shown", .rowShown(row)), ("row_completed", .rowCompleted(row)), ("row_skipped", .rowSkipped(row))
+            ]
+            for (name, expected) in events {
                 let result = try await handler(["attributes": ["name": name, "value": value]], WKScriptMessage.mock())
 
                 XCTAssertNil(result)

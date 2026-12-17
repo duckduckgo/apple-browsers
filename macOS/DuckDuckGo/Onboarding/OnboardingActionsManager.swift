@@ -193,8 +193,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @UserDefaultsWrapper(key: .onboardingFinished, defaultValue: false)
     static var isOnboardingFinished: Bool
 
-    // The early and fully installed scripts can handle different rows of the same onboarding flow.
-    @MainActor private static var isThemeRowActive = false
+    // Skip arrives before the page restores the starting color. Both script managers need the same snapshot.
+    @MainActor private static var themeVariantAtRowStart: ThemeName?
 
     /// Keys written by the retired non-blocking onboarding experiment.
     static let retiredNonBlockingOnboardingKeys = ["onboarding-experiment.outcome", "onboarding-experiment.contextual-initialized"]
@@ -445,7 +445,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func onboardingStarted() {
-        Self.isThemeRowActive = false
+        Self.themeVariantAtRowStart = nil
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
@@ -793,20 +793,23 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .duckPlayerToggled:
             onboardingSharedPixelHandler.fire(.duckPlayer(.clicked(.engage)))
         case .rowShown(let row):
-            // The page sends no Next message. The next row appears after Next or after Skip restores the colour.
-            defer { Self.isThemeRowActive = row == .theme }
             switch row {
             case .dock, .dockInstructions:
                 onboardingSharedPixelHandler.fire(.addToDock(.shown))
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.shown))
             case .theme:
+                if Self.themeVariantAtRowStart == nil {
+                    Self.themeVariantAtRowStart = appearancePreferences.themeName
+                }
                 themeVariantExperiment.record(.themeRowShown)
             case .bookmarks, .sessionRestore, .homeShortcut:
-                if Self.isThemeRowActive {
-                    themeVariantExperiment.record(.themeRowCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
-                }
+                break
             }
+        case .rowCompleted(let row):
+            guard row == .theme else { return }
+            Self.themeVariantAtRowStart = nil
+            themeVariantExperiment.record(.themeRowCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
         case .rowSkipped(let row):
             switch row {
             case .dock, .dockInstructions:
@@ -814,7 +817,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.clicked(.dismiss)))
             case .theme:
-                themeVariantExperiment.record(.themeRowSkipped)
+                themeVariantExperiment.record(.themeRowSkipped(restoredThemeVariant: Self.themeVariantAtRowStart?.rawValue))
+                Self.themeVariantAtRowStart = nil
             case .bookmarks, .sessionRestore, .homeShortcut:
                 break
             }

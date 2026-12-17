@@ -30,7 +30,7 @@
                     "enum": ["1"]
                 },
                 "theme_selected": {
-                    "description": "A treatment user kept a non-default theme different from the one at onboarding start. Recorded once in D0-14 when the next Customize row appears, or when Customize or onboarding ends if no next row appeared.",
+                    "description": "A treatment user kept a non-default theme different from the one at onboarding start. Recorded once in D0-14 on Next or Skip in the theme row, or when Customize or onboarding ends if the row outcome was unavailable.",
                     "enum": ["coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"]
                 }
             }

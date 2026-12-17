@@ -46,6 +46,7 @@ final class ThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
                     as? FeatureFlag.OnboardingThemeVariantCohort
                 return cohort.flatMap { ThemeVariantExperimentMetrics.Cohort(rawValue: $0.rawValue) }
             },
+            defaultThemeVariant: ThemeName.default.rawValue,
             keyValueStore: keyValueStore,
             fireMetric: { metric, window, value in
                 fireExperimentPixel(MacOSBrowserConfigSubfeature.onboardingThemeVariantExperiment.rawValue, metric.rawValue, window, value)

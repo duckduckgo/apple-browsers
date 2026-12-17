@@ -629,62 +629,56 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testThemeMetrics_CustomizeAndThemeRowHooksUseTheExperiment() {
+    func testThemeSelectionIsRecordedOnThemeCompletionOnly() {
         let instrumentation = CapturingThemeVariantExperiment()
         let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
-
-        appearancePreferences.themeName = .violet
+        manager.onboardingStarted()
         manager.stepShown(step: .customize)
         manager.reportTelemetryEvent(.rowShown(.theme))
         manager.setThemeVariant(.orange)
-        manager.reportTelemetryEvent(.rowSkipped(.theme))
         manager.setThemeVariant(.violet)
-        manager.reportTelemetryEvent(.rowShown(.bookmarks))
-        manager.stepCompleted(step: .customize)
+        XCTAssertEqual(instrumentation.events, [.customizeStepShown, .themeRowShown, .themeVariantChanged, .themeVariantChanged])
 
-        XCTAssertEqual(instrumentation.events, [
-            .customizeStepShown,
-            .themeRowShown,
-            .themeVariantChanged,
-            .themeRowSkipped,
-            .themeVariantChanged,
-            .themeRowCompleted(currentThemeVariant: "violet"),
-            .customizeStepCompleted(currentThemeVariant: "violet")
-        ])
-    }
+        manager.reportTelemetryEvent(.rowCompleted(.theme))
+        XCTAssertEqual(instrumentation.events.last, .themeRowCompleted(currentThemeVariant: ThemeName.violet.rawValue))
 
-    @MainActor
-    func testThemeRowEndsOnceWhenAnyOtherCustomizeRowAppearsAcrossManagers() {
-        for nextRow in [OnboardingRow.bookmarks, .sessionRestore, .homeShortcut] {
-            let instrumentation = CapturingThemeVariantExperiment()
-            let early = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
-            let installed = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
-            early.onboardingStarted()
-            early.reportTelemetryEvent(.rowShown(.bookmarks))
-            early.reportTelemetryEvent(.rowShown(.theme))
-            early.setThemeVariant(.green)
-            early.reportTelemetryEvent(.rowShown(.theme))
-            XCTAssertEqual(instrumentation.events, [.themeRowShown, .themeVariantChanged, .themeRowShown])
-
-            installed.reportTelemetryEvent(.rowShown(nextRow))
-            installed.reportTelemetryEvent(.rowShown(nextRow))
-
-            XCTAssertEqual(instrumentation.events, [
-                .themeRowShown, .themeVariantChanged, .themeRowShown, .themeRowCompleted(currentThemeVariant: "green")
-            ])
+        let eventsAfterNext = instrumentation.events
+        for row in [OnboardingRow.bookmarks, .sessionRestore, .homeShortcut] {
+            manager.reportTelemetryEvent(.rowShown(row))
+            manager.reportTelemetryEvent(.rowCompleted(row))
         }
+        XCTAssertEqual(instrumentation.events, eventsAfterNext)
+
+        manager.stepCompleted(step: .customize)
+        XCTAssertEqual(instrumentation.events.last, .customizeStepCompleted(currentThemeVariant: ThemeName.violet.rawValue))
     }
 
     @MainActor
-    func testNewOnboardingDoesNotCompleteAPreviouslyVisibleThemeRow() {
+    func testThemeSkipUsesTheRowStartingColorBeforeThePageRevertsThePreview() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let early = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        let installed = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        early.onboardingStarted()
+        appearancePreferences.themeName = .violet
+        early.reportTelemetryEvent(.rowShown(.theme))
+        early.setThemeVariant(.orange)
+
+        installed.reportTelemetryEvent(.rowSkipped(.theme))
+
+        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(restoredThemeVariant: ThemeName.violet.rawValue))
+        XCTAssertEqual(appearancePreferences.themeName, .orange)
+    }
+
+    @MainActor
+    func testThemeSkipDoesNotUseTheStartingColorFromAPreviousOnboarding() {
         let instrumentation = CapturingThemeVariantExperiment()
         let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
         manager.reportTelemetryEvent(.rowShown(.theme))
 
         manager.onboardingStarted()
-        manager.reportTelemetryEvent(.rowShown(.bookmarks))
+        manager.reportTelemetryEvent(.rowSkipped(.theme))
 
-        XCTAssertEqual(instrumentation.events, [.themeRowShown])
+        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(restoredThemeVariant: nil))
     }
 
     // MARK: Shared pixels

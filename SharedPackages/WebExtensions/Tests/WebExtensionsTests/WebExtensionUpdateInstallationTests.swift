@@ -946,6 +946,38 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         manager.unloadAllExtensions()
     }
 
+    func testWhenFireReloadsWhileAnEnabledStoreExtensionIsNotLoaded_ThenItIsLoaded() async throws {
+        let manager = makeManager()
+        await manager.loadInstalledExtensions()
+        let notLoaded = try installStoreExtension(id: String(repeating: "b", count: 32))
+        manager.unloadEmbeddedExtensions()
+
+        await manager.reloadInstalledExtensions()
+
+        XCTAssertNotNil(manager.context(for: notLoaded))
+        manager.unloadAllExtensions()
+    }
+
+    func testWhenFireLoadsAllExtensionsAfterTheUnload_ThenTheStoreExtensionKeepsItsContext() async throws {
+        let manager = makeManager()
+        await manager.loadInstalledExtensions()
+        let loaded = try XCTUnwrap(manager.context(for: identifier))
+        manager.unloadEmbeddedExtensions()
+
+        await manager.loadInstalledExtensions()
+
+        XCTAssertTrue(manager.context(for: identifier) === loaded)
+        manager.unloadAllExtensions()
+    }
+
+    private func installStoreExtension(id: String) throws -> String {
+        let uniqueIdentifier = UUID().uuidString
+        try writePackage(version: "1.0", at: directory.appendingPathComponent(uniqueIdentifier))
+        installationStore.add(.init(uniqueIdentifier: uniqueIdentifier, filename: uniqueIdentifier, name: "Fixture", version: "1.0",
+                                    storeIdentity: .init(store: .chromeWebStore, id: id)))
+        return uniqueIdentifier
+    }
+
     private func recreateInventory() throws {
         installationStore.installedExtensions = try JSONDecoder().decode([InstalledWebExtension].self, from: JSONEncoder().encode(installationStore.installedExtensions))
     }

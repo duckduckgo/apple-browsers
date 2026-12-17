@@ -71,7 +71,7 @@ final class DuckAIParkedPagesTab: UIControl {
         if shown { isHidden = false }
         let changes = {
             self.alpha = shown ? 1 : 0
-            self.transform = shown ? .identity : CGAffineTransform(translationX: 0, y: DuckAIBottomTabBackground.height)
+            self.transform = shown ? .identity : CGAffineTransform(translationX: 0, y: DuckAIBottomTabBackground.hiddenOffset)
         }
         guard animated, !UIAccessibility.isReduceMotionEnabled else {
             changes()
@@ -126,14 +126,13 @@ final class DuckAIParkedPagesTab: UIControl {
         addSubview(row)
 
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: DuckAIBottomTabBackground.height),
             background.topAnchor.constraint(equalTo: topAnchor),
             background.bottomAnchor.constraint(equalTo: bottomAnchor),
             background.leadingAnchor.constraint(equalTo: leadingAnchor),
             background.trailingAnchor.constraint(equalTo: trailingAnchor),
             row.centerXAnchor.constraint(equalTo: centerXAnchor),
             row.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Metrics.horizontalPadding),
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
+            row.centerYAnchor.constraint(equalTo: topAnchor, constant: DuckAIBottomTabBackground.contentHeight / 2),
         ])
     }
 

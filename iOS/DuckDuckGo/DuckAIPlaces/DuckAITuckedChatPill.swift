@@ -65,14 +65,13 @@ final class DuckAITuckedChatPill: UIControl {
         addSubview(row)
 
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: DuckAIBottomTabBackground.height),
             background.topAnchor.constraint(equalTo: topAnchor),
             background.bottomAnchor.constraint(equalTo: bottomAnchor),
             background.leadingAnchor.constraint(equalTo: leadingAnchor),
             background.trailingAnchor.constraint(equalTo: trailingAnchor),
             row.centerXAnchor.constraint(equalTo: centerXAnchor),
             row.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 24),
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
+            row.centerYAnchor.constraint(equalTo: topAnchor, constant: DuckAIBottomTabBackground.contentHeight / 2),
         ])
         addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:))))
     }
@@ -107,7 +106,7 @@ final class DuckAITuckedChatPill: UIControl {
         guard shown == isHidden || (shown && alpha < 1) else { return }
         let changes = {
             self.alpha = shown ? 1 : 0
-            self.transform = shown ? .identity : CGAffineTransform(translationX: 0, y: DuckAIBottomTabBackground.height)
+            self.transform = shown ? .identity : CGAffineTransform(translationX: 0, y: DuckAIBottomTabBackground.hiddenOffset)
         }
         if shown { isHidden = false }
         guard animated, !UIAccessibility.isReduceMotionEnabled else {
@@ -122,11 +121,18 @@ final class DuckAITuckedChatPill: UIControl {
     }
 }
 
-/// The surface of a tab waiting at the bottom of the screen, rounded to follow the display's corners.
+/// The surface of a tab waiting at the bottom of the screen: full width, its top rounded like the display's corners.
 final class DuckAIBottomTabBackground: UIView {
 
-    static let height: CGFloat = 56
-    static let edgeInset: CGFloat = 8
+    /// The tappable row; the tab also covers the home indicator below it.
+    static let contentHeight: CGFloat = 48
+    /// Black between the page's rounded end and the tab.
+    static let gap: CGFloat = 6
+    static let cornerRadius: CGFloat = 44
+    /// Far enough down to clear the tab on any device, before it has been laid out.
+    static let hiddenOffset: CGFloat = 140
+
+    static func height(bottomInset: CGFloat) -> CGFloat { contentHeight + bottomInset }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -134,10 +140,28 @@ final class DuckAIBottomTabBackground: UIView {
         isUserInteractionEnabled = false
         backgroundColor = UIColor(designSystemColor: .surfaceTertiary)
         layer.cornerCurve = .continuous
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.18
-        layer.shadowRadius = 12
-        layer.shadowOffset = CGSize(width: 0, height: -2)
+        layer.cornerRadius = Self.cornerRadius
+        layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+/// The black backplane below the page while a tab waits at the bottom, so the page ends above it with rounded corners.
+final class DuckAIPageEndView: UIView {
+
+    private let shape = CAShapeLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        translatesAutoresizingMaskIntoConstraints = false
+        isUserInteractionEnabled = false
+        clipsToBounds = true
+        shape.fillColor = UIColor.black.cgColor
+        shape.fillRule = .evenOdd
+        layer.addSublayer(shape)
     }
 
     required init?(coder: NSCoder) {
@@ -146,7 +170,12 @@ final class DuckAIBottomTabBackground: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        layer.cornerRadius = min(bounds.height / 2, 28)
-        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
+        let radius = DuckAIBottomTabBackground.cornerRadius
+        let path = UIBezierPath(rect: bounds)
+        let pageEnd = CGRect(x: 0, y: -radius, width: bounds.width, height: 2 * radius)
+        path.append(UIBezierPath(roundedRect: pageEnd, byRoundingCorners: [.bottomLeft, .bottomRight],
+                                 cornerRadii: CGSize(width: radius, height: radius)))
+        shape.frame = bounds
+        shape.path = path.cgPath
     }
 }

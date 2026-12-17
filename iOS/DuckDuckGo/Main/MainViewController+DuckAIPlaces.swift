@@ -1128,34 +1128,83 @@ extension MainViewController {
         [tuckedChatPill, pagesPill, parkedPagesTab].filter { $0.superview != nil }
     }
 
+    private static var bottomTabHeightKey: UInt8 = 0
+    private static var pageEndKey: UInt8 = 0
+    /// As in Mail, the toolbar floats this far above the page's rounded end.
+    private static let toolbarAbovePageEnd: CGFloat = 12
+
     func pinAsBottomTab(_ tab: UIView) {
-        let inset = DuckAIBottomTabBackground.edgeInset
         view.addSubview(tab)
+        let height = tab.heightAnchor.constraint(equalToConstant: DuckAIBottomTabBackground.height(bottomInset: 0))
+        objc_setAssociatedObject(tab, &Self.bottomTabHeightKey, height, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         NSLayoutConstraint.activate([
-            tab.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: inset),
-            tab.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -inset),
-            tab.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -inset),
+            tab.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            tab.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            tab.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            height,
         ])
     }
 
-    /// Raises the toolbar and the input above whichever tab waits at the bottom edge.
+    private var pageEnd: (view: DuckAIPageEndView, height: NSLayoutConstraint) {
+        if let existing = objc_getAssociatedObject(self, &Self.pageEndKey) as? PageEnd { return (existing.view, existing.height) }
+        let pageEndView = DuckAIPageEndView()
+        pageEndView.isHidden = true
+        view.insertSubview(pageEndView, aboveSubview: viewCoordinator.contentContainer)
+        let height = pageEndView.heightAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([
+            pageEndView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            pageEndView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            pageEndView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            height,
+        ])
+        objc_setAssociatedObject(self, &Self.pageEndKey, PageEnd(view: pageEndView, height: height), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return (pageEndView, height)
+    }
+
+    private final class PageEnd {
+        let view: DuckAIPageEndView
+        let height: NSLayoutConstraint
+        init(view: DuckAIPageEndView, height: NSLayoutConstraint) { self.view = view; self.height = height }
+    }
+
+    /// Ends the page above whichever tab waits at the bottom edge, and raises the toolbar and the input with it.
     func liftChromeAboveBottomTab() {
         let showsTab = bottomTabs.contains { !$0.isHidden && $0.alpha > 0 }
-        let tabTop = DuckAIBottomTabBackground.height + DuckAIBottomTabBackground.edgeInset + 4
         let systemInset = view.safeAreaInsets.bottom - additionalSafeAreaInsets.bottom
-        let lift = showsTab ? max(0, tabTop - systemInset) : 0
+        let tabHeight = DuckAIBottomTabBackground.height(bottomInset: systemInset)
+        let pageBottom = tabHeight + DuckAIBottomTabBackground.gap
+        sizeBottomTabs(to: tabHeight)
+        let lift = showsTab ? max(0, pageBottom - systemInset) : 0
         let glassWasLifted = viewCoordinator.toolbar.minimumFloatingBottomMargin > 0
         guard additionalSafeAreaInsets.bottom != lift || glassWasLifted != showsTab else { return }
         DuckAIPlacesPrototype.logger.debug("[PlaceDbg] chrome lift \(lift, privacy: .public)")
         additionalSafeAreaInsets.bottom = lift
+        let pageEnd = self.pageEnd
+        pageEnd.height.constant = pageBottom + DuckAIBottomTabBackground.cornerRadius
+        if showsTab, pageEnd.view.isHidden {
+            pageEnd.view.isHidden = false
+            pageEnd.view.transform = CGAffineTransform(translationX: 0, y: DuckAIBottomTabBackground.hiddenOffset)
+        }
         let applyLift = {
             self.view.layoutIfNeeded()
-            self.keepToolbarGlass(above: showsTab ? tabTop + 4 : 0)
+            self.keepToolbarGlass(above: showsTab ? pageBottom + Self.toolbarAbovePageEnd : 0)
             self.view.layoutIfNeeded()
+            pageEnd.view.transform = showsTab ? .identity : CGAffineTransform(translationX: 0, y: DuckAIBottomTabBackground.hiddenOffset)
             self.viewCoordinator.applyAITabCollapsedBarFloatingOffset()
         }
-        guard view.window != nil else { return applyLift() }
-        UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, animations: applyLift)
+        let finish: (Bool) -> Void = { _ in if !showsTab { pageEnd.view.isHidden = true } }
+        guard view.window != nil else {
+            applyLift()
+            return finish(true)
+        }
+        UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0,
+                       options: [.beginFromCurrentState], animations: applyLift, completion: finish)
+    }
+
+    private func sizeBottomTabs(to height: CGFloat) {
+        for tab in bottomTabs {
+            (objc_getAssociatedObject(tab, &Self.bottomTabHeightKey) as? NSLayoutConstraint)?.constant = height
+        }
     }
 
     /// The glass floats by its own margin from the device bottom; this sits it on top of the tab, one unit with it.

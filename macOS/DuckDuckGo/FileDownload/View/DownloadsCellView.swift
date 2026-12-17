@@ -51,9 +51,7 @@ final class DownloadsCellView: NSTableCellView {
     private let cancelButton = MouseOverButton(image: NSImage(resource: .cancelDownload),
                                                target: nil,
                                                action: #selector(DownloadsViewController.cancelDownloadAction))
-    private let revealButton = MouseOverButton(image: NSImage(resource: .revealDownload),
-                                               target: nil,
-                                               action: #selector(DownloadsViewController.revealDownloadAction))
+    private let revealButton: MouseOverButton
     private let restartButton = MouseOverButton(image: NSImage(resource: .restartDownload),
                                                 target: nil,
                                                 action: #selector(DownloadsViewController.restartDownloadAction))
@@ -96,7 +94,11 @@ final class DownloadsCellView: NSTableCellView {
         }
     }
 
-    init(identifier: NSUserInterfaceItemIdentifier) {
+    init(identifier: NSUserInterfaceItemIdentifier, revealTarget: DownloadsViewController? = nil) {
+        // The popover may not be key when the user clicks Show in Finder.
+        revealButton = MouseOverButton(image: NSImage(resource: .revealDownload),
+                                       target: revealTarget,
+                                       action: #selector(DownloadsViewController.revealDownloadAction))
         super.init(frame: CGRect(x: 0, y: 0, width: Constants.width, height: Constants.height))
         self.identifier = identifier
 

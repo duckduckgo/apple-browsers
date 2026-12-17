@@ -20,6 +20,7 @@ import Cocoa
 import Combine
 import DesignResourcesKitIcons
 import SwiftUI
+import os.log
 
 protocol DownloadsViewControllerDelegate: AnyObject {
     func clearDownloadsActionTriggered()
@@ -386,10 +387,18 @@ final class DownloadsViewController: NSViewController {
     }
 
     @objc func revealDownloadAction(_ sender: Any) {
-        guard let index = index(for: sender),
-              let url = viewModel.items[safe: index]?.localURL
-        else { return }
+        let source = sender is NSButton ? "button" : "menu"
+        Logger.fileDownload.debug("Show in Finder via \(source, privacy: .public), app active=\(NSApp.isActive), popover key=\(self.view.window?.isKeyWindow == true)")
+        guard let index = index(for: sender) else {
+            Logger.fileDownload.error("Show in Finder could not resolve the download row")
+            return
+        }
+        guard let url = viewModel.items[safe: index]?.localURL else {
+            Logger.fileDownload.error("Show in Finder has no local URL for row \(index)")
+            return
+        }
         self.dismiss()
+        Logger.fileDownload.debug("Show in Finder calling NSWorkspace for row \(index), file exists=\(FileManager.default.fileExists(atPath: url.path))")
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
@@ -511,7 +520,7 @@ extension DownloadsViewController: NSTableViewDataSource, NSTableViewDelegate {
 
         } else if viewModel.items.indices.contains(row) {
             return tableView.makeView(withIdentifier: .init(DownloadsCellView.className()), owner: self) as? DownloadsCellView
-            ?? DownloadsCellView(identifier: .init(DownloadsCellView.className()))
+            ?? DownloadsCellView(identifier: .init(DownloadsCellView.className()), revealTarget: self)
         } else {
             return tableView.makeView(withIdentifier: .init(OpenDownloadsCellView.className()), owner: self) as? OpenDownloadsCellView
             ?? OpenDownloadsCellView(identifier: .init(OpenDownloadsCellView.className()))

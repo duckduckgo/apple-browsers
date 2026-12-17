@@ -385,7 +385,7 @@ class LaunchArgsTests(unittest.TestCase):
         d.device, d._udid, d.web_port, d.runner_port, d.worktree_token, d.language = "iphone", "UDID", 1, 2, "tok", None
         d.runtime = runtime("26.5", ["iphone"])
         d.booted = lambda: True
-        d.install = lambda fresh=False, onboarding=False: None
+        d.install = lambda fresh=False, onboarding=False, install_statistics=False: None
         d._all = lambda: []
         d._dev_state = lambda: {}
         d._web = mock.Mock(ready_now=lambda: True, wait_ready=lambda t: {})
@@ -423,6 +423,23 @@ class LaunchArgsTests(unittest.TestCase):
                     self.assertEqual(deleted, fresh and onboarding, d.logs)
                     self.assertIn("automationPort", writes)
 
+    def test_only_a_fresh_install_asked_for_it_starts_with_install_statistics(self):
+        d = self.device()
+        del d.install
+        d.installed_sha = lambda: None
+        app = tempfile.mkdtemp(dir=TMP)
+        open(os.path.join(app, "DuckDuckGo"), "w").close()
+        with mock.patch.object(device, "APP", app):
+            for fresh, asked in ((True, True), (True, False), (False, True)):
+                with self.subTest(fresh=fresh, asked=asked):
+                    d.logs.clear()
+                    d.install(fresh=fresh, install_statistics=asked)
+                    atb = [c for c in d.logs if device.STATISTICS_ATB_KEY in c]
+                    self.assertEqual(bool(atb), fresh and asked, d.logs)
+                    if atb:
+                        self.assertEqual(atb[0][-1], device.STATISTICS_ATB)
+                        self.assertTrue(any(c[-1] == device.STATISTICS_GROUP and "get_app_container" in c for c in d.logs))
+
     def test_a_launch_onto_onboarding_does_not_wait_for_the_address_bar(self):
         for onboarding in (False, True):
             with self.subTest(onboarding=onboarding):
@@ -439,7 +456,15 @@ class LaunchArgsTests(unittest.TestCase):
         self.assertEqual(args, ["isRunningUITests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchProfile",
                                 '{"featureFlags": {"a": true}, "settings": {"theme": "dark"}}', "-ff.a", "true"])
         self.assertNotIn("configOverride", out)
-        self.assertEqual(d.logs, [], "no configuration check without privacyConfigURL")
+        self.assertEqual([c for c in d.logs if "terminate" not in c], [], "no configuration check without privacyConfigURL")
+
+    def test_our_own_app_left_in_the_background_is_stopped_before_the_port_check(self):
+        d = self.device()
+        d._web = mock.Mock(ready_now=lambda: False, wait_ready=lambda t: {})   # suspended: holds the port, answers nothing
+        held = lambda *a: not any(c[:3] == ["xcrun", "simctl", "terminate"] and "UDID" in c for c in d.logs)
+        with mock.patch.object(env, "port_listening", held):
+            d.launch()
+        self.assertIn(["xcrun", "simctl", "terminate", "UDID", device.BUNDLE], d.logs)
 
     def test_launch_uses_the_webkit_overlay_only_for_affected_runtimes(self):
         with tempfile.TemporaryDirectory(dir=TMP) as runtime_root:
@@ -773,7 +798,8 @@ class FakeDevice:
         self.language = dict(language or env.LANGUAGE)
         return dict(build=dict(runningSha="a" * 64), flags=flags, language=self.language, runtime=PHONE_RUNTIME)
 
-    def reset(self, flags=None, language=None, profile=None, onboarding=False):
+    def reset(self, flags=None, language=None, profile=None, onboarding=False, install_statistics=False):
+        self.reset_install_statistics = install_statistics
         if getattr(self, "fail_reset", False):
             raise env.Failed("AutomationServer never reported /contentBlockerReady true")
         self.reset_profile = dict(profile or {})
@@ -822,6 +848,16 @@ class FakeDevice:
 
     def status_bar(self, fixed):
         self.status_fixed = fixed
+
+    def home(self):
+        self.fg = False
+        return dict(ok=True, state=2)
+
+    def activate(self):
+        if getattr(self, "stays_away", False):
+            raise env.Failed("the app did not come back to the foreground", runner=dict(state=1))
+        self.fg = True
+        return dict(ok=True, state=4)
 
     def cleanup(self, shutdown=False, delete_sim=False):
         self.cleaned += 1
@@ -1056,6 +1092,12 @@ class HarnessTests(unittest.TestCase):
     def test_fresh_start_rejects_an_unknown_onboarding_start(self):
         r = self.run_proof(lambda ios: steps.fresh_start(ios, onboarding="returning"))
         self.assertEqual(r["status"], "error", r)
+
+    def test_reset_passes_install_statistics_to_the_reinstall(self):
+        for asked in (True, False):
+            r = self.run_proof(lambda ios, asked=asked: (ios.reset(install_statistics=asked), ios.check("ok", True)))
+            self.assertEqual(r["status"], "pass", r)
+            self.assertEqual(self.fake.reset_install_statistics, asked)
 
     def test_a_relaunch_reapplies_the_proof_profile(self):
         profile = {"debug": {"daysSinceInstall": 8}}
@@ -1354,6 +1396,23 @@ class HarnessTests(unittest.TestCase):
         r = self.run_proof(run)
         self.assertEqual(r["status"], "pass", r)
         self.assertEqual(self.fake.ui_writes[-2:], [("appearance", "dark"), ("appearance", "light")], "changed, then restored")
+
+    def test_home_then_activate_is_a_warm_return_in_the_transcript(self):
+        r = self.run_proof(lambda ios: (ios.home(), ios.activate(after=0), ios.check("back", True)))
+        self.assertEqual(r["status"], "pass", r)
+        with open(os.path.join(r["evidence"], "transcript.jsonl")) as f:
+            actions = [json.loads(line)["action"] for line in f]
+        self.assertEqual(actions[-2:], ["home", "activate"])
+
+    def test_an_app_that_never_comes_back_fails_the_proof(self):
+        r = self.run_proof(lambda ios: (ios.home(), ios.activate(), ios.check("never reached", True)), stays_away=True)
+        self.assertEqual(r["status"], "fail", r)
+        self.assertIn("did not come back", r["reason"])
+
+    def test_left_in_the_background_at_the_end_fails(self):
+        r = self.run_proof(lambda ios: (ios.check("something", True), ios.home()))
+        self.assertEqual(r["status"], "fail", r)
+        self.assertIn("foreground", r["reason"])
 
     def test_upside_down_rotation_is_refused(self):
         r = self.run_proof(lambda ios: ios.rotate("portraitUpsideDown"))

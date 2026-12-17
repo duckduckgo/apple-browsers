@@ -125,12 +125,13 @@ class Ios:
                 f.write(json.dumps(entry, default=str) + "\n")
 
     # session ---------------------------------------------------------------------
-    def reset(self, onboarding=False):
+    def reset(self, onboarding=False, install_statistics=False):
         """Reinstall and launch: no app data, one blank tab, per-site permissions and daily pixel state cleared.
-        `onboarding`: leave onboarding showing instead of skipping it; later launch() calls then don't skip it either."""
+        `onboarding`: leave onboarding showing instead of skipping it; later launch() calls then don't skip it either.
+        `install_statistics`: the install starts with an ATB, as an existing user's does (Device.install)."""
         self.onboarding = onboarding
         out = self._session("reset", lambda: self.d.reset(flags=self.flags, language=self.language, profile=self.profile,
-                                                           onboarding=onboarding))
+                                                           onboarding=onboarding, install_statistics=install_statistics))
         self.profile_applied = True
         return out
 
@@ -145,6 +146,17 @@ class Ios:
         except Failed as e:
             raise SetupFailed(f"{action}: {e}", **e.extra) from e
         return self.launched
+
+    def home(self):
+        """Leave the app with the Home button, so it runs its background transition (a relaunch skips it). Until
+        activate() or launch(), every read and action is refused with APP_NOT_RUNNING."""
+        return self._log("home", [], self.d.home)
+
+    def activate(self, after=0):
+        """Wait `after` seconds, then bring the app back without relaunching it: a warm return. After home(), launch()
+        gives a cold launch instead."""
+        time.sleep(after)
+        return self._log("activate", [after], self.d.activate)
 
     def doctor(self):
         return self._log("doctor", [], self.d.doctor)

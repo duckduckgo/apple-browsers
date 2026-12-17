@@ -123,7 +123,7 @@ def run(ios):
     ios.expect_wide_event("data-clearing", status="SUCCESS")
 ```
 
-`examples/` shows how to drive the harness (t1–t14, listed in [features/](features/README.md)); start from the closest.
+`examples/` shows how to drive the harness (listed in [features/](features/README.md)); start from the closest.
 
 **Starting state:** `PROFILE` takes [launch profile keys](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys)
 ([rules](features/shared-steps.md#starting-state-profile)). Prefer a key to tapping through Settings or the Debug menu.
@@ -137,6 +137,10 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
   `ios.form_factor` stays `"phone"` or `"tablet"` for pixel names.
 - **Act:** `tap`, `long_press`, `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
   `alert("accept", button=)` (an alert with more than two buttons needs `button=`).
+- **Leave and return:** `home()` leaves the app with the Home button, so it runs its background transition;
+  `activate(after=seconds)` brings it back without relaunching (a warm return), and `launch()` after `home()` gives a
+  cold one. A relaunch alone never runs the background transition. Between the two, every read and action is refused
+  with `APP_NOT_RUNNING`. `steps.leave_and_return` wraps both.
 - **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
   `snapshot()`, `focused()`, `url()` (fails when the tab shows no web page), `page_url()` (None then), `eval(js)`,
   `handles()`.
@@ -270,6 +274,7 @@ proof owns the device.
 
 ```bash
 $V --device iphone launch                  # install if the build changed, start the runner, launch, wait for ready
+$V home | activate                         # leave with the Home button; bring the app back without relaunching
 $V snapshot [--web]                        # native tree (+ page summary): find ids here
 $V find|get|wait '<locator>' [--state visible|exists|enabled|hidden]
 $V tap|long-press|type|key|swipe|alert …   # same actions and refusals as proofs
@@ -335,7 +340,7 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 | `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `steps.py`, `compare.py` (`--base`), `device.py`, `driver.py` |
 | `lib/*.sh` | runner start and running-binary sha256, called by the library |
 | `runner/` | Swift XCUITest runner, XcodeGen spec and generated project; regenerate with `cd runner && xcodegen generate` |
-| `examples/` | worked proofs t1–t14, harness examples |
+| `examples/` | worked proofs, harness examples |
 | `tests/` | `test_*.py` (no simulator), `must_fail.py` (refusals and build identity, as a proof) |
 | `fixture/` | local test pages |
 | `features/` | the feature map |

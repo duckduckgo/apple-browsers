@@ -82,6 +82,9 @@ before a proof uses a step, and update it when you change one.
   "Got it! I’ll skip the other tips." dialog (example t14).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
+- [Return after inactivity](./return-after-inactivity.md): a New Tab Page with the Return to card or the last used
+  tab after the user was away past a threshold; the After Inactivity settings, defaults by device and install, and
+  cold launches (example t21).
 - [Toolbar](./toolbar.md) covers navigation, Fire, the tab switcher, the browsing menu, and iPhone customization (example t18).
 
 ## Worked examples
@@ -94,3 +97,5 @@ reads history and storage before and after. t13 backs up and manages Sync on the
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
+t21 leaves the app with Home and comes back below and past the inactivity threshold, with pixels and a wide event
+([return after inactivity](return-after-inactivity.md)).

@@ -14,6 +14,13 @@
   `duckAI` (that flow never shows the restore prompt), before launching.
   It returns once the screen's first button is visible (`steps.onboarding_intro(ios, start)`, which looks the label up
   in the app's strings for the proof's `LANGUAGE`): the intro types its text before the buttons appear. Later `ios.launch()` calls neither skip nor force onboarding. See [Onboarding](./onboarding.md).
+  `fresh_start(ios, install_statistics=True)` writes an ATB into the `group.com.duckduckgo.statistics` app group
+  between the install and the first launch, so the app starts as an existing install. The uninstall removes that
+  group, so without it every fresh start is a new install. See [Return after inactivity](./return-after-inactivity.md).
+- `leave_and_return`: `ios.home()`, then `ios.activate(after=away)` for a warm return or, with `cold=True`, a wait and
+  `ios.launch()`. Both go through the background transition first, so the app records when it was left: a relaunch
+  alone (`ios.launch()`, or a terminate) records nothing. `launch` stops this simulator's own app first, because a
+  suspended app keeps its automation port without answering. Ends with `searchEntry` present.
 - `dismiss_address_bar`: taps the dismiss control if it exists, and does nothing otherwise. The control differs by
   device: `UnifiedToggleInput.Button.Dismiss` (iPhone) and `Browser.OmniBar.Button.Dismiss` (iPad). A new tab opens
   with the bar focused, and on iPhone the keyboard then covers the toolbar, so its buttons are `NOT_HITTABLE` until you

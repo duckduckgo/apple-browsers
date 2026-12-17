@@ -547,10 +547,14 @@ final class UTIFooterController {
         if multiTabPromotion?.isPresented == true {
             items.append(.init(id: .multiTabPromotion, message: mapper.multiTabPromotionMessage()))
         }
-        if isAttachmentErrorEnabled(), let attachmentError = attachmentErrors.footerItem(stackingWith: items, mapper: mapper) {
-            items.append(attachmentError)
+        return appendingAttachmentError(to: items)
+    }
+
+    private func appendingAttachmentError(to items: [UTIFooterItem]) -> [UTIFooterItem] {
+        guard isAttachmentErrorEnabled(), let attachmentError = attachmentErrors.footerItem(stackingWith: items, mapper: mapper) else {
+            return items
         }
-        return items
+        return items + [attachmentError]
     }
 
     static let springAnimator: Animator = { changes in

@@ -34,6 +34,20 @@ final class CrashCollectionOnboardingViewController: UIHostingController<CrashCo
         }
         return .portrait
     }
+
+    /// Runs once the sheet is no longer presented, however it closed: its buttons, a swipe, or a dismissal in code.
+    var onClose: (() -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // UIKit finishes the dismissal before the next turn of the run loop, so the screen below is free by then.
+        // A screen covering the sheet also hides it, but the sheet is still presented then.
+        DispatchQueue.main.async { [self] in
+            guard presentingViewController == nil, let onClose else { return }
+            self.onClose = nil
+            onClose()
+        }
+    }
 }
 
 final class CrashCollectionOnboarding: NSObject {
@@ -92,11 +106,11 @@ final class CrashCollectionOnboarding: NSObject {
                          sendReport: @escaping () -> Void,
                          didClose: @escaping () -> Void) -> Bool {
         let controller = CrashCollectionOnboardingViewController(rootView: CrashCollectionOnboardingView(model: viewModel))
-        controller.presentationController?.delegate = self
 
         if #available(iOS 16.0, *) {
             let identifier = UISheetPresentationController.Detent.Identifier("crashReportHidden")
             controller.sheetPresentationController?.detents = [.custom(identifier: identifier, resolver: { _ in return 560 }), .large()]
+            controller.sheetPresentationController?.delegate = self
 
             detailsCancellable = viewModel.$isViewExpanded
                 .dropFirst()
@@ -115,23 +129,18 @@ final class CrashCollectionOnboarding: NSObject {
         }
 
         viewModel.setReportDetails(with: payloads)
-        finish = { [weak self] optInStatus in
-            if optInStatus == .optedIn {
+        // Closing without a button, by a swipe or by a return after inactivity, leaves the choice undecided.
+        var decision = CrashCollectionOptInStatus.undetermined
+        controller.onClose = { [weak self] in
+            if decision == .optedIn {
                 sendReport()
             }
             self?.detailsCancellable = nil
-            self?.finish = nil
             didClose()
         }
-        viewModel.onDismiss = { [weak self, weak controller] optInStatus in
-            // Reported once the sheet is gone: the launch keyboard is dropped while a sheet is still on screen.
-            guard let controller else {
-                self?.finish?(optInStatus)
-                return
-            }
-            controller.dismiss(animated: true) {
-                self?.finish?(optInStatus)
-            }
+        viewModel.onDismiss = { [weak controller] optInStatus in
+            decision = optInStatus
+            controller?.dismiss(animated: true)
         }
 
         anchor.present(controller, animated: true)
@@ -145,15 +154,6 @@ final class CrashCollectionOnboarding: NSObject {
     private let appSettings: AppSettings
     private let viewModel: CrashCollectionOnboardingViewModel
     private var detailsCancellable: AnyCancellable?
-    /// Set while the sheet is up; runs once, however it closes.
-    private var finish: ((CrashCollectionOptInStatus) -> Void)?
-}
-
-extension CrashCollectionOnboarding: UIAdaptivePresentationControllerDelegate {
-    /// UIKit calls this only when the user swipes the sheet down, which counts as the close button.
-    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-        finish?(.undetermined)
-    }
 }
 
 @available(iOS 16.0, *)

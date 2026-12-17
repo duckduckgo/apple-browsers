@@ -1,0 +1,119 @@
+name: iOS - Native Sync UI Tests
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: iOS
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 1 * * *' # Run alongside the Maestro Sync workflow.
+  workflow_call:
+    inputs:
+      branch:
+        description: "Branch name"
+        type: string
+        required: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-ios-sync-ui-tests
+  cancel-in-progress: false
+
+jobs:
+  sync-ui-tests:
+    name: Sync UI Tests (iOS ${{ matrix.ios-version }}, ${{ matrix.user-mode }})
+    runs-on: ['image:osx-27-edge', ui-tests]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ios-version: ['26.5', '27.0']
+        user-mode: [production, internal]
+
+    steps:
+    - name: Register SSH keys for private repos
+      uses: webfactory/ssh-agent@v0.10.0
+      with:
+        ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
+
+    - name: Check out the code
+      uses: actions/checkout@v6
+      with:
+        submodules: recursive
+        ref: ${{ inputs.branch || github.sha }}
+        persist-credentials: false
+
+    - name: Select Xcode
+      uses: ./.github/actions/select-xcode-version
+
+    - name: Select iPhone simulator
+      id: simulator
+      uses: ./.github/actions/select-ios-simulator
+      with:
+        preferred-versions: ${{ matrix.ios-version }}
+        device-name: iPhone 17
+
+    - name: Run native Sync tests
+      env:
+        DESTINATION: ${{ steps.simulator.outputs.destination }}
+        REQUESTED_IOS: ${{ matrix.ios-version }}
+        SELECTED_IOS: ${{ steps.simulator.outputs.ios-version }}
+        TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
+      run: |
+        set -euo pipefail
+        if [[ "$SELECTED_IOS" != "$REQUESTED_IOS" ]]; then
+          echo "::error::The requested iOS $REQUESTED_IOS simulator is unavailable."
+          exit 1
+        fi
+
+        sync_class=$(jq -er '.sync | select(type == "string" and test("^[A-Za-z_][A-Za-z_0-9]*$"))' \
+          ../.github/ios-ui-test-selection.json)
+        work_dir=$(mktemp -d)
+        trap 'rm -rf "$work_dir"' EXIT
+        derived_data="$work_dir/DerivedData"
+        result="$work_dir/Sync.xcresult"
+        if ! xcodebuild build-for-testing -scheme "iOS UI Tests" -testPlan "UI Tests" \
+          -destination "$DESTINATION" -derivedDataPath "$derived_data" \
+          -skipPackagePluginValidation -skipMacroValidation \
+          OTHER_CODE_SIGN_FLAGS=--timestamp=none > "$work_dir/build.log" 2>&1; then
+          echo "::error::Could not build the iOS UI Tests scheme."
+          exit 1
+        fi
+
+        run_files=("$derived_data"/Build/Products/iOS\ UI\ Tests_UI\ Tests_*.xctestrun)
+        if [[ ${#run_files[@]} != 1 || ! -f "${run_files[0]}" ]]; then
+          echo "::error::Expected exactly one iPhone UI Tests run configuration."
+          exit 1
+        fi
+
+        sync_selector="UI Tests/$sync_class"
+        test_command=(xcodebuild test-without-building -xctestrun "${run_files[0]}" \
+          -destination "$DESTINATION" -parallel-testing-enabled NO "-only-testing:$sync_selector")
+        "${test_command[@]}" -enumerate-tests -test-enumeration-format json \
+          -test-enumeration-style flat -test-enumeration-output-path "$work_dir/discovery.json" \
+          > "$work_dir/discovery.log" 2>&1
+        expected=$(jq -er --arg prefix "$sync_selector/" '
+          select(.errors == [])
+          | select(all(.values[].disabledTests[]?; .identifier | startswith($prefix) | not))
+          | [.values[].enabledTests[]? | .identifier | select(startswith($prefix))]
+          | unique | length | select(. > 0)
+          ' "$work_dir/discovery.json")
+
+        # XCTest diagnostics can include recovery material. Keep the log and result bundle on the runner.
+        if ! "${test_command[@]}" -resultBundlePath "$result" > "$work_dir/test.log" 2>&1; then
+          echo "::error::The native Sync tests failed."
+          exit 1
+        fi
+
+        if ! xcrun xcresulttool get test-results summary --path "$result" \
+          | jq -e --argjson expected "$expected" '
+              .totalTestCount == $expected and .passedTests == $expected
+              and .failedTests == 0 and .skippedTests == 0 and .expectedFailures == 0
+            ' > /dev/null; then
+          echo "::error::The native Sync run did not pass all $expected discovered tests."
+          exit 1
+        fi
+        echo "Passed all $expected native Sync tests."

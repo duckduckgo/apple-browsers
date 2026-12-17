@@ -36,6 +36,9 @@ public struct ClientToolCapability: Codable, Equatable, Sendable {
     public static let searchDownloads = Self(canonicalName: "searchDownloads", version: 1)
     public static let searchBookmarks = Self(canonicalName: "searchBookmarks", version: 1)
 
+    /// macOS only, so it is not in `browserTools`: macOS passes it to the catalog itself.
+    public static let scheduleTask = Self(canonicalName: "scheduleTask", version: 1)
+
     /// Not a browser tool: asks once for the ones a chat expects to use. Offered behind its own flag.
     public static let requestAccess = Self(canonicalName: "requestAccess", version: 1)
 

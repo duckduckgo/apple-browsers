@@ -179,6 +179,17 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     /// Pushed (native→FE) when the skills change. Duck.ai requests both lists again.
     case skillsListChanged = "notifications/skills/list_changed"
 
+    // MARK: - Scheduled tasks
+
+    /// Requested (FE→native) for the user's scheduled jobs. Native replies with `{ tasks: [ScheduledTask] }`.
+    case scheduledTasksList = "scheduledTasks/list"
+
+    /// Requested (FE→native) with `{ taskId, action }`, action one of pause, resume, runNow, delete. Native replies with `{ tasks }`.
+    case scheduledTasksUpdate = "scheduledTasks/update"
+
+    /// Pushed (native→FE) with `{ tasks }` when a job is added, changed or run.
+    case scheduledTasksChanged = "scheduledTasksChanged"
+
     // MARK: - Bonus offer
 
     /// Requested (FE→native) when Duck.ai loads. Native replies with the stored bonus record (if any stored) and the install facts.

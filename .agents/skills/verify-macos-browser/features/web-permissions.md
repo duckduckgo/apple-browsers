@@ -118,6 +118,16 @@ Per sub-feature:
   row's pop-up, `press("WebsitePermissions.location")` and the detail's row pop-up: `examples/t17_web_permissions.py`.
   The sidebar button and General's link: not driven, OFF WINDOW (Gotchas). Defaults, search and Remove: not driven.
 - Notifications: not driven. After an allow, the app asks macOS for notification authorization, a system prompt.
+- Pixels, the second read for each decision (`<type>` is `camera`, `microphone`, `geolocation`, `notification`,
+  `popups`, `external-scheme`): answering or closing the prompt fires `permission_authorization_<type>_<action>_macos`
+  (`always`, `allow-once`, `never`, `deny-once`, `cancel`; an allow waiting at the System Settings step fires only
+  when it resolves, so closing it there fires `cancel`). Open Settings fires
+  `m_mac_permission_system_preferences_<type>`. The permission center fires
+  `m_mac_permission_center_changed_<type>_to_<decision>` and `m_mac_permission_center_reset_<type>`. Settings fires
+  `permission_settings_detail_<type>_macos` when a category opens, `permission_settings_default_…`,
+  `permission_settings_site_changed_<type>_to_<decision>_macos` and `permission_settings_removed_<type>_macos`, each
+  daily-and-count: it fires as `…_count` every time and `…_daily` once a day, so expect `…_count`. `t17` checks the
+  `cancel`, `never` and `detail` ones.
 
 ## Gotchas
 

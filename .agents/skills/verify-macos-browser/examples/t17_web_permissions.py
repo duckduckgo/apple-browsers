@@ -32,15 +32,19 @@ def run(mac):
               any("Open Settings" in line for line in mac.find("PermissionAuthorizationView.systemPermissionButton")))
     mac.check("it says Location is off for the app", bool(mac.find("Location is turned off")))
     mac.shot("system-step")
+    mac.mark()
     mac.press("PermissionAuthorizationView.closeButton")
     mac.eventually("the prompt closed", lambda: not mac.find("PermissionAuthorizationView.systemPermissionButton"))
+    mac.expect_pixel("permission_authorization_geolocation_cancel_macos")   # the allow waited on macOS: closing cancels it
 
     # web-permissions-prompt: Never allow is saved for the site (needs a fresh page: one prompt per request)
     mac.key("cmd+r")
     mac.eventually("the page reloaded", lambda: mac.find("Location (approximate)"), timeout=20)
     request_location(mac)
+    mac.mark()
     mac.press("PermissionAuthorizationView.neverAllowButton")
     mac.eventually("the prompt closed", lambda: not mac.find("PermissionAuthorizationView.neverAllowButton"))
+    mac.expect_pixel("permission_authorization_geolocation_never_macos")
 
     # web-permissions-center: the address bar's permission button opens the site's permissions
     mac.click("AddressBarButtonsViewController.permissionCenterButton")
@@ -64,8 +68,10 @@ def run(mac):
     # the row's id covers its children, so the picker's own `.Decision` id never reaches the AX tree: read the row's pop-up
     mac.check("its decision reads Never allow",
               any("AXPopUpButton" in line and 'value="Never allow"' in line for line in mac.find(RECENT)))
+    mac.mark()
     mac.press("WebsitePermissions.location")
     mac.eventually("the Location detail opened", lambda: mac.find("WebsitePermissions.Detail.Default.ask"))
+    mac.expect_pixel("permission_settings_detail_geolocation_macos_count")   # daily-and-count: _daily fires once a day
     # `WebsitePermissions.Detail` covers every child but the default radios: find the row's pop-up by its description
     mac.check("the Location detail lists the site as Never allow",
               any("AXPopUpButton" in line and 'value="Never allow"' in line

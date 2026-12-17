@@ -86,7 +86,7 @@ final class SearchOnboardingPath: ContextualOnboardingPath {
         if let url = tab.url, Self.isBangRedirect(url) { return .none }
         let endingDecision = ending.decisionForNextDialog()
         // 2. After Try Duck.ai opened Duck.ai, the upsell waits for a page that isn't Duck.ai.
-        if endingDecision == .decided(.next(.subscriptionUpsell)), progress.hasSeen(.tryDuckAI), tab.url?.isDuckAIURL == true { return .none }
+        if case .decided(.next(.subscriptionUpsell)) = endingDecision, progress.hasSeen(.tryDuckAI), tab.url?.isDuckAIURL == true { return .none }
         // 3. Once the final dialog was seen, the ending decides (upsell or completed).
         if case .decided(let decision) = endingDecision { return decision }
         // 4. Otherwise pick today's dialog for this tab, without writing anything.

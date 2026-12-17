@@ -132,7 +132,7 @@ final class OnboardingUserScriptTests: XCTestCase {
 
                 let result = try await handler(["enabled": enabled], WKScriptMessage.mock())
 
-                XCTAssertNil(result)
+                XCTAssertEqual(try encodedJSON(result), "{}", message)
                 XCTAssertEqual(mockManager.personalizationChanges.last?.setting, setting, message)
                 XCTAssertEqual(mockManager.personalizationChanges.last?.enabled, enabled, message)
             }
@@ -145,7 +145,7 @@ final class OnboardingUserScriptTests: XCTestCase {
 
         let result = try await handler(["reason": "noAI"], WKScriptMessage.mock())
 
-        XCTAssertNil(result)
+        XCTAssertEqual(try encodedJSON(result), "{}")
         XCTAssertEqual(mockManager.downloadReasons, [.noAI])
     }
 
@@ -415,6 +415,32 @@ final class OnboardingUserScriptTests: XCTestCase {
             .init(id: "newSite", url: URL(string: "https://new.example/path")!, title: "new.example"),
             .init(id: "", url: URL(string: "http://blank.example/")!, title: "blank.example")
         ])
+    }
+
+    /// The page awaits these, so each must reply with `{}`; a nil reply makes the broker fail the request.
+    @MainActor
+    func testSetMessagesThePageAwaits_ReplyWithAnEmptyObject_AndNilOnInvalidParams() async throws {
+        let cases: [(message: String, valid: Any, invalid: Any)] = [
+            ("setDownloadReason", ["reason": "noAI"], ["reason": "somethingNew"]),
+            ("setDuckAiEnabled", ["enabled": true], ["enabled": "yes"]),
+            ("setNewTabOpensDuckAi", ["enabled": false], [String: Bool]())
+        ]
+
+        for (message, valid, invalid) in cases {
+            let handler = try XCTUnwrap(script.handler(forMethodNamed: message), message)
+
+            let validResult = try await handler(valid, WKScriptMessage.mock())
+            let invalidResult = try await handler(invalid, WKScriptMessage.mock())
+
+            XCTAssertEqual(try encodedJSON(validResult), "{}", message)
+            XCTAssertNil(invalidResult, message)
+        }
+    }
+
+    private func encodedJSON(_ result: Encodable?) throws -> String {
+        let value = try XCTUnwrap(result)
+        let data = try JSONEncoder().encode(value)
+        return try XCTUnwrap(String(data: data, encoding: .utf8))
     }
 
 }

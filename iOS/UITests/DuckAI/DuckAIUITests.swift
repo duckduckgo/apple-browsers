@@ -241,7 +241,7 @@ private extension XCUIApplication {
 
     func openDuckAIFeaturesFromMenu(file: StaticString = #filePath, line: UInt = #line) throws -> XCUIElement {
         openSettingsFromDuckAIMenu(file: file, line: line)
-        let list = try duckAISettingsList("Settings.Root.List", file: file, line: line)
+        let list = try duckAISettingsList("Settings.List.Main", file: file, line: line)
         let features = list.buttons["Settings.ListItem.AIFeatures"]
         list.swipeUpToReveal(features, timeout: UITestTimeouts.navigation, file: file, line: line)
         features.tapWhenHittable(in: self, file: file, line: line)
@@ -261,8 +261,8 @@ private extension XCUIApplication {
     }
 
     func closeDuckAISettings(file: StaticString = #filePath, line: UInt = #line) {
-        navigationBars.buttons["Settings.Root.Button.Done"].tapWhenHittable(in: self, file: file, line: line)
-        let settings = collectionViews["Settings.Root.List"]
+        navigationBars.buttons["Settings.Button.Done"].tapWhenHittable(in: self, file: file, line: line)
+        let settings = collectionViews["Settings.List.Main"]
         XCTAssertTrue(settings.waitForNonExistence(timeout: UITestTimeouts.elementExistence), file: file, line: line)
     }
 

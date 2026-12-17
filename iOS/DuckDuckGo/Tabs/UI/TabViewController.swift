@@ -2925,6 +2925,8 @@ class TabViewController: UIViewController {
         alert.addAction(UIAlertAction(title: dontOpen, style: .cancel, handler: { _ in
             if self.webView.url == nil {
                 self.delegate?.tabDidRequestClose(self)
+            } else if self.openingTab != nil {
+                self.delegate?.tabDidRequestCloseOnBack(self)
             } else {
                 self.url = self.webView.url
             }

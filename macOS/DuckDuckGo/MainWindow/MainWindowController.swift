@@ -427,6 +427,11 @@ final class MainWindowController: NSWindowController {
             // so restore the titlebar's opaque background whenever the tab bar is placed back into it.
             setTitlebarBackgroundColor(titlebarBackgroundColor(theme: theme))
         } else {
+            if isSidebarFirst {
+                // The titlebar painted the tab row before; in the content column the row paints itself.
+                newParentView.wantsLayer = true
+                newParentView.layer?.backgroundColor = theme.colorsProvider.baseBackgroundColor.cgColor
+            }
             newParentView.addSubview(tabBarViewController.view, positioned: .below, relativeTo: isSidebarFirst ? nil : mainViewController.fireViewController.view)
         }
 

@@ -352,7 +352,9 @@ final class MainView: NSView {
             tabBarHeightConstraint = tabBarHeightConstraint?.animator()
             navigationBarTopConstraint = navigationBarTopConstraint?.animator()
         }
-        tabBarHeightConstraint?.constant = isShown ? Constants.tabBarHeight : 0
+        // PROTOTYPE: in the content column the row reaches the navigation bar, so no gap shows the clear window under the tabs.
+        let rowHeight = tabSidebarSplitLayout == .sidebarFirst ? navigationBarTopPadding : Constants.tabBarHeight
+        tabBarHeightConstraint?.constant = isShown ? rowHeight : 0
         navigationBarTopConstraint?.constant = isShown ? navigationBarTopPadding : 0
     }
 

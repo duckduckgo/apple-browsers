@@ -817,6 +817,20 @@ class FlagHistoryFixTests(GitFixture, unittest.TestCase):
 
         self.assertFalse(removal.in_flag_definition)
 
+    def test_flag_configs_at_an_older_commit_are_read_from_the_file_s_old_path(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            self.commit(repo, FLAG_FILE, "Add (#1)", path="iOS/Core/FeatureFlag.swift")
+            before_move = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True,
+                                         text=True, check=True).stdout.strip()
+            Path(repo, self.FLAG_FILE).parent.mkdir(parents=True)
+            self.git(repo, "mv", "iOS/Core/FeatureFlag.swift", self.FLAG_FILE)
+            self.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-gpg-sign", "-m", "Move")
+
+            configs = flag_code.FlagCode(repo).configs_at("iOS", before_move)
+
+        self.assertEqual(configs["onByDefault"]["default"], "enabled")
+
     def test_a_removal_that_adds_several_flags_is_not_a_rename(self):
         with tempfile.TemporaryDirectory() as repo:
             self.git(repo, "init", "-q")

@@ -14,7 +14,7 @@ FLAG_FILES = {
     "iOS": "iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/FeatureFlag.swift",
     "macOS": "macOS/LocalPackages/FeatureFlags-macOS/Sources/FeatureFlags/FeatureFlag.swift",
 }
-# Every path each platform's flag file has had, for finding old removals. The paths without a platform folder are
+# Every path each platform's flag file has had, for reading it at older commits. The paths without a platform folder are
 # from before the iOS and macOS repositories were merged.
 FLAG_FILE_HISTORY = {
     "iOS": [FLAG_FILES["iOS"], "iOS/Core/FeatureFlag.swift", "Core/FeatureFlag.swift"],
@@ -225,7 +225,9 @@ class FlagCode:
     def configs_at(self, platform: str, ref: str) -> Dict[str, dict]:
         key = (platform, ref)
         if key not in self._configs_at:
-            self._configs_at[key] = parse_flag_configs(self.show(FLAG_FILES[platform], ref))
+            # The flag file has moved over time; at an older ref it may be at one of its earlier paths.
+            text = next((text for path in FLAG_FILE_HISTORY[platform] if (text := self.show(path, ref))), "")
+            self._configs_at[key] = parse_flag_configs(text)
         return self._configs_at[key]
 
     def case_at(self, platform: str, case: str, day: datetime.date) -> Optional[FlagCase]:
@@ -245,7 +247,7 @@ class FlagCode:
         if start == len(tags):
             return None
         name, day = tags[start]
-        # Before the flags package existed the file isn't at today's path, so the run's real start is unknown.
+        # Before the oldest known flag file the run's real start is unknown.
         at_least = start == 0 or not self.configs_at(platform, tags[start - 1][0])
         change = None if at_least else self.enabling_change(platform, case, tags[start - 1][0], name)
         return PublicSince(name.split("+")[0], day, at_least, change)

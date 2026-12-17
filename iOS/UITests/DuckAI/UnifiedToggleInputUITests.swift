@@ -52,7 +52,7 @@ final class UnifiedToggleInputUITests: UITestCase {
     private let longURL = "https://en.wikipedia.org/wiki/Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"
     private let privacyTestPagesURL = "https://privacy-test-pages.site"
     private let spoofingPageURL = "https://privacy-test-pages.site/security/address-bar-spoofing/index.html"
-    // The pinned Maestro URL is 404; use the live Geolocation page linked from the fixture home page.
+    // Use the geolocation fixture linked from the test site because the old URL returns 404.
     private let geolocationPageURL = "https://privacy-test-pages.site/features/geolocation.html"
     private let immediatePrompt = "First contextual UTI prompt"
     private let contextualPrompt = "First contextual prompt"
@@ -65,7 +65,6 @@ final class UnifiedToggleInputUITests: UITestCase {
                           "The Maestro source flows are tagged iphone.")
     }
 
-    // .maestro/unified_toggle_input/test_ai_chat_tab_header.yaml
     func testAIChatTabHeader() {
         launch(flags: chatTabFlags)
         openChatTab()
@@ -93,7 +92,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         XCTAssertTrue(duckAIChatTab.label.contains("Duck.ai"))
     }
 
-    // .maestro/unified_toggle_input/test_chat_tab_chevron_button.yaml
     func testChatTabChevronButton() {
         launch(flags: chatTabFlags.merging(["aiChatTabHomeButton": true], uniquingKeysWith: { _, latest in latest }),
                internalUser: true)
@@ -112,7 +110,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AIChat.Header.Button.Chevron")
     }
 
-    // .maestro/unified_toggle_input/test_chat_tab_model_picker.yaml
     func testChatTabModelPicker() {
         launch(flags: chatTabFlags)
         openChatTab()
@@ -120,7 +117,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.Toolbar.Button.ModelChip")
     }
 
-    // .maestro/unified_toggle_input/test_chat_tab_new_button.yaml
     func testChatTabNewButton() {
         launch(flags: chatTabFlags)
         openChatTab()
@@ -130,7 +126,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.Header.Button.RecentChats")
     }
 
-    // .maestro/unified_toggle_input/test_chat_tab_new_chat.yaml
     func testChatTabNewChat() {
         var flags = chatTabFlags
         flags["aiChatNativeSidebar"] = true
@@ -152,7 +147,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.Toolbar.Button.ModelChip")
     }
 
-    // .maestro/unified_toggle_input/test_chat_tab_send_prompt.yaml
     func testChatTabSendPrompt() {
         launch(flags: chatTabFlags)
         openChatTab()
@@ -166,7 +160,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
 #if UNIFIED_TOGGLE_INPUT_OFF_SCHEDULED_FLOWS
-    // .maestro/unified_toggle_input/test_chat_tab_stop_generating.yaml
     func testChatTabStopGenerating() throws {
         try requireUnscheduledFlowOptIn()
         launch(flags: chatTabFlags)
@@ -186,7 +179,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 #endif
 
-    // .maestro/unified_toggle_input/test_chat_tab_toolbar_buttons.yaml
     func testChatTabToolbarButtons() {
         launch(flags: chatTabFlags)
         openChatTab()
@@ -197,7 +189,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertAttachmentButtonVisible()
     }
 
-    // .maestro/unified_toggle_input/test_contextual_immediate_uti_manual_context_clears_after_navigation.yaml
     func testContextualImmediateManualContextClearsAfterNavigation() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
@@ -222,7 +213,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.ContextChip.AttachedTitle")
     }
 
-    // .maestro/unified_toggle_input/test_contextual_immediate_uti_manual_context_clears_after_post_submit_navigation.yaml
     func testContextualImmediateManualContextClearsAfterPostSubmitNavigation() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
@@ -248,7 +238,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertPageAttachmentActionVisible()
     }
 
-    // .maestro/unified_toggle_input/test_contextual_immediate_uti_pre_submit_context.yaml
     func testContextualImmediatePreSubmitContext() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: true), dismissChatModals: true)
@@ -300,7 +289,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.ContextChip.AttachedTitle")
     }
 
-    // .maestro/unified_toggle_input/test_contextual_immediate_uti_pre_submit_toolbar.yaml
     func testContextualImmediatePreSubmitToolbar() {
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
         setAutomaticContextAttachmentEnabled(false)
@@ -322,7 +310,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.ContextChip.AttachedTitle")
     }
 
-    // .maestro/unified_toggle_input/test_contextual_web_uti_auto_attach_regression.yaml
     func testContextualWebUTIAutoAttachRegression() {
         launch(flags: contextualFlags(isImmediate: false, autoAttach: true), dismissChatModals: true)
         setAutomaticContextAttachmentEnabled(true)
@@ -350,7 +337,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AIChat.ContextChip.Suggested")
     }
 
-    // .maestro/unified_toggle_input/test_contextual_web_uti_manual_attach_regression.yaml
     func testContextualWebUTIManualAttachRegression() {
         mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: false, autoAttach: false), dismissChatModals: true)
@@ -394,7 +380,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertPageAttachmentActionVisible()
     }
 
-    // .maestro/unified_toggle_input/test_enter_chat_from_web.yaml
     func testEnterChatFromWeb() {
         launch(flags: chatTabFlags, dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
@@ -409,7 +394,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.Toolbar.Button.ModelChip")
     }
 
-    // .maestro/unified_toggle_input/test_search_only_website_active_ai_shortcut_prompt.yaml
     func testSearchOnlyWebsiteActiveAIShortcutPrompt() {
         launch(flags: ["aiChatTabHandoffImprovements": true,
                        "aiChatContextualFloatingInput": true,
@@ -490,7 +474,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertTextVisibleInChat("What is a duck?")
     }
 
-    // .maestro/unified_toggle_input/test_unified_input_search.yaml
     func testUnifiedInputSearch() {
         launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
@@ -505,7 +488,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("Browser.OmniBar.Button.AIChat")
     }
 
-    // .maestro/unified_toggle_input/test_unified_input_toolbar_buttons.yaml
     func testUnifiedInputToolbarButtons() {
         launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
@@ -520,7 +502,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
 #if UNIFIED_TOGGLE_INPUT_OFF_SCHEDULED_FLOWS
-    // .maestro/unified_toggle_input/test_unified_input_send_prompt.yaml
     func testUnifiedInputSendPrompt() throws {
         try requireUnscheduledFlowOptIn()
         mergeLaunchProfile(["settings.keyboard.onNewTab": false])
@@ -546,7 +527,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 #endif
 
-    // .maestro/unified_toggle_input/test_unified_toggle_input.yaml
     func testUnifiedToggleInput() {
         launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
@@ -566,7 +546,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.Toolbar.Button.ModelChip")
     }
 
-    // .maestro/unified_toggle_input/test_uti_multiline_contextual.yaml
     func testUTIMultilineContextual() {
         launch(dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
@@ -580,7 +559,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.Toolbar.Button.ModelChip")
     }
 
-    // .maestro/unified_toggle_input/test_uti_multiline_duck_ai_mode.yaml
     func testUTIMultilineDuckAIMode() {
         launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
@@ -595,7 +573,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         app.dismissAddressBarEditing()
     }
 
-    // .maestro/unified_toggle_input/test_uti_multiline_duck_ai_tab.yaml
     func testUTIMultilineDuckAITab() {
         launch(flags: chatTabFlags)
         openChatTab()
@@ -609,7 +586,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.Toolbar.Button.ModelChip")
     }
 
-    // .maestro/unified_toggle_input/test_uti_single_line_no_toggle.yaml
     func testUTISingleLineNoToggle() {
         launch(dismissChatModals: true)
         chooseAIFeature(.searchOnly)
@@ -623,7 +599,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         app.dismissAddressBarEditing()
     }
 
-    // .maestro/unified_toggle_input/test_uti_single_line_search_mode.yaml
     func testUTISingleLineSearchMode() {
         launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)

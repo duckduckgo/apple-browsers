@@ -50,7 +50,7 @@ final class DuckAIUsageWarningUITests: UITestCase {
             "duckAI.enabled": true,
             "duckAI.addressBar": true,
             "duckAI.searchInput": true,
-            // All three Maestro flows explicitly launch as an internal user.
+            // Usage warning tests launch as an internal user in both runner modes.
             "internalUser": true,
             "featureFlags.aiChatNativeStorage": true,
             "featureFlags.duckAINativeTermsOfService": false,
@@ -63,7 +63,6 @@ final class DuckAIUsageWarningUITests: UITestCase {
     private var limitReachedCard: XCUIElement { element("Card.outOfUsage") }
     private var modelChip: XCUIElement { app.buttons["AIChat.Toolbar.Button.ModelChip"] }
 
-    // .maestro/unified_toggle_input/test_uti_duckai_warnings_disabled.yaml
     func testReachedLimitDoesNotShowCardWhenWarningsAreDisabled() {
         launch(warningsEnabled: false)
         seedUsage(.weeklyReached)
@@ -73,7 +72,6 @@ final class DuckAIUsageWarningUITests: UITestCase {
         XCTAssertFalse(limitReachedCard.exists)
     }
 
-    // .maestro/unified_toggle_input/test_uti_duckai_warnings_approaching.yaml
     func testApproachingWarningIsHiddenInSearchAndDismissedForTheWindow() {
         launch(warningsEnabled: true)
         seedUsage(.approachingWeekly)
@@ -102,7 +100,6 @@ final class DuckAIUsageWarningUITests: UITestCase {
         XCTAssertFalse(approachingCard.exists)
     }
 
-    // .maestro/unified_toggle_input/test_uti_duckai_warnings_limit_reached.yaml
     func testReachedLimitShowsWeeklyAlertAndDailySubscriptionAction() {
         launch(warningsEnabled: true)
         seedUsage(.weeklyReached)

@@ -34,7 +34,7 @@
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
         "branch" : "pr-releases/dominik/apple-pay-payment-request",
-        "revision" : "e8827facde34b7197a3a9cdec44470024fc8a49f"
+        "revision" : "78e99db1bdb283588997c4e8791142937de3929a"
       }
     },
     {

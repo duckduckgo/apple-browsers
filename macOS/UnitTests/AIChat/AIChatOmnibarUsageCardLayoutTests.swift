@@ -301,6 +301,29 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(card.isHidden)
     }
 
+    func testWhenAnUnrelatedFlagUpdatesWhileThePageTooLargeErrorShowsThenItsDeadlineIsKept() throws {
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        container.temporaryAttachmentErrorLifetime = 2
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        let midLifetime = expectation(description: "half the lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { midLifetime.fulfill() }
+        wait(for: [midLifetime], timeout: 5)
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
+
+        let pastOriginalDeadline = expectation(description: "original deadline passed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { pastOriginalDeadline.fulfill() }
+        wait(for: [pastOriginalDeadline], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
     func testWhenThePromptIsOverTheLimitThenARejectionCoversItUntilItExpiresAndNeverCoversTheTermsOfService() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
         container.temporaryAttachmentErrorLifetime = 1

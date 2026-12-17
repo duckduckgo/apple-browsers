@@ -702,12 +702,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220580902953934
     case fastTrackingParameterFilter
 
-    /// Adds a minimal `PaymentRequest` to pages that load Apple's Apple Pay JS SDK, so that the SDK can take over
-    /// Apple Pay payments made with the Payment Request API and show its Scan Code with iPhone flow.
-    /// WebKit exposes `PaymentRequest` only together with native Apple Pay, which is not available to third-party browsers.
-    /// https://app.asana.com/0/0/0 (TODO: Asana task for Apple Pay in the Payment Request API)
-    case applePayPaymentRequest
-
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
@@ -1164,8 +1158,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.selectionTools), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
-        case .applePayPaymentRequest:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.applePayPaymentRequest))
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         case .verticalTabs:

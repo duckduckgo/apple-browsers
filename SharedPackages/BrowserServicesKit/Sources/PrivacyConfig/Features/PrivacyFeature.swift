@@ -249,10 +249,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220580902953934
     case fastTrackingParameterFilter
 
-    /// Lets Apple's Apple Pay JS SDK handle Apple Pay payments made with the Payment Request API.
-    /// https://app.asana.com/0/0/0 (TODO: Asana task for Apple Pay in the Payment Request API)
-    case applePayPaymentRequest
-
     /// Shows the Add to Dock instructions video in the App Store build from calls to action that only offer Add to Dock: the menu items, the New Tab Page card, and Default Browser and Dock prompts that only offer Add to Dock.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220563610417806
     case appStoreAddToDockOnlyCTA

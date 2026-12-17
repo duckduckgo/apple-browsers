@@ -1,5 +1,5 @@
 {
-  "originHash" : "4458ae8aa799fb04d8b58eb85bc8fd3487805f87048152a57196c9dddfa7d705",
+  "originHash" : "3671d8cc21c6634833fdefed2d655a82c659d7ebcb3c294be7c37024b4bee99c",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "9cc59f98c4ae91212869e773ae7ec60499267192",
-        "version" : "24.11.0"
+        "branch" : "pr-releases/dominik/apple-pay-payment-request",
+        "revision" : "e8827facde34b7197a3a9cdec44470024fc8a49f"
       }
     },
     {

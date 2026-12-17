@@ -18,8 +18,8 @@
 //
 
 import Combine
+import GameController
 import UIKit
-import os
 
 /// The keyboard draws its new keys in its own process, after the app has done its work for a mode change.
 /// Holding the view tree's clock until the keys are in makes every motion of the change start on that frame.
@@ -43,13 +43,16 @@ final class KeyboardSwapMotionHold {
     /// Runs `change` with the clock held, so its animations start once the keys swap. Keyboard notifications
     /// that `change` itself posts don't count: the release only listens after it returns.
     func hold(during change: () -> Void) {
+        // A hardware keyboard keeps the software one off screen, so no notification would release the hold.
+        guard GCKeyboard.coalesced == nil else {
+            return change()
+        }
         release = nil
         cancelPendingResume()
         if layer.speed != 0 {
             heldAt = CACurrentMediaTime()
             layer.timeOffset = layer.convertTime(heldAt, from: nil)
             layer.speed = 0
-            Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("hold start")
         }
         change()
         release = Self.keysSwapped.sink { [weak self] in self?.resumeBeforeNextCommit() }
@@ -79,7 +82,6 @@ final class KeyboardSwapMotionHold {
         layer.timeOffset = 0
         layer.beginTime = 0
         layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "ToggleWiggle").debug("hold resumed after \((CACurrentMediaTime() - self.heldAt) * 1000, privacy: .public)ms")
     }
 
     /// Any keyboard notification means the keyboard has settled on its new keys, or has gone.

@@ -8973,8 +8973,10 @@ extension MainViewController: TabDelegate {
     private func updatePreviewForUnviewedBackgroundTab(_ tab: TabViewController, attemptsLeft: Int = 3) {
         guard featureFlagger.isFeatureOn(.backgroundTabPreviews), !tab.tabModel.viewed,
               tabManager.tabsModel(for: tab.tabModel.mode).tabExists(tab: tab.tabModel) else { return }
+        // A redirect starts its own capture. Don't save or retry the previous page's preview.
+        let pageLoad = tab.pageLoads
         tab.preparePreviewOffScreen(in: viewCoordinator.contentContainer) { [weak self, weak tab] image in
-            guard let self, let tab else { return }
+            guard let self, let tab, tab.pageLoads == pageLoad else { return }
             if let image {
                 previewsSource.update(preview: image, forTab: tab.tabModel)
                 return
@@ -8982,7 +8984,7 @@ extension MainViewController: TabDelegate {
             // The page may not draw for a while, such as while a context menu is open, so try again shortly.
             guard attemptsLeft > 1 else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak tab] in
-                guard let self, let tab else { return }
+                guard let self, let tab, tab.pageLoads == pageLoad else { return }
                 updatePreviewForUnviewedBackgroundTab(tab, attemptsLeft: attemptsLeft - 1)
             }
         }

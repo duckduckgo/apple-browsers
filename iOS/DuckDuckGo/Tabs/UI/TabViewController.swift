@@ -968,7 +968,7 @@ class TabViewController: UIViewController {
     /// Made on the first Translate, for the current bridge.
     private var pageTranslationSession: PageTranslationSession?
     /// Counts main-frame loads, so work started on a page can tell the tab has left it; pushState and replaceState don't count.
-    private var pageLoads = 0
+    private(set) var pageLoads = 0
     private(set) var pageTranslationOffer: PageTranslationOffer? {
         // An open menu shows the Translate row only while there's an offer.
         didSet {
@@ -4129,7 +4129,7 @@ extension TabViewController: WKNavigationDelegate {
         }
     }
 
-    /// `next` gets false when the page didn't answer within `timeout`.
+    /// `next` gets false if the frame wait fails or times out.
     private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping (Bool) -> Void) {
         var isDone = false
         let finish = { (didDraw: Bool) in
@@ -4138,7 +4138,12 @@ extension TabViewController: WKNavigationDelegate {
             next(didDraw)
         }
         webView.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
-                                    arguments: [:], in: nil, in: .defaultClient) { _ in finish(true) }
+                                    arguments: [:], in: nil, in: .defaultClient) { result in
+            switch result {
+            case .success: finish(true)
+            case .failure: finish(false)
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
     }
 

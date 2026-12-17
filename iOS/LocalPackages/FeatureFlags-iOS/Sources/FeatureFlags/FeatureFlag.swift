@@ -617,7 +617,7 @@ public enum FeatureFlag: String {
 
     /// Rolls out the redesigned New Tab Page to brand-new installs, separately from existing users. On by default, so it can only be turned off remotely.
     /// Not locally overridable: a `newTabPageRedesign` override chooses the New Tab Page for new installs too.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221637719725638
     case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215169783702336

@@ -914,6 +914,7 @@ struct AIChatOmnibarTabReadTests {
     @Test("A staged image warns on a model without image upload", .timeLimit(.minutes(1)))
     func imageWarnsOnModelWithoutImageUpload() async throws {
         await loadPDFModel()
+        controller.updateSelectedModel(Self.pdfImageModelId)
         #expect(controller.addImageAttachmentToActiveTab(Self.image()))
 
         #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatImagesNotSupportedByModel)
@@ -923,22 +924,45 @@ struct AIChatOmnibarTabReadTests {
     @Test("A staged file that isn't a PDF names files on a model that can't take it", .timeLimit(.minutes(1)))
     func otherFileNamesFiles() async throws {
         await loadPDFModel()
+        controller.updateSelectedModel(Self.textFileModelId)
         controller.addFileAttachmentToActiveTab(AIChatFileAttachment(data: Data("notes".utf8), fileName: "notes.txt", mimeType: "text/plain",
                                                                      fileSizeBytes: 5, pageCount: nil))
 
         #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatFilesNotSupportedByModel)
-        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textFileModelId)) == nil)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatFilesNotSupportedByModel)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("A staged PDF and image on a model that takes neither get the generic notice", .timeLimit(.minutes(1)))
     func severalKindsGetGenericNotice() async throws {
         await loadPDFModel()
+        controller.updateSelectedModel(Self.pdfImageModelId)
         addFiles(1)
         #expect(controller.addImageAttachmentToActiveTab(Self.image()))
 
         #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == UserText.aiChatAttachmentsNotSupportedByModel)
         #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == UserText.aiChatImagesNotSupportedByModel)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A PDF the selected model already hides disables no other model", .timeLimit(.minutes(1)))
+    func hiddenPDFDisablesNoModel() async throws {
+        await loadPDFModel()
+        addFiles(1)
+        controller.updateSelectedModel(Self.textModelId)
+        #expect(visibleAttachments.isEmpty)
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textFileModelId)) == nil)
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.pdfModelId)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An image the selected model already hides disables no other model", .timeLimit(.minutes(1)))
+    func hiddenImageDisablesNoModel() async throws {
+        await loadPDFModel()
+        #expect(controller.addImageAttachmentToActiveTab(Self.image()))
+
+        #expect(controller.unsupportedAttachmentsNotice(for: try model(Self.textModelId)) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -1001,6 +1025,7 @@ struct AIChatOmnibarTabReadTests {
     private static let pdfModelId = "pdf-model"
     private static let textModelId = "text-model"
     private static let textFileModelId = "text-file-model"
+    private static let pdfImageModelId = "pdf-image-model"
 
     /// What the carousel shows: everything the selected model doesn't hide.
     private var visibleAttachments: [AIChatPanelAttachment] {
@@ -1040,6 +1065,9 @@ struct AIChatOmnibarTabReadTests {
                                        supportedTools: [], accessTier: ["free"]),
                      AIChatRemoteModel(id: Self.textFileModelId, name: Self.textFileModelId, provider: "openai", entityHasAccess: true,
                                        supportsImageUpload: false, supportedFileTypes: ["text/plain"],
+                                       supportedTools: [], accessTier: ["free"]),
+                     AIChatRemoteModel(id: Self.pdfImageModelId, name: Self.pdfImageModelId, provider: "openai", entityHasAccess: true,
+                                       supportsImageUpload: true, supportedFileTypes: [AIChatPageContextData.pdfMIMEType],
                                        supportedTools: [], accessTier: ["free"])],
             attachmentLimits: AIChatAttachmentLimits(free: tier, plus: tier, pro: tier)
         )

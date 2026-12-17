@@ -921,14 +921,16 @@ final class AIChatOmnibarController {
             guard !model.supportedFileTypes.contains(mimeType) else { return }
             unsupported.insert(mimeType == AIChatPageContextData.pdfMIMEType ? UserText.aiChatPDFsNotSupportedByModel : UserText.aiChatFilesNotSupportedByModel)
         }
-        for attachment in activePanelAttachments {
+        // What the selected model already hides is lost under any model, so it disables none.
+        for attachment in activePanelAttachments where !isHiddenByModel(attachment) {
             switch attachment {
             case .file(let file):
                 checkFile(file.mimeType)
             case .tab(let tab):
                 if let file = tab.pageRead?.file { checkFile(file.mimeType) }
             case .image:
-                if !model.supportsImageUpload { unsupported.insert(UserText.aiChatImagesNotSupportedByModel) }
+                let isShown = selectedModelSupportsImageUpload || isImageGenerationMode
+                if isShown && !model.supportsImageUpload { unsupported.insert(UserText.aiChatImagesNotSupportedByModel) }
             case .pastedText:
                 break
             }

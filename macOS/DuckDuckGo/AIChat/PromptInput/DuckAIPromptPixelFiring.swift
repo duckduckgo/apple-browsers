@@ -93,8 +93,8 @@ enum DuckAIPromptPixelEvent: Equatable {
     case voiceChatOpened
     /// An attach-time tab read failed; `reason` is what the read reported.
     case tabReadFailed(reason: PageContextExtractionOutcome.FailureReason, isDocument: Bool)
-    /// The page error for a failed attach-time read is visible. `tabCount` includes the failed tab.
-    case pageContextErrorShown(AIChatTabReadFailure, tabCount: Int)
+    /// A page error is visible. `reason` is what a failed read reported, and nil when no read failed. `tabCount` includes the affected tab.
+    case pageContextErrorShown(error: AIChatPageErrorPixelValue, reason: String?, tabCount: Int)
 }
 
 protocol DuckAIPromptPixelFiring {
@@ -178,8 +178,8 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
                                                trigger: PageContextExtractionTrigger.tabContent.rawValue,
                                                latency: nil,
                                                contextType: (isDocument ? PageContextType.pdf : PageContextType.markdown).rawValue)
-        case .pageContextErrorShown(let failure, let tabCount):
-            .aiChatAddressBarPageContextErrorShown(error: failure.pixelError, reason: failure.pixelReason, tabCount: tabCount)
+        case .pageContextErrorShown(let error, let reason, let tabCount):
+            .aiChatAddressBarPageContextErrorShown(error: error, reason: reason, tabCount: tabCount)
         case .subscriptionUpsellShown(let origin):
             .aiChatAddressBarSubscriptionUpsellShown(origin: origin)
         case .gatedRowClick(let origin):

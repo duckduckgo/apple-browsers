@@ -41,6 +41,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         case setCustomizeResponsesActive = "omnibar_setCustomizeResponsesActive"
         case getOpenTabs = "omnibar_getOpenTabs"
         case getTabContent = "omnibar_getTabContent"
+        case inspectPdf = "omnibar_inspectPdf"
         case showSubscriptionUpsell = "omnibar_showSubscriptionUpsell"
         case showSubscriptionUpgrade = "omnibar_showSubscriptionUpgrade"
         case confirmDeleteAiChat = "omnibar_confirmDeleteAiChat"
@@ -162,6 +163,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             MessageName.setCustomizeResponsesActive.rawValue: { [weak self] in try await self?.setCustomizeResponsesActive(params: $0, original: $1) },
             MessageName.getOpenTabs.rawValue: { [weak self] in try await self?.getOpenTabs(params: $0, original: $1) },
             MessageName.getTabContent.rawValue: { [weak self] in try await self?.getTabContent(params: $0, original: $1) },
+            MessageName.inspectPdf.rawValue: { [weak self] in try await self?.inspectPdf(params: $0, original: $1) },
             MessageName.showSubscriptionUpsell.rawValue: { [weak self] in try await self?.showSubscriptionUpsell(params: $0, original: $1) },
             MessageName.showSubscriptionUpgrade.rawValue: { [weak self] in try await self?.showSubscriptionUpgrade(params: $0, original: $1) },
             MessageName.confirmDeleteAiChat.rawValue: { [weak self] in try await self?.confirmDeleteAiChat(params: $0, original: $1) },
@@ -233,7 +235,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePerTabModelPick: configProvider.isModelPickPerTab,
             imageGenerationModelId: perTabImageGenerationModelId,
             promptSuggestions: configProvider.promptSuggestions,
-            fileAttachmentsUnavailable: modelsProvider.map { $0.attachmentLimits == nil }
+            fileAttachmentsUnavailable: modelsProvider.map { $0.attachmentLimits == nil },
+            enablePdfInspection: configProvider.isPdfInspectionEnabled ? true : nil
         )
     }
 
@@ -367,7 +370,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePerTabModelPick: configProvider.isModelPickPerTab,
             imageGenerationModelId: perTabImageGenerationModelId,
             promptSuggestions: configProvider.promptSuggestions,
-            fileAttachmentsUnavailable: modelsProvider.map { $0.attachmentLimits == nil }
+            fileAttachmentsUnavailable: modelsProvider.map { $0.attachmentLimits == nil },
+            enablePdfInspection: configProvider.isPdfInspectionEnabled ? true : nil
         )
         pushMessage(named: MessageName.onConfigUpdate.rawValue, params: config)
     }
@@ -582,6 +586,19 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
         }
         return await tabsProvider.tabContent(tabId: request.tabId, requestingWebView: original.webView)
+    }
+
+    @MainActor
+    private func inspectPdf(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let request: NewTabPageDataModel.OmnibarInspectPdfRequest = DecodableHelper.decode(from: params),
+              let data = Data(base64Encoded: request.data) else {
+            return NewTabPageDataModel.OmnibarInspectPdfResponse.unreadable
+        }
+        switch AIChatPDFInspector.inspect(data: data, mimeType: "application/pdf") {
+        case .readable(let pageCount): return NewTabPageDataModel.OmnibarInspectPdfResponse.readable(pageCount: pageCount)
+        case .encrypted: return NewTabPageDataModel.OmnibarInspectPdfResponse.encrypted
+        case .unreadable, .notPDF: return NewTabPageDataModel.OmnibarInspectPdfResponse.unreadable
+        }
     }
 
     @MainActor

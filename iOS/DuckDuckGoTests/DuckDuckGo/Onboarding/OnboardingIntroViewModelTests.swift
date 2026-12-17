@@ -37,7 +37,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
     private var systemSettingsPiPTutorialManager: MockSystemSettingsPiPTutorialManager!
     private var tutorialSettingsMock: MockTutorialSettings!
     private var appIconProvider: (() -> AppIcon)!
-    private var addressBarPositionProvider: (() -> AddressBarPosition)!
+    private var addressBarPositionStore: AddressBarPositionStore!
     private var contentProviderMock: MockOnboardingIntroContentProvider!
 
     override func setUp() {
@@ -50,7 +50,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         tutorialSettingsMock = MockTutorialSettings(hasSeenOnboarding: false)
         contentProviderMock = MockOnboardingIntroContentProvider()
         appIconProvider = { .defaultAppIcon }
-        addressBarPositionProvider = { .top }
+        addressBarPositionStore = AddressBarPositionStore(.top)
     }
 
     override func tearDown() {
@@ -61,7 +61,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         systemSettingsPiPTutorialManager = nil
         tutorialSettingsMock = nil
         appIconProvider = nil
-        addressBarPositionProvider = nil
+        addressBarPositionStore = nil
         contentProviderMock = nil
         super.tearDown()
     }
@@ -564,7 +564,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenSelectAddressBarPositionActionIsCalledAndAddressBarPositionIsBottomThenPixelReporterMeasureChooseAddressBarPosition() {
         // GIVEN
-        addressBarPositionProvider = { .bottom }
+        addressBarPositionStore.currentAddressBarPosition = .bottom
         let sut = makeSUT()
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAddressBarPosition)
 
@@ -578,7 +578,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenSelectAddressBarPositionActionIsCalledAndAddressBarPositionIsTopThenPixelReporterMeasureChooseAddressBarPosition() {
         // GIVEN
-        addressBarPositionProvider = { .top }
+        addressBarPositionStore.currentAddressBarPosition = .top
         let sut = makeSUT()
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAddressBarPosition)
 
@@ -1408,7 +1408,7 @@ extension OnboardingIntroViewModelTests {
             currentOnboardingStep: currentOnboardingStep,
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: appIconProvider,
-            addressBarPositionProvider: addressBarPositionProvider,
+            addressBarPositionStore: addressBarPositionStore,
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettingsMock,
@@ -1416,6 +1416,7 @@ extension OnboardingIntroViewModelTests {
             personalizationManager: personalizationManager,
             aiModelsPrefetcher: aiModelsPrefetcher,
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
             onboardingResumeStepStore: (resumeStepStore ?? MockKeyValueStore()).keyedStoring()
         )
     }
@@ -2295,7 +2296,7 @@ struct OnboardingTryVPNFollowUpTests {
             currentOnboardingStep: currentOnboardingStep,
             onboardingSearchExperienceProvider: MockOnboardingSearchExperienceProvider(),
             appIconProvider: { .defaultAppIcon },
-            addressBarPositionProvider: { .top },
+            addressBarPositionStore: AddressBarPositionStore(.top),
             featureFlagger: MockFeatureFlagger(),
             restorePromptHandler: MockRestorePromptHandler(),
             tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false),
@@ -2303,6 +2304,7 @@ struct OnboardingTryVPNFollowUpTests {
             personalizationManager: MockOnboardingPersonalizationManager(),
             aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
             tryVPNFollowUpProvider: followUpProvider,
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
             onboardingResumeStepStore: resumeStepStore.keyedStoring()
         )
     }
@@ -2311,5 +2313,295 @@ struct OnboardingTryVPNFollowUpTests {
         for await state in sut.$state.values where state.intro?.type == type {
             return
         }
+    }
+}
+
+// MARK: - Returning users: Quick Setup routing
+
+@MainActor
+@Suite("Onboarding Quick Setup routing")
+struct OnboardingQuickSetupRoutingTests {
+
+    private let onboardingManager = OnboardingManagerMock()
+    private let pixelReporter = OnboardingPixelReporterMock()
+    private let restorePromptHandler = MockRestorePromptHandler()
+    private let contextualDaxDialogs = ContextualOnboardingLogicMock()
+    private let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: false)
+    private let featureFlagger = MockFeatureFlagger()
+    private let resumeStore = MockKeyValueStore()
+    private let pipManager = MockSystemSettingsPiPTutorialManager()
+    private let searchExperience = OnboardingSearchExperience(keyValueStore: MockKeyValueStore())
+    private let personalizationManager = MockOnboardingPersonalizationManager()
+
+    init() {
+        onboardingManager.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag on, the returning-user buttons open Quick Setup and save it as the resume point", .timeLimit(.minutes(1)))
+    func flagOnOpensQuickSetup() {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        let sut = makeSUT()
+        sut.onAppear()
+
+        #expect(sut.returningUserIntroRouting() == .quickSetup)
+        sut.showQuickSetupAction()
+
+        #expect(sut.state.intro == .init(type: .quickSetupDialog(content: .mock), step: .hidden))
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) as? String == OnboardingResumeStep.quickSetup.rawValue)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag on, Restore My Stuff restores and opens Quick Setup without the welcome engage pixel", .timeLimit(.minutes(1)))
+    func flagOnRestoreOpensQuickSetup() {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.restoreSyncAccountAction()
+        sut.continueAfterRestoreAction()
+
+        #expect(restorePromptHandler.didCallRestoreSyncAccount)
+        #expect(!pixelReporter.didCallMeasureStartOnboardingCTAAction)
+        #expect(sut.state.intro?.type == .quickSetupDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Restore My Stuff restores and enters the tutorial", .timeLimit(.minutes(1)))
+    func flagOffRestoreEntersTutorial() {
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.restoreSyncAccountAction()
+        sut.continueAfterRestoreAction()
+
+        #expect(restorePromptHandler.didCallRestoreSyncAccount)
+        #expect(pixelReporter.didCallMeasureStartOnboardingCTAAction)
+        #expect(sut.state.intro?.type == .downloadReasonDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Routing follows the flag at the tap, not when the intro was shown", .timeLimit(.minutes(1)))
+    func routingFollowsFlagAtTap() {
+        let sut = makeSUT()
+        sut.onAppear()
+        #expect(sut.returningUserIntroRouting() == .legacy)
+
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        #expect(sut.returningUserIntroRouting() == .quickSetup)
+
+        featureFlagger.enabledFeatureFlags = []
+        #expect(sut.returningUserIntroRouting() == .legacy)
+        sut.continueAfterRestoreAction()
+        #expect(sut.state.intro?.type == .downloadReasonDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing finishes onboarding without the skip screen's pixels, even after the flag turns off", .timeLimit(.minutes(1)))
+    func startBrowsingFinishesOnboarding() {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+        var didComplete = false
+        sut.onCompletingOnboardingIntro = { didComplete = true }
+        featureFlagger.enabledFeatureFlags = []
+
+        sut.confirmQuickSetupAction()
+
+        #expect(didComplete)
+        #expect(tutorialSettings.hasSkippedOnboarding)
+        #expect(contextualDaxDialogs.didCallDisableDaxDialogs)
+        #expect(!pixelReporter.didCallMeasureConfirmSkipOnboardingCTAAction)
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Start Browsing on the skip screen still fires the skip pixels", .timeLimit(.minutes(1)))
+    func legacyStartBrowsingFiresSkipPixels() {
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.confirmSkipOnboardingAction()
+
+        #expect(pixelReporter.didCallMeasureConfirmSkipOnboardingCTAAction)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The default browser row opens the Set as Default video and Settings", .timeLimit(.minutes(1)))
+    func defaultBrowserRowOpensSettings() {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+
+        sut.quickSetupViewModel.rowTapped(.defaultBrowser)
+
+        #expect(pipManager.capturedDestination == .defaultBrowser)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A saved Quick Setup checkpoint reopens Quick Setup while the flag is on", .timeLimit(.minutes(1)))
+    func resumesOnQuickSetup() {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(sut.state.intro == .init(type: .quickSetupDialog(content: .mock), step: .hidden))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A saved Quick Setup checkpoint is cleared and the intro shows when the flag is off", .timeLimit(.minutes(1)))
+    func flagOffClearsQuickSetupCheckpoint() {
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(sut.state.intro?.type == .startOnboardingDialog(content: .mock, type: .skipTutorial))
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A saved Quick Setup checkpoint shows onboarding at launch", .timeLimit(.minutes(1)))
+    func startupShowsOnboardingForQuickSetupCheckpoint() {
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+
+        let decision = StartupOnboardingDecision(
+            onboardingStatus: .notOverridden,
+            tutorialSettings: MockTutorialSettings(hasSeenOnboarding: true),
+            resumeStepStore: resumeStore.keyedStoring()
+        )
+
+        #expect(decision.shouldShowOnboarding)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing with no pick in the Address bar sheet turns on Search & AI", .timeLimit(.minutes(1)))
+    func startBrowsingWithoutPickTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeQuickSetupSUT()
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(sut.quickSetupViewModel.rows.contains { $0.item == .addressBarMode })
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+        #expect(aiChatSettings.isAIChatAddressBarUserSettingsEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing after picking Search only turns off the Duck.ai toggle and leaves the AI button", .timeLimit(.minutes(1)))
+    func startBrowsingAfterSearchOnlyTurnsOffToggleOnly() {
+        personalizationManager.isDuckAIEnabled = true
+        let aiChatSettings = makeAIChatSettings()
+        let addressBarBefore = aiChatSettings.isAIChatAddressBarUserSettingsEnabled
+        let sut = makeQuickSetupSUT()
+        sut.quickSetupViewModel.rowTapped(.addressBarMode)
+        sut.quickSetupViewModel.searchExperiencePickerViewModel.isSearchAndAIChatEnabled.wrappedValue = false
+        sut.quickSetupViewModel.presentedSheet = nil
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(!aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+        #expect(aiChatSettings.isAIChatAddressBarUserSettingsEnabled == addressBarBefore)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In a Duck.ai flow, which has no Address bar row, Start Browsing turns on Search & AI", .timeLimit(.minutes(1)))
+    func duckAIFlowStartBrowsingTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        onboardingManager.selectsSearchAndAI = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeQuickSetupSUT()
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(!sut.quickSetupViewModel.rows.contains { $0.item == .addressBarMode })
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Start Browsing on the skip screen turns on Search & AI as before", .timeLimit(.minutes(1)))
+    func legacyStartBrowsingTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.confirmSkipOnboardingAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+    }
+
+    private func makeQuickSetupSUT() -> OnboardingIntroViewModel {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+        return sut
+    }
+
+    private func makeAIChatSettings() -> AIChatSettings {
+        AIChatSettings(
+            privacyConfigurationManager: PrivacyConfigurationManagerMock(),
+            debugSettings: MockAIChatDebugSettings(),
+            keyValueStore: MockKeyValueStore(),
+            notificationCenter: NotificationCenter(),
+            featureFlagger: MockFeatureFlagger(),
+            pixelFiring: nil
+        )
+    }
+
+    /// What the app does once Start Browsing has turned the Dax dialogs off.
+    private func applySearchExperienceChoice(to aiChatSettings: AIChatSettings) {
+        let daxDialogsSettings = MockDaxDialogsSettings()
+        daxDialogsSettings.isDismissed = true
+        let daxDialogs = DaxDialogs(
+            settings: daxDialogsSettings,
+            entityProviding: MockEntityProvider(),
+            variantManager: MockVariantManager(isSupportedReturns: true),
+            timeLimit: makeUnexpiredContextualOnboardingTimeLimit(),
+            timeLimitReporter: OnboardingPixelReporterMock()
+        )
+        let handler = OnboardingSearchExperienceSelectionHandler(
+            daxDialogs: daxDialogs,
+            aiChatSettings: aiChatSettings,
+            onboardingSearchExperienceProvider: searchExperience
+        )
+        daxDialogs.isDismissedPublisher.send(true)
+        withExtendedLifetime(handler) {}
+    }
+
+    private func makeSUT() -> OnboardingIntroViewModel {
+        OnboardingIntroViewModel(
+            defaultBrowserManager: MockDefaultBrowserManager(),
+            contextualDaxDialogs: contextualDaxDialogs,
+            pixelReporter: pixelReporter,
+            onboardingManager: onboardingManager,
+            systemSettingsPiPTutorialManager: pipManager,
+            currentOnboardingStep: .introDialog(isReturningUser: true),
+            onboardingSearchExperienceProvider: searchExperience,
+            appIconProvider: { .defaultAppIcon },
+            addressBarPositionStore: AddressBarPositionStore(.top),
+            featureFlagger: featureFlagger,
+            restorePromptHandler: restorePromptHandler,
+            tutorialSettings: tutorialSettings,
+            contentProvider: MockOnboardingIntroContentProvider(),
+            personalizationManager: personalizationManager,
+            aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
+            tryVPNFollowUpProvider: MockOnboardingTryVPNFollowUpProvider(),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
+            onboardingResumeStepStore: resumeStore.keyedStoring(),
+            isIphone: true
+        )
     }
 }

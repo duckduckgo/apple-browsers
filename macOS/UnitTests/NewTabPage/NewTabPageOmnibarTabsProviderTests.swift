@@ -66,10 +66,22 @@ struct NewTabPageOmnibarTabsProviderTests {
     }
 
     @available(macOS 13, *)
-    @Test("With the flag off a PDF over the limit keeps replying with its metadata", .timeLimit(.minutes(1)))
+    @Test("With the flag off a PDF over the limit replies nothing, as on main", .timeLimit(.minutes(1)))
     func flagOffKeepsTodaysReply() {
         let reply = response(.tooLarge(emptyContext), reportsErrors: false)
-        #expect(reply.pageContext?.title == "Doc")
+        #expect(reply.pageContext == nil)
         #expect(reply.error == nil)
+    }
+
+    @available(macOS 13, *)
+    @Test("A readable PDF tab replies with its bytes and type so the page can inspect it", .timeLimit(.minutes(1)))
+    func readablePDFRepliesWithDocumentData() {
+        let pdf = AIChatPageContextData.document(title: "Doc", url: "https://a.example/doc.pdf", mimeType: "application/pdf", data: "JVBERi0=")
+        for reportsErrors in [true, false] {
+            let reply = response(.read(pdf), reportsErrors: reportsErrors)
+            #expect(reply.pageContext?.mimeType == "application/pdf")
+            #expect(reply.pageContext?.data == "JVBERi0=")
+            #expect(reply.error == nil)
+        }
     }
 }

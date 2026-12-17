@@ -328,6 +328,8 @@ public extension NewTabPageDataModel {
         var promptSuggestions: OmnibarPromptSuggestions?
         /// True when the models fetch left no attachment limits, so the page shows "Attachments unavailable" like the address bar.
         var fileAttachmentsUnavailable: Bool?
+        /// Lets the page ask native to inspect a picked PDF (`omnibar_inspectPdf`); absent or `false` keeps its own checks.
+        var enablePdfInspection: Bool?
     }
 
     enum OmnibarPromptSuggestionSet: String, Codable, Equatable, CaseIterable {
@@ -755,8 +757,11 @@ public extension NewTabPageDataModel {
         public let content: String?
         public let truncated: Bool?
         public let fullContentLength: Int?
+        /// Set with `data` for document pages (PDF), whose `content` is empty. Nil means HTML.
+        public let mimeType: String?
+        public let data: String?
 
-        public init(tabId: String?, title: String, url: String, favicon: OmnibarTabFavicon?, content: String?, truncated: Bool?, fullContentLength: Int?) {
+        public init(tabId: String?, title: String, url: String, favicon: OmnibarTabFavicon?, content: String?, truncated: Bool?, fullContentLength: Int?, mimeType: String? = nil, data: String? = nil) {
             self.tabId = tabId
             self.title = title
             self.url = url
@@ -764,6 +769,8 @@ public extension NewTabPageDataModel {
             self.content = content
             self.truncated = truncated
             self.fullContentLength = fullContentLength
+            self.mimeType = mimeType
+            self.data = data
         }
     }
 
@@ -795,6 +802,27 @@ public extension NewTabPageDataModel {
         public init(tabs: [OmnibarTabMetadata]) {
             self.tabs = tabs
         }
+    }
+
+    struct OmnibarInspectPdfRequest: Codable, Equatable {
+        /// Base64 PDF bytes without a data-URL prefix.
+        let data: String
+    }
+
+    struct OmnibarInspectPdfResponse: Codable, Equatable {
+        enum Status: String, Codable, Equatable {
+            case readable
+            case encrypted
+            case unreadable
+        }
+
+        let status: Status
+        /// Set only when `status` is `readable`.
+        let pageCount: Int?
+
+        static let encrypted = OmnibarInspectPdfResponse(status: .encrypted, pageCount: nil)
+        static let unreadable = OmnibarInspectPdfResponse(status: .unreadable, pageCount: nil)
+        static func readable(pageCount: Int) -> OmnibarInspectPdfResponse { .init(status: .readable, pageCount: pageCount) }
     }
 
     struct OmnibarGetTabContentRequest: Codable, Equatable {

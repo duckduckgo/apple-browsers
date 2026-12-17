@@ -18,6 +18,8 @@
 //
 
 import class UIKit.UIApplication
+import AIChat
+import class UIKit.UIDevice
 import Common
 import FoundationExtensions
 import Core
@@ -112,7 +114,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     private let systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging
     private let onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider
     private let appIconProvider: () -> AppIcon
-    private let addressBarPositionProvider: () -> AddressBarPosition
+    private let addressBarPositionStore: AddressBarPositionManaging
     private let featureFlagger: FeatureFlagger
     private let restorePromptHandler: OnboardingRestorePromptHandling
     private let tutorialSettings: TutorialSettings
@@ -125,6 +127,25 @@ final class OnboardingIntroViewModel: ObservableObject {
     /// reason is chosen so the options are ready by the time that step appears.
     private let aiModelsPrefetcher: OnboardingAIModelsPrefetching
     private let tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding
+    private let isIphone: Bool
+    private let nextStepsItems: NextStepsItemsVisibility
+
+    private(set) lazy var quickSetupViewModel = QuickSetupViewModel(
+        context: QuickSetupContext(
+            isIPhone: isIphone,
+            selectsSearchAndAI: onboardingManager.selectsSearchAndAI,
+            isDuckAIAvailable: personalizationManager.isDuckAIEnabled
+        ),
+        addressBarPositionStore: addressBarPositionStore,
+        searchExperienceProvider: onboardingSearchExperienceProvider,
+        defaultBrowserManager: defaultBrowserManager,
+        store: onboardingResumeStepStore,
+        nextStepsItems: nextStepsItems,
+        tutorialSettings: tutorialSettings,
+        openDefaultBrowserSettings: { [systemSettingsPiPTutorialManager] in
+            systemSettingsPiPTutorialManager.playPiPTutorialAndNavigateTo(destination: .defaultBrowser)
+        }
+    )
 
     private var pendingOnboardingIntroActions: (() -> Void)?
 
@@ -135,6 +156,7 @@ final class OnboardingIntroViewModel: ObservableObject {
                      onboardingManager: OnboardingManaging,
                      personalizationManager: OnboardingPersonalizationManaging,
                      tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
+                     nextStepsItems: NextStepsItemsVisibility,
                      onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil) {
         let defaultBrowserInfoStore = DefaultBrowserInfoStore()
         let defaultBrowserEventMapper = DefaultBrowserPromptManagerDebugPixelHandler()
@@ -151,7 +173,7 @@ final class OnboardingIntroViewModel: ObservableObject {
             currentOnboardingStep: onboardingManager.onboardingSteps.first ?? .introDialog(isReturningUser: false),
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: { AppIconManager.shared.appIcon },
-            addressBarPositionProvider: { AppUserDefaults().currentAddressBarPosition },
+            addressBarPositionStore: AppUserDefaults(),
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettings,
@@ -163,8 +185,14 @@ final class OnboardingIntroViewModel: ObservableObject {
                 onboardingSourceProvider: { tutorialSettings.onboardingSource }
             ),
             personalizationManager: personalizationManager,
-            aiModelsPrefetcher: OnboardingAIModelsPrefetcher(),
+            aiModelsPrefetcher: OnboardingAIModelsPrefetcher(
+                service: OnboardingAIChatModelsFetcher(service: AIChatModelsService()),
+                fallback: OnboardingAIModelsFallback(remoteSettings: {
+                    ContentBlocking.shared.privacyConfigurationManager.privacyConfig.settings(for: .iOSBrowserConfig)
+                })
+            ),
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
+            nextStepsItems: nextStepsItems,
             onboardingResumeStepStore: onboardingResumeStepStore
         )
     }
@@ -178,7 +206,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         currentOnboardingStep: OnboardingIntroStep,
         onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider,
         appIconProvider: @escaping () -> AppIcon,
-        addressBarPositionProvider: @escaping () -> AddressBarPosition,
+        addressBarPositionStore: AddressBarPositionManaging,
         featureFlagger: FeatureFlagger,
         restorePromptHandler: OnboardingRestorePromptHandling,
         tutorialSettings: TutorialSettings,
@@ -186,7 +214,9 @@ final class OnboardingIntroViewModel: ObservableObject {
         personalizationManager: OnboardingPersonalizationManaging,
         aiModelsPrefetcher: OnboardingAIModelsPrefetching,
         tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
-        onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil
+        nextStepsItems: NextStepsItemsVisibility,
+        onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil,
+        isIphone: Bool = UIDevice.current.userInterfaceIdiom == .phone
     ) {
         self.defaultBrowserManager = defaultBrowserManager
         self.contextualDaxDialogs = contextualDaxDialogs
@@ -195,7 +225,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.systemSettingsPiPTutorialManager = systemSettingsPiPTutorialManager
         self.onboardingSearchExperienceProvider = onboardingSearchExperienceProvider
         self.appIconProvider = appIconProvider
-        self.addressBarPositionProvider = addressBarPositionProvider
+        self.addressBarPositionStore = addressBarPositionStore
         self.featureFlagger = featureFlagger
         self.restorePromptHandler = restorePromptHandler
         self.tutorialSettings = tutorialSettings
@@ -203,6 +233,8 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.personalizationManager = personalizationManager
         self.aiModelsPrefetcher = aiModelsPrefetcher
         self.tryVPNFollowUpProvider = tryVPNFollowUpProvider
+        self.isIphone = isIphone
+        self.nextStepsItems = nextStepsItems
         self.onboardingResumeStepStore = if let onboardingResumeStepStore { onboardingResumeStepStore } else { UserDefaults.app.keyedStoring() }
 
         introSteps = onboardingManager.onboardingSteps
@@ -244,6 +276,36 @@ final class OnboardingIntroViewModel: ObservableObject {
         onCompletingOnboardingIntro?()
     }
 
+    /// Determines where a returning user is routed from the intro dialog.
+    func returningUserIntroRouting() -> ReturningUserIntroRouting {
+        featureFlagger.isFeatureOn(.onboardingReinstallerQuickSetup) ? .quickSetup : .legacy
+    }
+
+    /// Replaces the default tutorial steps with the Quick Setup step.
+    func showQuickSetupAction() {
+        guard case .renderable(.introDialog) = currentIntroStep,
+              let introIndex = introSteps.firstIndex(of: currentIntroStep) else { return }
+        introSteps.replaceSubrange((introIndex + 1)..., with: [.quickSetup])
+        makeNextViewState()
+    }
+
+    func continueAfterRestoreAction() {
+        switch returningUserIntroRouting() {
+        case .quickSetup:
+            showQuickSetupAction()
+        case .legacy:
+            startOnboardingAction(isResumingOnboarding: false)
+        }
+    }
+
+    func confirmQuickSetupAction() {
+        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: quickSetupViewModel.enablesAIChatSearchInput)
+        tutorialSettings.hasSkippedOnboarding = true
+        OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
+        contextualDaxDialogs.disableContextualDaxDialogs()
+        completeOnboardingIntro()
+    }
+
     func setDefaultBrowserAction() {
         pixelReporter.measureChooseBrowserCTAAction()
         systemSettingsPiPTutorialManager.playPiPTutorialAndNavigateTo(destination: .defaultBrowser)
@@ -280,7 +342,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func selectAddressBarPositionAction() {
-        pixelReporter.measureChooseAddressBarPosition(addressBarPositionProvider())
+        pixelReporter.measureChooseAddressBarPosition(addressBarPositionStore.currentAddressBarPosition)
         makeNextViewState()
     }
 
@@ -608,6 +670,13 @@ private extension OnboardingIntroViewModel {
                         step: stepInfo()
                     )
                 )
+            case .quickSetup:
+                return .onboarding(
+                    .init(
+                        type: .quickSetupDialog(content: contentProvider.quickSetupContent),
+                        step: .hidden
+                    )
+                )
             case .duckAIQuerySelection:
                 // Duck.ai Tailored flow shows the step counter; the default flow hides it.
                 let progressStep: OnboardingIntroViewState.Intro.StepInfo = onboardingManager.currentOnboardingFlow == .duckAI ? stepInfo() : .hidden
@@ -740,6 +809,9 @@ private extension OnboardingIntroViewModel {
             break // handled separately by restorePendingDuckAIAnswerStepIfNeeded in MainViewController
         case .interludeDuckAI where introSteps.contains(.interlude(.duckAI)):
             currentIntroStep = .interlude(.duckAI)
+        case .quickSetup where returningUserIntroRouting() == .quickSetup:
+            introSteps = Array(introSteps.prefix(1)) + [.quickSetup]
+            currentIntroStep = .quickSetup
 
         default:
             // Stored step is not available in the current flow — clear and start from the beginning.
@@ -793,6 +865,8 @@ private extension OnboardingIntroViewModel {
             pixelReporter.measureVPNActivationImpression()
         case .subscriptionReminderDialog:
             pixelReporter.measureSubscriptionReminderImpression()
+        case .quickSetupDialog:
+            break
         }
     }
 
@@ -841,4 +915,15 @@ private extension OnboardingIntroViewModel {
         }
     }
 
+}
+
+/// Feeds the onboarding AI model picker from the AI Chat `/models` API.
+private struct OnboardingAIChatModelsFetcher: OnboardingAIModelsFetching {
+    let service: AIChatModelsProviding
+
+    func fetchModels() async throws -> [OnboardingRemoteAIModel] {
+        try await service.fetchModels().models.map {
+            OnboardingRemoteAIModel(id: $0.id, provider: $0.provider, modelShortName: $0.modelShortName, hasAccess: $0.entityHasAccess)
+        }
+    }
 }

@@ -20,6 +20,7 @@ extension DesignSystemImages.Color.Size24 {
     public static var accessibility: DesignSystemImage { .init(resource: .accessibilityColor24) }
     public static var add: DesignSystemImage { .init(resource: .addColor24) }
     public static var addToDock: DesignSystemImage { .init(resource: .addToDockColor24) }
+    public static var addToHome: DesignSystemImage { .init(resource: .addToHomeColor24) }
     public static var addWidget: DesignSystemImage { .init(resource: .addWidgetColor24) }
     public static var addressBarBottom: DesignSystemImage { .init(resource: .addressBarBottomColor24) }
     public static var adsBlocked: DesignSystemImage { .init(resource: .adsBlockedColor24) }
@@ -94,6 +95,8 @@ extension DesignSystemImages.Color.Size24 {
     public static var microphone: DesignSystemImage { .init(resource: .microphoneColor24) }
     public static var microphoneAdd: DesignSystemImage { .init(resource: .microphoneAdd24) }
     public static var microphoneRemove: DesignSystemImage { .init(resource: .microphoneRemove24) }
+    public static var navBottom: DesignSystemImage { .init(resource: .navBottomColor24) }
+    public static var navTop: DesignSystemImage { .init(resource: .navTopColor24) }
     public static var paidAiChat: DesignSystemImage { .init(resource: .paidAiChatColor24) }
     public static var platformApple: DesignSystemImage { .init(resource: .platformAppleColor24) }
     public static var platformMacOS: DesignSystemImage { .init(resource: .platformMacOSColor24) }

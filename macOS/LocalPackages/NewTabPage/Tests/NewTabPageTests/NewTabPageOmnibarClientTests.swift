@@ -18,6 +18,7 @@
 
 import AIChat
 import Combine
+import CoreGraphics
 import WebKit
 import XCTest
 @testable import NewTabPage
@@ -136,6 +137,17 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         modelsProvider.attachmentLimits = .init(files: nil, images: nil, tabs: nil)
         config = try await messageHelper.handleMessage(named: .getConfig)
         XCTAssertEqual(config.fileAttachmentsUnavailable, false)
+    }
+
+    @MainActor
+    func testGetConfigSendsEnablePdfInspectionOnlyWhenTheFlagIsOn() async throws {
+        configProvider.isPdfInspectionEnabled = true
+        var config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(config.enablePdfInspection, true)
+
+        configProvider.isPdfInspectionEnabled = false
+        config = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertNil(config.enablePdfInspection)
     }
 
     /// The web omnibar sends no focus message, so entering Duck.ai mode is the read trigger.
@@ -1275,6 +1287,23 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     }
 
     @MainActor
+    func testGetTabContentReturnsPDFTypeAndData() async throws {
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: NewTabPageDataModel.OmnibarPageContext(
+            tabId: "tab-1", title: "Report", url: "https://example.com/report.pdf", favicon: nil,
+            content: "", truncated: false, fullContentLength: 0,
+            mimeType: "application/pdf", data: "JVBERi0="
+        ))
+
+        let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "tab-1")
+        let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(response)) as? [String: Any]
+        let pageContext = json?["pageContext"] as? [String: Any]
+
+        XCTAssertEqual(pageContext?["mimeType"] as? String, "application/pdf")
+        XCTAssertEqual(pageContext?["data"] as? String, "JVBERi0=")
+    }
+
+    @MainActor
     func testGetTabContentReturnsNullWhenProviderReturnsNil() async throws {
         tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
 
@@ -1304,6 +1333,59 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         let shown = (actionHandler as? MockNewTabPageOmnibarActionsHandler)?.attachmentErrorsShown
         XCTAssertEqual(shown?.map(\.error), ["pageRead"])
         XCTAssertEqual(shown?.map(\.reason), ["unreadable"])
+    }
+
+    // MARK: - inspectPdf
+
+    @MainActor
+    func testInspectPdfRepliesReadableWithThePageCount() async throws {
+        let response = try await inspectPdf(base64: Self.makePDF(pageCount: 3).base64EncodedString())
+
+        XCTAssertEqual(response, .readable(pageCount: 3))
+    }
+
+    @MainActor
+    func testInspectPdfRepliesEncryptedForAPasswordProtectedPdf() async throws {
+        let response = try await inspectPdf(base64: Self.makePDF(pageCount: 1, password: "secret").base64EncodedString())
+
+        XCTAssertEqual(response, .encrypted)
+    }
+
+    @MainActor
+    func testInspectPdfRepliesUnreadableForBadBase64ANonPdfAndAZeroPagePdf() async throws {
+        let notAPDF = Data("hello".utf8).base64EncodedString()
+        let badBase64Response = try await inspectPdf(base64: "%%%not base64%%%")
+        let notAPDFResponse = try await inspectPdf(base64: notAPDF)
+        // CoreGraphics always writes at least one page, so the zero-page PDF is hand-written.
+        let zeroPagePDF = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R/Size 3>>\n%%EOF\n"
+        let zeroPagesResponse = try await inspectPdf(base64: Data(zeroPagePDF.utf8).base64EncodedString())
+
+        XCTAssertEqual(badBase64Response, .unreadable)
+        XCTAssertEqual(notAPDFResponse, .unreadable)
+        XCTAssertEqual(zeroPagesResponse, .unreadable)
+    }
+
+    @MainActor
+    private func inspectPdf(base64: String) async throws -> NewTabPageDataModel.OmnibarInspectPdfResponse {
+        try await messageHelper.handleMessage(named: .inspectPdf, parameters: NewTabPageDataModel.OmnibarInspectPdfRequest(data: base64))
+    }
+
+    private static func makePDF(pageCount: Int, password: String? = nil) -> Data {
+        let data = NSMutableData()
+        var auxiliaryInfo: [CFString: Any] = [:]
+        if let password {
+            auxiliaryInfo[kCGPDFContextUserPassword] = password
+            auxiliaryInfo[kCGPDFContextOwnerPassword] = password
+        }
+        var mediaBox = CGRect(x: 0, y: 0, width: 200, height: 200)
+        let consumer = CGDataConsumer(data: data as CFMutableData)!
+        let context = CGContext(consumer: consumer, mediaBox: &mediaBox, auxiliaryInfo as CFDictionary)!
+        for _ in 0..<pageCount {
+            context.beginPDFPage(nil)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
     }
 
     // MARK: - submitChat (attachments)

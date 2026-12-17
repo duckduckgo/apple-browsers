@@ -116,7 +116,7 @@ class NoticeDateAndLayoutTests(unittest.TestCase):
 
         action = self.notice(rules.ON_FOR_EVERYONE, TimelineFacts(rules.ON_FOR_EVERYONE, start))
 
-        self.assertIn(f"on for everyone in the remote config since {start}, 28 weeks.", action.html_text)
+        self.assertIn(f"on for everyone in the remote config since {start} (28 weeks).", action.html_text)
         self.assertNotIn("at least", action.html_text)
         self.assertEqual(action.order, start)
 
@@ -135,13 +135,13 @@ class NoticeDateAndLayoutTests(unittest.TestCase):
 
         self.assertIn("since at least ", action.html_text)
 
-    def test_notice_parts_are_separate_paragraphs(self):
+    def test_notice_puts_postpone_in_its_own_paragraph(self):
         action = self.notice(rules.ON_FOR_EVERYONE,
                              TimelineFacts(rules.ON_FOR_EVERYONE, TODAY - datetime.timedelta(days=60)))
 
-        state, request, postpone = rules.plain_text(action.html_text).split("\n\n")
-        self.assertIn("since", state)
-        self.assertIn("Auto Removal", request)
+        state_and_request, postpone = rules.plain_text(action.html_text).split("\n\n")
+        self.assertIn("since", state_and_request)
+        self.assertIn("Auto Removal", state_and_request)
         self.assertTrue(postpone.startswith(rules.POSTPONE))
 
 

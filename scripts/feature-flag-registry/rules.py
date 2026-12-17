@@ -278,7 +278,7 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
         return []
     where = f" on {platform}" if platform in ("iOS", "macOS") else ""
     return [notice(task, logged_name, platform, [
-        f"No flag named {flag_code(name)}{where} links to this task, and its removal couldn't be found.",
+        f"No flag named {flag_code(name)}{where} links to this task, and its removal couldn't be found. "
         "If the flag was removed or never added, complete this task. If it was renamed, update the task title, "
         "or add this task's link to the flag's doc comment.",
         f"{POSTPONE}."], task.created)]
@@ -295,12 +295,13 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
         since = facts.public_since(case.platform, case.name)
         if not since or today - since.date <= weeks(PUBLIC_WEEKS_BEFORE_NOTICE):
             return []
-        when = f"{'at least ' if since.at_least else ''}{since.version} ({since.date})"
+        when = (f"{'at least ' if since.at_least else ''}{since.version} "
+                f"({since.date}, {weeks_since(since.date, today)})")
         how = f", turned on by default in {since.change_url}" if since.change_url else ""
         safety = "It's marked as a safety switch, so check it's no longer needed. " if task.is_safety_switch else ""
         return [notice(task, case.name, case.platform, [
             f"{name} has been on by default in every public release since {when}{how}, "
-            f"{weeks_since(since.date, today)}, and today's remote config doesn't switch it off.",
+            f"and today's remote config doesn't switch it off. "
             f"Looks like it's ready to clean up. {safety}Remove the flag yourself, or set Auto Removal "
             "and a PR will be opened for you.",
             POSTPONE_OR_KEEP], since.date)]
@@ -310,8 +311,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
             return []
         since = state_since(case, {ON_FOR_EVERYONE}, cutoff, facts)
         return [notice(task, case.name, case.platform, [
-            f"{name} has been on for everyone in the remote config since {since}, "
-            f"{weeks_since(since.date, today)}.",
+            f"{name} has been on for everyone in the remote config since {since} "
+            f"({weeks_since(since.date, today)}). "
             "Looks like the rollout is done. Remove the flag yourself, or set Auto Removal "
             "and a PR will be opened for you.",
             POSTPONE_OR_KEEP], since.date)]
@@ -321,7 +322,7 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
             return []
         since = state_since(case, set(OFF_STATES), cutoff, facts)
         return [notice(task, case.name, case.platform, [
-            f"{name} has been off since {since}, {weeks_since(since.date, today)} (today: {state}).",
+            f"{name} has been off since {since} ({weeks_since(since.date, today)}, today: {state}). "
             "Looks like it isn't going to ship. Remove the flag yourself, or set Auto Removal "
             "and a PR will be opened for you.",
             POSTPONE_OR_KEEP], since.date)]

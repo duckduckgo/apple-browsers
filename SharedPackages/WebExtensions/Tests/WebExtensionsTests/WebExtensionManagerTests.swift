@@ -2100,6 +2100,23 @@ final class WebExtensionManagerTests: XCTestCase {
         XCTAssertFalse(storageProvidingMock.cleanupOrphanedExtensionsCalled)
     }
 
+    @MainActor
+    func testWhenFireReloadsBuiltInExtensionsWhileAStoreExtensionIsNotLoaded_ThenItFallsBackToFullLoad() async throws {
+        let manager = makeManager()
+        installedExtensionStoringMock.installedExtensions = [
+            makeInstalledWebExtension(uniqueIdentifier: "embedded", embeddedType: .embedded),
+            storeInstalledWebExtension(uniqueIdentifier: "store")
+        ]
+        try await loadRealContext(identifier: "embedded", into: manager.controller, embeddedType: .embedded)
+        defer { manager.unloadAllExtensions() }
+        manager.unloadEmbeddedExtensions()
+
+        await manager.reloadInstalledExtensions()
+
+        XCTAssertTrue(webExtensionLoadingMock.loadWebExtensionsCalled)
+        XCTAssertEqual(webExtensionLoadingMock.loadedIdentifiers, ["embedded", "store"])
+    }
+
     private func storeInstalledWebExtension(uniqueIdentifier: String) -> InstalledWebExtension {
         InstalledWebExtension(uniqueIdentifier: uniqueIdentifier,
                               filename: "extension.zip",

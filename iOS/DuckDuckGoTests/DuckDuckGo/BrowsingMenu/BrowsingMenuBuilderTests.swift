@@ -660,22 +660,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     @MainActor
-    func testOnlyFirstMenuOpeningAfterEachToolbarMenuTipRequestsScrolling() {
-        let tab = TabViewController.fake(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.hideToolbarsMenuItem]))
-        XCTAssertFalse(tab.consumeToolbarMenuScrollRequest())
-
-        tab.toolbarMenuTipDidPresent()
-        XCTAssertTrue(tab.consumeToolbarMenuScrollRequest())
-        XCTAssertFalse(tab.consumeToolbarMenuScrollRequest())
-        XCTAssertTrue(tab.showsHideToolbarMenuDot)
-
-        tab.toolbarMenuTipDidPresent()
-        XCTAssertTrue(tab.consumeToolbarMenuScrollRequest())
-        XCTAssertFalse(tab.consumeToolbarMenuScrollRequest())
-    }
-
-    @MainActor
-    func testHideToolbarDotClearsAfterMenuClosesOrNavigation() throws {
+    func testHideToolbarDotClearsAfterMenuClosesOrDocumentNavigation() throws {
         let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
         UIDevice.swizzleCurrent()
         defer {
@@ -698,10 +683,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         assertHideToolbarDot(true, on: tab)
         tab.didLaunchBrowsingMenu()
         assertHideToolbarDot(true, on: tab)
-        XCTAssertTrue(tab.consumeToolbarMenuScrollRequest())
         tab.browsingMenuDidClose()
         XCTAssertFalse(tab.showsHideToolbarMenuDot)
-        XCTAssertFalse(tab.consumeToolbarMenuScrollRequest())
         tab.didLaunchBrowsingMenu()
         assertHideToolbarDot(false, on: tab)
 
@@ -713,15 +696,11 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         webView.currentURL = fragmentURL
         wait(for: [didNavigate], timeout: 2)
         observation.cancel()
-        assertHideToolbarDot(false, on: tab)
-        XCTAssertFalse(tab.consumeToolbarMenuScrollRequest())
-
-        tab.toolbarMenuTipDidPresent()
         assertHideToolbarDot(true, on: tab)
+
         tab.webView(webView, didStartProvisionalNavigation: nil)
         tab.webView(webView, didCommit: nil)
         assertHideToolbarDot(false, on: tab)
-        XCTAssertFalse(tab.consumeToolbarMenuScrollRequest())
     }
 
     @MainActor

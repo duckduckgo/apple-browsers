@@ -334,11 +334,7 @@ class TabViewController: UIViewController {
     
     weak var delegate: TabDelegate?
     private(set) var isBrowserUiLocked = false
-    private enum ToolbarMenuTipState {
-        case inactive, awaitingMenu, menuOpened
-    }
-    private var toolbarMenuTipState = ToolbarMenuTipState.inactive
-    var showsHideToolbarMenuDot: Bool { toolbarMenuTipState != .inactive }
+    private(set) var showsHideToolbarMenuDot = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -1559,8 +1555,7 @@ class TabViewController: UIViewController {
     private func floatingChromeInsets(contextualOnboardingTopInset: CGFloat,
                                       barsVisibilityPercent: CGFloat,
                                       tracksChrome: Bool,
-                                      preparesViewport: Bool,
-                                      findViewportInsets: UIEdgeInsets?) -> WebView.FloatingChromeInsets? {
+                                      preparesViewport: Bool) -> WebView.FloatingChromeInsets? {
         guard let webView = webView as? WebView, tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
               webView.fullscreenState == .notInFullscreen,
               UIDevice.current.userInterfaceIdiom == .phone,
@@ -1575,7 +1570,7 @@ class TabViewController: UIViewController {
         let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
         let hiddenInsets = Self.inset(hidden, by: onboardingOffset)
         let range = Self.edgewiseRange(hiddenInsets, Self.inset(shown, by: onboardingOffset))
-        let chromeInsets = findViewportInsets ?? Self.inset(chrome, by: onboardingOffset)
+        let chromeInsets = Self.inset(chrome, by: onboardingOffset)
         let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
         var current = isChromeSettled ? chromeInsets : (webView.floatingChromeInsets?.current ?? chromeInsets)
         if preparesViewport, chromeDelegate.isToolbarHiddenByUser, barsVisibilityPercent > 0 {
@@ -1658,13 +1653,11 @@ class TabViewController: UIViewController {
         // Clear before either setter: WebKit can synchronously call back into scrollViewDidScroll.
         hasDeferredFloatingUIInsets = false
         let tracksChrome = !isUnifiedToggleInputAffectingLayout
-        let findViewportInsets = chromeDelegate?.findInPageObscuredInsets(in: webView) != nil ? obscuredInsets : nil
-        let preparesViewport = featureFlagger.isFeatureOn(.hideToolbarsMenuItem) && findViewportInsets == nil
+        let preparesViewport = featureFlagger.isFeatureOn(.hideToolbarsMenuItem) && chromeDelegate?.findInPageObscuredInsets(in: webView) == nil
         let viewportInsets = floatingChromeInsets(contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
                                                   barsVisibilityPercent: barsVisibilityPercent,
                                                   tracksChrome: tracksChrome,
-                                                  preparesViewport: preparesViewport,
-                                                  findViewportInsets: findViewportInsets)
+                                                  preparesViewport: preparesViewport)
         func updateViewport() {
             // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
             (webView as? WebView)?.floatingChromeInsets = viewportInsets
@@ -2316,9 +2309,7 @@ class TabViewController: UIViewController {
             }
 
         case #keyPath(WKWebView.url):
-            // Cleared here, so we act on same-document navigation too.
             reopenableClosedTabURL = nil
-            clearToolbarMenuTip()
 
             // A short delay is required here, because the URL takes some time
             // to propagate to the webView.url property accessor and might not
@@ -2778,19 +2769,13 @@ class TabViewController: UIViewController {
     }
 
     func toolbarMenuTipDidPresent() {
-        toolbarMenuTipState = .awaitingMenu
+        showsHideToolbarMenuDot = true
         delegate?.tabDidPresentToolbarMenuTip(self)
-    }
-
-    func consumeToolbarMenuScrollRequest() -> Bool {
-        guard toolbarMenuTipState == .awaitingMenu else { return false }
-        toolbarMenuTipState = .menuOpened
-        return true
     }
 
     func clearToolbarMenuTip() {
         let hadDot = showsHideToolbarMenuDot
-        toolbarMenuTipState = .inactive
+        showsHideToolbarMenuDot = false
         delegate?.tabDidInvalidateToolbarMenuTip(self, hadDot: hadDot)
     }
 
@@ -3649,7 +3634,7 @@ extension TabViewController: WKNavigationDelegate {
         if isPageTranslated {
             hasSeenTranslationInMenu = true
         }
-        toolbarMenuTipState = .inactive
+        showsHideToolbarMenuDot = false
     }
 
     func translatePageFromMenu(_ offer: TranslationOffer) {

@@ -3202,6 +3202,12 @@ class MainViewController: UIViewController {
     }
 
     func performFirePressed(prefersSheet: Bool) {
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
+            self?.presentFireConfirmation(prefersSheet: prefersSheet)
+        }
+    }
+
+    private func presentFireConfirmation(prefersSheet: Bool) {
         recordNewTabPageSessionAction(.tapFireButton)
         let wasContextualFireOnboardingDialogVisible = daxDialogsManager.isShowingFireDialog
 
@@ -6455,19 +6461,14 @@ extension MainViewController: BrowserChromeDelegate {
             return
         }
         guard let tab = currentTab,
-              currentBarsVisibility == 1, !isAddressBarFocused, tab.viewIfLoaded?.window != nil else {
-            toolbarRevealTipPresenter.dismissMenuButtonTip()
-            return
-        }
-        guard toolbarMenuTipAnchor(for: tab) != nil else {
+              initialToolbarMenuTipAnchor(for: tab) != nil else {
             toolbarRevealTipPresenter.dismissMenuButtonTip(onlyIfPending: true)
             return
         }
         let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
         toolbarRevealTipPresenter.show(.menuButton, from: tab, passthroughView: view, delayMilliseconds: delay, anchoredTo: { [weak self, weak tab] in
-            guard let self, let tab, tab === currentTab, tab.viewIfLoaded?.window != nil, presentedViewController == nil,
-                  currentBarsVisibility == 1, !isAddressBarFocused else { return nil }
-            return toolbarMenuTipAnchor(for: tab)
+            guard let self, let tab else { return nil }
+            return initialToolbarMenuTipAnchor(for: tab)
         }) { [weak tab] in
             tab?.toolbarMenuTipDidPresent()
         }
@@ -6478,15 +6479,18 @@ extension MainViewController: BrowserChromeDelegate {
     }
 
     private func updatePresentedToolbarMenuTip(for barsVisibility: CGFloat) {
-        guard toolbarRevealTipPresenter.isMenuButtonTipPresented else { return }
-        let hasAnchor = barsVisibility >= 1 && !isAddressBarFocused && !isBottomAddressBarHiddenForWebKeyboard
-            && currentTab?.isTranslationBannerVisible == false
-        toolbarRevealTipPresenter.updateMenuTipAnchor(hasAnchor && viewCoordinator.menuToolbarButton.isEnabled ? toolbarMenuButton : nil)
+        guard toolbarRevealTipPresenter.isMenuButtonTipPresented, let tab = currentTab else { return }
+        toolbarRevealTipPresenter.updateMenuTipAnchor(toolbarMenuTipAnchor(for: tab, barsVisibility: barsVisibility))
     }
 
-    private func toolbarMenuTipAnchor(for tab: TabViewController) -> UIButton? {
-        guard tab.isBrowserUiLocked, tab.canRequestHideToolbar, !isBottomAddressBarHiddenForWebKeyboard,
-              !tab.isTranslationBannerVisible, !tabIsShowingOtherPrompt(tab),
+    private func initialToolbarMenuTipAnchor(for tab: TabViewController) -> UIButton? {
+        guard tab.isBrowserUiLocked, tab.canRequestHideToolbar, presentedViewController == nil else { return nil }
+        return toolbarMenuTipAnchor(for: tab, barsVisibility: currentBarsVisibility)
+    }
+
+    private func toolbarMenuTipAnchor(for tab: TabViewController, barsVisibility: CGFloat) -> UIButton? {
+        guard tab === currentTab, tab.viewIfLoaded?.window != nil, barsVisibility >= 1, !isAddressBarFocused,
+              !isBottomAddressBarHiddenForWebKeyboard, !tab.isTranslationBannerVisible, !tabIsShowingOtherPrompt(tab),
               let button = toolbarMenuButton, button.isEnabled else { return nil }
         return button
     }
@@ -7208,7 +7212,9 @@ extension MainViewController: OmniBarDelegate {
             return
         }
 
-        handleCustomizableAddressBarButtonPressed()
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
+            self?.handleCustomizableAddressBarButtonPressed()
+        }
     }
 
     func selectedSuggestion() -> Suggestion? {
@@ -7303,7 +7309,9 @@ extension MainViewController: OmniBarDelegate {
             ViewHighlighter.hideAll()
         }
         hideSuggestionTray()
-        currentTab?.showPrivacyDashboard()
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
+            self?.currentTab?.showPrivacyDashboard()
+        }
     }
 
     @objc func onMenuPressed() {
@@ -7452,11 +7460,7 @@ extension MainViewController: OmniBarDelegate {
                                   headerDataSource: browsingMenuHeaderDataSource,
                                   highlightRowWithTag: highlightTag,
                                   presentationCompleted: presentationCompleted.eraseToAnyPublisher(),
-                                  initialScrollTarget: {
-                                      guard let row = model.sections.lazy.flatMap(\.items).first(where: { $0.tag == .hideToolbar && $0.showNotificationDot }),
-                                            tab.consumeToolbarMenuScrollRequest() else { return nil }
-                                      return row.id
-                                  },
+                                  initialScrollTarget: tab.showsHideToolbarMenuDot ? .hideToolbar : nil,
                                   dismissInstantly: isNewTabTransitionEnabled ? { [weak self] in
                                       self?.dismissPresentedSheetInstantly()
                                   } : nil,
@@ -7556,7 +7560,9 @@ extension MainViewController: OmniBarDelegate {
             ViewHighlighter.hideAll()
         }
         performCancel()
-        segueToBookmarks()
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
+            self?.segueToBookmarks()
+        }
     }
 
     @objc func onToolbarBookmarksPressed() {
@@ -7569,7 +7575,9 @@ extension MainViewController: OmniBarDelegate {
     func onBookmarkEdit() {
         ViewHighlighter.hideAll()
         hideSuggestionTray()
-        segueToEditCurrentBookmark()
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
+            self?.segueToEditCurrentBookmark()
+        }
     }
     
     func onEnterPressed() {
@@ -8065,15 +8073,19 @@ extension MainViewController: OmniBarDelegate {
 
     private func shareCurrentURLFromAddressBar() {
         PixelKit.fire(Pixel.Event.addressBarShare)
-        guard let link = currentTab?.link else { return }
-        currentTab?.onShareAction(forLink: link, fromView: viewCoordinator.omniBar.barView.customizableButton)
+        shareCurrentURL(from: viewCoordinator.omniBar.barView.customizableButton)
     }
 
     private func shareCurrentURLFromToolbar() {
-        let targetView = viewCoordinator.toolbarFireButton
-        // Pixels coming later.
-        guard let link = currentTab?.link else { return }
-        currentTab?.onShareAction(forLink: link, fromView: targetView)
+        shareCurrentURL(from: viewCoordinator.toolbarFireButton)
+    }
+
+    private func shareCurrentURL(from source: UIView) {
+        guard let tab = currentTab, let link = tab.link else { return }
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self, weak tab] in
+            guard let self, let tab, tab === currentTab else { return }
+            tab.onShareAction(forLink: link, fromView: source)
+        }
     }
 
     func openAIChatFromAddressBar(prefilledText: String?, source: AIChatEntryPointSource = .addressBarIcon) {
@@ -10216,6 +10228,12 @@ extension MainViewController: TabSwitcherButtonDelegate {
     }
 
     func showTabSwitcher() {
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
+            self?.presentTabSwitcher()
+        }
+    }
+
+    private func presentTabSwitcher() {
         if !tabManager.currentTabsModel.allowsEmpty
             && tabManager.current(createIfNeeded: true) == nil {
             fatalError("Unable to get current tab")
@@ -11287,6 +11305,12 @@ extension MainViewController {
             return
         }
 
+        toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
+            self?.handleCustomizableToolbarButtonPressed()
+        }
+    }
+
+    private func handleCustomizableToolbarButtonPressed() {
         let button = mobileCustomization.state.currentToolbarButton
         guard !button.requiresWebPage || hasWebPageContext else { return }
 

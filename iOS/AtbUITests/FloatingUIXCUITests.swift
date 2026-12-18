@@ -64,7 +64,7 @@ enum FloatingUIBarPosition: String {
 
 class FloatingUIXCUITestCase: XCTestCase {
 
-    private enum AccessibilityID {
+    fileprivate enum AccessibilityID {
         static let searchEntry = "searchEntry"
         static let utiDismiss = "UnifiedToggleInput.Button.Dismiss"
         static let tabSwitcher = "Browser.Toolbar.Button.TabSwitcher"
@@ -1080,6 +1080,9 @@ class FloatingUIXCUITestCase: XCTestCase {
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
         XCTAssertTrue(menuTipMessage.exists)
+        app.buttons["Update map position"].tap()
+        XCTAssertTrue(app.staticTexts["Map position updated"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(menuTip.exists, "Updating the URL within the same document should keep the tip visible.")
         menuButton.tap()
         let hideToolbars = app.buttons["BrowsingMenu.HideToolbar"]
         XCTAssertTrue(waitUntil(timeout: timeout) {
@@ -1154,6 +1157,22 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
     }
 
+    func verifyChromeActionOpensWhileMenuTipIsVisible(buttonID: String, destination: XCUIElement) {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        let menuTip = app.staticTexts["Hide the toolbars"]
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+
+        element(withIdentifier: buttonID).tap()
+        XCTAssertTrue(destination.waitForHittable(timeout: timeout))
+        XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+    }
+
     func verifyPendingToolbarTipIsCancelledWhenLeavingPage() {
         app.terminate()
         launchApp(additionalArguments: [
@@ -1168,13 +1187,13 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertFalse(tip.exists)
         element(withIdentifier: AccessibilityID.toolbarBack).tap()
         XCTAssertTrue(app.staticTexts[Page.longHeading].waitForExistence(timeout: timeout))
-        XCTAssertFalse(tip.waitForExistence(timeout: 9))
+        XCTAssertFalse(tip.waitForExistence(timeout: 5))
 
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
         XCTAssertFalse(tip.exists)
         app.typeKey("t", modifierFlags: .command)
         XCTAssertTrue(lockedHeading.waitForNonExistence(timeout: timeout))
-        XCTAssertFalse(tip.waitForExistence(timeout: 9))
+        XCTAssertFalse(tip.waitForExistence(timeout: 5))
 
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
         XCTAssertTrue(tip.waitForExistence(timeout: timeout), "Leaving the page during the delay must preserve the initial presentation.")
@@ -2054,7 +2073,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         server["/delayed-toolbar-tip-config"] = { _ in
             .ok(.text("""
                 {"version":2,"features":{"browserUiLock":{"state":"disabled","exceptions":[]},
-                "pageTranslation":{"state":"enabled","settings":{"bannerDelayMilliseconds":8000},"exceptions":[]}},"unprotectedTemporary":[]}
+                "pageTranslation":{"state":"enabled","settings":{"bannerDelayMilliseconds":4000},"exceptions":[]}},"unprotectedTemporary":[]}
                 """))
         }
         server["/toolbar-tip-config"] = { _ in
@@ -2294,12 +2313,19 @@ class FloatingUIXCUITestCase: XCTestCase {
       <body>
         <div id="overlay">
           <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p><p id="fit"></p><p id="status"></p></div>
-          <button onclick="unlockPage()">Accept notice</button>
+          <div>
+            <button onclick="updateMapPosition()">Update map position</button>
+            <button onclick="unlockPage()">Accept notice</button>
+          </div>
           <button aria-label="Viewport bottom control" onclick="unlockPage()">Bottom</button>
         </div>
         <div id="vh" class="probe" style="height: 100vh"></div>
         <div id="lvh" class="probe" style="height: 100lvh"></div>
         <script>
+          function updateMapPosition() {
+            history.replaceState(null, '', '?locked&position=2');
+            document.getElementById('status').textContent = 'Map position updated';
+          }
           function unlockPage() {
             document.documentElement.classList.remove('locked');
             document.getElementById('status').textContent = 'Page unlocked';
@@ -2494,6 +2520,29 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     }
     func testPendingToolbarTipIsCancelledWhenLeavingPage() { verifyPendingToolbarTipIsCancelledWhenLeavingPage() }
     func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks() }
+    func testFireConfirmationOpensWhileMenuTipIsVisible() {
+        verifyChromeActionOpensWhileMenuTipIsVisible(
+            buttonID: AccessibilityID.toolbarFire,
+            destination: app.buttons.matching(NSPredicate(
+                format: "identifier IN %@", ["alert.forget-data.confirm", "Fire.Confirmation.Button.Delete"]
+            )).firstMatch
+        )
+    }
+
+    func testTabSwitcherOpensWhileMenuTipIsVisible() {
+        verifyChromeActionOpensWhileMenuTipIsVisible(
+            buttonID: AccessibilityID.tabSwitcher,
+            destination: app.buttons[AccessibilityID.tabSwitcherDone]
+        )
+    }
+
+    func testShareSheetOpensWhileMenuTipIsVisible() {
+        verifyChromeActionOpensWhileMenuTipIsVisible(
+            buttonID: AccessibilityID.customizable,
+            destination: app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Edit Actions")).firstMatch
+        )
+    }
+
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
     func testDelegateSessionAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: true) }

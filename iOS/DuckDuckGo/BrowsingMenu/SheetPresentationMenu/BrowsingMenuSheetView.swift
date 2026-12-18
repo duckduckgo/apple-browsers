@@ -90,7 +90,7 @@ struct BrowsingMenuSheetView: View {
 
     private var model: BrowsingMenuModel
     private let presentationCompleted: AnyPublisher<Void, Never>
-    private let initialScrollTarget: () -> BrowsingMenuModel.Entry.ID?
+    private let initialScrollTarget: BrowsingMenuModel.Entry.Tag?
     private let onDismiss: (_ wasActionSelected: Bool) -> Void
     private let dismissInstantly: (() -> Void)?
 
@@ -108,7 +108,7 @@ struct BrowsingMenuSheetView: View {
          headerDataSource: BrowsingMenuHeaderDataSource,
          highlightRowWithTag: BrowsingMenuModel.Entry.Tag? = nil,
          presentationCompleted: AnyPublisher<Void, Never>,
-         initialScrollTarget: @escaping () -> BrowsingMenuModel.Entry.ID? = { nil },
+         initialScrollTarget: BrowsingMenuModel.Entry.Tag? = nil,
          dismissInstantly: (() -> Void)? = nil,
          onDismiss: @escaping (_ wasActionSelected: Bool) -> Void) {
         self.model = model
@@ -150,9 +150,11 @@ struct BrowsingMenuSheetView: View {
             }
             ScrollViewReader { proxy in
                 menuList.onReceive(presentationCompleted) {
-                    if let target = initialScrollTarget() {
+                    if let target = initialScrollTarget, model.sections.contains(where: { section in
+                        section.items.contains { $0.tag == target && $0.showNotificationDot }
+                    }) {
                         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
-                            proxy.scrollTo(target)
+                            proxy.scrollTo(AnyHashable(target))
                         }
                     }
                 }
@@ -236,7 +238,7 @@ struct BrowsingMenuSheetView: View {
                     }
                     .disabled(!item.isEnabled)
                     .listRowBackground(Color.rowBackgroundColor)
-                    .id(item.id)
+                    .id(item.tag == .hideToolbar ? AnyHashable(BrowsingMenuModel.Entry.Tag.hideToolbar) : AnyHashable(item.id))
                 }
             }
         }

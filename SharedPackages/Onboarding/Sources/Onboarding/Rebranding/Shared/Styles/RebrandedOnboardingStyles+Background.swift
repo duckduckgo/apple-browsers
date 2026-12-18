@@ -173,7 +173,8 @@ extension OnboardingRebranding.OnboardingStyles {
                             }
                         }
                     )
-                    .clipped()
+                    // On the new tab page the illustration continues behind the bottom bars instead of stopping above them.
+                    .clipShape(BottomOpenRectangle(isBottomOpen: fillsBottomSafeArea))
                     .ignoresSafeArea(.container, edges: backgroundType.extendsToScreenBottom ? .bottom : [])
                     .onPreferenceChange(BackgroundIllustrationHeightPreferenceKey.self) { height in
                         imageHeight = height
@@ -323,6 +324,19 @@ extension OnboardingRebranding.OnboardingStyles {
 }
 
 // MARK: - Helpers
+
+/// Clips like `clipped()`, but can leave the bottom edge open so content may extend below the frame.
+private struct BottomOpenRectangle: Shape {
+    let isBottomOpen: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var clipRect = rect
+        if isBottomOpen {
+            clipRect.size.height += 10_000
+        }
+        return Path(clipRect)
+    }
+}
 
 private struct BackgroundIllustrationHeightPreferenceKey: PreferenceKey {
     static var defaultValue: CGFloat = 0

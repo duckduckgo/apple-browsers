@@ -431,10 +431,6 @@ final class IPadOmnibarAttachmentController {
         currentAttachments.contains { !$0.isInvalid && !$0.isTab }
     }
 
-    var hasTabAttachments: Bool {
-        currentAttachments.contains(where: \.isTab)
-    }
-
     func takeTabAttachmentRequest() -> MultiTabAttachmentRequest? {
         let attachments = currentAttachments.compactMap(\.tabAttachment)
         guard !attachments.isEmpty else { return nil }
@@ -452,7 +448,7 @@ final class IPadOmnibarAttachmentController {
             }
             return preparation
         }
-        guard preparations.count == attachments.count, let request = tabAttachmentContext.makeRequest(preparations: preparations) else {
+        guard let request = tabAttachmentContext.makeRequest(preparations: preparations) else {
             return nil
         }
         tabAttachmentPreparations.removeAll()

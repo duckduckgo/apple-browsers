@@ -169,7 +169,12 @@ final class SuggestionContainerViewModel {
 
     @MainActor
     func dismissPasswordManagerPromo() {
-        extensionsPromo?.dismiss()
+        extensionsPromo?.dismiss(passwordManagerPromoRow?.passwordManagerPromoOffer)
+    }
+
+    @MainActor
+    func reportPasswordManagerPromoClicked() {
+        extensionsPromo?.reportClicked(passwordManagerPromoRow?.passwordManagerPromoOffer)
     }
 
     private func subscribeToExtensionsPromo() {
@@ -198,10 +203,14 @@ final class SuggestionContainerViewModel {
         return .passwordManagerPromo(listing, detectedIn: nil)
     }
 
+    @MainActor
     private func showPasswordManagerPromo(_ row: SuggestionRowContent?) {
         guard row != passwordManagerPromoRow else { return }
 
         let selectedRowContent = selectedRowContent
+        if passwordManagerPromoRow == nil, let offer = row?.passwordManagerPromoOffer {
+            extensionsPromo?.reportShown(offer)
+        }
         passwordManagerPromoRow = row
         invalidateRowContentsCache()
         // The promo row shifts the rows below it, so the selection follows its content, and goes with the promo row.
@@ -464,5 +473,14 @@ final class SuggestionContainerViewModel {
                                       localSuggestions: localSuggestions)
 
         suggestionContainer.result = result
+    }
+}
+
+private extension SuggestionRowContent {
+
+    /// The row names the detected password manager only when it's the one offered; any other match points to the catalog.
+    var passwordManagerPromoOffer: PasswordManagerPromoOffer? {
+        guard case .passwordManagerPromo(let listing, let browser) = self else { return nil }
+        return browser.map { .install(listing, detectedIn: $0) } ?? .discover
     }
 }

@@ -17,6 +17,7 @@
 //
 
 import Combine
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import WebExtensions
@@ -199,7 +200,7 @@ final class AutofillCredentialsImportManagerTests: XCTestCase {
 
     @MainActor
     func testWhenNoOfferIsShowing_ThenThereIsNoPromo() {
-        let extensionsPromo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: nil), offerChanges: Empty().eraseToAnyPublisher())
+        let extensionsPromo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: nil), offerChanges: Empty().eraseToAnyPublisher(), source: .autofillDropdown)
         manager = AutofillCredentialsImportManager(loginImportStateProvider: importState, isBurnerWindow: false, extensionsPromo: extensionsPromo, webExtensionManager: { nil })
 
         XCTAssertNil(manager.autofillUserScriptPasswordManagerPromo(autofillUserScript))
@@ -216,7 +217,7 @@ final class AutofillCredentialsImportManagerTests: XCTestCase {
     @MainActor
     func testWhenThePromoIsDismissed_ThenTheExtensionsPromoIsIgnoredAndNoLongerOffered() async throws {
         let offer = PasswordManagerPromoOffer.install(try listing(shortName: "1Password", iconUri: nil), detectedIn: .chrome)
-        let extensionsPromo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: offer), offerChanges: Empty().eraseToAnyPublisher())
+        let extensionsPromo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: offer), offerChanges: Empty().eraseToAnyPublisher(), source: .autofillDropdown)
         manager = AutofillCredentialsImportManager(loginImportStateProvider: importState, isBurnerWindow: false, extensionsPromo: extensionsPromo, webExtensionManager: { nil })
         let showing = await startShowing(extensionsPromo)
         XCTAssertNotNil(manager.autofillUserScriptPasswordManagerPromo(autofillUserScript))
@@ -226,6 +227,27 @@ final class AutofillCredentialsImportManagerTests: XCTestCase {
         let result = await showing.value
         XCTAssertEqual(result, .ignored())
         XCTAssertNil(manager.autofillUserScriptPasswordManagerPromo(autofillUserScript))
+    }
+
+    @MainActor
+    func testWhenTheDropdownOpensWithThePromoAndItIsFollowed_ThenShownAndClickedAreReported() async throws {
+        let pixelKit = PixelKitMock()
+        let offer = PasswordManagerPromoOffer.install(try listing(shortName: "1Password", iconUri: nil), detectedIn: .chrome)
+        let extensionsPromo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: offer),
+                                                      offerChanges: Empty().eraseToAnyPublisher(),
+                                                      source: .autofillDropdown,
+                                                      pixelFiring: pixelKit)
+        manager = AutofillCredentialsImportManager(loginImportStateProvider: importState, isBurnerWindow: false, extensionsPromo: extensionsPromo, webExtensionManager: { nil })
+        let showing = await startShowing(extensionsPromo)
+
+        _ = manager.autofillUserScriptShouldDisplayOverlay(#"{"inputType":"credentials.username","credentialsImport":false,"passwordManagerPromo":null}"#, for: "fill.dev")
+        _ = manager.autofillUserScriptShouldDisplayOverlay(#"{"inputType":"credentials.username","credentialsImport":false,"passwordManagerPromo":{"kind":"discover","extensionName":"1Password"}}"#, for: "fill.dev")
+        manager.autofillUserScriptDidOpenPasswordManagerPromo(autofillUserScript)
+
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name), ["web_extension_promo_shown_macos", "web_extension_promo_clicked_macos"])
+        XCTAssertEqual(pixelKit.actualFireCalls.first?.pixel.parameters?["source"], "autofill_dropdown")
+        extensionsPromo.hide()
+        _ = await showing.value
     }
 
     func testWhenThePromoIsOpened_ThenPresentationDelegateIsNotifiedOnce() {
@@ -243,7 +265,7 @@ final class AutofillCredentialsImportManagerTests: XCTestCase {
     private func passwordManagerPromo(showing offer: PasswordManagerPromoOffer,
                                       isBurnerWindow: Bool = false,
                                       webExtensionManager: WebExtensionManaging? = nil) async -> AutofillUserScript.PasswordManagerPromo? {
-        let extensionsPromo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: offer), offerChanges: Empty().eraseToAnyPublisher())
+        let extensionsPromo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: offer), offerChanges: Empty().eraseToAnyPublisher(), source: .autofillDropdown)
         manager = AutofillCredentialsImportManager(loginImportStateProvider: importState,
                                                    isBurnerWindow: isBurnerWindow,
                                                    extensionsPromo: extensionsPromo,

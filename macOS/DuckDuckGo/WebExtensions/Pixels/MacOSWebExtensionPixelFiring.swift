@@ -128,6 +128,12 @@ enum WebExtensionPixel: PixelKit.Event {
     case nativeMessagingAlertShown(extension: WebExtensionPixelExtension, source: NativeMessagingAlertSource)
     case nativeMessagingAlertLearnMoreClicked(extension: WebExtensionPixelExtension)
 
+    // MARK: - Password manager extensions promos
+
+    case promoShown(source: ExtensionsPromoSource, offer: PasswordManagerPromoOffer)
+    case promoClicked(source: ExtensionsPromoSource, offer: PasswordManagerPromoOffer)
+    case promoDismissed(source: ExtensionsPromoSource, offer: PasswordManagerPromoOffer)
+
     // MARK: - CPM messaging breakage
 
     case cpmMessagingBreakage(tabs: String)
@@ -272,6 +278,12 @@ enum WebExtensionPixel: PixelKit.Event {
             return "web_extension_native_messaging_alert_shown_macos"
         case .nativeMessagingAlertLearnMoreClicked:
             return "web_extension_native_messaging_alert_learn_more_clicked_macos"
+        case .promoShown:
+            return "web_extension_promo_shown_macos"
+        case .promoClicked:
+            return "web_extension_promo_clicked_macos"
+        case .promoDismissed:
+            return "web_extension_promo_dismissed_macos"
         }
     }
 
@@ -350,6 +362,15 @@ enum WebExtensionPixel: PixelKit.Event {
             return [Self.extensionParameterKey: pixelExtension.parameterValue, "source": source.rawValue]
         case .updatePermissionsPromptShown(let pixelExtension, let source):
             return [Self.extensionParameterKey: pixelExtension.parameterValue, "source": source.rawValue]
+        case .promoShown(let source, let offer),
+             .promoClicked(let source, let offer),
+             .promoDismissed(let source, let offer):
+            switch offer {
+            case .install(let listing, _):
+                return ["source": source.rawValue, "offer": "install", Self.extensionParameterKey: listing.entry.rawValue]
+            case .discover:
+                return ["source": source.rawValue, "offer": "discover"]
+            }
         case .installedCount(let installed, let enabled):
             return ["count": Self.countBucket(installed), "enabled_count": Self.countBucket(enabled)]
         case .killSwitchDisabled(let count):
@@ -379,7 +400,8 @@ enum WebExtensionPixel: PixelKit.Event {
              .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled, .retained14Days, .churned14Days, .installedCount,
              .getClicked, .detailsOpened, .publisherLinkClicked, .learnMoreClicked, .learnMoreRemoteDisableClicked, .toolbarClicked,
              .updatePermissionsPromptShown, .updatePermissionsAccepted, .updatePermissionsRemoveClicked, .updatePermissionsAcceptFailed,
-             .nativeMessagingBlocked, .nativeMessagingAlertShown, .nativeMessagingAlertLearnMoreClicked:
+             .nativeMessagingBlocked, .nativeMessagingAlertShown, .nativeMessagingAlertLearnMoreClicked,
+             .promoShown, .promoClicked, .promoDismissed:
             return .none
         default:
             return .platformDefault
@@ -397,6 +419,16 @@ enum NativeMessagingAlertSource: String {
     case permissionRequest = "permission_request"
     /// The toolbar button of an extension that requires native messaging, such as 1Password.
     case toolbarClick = "toolbar_click"
+}
+
+/// The surface showing a password manager extensions promo.
+enum ExtensionsPromoSource: String {
+    case settings
+    case importSummary = "import_summary"
+    case passwordsEmptyState = "passwords_empty_state"
+    case addressBarSuggestions = "address_bar_suggestions"
+    case autofillDropdown = "autofill_dropdown"
+    case newTabPage = "new_tab_page"
 }
 
 /// What showed the prompt asking to accept the permissions an update added.

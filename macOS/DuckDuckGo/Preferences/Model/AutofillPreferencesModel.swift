@@ -258,6 +258,16 @@ final class AutofillPreferencesModel: ObservableObject {
         extensionsPromo.dismiss()
     }
 
+    @MainActor
+    func reportExtensionsPromoShown() {
+        extensionsPromo.reportShown()
+    }
+
+    @MainActor
+    func reportExtensionsPromoClicked() {
+        extensionsPromo.reportClicked()
+    }
+
     // MARK: - Password Manager
 
     @MainActor

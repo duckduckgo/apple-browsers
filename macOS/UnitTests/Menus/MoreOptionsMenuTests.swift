@@ -45,6 +45,7 @@ final class MoreOptionsMenuTests: XCTestCase {
     var dockCustomizer: DockCustomizerMock!
     var videoPresenter: CapturingAddToDockVideoPresenter!
     var addToDockPixelFiring: PixelKitMock!
+    var pixelFiring: PixelKitMock!
     var mockSubscriptionManager: SubscriptionManagerMock!
 
     private var mockFreemiumDBPPresenter: MockFreemiumDBPPresenter! = .init()
@@ -71,6 +72,7 @@ final class MoreOptionsMenuTests: XCTestCase {
         dockCustomizer.addToDock()
         videoPresenter = CapturingAddToDockVideoPresenter()
         addToDockPixelFiring = PixelKitMock()
+        pixelFiring = PixelKitMock()
         defaultBrowserProvider.isDefault = true
         mockFeatureFlagger = MockFeatureFlagger()
         mockSubscriptionManager = SubscriptionManagerMock()
@@ -93,6 +95,7 @@ final class MoreOptionsMenuTests: XCTestCase {
         dockCustomizer = nil
         videoPresenter = nil
         addToDockPixelFiring = nil
+        pixelFiring = nil
         fireproofDomains = nil
         internalUserDecider = nil
         mockFeatureFlagger = nil
@@ -150,6 +153,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                           freeTrialBadgePersistor: freeTrialBadgePersistor,
                                           winBackOfferVisibilityManager: mockWinBackOfferVisibilityManager,
                                           webExtensionAvailability: MockWebExtensionAvailability(isExtensionManagementAvailable: isExtensionManagementAvailable),
+                                          pixelFiring: pixelFiring,
                                           addToDockMenuAction: AddToDockMenuAction(dockCustomization: dockCustomizer,
                                                                                    featureFlagger: mockFeatureFlagger,
                                                                                    videoPresenter: videoPresenter,
@@ -508,6 +512,7 @@ final class MoreOptionsMenuTests: XCTestCase {
         moreOptionsMenu.performActionForItem(at: moreOptionsMenu.indexOfItem(withTitle: UserText.extensionsSettingsTitle))
 
         XCTAssertTrue(capturingActionDelegate.optionsButtonMenuRequestedExtensionsPreferencesCalled)
+        XCTAssertEqual(pixelFiring.actualFireCalls, [ExpectedFireCall(pixel: MoreOptionsMenuPixel.extensionsActionClicked, frequency: .daily)])
     }
 
     // MARK: Preferences

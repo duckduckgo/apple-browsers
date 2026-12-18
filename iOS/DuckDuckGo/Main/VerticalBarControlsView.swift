@@ -45,6 +45,21 @@ final class VerticalBarControlsView: UIView {
         var bottom: [ButtonGroup]
     }
 
+    /// How the top groups share the column when the keyboard leaves little room.
+    enum TopArrangement: Equatable {
+        /// Each group in its own capsule.
+        case separate
+        /// All the top buttons in one capsule, which is shorter, so More still fits below.
+        case combined
+        /// Only the first group stays; the rest move into More.
+        case firstOnly
+    }
+
+    struct ColumnLayout: Equatable {
+        var topArrangement: TopArrangement
+        var bottomFits: Bool
+    }
+
     private struct Capsule {
         let stack = VerticalBarControlsView.makeStack()
         /// Glass keeps the controls legible over the page, which runs under the column.
@@ -56,6 +71,7 @@ final class VerticalBarControlsView: UIView {
     }
 
     private var buttons = Buttons(top: [], bottom: [])
+    private var appliedTopArrangement = TopArrangement.separate
     private var topCapsules: [Capsule] = []
     private var bottomCapsules: [Capsule] = []
     /// What the More button offers: the bottom controls, while they don't fit.
@@ -144,6 +160,7 @@ final class VerticalBarControlsView: UIView {
     func setButtons(_ buttons: Buttons) {
         let buttons = Buttons(top: buttons.top.filter { !$0.buttons.isEmpty }, bottom: buttons.bottom.filter { !$0.buttons.isEmpty })
         self.buttons = buttons
+        appliedTopArrangement = .separate
         syncCapsules(&topCapsules, with: buttons.top, tint: topCapsuleTint)
         syncCapsules(&bottomCapsules, with: buttons.bottom, tint: nil)
         setNeedsLayout()
@@ -176,19 +193,20 @@ final class VerticalBarControlsView: UIView {
         let bottomBottom = min(columnContentBottom(in: column), keyboardLayoutGuide.layoutFrame.minY - Metrics.edgePadding)
         let available = bottomBottom - topTop
 
-        let topSizes = topCapsules.map(Self.capsuleSize)
         let bottomSizes = bottomCapsules.map(Self.capsuleSize)
         let overflowHeight = Self.capsuleSize(of: overflowStack).height
+        let layout = Self.columnLayout(topGroupHeights: buttons.top.map { $0.buttons.map(Self.fittingHeight) },
+                                       bottomHeight: Self.stackedHeight(bottomSizes.map(\.height)),
+                                       overflowHeight: overflowHeight,
+                                       available: available)
+        applyTopArrangement(layout.topArrangement)
+        let topSizes = topCapsules.map(Self.capsuleSize)
         let topHeight = Self.stackedHeight(topSizes.map(\.height))
 
-        func fits(bottomHeight: CGFloat) -> Bool {
-            let gap = topHeight > 0 && bottomHeight > 0 ? Metrics.edgePadding : 0
-            return topHeight + gap + bottomHeight <= available
-        }
-
-        let bottomFits = fits(bottomHeight: Self.stackedHeight(bottomSizes.map(\.height)))
-        overflowViews = bottomFits ? [] : buttons.bottom.flatMap(\.buttons)
-        let overflowFits = bottomFits || fits(bottomHeight: overflowHeight)
+        let bottomFits = layout.bottomFits
+        let foldedTopViews = layout.topArrangement == .firstOnly ? buttons.top.dropFirst().flatMap(\.buttons) : []
+        overflowViews = bottomFits ? [] : foldedTopViews + buttons.bottom.flatMap(\.buttons)
+        let overflowFits = bottomFits || Self.fits(topHeight: topHeight, bottomHeight: overflowHeight, available: available)
 
         var nextTop = topTop
         for (index, capsule) in topCapsules.enumerated() {
@@ -207,6 +225,51 @@ final class VerticalBarControlsView: UIView {
         place(overflowCapsule, around: overflowStack, size: overflowSize, centerX: column.midX, top: bottomBottom - overflowSize.height)
         overflowCapsule.isHidden = overflowViews.isEmpty
         overflowCapsule.alpha = overflowFits ? 1 : 0
+    }
+
+    /// Decides what the column shows, from the heights of the buttons in each top group.
+    static func columnLayout(topGroupHeights: [[CGFloat]],
+                             bottomHeight: CGFloat,
+                             overflowHeight: CGFloat,
+                             available: CGFloat) -> ColumnLayout {
+        let groups = topGroupHeights.filter { !$0.isEmpty }
+        let separateHeight = stackedHeight(groups.map(capsuleHeight))
+        if fits(topHeight: separateHeight, bottomHeight: bottomHeight, available: available) {
+            return ColumnLayout(topArrangement: .separate, bottomFits: true)
+        }
+        guard groups.count > 1, !fits(topHeight: separateHeight, bottomHeight: overflowHeight, available: available) else {
+            return ColumnLayout(topArrangement: .separate, bottomFits: false)
+        }
+        let combinedHeight = capsuleHeight(groups.flatMap { $0 })
+        if fits(topHeight: combinedHeight, bottomHeight: overflowHeight, available: available) {
+            return ColumnLayout(topArrangement: .combined, bottomFits: false)
+        }
+        return ColumnLayout(topArrangement: .firstOnly, bottomFits: false)
+    }
+
+    private static func fits(topHeight: CGFloat, bottomHeight: CGFloat, available: CGFloat) -> Bool {
+        let gap = topHeight > 0 && bottomHeight > 0 ? Metrics.edgePadding : 0
+        return topHeight + gap + bottomHeight <= available
+    }
+
+    private static func capsuleHeight(_ buttonHeights: [CGFloat]) -> CGFloat {
+        buttonHeights.reduce(0, +) + Metrics.spacing * CGFloat(max(buttonHeights.count - 1, 0)) + Metrics.capsulePadding * 2
+    }
+
+    private static func fittingHeight(of view: UIView) -> CGFloat {
+        view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+    }
+
+    private func applyTopArrangement(_ arrangement: TopArrangement) {
+        guard arrangement != appliedTopArrangement else { return }
+        appliedTopArrangement = arrangement
+        let groups: [ButtonGroup]
+        switch arrangement {
+        case .separate: groups = buttons.top
+        case .combined: groups = [ButtonGroup(buttons: buttons.top.flatMap(\.buttons))]
+        case .firstOnly: groups = Array(buttons.top.prefix(1))
+        }
+        syncCapsules(&topCapsules, with: groups, tint: topCapsuleTint)
     }
 
     private func overflowActions() -> [UIMenuElement] {

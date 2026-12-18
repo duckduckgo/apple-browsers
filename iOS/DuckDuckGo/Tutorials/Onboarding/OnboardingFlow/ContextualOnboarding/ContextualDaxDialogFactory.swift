@@ -117,7 +117,7 @@ final class ContextualDaxDialogFactory: ContextualDaxDialogsFactory {
             )
         }
 
-        let hostingController = UIHostingController(rootView: rootView)
+        let hostingController = ContextualDaxDialogHostingController(rootView: rootView)
         if #available(iOS 16.0, *) {
             hostingController.sizingOptions = [.intrinsicContentSize]
         }
@@ -185,6 +185,7 @@ private extension ContextualDaxDialogFactory {
                 onManualDismiss: onManualDismiss
             )
         }
+        .verticalBarContentPadding()
         .applyAnimatedContextualOnboardingBackground(backgroundType: .tryASearchCompleted)
         .onFirstAppear { [weak self] in
             self?.contextualOnboardingPixelReporter.measureScreenImpression(event: afterSearchPixelEvent)
@@ -218,6 +219,7 @@ private extension ContextualDaxDialogFactory {
             viewModel: viewModel,
             onManualDismiss: onManualDismiss
         )
+        .verticalBarContentPadding()
         .applyAnimatedContextualOnboardingBackground(backgroundType: .tryVisitingASiteNTP)
         .onFirstAppear { [weak self] in
             self?.contextualOnboardingLogic.setTryVisitSiteMessageSeen()
@@ -273,6 +275,7 @@ private extension ContextualDaxDialogFactory {
             },
             onManualDismiss: onManualDismiss
         )
+        .verticalBarContentPadding()
         .applyAnimatedContextualOnboardingBackground(backgroundType: .trackers)
         .onAppear { [weak delegate] in
             delegate?.didShowContextualOnboardingTrackersDialog()
@@ -313,6 +316,7 @@ private extension ContextualDaxDialogFactory {
         return OnboardingConditionalCenteredScrollableContainerView {
             OnboardingRebranding.OnboardingFireDialog(title: title, message: message, onManualDismiss: onManualDismiss)
         }
+        .verticalBarContentPadding()
         .applyAnimatedContextualOnboardingBackground(backgroundType: backgroundType)
         .onFirstAppear { [weak self] in
             guard let self else { return }
@@ -356,6 +360,7 @@ private extension ContextualDaxDialogFactory {
                 onManualDismiss: onManualDismiss
             )
         }
+        .verticalBarContentPadding()
         .applyAnimatedContextualOnboardingBackground(backgroundType: .endOfJourney)
         .onFirstAppear { [weak self] in
             self?.contextualOnboardingLogic.setFinalOnboardingDialogSeen()
@@ -426,4 +431,75 @@ extension DefaultDaxDialogsSettings: ContextualOnboardingSettings {
         tryVisitASiteShown
     }
 
+}
+
+// MARK: - iPhone Duo vertical bar
+
+/// The dialogs' background ignores the horizontal safe area so it can fill the tab, which on
+/// iPhone Duo also puts the dialog under the vertical bar. This pads the content clear of the bar.
+final class ContextualDaxDialogHostingController: UIHostingController<AnyView> {
+
+    private let verticalBarInsets: VerticalBarContentInsets
+
+    override init(rootView: AnyView) {
+        let verticalBarInsets = VerticalBarContentInsets()
+        self.verticalBarInsets = verticalBarInsets
+        super.init(rootView: AnyView(VerticalBarContentInsetsProvider(insets: verticalBarInsets, content: rootView)))
+    }
+
+    @MainActor required dynamic init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let insets = BrowserToolbarView.verticalBarInsets(in: view)
+        if verticalBarInsets.left != insets.left || verticalBarInsets.right != insets.right {
+            verticalBarInsets.left = insets.left
+            verticalBarInsets.right = insets.right
+        }
+    }
+}
+
+private final class VerticalBarContentInsets: ObservableObject {
+    @Published var left: CGFloat = 0
+    @Published var right: CGFloat = 0
+}
+
+private struct VerticalBarContentInsetsProvider: View {
+    @ObservedObject var insets: VerticalBarContentInsets
+    let content: AnyView
+
+    var body: some View {
+        content.environment(\.verticalBarContentInsets, (insets.left, insets.right))
+    }
+}
+
+private struct VerticalBarContentInsetsKey: EnvironmentKey {
+    static let defaultValue: (left: CGFloat, right: CGFloat) = (0, 0)
+}
+
+private extension EnvironmentValues {
+    var verticalBarContentInsets: (left: CGFloat, right: CGFloat) {
+        get { self[VerticalBarContentInsetsKey.self] }
+        set { self[VerticalBarContentInsetsKey.self] = newValue }
+    }
+}
+
+private struct VerticalBarContentPadding: ViewModifier {
+    @Environment(\.verticalBarContentInsets) private var insets
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    func body(content: Content) -> some View {
+        let isRightToLeft = layoutDirection == .rightToLeft
+        content
+            .padding(.leading, isRightToLeft ? insets.right : insets.left)
+            .padding(.trailing, isRightToLeft ? insets.left : insets.right)
+    }
+}
+
+private extension View {
+    func verticalBarContentPadding() -> some View {
+        modifier(VerticalBarContentPadding())
+    }
 }

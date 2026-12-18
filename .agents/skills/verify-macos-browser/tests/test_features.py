@@ -86,7 +86,10 @@ class FeatureMap(unittest.TestCase):
     def test_every_listed_file_follows_the_contract(self):
         for name in listed():
             with self.subTest(name):
-                self.assertEqual(problems(read(name)), [])
+                text = read(name)
+                self.assertEqual(problems(text), [])
+                for path in re.findall(r"\]\((\.\.?/[^)]+)\)", text):
+                    self.assertTrue(os.path.exists(os.path.join(FEATURES, path)), path)
 
     def test_sub_feature_ids_are_unique_across_the_map(self):
         ids = [i for n in listed() for i in re.findall(r"^- `([a-z0-9-]+)`", read(n).split("## How to get", 1)[0], re.M)]

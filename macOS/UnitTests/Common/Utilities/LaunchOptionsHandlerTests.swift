@@ -44,6 +44,17 @@ final class LaunchOptionsHandlerTests: XCTestCase {
         super.tearDown()
     }
 
+    func testBuiltInDisplayRequiresExplicitAuthenticatedAutomation() {
+        let arguments: [String: Any] = ["automationPort": 8788, "verifyBuiltInDisplay": "YES"]
+        let environment = ["AUTOMATION_TOKEN": "token"]
+        XCTAssertFalse(makeHandler(arguments: arguments, environment: environment).usesBuiltInDisplay)
+        buildType.isDebugBuild = true
+        XCTAssertFalse(makeHandler(arguments: arguments, environment: [:]).usesBuiltInDisplay)
+        XCTAssertFalse(makeHandler(arguments: ["automationPort": 8788], environment: environment).usesBuiltInDisplay)
+        XCTAssertFalse(makeHandler(arguments: ["verifyBuiltInDisplay": "YES"], environment: environment).usesBuiltInDisplay)
+        XCTAssertTrue(makeHandler(arguments: arguments, environment: environment).usesBuiltInDisplay)
+    }
+
     func testWebDriverAutomationSessionIsEnabledForDebugBuildWithValidPort() {
         buildType.isDebugBuild = true
 

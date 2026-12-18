@@ -104,6 +104,7 @@ Keep implementation details out; name user paths, stable handles, required state
   - [Chrome Web Store](./web-extensions-chrome-web-store.md): extensions the user adds from the store page or
     Settings → Password Manager Extensions, the Internal override, toolbar buttons, removal and updates (examples
     `t10_cws_install`, `t11_cws_update`).
+- [Personal Information Removal](./pir.md): local dashboard entry and handshake (example `t13_pir_dashboard`), profile scan requirements and an optional broker diagnostic.
 
 ## Not verifiable yet
 
@@ -118,8 +119,6 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - `How to recognize it`: the entry points and source folders, so a change that touches the feature is caught.
 - `What to do instead`: the report's `unverified` line.
 
-- [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the
-  background agent (broker runs: the `ddg-check-pir` skill).
 - [Subscriptions](./subscriptions.md): buying, signing in, restoring and managing the subscription, and everything
   it unlocks.
 - [Touch ID and password prompts](./device-authentication.md): the prompt before passwords, cards, export and some

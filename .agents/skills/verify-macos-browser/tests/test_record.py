@@ -18,6 +18,7 @@ VERIFY = os.path.join(SKILL, "scripts", "verify.sh")
 # Writes a movie as screencapture does on a Retina screen: 60 frames a second while the screen changes, none while
 # it is still (from 1 s to 2 s), 3 s in all.
 GENERATE = r'''import AVFoundation
+import CoreImage
 let a = CommandLine.arguments, w = Int(a[2])!, h = Int(a[3])!
 let writer = try! AVAssetWriter(outputURL: URL(fileURLWithPath: a[1]), fileType: .mov)
 let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -33,8 +34,17 @@ for i in Array(0..<60) + Array(120..<180) {
     var frame: CVPixelBuffer?
     CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &frame)
     CVPixelBufferLockBaseAddress(frame!, [])
-    memset(CVPixelBufferGetBaseAddress(frame!), Int32(i), CVPixelBufferGetDataSize(frame!))
+    let base = CVPixelBufferGetBaseAddress(frame!)!
+    let half = CVPixelBufferGetBytesPerRow(frame!) * h / 2
+    memset(base, 255, half * 2)
+    if a[4] != "blank" { memset(base, 0, half) }
     CVPixelBufferUnlockBaseAddress(frame!, [])
+    if i == 0 {
+        let image = CIImage(cvPixelBuffer: frame!).settingAlphaOne(in: CGRect(x: 0, y: 0, width: w, height: h))
+        let reference = a[4] == "other" ? image.oriented(.down) : image
+        try! CIContext().writePNGRepresentation(of: reference, to: URL(fileURLWithPath: a[5]), format: .RGBA8,
+                                                colorSpace: CGColorSpaceCreateDeviceRGB())
+    }
     adaptor.append(frame!, withPresentationTime: CMTime(value: Int64(i) * 10, timescale: 600))
 }
 input.markAsFinished()
@@ -80,15 +90,25 @@ class RecordStopTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.home)
 
-    def stop(self, width=2560, height=1440):
-        subprocess.run([self.generate, self.mov, str(width), str(height)], check=True)
+    def stop(self, width=2560, height=1440, frame="match"):
+        reference = os.path.join(self.run_dir, ".recording-window.png")
+        subprocess.run([self.generate, self.mov, str(width), str(height), frame, reference], check=True)
         return subprocess.run([VERIFY, "record", "rec-test", "stop"], capture_output=True, text=True, timeout=120,
                               env={**os.environ, "VERIFY_MACOS_HOME": self.home, "VERIFY_RUN_DIR": self.run_dir})
+
+    def test_blank_movie_is_rejected(self):
+        self.assertIn("No matching app window", self.stop(256, 144, "blank").stdout)
+        self.assertFalse(os.path.exists(self.mp4))
+
+    def test_unrelated_movie_is_rejected(self):
+        self.assertIn("No matching app window", self.stop(256, 144, "other").stdout)
+        self.assertFalse(os.path.exists(self.mp4))
 
     def test_a_retina_screen_is_scaled_to_2048_wide_at_30_frames_a_second(self):
         p = self.stop()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertRegex(p.stdout, r"recording\.mp4 seconds=3\.0+ bytes=\d+")
+        self.assertIn("app-frame=yes", p.stdout)
         width, height, seconds, shortest = media_info(self.mp4)
         self.assertEqual((width, height), (2048, 1152))
         self.assertEqual(seconds, 3.0)

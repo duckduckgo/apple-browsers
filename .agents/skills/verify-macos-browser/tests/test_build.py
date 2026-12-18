@@ -4,6 +4,7 @@ Run: python3 -I -m unittest discover -s .agents/skills/verify-macos-browser/test
 """
 import json
 import os
+from pathlib import Path
 import signal
 import subprocess
 import sys
@@ -138,6 +139,43 @@ class BuildConfigurationTests(unittest.TestCase):
     def built(self):
         with open(os.path.join(self.home, "run", "build.json")) as f:
             return json.load(f)
+
+    def test_built_in_launch_rechecks_the_launch_display_and_keeps_automation(self):
+        scripts = Path(self.home, "scripts")
+        scripts.mkdir()
+        (scripts / "verify.sh").write_bytes(Path(VERIFY).read_bytes())
+        helper = Path(VHELP).read_text().replace('Path("/Applications")', 'Path(os.environ["VERIFY_MACOS_HOME"])')
+        self.assertNotIn("/Applications", helper)
+        (scripts / "vhelp.py").write_text(helper)
+        tools = scripts.parent / ".bin"
+        tools.mkdir()
+        for name, body in {
+            "ax": 'test "$*" = "check-launch 2" || exit 99; '
+                  'if [ "$EXTERNAL" = yes ]; then echo "saved window frame is not on the built-in display"; exit 2; fi',
+            "defaults": 'echo "$@" >> "$TRACE"',
+            "pgrep": "exit 1",
+            "open": 'echo "$@" >> "$TRACE"; echo "$@" >&2; exit 77',
+        }.items():
+            (tools / name).write_text("#!/bin/sh\n" + body + "\n")
+            (tools / name).chmod(0o755)
+        trace = Path(self.home, "trace")
+        env = dict(self.env, PATH=f"{tools}:{self.env['PATH']}", TRACE=str(trace), FAKE_XCODEBUILD="stale-cache")
+        command = ["bash", scripts / "verify.sh", "build", "local", self.repo, "--install-as", "Example",
+                   "--automation", "--built-in", "2"]
+        stopped = subprocess.run(command, env=dict(env, EXTERNAL="yes"), capture_output=True, text=True, timeout=60)
+        self.assertEqual(stopped.returncode, 2, stopped.stdout + stopped.stderr)
+        self.assertIn("saved window frame is not on the built-in display", stopped.stdout + stopped.stderr)
+        self.assertFalse(trace.exists())
+        result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("open exited 77", result.stdout + result.stderr)
+        self.assertNotIn("AUTOMATION_TOKEN", result.stdout + result.stderr)
+        self.assertIn(f"-n {self.home}/DuckDuckGo CI Example verify.app --env AUTOMATION_TOKEN=", trace.read_text())
+        self.assertIn("--args", trace.read_text())
+        self.assertIn("-automationPort", trace.read_text())
+        self.assertIn("-verifyBuiltInDisplay YES", trace.read_text())
+        self.assertIn("-AppleLocale", trace.read_text())
+        self.assertNotIn("NSWindow Frame MainWindow", trace.read_text())
 
     def test_ci_is_the_default(self):
         p, _ = self.build("stale-cache")

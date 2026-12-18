@@ -497,7 +497,11 @@ final class DataBrokerProtectionDebugMenu: NSMenu {
 
         window.contentViewController = viewController
         window.minSize = NSSize(width: 500, height: 400)
-        window.center()
+        if LaunchOptionsHandler().usesBuiltInDisplay {
+            guard MainWindow.placeOnBuiltInDisplay(window) else { return }
+        } else {
+            window.center()
+        }
         databaseBrowserWindowController = NSWindowController(window: window)
         databaseBrowserWindowController?.showWindow(nil)
         window.delegate = self

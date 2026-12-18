@@ -3,10 +3,13 @@
 
 Every command prints one line or JSON and exits 0 (ok), 1 (a check failed) or 2 (error / can't tell).
 """
+from contextlib import contextmanager
+import fcntl
 import glob
 import hashlib
 import json
 import os
+from pathlib import Path
 import plistlib
 import re
 import shutil
@@ -126,6 +129,90 @@ def cmd_hash(*paths):
         except OSError:
             out[os.path.basename(p)] = None
     print(json.dumps(out))
+
+
+def valid_install_name(name):
+    return isinstance(name, str) and re.fullmatch(r"[a-zA-Z0-9-]+", name)
+
+
+def installed_app(configuration, name):
+    if configuration not in ("CI", "Debug") or not valid_install_name(name):
+        raise SystemExit("Expected CI or Debug and a name containing letters, digits or hyphens.")
+    return Path("/Applications") / f"DuckDuckGo {configuration} {name} verify.app"
+
+
+def cmd_check_stopped(configuration, name):
+    require_stopped(installed_app(configuration, name))
+
+
+def require_stopped(app):
+    result = subprocess.run(["pgrep", "-f", "^" + re.escape(str(app)) + "/"],
+                            stdout=subprocess.DEVNULL)
+    if result.returncode == 0:
+        raise SystemExit(f"Quit {app.name} before continuing.")
+    if result.returncode != 1:
+        raise SystemExit(f"Could not check whether {app.name} is running.")
+
+
+@contextmanager
+def stopped_app(app):
+    path = app.with_name(f".{app.name}.lock")
+    with path.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if not os.path.samefile(lock.fileno(), path):
+                raise BlockingIOError
+        except (BlockingIOError, FileNotFoundError):
+            raise SystemExit(f"Another operation on {app.name} is in progress.")
+        try:
+            require_stopped(app)
+            yield
+        finally:
+            path.unlink()
+
+
+def replace_app(source, app):
+    staged = app.with_suffix(".app.new")
+    previous = app.with_suffix(".app.old")
+    if app.is_symlink() or previous.exists() or previous.is_symlink():
+        raise SystemExit(f"Check {app} and {previous} before installing.")
+    try:
+        if staged.is_symlink():
+            staged.unlink()
+        elif staged.exists():
+            shutil.rmtree(staged)
+        staged.mkdir()
+        subprocess.run(["ditto", source, staged], check=True, capture_output=True)
+        require_stopped(app)
+        if app.exists():
+            app.rename(previous)
+        try:
+            staged.rename(app)
+        except OSError:
+            if previous.exists():
+                previous.rename(app)
+            raise
+        if previous.exists():
+            shutil.rmtree(previous)
+    finally:
+        if staged.exists():
+            shutil.rmtree(staged)
+
+
+def cmd_install(name, source, display, *launch_args):
+    source = Path(source)
+    app = installed_app(source.parent.name, name)
+    if not os.access(source / "Contents/MacOS" / source.stem, os.X_OK):
+        die("Expected the built app.")
+    with stopped_app(app):
+        replace_app(source, app)
+        if launch_args:
+            ax = Path(__file__).resolve().parents[1] / ".bin/ax"
+            if subprocess.run([ax, "check-launch", *([display] if display else [])]).returncode:
+                raise SystemExit(2)
+            result = subprocess.run(["open", "-n", app, *launch_args], capture_output=True)
+            if result.returncode:
+                die(f"Could not launch {app.name} (open exited {result.returncode}).")
 
 
 def cmd_profiles(app, udid):
@@ -583,6 +670,7 @@ def cmd_reset(step, run_dir, verify_home, app_name):
 
 
 COMMANDS = {
+    "check-stopped": cmd_check_stopped, "install": cmd_install,
     "fingerprint": cmd_fingerprint, "hash": cmd_hash, "flag": cmd_flag, "mark": cmd_mark,
     "expect-pixel": cmd_expect_pixel, "expect-no-pixel": cmd_expect_no_pixel,
     "expect-wide-event": cmd_expect_wide_event, "ready": cmd_ready, "web": cmd_web, "manifest": cmd_manifest,

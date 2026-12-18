@@ -40,6 +40,7 @@
 set -euo pipefail
 
 BUNDLE_ID="com.duckduckgo.macos.browser.debug"
+export VERIFY_BUNDLE_ID="$BUNDLE_ID"
 # CI by default: it signs with Developer ID and a match profile, which has no device list, so the app runs on any Mac
 # or VM. Same .debug bundle id and app groups as Debug, and DEBUG in the app target. Xcode builds Swift packages in
 # release under CI: SPM_FORCE_DEBUG=1 (as macos_pr_checks.yml sets it) keeps DEBUG in AppKitExtensions and WideEvent,
@@ -75,7 +76,7 @@ APP_NAME="DuckDuckGo - verify-$topic"
 # /Applications, and launches a login item (the VPN agent) from the path it was first registered at, which a run's own
 # copy must therefore replace. The executable keeps the run's name.
 VM_APP="/Applications/DuckDuckGo - verify.app"
-mkdir -p "$RUN_DIR"
+mkdir -p "$RUN_DIR" "$VERIFY_HOME"
 VM=$(cat "$RUN_DIR/vm" 2>/dev/null || true)
 
 helper() {
@@ -144,7 +145,49 @@ ax() {
 }
 [[ -z "$VM" ]] && ax() {
     build_tool ax
+    if [[ -f "$RUN_DIR/recording.cut" ]] && grep -q "SCREEN UNAVAILABLE:" "$RUN_DIR/recording.cut"; then
+        cat "$RUN_DIR/recording.cut"; return 2
+    fi
     VERIFY_APP="verify-$topic" "$AX_BIN" "$@"
+}
+
+capture_builtin() {
+    local output=$1 pid stamp word
+    if [[ ! -f "$RUN_DIR/recording.pid" ]]; then
+        build_tool capture
+        "$SKILL_DIR/.bin/capture" "$(json_get "$RUN_DIR/launch.json" 'd["pid"]')" "$id" "$output"
+        return
+    fi
+    { read -r pid; read -r stamp; read -r word; } < "$RUN_DIR/recording.pid"
+    rm -f "$RUN_DIR/.frame.png"
+    [[ "$word" == "/.bin/capture" ]] && bash -c "$OURS_SH" verify "$pid" "$stamp" "$word" || return 2
+    kill -USR1 "$pid" || return 2
+    for _ in $(seq 60); do
+        if [[ -s "$RUN_DIR/.frame.png" ]]; then mv "$RUN_DIR/.frame.png" "$output"; return; fi
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    echo "Missing app frame: $(tail -c 300 "$RUN_DIR/recording.log")" >&2
+    return 2
+}
+
+capture_window() {
+    window=$(ax winrect "${display:-main}" capture) || { echo "$window" >&2; exit 2; }
+    read -r rect id <<< "$window"
+    [[ "$id" =~ ^[0-9]+$ ]] || { echo "No app window ID"; exit 2; }
+    export VERIFY_WINDOW_IMAGE="$RUN_DIR/$1"
+    if [[ -n "$VM" ]]; then
+        on_target 'screencapture -x -o -l"$1" ~/verify/shot.png' "$id"
+        scp -q "${SSH_OPTS[@]}" "$VM:verify/shot.png" "$VERIFY_WINDOW_IMAGE"
+    else
+        if [[ -n "${display:-}" ]]; then
+            capture_builtin "$VERIFY_WINDOW_IMAGE" || exit 2
+        else
+            screencapture -x -o -l"$id" "$VERIFY_WINDOW_IMAGE"
+        fi
+        current=$(ax winrect "${display:-main}" "$rect") || { echo "$current" >&2; exit 2; }
+        [[ "$current" == "$window" ]] || { echo "App window changed before capture"; exit 2; }
+    fi
 }
 
 # sha256 of the binary and its .debug.dylib, as vhelp hash prints them.
@@ -195,14 +238,21 @@ launch_app() {
     local launch_args=(-NSConstraintBasedLayoutVisualizeMutuallyExclusiveConstraints YES -SUEnableAutomaticChecks NO
                        -com.apple.CoreData.ConcurrencyDebug 1
                        -AppleLanguages "($language)" -AppleLocale "$locale" -isInternalUser true)
-    local open_env=() launched first predicate ready front
+    local install_as=${install_as:-} builtin_display=${builtin_display:-} open_args=() open_env=() launched first predicate ready front
     if [[ "$port" != null ]]; then
         launch_args+=(-automationPort "$port")
+        if [[ -n "$builtin_display" ]]; then launch_args+=(-verifyBuiltInDisplay YES); fi
         open_env=(--env "AUTOMATION_TOKEN=$(cat "$RUN_DIR/automation_token")")
     fi
-    # Prints the launch time on the target's clock (logs and doctor compare against it).
-    launched=$(on_target 'app=$1; shift; app=${app/#\~/$HOME}; date +%s; open -a "$app" "$@" >&2 || true' \
-        "$target_app" ${open_env[@]+"${open_env[@]}"} --args "${launch_args[@]}")
+    open_args=(${open_env[@]+"${open_env[@]}"} --args "${launch_args[@]}")
+    if [[ -n "$install_as" ]]; then
+        launched=$(date +%s)
+        helper install "$install_as" "$app" "$builtin_display" "${open_args[@]}"
+    else
+        [[ -n "$VM" ]] || ax check-launch ${builtin_display:+"$builtin_display"}
+        launched=$(on_target 'app=$1; shift; app=${app/#\~/$HOME}; date +%s; open -a "$app" "$@" >&2 || true' \
+            "$target_app" "${open_args[@]}")
+    fi
     pid=""
     for _ in $(seq 60); do pid=$(app_pid); [[ -n "$pid" ]] && break; sleep 1; done
     local amfi="is the app signed with Developer ID?"
@@ -358,11 +408,14 @@ vm)
     echo "vm=$VM macOS $macos (reset: $(grep -c $'\tok$' <<< "$out") of $(grep -c $'^check\t' <<< "$out") checks ok)"
     ;;
 build)
+    install_as=""; builtin_display=""
     worktree="."; automation=0; language="en"; locale="en_US"; skip_onboarding=1; launch=1
     if [[ $# -gt 0 && "$1" != --* ]]; then worktree=$1; shift; fi
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --automation) automation=1 ;;
+            --install-as) install_as=${2:?--install-as needs a name}; shift ;;
+            --built-in) builtin_display=$2; shift ;;
             --language) language=$2; shift ;;
             --locale) locale=$2; shift ;;
             --keep-onboarding) skip_onboarding=0 ;;
@@ -374,11 +427,20 @@ build)
     done
     [[ "$CONFIGURATION" == CI || "$CONFIGURATION" == Debug ]] \
         || { echo "build: --configuration must be CI or Debug, not $CONFIGURATION"; exit 64; }
+    if [[ -n "$VM" && -n "$install_as$builtin_display" ]]; then
+        echo "--install-as and --built-in require --target mac"; exit 64
+    fi
+    [[ -z "$install_as" ]] || helper check-stopped "$CONFIGURATION" "$install_as"
     worktree=$(cd "$worktree" && pwd)
     resolved=$(resolve_derived_data "$worktree")
     DERIVED_DATA=${resolved%%	*}
     echo "DerivedData: $DERIVED_DATA (${resolved#*	})"
-    pid=$(app_pid); if [[ -n "$pid" ]]; then on_target 'kill "$1"' "$pid"; sleep 1; fi
+    pid=$(app_pid)
+    if [[ -n "$pid" ]]; then
+        [[ -z "$install_as" ]] || { echo "Quit $APP_NAME before continuing." >&2; exit 2; }
+        on_target 'kill "$1"' "$pid"
+        sleep 1
+    fi
     stop_stream
     rm -f "$RUN_DIR"/{launch.json,mark.json,pixels.ndjson,pixels.json,vm-wide.jsonl,wide-events.json,pixel_stream.err}
     # One build at a time: parallel topics share DerivedData. Only the drive in the VMs runs in parallel.
@@ -584,14 +646,25 @@ ax)
     ;;
 shot)
     name=${1:?shot needs a name}
-    [[ "$(ax front)" == "yes" ]] || { echo "NOT FRONTMOST: no screenshot taken (it could capture another app)"; exit 1; }
-    rect=$(ax winrect)
+    display=${2:-}
+    build_tool shrink
+    shot="$RUN_DIR/$name.png"
     if [[ -n "$VM" ]]; then
-        on_target 'screencapture -x -R"$1" ~/verify/shot.png' "$rect"
-        scp -q "${SSH_OPTS[@]}" "$VM:verify/shot.png" "$RUN_DIR/$name.png"
+        capture_window "$name.png"
+    elif [[ -n "$display" ]]; then
+        trap 'rm -f "$RUN_DIR/.window.png" "$RUN_DIR/.shot.png"' EXIT
+        capture_window ".window.png"
+        capture_builtin "$RUN_DIR/.shot.png" || exit 2
+        current=$(ax winrect "$display" capture) || { echo "$current" >&2; exit 2; }
+        [[ "$current" == "$window" ]] || { echo "App window changed before capture"; exit 2; }
+        shot="$RUN_DIR/.shot.png"
     else
-        screencapture -x -R"$rect" "$RUN_DIR/$name.png"
+        capture_window ".window.png"
+        trap 'rm -f "$VERIFY_WINDOW_IMAGE"' EXIT
+        screencapture -x -R"$rect" "$shot"
     fi
+    "$SKILL_DIR/.bin/shrink" "$shot" || { rm -f "$shot"; exit 2; }
+    if [[ -n "$display" ]]; then mv "$shot" "$RUN_DIR/$name.png"; fi
     echo "$RUN_DIR/$name.png"
     ;;
 record)
@@ -603,25 +676,43 @@ record)
         [[ -f "$RUN_DIR/recording.pid" ]] && { echo "ALREADY RECORDING"; exit 2; }
         rm -f "$RUN_DIR"/recording.{mov,mp4,log,cut}
         if [[ -n "$VM" ]]; then
+            ax winrect main > /dev/null || { echo "No visible app window on the VM display"; exit 2; }
             on_target 'rm -f ~/verify/recording.*; cd ~; nohup screencapture -v -x "$1" > verify/recording.log 2>&1 &
                        set -- $! screencapture; '"$IDENTITY_SH" "$mov" > "$RUN_DIR/recording.pid"
         else
-            [[ "$(ax front)" == "yes" ]] || { echo "NOT FRONTMOST: not recording (it could capture another app)"; exit 1; }
-            rect=$(ax winrect)
-            nohup screencapture -v -x -R"$rect" "$mov" > "$RUN_DIR/recording.log" 2>&1 &
-            recorder=$!; record_pid recording.pid "$recorder" screencapture
+            display=${2:-}
+            capture_window ".recording-window.png"
+            if [[ -n "$display" ]]; then
+                build_tool capture
+                owner=$(json_get "$RUN_DIR/launch.json" 'd["pid"]')
+                nohup "$SKILL_DIR/.bin/capture" "$owner" "$id" "$mov" </dev/null > "$RUN_DIR/recording.log" 2>&1 &
+                recorder=$!; record_pid recording.pid "$recorder" "/.bin/capture"
+            else
+                nohup screencapture -v -x -R"$rect" "$mov" > "$RUN_DIR/recording.log" 2>&1 &
+                recorder=$!; record_pid recording.pid "$recorder" screencapture
+            fi
             # Stop when the app leaves the front or its window leaves the recorded rectangle (moved, resized, closed):
             # either way whatever is behind could show. stop then trims the movie to the last moment all was well.
-            # shortcut: a whole-second clock (bash 3.2) and a 0.25 s poll, hence the 2 s margin; ScreenCaptureKit's
-            # window-only capture would need neither, if a window moved over the app's rectangle must never show.
             (
                 start=$(date +%s); last=$start
                 while kill -0 "$recorder" 2>/dev/null; do
                     why=
-                    [[ "$(ax front 2>/dev/null)" == yes ]] || why="another app came in front"
-                    [[ -n "$why" || "$(ax winrect 2>/dev/null)" == "$rect" ]] || why="the app's window moved, resized or closed"
+                    if ! current=$(ax winrect "${display:-main}" "$rect" 2>/dev/null); then
+                        why="${current:-cannot read the app windows}"
+                    elif [[ -z "$display" && "$current" != "$window" ]]; then
+                        why="the app's window moved, resized or closed"
+                    fi
                     if [[ -z "$why" ]]; then last=$(date +%s)
-                    else kill -INT "$recorder"; echo "$(( last - start - 2 )) $why" > "$RUN_DIR/recording.cut"; break; fi
+                    else
+                        echo "$(( last - start - 2 )) $why" > "$RUN_DIR/recording.cut"
+                        if [[ -f "$RUN_DIR/recording.pid" ]]; then
+                            { read -r pid; read -r stamp; read -r word; } < "$RUN_DIR/recording.pid"
+                            if [[ "$pid" == "$recorder" ]] && bash -c "$OURS_SH" verify "$pid" "$stamp" "$word"; then
+                                kill -INT "$pid"
+                            fi
+                        fi
+                        break
+                    fi
                     sleep 0.25
                 done
             ) < /dev/null > /dev/null 2>&1 &
@@ -636,25 +727,49 @@ record)
             else echo "RECORDER EXITED: $(tail -c 300 "$RUN_DIR/recording.log" 2>/dev/null)"; fi
             exit 2
         fi
+        if [[ -n "${display:-}" ]]; then
+            for _ in $(seq 60); do
+                grep -qx started "$RUN_DIR/recording.log" && break
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 1
+            done
+            if ! grep -qx started "$RUN_DIR/recording.log"; then
+                stop_recorder || true
+                echo "RECORDER NOT READY: $(tail -c 300 "$RUN_DIR/recording.log")"
+                exit 2
+            fi
+        fi
         echo "recording${VM:+ in $VM}"
         ;;
     stop)
         [[ -f "$RUN_DIR/recording.pid" ]] || { echo "NOT RECORDING"; exit 2; }
-        stop_recorder || echo "the recorder did not stop within 30 s and was killed"
+        frame=no
+        if [[ -z "$VM" ]]; then
+            export VERIFY_WINDOW_IMAGE="$RUN_DIR/.recording-window.png"
+            trap 'rm -f "$VERIFY_WINDOW_IMAGE"' EXIT
+            frame=yes
+        fi
+        filtered=$(sed -n '3p' "$RUN_DIR/recording.pid")
+        stop_recorder || { echo "the recorder did not stop within 30 s and was killed"; exit 2; }
+        if [[ "$filtered" == "/.bin/capture" && ! -f "$RUN_DIR/recording.cut" ]] && ! grep -qx finished "$RUN_DIR/recording.log"; then
+            echo "INCOMPLETE RECORDING: $(tail -c 300 "$RUN_DIR/recording.log")"
+            exit 2
+        fi
         if [[ -n "$VM" ]]; then
             scp -q "${SSH_OPTS[@]}" "$VM:verify/recording.log" "$RUN_DIR/recording.log" 2>/dev/null || true
             scp -q "${SSH_OPTS[@]}" "$VM:$mov" "$RUN_DIR/recording.mov" 2>/dev/null || true
             on_target 'rm -f ~/verify/recording.*'
             mov="$RUN_DIR/recording.mov"
         fi
-        [[ -s "$mov" ]] || { echo "NO MOVIE: the recorder wrote nothing: $(tail -c 300 "$RUN_DIR/recording.log" 2>/dev/null)"; exit 2; }
         trim=()
         if [[ -f "$RUN_DIR/recording.cut" ]]; then
             read -r cut why < "$RUN_DIR/recording.cut"
+            echo "CUT: $why"
             # The cut keeps only whole seconds before it, minus the margin: nothing left means no movie, not a broken one.
-            (( cut > 0 )) || { rm -f "$mov"; echo "CUT: $why before a whole second could be kept; no movie"; exit 1; }
+            (( cut > 0 )) || { rm -f "$mov"; echo "No whole second could be kept; no movie"; exit 1; }
             trim=("$cut")
         fi
+        [[ -s "$mov" ]] || { echo "NO MOVIE: the recorder wrote nothing: $(tail -c 300 "$RUN_DIR/recording.log" 2>/dev/null)"; exit 2; }
         # Small enough to upload (see shrink.swift), and read through AVFoundation, which proves it plays.
         build_tool shrink
         if ! err=$("$SKILL_DIR/.bin/shrink" "$mov" "$RUN_DIR/recording.mp4" ${trim[@]+"${trim[@]}"} 2>&1); then
@@ -665,8 +780,8 @@ record)
         rm -f "$mov"
         seconds=$(avmediainfo "$RUN_DIR/recording.mp4" --brief 2>/dev/null | sed -n 's/^Duration: \([0-9.]*\) seconds.*/\1/p')
         [[ -n "$seconds" ]] || { echo "UNPLAYABLE: recording.mp4 has no duration"; exit 2; }
-        echo "recording.mp4 seconds=$seconds bytes=$(stat -f %z "$RUN_DIR/recording.mp4")"
-        if [[ -f "$RUN_DIR/recording.cut" ]]; then echo "CUT: $why; the movie ends before that"; exit 1; fi
+        echo "recording.mp4 seconds=$seconds bytes=$(stat -f %z "$RUN_DIR/recording.mp4") app-frame=$frame"
+        if [[ -f "$RUN_DIR/recording.cut" ]]; then exit 1; fi
         ;;
     *) echo "record: start or stop"; exit 64 ;;
     esac
@@ -700,6 +815,15 @@ appearance)
     [[ "$want" == restore || "$now" == "$want" ]] || { echo "APPEARANCE NOT SET: wanted $want, read back $now"; exit 2; }
     ;;
 window)
+    if [[ ${1:-} == built-in ]]; then
+        [[ -z "$VM" ]] || { echo "Built-in display requires --target mac" >&2; exit 2; }
+        ax setwin built-in "$2"
+        sleep 0.5
+        ax check-built-in "$2"
+        now=$(ax winrect "$2") || { echo "$now" >&2; exit 2; }
+        echo "window=$now"
+        exit 0
+    fi
     (( $# == 4 )) || { echo "window: x y w h"; exit 64; }
     out=$(ax setwin "$@") || echo "$out"   # the read-back decides
     sleep 0.5
@@ -762,10 +886,15 @@ logs)
     ;;
 cleanup)
     stop_recorder > /dev/null 2>&1 || true   # still running only when the harness died before stopping it
+    rm -f "$RUN_DIR"/.{window,recording-window}.png
     write_app_log
     helper manifest "$RUN_DIR" "$SKILL_DIR" "$topic" > /dev/null || echo "MANIFEST FAILED"
     stop_stream
-    pid=$(app_pid); if [[ -n "$pid" ]]; then on_target 'kill "$1"' "$pid"; echo "killed $pid${VM:+ in $VM}"; fi
+    pid=$(app_pid)
+    if [[ -n "$pid" && -f "$RUN_DIR/launch.json" && "$pid" == "$(json_get "$RUN_DIR/launch.json" 'd["pid"]')" ]]; then
+        on_target 'kill "$1"' "$pid"
+        echo "killed $pid${VM:+ in $VM}"
+    fi
     if [[ -f "$RUN_DIR/defaults_written" ]]; then
         while read -r where key; do
             on_target "$TARGET_DOMAIN"'; defaults delete "$d" "$1" 2>/dev/null' "$where" "$key" && echo "deleted default $key"

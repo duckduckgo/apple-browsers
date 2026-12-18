@@ -455,11 +455,6 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         if target is not None and not string_units_text(source_localization(target, key, source)).strip():
             stats['skipped'] += 1
             continue
-        if not is_translated(localization):
-            stats['skipped'] += 1
-            if any(unit.get('state') == 'translated' for unit in string_units(localization)):
-                stats['incomplete_strings'].append((path, key, locale))
-            continue
         if target is None or target.get('shouldTranslate') is False or target.get('extractionState') == 'stale':
             stats['missing'] += 1
             continue
@@ -467,6 +462,11 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         current = source_localization(target, key, catalogs[path].get('sourceLanguage', 'en'))
         if submitted is not None and normalized(submitted) != normalized(current):
             stats['outdated'] += 1
+            continue
+        if not is_translated(localization):
+            stats['skipped'] += 1
+            if any(unit.get('state') == 'translated' for unit in string_units(localization)):
+                stats['incomplete_strings'].append((path, key, locale))
             continue
         localizations = target.setdefault('localizations', {})
         existing = localizations.get(locale)

@@ -473,6 +473,25 @@ class ImportTests(RepoTestCase):
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 0)
 
+    def test_a_complete_import_ignores_a_partly_translated_string_the_import_would_skip(self):
+        english = plural({'one': '%d tab', 'other': '%d tabs'})
+        partly = plural({'one': '%1$d Tab', 'other': '%d tabs'})
+        partly['variations']['plural']['other']['stringUnit']['state'] = 'needs_review'
+        cases = {
+            'removed': {},
+            'stale': {'tabs': {'extractionState': 'stale', 'localizations': {'en': english}}},
+            'not translatable': {'tabs': {'shouldTranslate': False, 'localizations': {'en': english}}},
+            'changed English': {'tabs': {'localizations': {'en': plural({'one': '%d window', 'other': '%d windows'})}}},
+        }
+        for name, strings in cases.items():
+            with self.subTest(name):
+                self.write(self.PATH, catalog(strings))
+                folder = self.downloaded('de-DE', {'tabs': {'localizations': {'en': english, 'de-DE': partly}}})
+
+                with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 0)
+
     def test_an_import_without_require_complete_succeeds_when_a_translation_lacks_a_plural_form(self):
         self.write(self.PATH, catalog({'chats': {'localizations': {'en': plural({'one': '%d chat', 'other': '%d chats'})}}}))
         folder = self.downloaded('pl-PL', {'chats': {'localizations': {'pl-PL': plural(

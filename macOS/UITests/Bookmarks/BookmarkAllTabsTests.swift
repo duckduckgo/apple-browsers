@@ -54,9 +54,9 @@ final class BookmarkAllTabsTests: UITestCase {
         XCTAssertTrue(folderItem.waitForExistence(timeout: UITests.Timeouts.elementExistence),
                       "The Bookmarks menu should list the new folder")
         folderItem.hover()
-        XCTAssertTrue(app.menuItems[first].waitForExistence(timeout: UITests.Timeouts.elementExistence),
+        XCTAssertTrue(folderItem.menuItems[first].waitForExistence(timeout: UITests.Timeouts.elementExistence),
                       "The folder should contain the first tab's page")
-        XCTAssertTrue(app.menuItems[second].exists, "The folder should contain the second tab's page")
+        XCTAssertTrue(folderItem.menuItems[second].exists, "The folder should contain the second tab's page")
         app.typeKey(.escape, modifierFlags: [])
     }
 }

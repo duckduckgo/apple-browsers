@@ -17,6 +17,7 @@
 //
 
 import Combine
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import WebExtensions
@@ -28,6 +29,7 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
 
     private var decider: MockPasswordManagerPromoOfferDecider!
     private var offerChanges: PassthroughSubject<Void, Never>!
+    private var pixelKit: PixelKitMock!
     private var visibleOffers: [PasswordManagerPromoOffer?] = []
     private var cancellables: Set<AnyCancellable> = []
 
@@ -35,6 +37,7 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         super.setUp()
         decider = MockPasswordManagerPromoOfferDecider(offer: .discover)
         offerChanges = PassthroughSubject()
+        pixelKit = PixelKitMock()
         visibleOffers = []
     }
 
@@ -42,12 +45,13 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         cancellables = []
         visibleOffers = []
         offerChanges = nil
+        pixelKit = nil
         decider = nil
         super.tearDown()
     }
 
     private func makeSUT(offersDiscovery: Bool = true) -> ExtensionsPromoDelegate {
-        ExtensionsPromoDelegate(decider: decider, offersDiscovery: offersDiscovery, offerChanges: offerChanges.eraseToAnyPublisher())
+        ExtensionsPromoDelegate(decider: decider, offersDiscovery: offersDiscovery, offerChanges: offerChanges.eraseToAnyPublisher(), source: .settings, pixelFiring: pixelKit)
     }
 
     /// Returns once the promo is showing, recording the offers it makes visible.
@@ -149,6 +153,46 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         let result = await task.value
         XCTAssertEqual(result, .noChange)
         XCTAssertEqual(visibleOffers, [nil, .discover, nil])
+    }
+
+    // MARK: - Pixels
+
+    func testWhenShowingAnInstallOffer_ThenShownAndClickedReportTheSourceOfferAndExtension() async throws {
+        decider.offer = try PasswordManagerPromoOffer.install(listing(), detectedIn: .chrome)
+        let sut = makeSUT()
+        let task = await startShowing(sut)
+
+        sut.reportShown()
+        sut.reportClicked()
+
+        let expectedParameters = ["source": "settings", "offer": "install", "extension": "onePassword"]
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name), ["web_extension_promo_shown_macos", "web_extension_promo_clicked_macos"])
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.parameters), [expectedParameters, expectedParameters])
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.frequency), [.dailyAndCount, .dailyAndCount])
+        sut.hide()
+        _ = await task.value
+    }
+
+    func testWhenDismissedTwice_ThenDismissedIsReportedOnceWithoutAnExtension() async {
+        let sut = makeSUT()
+        let task = await startShowing(sut)
+
+        sut.dismiss()
+        sut.dismiss()
+
+        _ = await task.value
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name), ["web_extension_promo_dismissed_macos"])
+        XCTAssertEqual(pixelKit.actualFireCalls.first?.pixel.parameters, ["source": "settings", "offer": "discover"])
+    }
+
+    func testWhenNotShowing_ThenNothingIsReported() {
+        let sut = makeSUT()
+
+        sut.reportShown()
+        sut.reportClicked()
+        sut.dismiss()
+
+        XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
     }
 
     private func listing() throws -> ChromeWebStoreListing {

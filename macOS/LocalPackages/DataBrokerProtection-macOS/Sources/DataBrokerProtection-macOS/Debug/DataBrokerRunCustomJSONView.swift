@@ -114,6 +114,7 @@ struct DataBrokerRunCustomJSONView: View {
             TextEditor(text: $jsonText)
                 .font(monospacedTextFont)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("DataBrokerRunCustomJSONView.brokerJSON")
                 .border(Color.gray, width: 1)
                 .frame(minHeight: 220)
                 .padding(.bottom)

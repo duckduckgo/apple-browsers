@@ -186,11 +186,13 @@ class ConditionsDeclarationTests(unittest.TestCase):
         self.assertEqual(self.problems('dict(appearance="dark", window=(40, 60, 1280, 800), language="pt-BR", '
                                        'locale="pt_BR")'), [])
         self.assertEqual(self.problems("{}"), [])
+        self.assertEqual(self.problems('dict(window="built-in")'), [])
 
     def test_each_bad_condition_is_refused_by_check(self):
         for bad in ('dict(appearance="sepia")', 'dict(theme="dark")', "dict(window=(0, 0, 1280))",
                     "dict(window=(0, -5, 1280, 800))", "dict(window=(0, 0, 0, 800))", "dict(window=(0, 0, 1280.5, 800))",
-                    'dict(language="English")', 'dict(locale="en-US")', '["dark"]'):
+                    'dict(window="built-in", launch_on_primary="allow")',
+                    'dict(window="external")', 'dict(language="English")', 'dict(locale="en-US")', '["dark"]'):
             with self.subTest(bad=bad):
                 self.assertTrue(self.problems(bad))
 
@@ -269,10 +271,19 @@ class ConditionsRunTests(unittest.TestCase):
                 state["appearance"] = "light" if args[0] == "restore" else args[0]
                 return 0, f"appearance={state['appearance']} (system)"
             if command == "window":
-                state["window"] = ",".join(map(str, args))
+                if args[0] == "built-in" and str(args[1]) != state["display"]:
+                    return 2, "Wrong display"
+                state["window"] = state["placed"] if args[0] == "built-in" else ",".join(map(str, args))
                 return 0, f"window={state['window']}"
+            if command in ("record", "shot") and "display" in state:
+                if len(args) != 2 or str(args[1]) != state["display"]:
+                    return 2, "Wrong display"
+                if command == "record":
+                    state["recording"] = object() if args[0] == "start" else None
             if command == "ax" and args[0] == "winrect":
                 return 0, state["window"]
+            if command == "ax" and args[0] == "built-in":
+                return 0, state.get("display", "")
             return 0, "yes" if command == "ax" else ""
         mac._sh = sh
         return mac, rec, ran, state
@@ -298,6 +309,43 @@ class ConditionsRunTests(unittest.TestCase):
         harness.set_conditions(mac, {}, "vm-1", launched=True)
         self.assertEqual(rec.conditions, dict(window="0,38,1200,700"))
         self.assertNotIn("window", [c[0] for c in ran])
+
+    def test_built_in_window_and_recording_follow_the_display_left_of_the_main_screen(self):
+        mac, rec, _, state = self.fake()
+        state.update(display="2", placed="-1440,90,1280,900")
+        harness.set_conditions(mac, dict(window="built-in"), "mac", launched=True)
+        self.assertEqual(state["window"], state["placed"])
+        self.assertEqual(rec.conditions["window"], state["placed"])
+        harness._record(mac, rec, "start")
+        recording = state["recording"]
+        self.assertIsNotNone(recording)
+        mac.shot("dashboard")
+        self.assertIn("dashboard.png", rec.shots)
+        state["window"] = "300,200,500,400"
+        mac.place_on_builtin_display()
+        self.assertIs(state["recording"], recording)
+        self.assertEqual(rec.problems, [])
+        self.assertEqual(state["window"], rec.conditions["window"])
+        harness.undo_conditions(mac, rec)
+        self.assertEqual(state["window"], state["placed"])
+
+    def test_failed_placement_stops_the_proof_before_typing(self):
+        mac, rec, _, state = self.fake(fail=("window",))
+        initial = state["window"]
+        mac.builtin_display = 2
+        with self.assertRaises(harness.ProofError):
+            mac.place_on_builtin_display()
+        self.assertEqual(state["window"], initial)
+        self.assertTrue(rec.action_errors)
+
+    def test_missing_laptop_screen_stops_setup_before_build_or_window_placement(self):
+        for launched in (False, True):
+            mac, rec, ran, _ = self.fake()
+            with self.assertRaisesRegex(harness.ProofError, "No active built-in display"):
+                harness.set_conditions(mac, dict(window="built-in"), "mac", launched=launched)
+            self.assertNotIn("window", rec.conditions)
+            self.assertEqual(mac.undo, [])
+            self.assertNotIn("window", [c[0] for c in ran])
 
     def test_everything_set_is_undone_last_first_before_cleanup_even_when_setup_failed(self):
         mac, rec, ran, state = self.fake(target="mac")
@@ -530,13 +578,35 @@ class FinalAppStateTests(unittest.TestCase):
 
 
 class RecordingTests(unittest.TestCase):
-    def finish(self, stop, video=True):
-        """_finish after a passing proof, with `record stop` answering `stop`; returns (rec, commands run, report)."""
-        rec = record([("2 tab(s) open", True, None)])
+    def test_failed_final_shot_needs_an_earlier_shot_or_verified_movie(self):
+        movie = "recording.mp4 seconds=1 bytes=5"
+        for video, output, shot, error, expected in (
+                (False, "", False, None, ("FAIL", 1)),
+                (True, movie, False, None, ("FAIL", 1)),
+                (True, movie + " app-frame=yes", False, None, ("PASS", 2)),
+                (False, "", True, None, ("PASS", 2)),
+                (True, "", False, "proof: action failed", ("INCONCLUSIVE", 2))):
+            with self.subTest(output=output, shot=shot, error=error):
+                rec, _, _ = self.finish((0 if output else 2, output), video, final=False, shot=shot, error=error)
+                self.assertEqual(harness.label(rec), expected)
+                if expected[0] == "FAIL":
+                    self.assertEqual(rec.error, "No screenshot or recording showed the app window.")
+
+    def finish(self, stop, video=True, final=True, shot=False, error=None):
+        rec = record([("2 tab(s) open", True, None)], error=error)
         rec.phase, rec.video = "proof", {} if video else None
         mac = harness.Mac("t", tempfile.mkdtemp(), rec)
         ran = []
-        mac._sh = lambda command, *a: ran.append((command, *a)) or (stop if command == "record" else (0, "yes"))
+
+        def sh(command, *args):
+            ran.append((command, *args))
+            if command == "shot" and args == ("final",) and not final:
+                return 2, "NO VISIBLE WINDOW"
+            return stop if command == "record" else (0, "yes")
+
+        mac._sh = sh
+        if shot:
+            mac.shot("dashboard")
         harness._finish(mac, rec, mac.evidence)
         if stop[0] in (0, 1) and video:
             open(os.path.join(mac.evidence, harness.VIDEO), "w").close()   # what verify.sh record stop leaves
@@ -590,7 +660,8 @@ class ExamplesTests(unittest.TestCase):
     def test_check_accepts_every_example(self):
         examples = sorted(glob.glob(os.path.join(harness.SKILL, "examples", "*.py")))
         self.assertTrue(examples)
-        p = subprocess.run([sys.executable, "-I", BIN, "check", *examples], capture_output=True, text=True)
+        p = subprocess.run([sys.executable, "-I", BIN, "check", *examples], capture_output=True, text=True,
+                           env={**os.environ, "PIR_DASHBOARD_URL": "http://localhost:8080/dbp"})
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
 
@@ -756,14 +827,22 @@ if __name__ == "__main__":
 
 
 class MacGrantTests(unittest.TestCase):
-    def run_on_mac(self, grants, **proof):
+    def run_on_mac(self, grants, screen_error=None, **proof):
         evidence, ran = tempfile.mkdtemp(), []
         self.ran = ran
 
         def sh(mac, command, *args):
             ran.append((command, *args))
+            if (command, *args) == ("ax", "check-launch"):
+                return (2, screen_error) if screen_error else (0, "")
             if (command, *args) == ("ax", "grants"):
                 return 0, grants
+            if command == "ax" and args[0] == "built-in":
+                return 0, "2"
+            if command == "ax" and args[0] == "launch-frame":
+                return 0, "-1396 0 1280 949 -1512 0 1512 949\n"
+            if command == "build":
+                return 2, "stopped at mock build"
             return (0, "appearance=unset (app setting)") if command == "appearance" else (0, "")
         mod = types.SimpleNamespace(__doc__="Claim.", run=lambda mac: None, **proof)
         real = harness.Mac._sh
@@ -783,16 +862,51 @@ class MacGrantTests(unittest.TestCase):
         self.assertNotIn("build", ran)
         self.assertEqual(harness.label(rec)[0], "INCONCLUSIVE")
 
-    def test_both_grants_let_the_build_start(self):
+    def test_locked_or_sleeping_mac_stops_before_build(self):
+        for state in ("screen is locked", "display is asleep"):
+            with self.subTest(state=state):
+                reason = f"The {state}. Wake and unlock the Mac and run again."
+                rec, ran = self.run_on_mac("accessibility=true screen-recording=true", screen_error=reason)
+                self.assertEqual(harness.label(rec), ("INCONCLUSIVE", 2))
+                self.assertIn(reason, rec.error)
+                self.assertNotIn("build", ran)
+
+    def test_unlocked_mac_with_both_grants_lets_the_build_start(self):
         _, ran = self.run_on_mac("accessibility=true screen-recording=true")
+        self.assertIn(("ax", "check-launch"), self.ran)
         self.assertIn("build", ran)
+
+    def test_built_in_window_saves_its_frame_on_the_laptop_before_the_build(self):
+        _, ran = self.run_on_mac("accessibility=true screen-recording=true", CONDITIONS=dict(window="built-in"))
+        seeded = ("set-default", "NSWindow Frame MainWindow", "string", "-1396 0 1280 949 -1512 0 1512 949")
+        self.assertIn(seeded, self.ran)
+        self.assertLess(self.ran.index(seeded), ran.index("build"))
+
+    def test_lock_during_a_poll_stops_retries_input_and_capture(self):
+        rec = harness.Record()
+        rec.phase, rec.video = "proof", None
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        mac._sh = mock.Mock(side_effect=lambda cmd, *args: (2, "SCREEN UNAVAILABLE: locked") if cmd == "ax" else (0, ""))
+        with self.assertRaisesRegex(harness.ProofError, "SCREEN UNAVAILABLE"):
+            mac.eventually("runner", lambda: mac.find("result"), timeout=300)
+        with self.assertRaises(harness.ProofError):
+            mac.key("escape")
+        with self.assertRaises(harness.ProofError):
+            mac.shot("again")
+        harness._finish(mac, rec, mac.evidence)
+        self.assertEqual([c.args for c in mac._sh.call_args_list if c.args[0] in ("ax", "shot", "record")],
+                         [("ax", "find", "result")])
+        self.assertEqual(harness.label(rec), ("INCONCLUSIVE", 2))
 
     def test_the_build_uses_the_proofs_configuration(self):
         for proof, want in (({}, "CI"), (dict(CONFIGURATION="Debug"), "Debug")):
             with self.subTest(want=want):
-                self.run_on_mac("accessibility=true screen-recording=true", **proof)
+                self.run_on_mac("accessibility=true screen-recording=true", INSTALL_AS="Example",
+                                CONDITIONS=dict(window="built-in"), **proof)
                 build = next(c for c in self.ran if c[0] == "build")
                 self.assertEqual(build[build.index("--configuration") + 1], want)
+                self.assertEqual(build[build.index("--install-as") + 1], "Example")
+                self.assertEqual(build[build.index("--built-in") + 1], 2)
 
 
 class DefaultsTests(unittest.TestCase):

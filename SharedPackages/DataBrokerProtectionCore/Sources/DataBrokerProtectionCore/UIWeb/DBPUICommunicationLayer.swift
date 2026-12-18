@@ -222,7 +222,7 @@ public struct DBPUICommunicationLayer: Subfeature {
         let status: DBPUIStatus = isPaused ? .updateRequired : .active
 
         if result.version != Constants.version {
-            Logger.dataBrokerProtection.log("Incorrect protocol version presented by UI")
+            Logger.dataBrokerProtection.log("Incorrect protocol version presented by UI: UI=\(result.version, privacy: .public) native=\(Constants.version, privacy: .public)")
             return DBPUIHandshakeResponse(version: Constants.version, success: false, status: status, userdata: userData)
         }
 

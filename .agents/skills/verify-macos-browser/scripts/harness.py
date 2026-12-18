@@ -79,7 +79,7 @@ MODIFIERS = ("cmd", "shift", "opt", "ctrl")
 # read back, recorded in the manifest and report, and undone after it. Undeclared ones are recorded too: the appearance
 # (a VM starts light; on this Mac the app's own setting, never the system's), the window the app opened, en/en_US.
 CONDITION_KEYS = dict(appearance="light or dark", window="(x, y, width, height) in points, top-left origin, below the "
-                  "menu bar", language="e.g. en, pt-BR, zh-Hans", locale="e.g. en_US, de_DE")
+                      'menu bar, or "built-in"', language="e.g. en, pt-BR, zh-Hans", locale="e.g. en_US, de_DE")
 LANGUAGE, LOCALE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*"), re.compile(r"[a-z]{2,3}(_[A-Za-z0-9]{2,8})*")
 
 
@@ -91,9 +91,10 @@ def condition_problems(c):
     if "appearance" in c and c["appearance"] not in ("light", "dark"):
         problems.append("CONDITIONS: appearance must be \"light\" or \"dark\"")
     w = c.get("window", (0, 0, 1, 1))
-    if not (isinstance(w, (tuple, list)) and len(w) == 4 and all(type(n) is int for n in w)
-            and min(w) >= 0 and min(w[2:]) > 0):
-        problems.append("CONDITIONS: window must be (x, y, width, height) in whole points, width and height above 0")
+    if w != "built-in" and not (isinstance(w, (tuple, list)) and len(w) == 4 and all(type(n) is int for n in w)
+                                and min(w) >= 0 and min(w[2:]) > 0):
+        problems.append('CONDITIONS: window must be "built-in" or (x, y, width, height) in whole points, '
+                        'width and height above 0')
     for key, pattern in (("language", LANGUAGE), ("locale", LOCALE)):
         if key in c and not (isinstance(c[key], str) and pattern.fullmatch(c[key])):
             problems.append(f"CONDITIONS: {key} must look like {CONDITION_KEYS[key][5:]}")
@@ -303,6 +304,8 @@ class Mac:
         self.base_outcome = "unchanged"   # what checks made now should do on the base build (on_base)
         self._marked = False
         self._fixture = None
+        self.builtin_display = None
+        self.screen_error = None
         self.undo = []           # (what, verify.sh args) per condition set: run last first after the proof, always
         if automation:
             rec.hosts = set()
@@ -313,6 +316,7 @@ class Mac:
         p = subprocess.run([VERIFY_SH, command, self.topic, *map(str, args)], cwd=self.checkout, text=True,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            env={**os.environ, "VERIFY_WORKTREE": self.checkout, "VERIFY_RUN_DIR": self.evidence,
+                                "VERIFY_BUILTIN_DISPLAY": str(self.builtin_display) if self.builtin_display else "",
                                 "VERIFY_OWNER_PID": str(os.getpid())})
         with open(os.path.join(self.evidence, "transcript.jsonl"), "a") as f:
             f.write(json.dumps(dict(t=time.strftime("%Y-%m-%dT%H:%M:%S%z"), cmd=[command, *map(str, args)],
@@ -326,7 +330,11 @@ class Mac:
 
     def _do(self, command, *args):
         """An action or setup step: any nonzero exit stops the run (the run can't tell)."""
+        if self.screen_error:
+            raise self._error(self.screen_error)
         code, out = self._sh(command, *args)
+        if code and "SCREEN UNAVAILABLE:" in out:
+            self.screen_error = out
         if code:
             raise self._error(f"{command} {' '.join(map(str, args))}: exit {code}: {out[-600:]}")
         return out
@@ -371,6 +379,11 @@ class Mac:
             else ["--by", str(by[0]), str(by[1])]
         what = f"drag({target!r}, " + (f"to={to!r})" if to is not None else f"by={tuple(by)!r})")
         return self._act(what, "drag", target, *([f"nth={nth}"] if nth is not None else []), *dest)
+
+    def place_on_builtin_display(self):
+        if self.builtin_display is None:
+            return
+        return _readback(self._do("window", "built-in", self.builtin_display), "window")
 
     def activate(self):
         """Setup only: bring the app back to the front after another app took it (a page the app opened in the default
@@ -458,6 +471,8 @@ class Mac:
             try:
                 last = fn()
             except ProofError as e:
+                if self.screen_error:
+                    raise
                 self.rec.action_errors.remove(str(e))   # a read that fails now may work on the next poll
                 last = e
             else:
@@ -520,11 +535,24 @@ class Mac:
                                "--timeout", timeout)
 
     # evidence ---------------------------------------------------------------
+    def _capture(self, command, name):
+        if self.screen_error and (command, name) != ("record", "stop"):
+            raise self._error(self.screen_error)
+        display = (self.builtin_display,) if self.builtin_display else ()
+        code, out = self._sh(command, name, *display)
+        if code and "SCREEN UNAVAILABLE:" in out:
+            self.screen_error = self.rec.error = out
+            if self.rec.phase != "cleanup":
+                raise self._error(out)
+        if display and code and "OFF DISPLAY:" in out:
+            self.rec.checks.append(("all app windows stayed on the built-in display", False, _trim(out), self.base_outcome))
+        return code, out
+
     def shot(self, name):
-        """Screenshot of the app's window. One that can't be taken is a Problem, not a failed check."""
+        """Screenshot of the app's window."""
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name == "final":
             raise self._error(f"shot({name!r}): use letters, digits, - and _; 'final' is taken by prove")
-        code, out = self._sh("shot", name)
+        code, out = self._capture("shot", name)
         if code:
             self.rec.problems.append(f"screenshot {name} not taken: {out[-300:]}")
         else:
@@ -668,6 +696,8 @@ def load(path, checkout=ROOT):
         problems.append("AUTOMATION must be True or False")
     if getattr(mod, "CONFIGURATION", "CI") not in ("CI", "Debug"):
         problems.append('CONFIGURATION must be "CI" or "Debug"')
+    if hasattr(mod, "INSTALL_AS") and not vhelp.valid_install_name(mod.INSTALL_AS):
+        problems.append("INSTALL_AS must contain only letters, digits or hyphens")
     problems += condition_problems(getattr(mod, "CONDITIONS", {}))
     defaults = getattr(mod, "DEFAULTS", {})
     if not isinstance(defaults, dict) or not all(isinstance(k, str) and k and type(v) in DEFAULT_TYPES
@@ -808,10 +838,14 @@ def run_one(mod, proof, evidence, topic, target, video, checkout, rerun, shown_d
     old = {s: signal.signal(s, _on_signal) for s in (signal.SIGINT, signal.SIGTERM)}
     running = None
     conditions = getattr(mod, "CONDITIONS", {})
+    install_as = getattr(mod, "INSTALL_AS", None)
     try:
+        if install_as and vm:
+            raise ProofError("INSTALL_AS requires --target mac.")
         if vm:
             mac._do("vm", vm, *([prefer_vm] if vm == "auto" and prefer_vm else []))
         else:   # without both grants a run on this Mac can only end in NOT READY, after the whole build
+            mac._do("ax", "check-launch")
             grants = mac._do("ax", "grants")
             missing = [g for g in ("Accessibility", "Screen Recording") if f"{g.lower().replace(' ', '-')}=true" not in grants]
             if missing:
@@ -833,18 +867,21 @@ def run_one(mod, proof, evidence, topic, target, video, checkout, rerun, shown_d
         for key, value in getattr(mod, "DEFAULTS", {}).items():   # verify.sh remembers each one for cleanup
             mac._do("set-default", key, DEFAULT_TYPES[type(value)], str(value).lower() if type(value) is bool else value)
             rec.notes.append(f"DEFAULTS: {key} = {value!r}, written before launch")
-        mac._do("build", checkout, *(["--automation"] if mac.automation else []),
-                "--configuration", getattr(mod, "CONFIGURATION", "CI"),
-                "--language", conditions.get("language", "en"), "--locale", conditions.get("locale", "en_US"))
-        doctor = mac._do("doctor")
-        running = json.loads(re.search(r"^running_hashes=(.*)$", doctor, re.M).group(1))
-        set_conditions(mac, conditions, target, launched=True)
-        if video:
-            _record(mac, rec, "start")
-        rec.phase = "proof"
-        mod.run(mac)
-        if not rec.checks:
-            rec.error = "proof: nothing was checked"
+        with getattr(mod, "launch_settings", contextlib.nullcontext)():
+            mac._do("build", checkout, *(["--automation"] if mac.automation else []),
+                    *(["--install-as", install_as] if install_as else []),
+                    *(["--built-in", mac.builtin_display] if mac.builtin_display else []),
+                    "--configuration", getattr(mod, "CONFIGURATION", "CI"),
+                    "--language", conditions.get("language", "en"), "--locale", conditions.get("locale", "en_US"))
+            doctor = mac._do("doctor")
+            running = json.loads(re.search(r"^running_hashes=(.*)$", doctor, re.M).group(1))
+            set_conditions(mac, conditions, target, launched=True)
+            if video:
+                _record(mac, rec, "start")
+            rec.phase = "proof"
+            mod.run(mac)
+            if not rec.checks:
+                rec.error = "proof: nothing was checked"
     except _Stop as e:
         rec.cancelled, rec.error = True, f"{rec.phase}: cancelled by {e}"
     except CheckFailed as e:
@@ -888,7 +925,20 @@ def set_conditions(mac, conditions, target, launched):
     the app starts in it. After launch: set a declared window. Each is read back and recorded, and its undo is
     registered before the change, so a change that fails halfway is still undone."""
     rec = mac.rec
+    window = conditions.get("window")
+    if window == "built-in":
+        if target != "mac":
+            raise mac._error('window="built-in" requires --target mac.')
+        display = mac._do("ax", "built-in")
+        if not display:
+            raise mac._error("No active built-in display. Open the laptop lid before running the proof.")
+        mac.builtin_display = int(display)
     if not launched:
+        if mac.builtin_display:
+            frame = mac._do("ax", "launch-frame", mac.builtin_display).strip().splitlines()[-1]
+            mac._do("set-default", "NSWindow Frame MainWindow", "string", frame)
+            rec.notes.append(f"DEFAULTS: NSWindow Frame MainWindow = {frame!r}, written before launch so the first "
+                             "window opens on the built-in display")
         if "appearance" not in conditions:   # nothing declared: a restore that fails can't spoil the proof
             code, out = mac._sh("appearance", "restore")
             if code:
@@ -900,10 +950,14 @@ def set_conditions(mac, conditions, target, launched):
         mac.undo.append(("appearance", ("appearance", "restore")))
         rec.conditions["appearance"] = _readback(mac._do("appearance", conditions["appearance"]), "appearance")
         return
-    if "window" in conditions:
-        if target == "mac":   # this Mac's Debug app keeps its window frame; a VM's app data is wiped at reservation
+    if mac.builtin_display:
+        mac.note(f"Window at launch: {mac._do('ax', 'winrect', mac.builtin_display)}")
+        rec.conditions["window"] = mac.place_on_builtin_display()
+        return
+    if window:
+        if target == "mac":
             mac.undo.append(("window", ("window", *mac._do("ax", "winrect").split(","))))
-        mac._do("window", *conditions["window"])
+        mac._do("window", *window)
     rec.conditions["window"] = mac._do("ax", "winrect")
 
 
@@ -939,11 +993,13 @@ def turn_vpn_off(mac, rec, timeout=30):
 
 
 def _record(mac, rec, step):
-    """Start or stop the screen recording. A recording that fails is a Problem, never a failed check."""
-    code, out = mac._sh("record", step)
-    written = re.search(r"seconds=([\d.]+) bytes=(\d+)", out)
+    """Start or stop the screen recording."""
+    code, out = mac._capture("record", step)
+    written = re.search(r"recording\.mp4 seconds=([\d.]+) bytes=(\d+)", out)
     if written:
         rec.video.update(path=VIDEO, seconds=float(written[1]), bytes=int(written[2]))
+        if code in (0, 1) and out[written.end():].startswith(" app-frame=yes"):
+            rec.video["app_frame"] = True
     if code:
         outcome = "not started" if step == "start" else "cut short" if "CUT:" in out else "failed"
         rec.video["error"] = f"screen recording {outcome}: {_line(out[-300:])}"
@@ -955,17 +1011,21 @@ def _finish(mac, rec, evidence):
     started = rec.phase == "proof"
     rec.phase = "cleanup"
     if started:
-        code, out = mac._sh("ax", "front")
+        code, out = (2, mac.screen_error) if mac.screen_error else mac._sh("ax", "front")
         last = out.splitlines()[-1] if out else ""
         # Only ax's own answer decides; an ssh blip or other error leaves it unknown (INCONCLUSIVE, not FAIL).
         rec.app_running = True if last in ("yes", "no") else False if last.startswith("APP NOT RUNNING") else None
         if rec.app_running is not True:
             rec.notes.append(f"app {'not running' if rec.app_running is False else 'state unknown'} at the end: {out[-200:]}")
-        code, out = mac._sh("shot", "final") if rec.app_running else (1, "app not running")
+        code, out = mac._capture("shot", "final") if rec.app_running else (1, "app not running")
         if code:
             rec.problems.append(f"final screenshot not taken: {out[-300:]}")
         if rec.video is not None and "error" not in rec.video:
             _record(mac, rec, "stop")   # after the final screenshot, so the video ends on the final state
+        recorded = rec.video and rec.video.get("app_frame") and rec.video.get("seconds", 0) > 0 and rec.video.get("bytes", 0) > 0
+        if rec.app_running and code and not rec.shots and not recorded and label(rec)[0] != "INCONCLUSIVE":
+            rec.error = rec.error or "No screenshot or recording showed the app window."
+            rec.checks.append(("app window visible in at least one capture", False, _trim(out), "unchanged"))
         if rec.hosts is not None and rec.app_running:
             mac._sweep_hosts()
         if mac._marked and not _alive(os.path.join(evidence, "pixel_stream.pid")):

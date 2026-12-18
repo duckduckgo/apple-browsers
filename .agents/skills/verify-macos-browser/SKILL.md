@@ -15,7 +15,7 @@ evidence, no verdict.
 
 ## 0. Before you start
 
-- **Check that the skill can verify it.** Not verifiable yet: Personal Information Removal, Subscriptions,
+- **Check that the skill can verify it.** Not verifiable yet: Subscriptions,
   Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
   file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
 - **Ask the user where to run it**, unless they already said:
@@ -45,17 +45,35 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 
 **Copy the closest example.** `examples/` are worked proofs of the harness, kept passing, not recipes:
 `t1_launch_doctor`, `t2_tabs` (Cmd+T, Cmd+W, tab count), `t3_fixture_page` (local page, no live service),
-`t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
+`t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab`,
 `t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
 `t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
-from a local server), `t13_onboarding` (Reset Onboarding, the Welcome flow), `t14_contextual_onboarding` (the dialogs
+from a local server), `t12_vpn_toggle`, `t13_pir_dashboard` ([Personal Information Removal](features/pir.md)),
+`t13_onboarding` (Reset Onboarding, the Welcome flow), `t14_contextual_onboarding` (the dialogs
 after it) (see `features/`), `t15_relaunch` (`relaunch()`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
-**Conditions.** So screenshots compare between runs and with `--base`, declare
-`CONDITIONS = dict(appearance="dark", window=(40, 60, 1280, 800), language="de", locale="de_DE")`: each is set, read
-back, recorded and undone after the proof. Appearance: a VM's system setting, and every VM run starts light; on this
-Mac, the app's own theme setting, and an undeclared run keeps the engineer's.
+**Conditions.** For comparable screenshots, declare the settings the proof needs.
+For example, use `CONDITIONS = dict(appearance="dark", window=(40, 60, 1280, 800), language="de", locale="de_DE")`.
+The harness reads back and records each setting, then restores it after the proof except for built-in window placement.
+With `window="built-in"`, the laptop screen must be active.
+The harness seeds the saved window frame before launch.
+With automation enabled, the browser and PIR runner also position their windows before showing them.
+On macOS 15 or later, ScreenCaptureKit filters laptop captures to the test app across window switches.
+Earlier systems cannot capture this proof.
+Never change which display is primary: the engineer works on the other one.
+Cleanup leaves the windows on the laptop screen so they cannot move back to another display.
+Appearance controls the system theme in a VM and the app theme on this Mac.
+Each VM run starts light.
+On this Mac, omitting appearance keeps the engineer's theme.
+
+**Login items on this Mac**
+
+- Set `INSTALL_AS = "Example"` when a login item needs a stable path under `/Applications`.
+- Use `--target mac` for these proofs.
+- The equivalent build option is `--install-as Example`.
+- Each run replaces the stopped copy at `/Applications/DuckDuckGo <configuration> Example verify.app`.
+- The executable keeps the run's name.
 
 **Defaults.** For state the app reads only at launch and no flag or setting reaches, declare
 `DEFAULTS = {"key": True}` (bool, whole number or string): each is written to the app's defaults before the build
@@ -72,6 +90,8 @@ What `mac` gives you (`scripts/harness.py`):
   (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
+  Press closed main-menu items directly by identifier.
+  Click visible popup-menu items.
 - **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.
 - **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `expect_vpn(on)`, `eventually(what, fn)`,
   `check(what, ok)`.
@@ -83,6 +103,9 @@ What `mac` gives you (`scripts/harness.py`):
   VM only: on `mac` the recording stops at quit.
 - **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
   (bring the app back to the front after another app took it, such as a page it opened in the default browser).
+  With `window="built-in"`, call `mac.place_on_builtin_display()` after opening another window to move all app
+  windows onto the laptop screen and check their positions. The harness refuses clicks outside that screen.
+  If it sees any app window outside the screen during a screenshot or recording, the proof fails.
 
 Proof rules:
 - Act through the user's path: menus, clicks, shortcuts. `url()` reads back; `navigate` sets up; neither
@@ -119,6 +142,9 @@ An element the bug removes can't be pressed on the base (an action error, INCONC
 By hand: `git worktree add --detach <dir> <ref>`, then `$V prove <proof> --target vm-1 --checkout <dir>`.
 
 ## 2. Evidence and report
+
+- Stop if the Mac locks or goes to sleep.
+- Fail the run if neither the screenshots nor the recording shows the app window.
 
 **Where evidence goes.** Each run writes one attempt folder, `<stamp>-<name>-<id>/`, in `--evidence-dir <dir>`
 (pass the directory your tooling publishes from) or by default in `~/.ddg-verify-macos/`

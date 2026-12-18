@@ -2260,6 +2260,17 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// The collapsed AI-tab fire button. Exposed for `ViewHighlighter` targeting during onboarding.
     var aiTabFireButton: UIButton { viewController.aiTabFireButton }
 
+    var verticalBarFireButton: UIButton { viewController.verticalBarFireButton }
+    var verticalBarMenuButton: UIButton { viewController.verticalBarMenuButton }
+
+    var hostsAITabAccessoriesElsewhere: Bool { stateMachine.hostsAITabAccessoriesElsewhere }
+
+    func setHostsAITabAccessoriesElsewhere(_ hosts: Bool) {
+        guard stateMachine.hostsAITabAccessoriesElsewhere != hosts else { return }
+        stateMachine.hostsAITabAccessoriesElsewhere = hosts
+        viewController.apply(computeRenderState().viewConfig, animated: false)
+    }
+
     func setContextualCollapsedAccessories(_ accessories: UnifiedToggleInputFlankingAccessories, animated: Bool = true) {
         guard stateMachine.contextualCollapsedAccessories != accessories else { return }
         stateMachine.contextualCollapsedAccessories = accessories

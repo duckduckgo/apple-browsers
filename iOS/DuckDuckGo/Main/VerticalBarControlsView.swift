@@ -35,11 +35,47 @@ final class VerticalBarControlsView: UIView {
         static let columnScreenEdgeInset: CGFloat = 12
     }
 
-    private let topStack = VerticalBarControlsView.makeStack()
-    private let bottomStack = VerticalBarControlsView.makeStack()
-    /// Glass keeps the controls legible over the page, which runs under the column.
-    private lazy var topCapsule = VerticalBarControlsView.makeCapsule(containing: topStack)
-    private lazy var bottomCapsule = VerticalBarControlsView.makeCapsule(containing: bottomStack)
+    /// Buttons that share one capsule. A single button is a circle.
+    struct ButtonGroup {
+        let buttons: [UIView]
+    }
+
+    struct Buttons {
+        var top: [ButtonGroup]
+        var bottom: [ButtonGroup]
+    }
+
+    /// How the top groups share the column when the keyboard leaves little room.
+    enum TopArrangement: Equatable {
+        /// Each group in its own capsule.
+        case separate
+        /// All the top buttons in one capsule, which is shorter, so More still fits below.
+        case combined
+        /// Only the first group stays; the rest move into More.
+        case firstOnly
+    }
+
+    struct ColumnLayout: Equatable {
+        var topArrangement: TopArrangement
+        var bottomFits: Bool
+    }
+
+    private struct Capsule {
+        let stack = VerticalBarControlsView.makeStack()
+        /// Glass keeps the controls legible over the page, which runs under the column.
+        let view: UIVisualEffectView
+
+        init(tint: UIColor?) {
+            view = VerticalBarControlsView.makeCapsule(containing: stack, tint: tint)
+        }
+    }
+
+    private var buttons = Buttons(top: [], bottom: [])
+    private var appliedTopArrangement = TopArrangement.separate
+    private var topCapsules: [Capsule] = []
+    private var bottomCapsules: [Capsule] = []
+    /// What the More button offers: the bottom controls, while they don't fit.
+    private var overflowViews: [UIView] = []
 
     /// Stands in for the bottom controls when the keyboard leaves no room for them.
     private lazy var overflowButton: UIButton = {
@@ -63,15 +99,13 @@ final class VerticalBarControlsView: UIView {
     private lazy var overflowCapsule = VerticalBarControlsView.makeCapsule(containing: overflowStack)
 
     /// The menu item that does what a bottom control does, for the overflow menu.
-    var overflowAction: ((UIView) -> UIAction?)?
+    var overflowAction: ((UIView) -> UIMenuElement?)?
 
     /// Ties layout to the keyboard guide, so the bottom capsule is re-checked as the keyboard moves.
     private let keyboardTracker = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        addSubview(topCapsule)
-        addSubview(bottomCapsule)
         addSubview(overflowCapsule)
         addSubview(keyboardTracker)
         keyboardTracker.isHidden = true
@@ -110,54 +144,160 @@ final class VerticalBarControlsView: UIView {
         BrowserToolbarView.isOnLargePhoneScreen(view) && !duoSupportSettings.keepsVerticalBarOnInnerScreen
     }
 
-    /// Fills the top capsule with a colour, for a prominent action such as the tab switcher's Done.
+    /// Fills the top capsules with a colour, for a prominent action such as the tab switcher's Done.
     var topCapsuleTint: UIColor? {
         didSet {
             guard topCapsuleTint != oldValue else { return }
-            topCapsule.effect = Self.makeEffect(tint: topCapsuleTint)
+            topCapsules.forEach { $0.view.effect = Self.makeEffect(tint: topCapsuleTint) }
         }
     }
 
+    /// One capsule at each end.
     func setButtons(top: [UIView], bottom: [UIView]) {
-        Self.replaceArrangedSubviews(of: topStack, with: top)
-        Self.replaceArrangedSubviews(of: bottomStack, with: bottom)
+        setButtons(Buttons(top: [ButtonGroup(buttons: top)], bottom: [ButtonGroup(buttons: bottom)]))
+    }
+
+    func setButtons(_ buttons: Buttons) {
+        let buttons = Buttons(top: buttons.top.filter { !$0.buttons.isEmpty }, bottom: buttons.bottom.filter { !$0.buttons.isEmpty })
+        self.buttons = buttons
+        appliedTopArrangement = .separate
+        syncCapsules(&topCapsules, with: buttons.top, tint: topCapsuleTint)
+        syncCapsules(&bottomCapsules, with: buttons.bottom, tint: nil)
         setNeedsLayout()
+    }
+
+    private func syncCapsules(_ capsules: inout [Capsule], with groups: [ButtonGroup], tint: UIColor?) {
+        while capsules.count > groups.count {
+            capsules.removeLast().view.removeFromSuperview()
+        }
+        while capsules.count < groups.count {
+            let capsule = Capsule(tint: tint)
+            insertSubview(capsule.view, belowSubview: overflowCapsule)
+            capsules.append(capsule)
+        }
+        for (capsule, group) in zip(capsules, groups) {
+            Self.replaceArrangedSubviews(of: capsule.stack, with: group.buttons)
+        }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let column = columnFrame() else {
-            topCapsule.isHidden = true
-            bottomCapsule.isHidden = true
+            (topCapsules + bottomCapsules).forEach { $0.view.isHidden = true }
             overflowCapsule.isHidden = true
+            overflowViews = []
             return
         }
         let topTop = columnContentTop(in: column)
-        layout(topCapsule, around: topStack, centerX: column.midX) { _ in topTop }
-
         // The bottom controls ride above the keyboard, collapsing into a single More button when they no longer fit.
         let bottomBottom = min(columnContentBottom(in: column), keyboardLayoutGuide.layoutFrame.minY - Metrics.edgePadding)
-        let lowestTop = topCapsule.isHidden ? topTop : topCapsule.frame.maxY + Metrics.edgePadding
-        layout(bottomCapsule, around: bottomStack, centerX: column.midX) { height in bottomBottom - height }
-        layout(overflowCapsule, around: overflowStack, centerX: column.midX) { height in bottomBottom - height }
-        let bottomFits = bottomCapsule.frame.minY >= lowestTop
-        bottomCapsule.alpha = bottomFits ? 1 : 0
-        overflowCapsule.isHidden = bottomStack.arrangedSubviews.isEmpty || bottomFits
-        overflowCapsule.alpha = overflowCapsule.frame.minY >= lowestTop ? 1 : 0
+        let available = bottomBottom - topTop
+
+        let bottomSizes = bottomCapsules.map(Self.capsuleSize)
+        let overflowHeight = Self.capsuleSize(of: overflowStack).height
+        let layout = Self.columnLayout(topGroupHeights: buttons.top.map { $0.buttons.map(Self.fittingHeight) },
+                                       bottomHeight: Self.stackedHeight(bottomSizes.map(\.height)),
+                                       overflowHeight: overflowHeight,
+                                       available: available)
+        applyTopArrangement(layout.topArrangement)
+        let topSizes = topCapsules.map(Self.capsuleSize)
+        let topHeight = Self.stackedHeight(topSizes.map(\.height))
+
+        let bottomFits = layout.bottomFits
+        let foldedTopViews = layout.topArrangement == .firstOnly ? buttons.top.dropFirst().flatMap(\.buttons) : []
+        overflowViews = bottomFits ? [] : foldedTopViews + buttons.bottom.flatMap(\.buttons)
+        let overflowFits = bottomFits || Self.fits(topHeight: topHeight, bottomHeight: overflowHeight, available: available)
+
+        var nextTop = topTop
+        for (index, capsule) in topCapsules.enumerated() {
+            place(capsule.view, around: capsule.stack, size: topSizes[index], centerX: column.midX, top: nextTop)
+            nextTop += topSizes[index].height + Metrics.edgePadding
+        }
+
+        var nextBottom = bottomBottom
+        for (index, capsule) in bottomCapsules.enumerated().reversed() {
+            place(capsule.view, around: capsule.stack, size: bottomSizes[index], centerX: column.midX, top: nextBottom - bottomSizes[index].height)
+            capsule.view.alpha = bottomFits ? 1 : 0
+            nextBottom -= bottomSizes[index].height + Metrics.edgePadding
+        }
+
+        let overflowSize = Self.capsuleSize(of: overflowStack)
+        place(overflowCapsule, around: overflowStack, size: overflowSize, centerX: column.midX, top: bottomBottom - overflowSize.height)
+        overflowCapsule.isHidden = overflowViews.isEmpty
+        overflowCapsule.alpha = overflowFits ? 1 : 0
+    }
+
+    /// Decides what the column shows, from the heights of the buttons in each top group.
+    static func columnLayout(topGroupHeights: [[CGFloat]],
+                             bottomHeight: CGFloat,
+                             overflowHeight: CGFloat,
+                             available: CGFloat) -> ColumnLayout {
+        let groups = topGroupHeights.filter { !$0.isEmpty }
+        let separateHeight = stackedHeight(groups.map(capsuleHeight))
+        if fits(topHeight: separateHeight, bottomHeight: bottomHeight, available: available) {
+            return ColumnLayout(topArrangement: .separate, bottomFits: true)
+        }
+        guard groups.count > 1, !fits(topHeight: separateHeight, bottomHeight: overflowHeight, available: available) else {
+            return ColumnLayout(topArrangement: .separate, bottomFits: false)
+        }
+        let combinedHeight = capsuleHeight(groups.flatMap { $0 })
+        if fits(topHeight: combinedHeight, bottomHeight: overflowHeight, available: available) {
+            return ColumnLayout(topArrangement: .combined, bottomFits: false)
+        }
+        return ColumnLayout(topArrangement: .firstOnly, bottomFits: false)
+    }
+
+    private static func fits(topHeight: CGFloat, bottomHeight: CGFloat, available: CGFloat) -> Bool {
+        let gap = topHeight > 0 && bottomHeight > 0 ? Metrics.edgePadding : 0
+        return topHeight + gap + bottomHeight <= available
+    }
+
+    private static func capsuleHeight(_ buttonHeights: [CGFloat]) -> CGFloat {
+        buttonHeights.reduce(0, +) + Metrics.spacing * CGFloat(max(buttonHeights.count - 1, 0)) + Metrics.capsulePadding * 2
+    }
+
+    private static func fittingHeight(of view: UIView) -> CGFloat {
+        view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+    }
+
+    private func applyTopArrangement(_ arrangement: TopArrangement) {
+        guard arrangement != appliedTopArrangement else { return }
+        appliedTopArrangement = arrangement
+        let groups: [ButtonGroup]
+        switch arrangement {
+        case .separate: groups = buttons.top
+        case .combined: groups = [ButtonGroup(buttons: buttons.top.flatMap(\.buttons))]
+        case .firstOnly: groups = Array(buttons.top.prefix(1))
+        }
+        syncCapsules(&topCapsules, with: groups, tint: topCapsuleTint)
     }
 
     private func overflowActions() -> [UIMenuElement] {
         guard let overflowAction else { return [] }
-        return bottomStack.arrangedSubviews.compactMap(overflowAction)
+        return overflowViews.compactMap(overflowAction)
     }
 
-    private func layout(_ capsule: UIVisualEffectView, around stack: UIStackView, centerX: CGFloat, top: (CGFloat) -> CGFloat) {
-        capsule.isHidden = stack.arrangedSubviews.isEmpty
+    private static func capsuleSize(_ capsule: Capsule) -> CGSize {
+        capsuleSize(of: capsule.stack)
+    }
+
+    private static func capsuleSize(of stack: UIStackView) -> CGSize {
         let stackSize = stack.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        let size = CGSize(width: stackSize.width + Metrics.capsulePadding * 2, height: stackSize.height + Metrics.capsulePadding * 2)
-        capsule.frame = CGRect(x: centerX - size.width / 2, y: top(size.height), width: size.width, height: size.height)
+        return CGSize(width: stackSize.width + Metrics.capsulePadding * 2, height: stackSize.height + Metrics.capsulePadding * 2)
+    }
+
+    private static func stackedHeight(_ heights: [CGFloat]) -> CGFloat {
+        heights.isEmpty ? 0 : heights.reduce(0, +) + Metrics.edgePadding * CGFloat(heights.count - 1)
+    }
+
+    private func place(_ capsule: UIVisualEffectView, around stack: UIStackView, size: CGSize, centerX: CGFloat, top: CGFloat) {
+        capsule.isHidden = stack.arrangedSubviews.isEmpty
+        capsule.frame = CGRect(x: centerX - size.width / 2, y: top, width: size.width, height: size.height)
         capsule.layer.cornerRadius = size.width / 2
-        stack.frame = CGRect(origin: CGPoint(x: Metrics.capsulePadding, y: Metrics.capsulePadding), size: stackSize)
+        stack.frame = CGRect(x: Metrics.capsulePadding,
+                             y: Metrics.capsulePadding,
+                             width: size.width - Metrics.capsulePadding * 2,
+                             height: size.height - Metrics.capsulePadding * 2)
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -208,8 +348,8 @@ final class VerticalBarControlsView: UIView {
         return glass
     }
 
-    private static func makeCapsule(containing stack: UIStackView) -> UIVisualEffectView {
-        let capsule = UIVisualEffectView(effect: makeEffect())
+    private static func makeCapsule(containing stack: UIStackView, tint: UIColor? = nil) -> UIVisualEffectView {
+        let capsule = UIVisualEffectView(effect: makeEffect(tint: tint))
         capsule.clipsToBounds = true
         capsule.layer.cornerCurve = .continuous
         capsule.contentView.addSubview(stack)

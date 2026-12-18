@@ -578,6 +578,20 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         isIPadNativeChatInputOn && featureFlagger.isFeatureOn(.aiChatNativeStorage)
     }
 
+    /// iPhone Duo's inner screen is wide enough for Duck.ai to show its own chat list. iPhone opens the native chat
+    /// history from every Chats entry point once these flags are on, so Duck.ai can leave its list out there too.
+    private var isIPhoneNativeChatListOn: Bool {
+#if canImport(UIKit, _version: 9127.0.85)
+        guard #available(iOS 27.1, *) else { return false }
+        return devicePlatform.isIphone
+            && unifiedToggleInputFeature.isAvailable
+            && featureFlagger.isFeatureOn(.aiChatNativeSidebar)
+            && featureFlagger.isFeatureOn(.aiChatNativeChatHistory)
+#else
+        return false
+#endif
+    }
+
     /// iPad's contextual sheet and sidebar always use the native input; its full-tab chat does once the iPad flag is on.
     private var isNativeChatInputAvailable: Bool {
         unifiedToggleInputFeature.isFullTabChatInputAvailable || displayMode == .contextual
@@ -637,7 +651,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             supportsCanonicalChatFormat: true
         )
         config.supportsResponseStateReporting = true
-        config.supportsiPadNativeChatList = isIPadNativeChatListOn
+        config.supportsiPadNativeChatList = isIPadNativeChatListOn || isIPhoneNativeChatListOn
         config.supportsVoiceInChat = featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
             && displayMode == .fullTab && supportsNativeChatInput
         isVoiceRequestedInCurrentChat = false

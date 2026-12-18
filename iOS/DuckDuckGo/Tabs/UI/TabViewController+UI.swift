@@ -214,7 +214,9 @@ extension TabViewController {
 
     func updateContainerSideConstraints() {
         guard let containerStackViewSideConstraints else { return }
-        let (wanted, unwanted) = VerticalBarControlsView.hasVerticalBar(in: view)
+        // Duck.ai's page centres its content on the full width, so it stays beside iPhone Duo's vertical bar, not under it.
+        let runsUnderVerticalBar = VerticalBarControlsView.hasVerticalBar(in: view) && !isUnifiedToggleInputAffectingLayout
+        let (wanted, unwanted) = runsUnderVerticalBar
             ? (containerStackViewSideConstraints.edges, containerStackViewSideConstraints.safeArea)
             : (containerStackViewSideConstraints.safeArea, containerStackViewSideConstraints.edges)
         guard wanted.first?.isActive != true else { return }

@@ -55,6 +55,52 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
         XCTAssertFalse(header.titleHolder.isHidden, "Title holder must reappear when voice session ends")
     }
 
+    func testWhenVerticalBarHostsButtons_thenBarTopGetsCloseAndChatsEachAloneAndHeaderHidesThem() {
+        header.hostsButtonsInVerticalBar = true
+
+        XCTAssertEqual(header.verticalBarTopButtonGroups.map { $0.buttons.map(\.accessibilityLabel) }, [
+            [UserText.aiChatHeaderCloseTabAccessibilityLabel],
+            [UserText.aiChatHeaderRecentChatsAccessibilityLabel],
+        ])
+        XCTAssertEqual(header.verticalBarTabSwitcher.accessibilityLabel, UserText.tabSwitcherAccessibilityLabel)
+        XCTAssertEqual(header.leadingButtonPill.superview?.isHidden, true)
+        XCTAssertFalse(header.titleHolder.isHidden, "The title stays in the header")
+    }
+
+    func testWhenVerticalBarStopsHostingButtons_thenHeaderShowsThemAgain() {
+        header.hostsButtonsInVerticalBar = true
+        header.hostsButtonsInVerticalBar = false
+
+        XCTAssertEqual(header.leadingButtonPill.superview?.isHidden, false)
+    }
+
+    func testWhenVoiceSessionStartsWhileVerticalBarHostsButtons_thenBarDropsCloseAndChatsAndIsToldOfIt() {
+        var changeCount = 0
+        header.hostsButtonsInVerticalBar = true
+        header.verticalBarButtonsDidChange = { changeCount += 1 }
+
+        header.setVoiceSessionActive(true, backgroundColor: .black)
+
+        XCTAssertTrue(header.verticalBarTopButtonGroups.isEmpty)
+        XCTAssertEqual(changeCount, 1)
+    }
+
+    func testWhenVerticalBarDoesNotHostButtons_thenVoiceSessionDoesNotReportAChange() {
+        var changeCount = 0
+        header.verticalBarButtonsDidChange = { changeCount += 1 }
+
+        header.setVoiceSessionActive(true, backgroundColor: .black)
+
+        XCTAssertEqual(changeCount, 0)
+    }
+
+    func testSetTabIconState_updatesVerticalBarTabSwitcher() {
+        header.setTabIconState(count: 12, hasUnread: false, isFireMode: false)
+
+        let tabSwitcher = header.verticalBarTabSwitcher as? TabSwitcherStaticButton
+        XCTAssertEqual(tabSwitcher?.text, "12")
+    }
+
     func testSetTabIconState_zeroCount_clearsLabel() {
         header.setTabIconState(count: 0, hasUnread: false, isFireMode: false)
         XCTAssertNil(header.tabSwitcherView.label.text, "Count zero must render as a blank label")
@@ -455,4 +501,73 @@ private final class SpyAIChatTabChatHeaderViewDelegate: AIChatTabChatHeaderViewD
     func aiChatTabChatHeaderDidTapTabSwitcher() {}
     func aiChatTabChatHeaderPlusMenuWillOpen() {}
     func aiChatTabChatHeaderPlusMenuWillCloseInPlace() {}
+}
+
+@MainActor
+@Suite("Duck.ai tab header while iPhone Duo's vertical bar hosts its buttons")
+struct AIChatTabChatHeaderViewVerticalBarTests {
+
+    private static let width: CGFloat = 390
+
+    private func makeHeader(hostsButtonsInVerticalBar: Bool) -> AIChatTabChatHeaderView {
+        let header = AIChatTabChatHeaderView(frame: CGRect(x: 0, y: 0, width: Self.width, height: 60))
+        header.configure(isSubscriptionActive: false)
+        header.hostsButtonsInVerticalBar = hostsButtonsInVerticalBar
+        header.layoutIfNeeded()
+        return header
+    }
+
+    private func isShown(_ view: UIView, in header: UIView) -> Bool {
+        var current: UIView? = view
+        while let candidate = current, candidate !== header {
+            if candidate.isHidden || candidate.alpha == 0 { return false }
+            current = candidate.superview
+        }
+        return current === header
+    }
+
+    private func headerButton(labelled label: String, in header: UIView) -> UIView? {
+        func find(_ view: UIView) -> UIView? {
+            if view is UIControl, view.accessibilityLabel == label { return view }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return find(header)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("New Chat stays in the header and tabs leave it", .timeLimit(.minutes(1)))
+    func newChatStaysAndTabsLeave() throws {
+        let header = makeHeader(hostsButtonsInVerticalBar: true)
+
+        let newChat = try #require(headerButton(labelled: UserText.aiChatHeaderPlusMenuAccessibilityLabel, in: header))
+        let tabs = try #require(headerButton(labelled: UserText.tabSwitcherAccessibilityLabel, in: header))
+        #expect(isShown(newChat, in: header))
+        #expect(!isShown(tabs, in: header))
+        #expect(!isShown(header.leadingButtonPill, in: header))
+        #expect(!isShown(header.chatListButtonPill, in: header))
+        #expect(newChat.convert(newChat.bounds, to: header).minX > header.titleHolder.frame.maxX, "New Chat sits right of the title")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The title leads the header instead of centring", .timeLimit(.minutes(1)))
+    func titleLeads() {
+        let header = makeHeader(hostsButtonsInVerticalBar: true)
+
+        #expect(header.titleHolder.frame.minX < 16)
+        #expect(header.titleHolder.frame.midX < Self.width / 2)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Without the vertical bar, the header keeps its buttons and centres the title", .timeLimit(.minutes(1)), arguments: [false, true])
+    func headerRestoresWhenBarStopsHosting(hostedFirst: Bool) throws {
+        let header = makeHeader(hostsButtonsInVerticalBar: hostedFirst)
+        header.hostsButtonsInVerticalBar = false
+        header.setNeedsLayout()
+        header.layoutIfNeeded()
+
+        let tabs = try #require(headerButton(labelled: UserText.tabSwitcherAccessibilityLabel, in: header))
+        #expect(isShown(tabs, in: header))
+        #expect(isShown(header.chatListButtonPill, in: header))
+        #expect(abs(header.titleHolder.frame.midX - Self.width / 2) < 1)
+    }
 }

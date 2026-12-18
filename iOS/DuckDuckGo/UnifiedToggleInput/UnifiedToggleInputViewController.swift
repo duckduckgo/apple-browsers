@@ -90,6 +90,8 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     /// The collapsed AI-tab fire button. Exposed for onboarding highlight and enable/disable targeting.
     var aiTabFireButton: UIButton { inputBarView.aiTabFireButton }
+    var verticalBarFireButton: UIButton { inputBarView.verticalBarFireButton }
+    var verticalBarMenuButton: UIButton { inputBarView.verticalBarMenuButton }
     var aiTabChatsButton: UIButton { inputBarView.aiTabChatsButton }
 
     /// Dims the input bar for the fire-education onboarding step without affecting the fire button.
@@ -160,21 +162,32 @@ final class UnifiedToggleInputViewController: UIViewController {
     }
 
     /// The one place the toolbar's gaps from the host's physical edges become margins from the input bar's own
-    /// edges. Measured inside this controller's view, which spans the host's width in every host, so a swipe's
-    /// transform on an ancestor can't skew it.
+    /// edges. The bar's position ignores transforms, so a swipe's shift of an ancestor can't skew it, and counts
+    /// any ancestor's inset from the host, such as iPhone Duo's vertical bar.
     private func updateConcentricInsets() {
         guard #available(iOS 26, *), isViewLoaded, let host = concentricHost, host.bounds.width > 0 else {
             inputBarView.restingSideMargin = nil
             return
         }
         let outerInsets = BrowserToolbarView.floatingStandaloneOuterInsets(in: host)
-        let barFrame = inputBarView.frame
+        let barMinX = untransformedMinX(of: inputBarView, in: host)
+        let barMaxX = barMinX + inputBarView.bounds.width
         // One margin for both sides keeps leading and trailing symmetric, in either layout direction.
         inputBarView.restingSideMargin = max(0,
-                                             outerInsets.left - barFrame.minX,
-                                             outerInsets.right - (view.bounds.width - barFrame.maxX))
+                                             outerInsets.left - barMinX,
+                                             outerInsets.right - (host.bounds.width - barMaxX))
         let restingBottomInset = BrowserToolbarView.floatingPhysicalInset(in: host) - UnifiedToggleInputView.restingCardBottomMargin
         concentricBottomConstraint?.constant = -(inputBarView.isExpanded ? host.safeAreaInsets.bottom : restingBottomInset)
+    }
+
+    private func untransformedMinX(of subview: UIView, in host: UIView) -> CGFloat {
+        var minX: CGFloat = 0
+        var current: UIView? = subview
+        while let view = current, view !== host {
+            minX += view.center.x - view.bounds.width / 2 - (view.superview?.bounds.minX ?? 0)
+            current = view.superview
+        }
+        return minX
     }
 
     var text: String {

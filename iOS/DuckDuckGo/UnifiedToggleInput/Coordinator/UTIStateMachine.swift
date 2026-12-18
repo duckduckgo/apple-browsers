@@ -41,6 +41,8 @@ final class UTIStateMachine {
     private let hidesToggleOnDuckAITab: Bool
     /// Accessories beside the contextual sheet's collapsed pill; none keeps the plain pill.
     var contextualCollapsedAccessories: UnifiedToggleInputFlankingAccessories = []
+    /// iPhone Duo's vertical bar shows a Duck.ai tab's fire and menu buttons, so its collapsed pill takes their room.
+    var hostsAITabAccessoriesElsewhere = false
 
     init(displayState: UnifiedToggleInputDisplayState = .hidden,
          host: UnifiedToggleInputHost,
@@ -294,7 +296,7 @@ final class UTIStateMachine {
                             inputMode: TextEntryMode,
                             isToggleEnabled: Bool) -> UnifiedToggleInputCardLayout {
         guard isExpanded else {
-            if isAITabState { return .flanked(.aiTab) }
+            if isAITabState { return .flanked(hostsAITabAccessoriesElsewhere ? [] : .aiTab) }
             if isContextualChatState, !contextualCollapsedAccessories.isEmpty { return .flanked(contextualCollapsedAccessories) }
             return .collapsed
         }

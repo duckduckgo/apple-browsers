@@ -240,8 +240,13 @@ extension MainViewController {
         guard !isIPadFullTabChatInput else { return }
         let voiceChromeActive = aiTabChromeDecision().voiceChromeActive
         let backgroundColor = voiceChromeActive ? voiceModeBackgroundColor : nil
+        let wasVoiceChromeActive = viewCoordinator.isVoiceModeStatusBackgroundActive
         aiChatTabChatHeaderView?.setVoiceSessionActive(voiceChromeActive, backgroundColor: backgroundColor)
         viewCoordinator.setVoiceMode(backgroundColor: backgroundColor)
+        if voiceChromeActive != wasVoiceChromeActive, currentTab?.isAITab == true,
+           viewCoordinator.isNavigationChromeHidden, unifiedToggleInputCoordinator?.isInputEditing != true {
+            applyUnifiedInputChromeBackground(.aiTabChatChromeHidden)
+        }
         setNeedsStatusBarAppearanceUpdate()
     }
 
@@ -256,6 +261,7 @@ extension MainViewController {
     func reconcileAIChromeForCurrentTab() {
         reconcileAIChatInputChromeForCurrentTab()
         reconcileVoiceSessionChromeForCurrentTab()
+        updateAIChatControlsInVerticalBar()
     }
 
     /// Programmatic dismiss of an active UTI omnibar session (the intent-path used by
@@ -371,7 +377,10 @@ extension MainViewController {
             statusBackgroundPresentation = .aiTabChatChromeHidden
             inputContentContainerColor = .clear
             if usesFloatingAIChrome {
-                rootBackgroundColor = UIColor(singleUseColor: .duckAIWebViewBackground)
+                // Voice chat's page is navy, so what shows around the web view (beside iPhone Duo's vertical bar, below it) matches.
+                rootBackgroundColor = aiTabChromeDecision().voiceChromeActive
+                    ? voiceModeBackgroundColor
+                    : UIColor(singleUseColor: .duckAIWebViewBackground)
                 navigationBarContainerColor = .clear
                 unifiedToggleInputContainerColor = .clear
             } else if unifiedToggleInputCoordinator?.isInputEditing == true {
@@ -1285,6 +1294,7 @@ private extension MainViewController {
                                                                                         homeButton: AIChatTabHomeButtonFeature(featureFlagger: featureFlagger)))
         headerView.delegate = self
         headerView.newTabOpening = newTabTransitions
+        headerView.verticalBarButtonsDidChange = { [weak self] in self?.updateAIChatControlsInVerticalBar() }
         headerView.translatesAutoresizingMaskIntoConstraints = false
         viewCoordinator.aiChatTabChatHeaderContainer.addSubview(headerView)
         NSLayoutConstraint.activate([
@@ -1371,7 +1381,7 @@ extension MainViewController {
         coordinator.contentViewController.forceBottomBarLayout = coordinator.isAITabState
 
         let isAITabCollapsed = coordinator.isAITabCollapsed
-        coordinator.viewController.setFlankingAccessoriesVisible(isAITabCollapsed ? .all : [])
+        coordinator.viewController.setFlankingAccessoriesVisible(isAITabCollapsed && !coordinator.hostsAITabAccessoriesElsewhere ? .all : [])
         viewCoordinator.setAITabCollapsedTopSeparatorVisible(isAITabCollapsed)
 
         applyTopChromeState(renderState: renderState, isOnAITab: isOnAITab, coordinator: coordinator)

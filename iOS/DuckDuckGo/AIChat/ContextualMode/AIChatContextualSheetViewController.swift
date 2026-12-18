@@ -650,6 +650,11 @@ final class AIChatContextualSheetViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateShadowPath()
+        if surfaceStyle == .sheet {
+            useFullWidthBesideVerticalBar()
+        } else if additionalSafeAreaInsets != .zero {
+            additionalSafeAreaInsets = .zero
+        }
         if #available(iOS 26, *), usesLiquidGlassHeader, isWebViewVisible,
            let floatingInputView, floatingInputView.superview === view {
             webViewController?.setFloatingInputView(floatingInputView)
@@ -659,6 +664,11 @@ final class AIChatContextualSheetViewController: UIViewController {
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         persistentUTIHost?.willTransitionSize(with: coordinator)
+        if #available(iOS 16.0, *), surfaceStyle == .sheet {
+            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                self?.sheetPresentationController?.invalidateDetents()
+            }
+        }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -709,12 +719,24 @@ final class AIChatContextualSheetViewController: UIViewController {
 
         sheet.delegate = self
         presentationController?.delegate = self
-        sheet.detents = [.medium(), .large()]
+        sheet.detents = [.medium(), largeDetent]
         sheet.largestUndimmedDetentIdentifier = .medium
         sheet.prefersScrollingExpandsWhenScrolledToEdge = false
         sheet.prefersGrabberVisible = true
         sheet.prefersEdgeAttachedInCompactHeight = true
         sheet.preferredCornerRadius = SheetMetrics.cornerRadius
+    }
+
+    /// Full height, except on iPhone Duo's outer screen, where it stops below the status column instead of running under it.
+    private var largeDetent: UISheetPresentationController.Detent {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            return .custom(identifier: .large) { [weak self] context in
+                min(context.maximumDetentValue, self?.view.window?.sheetHeightLimitBelowReservedRegions() ?? context.maximumDetentValue)
+            }
+        }
+#endif
+        return .large()
     }
 
     // MARK: - Actions
@@ -929,7 +951,7 @@ private extension AIChatContextualSheetViewController {
         // Inject the presenting context's true size class; the built-in one reports `.compact` inside the sheet/popover.
         let confirmationView = ScopedFireConfirmationView(viewModel: viewModel)
             .environment(\.presentationHorizontalSizeClass, UserInterfaceSizeClass(traitCollection.horizontalSizeClass))
-        let hostingController = UIHostingController(rootView: confirmationView)
+        let hostingController = FullWidthSheetHostingController(rootView: confirmationView)
         hostingController.view.backgroundColor = UIColor(designSystemColor: .backgroundTertiary)
         hostingController.modalTransitionStyle = .coverVertical
         hostingController.modalPresentationStyle = DevicePlatform.isIpad ? .popover : .pageSheet
@@ -1845,5 +1867,13 @@ private final class MenuHostingButton: UIButton {
                                          animator: UIContextMenuInteractionAnimating?) {
         super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
         onMenuWillEnd?(animator)
+    }
+}
+
+/// Lets a sheet's content use the width beside iPhone Duo's vertical bar, which the sheet already stops below.
+private final class FullWidthSheetHostingController<Content: View>: UIHostingController<Content> {
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        useFullWidthBesideVerticalBar()
     }
 }

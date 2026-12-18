@@ -52,9 +52,11 @@ protocol ToolbarStateHandling {
 
     var verticalBarControls: VerticalBarControlsView? { get set }
     var hostsButtonsInVerticalBar: Bool { get }
+    var verticalBarButtonsOverride: VerticalBarControlsView.Buttons? { get }
 
     func setTabSwitcherView(_ view: UIView)
     func setHostsButtonsInVerticalBar(_ hosts: Bool)
+    func setVerticalBarButtonsOverride(_ buttons: VerticalBarControlsView.Buttons?)
     func updateToolbarWithState(_ state: ToolbarContentState)
 
     /// Views the toolbar shows for a new tab page or a loaded page, in display order.
@@ -69,6 +71,9 @@ final class ToolbarHandler: ToolbarStateHandling {
 
     /// iPhone Duo: the buttons live in the vertical status bar instead of the toolbar.
     private(set) var hostsButtonsInVerticalBar = false
+
+    /// Buttons the vertical bar shows in place of the browser's, such as a Duck.ai tab's own.
+    private(set) var verticalBarButtonsOverride: VerticalBarControlsView.Buttons?
 
     lazy var backButton = {
         let button = BrowserChromeButton.createToolbarButton(title: UserText.keyCommandBrowserBack, image: DesignSystemImages.Glyphs.Size24.arrowLeft)
@@ -147,6 +152,14 @@ final class ToolbarHandler: ToolbarStateHandling {
         }
     }
 
+    func setVerticalBarButtonsOverride(_ buttons: VerticalBarControlsView.Buttons?) {
+        guard buttons != nil || verticalBarButtonsOverride != nil else { return }
+        verticalBarButtonsOverride = buttons
+        if let state {
+            applyToolbarLayout(for: state)
+        }
+    }
+
     func updateToolbarWithState(_ state: ToolbarContentState) {
         guard toolbar != nil else { return }
 
@@ -174,7 +187,10 @@ final class ToolbarHandler: ToolbarStateHandling {
             }
         }()
 
-        if hostsButtonsInVerticalBar, let verticalBarControls {
+        if let verticalBarButtonsOverride, let verticalBarControls {
+            verticalBarControls.setButtons(verticalBarButtonsOverride)
+            toolbar.setToolbarButtons(toolbarButtonViews(showsNewTabPage: showsNewTabPage))
+        } else if hostsButtonsInVerticalBar, let verticalBarControls {
             toolbar.setToolbarButtons([])
             let views = verticalBarButtonViews(showsNewTabPage: showsNewTabPage)
             verticalBarControls.setButtons(top: views.top, bottom: views.bottom)
@@ -215,16 +231,20 @@ final class ToolbarHandler: ToolbarStateHandling {
 
     // MARK: - Private Methods
 
-    private static func overflowAction(for view: UIView) -> UIAction? {
-        if let tabSwitcher = view as? TabSwitcherButton {
+    static func overflowAction(for view: UIView) -> UIMenuElement? {
+        if let tabSwitcher = view as? TabSwitcherButton, tabSwitcher.delegate != nil {
             return UIAction(title: UserText.tabSwitcherAccessibilityLabel, image: DesignSystemImages.Glyphs.Size24.tabNew) { _ in
                 tabSwitcher.delegate?.showTabSwitcher(tabSwitcher)
             }
         }
         guard let button = view as? UIButton else { return nil }
-        return UIAction(title: button.accessibilityLabel ?? "",
-                        image: button.configuration?.image ?? button.currentImage,
-                        attributes: button.isEnabled ? [] : .disabled) { _ in
+        let title = button.accessibilityLabel ?? ""
+        let image = view is TabSwitcherButton ? DesignSystemImages.Glyphs.Size24.tabNew : button.configuration?.image ?? button.currentImage
+        // A button that opens a menu, such as Duck.ai's Plus, offers that menu instead.
+        if button.showsMenuAsPrimaryAction, let menu = button.menu {
+            return UIMenu(title: title, image: image, children: menu.children)
+        }
+        return UIAction(title: title, image: image, attributes: button.isEnabled ? [] : .disabled) { _ in
             button.sendActions(for: .touchUpInside)
         }
     }

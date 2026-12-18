@@ -1253,6 +1253,33 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(configValues?.supportsiPadNativeChatList, false)
     }
 
+    func testWhenIPhoneOpensNativeChatHistoryFromEveryChatsEntryPointThenDuckAILeavesItsChatListOutOnTheNewSDK() {
+        MockDevicePlatform.isIphone = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        aiChatUserScriptHandler.displayMode = .fullTab
+        var expected = false
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) { expected = true }
+#endif
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatNativeSidebar, .aiChatNativeChatHistory]
+        var configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
+        XCTAssertEqual(configValues?.supportsiPadNativeChatList, expected)
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatNativeSidebar]
+        configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
+        XCTAssertEqual(configValues?.supportsiPadNativeChatList, false, "The menu's Chats still opens Duck.ai's own list")
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatNativeChatHistory]
+        configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
+        XCTAssertEqual(configValues?.supportsiPadNativeChatList, false, "The header's Chats still opens Duck.ai's own list")
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatNativeSidebar, .aiChatNativeChatHistory]
+        mockUnifiedToggleInputFeature.isAvailable = false
+        configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
+        XCTAssertEqual(configValues?.supportsiPadNativeChatList, false, "The legacy menu opens Duck.ai's own list")
+    }
+
     func testWhenFullTabOnIPadWithNativeInputThenUsageWarningsMoveToTheNativeInput() {
         mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
         MockDevicePlatform.isIphone = false

@@ -185,6 +185,13 @@ final class UTIStateMachineTests: XCTestCase {
         XCTAssertEqual(renderState(for: .aiTab(.collapsed), host: .omnibar).cardLayout, .flanked(.aiTab))
     }
 
+    func test_cardLayout_collapsedAITabTakesTheRoomOfAccessoriesHostedElsewhere() {
+        let sut = makeSUT(.aiTab(.collapsed), host: .omnibar)
+        sut.hostsAITabAccessoriesElsewhere = true
+
+        XCTAssertEqual(renderState(of: sut).cardLayout, .flanked([]))
+    }
+
     func test_cardLayout_contextualCollapsedPillIsBareWithoutAccessories() {
         XCTAssertEqual(renderState(for: .contextualChat(.collapsed), host: .contextualChat).cardLayout, .collapsed)
     }

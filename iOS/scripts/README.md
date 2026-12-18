@@ -4,8 +4,6 @@
 * [check_metadata_length.sh](#check_metadata_lengthsh-check-length-of-metadata-strings-for-app-store-connect)
 * [check_version.sh](#check_versionsh-check-length-of-metadata-strings-for-app-store-connect)
 * [loc_export.sh](#loc_exportsh-export-localizations-for-translation)
-* [loc_import.sh](#loc_importsh-import-localizations)
-* [loc_update.sh](#loc_updatesh-update-localization-strings-for-app-targets)
 * [update_embedded.sh](#update_embeddedsh-update-embedded-tracker-data-set-and-privacy-config)
 
 ## `assert_xcode_version.sh`: Check that Xcode version meets minimum requirement
@@ -50,56 +48,11 @@ This script is intended to be used as a Build Phase in Xcode called "Prevent Ver
 
 ## `loc_export.sh`: Export localizations for translation
 
-This script exports localizations from the project's Xcode project file into an XLIFF file for translation. It also opens the generated XLIFF file in Xcode for review.
-
-### Requirements
-
-Xcode must be installed on the system.
-The `loc_update.sh` script must be present in the same directory.
+This script writes the English strings of every iOS String Catalog, including the shared packages, to `scripts/assets/loc/catalogs` for upload to Smartling. The Smartling workflows run it; `scripts/smartling/string_catalogs.py` imports the translations back into the catalogs.
 
 ### Usage
-
-To export localizations:
 
 	$ ./scripts/loc_export.sh
-
-The script will update the localizations with `loc_update.sh` and then export them to an XLIFF file. After the XLIFF file has been generated, it will be opened in Xcode for review. See: https://app.asana.com/0/0/1195919669085072/f for more info.
-
-## `loc_import.sh`: Import localizations
-
-This script imports translated localization files into the app.
-
-### Requirements
-
-No 3rd party software is required to run the script. It uses built-in command line utilities.
-
-### Usage
-
-The script takes two arguments: the path to the directory containing localization files and the base name of the translation files.
-
-To import localization files:
-
-	$ ./scripts/loc_import.sh /path/to/translation/files/ <name of xliff file>
-
-See: https://app.asana.com/0/0/1195919669085073/f for more info.
-
-## `loc_update.sh`: Update localization strings for app targets
-
-This script updates localization strings for app targets by running `xcrun extractLocStrings` command on each Swift file in the specified target sub-directories. It then converts the extracted strings to UTF-8 format and moves them to the `en.lproj/Localizable.strings` file for each target.
-
-### Requirements
-
-No 3rd party software is required to run the script. It uses built-in command line utilities.
-
-### Usage
-
-This script is designed to be called by the `loc_export.sh` script and is intended to be used as a Build Phase in Xcode called "Update Localizable.strings". It is not intended to be used independently.
-
-To import localization files:
-
-	$ ./scripts/loc_import.sh /path/to/translation/files/ <name of xliff file>
-
-See: https://app.asana.com/0/0/1195919669085073/f for more info.
 
 ## `update_embedded.sh`: Update embedded Tracker Data Set and Privacy Config
 

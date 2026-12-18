@@ -644,7 +644,9 @@ final class UnifiedInputContentContainerViewController: UIViewController {
 
         // The redesigned modules align with the NTP's safe area. The landscape
         // inset would squeeze their favorites grid and message cards into a narrow strip.
+        // iPhone Duo's inner screen is tall enough in landscape to need no inset, and the inset would squeeze a split view window.
         let usesLandscapeInset = isHorizontallyCompactLayoutEnabled && !usesRedesignedNewTabPageLayout
+            && !BrowserToolbarView.isOnLargePhoneScreen(view)
         let horizontalMargin: CGFloat = usesLandscapeInset ? Metrics.horizontalMarginForCompactLayout : 0
         self.contentContainerViewLeadingConstraint?.constant = horizontalMargin
         self.contentContainerViewTrailingConstraint?.constant = -horizontalMargin

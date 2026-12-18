@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Persistence
 import UIKit
 
 final class FloatingMaterialRefreshScheduler: NSObject {
@@ -417,10 +418,11 @@ final class BrowserToolbarView: UIView {
     @available(iOS 26.0, *)
     private var floatingRestStateOuterInsets: UIEdgeInsets {
         if usesEmbeddedBottomChromeMetrics {
+            let barInsets = Self.verticalBarInsets(in: layoutHost)
             return UIEdgeInsets(top: 0,
-                                left: embeddedOuterInset,
+                                left: barInsets.left + embeddedOuterInset,
                                 bottom: 0,
-                                right: embeddedOuterInset)
+                                right: barInsets.right + embeddedOuterInset)
         }
         guard let host = layoutHost, host.bounds.width > 0 else {
             return UIEdgeInsets(
@@ -502,9 +504,49 @@ final class BrowserToolbarView: UIView {
         Self.floatingEmbeddedOuterInset(in: layoutHost)
     }
 
+    /// Side safe area taken by iPhone Duo's vertical status bar, which the combined bottom chrome must stay beside.
+    /// Zero elsewhere, so the bar keeps running under a landscape sensor housing on other iPhones.
+    static func verticalBarInsets(in view: UIView?) -> (left: CGFloat, right: CGFloat) {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *), let view, VerticalBarControlsView.hasVerticalBar(in: view) {
+            return (view.safeAreaInsets.left, view.safeAreaInsets.right)
+        }
+#endif
+        return (0, 0)
+    }
+
+    private static let largePhoneScreenMinimumSide: CGFloat = 600
+    private static let bottomBarRegionExtent: CGFloat = 60
+
+    /// iPhone Duo's inner screen; no other iPhone screen is this wide in portrait.
+    static func isOnLargePhoneScreen(_ view: UIView) -> Bool {
+        guard view.traitCollection.userInterfaceIdiom == .phone, let screen = view.window?.windowScene?.screen else { return false }
+        return min(screen.bounds.width, screen.bounds.height) >= largePhoneScreenMinimumSide
+    }
+
+    /// Wherever iPhone Duo's inner screen has no vertical bar, its status items run along the top and a top bar of `extent` sits beside them.
+    static func topBarRegionBesideStatusItems(in view: UIView,
+                                              extent: CGFloat,
+                                              duoSupportSettings: any KeyedStoring<DuoSupportDebugKeys>) -> UIEdgeInsets? {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *), isOnLargePhoneScreen(view),
+           !VerticalBarControlsView.hasVerticalBar(in: view, duoSupportSettings: duoSupportSettings) {
+            return view.edgeInsets(for: .bar(onEdge: UIRectEdge.top, extent: extent))
+        }
+#endif
+        return nil
+    }
+
     /// Distance from each physical edge to the corner-adapted safe area guide; zero if unresolved.
     @available(iOS 26.0, *)
     static func horizontalGuideInsets(in view: UIView) -> (left: CGFloat, right: CGFloat) {
+#if canImport(UIKit, _version: 9127.0.85)
+        // The inner screen's top bar can sit beside the status items, which the guide would then avoid at every height.
+        if #available(iOS 27.1, *), isOnLargePhoneScreen(view) {
+            let insets = view.edgeInsets(for: .bar(onEdge: UIRectEdge.bottom, extent: bottomBarRegionExtent))
+            return (max(0, insets.left), max(0, insets.right))
+        }
+#endif
         let layoutFrame = view.layoutGuide(for: .safeArea(cornerAdaptation: .horizontal)).layoutFrame
         guard !layoutFrame.isEmpty else { return (0, 0) }
         return (max(0, layoutFrame.minX),
@@ -1107,8 +1149,9 @@ final class BrowserToolbarView: UIView {
         if #available(iOS 26.0, *) {
             if usesEmbeddedBottomChromeMetrics {
                 let inset = Self.floatingEmbeddedOuterInset(in: view)
-                left = inset
-                right = inset
+                let barInsets = Self.verticalBarInsets(in: view)
+                left = barInsets.left + inset
+                right = barInsets.right + inset
                 bottom = bounds.maxY - inset
             } else {
                 let guideInsets = Self.horizontalGuideInsets(in: view)

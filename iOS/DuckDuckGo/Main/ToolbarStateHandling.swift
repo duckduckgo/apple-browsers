@@ -50,7 +50,11 @@ protocol ToolbarStateHandling {
     /// Current tab-switcher control in the toolbar (default chrome button or a replaced view such as `TabSwitcherStaticButton`).
     var tabSwitcherView: UIView { get }
 
+    var verticalBarControls: VerticalBarControlsView? { get set }
+    var hostsButtonsInVerticalBar: Bool { get }
+
     func setTabSwitcherView(_ view: UIView)
+    func setHostsButtonsInVerticalBar(_ hosts: Bool)
     func updateToolbarWithState(_ state: ToolbarContentState)
 
     /// Views the toolbar shows for a new tab page or a loaded page, in display order.
@@ -59,6 +63,12 @@ protocol ToolbarStateHandling {
 
 final class ToolbarHandler: ToolbarStateHandling {
     weak var toolbar: BrowserToolbarView?
+    weak var verticalBarControls: VerticalBarControlsView? {
+        didSet { verticalBarControls?.overflowAction = Self.overflowAction(for:) }
+    }
+
+    /// iPhone Duo: the buttons live in the vertical status bar instead of the toolbar.
+    private(set) var hostsButtonsInVerticalBar = false
 
     lazy var backButton = {
         let button = BrowserChromeButton.createToolbarButton(title: UserText.keyCommandBrowserBack, image: DesignSystemImages.Glyphs.Size24.arrowLeft)
@@ -129,13 +139,24 @@ final class ToolbarHandler: ToolbarStateHandling {
         }
     }
 
+    func setHostsButtonsInVerticalBar(_ hosts: Bool) {
+        guard hostsButtonsInVerticalBar != hosts else { return }
+        hostsButtonsInVerticalBar = hosts
+        if let state {
+            applyToolbarLayout(for: state)
+        }
+    }
+
     func updateToolbarWithState(_ state: ToolbarContentState) {
         guard toolbar != nil else { return }
 
+        let wasForwardEnabled = forwardButton.isEnabled
         updateNavigationButtonsWithState(state)
+        // The vertical bar only shows forward while it is available, so its layout follows the button's state.
+        let needsVerticalBarUpdate = hostsButtonsInVerticalBar && wasForwardEnabled != forwardButton.isEnabled
 
         /// Avoid unnecessary updates if the state hasn't changed
-        guard self.state != state else { return }
+        guard self.state != state || needsVerticalBarUpdate else { return }
         self.state = state
 
         applyToolbarLayout(for: state)
@@ -144,16 +165,33 @@ final class ToolbarHandler: ToolbarStateHandling {
     private func applyToolbarLayout(for state: ToolbarContentState) {
         guard let toolbar = toolbar else { return }
 
-        let views: [UIView] = {
+        let showsNewTabPage: Bool = {
             switch state {
             case .pageLoaded:
-                return toolbarButtonViews(showsNewTabPage: false)
+                return false
             case .newTab:
-                return toolbarButtonViews(showsNewTabPage: true)
+                return true
             }
         }()
 
-        toolbar.setToolbarButtons(views)
+        if hostsButtonsInVerticalBar, let verticalBarControls {
+            toolbar.setToolbarButtons([])
+            let views = verticalBarButtonViews(showsNewTabPage: showsNewTabPage)
+            verticalBarControls.setButtons(top: views.top, bottom: views.bottom)
+        } else {
+            verticalBarControls?.setButtons(top: [], bottom: [])
+            toolbar.setToolbarButtons(toolbarButtonViews(showsNewTabPage: showsNewTabPage))
+        }
+    }
+
+    /// Navigation (back and forward, or bookmarks and passwords on a new tab) goes at the top of the column, as in Safari.
+    private static let verticalBarTopButtonCount = 2
+
+    /// As in Safari, forward is only in the column while there is a page to go forward to.
+    func verticalBarButtonViews(showsNewTabPage: Bool) -> (top: [UIView], bottom: [UIView]) {
+        let views = toolbarButtonViews(showsNewTabPage: showsNewTabPage)
+        let top = views.prefix(Self.verticalBarTopButtonCount).filter { $0 !== forwardButton || forwardButton.isEnabled }
+        return (top, Array(views.dropFirst(Self.verticalBarTopButtonCount)))
     }
 
     func toolbarButtonViews(showsNewTabPage: Bool) -> [UIView] {
@@ -176,6 +214,20 @@ final class ToolbarHandler: ToolbarStateHandling {
     }
 
     // MARK: - Private Methods
+
+    private static func overflowAction(for view: UIView) -> UIAction? {
+        if let tabSwitcher = view as? TabSwitcherButton {
+            return UIAction(title: UserText.tabSwitcherAccessibilityLabel, image: DesignSystemImages.Glyphs.Size24.tabNew) { _ in
+                tabSwitcher.delegate?.showTabSwitcher(tabSwitcher)
+            }
+        }
+        guard let button = view as? UIButton else { return nil }
+        return UIAction(title: button.accessibilityLabel ?? "",
+                        image: button.configuration?.image ?? button.currentImage,
+                        attributes: button.isEnabled ? [] : .disabled) { _ in
+            button.sendActions(for: .touchUpInside)
+        }
+    }
 
     private func updateNavigationButtonsWithState(_ state: ToolbarContentState) {
         let currentTab: Navigatable? = {

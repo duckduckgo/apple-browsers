@@ -193,6 +193,9 @@ struct UnifiedSuggestionsView: View {
                                isFadingOut: viewModel.isFadingOut,
                                animatesAppearance: !usesScrollableEscapeHatch || usesRedesignedNewTabPageLayout,
                                usesCardSurface: usesSuggestionCardSurface)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: isAddressBarAtBottom ? viewModel.listTopClearance : 0)
+            }
             .if(usesScrollableEscapeHatch) {
                 $0.safeAreaInset(edge: .top, spacing: 0) {
                     Color.clear.frame(height: viewModel.contentTopInset)

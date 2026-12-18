@@ -44,8 +44,6 @@ struct DaxAnimation: Equatable {
     let size: CGSize
     /// Anchor within the screen.
     let position: Position
-    /// Measures `position` from the bottom of the safe area, so Dax stays clear of bottom bars.
-    let anchorsAboveBottomSafeArea: Bool
     /// When set, the view starts at `finalCenter + entranceOffset` and slides to `finalCenter` on appear.
     let entranceOffset: CGPoint?
     /// When set, the view slides from `finalCenter` to `finalCenter + exitOffset` on exit.
@@ -80,7 +78,6 @@ struct DaxAnimation: Equatable {
          size: CGSize,
          position: DaxAnimation.Position,
          largeScreenPosition: DaxAnimation.Position? = nil,
-         anchorsAboveBottomSafeArea: Bool = false,
          entranceOffset: CGPoint? = nil,
          exitOffset: CGPoint? = nil,
          twoStagesAnimation: Double? = nil,
@@ -96,7 +93,6 @@ struct DaxAnimation: Equatable {
         } else {
             self.position = position
         }
-        self.anchorsAboveBottomSafeArea = anchorsAboveBottomSafeArea
         self.entranceOffset = entranceOffset
         self.exitOffset = exitOffset
         self.twoStagesAnimation = twoStagesAnimation
@@ -236,8 +232,8 @@ struct DaxAnimationOverlay: View {
             .position(x: finalCenter.x + positionOffset.x, y: finalCenter.y + positionOffset.y)
         }
         .opacity(opacity)
-        // Anchors positions against the screen bottom unless the animation asks for the safe-area bottom.
-        .ignoresSafeArea(edges: animation.anchorsAboveBottomSafeArea ? [.top, .horizontal] : .all)
+        // Anchors positions against the screen bottom, not the safe-area bottom.
+        .ignoresSafeArea()
         .offset(x: -dialogHorizontalOffset)
         .allowsHitTesting(false)
         .onAppear {

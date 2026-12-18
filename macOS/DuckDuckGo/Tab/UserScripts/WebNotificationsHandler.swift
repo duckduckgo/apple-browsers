@@ -149,13 +149,6 @@ final class WebNotificationsHandler: NSObject, Subfeature {
 
     // MARK: - System Authorization
 
-    /// Checks if system notification authorization is granted (without prompting).
-    /// - Returns: `true` if already authorized, `false` otherwise.
-    private func isSystemAuthorized() async -> Bool {
-        let status = await notificationService.authorizationStatus()
-        return status == .authorized || status == .provisional
-    }
-
     /// Checks system notification authorization, requesting permission if not yet determined.
     /// - Returns: `true` if authorized to show notifications, `false` otherwise.
     private func ensureSystemAuthorization() async -> Bool {
@@ -190,8 +183,8 @@ final class WebNotificationsHandler: NSObject, Subfeature {
     /// macOS keeps the options from the first authorization request, so an alert-only request elsewhere in the app
     /// leaves sound unsupported and hides the sound toggle in System Settings. Asking again with `.sound` adds it.
     /// Provisional authorization is skipped: a request without `.provisional` there can show the system prompt.
-    private func registerSoundIfUnsupported() async {
-        guard await notificationService.authorizationStatus() == .authorized,
+    private func registerSoundIfUnsupported(status: UNAuthorizationStatus) async {
+        guard status == .authorized,
               await notificationService.soundSetting() == .notSupported else { return }
         do {
             let granted = try await notificationService.requestAuthorization(options: [.alert, .sound])
@@ -299,13 +292,14 @@ final class WebNotificationsHandler: NSObject, Subfeature {
             return
         }
 
-        guard await isSystemAuthorized() else {
+        let status = await notificationService.authorizationStatus()
+        guard status == .authorized || status == .provisional else {
             Logger.general.debug("WebNotificationsHandler: Blocked - not authorized (ID: \(payload.id))")
             await sendErrorEvent(id: payload.id, to: original.webView)
             return
         }
 
-        await registerSoundIfUnsupported()
+        await registerSoundIfUnsupported(status: status)
 
         let originURL = await original.webView?.url?.absoluteString ?? ""
         let content = await buildNotificationContent(from: payload, originURL: originURL)

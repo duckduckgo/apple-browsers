@@ -71,5 +71,17 @@ class XcstringsIntegrityTests(unittest.TestCase):
         self.assertEqual(self.check(), 0)
 
 
+    def testWhenAnUnchangedXcstringsTranslationIsOnlyWhitespaceThenTheCheckPasses(self):
+        self.write(xcstrings({'menu.save': {'en': 'Save', 'de': 'Speichern'}, 'spacer': {'en': ' ', 'de': ' '}}))
+        self.git('commit', '-q', '-am', 'Spacer')
+        self.write(xcstrings({'menu.save': {'en': 'Save', 'de': 'Sichern'}, 'spacer': {'en': ' ', 'de': ' '}}))
+
+        self.assertEqual(self.check(), 0)
+
+    def testWhenAnXcstringsTranslationBecomesOnlyWhitespaceThenTheCheckFails(self):
+        self.write(xcstrings({'menu.save': {'en': 'Save', 'de': ' '}}))
+
+        self.assertEqual(self.check(), 1)
+
 if __name__ == '__main__':
     unittest.main()

@@ -197,7 +197,8 @@ extension NewTabPageActionsManager {
                 pixelHandler: nextStepsPixelHandler,
                 newTabPageNavigator: DefaultNewTabPageNavigator(),
                 featureFlagger: featureFlagger,
-                videoPresenter: addToDockVideoPresenter
+                videoPresenter: addToDockVideoPresenter,
+                windowControllersManager: windowControllersManager
             ),
             pixelHandler: nextStepsPixelHandler,
             persistor: nextStepsCardsPersistor,
@@ -211,7 +212,9 @@ extension NewTabPageActionsManager {
             duckPlayerPreferences: duckPlayerPreferences,
             subscriptionCardVisibilityManager: subscriptionCardVisibilityManager,
             syncService: syncService,
-            adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability
+            adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability,
+            passwordManagerPromoOfferDecider: NSApp.delegateTyped.makePasswordManagerPromoOfferDecider(),
+            passwordManagerPromoOfferChanges: NSApp.delegateTyped.passwordManagerPromoOfferChanges
         )
         let buildType = StandardApplicationBuildType()
 

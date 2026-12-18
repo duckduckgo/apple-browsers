@@ -73,6 +73,7 @@ struct SettingsDataClearingView: View {
                                  accessory: .rightDetail(viewModel.autoClearAccessibilityLabel),
                                   disclosureIndicator: true,
                                   isButton: true)
+                    .accessibilityIdentifier("Settings.DataClearing.Button.AutomaticallyDelete")
             }
                 
             Section {

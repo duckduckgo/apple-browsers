@@ -163,7 +163,7 @@ private struct SubscriptionOnboardingCardPreviewSamples: View {
                         title: CardItemText("Setup 75% complete", font: .headline),
                         text: CardItemText("Some premium protections aren't active yet", font: .bodyRegular)),
                     style: .borderless) {
-                        Button("Continue Setup") {}
+                        Button {} label: { Text(verbatim: "Continue Setup") }
                             .buttonStyle(PrimaryButtonStyle())
                             .padding(.top, 16)
                     }

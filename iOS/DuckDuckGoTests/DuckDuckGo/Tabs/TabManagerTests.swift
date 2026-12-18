@@ -1723,7 +1723,9 @@ final class TabManagerTests: XCTestCase {
         defer { controller.prepareForDataClearing() }
         let assets = try XCTUnwrap(userContentController.contentBlockingAssets)
         let userScripts = try XCTUnwrap(assets.userScripts as? UserScripts)
-        let contentScope = try XCTUnwrap(assets.wkUserScripts.first { $0.userScript === userScripts.contentScopeUserScript })
+        // Tabs share this `WKUserScript`, so it can't point back at one tab's script; the script hands out the shared one
+        let contentScope = userScripts.contentScopeUserScript.makeWKUserScriptSync()
+        XCTAssertTrue(assets.wkUserScripts.contains { $0 === contentScope })
 
         let inSubframes = userContentController.userScripts.filter { !$0.isForMainFrameOnly }
 

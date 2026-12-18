@@ -19,6 +19,8 @@
 
 import AIChat
 import Combine
+import FeatureFlags_iOS
+import PrivacyConfig
 import UIKit
 import XCTest
 @testable import DuckDuckGo
@@ -128,6 +130,54 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
         sut.updateSelectedModel("image-model")
 
         XCTAssertEqual(sut.viewController.currentAttachments.count, 0)
+    }
+
+    func testWhenFooterErrorsTurnOffThenAttachmentsHiddenByTheModelReturnToTheBar() async {
+        let prefs = StubAIChatPreferences()
+        prefs.selectedModelId = "image-model"
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatPageContextErrors])
+        let sut = makeCoordinator(preferences: prefs, featureFlagger: flags)
+        sut.modelStore.models = [
+            makeModel(id: "image-model", supportsImageUpload: true),
+            makeModel(id: "non-image-model", supportsImageUpload: false)
+        ]
+        sut.addImageAttachment(image: UIImage(systemName: "photo")!, fileName: "test.jpg")
+        sut.updateSelectedModel("non-image-model")
+        XCTAssertEqual(sut.viewController.currentAttachments.count, 0)
+
+        flags.enabledFeatureFlags = []
+        flags.triggerUpdate()
+        await drainMainQueue()
+
+        XCTAssertEqual(sut.viewController.currentAttachments.count, 1)
+    }
+
+    @available(iOS 16, *)
+    func testWhenAnImageIsAttachedThenTheModelWithoutImageUploadIsDisabledUntilTheImageIsRemoved() throws {
+        let prefs = StubAIChatPreferences()
+        prefs.selectedModelId = "image-model"
+        let sut = makeCoordinator(preferences: prefs, featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.aiChatPageContextErrors]))
+        sut.modelStore.models = [true, false].map { supportsImages in
+            AIChatModel(id: supportsImages ? "image-model" : "non-image-model", name: supportsImages ? "image-model" : "non-image-model",
+                        provider: .unknown, supportsImageUpload: supportsImages, entityHasAccess: true, accessTier: ["free"])
+        }
+        sut.modelStore.onModelsUpdated?()
+        func nonImageRow() -> UIAction? {
+            func actions(_ element: UIMenuElement) -> [UIAction] {
+                (element as? UIMenu)?.children.flatMap(actions) ?? [element as? UIAction].compactMap { $0 }
+            }
+            return sut.viewController.modelPickerMenu.flatMap(actions)?.first { $0.title == "non-image-model" }
+        }
+        XCTAssertEqual(nonImageRow()?.attributes, [])
+
+        sut.addImageAttachment(image: UIImage(systemName: "photo")!, fileName: "test.jpg")
+
+        XCTAssertEqual(nonImageRow()?.attributes, .disabled)
+        XCTAssertEqual(nonImageRow()?.subtitle, UserText.aiChatModelImagesNotSupported)
+
+        sut.removeAttachment(id: try XCTUnwrap(sut.viewController.currentAttachments.first).id)
+
+        XCTAssertEqual(nonImageRow()?.attributes, [])
     }
 
     // MARK: - Image Button Enabled State
@@ -1098,14 +1148,22 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
 
     private func makeCoordinator(host: UnifiedToggleInputHost = .omnibar,
                                  preferences: AIChatPreferencesPersisting = StubAIChatPreferences(),
-                                 duckAIWideEventInstrumentation: DuckAIWideEventInstrumentation? = nil) -> UnifiedToggleInputCoordinator {
+                                 duckAIWideEventInstrumentation: DuckAIWideEventInstrumentation? = nil,
+                                 featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger) -> UnifiedToggleInputCoordinator {
         let coordinator = UnifiedToggleInputCoordinator(
             host: host,
             isToggleEnabled: host == .omnibar,
             preferences: preferences,
-            duckAIWideEventInstrumentation: duckAIWideEventInstrumentation)
+            duckAIWideEventInstrumentation: duckAIWideEventInstrumentation,
+            featureFlagger: featureFlagger)
         coordinator.modelStore.attachmentLimits = makeLimits()
         return coordinator
+    }
+
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
     }
 
     private func makeModel(id: String, supportsImageUpload: Bool, supportedFileTypes: [String] = []) -> AIChatModel {

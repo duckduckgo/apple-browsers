@@ -59,8 +59,11 @@ public final class MediaCaptureUserScript: NSObject, Subfeature {
     public weak var broker: UserScriptMessageBroker?
 
     /// Settings for the page-world feature. Without them the feature leaves `getUserMedia` untouched.
-    public var featureSettings: [String: Any] {
-        ["capability": Self.capabilityToken]
+    public var featureSettings: [String: Any] { Self.featureSettings }
+
+    /// `featureSettings`, for a configuration built before any tab has made its script. They are the same for every instance.
+    public static var featureSettings: [String: Any] {
+        ["capability": capabilityToken]
     }
 
     @MainActor public weak var delegate: MediaCaptureUserScriptDelegate?

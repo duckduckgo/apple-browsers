@@ -16,12 +16,14 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Cocoa
 import Combine
 import FeatureFlags_macOS
 import PrivacyConfig
 import History
 import Suggestions
+import WebExtensions
 
 protocol SuggestionViewControllerDelegate: AnyObject {
 
@@ -253,6 +255,7 @@ final class SuggestionViewController: NSViewController {
     }
 
     private var suggestionResultCancellable: AnyCancellable?
+    private var passwordManagerPromoCancellable: AnyCancellable?
     private var selectionSyncCancellable: AnyCancellable?
 
     private var eventMonitorCancellables = Set<AnyCancellable>()
@@ -268,6 +271,7 @@ final class SuggestionViewController: NSViewController {
         setupTableView()
         addTrackingArea()
         subscribeToSuggestionResult()
+        subscribeToPasswordManagerPromo()
         subscribeToSelectionSync()
         setupRoundedCorners()
         subscribeToThemeChanges()
@@ -327,6 +331,10 @@ final class SuggestionViewController: NSViewController {
     }
 
     @objc func confirmButtonAction(_ sender: NSButton) {
+        let row = tableView.row(for: sender)
+        guard suggestionContainerViewModel.isSelectableRow(row) else { return }
+
+        suggestionContainerViewModel.selectRow(at: row)
         delegate?.suggestionViewControllerDidConfirmSelection(self)
         closeWindow()
     }
@@ -341,6 +349,10 @@ final class SuggestionViewController: NSViewController {
         removeHistory(for: suggestion)
     }
 
+    @objc func passwordManagerPromoDismissAction(_ sender: NSButton) {
+        suggestionContainerViewModel.dismissPasswordManagerPromo()
+    }
+
     private func addEventMonitors() {
         eventMonitorCancellables.removeAll()
 
@@ -351,6 +363,14 @@ final class SuggestionViewController: NSViewController {
 
     private func subscribeToSuggestionResult() {
         suggestionResultCancellable = suggestionContainerViewModel.suggestionContainer.$result
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.displayNewSuggestions()
+            }
+    }
+
+    private func subscribeToPasswordManagerPromo() {
+        passwordManagerPromoCancellable = suggestionContainerViewModel.$passwordManagerPromoRow
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.displayNewSuggestions()
@@ -551,6 +571,10 @@ extension SuggestionViewController: NSTableViewDelegate {
             return makeSectionDividerView()
         }
 
+        if case .passwordManagerPromo(let listing, let browser) = rowContent {
+            return makePasswordManagerPromoView(for: listing, detectedIn: browser)
+        }
+
         let cell = tableView.makeView(withIdentifier: SuggestionTableCellView.identifier,
                                       owner: self) as? SuggestionTableCellView ?? SuggestionTableCellView(frame: .zero)
         cell.setActionTarget(self,
@@ -564,7 +588,7 @@ extension SuggestionViewController: NSTableViewDelegate {
             let aiChatIcon: NSImage = NSImage(resource: .aiChat)
             cell.display(userText: userText, style: .aiChat, icon: aiChatIcon, isBurner: self.isBurner)
 
-        case .sectionDivider:
+        case .sectionDivider, .passwordManagerPromo:
             break // Already handled above
 
         case .suggestion(let suggestionIndex):
@@ -575,6 +599,17 @@ extension SuggestionViewController: NSTableViewDelegate {
             cell.display(suggestionViewModel, isBurner: self.isBurner)
         }
 
+        return cell
+    }
+
+    private func makePasswordManagerPromoView(for listing: ChromeWebStoreListing, detectedIn browser: DataImport.Source?) -> NSView {
+        let cell = tableView.makeView(withIdentifier: PasswordManagerPromoSuggestionCellView.identifier,
+                                      owner: self) as? PasswordManagerPromoSuggestionCellView ?? PasswordManagerPromoSuggestionCellView(frame: .zero)
+        cell.setActionTarget(self,
+                             openAction: #selector(confirmButtonAction(_:)),
+                             dismissAction: #selector(passwordManagerPromoDismissAction(_:)))
+        cell.theme = themeManager.theme
+        cell.display(listing, detectedIn: browser)
         return cell
     }
 
@@ -614,6 +649,9 @@ extension SuggestionViewController: NSTableViewDelegate {
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         if suggestionContainerViewModel.isDividerRow(row) {
             return sectionDividerRowHeight
+        }
+        if case .passwordManagerPromo = suggestionContainerViewModel.rowContent(at: row) {
+            return PasswordManagerPromoSuggestionCellView.rowHeight
         }
         let barStyleProvider = themeManager.theme.addressBarStyleProvider
         return barStyleProvider.sizeForSuggestionRow(isHomePage: suggestionContainerViewModel.isHomePage)

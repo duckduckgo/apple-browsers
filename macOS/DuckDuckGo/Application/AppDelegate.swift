@@ -373,6 +373,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         aiChatTabManaging: windowControllersManager,
         entryPointReporter: AIChatEntryPointReporter(sourceHandler: aiChatConversationSourceHandler)
     )
+    /// The one action every chat import entry point calls.
+    private(set) lazy var aiChatImportAction: AIChatImportOpening = AIChatImportAction(
+        featureFlagger: featureFlagger,
+        aiChatMenuConfiguration: aiChatMenuConfiguration,
+        tabOpener: aiChatTabOpener
+    )
     /// App-scoped mailbox that carries the surface that opened a Duck.ai chat to the conversation pixels.
     /// Open surfaces stamp it via `NSApp.delegateTyped.aiChatConversationSourceHandler`; the user-script
     /// handler is injected the same instance.
@@ -573,23 +579,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private(set) lazy var extensionsImportFlowPromoDelegate = makeExtensionsPromoDelegate(offersDiscovery: false) // swiftlint:disable:this weak_delegate
 
+    @MainActor
+    private(set) lazy var extensionsPasswordsEmptyStatePromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
+
+    @MainActor
+    private(set) lazy var extensionsAddressBarPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
+
+    @MainActor
+    private(set) lazy var extensionsAutofillDropdownPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
+
     /// Each extensions promo needs its own: an instance tracks a single showing.
     @MainActor
     private func makeExtensionsPromoDelegate(offersDiscovery: Bool = true) -> ExtensionsPromoDelegate {
         ExtensionsPromoDelegate(
-            decider: PasswordManagerPromoOfferDecider(
-                availability: webExtensionAvailability,
-                featureFlagger: featureFlagger,
-                webExtensionManager: { [weak self] in self?.webExtensionManager },
-                detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger)
-            ),
+            decider: makePasswordManagerPromoOfferDecider(),
             offersDiscovery: offersDiscovery,
-            offerChanges: featureFlagger.updatesPublisher
-                .merge(with: NotificationCenter.default.publisher(for: .chromeWebStoreExtensionChanged).asVoid())
-                .merge(with: NotificationCenter.default.publisher(for: .dataImportComplete).asVoid())
-                .merge(with: NotificationCenter.default.publisher(for: .dataImportStarted).asVoid())
-                .eraseToAnyPublisher()
+            offerChanges: passwordManagerPromoOfferChanges
         )
+    }
+
+    @MainActor
+    func makePasswordManagerPromoOfferDecider() -> PasswordManagerPromoOfferDecider {
+        PasswordManagerPromoOfferDecider(
+            availability: webExtensionAvailability,
+            featureFlagger: featureFlagger,
+            webExtensionManager: { [weak self] in self?.webExtensionManager },
+            detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger)
+        )
+    }
+
+    /// Fires when the password manager offer may have changed.
+    var passwordManagerPromoOfferChanges: AnyPublisher<Void, Never> {
+        featureFlagger.updatesPublisher
+            .merge(with: NotificationCenter.default.publisher(for: .chromeWebStoreExtensionChanged).asVoid())
+            .merge(with: NotificationCenter.default.publisher(for: .dataImportComplete).asVoid())
+            .merge(with: NotificationCenter.default.publisher(for: .dataImportStarted).asVoid())
+            .eraseToAnyPublisher()
     }
 
     lazy var vpnUpsellUserDefaultsPersistor: VPNUpsellUserDefaultsPersistor = {
@@ -688,8 +713,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         get { webExtensionLifecycleCoordinatorStorage as? WebExtensionLifecycleCoordinator }
         set { webExtensionLifecycleCoordinatorStorage = newValue }
     }
-    private(set) var darkReaderFeatureSettings: DarkReaderFeatureSettings?
-    private var darkReaderCancellables = Set<AnyCancellable>()
     private var youTubeAdBlockingCancellable: AnyCancellable?
 
     /// Holder class that allows `WebExtensionAvailability` to be created before `super.init()`,
@@ -1898,7 +1921,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bookmarksEmptyStatePromoDelegate: bookmarksEmptyStatePromoDelegate,
             autofillEmptyStatePromoDelegate: autofillEmptyStatePromoDelegate,
             extensionsPasswordSettingsPromoDelegate: extensionsPasswordSettingsPromoDelegate,
-            extensionsImportFlowPromoDelegate: extensionsImportFlowPromoDelegate
+            extensionsImportFlowPromoDelegate: extensionsImportFlowPromoDelegate,
+            extensionsPasswordsEmptyStatePromoDelegate: extensionsPasswordsEmptyStatePromoDelegate,
+            extensionsAddressBarPromoDelegate: extensionsAddressBarPromoDelegate,
+            extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate
         )
         promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)
         NotificationCenter.default.post(name: .promoServiceAppLaunched, object: nil)
@@ -2485,31 +2511,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupWebExtensions() {
         guard #available(macOS 15.4, *) else { return }
 
-        let darkReaderSettings = AppDarkReaderFeatureSettings(
-            featureFlagger: featureFlagger,
-            privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
-            storage: keyValueStore.throwingKeyedStoring(),
-            currentThemeProvider: appearancePreferences,
-            pixelFiring: PixelKit.shared
-        )
-        self.darkReaderFeatureSettings = darkReaderSettings
-        appearancePreferences.darkReaderFeatureSettings = darkReaderSettings
-
-        darkReaderSettings.forceDarkModeChangedPublisher
-            .sink { [weak self] _ in
-                Task { @MainActor in
-                    await self?.syncEmbeddedExtensions()
-                }
-            }
-            .store(in: &darkReaderCancellables)
-
-        appearancePreferences.$themeAppearance
-            .dropFirst()
-            .sink { [weak self] _ in
-                self?.darkReaderFeatureSettings?.themeDidChange()
-            }
-            .store(in: &darkReaderCancellables)
-
         let embeddedExtensionPublisher = featureFlagger.updatesPublisher
             .compactMap { [weak featureFlagger] in
                 featureFlagger?.isFeatureOn(.embeddedExtension)
@@ -2562,7 +2563,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             autoconsentPreferences: cookiePopupProtectionPreferences,
             themeManager: themeManager,
-            darkReaderExcludedDomainsProvider: darkReaderSettings,
             scriptletConfiguration: makeScriptletConfiguration(),
             eventHub: eventHubIntegration.eventHub,
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in webExtensionAvailability.isAppleSurrogateRedirectionEnabled }
@@ -2625,9 +2625,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var enabledTypes: Set<DuckDuckGoWebExtensionType> = []
         if featureFlagger.isFeatureOn(.embeddedExtension) {
             enabledTypes.insert(.embedded)
-        }
-        if darkReaderFeatureSettings?.isForceDarkModeEnabled == true {
-            enabledTypes.insert(.darkReader)
         }
         if adBlockingAvailability.isEnabled {
             enabledTypes.insert(.adBlockingExtension)

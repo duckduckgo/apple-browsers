@@ -47,7 +47,8 @@ final class OnboardingEndingSteps {
     /// Asked before a path's own rules on every dialog request. Browsing on is the third way out of High Five.
     func decisionForNextDialog() -> OnboardingEndingDecision {
         // The upsell shows once; the saved marker also keeps it from returning after a relaunch.
-        if progress.hasSeen(.subscriptionUpsell) { return .decided(.completed) }
+        // Covers the Duck.ai variant too: `hasSeen` compares `stringRepresentation`, which ignores the variant.
+        if progress.hasSeen(.defaultSubscriptionUpsell) { return .decided(.completed) }
         if progress.hasSeen(.highFive) || progress.hasSeen(.tryDuckAI) { return .decided(afterHighFive()) }
         return .notStarted
     }
@@ -63,6 +64,6 @@ final class OnboardingEndingSteps {
 
     private func afterHighFive() -> ContextualOnboardingDecision {
         subscriptionManager.isSubscriptionPurchaseEligible && !subscriptionManager.isUserAuthenticated
-            ? .next(.subscriptionUpsell) : .completed
+            ? .next(.subscriptionUpsell(progress.pathKind == .duckAI ? .duckAI : .standard)) : .completed
     }
 }

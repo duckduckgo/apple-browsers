@@ -1,0 +1,67 @@
+name: Feature Flag Registry Maintenance
+
+# Keeps the Apple Feature Flags Registry in step with the code and suggests
+# flag cleanup to owners. Completes tasks for removed flags, fills in Platform,
+# notifies owners (one notice per owner, at most 30 per run), and rewrites the registry's
+# automation report task. Rules: scripts/feature-flag-registry/rules.py.
+#
+# Manual only for now: runs default to dry-run (no Asana writes); uncheck
+# dry_run to write for real. Owner notices go out only when notify_owners is
+# checked.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Skip Asana writes"
+        type: boolean
+        default: true
+      notify_owners:
+        description: "Comment on tasks to notify their owners"
+        type: boolean
+        default: false
+      task_gid:
+        description: "Only consider this Registry task gid"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feature-flag-registry-${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) && 'write' || 'dry-run' }}
+  cancel-in-progress: false
+
+jobs:
+  feature-flag-registry:
+    name: Maintain the feature flag registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          # Release tags and history: when a flag went public, and which PR removed it.
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check out privacy configuration history
+        # Public repository; only the last ~13 weeks are needed to tell whether a flag was off 8 weeks ago.
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout \
+            --shallow-since="$(date -u -d '13 weeks ago' +%Y-%m-%d)" \
+            https://github.com/duckduckgo/privacy-configuration.git "$RUNNER_TEMP/privacy-configuration"
+
+      - name: Test the script
+        run: python3 -m unittest discover -s scripts/feature-flag-registry
+
+      - name: Maintain the registry
+        env:
+          ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          # Anything but a manual run with dry_run unchecked stays a dry run.
+          FFR_DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) && '0' || '1' }}
+          FFR_NOTIFY_OWNERS: ${{ (github.event_name == 'workflow_dispatch' && inputs.notify_owners) && '1' || '0' }}
+          FFR_TASK_GID: ${{ inputs.task_gid }}
+          FFR_PRIVACY_CONFIG_PATH: ${{ runner.temp }}/privacy-configuration
+        run: python3 scripts/feature-flag-registry/registry_maintenance.py

@@ -80,7 +80,12 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
                 actionLogContext: PIRActionLogContext? = nil,
                 challengeEventHandler: ((String) -> Void)? = nil,
                 visualizeActions: Bool = false,
-                rejectsStaleReplies: Bool = false) throws {
+                rejectsStaleReplies: Bool = false) async throws {
+        let sources = try await DataBrokerUserScriptSources.make(privacyConfig: privacyConfig,
+                                                                 prefs: prefs,
+                                                                 surrogateTrackerData: contentBlocking?.surrogateTrackerData,
+                                                                 includesTrackerProtection: contentBlocking != nil,
+                                                                 visualizeActions: visualizeActions)
         self.isFakeBroker = isFakeBroker
         self.executionConfig = executionConfig
         self.customUserAgent = customUserAgent
@@ -96,14 +101,12 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
             })
 #endif
         let configuration = WKWebViewConfiguration()
-        try configuration.applyDataBrokerConfiguration(privacyConfig: privacyConfig,
-                                                       prefs: prefs,
-                                                       delegate: delegate,
-                                                       executionConfig: executionConfig,
-                                                       shouldContinueActionHandler: shouldContinueActionHandler,
-                                                       contentBlocking: contentBlocking,
-                                                       visualizeActions: visualizeActions,
-                                                       rejectsStaleReplies: rejectsStaleReplies)
+        configuration.applyDataBrokerConfiguration(sources: sources,
+                                                   delegate: delegate,
+                                                   executionConfig: executionConfig,
+                                                   shouldContinueActionHandler: shouldContinueActionHandler,
+                                                   contentBlocking: contentBlocking,
+                                                   rejectsStaleReplies: rejectsStaleReplies)
         configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
         configuration.websiteDataStore = WKWebsiteDataStore.nonPersistent()
 

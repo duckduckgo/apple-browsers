@@ -129,20 +129,20 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("Dismissing the ending shows the upsell next, without moving onboarding forward", .timeLimit(.minutes(1)),
           arguments: [ContextualDialogType.highFive, .tryDuckAI])
     func dismissingEndingShowsUpsell(ending: ContextualDialogType) async {
-        provider.lastDialog = .subscriptionUpsell
+        provider.lastDialog = .subscriptionUpsell(.standard)
         let tab = await Tab(content: .newtab)
 
         makeScheduler().dialogDismissed(ending, in: tab)
 
-        #expect(sent.updates == [.show(.subscriptionUpsell)])
+        #expect(sent.updates == [.show(.subscriptionUpsell(.standard))])
         #expect(provider.dialogTypeForTabCallCount == 0)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Dismissing any other dialog shows nothing, including the upsell itself", .timeLimit(.minutes(1)),
-          arguments: [ContextualDialogType.subscriptionUpsell, .tryASite])
+          arguments: [ContextualDialogType.subscriptionUpsell(.standard), .tryASite])
     func dismissingOtherDialogsShowsNothing(dialog: ContextualDialogType) async {
-        provider.lastDialog = .subscriptionUpsell
+        provider.lastDialog = .subscriptionUpsell(.standard)
         let tab = await Tab(content: .newtab)
 
         makeScheduler().dialogDismissed(dialog, in: tab)
@@ -153,19 +153,19 @@ struct ContextualOnboardingDialogSchedulerTests {
     @available(iOS 16, macOS 13, *)
     @Test("Got it with nothing left on screen shows the upsell (legacy layout)", .timeLimit(.minutes(1)))
     func gotItWithNothingOnScreenShowsUpsell() async {
-        provider.lastDialog = .subscriptionUpsell
+        provider.lastDialog = .subscriptionUpsell(.standard)
         let tab = await Tab(content: .newtab)
 
         makeScheduler().gotItPressed(displayed: nil, in: tab)
 
         #expect(provider.gotItPressedCallCount == 1)
-        #expect(sent.updates == [.show(.subscriptionUpsell)])
+        #expect(sent.updates == [.show(.subscriptionUpsell(.standard))])
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Got it with High Five still on screen leaves the upsell to the dismiss (rebranded layout)", .timeLimit(.minutes(1)))
     func gotItWithHighFiveOnScreenWaitsForDismiss() async {
-        provider.lastDialog = .subscriptionUpsell
+        provider.lastDialog = .subscriptionUpsell(.standard)
         let tab = await Tab(content: .newtab)
 
         makeScheduler().gotItPressed(displayed: .highFive, in: tab)
@@ -231,7 +231,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @available(iOS 16, macOS 13, *)
     @Test("Showing a dialog again lets the window bring it back after a dismiss", .timeLimit(.minutes(1)))
     func showingResetsDismissed() async {
-        provider.lastDialog = .subscriptionUpsell
+        provider.lastDialog = .subscriptionUpsell(.standard)
         let tab = await Tab(content: .newtab)
         let scheduler = makeScheduler()
 
@@ -239,7 +239,7 @@ struct ContextualOnboardingDialogSchedulerTests {
         scheduler.dialogDismissed(.highFive, in: tab)
         scheduler.windowDidBecomeKey(tab: tab, displayed: nil)
 
-        #expect(sent.updates == [.show(.subscriptionUpsell), .show(.subscriptionUpsell)])
+        #expect(sent.updates == [.show(.subscriptionUpsell(.standard)), .show(.subscriptionUpsell(.standard))])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -309,14 +309,14 @@ extension ContextualOnboardingDialogSchedulerTests {
     @available(iOS 16, macOS 13, *)
     @Test("A dialog other than That's Duck.ai! after the wait carries no trigger", .timeLimit(.minutes(1)))
     func otherDialogAfterWaitHasNoTrigger() async throws {
-        provider.nextDialog = .subscriptionUpsell
+        provider.nextDialog = .subscriptionUpsell(.standard)
         let tab = try await duckAITab()
         let scheduler = makeScheduler()
         scheduler.navigationDidFinish(in: tab)
 
         scheduler.firstDuckAIAnswerReceived()
 
-        #expect(sent.updates == [.hide, .show(.subscriptionUpsell)])
+        #expect(sent.updates == [.hide, .show(.subscriptionUpsell(.standard))])
     }
 
     @available(iOS 16, macOS 13, *)

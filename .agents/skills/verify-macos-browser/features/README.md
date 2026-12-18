@@ -81,6 +81,9 @@ Keep implementation details out; name user paths, stable handles, required state
 
 ## Features
 
+- [Bookmarks](./bookmarks.md): adding from Cmd+D, the star, menus and tab menus, the edit popover, folders,
+  favorites, the bookmarks bar and its prompt, the Bookmarks menu, the panel and the manager (example
+  `t18_bookmarks`).
 - Duck.ai
   - [Full tab](./duck-ai-tab.md): Duck.ai at duck.ai in a tab, opened from menus, the tab bar or the address bar's
     Duck.ai mode, and Import Chats… (examples `t6_duckai_tab`, `t17_duckai_import_chats`).

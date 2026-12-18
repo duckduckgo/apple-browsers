@@ -157,9 +157,8 @@ final class NewTabPageOnboardingCoordinator {
     }
 
     private func reportArrivalFocusIfNeeded() {
-        guard let page, let main = parent as? MainViewController,
-              main.newTabPageViewController === page, main.isInputFocused else { return }
-        main.newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
+        guard let page else { return }
+        page.delegate?.newTabPageDidFocusInputAutomatically(page)
     }
 
     private func launchNewSearch() {

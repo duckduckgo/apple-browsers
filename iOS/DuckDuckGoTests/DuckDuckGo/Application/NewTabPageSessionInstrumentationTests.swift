@@ -306,8 +306,8 @@ struct NewTabPageSessionInstrumentationTests {
     }
 
     @available(iOS 16, *)
-    @Test("When the visit already timed out then a raised keyboard still records up", .timeLimit(.minutes(1)))
-    func whenVisitTimedOutThenRaisedKeyboardStillRecordsUp() {
+    @Test("Focus after timeout leaves the starting keyboard mode unchanged", .timeLimit(.minutes(1)))
+    func whenVisitTimedOutThenRaisedKeyboardKeepsStartingMode() {
         let (sut, wideEvent, clock) = makeSUT()
         sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: false)
 
@@ -316,8 +316,9 @@ struct NewTabPageSessionInstrumentationTests {
         sut.visitBackgrounded()
 
         let visit = lastCompletion(wideEvent)?.0
-        #expect(visit?.launchKeyboardMode == .up)
+        #expect(visit?.launchKeyboardMode == .down)
         #expect(visit?.terminalAction == .noActionTimeout)
+        #expect(wideEvent.updates.isEmpty)
     }
 
     // MARK: - Terminals

@@ -311,6 +311,7 @@ class MainViewController: UIViewController {
     var autoClearShouldRefreshUIAfterClear = true
     private var hasLoadedInitialView = false
     private weak var burningOverlayView: UIView?
+    /// While pending, the first visit is deferred. Every startup exit must call completeNewTabPageOnboarding() after dismissal.
     private(set) var isStartupOnboardingPending = false
     /// Emits when the onboarding state changes or the browser first appears, so the main menu is rebuilt with the state it can now read.
     let menuRebuildRequests = PassthroughSubject<Void, Never>()
@@ -2838,9 +2839,7 @@ class MainViewController: UIViewController {
         if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
             recordPendingNewTabPagePresentationIfVisible()
             coordinator.activateInput()
-            if isNewTabPageVisible, isInputFocused {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: newTabPageViewController)
         } else {
             enterSearchAutomatically()
         }
@@ -2924,6 +2923,12 @@ class MainViewController: UIViewController {
 
     func recordPendingNewTabPagePresentationIfVisible() {
         newTabPagePresentation.recordIfVisible()
+    }
+
+    private func reportNewTabPageArrivalFocusIfNeeded(for page: (any NewTabPage)?) {
+        recordPendingNewTabPagePresentationIfVisible()
+        guard let page, newTabPageViewController === page, isInputFocused else { return }
+        newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
     }
 
     func scheduleNewTabPageForegroundVisit(for page: any NewTabPage) {
@@ -3641,10 +3646,7 @@ class MainViewController: UIViewController {
                 newTabPageFocusedByAppOpenRequestID = requestID
             }
             recomputeNavigationBarContainerHeightIfNeeded()
-            recordPendingNewTabPagePresentationIfVisible()
-            if onNewTabPage, isNewTabPageVisible {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: onNewTabPage ? newTabPageViewController : nil)
             completion(true)
         }
         if onNewTabPage, let defaultOmniBar = viewCoordinator.omniBar as? DefaultOmniBarViewController {
@@ -3692,10 +3694,7 @@ class MainViewController: UIViewController {
                 completion(false)
                 return
             }
-            recordPendingNewTabPagePresentationIfVisible()
-            if isNewTabPageVisible {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: page)
             completion(true)
         }
         if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
@@ -8653,6 +8652,10 @@ extension MainViewController: EscapeHatchActionRouter {
 }
 
 extension MainViewController: NewTabPageControllerDelegate {
+
+    func newTabPageDidFocusInputAutomatically(_ controller: any NewTabPage) {
+        reportNewTabPageArrivalFocusIfNeeded(for: controller)
+    }
 
     func newTabPageDidOpenDuckAIOnboardingPromo(_ controller: any NewTabPage) {
         onboardingPromoTab = tabManager.currentTabsModel.currentTab

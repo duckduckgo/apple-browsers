@@ -1,10 +1,6 @@
 name: Feature Flag Registry Maintenance
 
-# Keeps the Apple Feature Flags Registry in step with the code and suggests
-# flag cleanup to owners. Completes tasks for removed flags, fills in Platform,
-# notifies owners (one notice per owner, at most 30 per run), and rewrites the registry's
-# automation report task. Rules: scripts/feature-flag-registry/rules.py.
-#
+# Job structure, policy and local test commands: scripts/feature-flag-registry/README.md.
 # Manual only for now: runs default to dry-run (no Asana writes); uncheck
 # dry_run to write for real. Owner notices go out only when notify_owners is
 # checked.
@@ -47,10 +43,10 @@ jobs:
           fetch-tags: true
 
       - name: Check out privacy configuration history
-        # Public repository; only the last ~13 weeks are needed to tell whether a flag was off 8 weeks ago.
+        # Public repository; a year of history dates when a flag's remote state started, up to 52 weeks back.
         run: |
           git clone --quiet --filter=blob:none --no-checkout \
-            --shallow-since="$(date -u -d '13 weeks ago' +%Y-%m-%d)" \
+            --shallow-since="$(date -u -d '53 weeks ago' +%Y-%m-%d)" \
             https://github.com/duckduckgo/privacy-configuration.git "$RUNNER_TEMP/privacy-configuration"
 
       - name: Test the script

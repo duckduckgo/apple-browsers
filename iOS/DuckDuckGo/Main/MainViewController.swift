@@ -5934,16 +5934,19 @@ class MainViewController: UIViewController {
         }
 
         let shouldOpenInNewTab = shouldOpenAIChatInNewTab(forcesNewTab: forcesNewTab, fromDeepLink: fromDeepLink)
-        let openingQuery = AIChatOpeningRequest.Query(query: query, autoSend: autoSend, flowType: flowType, tools: tools,
-                                                     modelId: modelId, reasoningEffort: reasoningEffort,
-                                                     attachments: attachments, termsAccepted: termsAccepted)
         if let tabAttachmentRequest {
-            prepareAIChatWithTabAttachments(openingQuery.nativePrompt, payload: payload, flowType: flowType, source: source,
-                                           opensNewTab: shouldOpenInNewTab, request: tabAttachmentRequest,
-                                           nativePromptFlow: nativePromptFlow, completion: { _ in })
+            openAIChatWithTabAttachments(query: query ?? "", autoSend: autoSend, payload: payload,
+                                         flowType: flowType, tools: tools, modelId: modelId,
+                                         reasoningEffort: reasoningEffort, attachments: attachments,
+                                         termsAccepted: termsAccepted, source: source,
+                                         opensNewTab: shouldOpenInNewTab, request: tabAttachmentRequest,
+                                         nativePromptFlow: nativePromptFlow)
             return
         }
         guard let currentTab else { return }
+        let openingQuery = AIChatOpeningRequest.Query(query: query, autoSend: autoSend, flowType: flowType, tools: tools,
+                                                     modelId: modelId, reasoningEffort: reasoningEffort,
+                                                     attachments: attachments, termsAccepted: termsAccepted)
         let opening = AIChatOpeningRequest(url: openingQuery.url(using: currentTab.aiChatContentHandler),
                                            payload: payload, source: source,
                                            opensNewTab: shouldOpenInNewTab,
@@ -6129,6 +6132,27 @@ class MainViewController: UIViewController {
         ) == .openInNewTab
     }
 
+    private func openAIChatWithTabAttachments(query: String,
+                                              autoSend: Bool,
+                                              payload: Any?,
+                                              flowType: AIChatOnboardingFlowType,
+                                              tools: [AIChatRAGTool]?,
+                                              modelId: String?,
+                                              reasoningEffort: AIChatReasoningEffort?,
+                                              attachments: AIChatPromptAttachments,
+                                              termsAccepted: Bool,
+                                              source: AIChatEntryPointSource,
+                                              opensNewTab: Bool,
+                                              request: MultiTabAttachmentRequest,
+                                              nativePromptFlow: DuckAIPromptFlowStart?) {
+        let openingQuery = AIChatOpeningRequest.Query(query: query, autoSend: autoSend, flowType: flowType, tools: tools,
+                                                     modelId: modelId, reasoningEffort: reasoningEffort,
+                                                     attachments: attachments, termsAccepted: termsAccepted)
+        prepareAIChatWithTabAttachments(openingQuery.nativePrompt, payload: payload, flowType: flowType, source: source,
+                                       opensNewTab: opensNewTab, request: request,
+                                       nativePromptFlow: nativePromptFlow, completion: { _ in })
+    }
+
     func unifiedToggleInputPrepareInitialPrompt(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
                                                 completion: @escaping (Bool) -> Void) {
         guard tabManager.current(createIfNeeded: true) != nil else {
@@ -6159,7 +6183,7 @@ class MainViewController: UIViewController {
         let selectedReasoningMode = unifiedInputStateStore?.state(for: originatingTab.tabModel.uid).selectedReasoningMode
         let chatURL = originatingTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false,
                                                                        flowType: flowType, tools: nil)
-        originatingTab.prepareInitialAIChatPrompt(prompt, request: request) { [weak self, weak originatingTab] delivery in
+        let didStartPreparation = originatingTab.prepareInitialAIChatPrompt(prompt, request: request) { [weak self, weak originatingTab] delivery in
             guard let self, let originatingTab, let delivery, !self.clearInProgress,
                   tabsModel.tabs.contains(where: { $0 === originatingTab.tabModel }) else {
                 delivery?.cancel()
@@ -6181,6 +6205,11 @@ class MainViewController: UIViewController {
             self.openAIChat(AIChatOpeningRequest(url: chatURL, payload: payload, source: source,
                                                  opensNewTab: opensNewTab, prompt: .tabSession(delivery, context),
                                                  nativePromptFlow: nativePromptFlow), from: originatingTab)
+        }
+        // An in-place chat already has its recipient, so its intervals can include page preparation.
+        if didStartPreparation, !opensNewTab, let nativePromptFlow {
+            startNativeDuckAIPromptFlow(nativePromptFlow, in: originatingTab.tabModel, source: source,
+                                        deliveryPath: .userScript, hasPageContext: true)
         }
     }
 
@@ -11534,7 +11563,7 @@ extension MainViewController {
         unifiedToggleInputCoordinator?.subscriptionState.userTier ?? omniBar.iPadDuckAIControlValues.userTier
     }
 
-    /// Native submits outside Unified Input (iPad address bar, Ask Duck.ai row) start their flow on the receiving tab.
+    /// Starts the flow when its recipient is first known and observes consumption of a prepared prompt.
     private func startNativeDuckAIPromptFlow(for request: AIChatOpeningRequest, in tab: Tab) {
         guard let start = request.nativePromptFlow else { return }
         let delivery: AIChatInitialPromptDelivery?
@@ -11542,23 +11571,33 @@ extension MainViewController {
         case .sharedHandler: delivery = nil
         case .tabSession(let preparedDelivery, _): delivery = preparedDelivery
         }
+        if delivery == nil || request.opensNewTab {
+            startNativeDuckAIPromptFlow(start, in: tab, source: request.source,
+                                        deliveryPath: delivery == nil ? .urlAutoSubmit : .userScript,
+                                        hasPageContext: request.promptInfo.hasPageContext)
+        }
+
         let scope = DuckAIWideEventFlowScope.tab(tab.uid)
-        duckAIWideEventInstrumentation.submissionStarted(scope: scope,
+        delivery?.notifyOnConsumption { [weak self] in
+            self?.duckAIWideEventInstrumentation.promptDeliveryUpdated(scope: scope, wasQueued: nil, didSendBridgeMessage: nil)
+        }
+    }
+
+    private func startNativeDuckAIPromptFlow(_ start: DuckAIPromptFlowStart, in tab: Tab, source: AIChatEntryPointSource,
+                                             deliveryPath: DuckAIPromptWideEventData.FrontendDeliveryPath, hasPageContext: Bool) {
+        duckAIWideEventInstrumentation.submissionStarted(scope: .tab(tab.uid),
                                                          modelId: start.modelId,
                                                          userTier: start.userTier,
                                                          reasoningEffort: start.reasoningEffort,
                                                          entryPoint: .omnibar,
-                                                         origin: request.source,
+                                                         origin: source,
                                                          inputMode: .keyboard,
                                                          fireMode: tab.fireTab,
                                                          isFirstPrompt: true,
-                                                         frontendDeliveryPath: delivery == nil ? .urlAutoSubmit : .userScript,
-                                                         hasPageContext: request.promptInfo.hasPageContext,
+                                                         frontendDeliveryPath: deliveryPath,
+                                                         hasPageContext: hasPageContext,
                                                          toolsSelected: start.toolsSelected,
                                                          attachmentsSelected: start.attachmentsSelected)
-        delivery?.notifyOnConsumption { [weak self] in
-            self?.duckAIWideEventInstrumentation.promptDeliveryUpdated(scope: scope, wasQueued: nil, didSendBridgeMessage: nil)
-        }
     }
 
     /// Unified Input feeds chat status to its own flows; everywhere else the tab's page does.

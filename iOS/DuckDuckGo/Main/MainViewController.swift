@@ -311,6 +311,7 @@ class MainViewController: UIViewController {
     var autoClearShouldRefreshUIAfterClear = true
     private var hasLoadedInitialView = false
     private weak var burningOverlayView: UIView?
+    /// While pending, the first visit is deferred. Every startup exit must call completeNewTabPageOnboarding() after dismissal.
     private(set) var isStartupOnboardingPending = false
     /// Emits when the onboarding state changes or the browser first appears, so the main menu is rebuilt with the state it can now read.
     let menuRebuildRequests = PassthroughSubject<Void, Never>()
@@ -710,10 +711,12 @@ class MainViewController: UIViewController {
     var unifiedInputStateStore: UnifiedInputStateStore?
     var isPaidAIChatEnabledForSwipe = false
     var unifiedToggleInputCancellables = Set<AnyCancellable>()
+    lazy var keyboardSwapMotionHold = KeyboardSwapMotionHold(layer: view.layer)
     var unifiedToggleInputFloatingReturnKeyKeyboardBottomConstraint: NSLayoutConstraint?
     var unifiedToggleInputFloatingReturnKeyInputTopConstraint: NSLayoutConstraint?
     var duckAIKeyboardEdgeSweepView: DuckAIKeyboardEdgeSweepView?
     var aiChatTabChatHeaderView: AIChatTabChatHeaderView?
+    var focusedInputTopBar: FocusedInputTopBarView?
     /// Minimal header shown in place of `aiChatTabChatHeaderView` while editing a message.
     var aiChatEditHeaderView: AIChatEditHeaderView?
     /// The web view whitened for the current edit, so it can be restored even if the tab changes.
@@ -2380,6 +2383,7 @@ class MainViewController: UIViewController {
                  in: animateAccessoryChange ? 0.25 : keyboard.duration,
                  animationCurve: animateAccessoryChange ? .curveEaseInOut : keyboard.animationCurve,
                  keyboardTargetFrame: keyboard.frame)
+        viewCoordinator.focusedCardSlot.keyboardDidChangeFrame()
         findResultVisibilityWorkItem?.cancel()
         if newOverlap > previousOverlap {
             scheduleCurrentFindResultVisibility(after: keyboard.duration + 0.15)
@@ -2470,9 +2474,10 @@ class MainViewController: UIViewController {
         }
 
         if !isNavigationBarEffectivelyAtBottom {
-            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession {
+            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession, coordinator.placement != .aboveKeyboardUnderTopBar {
                 self.viewCoordinator.constraints.navigationBarContainerHeight.constant = baseInputHeight
             }
+            refreshKeyboardCardContentClearance()
             return
         }
 
@@ -2838,9 +2843,7 @@ class MainViewController: UIViewController {
         if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
             recordPendingNewTabPagePresentationIfVisible()
             coordinator.activateInput()
-            if isNewTabPageVisible, isInputFocused {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: newTabPageViewController)
         } else {
             enterSearchAutomatically()
         }
@@ -2926,6 +2929,12 @@ class MainViewController: UIViewController {
         newTabPagePresentation.recordIfVisible()
     }
 
+    private func reportNewTabPageArrivalFocusIfNeeded(for page: (any NewTabPage)?) {
+        recordPendingNewTabPagePresentationIfVisible()
+        guard let page, newTabPageViewController === page, isInputFocused else { return }
+        newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
+    }
+
     func scheduleNewTabPageForegroundVisit(for page: any NewTabPage) {
         newTabPagePresentation.schedule(for: page, visit: { [weak self] in
             self?.startNewTabPageSessionInstrumentation(trigger: .appOpen)
@@ -2957,7 +2966,8 @@ class MainViewController: UIViewController {
                                       previousTab: TabViewController? = nil,
                                       openedAfterIdle: Bool = false,
                                       startsNewTabPageSessionVisit: Bool = true,
-                                      sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen) {
+                                      sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen,
+                                      inputMode: TextEntryMode? = nil) {
         reportDuckAISessionCurrentTab()
         guard !autoClearInProgress else { return }
         interruptToolbarRevealAttempt()
@@ -3037,6 +3047,10 @@ class MainViewController: UIViewController {
         controller.chromeDelegate = self
 
         newTabPageViewController = controller
+        if let inputMode {
+            // The page's input starts in the requested mode, before anything renders the input.
+            redesignedNewTabPage?.selectedInputMode = inputMode
+        }
         updateCompactToolbarForNewTabPage()
 
         controller.setEscapeHatch(hatch)
@@ -3151,6 +3165,9 @@ class MainViewController: UIViewController {
 
     /// Opens a New Tab Page visit for the Starting Experience Success Rate wide event.
     func startNewTabPageSessionInstrumentation(trigger: NewTabPageSessionWideEventData.Trigger) {
+        // The page can appear before startup onboarding covers it. Dismissal schedules a fresh visit.
+        guard !isStartupOnboardingPending else { return }
+
         // A sample belongs to the visit the user left, so a fresh visit never inherits one: the
         // trip to the VPN screen it was taken for ended without coming back here.
         vpnConnectedWhenLeavingNewTabPage = nil
@@ -3638,10 +3655,7 @@ class MainViewController: UIViewController {
                 newTabPageFocusedByAppOpenRequestID = requestID
             }
             recomputeNavigationBarContainerHeightIfNeeded()
-            recordPendingNewTabPagePresentationIfVisible()
-            if onNewTabPage, isNewTabPageVisible {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: onNewTabPage ? newTabPageViewController : nil)
             completion(true)
         }
         if onNewTabPage, let defaultOmniBar = viewCoordinator.omniBar as? DefaultOmniBarViewController {
@@ -3689,10 +3703,7 @@ class MainViewController: UIViewController {
                 completion(false)
                 return
             }
-            recordPendingNewTabPagePresentationIfVisible()
-            if isNewTabPageVisible {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: page)
             completion(true)
         }
         if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
@@ -4013,6 +4024,7 @@ class MainViewController: UIViewController {
         tabSwitcherButton?.hasUnread = hasUnread
         tabSwitcherButton?.isFireMode = isFireMode
         aiChatTabChatHeaderView?.setTabIconState(count: count, hasUnread: hasUnread, isFireMode: isFireMode)
+        focusedInputTopBar?.setTabIconState(count: count, hasUnread: hasUnread, isFireMode: isFireMode)
         omniBarTabSwitcherButton?.tabCount = count
         omniBarTabSwitcherButton?.hasUnread = hasUnread
         omniBarTabSwitcherButton?.isFireMode = isFireMode
@@ -4289,7 +4301,7 @@ class MainViewController: UIViewController {
         self.showMenuHighlighterIfNeeded()
         updateChromeForDuckPlayer()
 
-        coordinator.animate { _ in
+        coordinator.animate { context in
             toolbarSnapshot?.alpha = 0
             if isShowingToolbar {
                 self.viewCoordinator.toolbar.alpha = 1
@@ -4302,6 +4314,7 @@ class MainViewController: UIViewController {
             self.swipeTabsCoordinator?.invalidateLayout()
             self.deferredFireOrientationPixel()
             self.refreshFocusedNewTabPagePose()
+            self.placeFocusedCardForNewOrientation(alongside: context)
         } completion: { [weak self] _ in
             guard let self else {
                 assertionFailure()
@@ -4901,13 +4914,15 @@ class MainViewController: UIViewController {
                 openedAfterIdle: Bool = false,
                 startsNewTabPageSessionVisit: Bool = true,
                 placement: TabsModel.TabPlacement = .atEnd,
-                entrance: NewTabEntrance = .grows) -> Bool {
+                entrance: NewTabEntrance = .grows,
+                inputMode: TextEntryMode? = nil) -> Bool {
         newTabTransitions.open(entrance: entrance, raisesKeyboard: allowingKeyboard) {
             buildNewTab(reuseExisting: reuseExisting,
                         allowingKeyboard: allowingKeyboard,
                         openedAfterIdle: openedAfterIdle,
                         startsNewTabPageSessionVisit: startsNewTabPageSessionVisit,
-                        placement: placement)
+                        placement: placement,
+                        inputMode: inputMode)
         }
     }
 
@@ -4915,7 +4930,8 @@ class MainViewController: UIViewController {
                              allowingKeyboard: Bool,
                              openedAfterIdle: Bool,
                              startsNewTabPageSessionVisit: Bool,
-                             placement: TabsModel.TabPlacement) {
+                             placement: TabsModel.TabPlacement,
+                             inputMode: TextEntryMode?) {
         if daxDialogsManager.shouldShowFireButtonPulse {
             ViewHighlighter.hideAll()
         }
@@ -4936,7 +4952,8 @@ class MainViewController: UIViewController {
                          previousTab: previousTab,
                          openedAfterIdle: openedAfterIdle,
                          startsNewTabPageSessionVisit: startsNewTabPageSessionVisit,
-                         sessionTrigger: openedAfterIdle ? .appOpen : .newTabOpened)
+                         sessionTrigger: openedAfterIdle ? .appOpen : .newTabOpened,
+                         inputMode: inputMode)
         tabsBarController?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         swipeTabsCoordinator?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         themeColorManager.updateThemeColor()
@@ -5939,19 +5956,19 @@ class MainViewController: UIViewController {
                                          flowType: flowType, tools: tools, modelId: modelId,
                                          reasoningEffort: reasoningEffort, attachments: attachments,
                                          termsAccepted: termsAccepted, source: source,
-                                         opensNewTab: shouldOpenInNewTab, request: tabAttachmentRequest)
+                                         opensNewTab: shouldOpenInNewTab, request: tabAttachmentRequest,
+                                         nativePromptFlow: nativePromptFlow)
             return
         }
         guard let currentTab else { return }
         let openingQuery = AIChatOpeningRequest.Query(query: query, autoSend: autoSend, flowType: flowType, tools: tools,
                                                      modelId: modelId, reasoningEffort: reasoningEffort,
-                                                     attachments: attachments, termsAccepted: termsAccepted,
-                                                     nativePromptFlow: nativePromptFlow)
+                                                     attachments: attachments, termsAccepted: termsAccepted)
         let opening = AIChatOpeningRequest(url: openingQuery.url(using: currentTab.aiChatContentHandler),
                                            payload: payload, source: source,
                                            opensNewTab: shouldOpenInNewTab,
                                            prompt: .sharedHandler(openingQuery, reportsNewTab: reportsNewTab, fromDeepLink: fromDeepLink),
-                                           isVoice: voice)
+                                           nativePromptFlow: nativePromptFlow, isVoice: voice)
         openAIChat(opening, from: currentTab)
     }
 
@@ -6061,9 +6078,7 @@ class MainViewController: UIViewController {
         }
         markAddressBarPromptHandoverIfNeeded(to: recipient, source: request.source,
                                              isAutoSubmitted: request.promptInfo.hasAutoSubmittedQuery)
-        if case .sharedHandler(let query, _, _) = request.prompt {
-            startNativeDuckAIPromptFlow(query.nativePromptFlow, in: tab, source: request.source)
-        }
+        startNativeDuckAIPromptFlow(for: request, in: tab)
     }
 
     /// The page reports the handed-over prompt as its own, so its prompt pixels need to know it came from the address bar.
@@ -6145,12 +6160,14 @@ class MainViewController: UIViewController {
                                               termsAccepted: Bool,
                                               source: AIChatEntryPointSource,
                                               opensNewTab: Bool,
-                                              request: MultiTabAttachmentRequest) {
+                                              request: MultiTabAttachmentRequest,
+                                              nativePromptFlow: DuckAIPromptFlowStart?) {
         let openingQuery = AIChatOpeningRequest.Query(query: query, autoSend: autoSend, flowType: flowType, tools: tools,
                                                      modelId: modelId, reasoningEffort: reasoningEffort,
                                                      attachments: attachments, termsAccepted: termsAccepted)
         prepareAIChatWithTabAttachments(openingQuery.nativePrompt, payload: payload, flowType: flowType, source: source,
-                                       opensNewTab: opensNewTab, request: request, completion: { _ in })
+                                       opensNewTab: opensNewTab, request: request,
+                                       nativePromptFlow: nativePromptFlow, completion: { _ in })
     }
 
     func unifiedToggleInputPrepareInitialPrompt(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
@@ -6171,6 +6188,7 @@ class MainViewController: UIViewController {
                                                  payload: Any?, flowType: AIChatOnboardingFlowType,
                                                  source: AIChatEntryPointSource, opensNewTab: Bool,
                                                  request: MultiTabAttachmentRequest,
+                                                 nativePromptFlow: DuckAIPromptFlowStart? = nil,
                                                  completion: @escaping (Bool) -> Void) {
         guard !clearInProgress, let originatingTab = currentTab else {
             request.cancel()
@@ -6182,7 +6200,7 @@ class MainViewController: UIViewController {
         let selectedReasoningMode = unifiedInputStateStore?.state(for: originatingTab.tabModel.uid).selectedReasoningMode
         let chatURL = originatingTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false,
                                                                        flowType: flowType, tools: nil)
-        originatingTab.prepareInitialAIChatPrompt(prompt, request: request) { [weak self, weak originatingTab] delivery in
+        let didStartPreparation = originatingTab.prepareInitialAIChatPrompt(prompt, request: request) { [weak self, weak originatingTab] delivery in
             guard let self, let originatingTab, let delivery, !self.clearInProgress,
                   tabsModel.tabs.contains(where: { $0 === originatingTab.tabModel }) else {
                 delivery?.cancel()
@@ -6202,7 +6220,13 @@ class MainViewController: UIViewController {
                                                                 selectedReasoningMode: selectedReasoningMode,
                                                                 promptModelID: promptModelID)
             self.openAIChat(AIChatOpeningRequest(url: chatURL, payload: payload, source: source,
-                                                 opensNewTab: opensNewTab, prompt: .tabSession(delivery, context)), from: originatingTab)
+                                                 opensNewTab: opensNewTab, prompt: .tabSession(delivery, context),
+                                                 nativePromptFlow: nativePromptFlow), from: originatingTab)
+        }
+        // An in-place chat already has its recipient, so its intervals can include page preparation.
+        if didStartPreparation, !opensNewTab, let nativePromptFlow {
+            startNativeDuckAIPromptFlow(nativePromptFlow, in: originatingTab.tabModel, source: source,
+                                        deliveryPath: .userScript, hasPageContext: true)
         }
     }
 
@@ -7123,7 +7147,13 @@ extension MainViewController: OmniBarDelegate {
         segueToEditBookmark(favorite)
     }
 
-    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool) {
+    func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? {
+        guard tab.isHomeTab, tabManager.currentTabsModel.currentTab === tab else { return nil }
+        return tabManager.makeTabAttachmentSource(for: tab)
+    }
+
+    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool,
+                           tabAttachmentRequest: MultiTabAttachmentRequest?) {
         // A Duck.ai submission IS Duck.ai mode — commit that directly rather than re-reading the live
         // toggle, which a refresh-on-submit can reset to the stored last-used before we read it.
         commitToggleMode(.aiChat)
@@ -7136,7 +7166,8 @@ extension MainViewController: OmniBarDelegate {
                    reasoningEffort: controlValues.selectedReasoningEffort,
                    attachments: controlValues.selectedAttachments,
                    termsAccepted: termsAccepted,
-                   nativePromptFlow: DuckAIPromptFlowStart(controlValues: controlValues, tools: tools))
+                   nativePromptFlow: DuckAIPromptFlowStart(controlValues: controlValues, tools: tools),
+                   tabAttachmentRequest: tabAttachmentRequest)
     }
 
     func onChatHistorySelected(url: URL) {
@@ -8651,6 +8682,10 @@ extension MainViewController: EscapeHatchActionRouter {
 
 extension MainViewController: NewTabPageControllerDelegate {
 
+    func newTabPageDidFocusInputAutomatically(_ controller: any NewTabPage) {
+        reportNewTabPageArrivalFocusIfNeeded(for: controller)
+    }
+
     func newTabPageDidOpenDuckAIOnboardingPromo(_ controller: any NewTabPage) {
         onboardingPromoTab = tabManager.currentTabsModel.currentTab
     }
@@ -9378,14 +9413,13 @@ extension MainViewController: TabDelegate {
         tab.openNewChatInNewTab(source: source)
     }
 
-    /// The new chat continues the visit to Duck.ai, so its tab keeps this page's entry source;
-    /// `source` names only the control, on the entry pixel.
+    /// The new tab reports the control that opened it, so its prompts carry `source` as their origin, as on Android.
     func openNewChatFromDuckAIPage(_ tab: TabViewController,
                                    source: AIChatEntryPointSource,
                                    inputRequest: DuckAINewChatInputRequest = DuckAINewChatInputRequest()) {
-        fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
+        let entrySource = fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? inputRequest : nil
-        tab.openNewChatInNewTab(source: tab.tabModel.duckAIEntrySource, inputRequest: focusRequest)
+        tab.openNewChatInNewTab(source: entrySource, inputRequest: focusRequest)
     }
 
     func duckAISwipeNewChatChromeState(for tab: TabViewController) -> DuckAISwipeNewChatChromeState? {
@@ -9405,7 +9439,6 @@ extension MainViewController: TabDelegate {
                                                additionalPixelParameters: wasUsedBefore)
         featureDiscovery.setWasUsedBefore(.duckAISwipeNewChat)
         DuckAISwipeNewChatUsage().recordSwipe()
-        // Unlike the other in-chat New Chat buttons, the new tab reports the swipe, so its prompts carry it as their origin.
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? DuckAINewChatInputRequest() : nil
         tab.openNewChatInNewTab(source: source, inputRequest: focusRequest)
     }
@@ -10246,14 +10279,17 @@ extension MainViewController: TabSwitcherButtonDelegate {
 
         // Opening the switcher hides input programmatically; preserve the focus it had before cancellation.
         rememberNewTabPageInputFocusForTabSwitch()
-        // Snap the UTI away so its collapse doesn't overlap the tab switcher segue (non-animated dismiss restores resting layout synchronously).
-        // Without animations: the input's own resize would otherwise ease the page back into place while the switcher snapshots it.
-        UIView.performWithoutAnimation {
-            performCancel(animated: false)
-        }
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
-        showTabSwitcher()
+        // A card resting above the keyboard under a top bar leaves as Back does; snapping it away would cross the screen.
+        if let coordinator = unifiedToggleInputCoordinator, coordinator.placement == .aboveKeyboardUnderTopBar {
+            leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in self?.showTabSwitcher() }
+        } else {
+            UIView.performWithoutAnimation {
+                performCancel(animated: false)
+            }
+            showTabSwitcher()
+        }
     }
 
     func showTabSwitcher() {
@@ -10877,8 +10913,15 @@ extension MainViewController: OnboardingDelegate {
         (newTabPageViewController as? RedesignedNewTabPageViewController)?.prepareForLinearOnboardingDismissal()
         controller.modalTransitionStyle = .crossDissolve
         controller.dismiss(animated: true) { [weak self] in
-            self?.newTabPageViewController?.onboardingCompleted()
+            self?.completeNewTabPageOnboarding()
         }
+    }
+
+    func completeNewTabPageOnboarding() {
+        guard let page = newTabPageViewController else { return }
+        // Backgrounding during onboarding can drop the original visit request.
+        scheduleNewTabPageForegroundVisit(for: page)
+        page.onboardingCompleted()
     }
 
     func markOnboardingSeen() {
@@ -11549,9 +11592,28 @@ extension MainViewController {
         unifiedToggleInputCoordinator?.subscriptionState.userTier ?? omniBar.iPadDuckAIControlValues.userTier
     }
 
-    /// Native submits outside Unified Input (iPad address bar, Ask Duck.ai row) start their flow on the receiving tab.
-    fileprivate func startNativeDuckAIPromptFlow(_ start: DuckAIPromptFlowStart?, in tab: Tab, source: AIChatEntryPointSource) {
-        guard let start else { return }
+    /// Starts the flow when its recipient is first known and observes consumption of a prepared prompt.
+    private func startNativeDuckAIPromptFlow(for request: AIChatOpeningRequest, in tab: Tab) {
+        guard let start = request.nativePromptFlow else { return }
+        let delivery: AIChatInitialPromptDelivery?
+        switch request.prompt {
+        case .sharedHandler: delivery = nil
+        case .tabSession(let preparedDelivery, _): delivery = preparedDelivery
+        }
+        if delivery == nil || request.opensNewTab {
+            startNativeDuckAIPromptFlow(start, in: tab, source: request.source,
+                                        deliveryPath: delivery == nil ? .urlAutoSubmit : .userScript,
+                                        hasPageContext: request.promptInfo.hasPageContext)
+        }
+
+        let scope = DuckAIWideEventFlowScope.tab(tab.uid)
+        delivery?.notifyOnConsumption { [weak self] in
+            self?.duckAIWideEventInstrumentation.promptDeliveryUpdated(scope: scope, wasQueued: nil, didSendBridgeMessage: nil)
+        }
+    }
+
+    private func startNativeDuckAIPromptFlow(_ start: DuckAIPromptFlowStart, in tab: Tab, source: AIChatEntryPointSource,
+                                             deliveryPath: DuckAIPromptWideEventData.FrontendDeliveryPath, hasPageContext: Bool) {
         duckAIWideEventInstrumentation.submissionStarted(scope: .tab(tab.uid),
                                                          modelId: start.modelId,
                                                          userTier: start.userTier,
@@ -11561,8 +11623,8 @@ extension MainViewController {
                                                          inputMode: .keyboard,
                                                          fireMode: tab.fireTab,
                                                          isFirstPrompt: true,
-                                                         frontendDeliveryPath: .urlAutoSubmit,
-                                                         hasPageContext: false,
+                                                         frontendDeliveryPath: deliveryPath,
+                                                         hasPageContext: hasPageContext,
                                                          toolsSelected: start.toolsSelected,
                                                          attachmentsSelected: start.attachmentsSelected)
     }

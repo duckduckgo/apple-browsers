@@ -1,0 +1,61 @@
+name: Feature Flag Registry - Close Removed Flags
+
+# Completes the Apple Feature Flags Registry task of each flag a merge to main
+# removes, with the same comment the weekly maintenance job writes. Renames and
+# removals next to added flags complete nothing; the weekly job reports them.
+# Script: scripts/feature-flag-registry/close_removed_flags.py.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/FeatureFlag.swift'
+      - 'macOS/LocalPackages/FeatureFlags-macOS/Sources/FeatureFlags/FeatureFlag.swift'
+  workflow_dispatch:
+    inputs:
+      before:
+        description: "Commit SHA before the removal"
+        type: string
+        required: true
+      after:
+        description: "Commit SHA after the removal"
+        type: string
+        required: true
+      dry_run:
+        description: "Skip Asana writes"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feature-flag-registry-close-on-merge
+  cancel-in-progress: false
+
+jobs:
+  close-removed-flags:
+    name: Complete registry tasks of removed flags
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          # History: which PR removed a flag.
+          fetch-depth: 0
+
+      - name: Test the script
+        run: python3 -m unittest discover -s scripts/feature-flag-registry
+
+      - name: Complete registry tasks
+        env:
+          ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          # Push runs stay dry runs until a few merges have been watched; only a
+          # manual run with dry_run unchecked writes to Asana.
+          FFR_DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) && '0' || '1' }}
+          FFR_BEFORE: ${{ github.event_name == 'push' && github.event.before || inputs.before }}
+          FFR_AFTER: ${{ github.event_name == 'push' && github.event.after || inputs.after }}
+        run: python3 scripts/feature-flag-registry/close_removed_flags.py "$FFR_BEFORE" "$FFR_AFTER"

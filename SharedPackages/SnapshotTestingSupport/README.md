@@ -164,7 +164,7 @@ Example: `iOS/DuckDuckGoTests/SyncUI/SyncSuccessViewTests.swift`.
 Snapshots are pixel-strict, so the test environment is validated before each assertion:
 
 - **iOS**: must run on **iOS 27.0** at **@3x** (simulator runtime).
-- **macOS**: must run on **macOS 27**. References are compared only on the CI version, `SnapshotEnvironment.ciMacOSVersion` (**27.0**, matched on major.minor).
+- **macOS**: must run on **macOS 27**. References are compared only on the CI version, `SnapshotEnvironment.ciMacOSVersion` (**27.3**, matched on major.minor).
 
 A mismatch on the checks above makes the helper record a failure (`XCTFail` / `Issue.record`) with an explanatory message and skip the comparison. The exception is a local Mac on another macOS major version: its snapshot assertions are skipped with a warning, so engineers who haven't upgraded can still run the suites.
 

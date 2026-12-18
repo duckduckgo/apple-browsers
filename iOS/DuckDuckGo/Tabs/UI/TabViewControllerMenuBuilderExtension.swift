@@ -541,12 +541,16 @@ extension TabViewController {
     }
 
     private func buildHideToolbarEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
-        guard canRequestHideToolbar else { return nil }
+        let hideToolbar = makeHideToolbarAction { [pixelFiring] in
+            pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
+        }
+        guard let hideToolbar else { return nil }
         return .regular(name: UserText.actionHideToolbar,
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.expand : DesignSystemImages.Glyphs.Size24.expand,
-                        accessibilityIdentifier: "BrowsingMenu.HideToolbar") { [weak self] in
-            self?.requestHideToolbar()
-        }
+                        showNotificationDot: showsHideToolbarMenuDot,
+                        tag: .hideToolbar,
+                        accessibilityIdentifier: "BrowsingMenu.HideToolbar",
+                        action: hideToolbar)
     }
     
     private func buildClearDataEntry(clearTabsAndData: @escaping () -> Void, useSmallIcon: Bool = true) -> BrowsingMenuEntry {

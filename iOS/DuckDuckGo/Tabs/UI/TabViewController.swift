@@ -334,6 +334,7 @@ class TabViewController: UIViewController {
     
     weak var delegate: TabDelegate?
     private(set) var isBrowserUiLocked = false
+    private(set) var showsHideToolbarMenuDot = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -946,6 +947,7 @@ class TabViewController: UIViewController {
     }
 
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
+    var isTranslationBannerVisible: Bool { translationBannerPresenter.isVisible }
     private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
     private lazy var translationBannerPresenter: TranslationBannerPresenter = {
         let presenter = TranslationBannerPresenter(appSettings: appSettings, autoDismissDelay: { [weak self] in
@@ -960,6 +962,10 @@ class TabViewController: UIViewController {
             if let pageTranslationOffer {
                 declinedTranslationSite = translationSite(for: pageTranslationOffer.url)
             }
+        }
+        presenter.onVisibilityChanged = { [weak self] _ in
+            guard let self else { return }
+            delegate?.tabDidChangeTranslationBannerVisibility(self)
         }
         return presenter
     }()
@@ -1546,29 +1552,32 @@ class TabViewController: UIViewController {
 
     /// Use chrome insets so the keyboard doesn't resize the layout viewport.
     @available(iOS 26, *)
-    private func updateWebViewViewportSizesOverride(contextualOnboardingTopInset: CGFloat,
-                                                    barsVisibilityPercent: CGFloat,
-                                                    tracksChrome: Bool) {
-        guard let webView = webView as? WebView else { return }
-        guard tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
+    private func floatingChromeInsets(contextualOnboardingTopInset: CGFloat,
+                                      barsVisibilityPercent: CGFloat,
+                                      tracksChrome: Bool,
+                                      preparesViewport: Bool) -> WebView.FloatingChromeInsets? {
+        guard let webView = webView as? WebView, tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
               webView.fullscreenState == .notInFullscreen,
               UIDevice.current.userInterfaceIdiom == .phone,
               featureFlagger.isFeatureOn(.floatingUIWebViewportInset),
-              let chromeDelegate else {
-            webView.floatingChromeInsets = nil
-            return
-        }
+              let chromeDelegate else { return nil }
         guard let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
               let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1),
-              let chrome = chromeDelegate.floatingChromeObscuredInsets(for: barsVisibilityPercent) else { return }
+              let chrome = chromeDelegate.floatingChromeObscuredInsets(for: barsVisibilityPercent) else {
+            return webView.floatingChromeInsets
+        }
 
-        // Onboarding moves the web view down, reducing chrome coverage.
         let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
-        let range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
+        let hiddenInsets = Self.inset(hidden, by: onboardingOffset)
+        let range = Self.edgewiseRange(hiddenInsets, Self.inset(shown, by: onboardingOffset))
         let chromeInsets = Self.inset(chrome, by: onboardingOffset)
         let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
-        let current = isChromeSettled ? chromeInsets : (webView.floatingChromeInsets?.current ?? chromeInsets)
-        webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: current)
+        var current = isChromeSettled ? chromeInsets : (webView.floatingChromeInsets?.current ?? chromeInsets)
+        if preparesViewport, chromeDelegate.isToolbarHiddenByUser, barsVisibilityPercent > 0 {
+            // Grow the document before WebKit sends the settled window resize.
+            current = hiddenInsets
+        }
+        return .init(minimum: range.minimum, maximum: range.maximum, current: current)
     }
 
     private static func inset(_ insets: UIEdgeInsets, by offset: UIEdgeInsets) -> UIEdgeInsets {
@@ -1643,13 +1652,25 @@ class TabViewController: UIViewController {
         )
         // Clear before either setter: WebKit can synchronously call back into scrollViewDidScroll.
         hasDeferredFloatingUIInsets = false
-        // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
-        updateWebViewViewportSizesOverride(contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
-                                           barsVisibilityPercent: barsVisibilityPercent,
-                                           tracksChrome: !isUnifiedToggleInputAffectingLayout)
-        updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
-                                                   barsVisibilityPercent: barsVisibilityPercent,
-                                                   tracksChrome: !isUnifiedToggleInputAffectingLayout)
+        let tracksChrome = !isUnifiedToggleInputAffectingLayout
+        let preparesViewport = featureFlagger.isFeatureOn(.hideToolbarsMenuItem) && chromeDelegate?.findInPageObscuredInsets(in: webView) == nil
+        let viewportInsets = floatingChromeInsets(contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
+                                                  barsVisibilityPercent: barsVisibilityPercent,
+                                                  tracksChrome: tracksChrome,
+                                                  preparesViewport: preparesViewport)
+        func updateViewport() {
+            // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
+            (webView as? WebView)?.floatingChromeInsets = viewportInsets
+            updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
+                                                       barsVisibilityPercent: barsVisibilityPercent,
+                                                       tracksChrome: tracksChrome)
+        }
+        if preparesViewport, !forceInsets, barsVisibilityPercent == 0, chromeDelegate?.isToolbarHiddenByUser == true,
+           let viewportInsets, let webView = webView as? WebView {
+            webView.resizeViewportIfExpanding(to: viewportInsets.current, updates: updateViewport)
+        } else {
+            updateViewport()
+        }
         if shouldUpdateScrollInsets {
             WebViewScrollViewInsetUpdater.update(webView.scrollView, insets: obscuredInsets,
                                                isFloatingUIEnabled: true, animated: animateTopAlignment)
@@ -2288,7 +2309,6 @@ class TabViewController: UIViewController {
             }
 
         case #keyPath(WKWebView.url):
-            // Cleared here, so we act on same-document navigation too.
             reopenableClosedTabURL = nil
 
             // A short delay is required here, because the URL takes some time
@@ -2748,9 +2768,23 @@ class TabViewController: UIViewController {
             && chromeDelegate?.isChromeScrollInteractionDisabled != true
     }
 
-    func requestHideToolbar() {
-        guard canRequestHideToolbar, delegate?.tabDidRequestHideToolbar(self) == true else { return }
-        pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
+    func toolbarMenuTipDidPresent() {
+        showsHideToolbarMenuDot = true
+        delegate?.tabDidPresentToolbarMenuTip(self)
+    }
+
+    func clearToolbarMenuTip() {
+        let hadDot = showsHideToolbarMenuDot
+        showsHideToolbarMenuDot = false
+        delegate?.tabDidInvalidateToolbarMenuTip(self, hadDot: hadDot)
+    }
+
+    func makeHideToolbarAction(onSuccess: (() -> Void)? = nil) -> (() -> Void)? {
+        guard canRequestHideToolbar else { return nil }
+        return { [weak self] in
+            guard let self, self.canRequestHideToolbar, self.delegate?.tabDidRequestHideToolbar(self) == true else { return }
+            onSuccess?()
+        }
     }
 
     private func hideBars(animated: Bool = true) {
@@ -3499,7 +3533,7 @@ extension TabViewController: WKNavigationDelegate {
                   Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
             // Some pages redirect right after loading; showing the banner at once would flash it.
             let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
-            await Self.waitBeforeTranslationBanner(milliseconds: delay)
+            await WebPageTranslationSettings.waitForBannerDelay(milliseconds: delay)
             // Another page, or a translation started from the menu meanwhile, has its own banner.
             guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
             showTranslationBanner(pageOffer.offer)
@@ -3600,6 +3634,7 @@ extension TabViewController: WKNavigationDelegate {
         if isPageTranslated {
             hasSeenTranslationInMenu = true
         }
+        showsHideToolbarMenuDot = false
     }
 
     func translatePageFromMenu(_ offer: TranslationOffer) {
@@ -3620,12 +3655,6 @@ extension TabViewController: WKNavigationDelegate {
             return true
         }
         return !isSamePage(url, as: reverted)
-    }
-
-    /// 0 shows the banner at once; the sleep helper asserts a positive interval.
-    static func waitBeforeTranslationBanner(milliseconds: Int) async {
-        guard milliseconds > 0 else { return }
-        try? await Task.sleep(interval: TimeInterval(milliseconds) / 1000)
     }
 
     /// Pages share a site when they share a registrable domain, so `espn.es` and `www.espn.es` are one site.
@@ -3857,6 +3886,7 @@ extension TabViewController: WKNavigationDelegate {
             chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
+            clearToolbarMenuTip()
             cancelPageTranslation()
             pageTranslationOffer = nil
             translatedPageID = nil
@@ -6017,16 +6047,13 @@ extension TabViewController: WKUIDelegate {
 // MARK: - UIGestureRecognizerDelegate
 extension TabViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard isShowBarsTap(gestureRecognizer) else { return false }
-        // The fallback reveal area can overlap page content, so let those taps reach the page.
-        gestureRecognizer.cancelsTouchesInView = isBottom(yPosition: gestureRecognizer.location(in: view).y)
-        return true
+        isShowBarsTap(gestureRecognizer)
     }
 
     private func isShowBarsTap(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === showBarsTapGestureRecogniser, chromeDelegate?.isToolbarHidden == true else { return false }
-        let y = gestureRecognizer.location(in: view).y
-        return isBottom(yPosition: y) || (chromeDelegate?.isToolbarHiddenByUser == true && y > view.bounds.maxY - 44)
+        guard gestureRecognizer === showBarsTapGestureRecogniser,
+              let chromeDelegate, chromeDelegate.isToolbarHidden, !chromeDelegate.isToolbarHiddenByUser else { return false }
+        return isBottom(yPosition: gestureRecognizer.location(in: view).y)
     }
 
     private func isBottom(yPosition y: CGFloat) -> Bool {
@@ -6036,21 +6063,13 @@ extension TabViewController: UIGestureRecognizerDelegate {
         return y > bottomOfWebViewInTabView
     }
 
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherRecognizer: UIGestureRecognizer) -> Bool {
-        isShowBarsTap(gestureRecognizer) && !isBottom(yPosition: gestureRecognizer.location(in: view).y)
-    }
-
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer == showBarsTapGestureRecogniser else {
-            return false
-        }
-
         // Claiming priority inserts this recognizer into the failure graph of every other tap
         // recognizer, including the multi-tap ones WKWebView installs over web content. Those hold
         // the second tap of a quick two-tap sequence back while they arbitrate, and it is dropped
         // rather than delivered - so typing on an on-screen keyboard loses alternate keypresses.
         // Claim nothing unless this tap could actually fire.
-        guard isShowBarsTap(gestureRecognizer), isBottom(yPosition: gestureRecognizer.location(in: view).y) else {
+        guard isShowBarsTap(gestureRecognizer) else {
             return false
         }
 
@@ -6061,12 +6080,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
             return false
         }
 
-        if gestureRecognizer == showBarsTapGestureRecogniser,
-            otherRecognizer is UITapGestureRecognizer {
-            return true
-        }
-
-        return false
+        return otherRecognizer is UITapGestureRecognizer
     }
 
     func requestFindInPage() {

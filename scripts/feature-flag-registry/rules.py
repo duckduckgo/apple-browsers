@@ -183,12 +183,19 @@ class Since:
         return f"{'at least ' if self.at_least else ''}{self.date}"
 
 
-def state_since(case: FlagCase, states: Set[str], today: datetime.date, facts: FlagFacts) -> Since:
-    """The first day of the unbroken run of `states` that reaches `today`, walking back a week at a time.
+def state_since(case: FlagCase, states: Set[str], today: datetime.date, cutoff: datetime.date,
+                facts: FlagFacts) -> Optional[Since]:
+    """The first day of the unbroken run of `states` that reaches `today`, or None if it starts after `cutoff`.
 
+    Every day back to `cutoff` is checked; before that the walk goes a week at a time.
     `at_least` when the run reaches past the readable history, or past a year.
     """
-    start = today
+    day = today
+    while day > cutoff:
+        day -= datetime.timedelta(days=1)
+        if facts.state_at(case, day) not in states:
+            return None
+    start = cutoff
     for _ in range(WEEKS_OF_STATE_HISTORY):
         earlier = facts.state_at(case, start - weeks(1))
         if earlier is None:
@@ -317,8 +324,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
             "option to get a PR opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state == ON_FOR_EVERYONE:
-        since = state_since(case, {ON_FOR_EVERYONE}, today, facts)
-        if since.date > today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE):
+        since = state_since(case, {ON_FOR_EVERYONE}, today, today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE), facts)
+        if since is None:
             return []
         return [notice(task, case.name, case.platform, [
             f"{name} has been on for everyone in the remote config since {since} "
@@ -327,8 +334,8 @@ def plan_matched(task: RegistryTask, case: FlagCase, state: str, facts: FlagFact
             "option to get a PR opened for you.",
             POSTPONE_OR_KEEP], since.date)]
     if state in OFF_STATES:
-        since = state_since(case, set(OFF_STATES), today, facts)
-        if since.date > today - weeks(OFF_WEEKS_BEFORE_NOTICE):
+        since = state_since(case, set(OFF_STATES), today, today - weeks(OFF_WEEKS_BEFORE_NOTICE), facts)
+        if since is None:
             return []
         return [notice(task, case.name, case.platform, [
             f"{name} has been off since {since} ({weeks_since(since.date, today)}, today: {state}). "

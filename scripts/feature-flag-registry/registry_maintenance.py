@@ -165,7 +165,7 @@ def write_local_report(path: str, actions: List[rules.Action], held: List[rules.
     lines = ["| Task | Flag | Platform | Action | Owner | Text |", "|---|---|---|---|---|---|"]
     for action in actions + held:
         kind = action.kind + (" (held back)" if action in held else "")
-        text = rules.plain_text(action.html_text).replace("|", "/")
+        text = rules.plain_text(action.html_text).replace("|", "/").replace("\n", "<br>")
         lines.append(f"| https://app.asana.com/0/0/{action.task_gid}/f | `{action.flag}` | {action.platform or '?'} "
                      f"| {kind} | {action.owner_gid or ''} | {text} |")
     Path(path).write_text("\n".join(lines) + "\n")

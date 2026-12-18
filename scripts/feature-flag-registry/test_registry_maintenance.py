@@ -140,6 +140,13 @@ class NoticeDateAndLayoutTests(unittest.TestCase):
 
         self.assertEqual(rules.plan_task(task(), [case()], [rules.ON_FOR_EVERYONE], facts, TODAY), [])
 
+    def test_no_notice_one_day_after_a_rollout_resumes(self):
+        facts = FakeFacts(history={weeks_ago(14): rules.ON_FOR_EVERYONE,
+                                   TODAY - datetime.timedelta(days=2): rules.ROLLING_OUT,
+                                   TODAY - datetime.timedelta(days=1): rules.ON_FOR_EVERYONE})
+
+        self.assertEqual(rules.plan_task(task(), [case()], [rules.ON_FOR_EVERYONE], facts, TODAY), [])
+
     def test_a_state_that_flipped_twice_in_a_week_starts_after_the_last_flip(self):
         start = TODAY - datetime.timedelta(days=49)
         facts = FakeFacts(history={TODAY - datetime.timedelta(days=100): rules.ROLLING_OUT,
@@ -649,6 +656,18 @@ class FactsStateAtTests(unittest.TestCase):
         facts.subfeature_keys = {"feature.sub": ("feature", "sub")}
 
         self.assertIsNone(facts.state_at(case(source="feature.sub"), TODAY - rules.weeks(40)))
+
+
+class LocalReportTests(unittest.TestCase):
+    def test_a_notice_with_paragraphs_stays_in_one_table_row(self):
+        action = rules.Action(rules.NOTIFY, "1", "f", html_text="<body>State.\n\nNot ready yet?</body>")
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "report.md")
+            registry_maintenance.write_local_report(path, [action], [])
+            rows = Path(path).read_text().splitlines()
+
+        self.assertEqual(len(rows), 3)
+        self.assertIn("State.<br><br>Not ready yet?", rows[2])
 
 
 class ExecuteTests(unittest.TestCase):

@@ -1,10 +1,6 @@
 name: Feature Flag Registry Maintenance
 
-# Keeps the Apple Feature Flags Registry in step with the code and suggests
-# flag cleanup to owners. Completes tasks for removed flags, fills in Platform,
-# notifies owners (one notice per owner, at most 30 per run), and rewrites the registry's
-# automation report task. Rules: scripts/feature-flag-registry/rules.py.
-#
+# Job structure, policy and local test commands: scripts/feature-flag-registry/README.md.
 # Manual only for now: runs default to dry-run (no Asana writes); uncheck
 # dry_run to write for real. Owner notices go out only when notify_owners is
 # checked.

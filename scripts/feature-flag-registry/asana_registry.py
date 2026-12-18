@@ -8,9 +8,13 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Dict, Iterator, List, Optional
+from dataclasses import dataclass
+from typing import Dict, Iterable, Iterator, List, Optional, Set, Tuple, Union
 
-from rules import RegistryTask, Story
+from registry_models import (Action, CloseTask, NotifyOwner, RegistryTask, ReportItem, RunPlan,
+                             SetPermanence, SetPlatform)
+from registry_output import log_action, plain_text
+from rules import POSTPONE_MARKERS, WEEKS_BETWEEN_NOTICES, weeks
 
 ASANA_BASE = "https://app.asana.com/api/1.0"
 
@@ -83,11 +87,137 @@ def registry_task(task: dict, fallback_owner_gid: Optional[str]) -> RegistryTask
     )
 
 
-class AsanaClient:
+REPORT_ITEM = re.compile(r'<li><a [^>]*data-asana-gid="(\d+)"[^>]*>.*?</a>(.*?)</li>', re.S)
+
+COMMENT_ADDED = "comment_added"
+MARKED_INCOMPLETE = "marked_incomplete"
+
+
+@dataclass(frozen=True)
+class Story:
+    kind: str
+    text: str
+    html_text: str
+    created_on: datetime.date
+
+
+def notice_already_posted(action: NotifyOwner, stories: Iterable[Story], today: datetime.date) -> bool:
+    """A notice to the same owner in the last 4 weeks, from a run that then failed to set Last reviewed.
+
+    Notice wording changes from day to day, so this matches the owner's mention and the postpone line, not the text.
+    """
+    since = today - weeks(WEEKS_BETWEEN_NOTICES)
+    owner = f'data-asana-gid="{action.owner_gid}"'
+    return any(story.kind == COMMENT_ADDED and story.created_on > since
+               and any(marker in story.text for marker in POSTPONE_MARKERS)
+               and owner in story.html_text for story in stories)
+
+
+def already_commented(action: CloseTask, stories: Iterable[Story]) -> bool:
+    fingerprint = comment_fingerprint(action.html_text)
+    return any(story.kind == COMMENT_ADDED and fingerprint in story.text for story in stories)
+
+
+def reopened_after_close(action: CloseTask, stories: List[Story]) -> bool:
+    """A person marked the task incomplete after an earlier run posted this completion's comment."""
+    fingerprint = comment_fingerprint(action.html_text)
+    closed_at = next((index for index, story in enumerate(stories)
+                      if story.kind == COMMENT_ADDED and fingerprint in story.text), None)
+    return closed_at is not None and any(story.kind == MARKED_INCOMPLETE for story in stories[closed_at + 1:])
+
+
+def reopened_report(action: CloseTask) -> ReportItem:
+    return ReportItem(action.task_gid, action.flag, action.platform,
+                      "was reopened after this job completed it for the flag's removal. Complete it again, or update "
+                      "the title if it now tracks another flag")
+
+
+def comment_fingerprint(html_text: str) -> str:
+    """A comment's text without its mention, as it reads in the story Asana stores."""
+    return plain_text(re.sub(r"<a data-asana-gid=\"\d+\"/>", "", html_text))
+
+
+def report_keys(report_html: str) -> Set[Tuple[str, str]]:
+    """(task ID, reason) for each line of a report description."""
+    return {(gid, plain_text(rest)) for gid, rest in REPORT_ITEM.findall(report_html)}
+
+
+def render_report(items: Iterable[ReportItem], today: datetime.date) -> str:
+    lines = [f'<li><a data-asana-gid="{item.task_gid}"/>: {item.html_text}</li>'
+             for item in sorted(items, key=lambda item: (item.html_text, item.task_gid))]
+    body = f"<ul>{''.join(lines)}</ul>" if lines else "Nothing to report."
+    return (f"<body>Kept by the registry maintenance job, which rewrites this description on each run. "
+            f"Last run: {today}.\n{body}</body>")
+
+
+def new_report_items(items: Iterable[ReportItem], previous_html: str) -> List[ReportItem]:
+    previous = report_keys(previous_html)
+    return [item for item in items
+            if (item.task_gid, plain_text(item.html_text)) not in previous]
+
+
+class AsanaRegistry:
+    """Load registry tasks and apply a run plan using the registry's fields, stories and report task."""
+
     def __init__(self, pat: str):
         self.pat = pat
 
-    def registry_tasks(self) -> Iterator[dict]:
+    def open_tasks(self, only_task_gid: Optional[str], fallback_owner: Optional[str]) -> List[RegistryTask]:
+        owner = fallback_owner or self._project_owner_gid()
+        raw = [self._task(only_task_gid)] if only_task_gid else list(self._registry_tasks())
+        return [registry_task(task, owner) for task in raw if not task.get("completed")]
+
+    def protect_reopened(self, actions: List[Action]) -> List[Action]:
+        return [reopened_report(action)
+                if isinstance(action, CloseTask) and reopened_after_close(action, self._stories(action.task_gid))
+                else action for action in actions]
+
+    def apply(self, plan: RunPlan, today: datetime.date, *, dry_run: bool, update_report: bool) -> None:
+        options: Dict[str, Dict[str, str]] = {}
+        for action in plan.writes:
+            log_action(action, dry_run)
+            if dry_run:
+                continue
+            if isinstance(action, CloseTask):
+                self._comment_once(action, today)
+                self._complete(action.task_gid)
+            elif isinstance(action, NotifyOwner):
+                self._comment_once(action, today)
+                self._set_custom_fields(action.task_gid, {LAST_REVIEWED_FIELD_GID: {"date": today.isoformat()}})
+            elif isinstance(action, SetPlatform):
+                self._set_enum(action.task_gid, PLATFORM_FIELD_GID, action.platform, options)
+            elif isinstance(action, SetPermanence):
+                self._set_enum(action.task_gid, IS_PERMANENT_FIELD_GID, str(action.permanent), options)
+            else:
+                raise TypeError(f"Unsupported registry write: {type(action).__name__}")
+        if update_report:
+            self._update_report(plan.report_items, today, dry_run)
+
+    def _comment_once(self, action: Union[CloseTask, NotifyOwner], today: datetime.date) -> None:
+        """A retry must finish the follow-up write even when the previous run already posted the comment."""
+        stories = self._stories(action.task_gid)
+        posted = (notice_already_posted(action, stories, today) if isinstance(action, NotifyOwner)
+                  else already_commented(action, stories))
+        if not posted:
+            self._comment(action.task_gid, action.html_text)
+
+    def _set_enum(self, task_gid: str, field_gid: str, name: str, options: Dict[str, Dict[str, str]]) -> None:
+        if field_gid not in options:
+            options[field_gid] = {option.lower(): gid for option, gid in self._enum_option_gids(field_gid).items()}
+        if gid := options[field_gid].get(name.lower()):
+            self._set_custom_fields(task_gid, {field_gid: gid})
+
+    def _update_report(self, items: Tuple[ReportItem, ...], today: datetime.date, dry_run: bool) -> None:
+        previous = self._task(REPORT_TASK_GID).get("html_notes", "")
+        new_items = new_report_items(items, previous)
+        for item in items:
+            log_action(item, dry_run, " (new)" if item in new_items else "")
+        if not dry_run:
+            self._set_description(REPORT_TASK_GID, render_report(items, today))
+            if new_items:
+                self._comment(REPORT_TASK_GID, f"<body>{len(new_items)} new item(s) to check in the list above.</body>")
+
+    def _registry_tasks(self) -> Iterator[dict]:
         return self._pages(f"/projects/{REGISTRY_PROJECT_GID}/tasks",
                            {"completed_since": "now", "limit": 100, "opt_fields": TASK_FIELDS})
 
@@ -100,34 +230,34 @@ class AsanaClient:
                 return
             params = {**params, "offset": next_page["offset"]}
 
-    def project_owner_gid(self) -> Optional[str]:
+    def _project_owner_gid(self) -> Optional[str]:
         owner = self._request("GET", f"/projects/{REGISTRY_PROJECT_GID}", params={"opt_fields": "owner.gid"})
         return (owner["data"].get("owner") or {}).get("gid")
 
-    def stories(self, task_gid: str) -> List[Story]:
+    def _stories(self, task_gid: str) -> List[Story]:
         """The task's stories, oldest first."""
         return [Story(story.get("resource_subtype", ""), story.get("text", ""), story.get("html_text", ""),
                       datetime.date.fromisoformat(story["created_at"][:10]))
                 for story in self._pages(f"/tasks/{task_gid}/stories",
                                          {"opt_fields": "resource_subtype,text,html_text,created_at", "limit": 100})]
 
-    def task(self, gid: str) -> dict:
+    def _task(self, gid: str) -> dict:
         return self._request("GET", f"/tasks/{gid}", params={"opt_fields": f"completed,{TASK_FIELDS}"})["data"]
 
-    def enum_option_gids(self, field_gid: str) -> Dict[str, str]:
+    def _enum_option_gids(self, field_gid: str) -> Dict[str, str]:
         options = self._request("GET", f"/custom_fields/{field_gid}")["data"].get("enum_options", [])
         return {option["name"]: option["gid"] for option in options}
 
-    def comment(self, task_gid: str, html_text: str) -> None:
+    def _comment(self, task_gid: str, html_text: str) -> None:
         self._request("POST", f"/tasks/{task_gid}/stories", body={"html_text": html_text})
 
-    def complete(self, task_gid: str) -> None:
+    def _complete(self, task_gid: str) -> None:
         self._request("PUT", f"/tasks/{task_gid}", body={"completed": True})
 
-    def set_custom_fields(self, task_gid: str, values: dict) -> None:
+    def _set_custom_fields(self, task_gid: str, values: dict) -> None:
         self._request("PUT", f"/tasks/{task_gid}", body={"custom_fields": values})
 
-    def set_description(self, task_gid: str, html_notes: str) -> None:
+    def _set_description(self, task_gid: str, html_notes: str) -> None:
         self._request("PUT", f"/tasks/{task_gid}", body={"html_notes": html_notes})
 
     def _request(self, method: str, path: str, *, params: Optional[dict] = None, body: Optional[dict] = None) -> dict:

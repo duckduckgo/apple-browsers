@@ -118,6 +118,7 @@ public struct UserText {
     static let imageMenuAttachFailed = NSLocalizedString("imageMenu.attachFailed", value: "Couldn’t attach image", comment: "Message shown when Duck.ai cannot attach an image from the image menu")
     static let imageMenuLoadFailed = NSLocalizedString("imageMenu.loadFailed", value: "Couldn’t load the image", comment: "Message shown when an image menu action cannot retrieve the image")
     static let imageMenuSaveFailed = NSLocalizedString("imageMenu.saveFailed", value: "Couldn’t save the image to Photos", comment: "Message shown when saving an image to the photo library fails")
+    static let linkMenuAttachmentFailed = NSLocalizedString("linkMenu.attachmentFailed", value: "Couldn’t attach the page", comment: "Message shown when Ask Duck.ai cannot attach the page from a link preview")
     public static let actionPrint = NSLocalizedString("action.title.print", value: "Print", comment: "Print action in the menu header")
     public static let actionPrintSite = NSLocalizedString("action.title.print.site", value: "Print", comment: "Print action in the menu list")
     public static let actionOpenAIChat = NSLocalizedString("action.title.duckai", value: "Duck.ai", comment: "Open AI Chat action in the menu list")

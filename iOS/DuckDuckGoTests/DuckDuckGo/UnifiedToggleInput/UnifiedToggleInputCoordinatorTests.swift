@@ -105,12 +105,12 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         }
         let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
                                                          source: .tabPicker, isFromTabSwitcher: true)
-        coordinator.stageTabSwitcherDraft([attachment], for: "disabled")
+        coordinator.stagePageAttachmentDraft([attachment], for: "disabled")
         coordinator.activateForTab("disabled")
         XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty)
 
         flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
-        coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+        coordinator.stagePageAttachmentDraft([attachment], for: "draft")
         coordinator.activateForTab("draft")
         XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
         XCTAssertNotNil(coordinator.takeTabAttachmentRequest())
@@ -131,7 +131,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             }
             let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
                                                              source: .tabPicker, isFromTabSwitcher: true)
-            coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+            coordinator.stagePageAttachmentDraft([attachment], for: "draft")
             coordinator.activateForTab("draft")
             coordinator.setText("retained draft")
             XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
@@ -148,6 +148,35 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             XCTAssertEqual(coordinator.currentText, "retained draft")
             XCTAssertNil(coordinator.takeTabAttachmentRequest())
         }
+    }
+
+    func testLinkPreviewDraftDeliversCapturedPageOnlyAfterSend() async throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                        preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                        featureFlagger: flags)
+        coordinator.delegate = mockDelegate
+        coordinator.viewController.loadViewIfNeeded()
+        let page = AIChatPageContextData(title: "Example", favicon: [], url: "https://example.com/article",
+                                         content: "Article text", truncated: false, fullContentLength: 12, tabId: "preview")
+        coordinator.stagePageAttachmentDraft([try XCTUnwrap(UnifiedToggleInputTabAttachment(linkPreview: page))], for: "draft")
+        coordinator.activateForTab("draft")
+
+        XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
+        XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: " ", mode: .aiChat, trigger: .sendButton)
+        XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
+        XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "Summarize", mode: .aiChat, trigger: .sendButton)
+
+        let request = try XCTUnwrap(mockDelegate.pendingInitialPromptRequest)
+        let contexts = await request.contexts()
+        XCTAssertEqual(request.validate(contexts), [page])
+
+        flags.enabledFeatureFlags = []
+        XCTAssertTrue(request.validate(contexts).isEmpty)
     }
 
     func testAttachmentLayoutUsesAttachMoreTabsFlagOnEveryHost() throws {

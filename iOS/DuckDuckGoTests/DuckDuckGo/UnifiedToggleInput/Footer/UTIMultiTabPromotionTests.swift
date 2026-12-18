@@ -67,22 +67,25 @@ final class UTIMultiTabPromotionTests: XCTestCase {
 
     private func makeFeature() -> AIChatContextualAttachMoreTabsFeature {
         AIChatContextualAttachMoreTabsFeature(
-            featureFlagger: flagger, aiChatSettings: settings,
-            unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(isAvailable: true),
+            featureFlagger: flagger, aiChatSettings: settings, devicePlatform: PromotionPhone.self,
+            unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(),
             promotionStore: displayStore)
     }
 
     func testCompactAttachmentLayoutFollowsFlagEvenWhenTabAttachmentsAreUnavailableOnIPad() {
         let inputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: false)
         let padFeature = AIChatContextualAttachMoreTabsFeature(
-            featureFlagger: flagger, aiChatSettings: settings, unifiedToggleInputFeature: inputFeature,
-            promotionStore: displayStore)
+            featureFlagger: flagger, aiChatSettings: settings, devicePlatform: PromotionPad.self,
+            unifiedToggleInputFeature: inputFeature, promotionStore: displayStore)
 
         XCTAssertEqual(padFeature.state, .unavailable)
         XCTAssertTrue(padFeature.usesCompactAttachmentLayout)
         XCTAssertTrue(feature.usesCompactAttachmentLayout)
 
         inputFeature.isFullTabChatInputAvailable = true
+        XCTAssertEqual(padFeature.state, .unavailable)
+
+        inputFeature.isAvailable = true
         XCTAssertEqual(padFeature.state, .unavailable)
         XCTAssertTrue(padFeature.usesCompactAttachmentLayout)
         XCTAssertEqual(feature.state, .available(maximumTabAttachmentCount: settings.aiChatAttachMoreTabsLimit))
@@ -278,4 +281,12 @@ final class UTIMultiTabPromotionTests: XCTestCase {
 private final class PromotionDateProvider: CurrentDateProviding {
     var currentDate: Date
     init(currentDate: Date) { self.currentDate = currentDate }
+}
+
+private struct PromotionPhone: DevicePlatformProviding {
+    static var isIphone: Bool { true }
+}
+
+private struct PromotionPad: DevicePlatformProviding {
+    static var isIphone: Bool { false }
 }

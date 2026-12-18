@@ -586,6 +586,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private var supportsBrowserTabContexts: Bool {
         guard displayMode == .fullTab, nativeModeSupport.supportsNativeChatInput else { return false }
         let feature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger,
+                                                          devicePlatform: devicePlatform,
                                                           unifiedToggleInputFeature: unifiedToggleInputFeature)
         guard case .available = feature.state else { return false }
         return true

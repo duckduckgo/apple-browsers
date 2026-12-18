@@ -422,6 +422,7 @@ class TabViewController: UIViewController {
     private lazy var aiChatContextualAttachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(
         featureFlagger: featureFlagger,
         aiChatSettings: aiChatSettings,
+        devicePlatform: devicePlatform,
         unifiedToggleInputFeature: unifiedToggleInputFeature
     )
     public weak var privacyDashboard: PrivacyDashboardViewController?

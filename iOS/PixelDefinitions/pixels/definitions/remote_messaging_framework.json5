@@ -3,7 +3,7 @@
     "m_remote_message_shown_unique": {
         "description": "Triggered when a remote message is displayed to the user for the first time",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -78,7 +78,7 @@
     "m_remote_message_shown": {
         "description": "Triggered when a remote message is displayed to the user, regardless of whether it’s their first time seeing it",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -152,7 +152,7 @@
     "m_remote_message_dismissed": {
         "description": "Triggered when a remote message is is dismissed by the user",
         "owners": ["amddg44", "alessandroboron"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -172,7 +172,7 @@
     "m_remote_message_auto_dismissed": {
         "description": "Triggered when RMF dismisses a remote message because one of its display conditions was met",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -200,7 +200,7 @@
     "m_remote_message_primary_action_clicked": {
         "description": "Triggered when the user clicks the primary action button on the remote message",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -214,7 +214,7 @@
     "m_remote_message_secondary_action_clicked": {
         "description": "Triggered when the user clicks the secondary action button on the remote message",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",

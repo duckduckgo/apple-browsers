@@ -1240,7 +1240,9 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut = makeVoiceInChatCoordinator(flagOn: false, pixelKit: pixelKit)
         sut.parkOnNewTabPage(inputMode: .search)
         var published: [TextEntryMode] = []
+        var userPicks: [TextEntryMode] = []
         sut.modeChangePublisher.sink { published.append($0) }.store(in: &cancellables)
+        sut.userModeChangePublisher.sink { userPicks.append($0) }.store(in: &cancellables)
 
         sut.unifiedToggleInputVC(sut.viewController, didChangeMode: .aiChat)
         sut.activateFromOmnibar(inputMode: sut.inputMode, placement: .top)
@@ -1249,6 +1251,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(switches.count, 1)
         XCTAssertEqual(switches.first?.additionalParameters?["direction"], "to_duckai")
         XCTAssertEqual(published, [.aiChat])
+        XCTAssertEqual(userPicks, [.aiChat])
         XCTAssertEqual(sut.inputMode, .aiChat)
     }
 

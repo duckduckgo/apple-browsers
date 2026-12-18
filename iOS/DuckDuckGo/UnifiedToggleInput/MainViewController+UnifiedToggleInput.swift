@@ -785,8 +785,9 @@ extension MainViewController {
 
     /// Beside a bottom address bar the card stays put while the top bar comes or goes and the content crossfades.
     private func placeCardBesideBottomBar(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
+        guard coordinator.isOmnibarSession else { return }
         let placement = focusedCardPlacement(for: mode)
-        guard coordinator.isOmnibarSession, placement != coordinator.placement else { return }
+        guard placement != coordinator.placement else { return }
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
         backdropView.map { InPlaceCrossfade.fadeOutCurrentLook(of: $0) }

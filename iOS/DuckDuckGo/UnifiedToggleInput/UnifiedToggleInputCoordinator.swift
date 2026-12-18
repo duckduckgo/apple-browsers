@@ -2381,8 +2381,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         syncInputBehaviorToHandler()
         updateFloatingReturnKeyState()
         promptLengthGate.refresh()
+        attachmentController.syncValidationErrorForCurrentMode()
         recordUserChoiceToStore()
+        syncInputOutcomeMeasurement()
         modeChangeSubject.send(effectiveMode)
+        userModeChangeSubject.send(effectiveMode)
     }
 
     private func setInitialInputMode(_ mode: TextEntryMode) {

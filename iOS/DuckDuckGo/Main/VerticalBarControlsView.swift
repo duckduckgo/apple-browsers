@@ -105,7 +105,7 @@ final class VerticalBarControlsView: UIView {
         return false
     }
 
-    /// Like Safari, iPhone Duo's inner screen shows the status bar along the top unless the Debug menu keeps the vertical bar.
+    /// The Debug menu can show the status bar along the top of iPhone Duo's inner screen, as in Safari.
     /// The Debug menu can also show it along the top of the front screen, so web pages get its full width.
     static func isVerticalBarDisabled(in view: UIView, duoSupportSettings: any KeyedStoring<DuoSupportDebugKeys>) -> Bool {
         if BrowserToolbarView.isOnLargePhoneScreen(view) {

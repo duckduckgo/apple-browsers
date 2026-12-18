@@ -4319,7 +4319,7 @@ class MainViewController: UIViewController {
     }
 
 #if canImport(UIKit, _version: 9127.0.85)
-    /// Like Safari, iPhone Duo's inner screen shows the status bar along the top rather than in a vertical bar.
+    /// The Debug menu can turn iPhone Duo's vertical bar off, putting the status bar along the top.
     @available(iOS 27.1, *)
     override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
         VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings) ? .disabled : .automatic

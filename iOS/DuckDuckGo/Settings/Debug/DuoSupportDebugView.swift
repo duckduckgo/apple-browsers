@@ -30,7 +30,7 @@ struct DuoSupportDebugView: View {
         List {
             Section(footer: Text(verbatim: "Moves back, forward, Fire, tabs and the menu into the vertical status bar on the front screen, and on the inner screen when its vertical bar is on.")) {
                 Toggle(isOn: Binding(
-                    get: { storage.verticalBarControls ?? false },
+                    get: { storage.verticalBarControls ?? true },
                     set: {
                         storage.verticalBarControls = $0
                         if $0 {
@@ -43,7 +43,7 @@ struct DuoSupportDebugView: View {
             }
             Section(footer: Text(verbatim: "Keeps the vertical status bar on the inner screen. When off, the status bar runs along the top, as in Safari.")) {
                 Toggle(isOn: Binding(
-                    get: { storage.innerScreenVerticalBar ?? false },
+                    get: { storage.innerScreenVerticalBar ?? true },
                     set: {
                         storage.innerScreenVerticalBar = $0
                         NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)

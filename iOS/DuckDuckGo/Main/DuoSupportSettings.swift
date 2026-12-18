@@ -39,14 +39,14 @@ extension Notification.Name {
 
 extension KeyedStoring where Keys == DuoSupportDebugKeys {
 
-    /// Browser controls move into the vertical status bar only when turned on in the Debug menu.
+    /// Browser controls move into the vertical status bar unless turned off in the Debug menu.
     var hostsControlsInVerticalBar: Bool {
-        self.verticalBarControls ?? false
+        self.verticalBarControls ?? true
     }
 
-    /// Like Safari, the inner screen shows the status bar along the top unless the Debug menu keeps the vertical bar.
+    /// The inner screen keeps the vertical bar unless the Debug menu moves the status bar along the top, as in Safari.
     var keepsVerticalBarOnInnerScreen: Bool {
-        self.innerScreenVerticalBar ?? false
+        self.innerScreenVerticalBar ?? true
     }
 
     /// Shows the status bar along the top of iPhone Duo's front screen rather than in a vertical bar.

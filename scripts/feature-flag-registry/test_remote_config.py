@@ -1,3 +1,4 @@
+import datetime
 import os
 import subprocess
 import tempfile
@@ -52,18 +53,44 @@ class PrivacyConfigHistoryTests(unittest.TestCase):
         }),
     }
 
-    def test_reads_both_override_layouts(self):
+    def commit_config(self, repo, files, timestamp):
+        for path, text in files.items():
+            Path(repo, path).parent.mkdir(parents=True, exist_ok=True)
+            Path(repo, path).write_text(text)
+        subprocess.run(["git", "-C", repo, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                        "--no-gpg-sign", "-m", "config"],
+                       check=True, env={**os.environ, "GIT_COMMITTER_DATE": timestamp})
+
+    def test_reads_both_override_layouts_at_the_end_of_the_utc_day(self):
         for layout, (feature_key, files) in self.LAYOUTS.items():
             with self.subTest(layout), tempfile.TemporaryDirectory() as repo:
-                for path, text in files.items():
-                    Path(repo, path).parent.mkdir(parents=True, exist_ok=True)
-                    Path(repo, path).write_text(text)
                 subprocess.run(["git", "-C", repo, "init", "-q"], check=True)
-                subprocess.run(["git", "-C", repo, "add", "-A"], check=True)
-                subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
-                                "--no-gpg-sign", "-m", "config"],
-                               check=True, env={**os.environ, "GIT_COMMITTER_DATE": "2026-01-01T00:00:00"})
+                self.commit_config(repo, files, "2026-07-14T23:59:59Z")
+                overrides = {path: "{}" for path in files if path.startswith("overrides/")}
+                self.commit_config(repo, overrides, "2026-07-15T00:00:00Z")
 
-                state = remote_config.PrivacyConfigHistory(repo).state_at("iOS", (feature_key, "sub"), TODAY)
+                history = remote_config.PrivacyConfigHistory(repo)
+                key = (feature_key, "sub")
+                self.assertEqual(history.state_at("iOS", key, datetime.date(2026, 7, 14)),
+                                 RemoteState("enabled", "enabled"))
+                self.assertEqual(history.state_at("iOS", key, datetime.date(2026, 7, 15)),
+                                 RemoteState("enabled", "disabled"))
 
-                self.assertEqual(state, RemoteState("enabled", "enabled"))
+    def test_unavailable_override_is_unknown_until_the_blob_can_be_read(self):
+        with tempfile.TemporaryDirectory() as repo:
+            subprocess.run(["git", "-C", repo, "init", "-q"], check=True)
+            self.commit_config(repo, {
+                "features/chat.json": '{"state":"enabled","features":{"sub":{"state":"disabled"}}}',
+                "overrides/ios/chat.json": '{"features":{"sub":{"state":"enabled"}}}',
+            }, "2026-01-01T00:00:00Z")
+            # Simulate an unavailable object in the workflow's partial clone.
+            blob = subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD:overrides/ios/chat.json"],
+                                           text=True).strip()
+            path = Path(repo, ".git", "objects", blob[:2], blob[2:])
+            unavailable = path.rename(Path(repo, "unavailable"))
+            history = remote_config.PrivacyConfigHistory(repo)
+
+            self.assertIsNone(history.state_at("iOS", ("chat", "sub"), TODAY))
+            unavailable.rename(path)
+            self.assertEqual(history.state_at("iOS", ("chat", "sub"), TODAY), RemoteState("enabled", "enabled"))

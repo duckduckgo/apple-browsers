@@ -107,30 +107,30 @@ class PrivacyConfigHistory:
     def __init__(self, repo_path: Optional[str]):
         self.repo_path = repo_path
         self._files: Dict[Tuple[str, str], Dict[str, str]] = {}
-        self._json: Dict[Tuple[str, str], Optional[dict]] = {}
-        self._blobs: Dict[str, Optional[dict]] = {}
+        self._blobs: Dict[str, dict] = {}
         self._commit_before: Dict[datetime.date, str] = {}
 
     def git(self, *args: str) -> str:
-        result = subprocess.run(["git", "-C", self.repo_path, *args], capture_output=True, text=True)
+        result = subprocess.run(["git", "-C", self.repo_path, *args], capture_output=True, text=True, check=True)
         return result.stdout
 
     def state_at(self, platform: str, key: Optional[Tuple[str, str]], day: datetime.date) -> Optional[RemoteState]:
+        """The remote state at the end of the given UTC day, or None if history is unavailable."""
         if not self.repo_path or not key:
-            return None
-        if day not in self._commit_before:
-            self._commit_before[day] = self.git("rev-list", "-1", f"--before={day.isoformat()}", "HEAD").strip()
-        sha = self._commit_before[day]
-        if not sha:
             return None
         feature_key = key[0]
         try:
+            if day not in self._commit_before:
+                self._commit_before[day] = self.git("rev-list", "-1", f"--before={day}T23:59:59Z", "HEAD").strip()
+            sha = self._commit_before[day]
+            if not sha:
+                return None
             readable, override = self._platform_override(sha, OVERRIDE_NAMES[platform], feature_key)
+            if not readable:
+                return None
             base_blob = self._files_by_key(sha, "features/").get(feature_key)
             base = self._read_blob(base_blob) if base_blob else None
-        except ValueError:
-            return None
-        if not readable:
+        except (subprocess.CalledProcessError, ValueError):
             return None
         feature = build_feature(base, override)
         return remote_state({"features": {feature_key: feature} if feature else {}}, key)
@@ -145,11 +145,11 @@ class PrivacyConfigHistory:
         if per_feature:
             blob = per_feature.get(feature_key)
             return True, self._read_blob(blob) if blob else None
-        for extension in CONFIG_EXTENSIONS:
-            single_file = self._read_json(sha, f"overrides/{name}-override{extension}")
-            if single_file is not None:
-                return True, (single_file.get("features") or {}).get(feature_key)
-        return False, None
+        blob = self._files_by_key(sha, "overrides/").get(camel_case(f"{name}-override"))
+        if not blob:
+            return False, None
+        single_file = self._read_blob(blob)
+        return True, (single_file.get("features") or {}).get(feature_key)
 
     def _files_by_key(self, sha: str, directory: str) -> Dict[str, str]:
         """Feature key to blob ID, for the config files in `directory`.
@@ -162,14 +162,12 @@ class PrivacyConfigHistory:
                                              for _, _, blob, path in entries if path.endswith(CONFIG_EXTENSIONS)}
         return self._files[(sha, directory)]
 
-    def _read_blob(self, blob: str) -> Optional[dict]:
+    def _read_blob(self, blob: str) -> dict:
+        """A listed file must be readable. Cache only successful reads so a later lookup can retry."""
         if blob not in self._blobs:
             text = self.git("cat-file", "blob", blob)
-            self._blobs[blob] = json.loads(strip_json_comments(text)) if text else None
+            config = json.loads(strip_json_comments(text))
+            if not isinstance(config, dict):
+                raise ValueError("Expected a JSON object in privacy configuration history")
+            self._blobs[blob] = config
         return self._blobs[blob]
-
-    def _read_json(self, sha: str, path: str) -> Optional[dict]:
-        if (sha, path) not in self._json:
-            text = self.git("show", f"{sha}:{path}")
-            self._json[(sha, path)] = json.loads(strip_json_comments(text)) if text else None
-        return self._json[(sha, path)]

@@ -232,9 +232,9 @@ class FlagCode:
         return self._configs_at[key]
 
     def case_at(self, platform: str, case: str, day: datetime.date) -> Optional[FlagCase]:
-        """The flag as defined on the last commit before `day`, or None if it didn't exist yet."""
+        """The flag at the end of the given UTC day, or None if it didn't exist yet."""
         if day not in self._commit_before:
-            self._commit_before[day] = self.git("rev-list", "-1", f"--before={day.isoformat()}", self.ref).strip()
+            self._commit_before[day] = self.git("rev-list", "-1", f"--before={day}T23:59:59Z", self.ref).strip()
         sha = self._commit_before[day]
         config = self.configs_at(platform, sha).get(case) if sha else None
         if not config:

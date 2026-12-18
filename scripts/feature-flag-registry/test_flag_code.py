@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import flag_code
 from registry_test_support import case
@@ -119,6 +120,18 @@ class FlagHistoryTests(GitFixture, unittest.TestCase):
     def flag_file(self, flags, cohorts):
         return ("enum FeatureFlag {\n" + "".join(f"    case {flag}\n" for flag in flags) + "}\n"
                 "enum TrialGroup {\n" + "".join(f"    case {cohort}\n" for cohort in cohorts) + "}\n")
+
+    def test_case_at_includes_the_last_second_of_the_utc_day(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, "init", "-q")
+            with mock.patch.dict(os.environ, GIT_COMMITTER_DATE="2026-07-14T23:59:59Z"):
+                self.commit(repo, FLAG_FILE, "Add flag", path=self.FLAG_FILE)
+            with mock.patch.dict(os.environ, GIT_COMMITTER_DATE="2026-07-15T00:00:00Z"):
+                self.commit(repo, FLAG_FILE.replace(".enabled", ".disabled"), "Disable flag", path=self.FLAG_FILE)
+
+            code = flag_code.FlagCode(repo)
+            self.assertEqual(code.case_at("iOS", "onByDefault", datetime.date(2026, 7, 14)).default, "enabled")
+            self.assertEqual(code.case_at("iOS", "onByDefault", datetime.date(2026, 7, 15)).default, "disabled")
 
     def test_only_cases_of_the_feature_flag_enum_count_as_removals(self):
         with tempfile.TemporaryDirectory() as repo:

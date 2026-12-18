@@ -119,7 +119,7 @@ private extension PasswordManagerPromoSuggestionCellView {
         closeButton.setButtonType(.momentaryPushIn)
         closeButton.isBordered = false
         closeButton.bezelStyle = .shadowlessSquare
-        closeButton.image = DesignSystemImages.Glyphs.Size16.close
+        closeButton.image = DesignSystemImages.Glyphs.Size16.closeSmall
         closeButton.imagePosition = .imageOnly
         closeButton.title = ""
         closeButton.setAccessibilityIdentifier("PasswordManagerPromoSuggestionCellView.closeButton")

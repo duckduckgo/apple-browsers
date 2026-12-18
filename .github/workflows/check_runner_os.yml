@@ -1,0 +1,20 @@
+name: Check runner OS (throwaway)
+
+on:
+  push:
+    branches: [ pau/check-runner-os ]
+
+jobs:
+  sw-vers:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - '["image:osx-tahoe-27", "ui-tests"]'
+          - '["image:osx-27-edge", "ui-tests"]'
+    runs-on: ${{ fromJSON(matrix.runner) }}
+    timeout-minutes: 10
+    steps:
+      - run: sw_vers
+      - run: xcodebuild -version
+      - run: ls /Applications | grep -i xcode

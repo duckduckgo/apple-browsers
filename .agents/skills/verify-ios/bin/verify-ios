@@ -14,7 +14,7 @@ from verify_ios.device import Device, fixture, info  # noqa: E402
 from verify_ios.env import Busy, Failed, RuntimeUnavailable, Unsupported  # noqa: E402
 
 # Commands that drive or change one device: they hold its lock, so they're refused (exit 75) while a proof runs.
-DRIVING = {"setup", "launch", "reset", "terminate", "home", "activate", "cleanup", "tap", "long-press", "type", "clear", "key", "swipe",
+DRIVING = {"setup", "launch", "reset", "terminate", "home", "activate", "open-link", "cleanup", "tap", "long-press", "type", "clear", "key", "swipe",
            "scroll-to", "alert", "web"}
 # Commands that change shared build products hold every target lock.
 LOCK_ALL = {"build"}
@@ -59,6 +59,8 @@ def build_parser():
         sp.add_parser(c)
     sp.add_parser("home", help="press Home: the app goes to the background")
     sp.add_parser("activate", help="bring the app back from the background without relaunching it")
+    a = sp.add_parser("open-link", help="open a URL from outside the app, as a tapped link does (simctl openurl)")
+    a.add_argument("url")
     a = sp.add_parser("cleanup", help="stop what this worktree started, by recorded process identity")
     a.add_argument("--all", action="store_true", help="all targets and the fixture server")
     a.add_argument("--fixture", action="store_true", help="also stop the fixture server")
@@ -194,6 +196,8 @@ def run_command(args):
         return d.launch(fresh=args.fresh)
     if c in ("doctor", "reset", "terminate", "home", "activate"):
         return getattr(d, c)()
+    if c == "open-link":
+        return d.open_link(args.url)
     if c == "cleanup":
         out = dict(removed=[], evidenceKept=env.EVIDENCE)
         for dev in devices:

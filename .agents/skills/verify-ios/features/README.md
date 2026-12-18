@@ -39,6 +39,13 @@ so the steps can be ported to Swift from this map when the app's XCUITest UI tes
 - When a locator is ambiguous, pick with `nth=` only after checking `find` output; the iPad tab bar and switcher
   expose the same tab label twice and one copy is covered.
 - Pixel names end in `_ios_phone` or `_ios_tablet`: use `ios.form_factor`.
+- In Settings, tapping a switch's labelled row often changes nothing. Tap the switch inside it (the row's `id=` with
+  `label=""`, or `role=switch label="" nth=…` after checking `find`). Read its state from the labelled row:
+  `ios.get` returns `"1"` or `"0"`.
+- Pair every absence check with a check that something is there. A lock screen or a sheet over the app hides
+  everything, so `expect_hidden` and `expect_no_pixel` alone pass when the app never got where the proof thinks.
+- Before calling a path impossible to drive, search `lib/verify_ios/steps.py` and the other maps. System sheets
+  (`unlock_device`), links from outside the app (`ios.open_link`) and leaving the app (`ios.home`) already have steps.
 - The address bar and toolbar are Liquid Glass: they take their tint from the content underneath, so in dark mode
   they only look dark over a dark page. The fixture page follows the system appearance for that reason.
 

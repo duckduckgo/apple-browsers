@@ -244,14 +244,21 @@ def set_simulated_location(ios, lat, lon):
 
 
 # ---------------------------------------------------------------- leaving and returning
-def leave_and_return(ios, away, cold=False):
-    """Leave the app with Home, stay away `away` seconds, then come back: from the background (warm) or with a new
-    launch (cold). Home first either way: the app records when it was left only on its background transition, so a
-    relaunch alone measures nothing. Ends with the browser's address bar present."""
+def leave_and_return(ios, away, cold=False, link=None):
+    """Leave the app with Home, stay away `away` seconds, then come back: from the background (warm), with a new
+    launch (cold), or through `link`, a URL opened from outside the app (warm). Home first either way: the app records
+    when it was left only on its background transition, so a relaunch alone measures nothing. Ends with the browser's
+    address bar present."""
+    assert not (cold and link), "a link that launches the app would skip the proof's launch arguments"
     ios.home()
     if cold:
         time.sleep(away)
         ios.launch()
+    elif link:
+        ios.open_link(link, after=away)
+        # Until iOS hands the link over, the app is still in the background and every read is refused.
+        ios.eventually("the link brought the app back", lambda: ios.exists("id=searchEntry"), 20)
+        return
     else:
         ios.activate(after=away)
     ios.wait("id=searchEntry", "exists", 20)

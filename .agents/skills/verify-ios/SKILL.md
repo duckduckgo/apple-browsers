@@ -140,8 +140,10 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
 - **Leave and return:** `home()` leaves the app with the Home button, so it runs its background transition;
   `activate(after=seconds)` brings it back without relaunching (a warm return), and `launch()` after `home()` gives a
   cold one. A relaunch alone never runs the background transition. Between the two, every read and action is refused
-  with `APP_NOT_RUNNING`. `steps.leave_and_return` wraps both.
-- **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
+  with `APP_NOT_RUNNING`. `steps.leave_and_return` wraps both. `open_link(url, after=seconds)` brings the app back
+  through a link instead (`simctl openurl`), and accepts SpringBoard's "Open in “DuckDuckGo”?" when it shows; the app
+  must already be launched, so it isn't a cold launch.
+- **Read:** `get(locator)` (the value as a string: `"1"` or `"0"` for a switch), `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
   `snapshot()`, `focused()`, `url()` (fails when the tab shows no web page), `page_url()` (None then), `eval(js)`,
   `handles()`.
 - **Assert (they wait):** `expect_url_contains`, `expect_no_web_page`, `expect_web_text(css, value)`, `expect_visible`,
@@ -275,6 +277,7 @@ proof owns the device.
 ```bash
 $V --device iphone launch                  # install if the build changed, start the runner, launch, wait for ready
 $V home | activate                         # leave with the Home button; bring the app back without relaunching
+$V open-link <url>                         # open a URL from outside the app, as a tapped link does
 $V snapshot [--web]                        # native tree (+ page summary): find ids here
 $V find|get|wait '<locator>' [--state visible|exists|enabled|hidden]
 $V tap|long-press|type|key|swipe|alert …   # same actions and refusals as proofs

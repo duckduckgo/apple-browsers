@@ -423,6 +423,26 @@ class LaunchArgsTests(unittest.TestCase):
                     self.assertEqual(deleted, fresh and onboarding, d.logs)
                     self.assertIn("automationPort", writes)
 
+    def test_open_link_hands_the_url_to_the_simulator_and_fails_when_it_refuses(self):
+        d = self.device()
+        d.open_link("ddgQuickLink://127.0.0.1/page")
+        self.assertIn(["xcrun", "simctl", "openurl", "UDID", "ddgQuickLink://127.0.0.1/page"], d.logs)
+        refused = subprocess.CompletedProcess([], 1, "", "Simulator device failed to open url")
+        with mock.patch.object(device, "run", lambda cmd, **_: refused):
+            with self.assertRaisesRegex(env.Failed, "openurl failed"):
+                d.open_link("nope://")
+
+    def test_open_link_answers_the_open_in_prompt_only_when_it_shows(self):
+        d = self.device()
+        d.driver.alert = mock.Mock(return_value={"ok": True})
+        self.assertEqual(d.open_link("ddgQuickLink://x"), {"prompted": True})
+        d.driver.alert.assert_called_once_with("accept", "Open", 10)
+        d.driver.alert = mock.Mock(side_effect=env.Failed("no alert", runner={"code": "NOT_FOUND"}))
+        self.assertEqual(d.open_link("ddgQuickLink://x"), {"prompted": False})
+        d.driver.alert = mock.Mock(side_effect=env.Failed("runner down", runner={"code": "DRIVER_DOWN"}))
+        with self.assertRaisesRegex(env.Failed, "runner down"):
+            d.open_link("ddgQuickLink://x")
+
     def test_only_a_fresh_install_asked_for_it_starts_with_install_statistics(self):
         d = self.device()
         del d.install
@@ -440,13 +460,13 @@ class LaunchArgsTests(unittest.TestCase):
                         self.assertEqual(atb[0][-1], device.STATISTICS_ATB)
                         self.assertTrue(any(c[-1] == device.STATISTICS_GROUP and "get_app_container" in c for c in d.logs))
 
-    def test_a_launch_onto_onboarding_does_not_wait_for_the_address_bar(self):
-        for onboarding in (False, True):
-            with self.subTest(onboarding=onboarding):
+    def test_a_launch_onto_onboarding_or_app_lock_does_not_wait_for_the_address_bar(self):
+        for onboarding, locked in ((False, False), (True, False), (False, True)):
+            with self.subTest(onboarding=onboarding, locked=locked):
                 d = self.device()
-                d.launch(onboarding=onboarding)
+                d.launch(onboarding=onboarding, locked=locked)
                 waited = [c.args[0] for c in d.driver.wait.call_args_list]
-                self.assertEqual({"id": "searchEntry"} in waited, not onboarding, waited)
+                self.assertEqual({"id": "searchEntry"} in waited, not (onboarding or locked), waited)
 
     def test_a_profile_without_internal_user_launches_as_before(self):
         d = self.device()
@@ -790,7 +810,7 @@ class FakeDevice:
         self.cleaned = 0
         self.language = None
 
-    def launch(self, flags=None, language=None, profile=None, onboarding=False):
+    def launch(self, flags=None, language=None, profile=None, onboarding=False, locked=False):
         self.launch_profile = profile
         self.launch_onboarding = onboarding
         if self.fail_launch:
@@ -858,6 +878,10 @@ class FakeDevice:
             raise env.Failed("the app did not come back to the foreground", runner=dict(state=1))
         self.fg = True
         return dict(ok=True, state=4)
+
+    def open_link(self, url):
+        self.fg = True
+        return {}
 
     def cleanup(self, shutdown=False, delete_sim=False):
         self.cleaned += 1
@@ -1415,6 +1439,13 @@ class HarnessTests(unittest.TestCase):
         with open(os.path.join(r["evidence"], "transcript.jsonl")) as f:
             actions = [json.loads(line)["action"] for line in f]
         self.assertEqual(actions[-2:], ["home", "activate"])
+
+    def test_a_link_return_is_logged_with_its_url(self):
+        r = self.run_proof(lambda ios: (steps.leave_and_return(ios, 0, link="ddgQuickLink://x"), ios.check("back", True)))
+        self.assertEqual(r["status"], "pass", r)
+        with open(os.path.join(r["evidence"], "transcript.jsonl")) as f:
+            links = [e["args"][0] for e in map(json.loads, f) if e["action"] == "open_link"]
+        self.assertEqual(links, ["ddgQuickLink://x"])
 
     def test_an_app_that_never_comes_back_fails_the_proof(self):
         r = self.run_proof(lambda ios: (ios.home(), ios.activate(), ios.check("never reached", True)), stays_away=True)

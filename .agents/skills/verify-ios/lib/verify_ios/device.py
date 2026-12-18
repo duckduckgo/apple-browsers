@@ -347,7 +347,8 @@ class Device:
             return dict(ok=False, reason=(p.stdout[-200:] + p.stderr[-200:]).strip())
 
     @vtrace.traced("device", "launch", attrs=lambda self, fresh=False, **_: dict(stage="launch", fresh=fresh))
-    def launch(self, fresh=False, flags=None, language=None, profile=None, onboarding=False, install_statistics=False):
+    def launch(self, fresh=False, flags=None, language=None, profile=None, onboarding=False, install_statistics=False,
+               locked=False):
         """Install this worktree's build if it changed, start the runner, launch, and wait for a real ready signal.
 
         `flags` pins remote feature flags for this launch ({"newTabPageRedesign": True}) on top of env.PINNED_FLAGS, so
@@ -356,6 +357,7 @@ class Device:
         more launch profile keys (settings, tabs, Duck.ai options), for a fresh install. `onboarding`: the proof starts on
         onboarding, so a fresh install doesn't skip it and the launch doesn't wait for the address bar.
         `install_statistics`: a fresh install starts with an ATB, as an existing user's does (see install).
+        `locked`: App Lock covers the browser until the proof unlocks it, so the launch doesn't wait for the address bar.
         """
         t0 = time.time()
         flags = {**env.PINNED_FLAGS, **(flags or {})}
@@ -406,7 +408,7 @@ class Device:
                          "profiles", profile=launch_args)
         config_url = flat_profile(profile).get("privacyConfigURL")
         override = self.config_override(since, config_url) if config_url else None
-        if not onboarding:   # onboarding covers the browser; the proof waits for its own first screen
+        if not (onboarding or locked):   # either covers the browser; the proof waits for its own first screen
             self.driver.wait({"id": "searchEntry"}, "exists", 20)
         ident = self.identity()
         if not ident.get("ok"):
@@ -485,6 +487,19 @@ class Device:
 
     def activate(self):
         return self.driver.activate()
+
+    def open_link(self, url):
+        p = run(["xcrun", "simctl", "openurl", self.udid, url])
+        if p.returncode:
+            raise Failed(f"simctl openurl failed: {(p.stderr or '').strip()[-200:]}")
+        # iOS may ask "Open in “DuckDuckGo”?" (a SpringBoard prompt); not every link does.
+        try:
+            self.driver.alert("accept", "Open", 10)
+        except Failed as e:
+            if ((e.extra or {}).get("runner") or {}).get("code") != "NOT_FOUND":
+                raise
+            return dict(prompted=False)
+        return dict(prompted=True)
 
     def doctor(self):
         checks = []

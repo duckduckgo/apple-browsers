@@ -4,6 +4,8 @@ When the user comes back to the app after being away longer than a threshold, th
 or the tab they left, depending on Settings > General > After Inactivity. The New Tab Page can carry a "Return to"
 card that leads back to the last used tab. A return shorter than the threshold always shows the tab the user left.
 iPhone and iPad choose different defaults, and on iPhone the default also depends on whether the install is new.
+The code calls the feature idle return (`showNTPAfterIdleReturn`, `IdleReturnEvaluator`, the `ntp_after_idle`
+pixels); the app calls it After Inactivity. Both names mean this feature.
 
 ## Sub-features
 
@@ -25,6 +27,9 @@ iPhone and iPad choose different defaults, and on iPhone the default also depend
 | Default with no choice saved, new install | Open New Tab, saved on the first return that reads it. | Open Last Used Tab, not saved. |
 | Default with no choice saved, existing install | Open New Tab while `defaultExistingIPhoneUsersToNewTabAfterIdle` is on, otherwise Open Last Used Tab. Neither is saved. | Open Last Used Tab, not saved. |
 | Return to card | Tap `id=NewTabPage.escapeHatch.card` (label `Return to <title>, <host>`) to switch to the tab. `id=NewTabPage.escapeHatch.moreButton` opens Last Used Tab, Close Last Used Tab, After Inactivity (opens Settings > General) and Hide ‘Return to’ Shortcut. `id=NewTabPage.escapeHatch.fireButton` deletes the tab. | The same ids. |
+| Return through a link | The linked page, with no New Tab Page and no card, whatever the option. | The same. |
+| Return with a screen open | Past the threshold with Open New Tab, the app closes the screen (Settings, for example) and shows the New Tab Page. Below the threshold the screen stays. | The same. |
+| Return with App Lock on | The app covers itself and asks for the device passcode. After unlocking, the return goes on as without the lock. | The same. |
 | Settings | Browsing menu > Settings > General (`id=Settings.Main.General`). The After Inactivity picker is a button labelled with the current option. The Inactivity Timer and the ‘Return to’ Shortcut switch show only with Open New Tab. The footer names the threshold in use. | The same screen, in the Settings popover. |
 
 The section exists only while `showNTPAfterIdleReturn` is on. The Inactivity Timer offers None, 1 minute, 5, 10 and
@@ -48,7 +53,7 @@ Preconditions:
 - `steps.fresh_start(ios)` gives a new install. `steps.fresh_start(ios, install_statistics=True)` gives an existing
   one: the install starts with an ATB, which is what the app checks on its first launch.
 - Leave and come back with `steps.leave_and_return(ios, away=<seconds>)`. Add `cold=True` for a launch in place of
-  the warm return.
+  the warm return, or `link=<url>` for a return through a link.
 - There are no launch profile keys for After Inactivity, the Inactivity Timer or the ‘Return to’ Shortcut. Set them
   in Settings > General during the proof. Keys for them would let a proof start on a chosen option.
 - `idleThresholdSeconds` in the privacy configuration has no local override. Set it with
@@ -56,6 +61,14 @@ Preconditions:
   the debug threshold. It must be one of the Inactivity Timer's values, or the app ignores it.
 
 ### Steps
+
+- **Return through a link.** Turn the fixture URL into `ddgQuickLink://127.0.0.1:<port>/…` so the app, not Safari,
+  opens it, and pass it as `steps.leave_and_return(ios, away=8, link=url)`. Check the linked token and that
+  `m_ntp_after_idle_ntp_shown_after_idle` didn't fire.
+- **Return with App Lock on.** Turn on `id=Settings.General.ApplicationLock label=""`. After `ios.activate`, or
+  `ios.launch(locked=True)` for a cold return, `steps.unlock_device(ios, timeout=20)` must return True: that proves
+  the lock showed. Then check the return as usual.
+- **Return with a screen open.** Leave from Settings > General with `ios.home()` and come back with `ios.activate`.
 
 - **Return past or below the threshold.** Open a fixture page, then `steps.leave_and_return`. Check the URL and the
   fixture token for a kept page, or `ios.expect_no_web_page()` and the card for a New Tab Page.
@@ -118,6 +131,9 @@ two rows; separate verify-ios runs covered the rest.
 | Draw flags off | Warm and cold returns still ended on the New Tab Page with the card. | The same, with Open New Tab chosen. |
 | `showNTPAfterIdleReturn` off | No After Inactivity section, and warm and cold returns kept the page. | The same. |
 | Privacy configuration threshold of 60 seconds | The footer named 1 minute. 3 seconds kept the page, 65 seconds showed the New Tab Page. | The same, with Open New Tab chosen. |
+| Return through a link | The linked page in a new tab, with no New Tab Page, no card and no after-idle pixels. | The same, with Open New Tab chosen. |
+| Return with Settings open | Below the threshold Settings stayed open. Past it, Settings closed and the New Tab Page showed with the card. | The same, with Open New Tab chosen. |
+| App Lock on | Warm and cold returns asked for the passcode. After unlocking, the New Tab Page showed with the card. | Warm and cold returns asked for the passcode, then kept the page. |
 | Automatically Clear Data on app exit | A warm return was unchanged. A cold return opened one blank tab, without the card. | The same. |
 
 ### Not driven
@@ -125,10 +141,13 @@ two rows; separate verify-ios runs covered the rest.
 - **The first frame of a return.** The draw flags decide whether the New Tab Page is drawn before the first frame or
   replaces the page just after. The checks see only the end state, which is the same either way. The recording
   shows the difference.
-- **Returns with App Lock on.** On both devices the app covers itself and asks for the device passcode in a system
-  sheet. A proof can't enter the simulator's passcode, so it never reaches the return.
-- **`idleReturnLaunchWaitProtection`.** It is pinned on, but its case is a screen the user opens while the launch
-  wait runs, which the checks can't time.
+- **`idleReturnLaunchWaitProtection`.** It keeps a screen the user opens after unlocking and before launch handling
+  runs. With App Lock on, the address bar and the card were already there on the runner's first read after the
+  passcode sheet closed (about 0.1 seconds), on both devices, so no action fits in that window.
+- **Home-screen quick actions and other system entry points.** The app handles them like a link, but they start on
+  SpringBoard while the app is in the background, and the runner refuses every action then, SpringBoard ones
+  included (`APP_NOT_RUNNING` on `long-press 'app=springboard label="DuckDuckGo"'`). Driving them needs a runner
+  change. Handoff also needs a second device.
 
 ## Gotchas
 
@@ -140,12 +159,13 @@ two rows; separate verify-ios runs covered the rest.
   `install_statistics=True`, not a second fresh start.
 - With `debug.idleReturnThresholdSeconds` set, the Inactivity Timer shows 30 minutes, but the footer and
   `idle_threshold_seconds` show the debug value.
-- Tapping the ‘Return to’ Shortcut row changes nothing; tap its own switch.
 - On iPhone the after-idle New Tab Page opens with the address bar focused and the keyboard up. Dismiss it before
   the toolbar or the tab switcher.
 - On iPad `contains="Hide"` also matches the keyboard's Hide keyboard key.
 - On iPhone the closed card's element stays in the accessibility tree after Close Last Used Tab, so check the pill,
   not that the card is hidden.
 - `id=Settings.General.ApplicationLock` matches the row and its switch. Tap the switch with `label=""`.
-- `ios.get` returns the value as a string.
+- With App Lock on, a cover hides the browser until the passcode is entered. Checks that something is hidden pass
+  under it, so check `unlock_device` returned True. A cold launch needs `ios.launch(locked=True)`: a plain launch
+  waits for the address bar and times out.
 - The app's key-value store holds dates, so `plutil -convert json` fails on it; use `plistlib`.

@@ -135,9 +135,11 @@ class Ios:
         self.profile_applied = True
         return out
 
-    def launch(self):
+    def launch(self, locked=False):
+        """Launch with the proof's flags, language and profile. `locked=True` when App Lock is on: the launch then
+        doesn't wait for the address bar, and the proof answers the passcode sheet (steps.unlock_device)."""
         return self._session("launch", lambda: self.d.launch(flags=self.flags, language=self.language, profile=self.profile,
-                                                             onboarding=self.onboarding))
+                                                             onboarding=self.onboarding, locked=locked))
 
     def _session(self, action, fn):
         """A launch that fails is setup trouble (build identity, readiness, runner), not the behavior under proof."""
@@ -157,6 +159,12 @@ class Ios:
         gives a cold launch instead."""
         time.sleep(after)
         return self._log("activate", [after], self.d.activate)
+
+    def open_link(self, url, after=0):
+        """Wait `after` seconds, then open `url` from outside the app, as a tapped link does (`simctl openurl`). The
+        app must already be launched: a link that launches it would skip the proof's launch arguments."""
+        time.sleep(after)
+        return self._log("open_link", [url, after], lambda: self.d.open_link(url))
 
     def doctor(self):
         return self._log("doctor", [], self.d.doctor)

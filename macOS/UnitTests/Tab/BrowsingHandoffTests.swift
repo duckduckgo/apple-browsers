@@ -60,14 +60,15 @@ struct BrowsingHandoffTests {
 
     @available(macOS 13, *)
     @MainActor
-    @Test("A page handed off from another device opens like an external link and fires the pixel", .timeLimit(.minutes(1)))
-    func handedOffPageOpens() {
+    @Test("A page handed off from another device opens like an external link and fires the pixel", .timeLimit(.minutes(1)),
+          arguments: [BrowsingHandoff.activityType, NSUserActivityTypeBrowsingWeb])
+    func handedOffPageOpens(activityType: String) {
         var openedURLs: [URL] = []
         let pixelFiring = PixelKitMock()
         let handler = URLEventHandler(handler: { openedURLs.append($0) }, pixelFiring: pixelFiring)
         _ = handler.applicationDidFinishLaunching()
         let url = URL(string: "https://example.com/article")!
-        let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        let activity = NSUserActivity(activityType: activityType)
         activity.webpageURL = url
 
         #expect(handler.handleUserActivity(activity))
@@ -82,7 +83,7 @@ struct BrowsingHandoffTests {
         var pixelFiring: PixelKitMock?
         let handler = URLEventHandler(handler: { _ in }, pixelFiring: pixelFiring)
         _ = handler.applicationDidFinishLaunching()
-        let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        let activity = NSUserActivity(activityType: BrowsingHandoff.activityType)
         activity.webpageURL = URL(string: "https://example.com")!
 
         let mock = PixelKitMock()
@@ -102,8 +103,18 @@ struct BrowsingHandoffTests {
         _ = handler.applicationDidFinishLaunching()
 
         #expect(!handler.handleUserActivity(NSUserActivity(activityType: "com.example.other")))
+        #expect(!handler.handleUserActivity(NSUserActivity(activityType: BrowsingHandoff.activityType)))
         #expect(!handler.handleUserActivity(NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)))
         #expect(openedURLs.isEmpty)
         #expect(pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    @available(macOS 13, *)
+    @Test("The app declares the activity type it offers, so Handoff opens pages in DuckDuckGo", .timeLimit(.minutes(1)))
+    func offeredActivityTypeIsDeclared() throws {
+        let declaredTypes = try #require(Bundle.main.object(forInfoDictionaryKey: "NSUserActivityTypes") as? [String])
+
+        #expect(declaredTypes.contains(BrowsingHandoff.activityType))
+        #expect(declaredTypes.contains(NSUserActivityTypeBrowsingWeb))
     }
 }

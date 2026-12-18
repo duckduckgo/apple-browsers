@@ -213,10 +213,11 @@ final class LaunchActionHandlerTests {
     }
 
     @available(iOS 16, *)
-    @Test("A page handed off from another device opens in a tab and fires the pixel", .timeLimit(.minutes(1)))
-    func handedOffPageOpens() {
+    @Test("A page handed off from another device opens in a tab and fires the pixel", .timeLimit(.minutes(1)),
+          arguments: [BrowsingHandoff.activityType, NSUserActivityTypeBrowsingWeb])
+    func handedOffPageOpens(activityType: String) {
         let url = URL(string: "https://example.com/article")!
-        let userActivity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        let userActivity = NSUserActivity(activityType: activityType)
         userActivity.webpageURL = url
 
         launchActionHandler.handleLaunchAction(.handleUserActivity(userActivity))
@@ -230,7 +231,7 @@ final class LaunchActionHandlerTests {
     @available(iOS 16, *)
     @Test("A handed-off page does not open or fire the pixel while deep links are held back", .timeLimit(.minutes(1)))
     func handedOffPageHeldBack() {
-        let userActivity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        let userActivity = NSUserActivity(activityType: BrowsingHandoff.activityType)
         userActivity.webpageURL = URL(string: "https://example.com")!
         urlHandler.shouldProcessDeepLinkResult = false
 

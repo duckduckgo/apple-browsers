@@ -64,10 +64,39 @@ struct BrowsingHandoffTests {
           arguments: ["https://example.com", "HTTPS://EXAMPLE.COM/path"])
     func offeredURLIsAcceptedByActivity(urlString: String) throws {
         let url = try #require(BrowsingHandoff.webpageURL(for: URL(string: urlString)!, isFireTab: false, isAITab: false))
-        let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        let activity = NSUserActivity(activityType: BrowsingHandoff.activityType)
 
         activity.webpageURL = url
 
         #expect(activity.webpageURL == url)
+    }
+
+    @available(iOS 16, *)
+    @Test("The app declares the activity type it offers, so Handoff opens pages in DuckDuckGo", .timeLimit(.minutes(1)))
+    func offeredActivityTypeIsDeclared() throws {
+        let declaredTypes = try #require(Bundle.main.object(forInfoDictionaryKey: "NSUserActivityTypes") as? [String])
+
+        #expect(declaredTypes.contains(BrowsingHandoff.activityType))
+        #expect(declaredTypes.contains(NSUserActivityTypeBrowsingWeb))
+    }
+
+    @available(iOS 16, *)
+    @Test("Pages from DuckDuckGo and other browsers are accepted", .timeLimit(.minutes(1)),
+          arguments: [BrowsingHandoff.activityType, NSUserActivityTypeBrowsingWeb])
+    func incomingPageIsAccepted(activityType: String) {
+        let url = URL(string: "https://example.com")!
+        let activity = NSUserActivity(activityType: activityType)
+        activity.webpageURL = url
+
+        #expect(BrowsingHandoff.incomingURL(from: activity) == url)
+    }
+
+    @available(iOS 16, *)
+    @Test("Other activities are not treated as handed-off pages", .timeLimit(.minutes(1)))
+    func otherActivityIsNotAccepted() {
+        let activity = NSUserActivity(activityType: "com.example.other")
+        activity.webpageURL = URL(string: "https://example.com")!
+
+        #expect(BrowsingHandoff.incomingURL(from: activity) == nil)
     }
 }

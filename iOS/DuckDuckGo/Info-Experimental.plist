@@ -95,6 +95,7 @@
 	<array>
 		<string>ConfigurationIntent</string>
 		<string>NSUserActivityTypeBrowsingWeb</string>
+		<string>com.duckduckgo.handoff.browsing</string>
 	</array>
 	<key>UIApplicationShortcutItems</key>
 	<array>

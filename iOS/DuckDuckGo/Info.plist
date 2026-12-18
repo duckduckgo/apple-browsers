@@ -191,6 +191,7 @@
 		<string>ConfigurationIntent</string>
 		<string>ASCredentialExchangeActivityType</string>
 		<string>NSUserActivityTypeBrowsingWeb</string>
+		<string>com.duckduckgo.handoff.browsing</string>
 	</array>
 	<key>OSLogPreferences</key>
 	<dict>

@@ -32,10 +32,17 @@ enum BrowsingHandoff {
         return url
     }
 
+    /// The activity type DuckDuckGo advertises. Handoff only offers it to apps from the same team
+    /// that declare it in `NSUserActivityTypes`, so it opens in DuckDuckGo on the other device.
+    /// `NSUserActivityTypeBrowsingWeb` would open in that device's default browser instead.
+    /// Devices without DuckDuckGo still open `webpageURL` in their default browser.
+    static let activityType = "com.duckduckgo.handoff.browsing"
+
     /// The page another device handed off, or `nil` for any other activity.
-    /// `NSUserActivity` only accepts http and https web page URLs.
+    /// Accepts DuckDuckGo's own type and `NSUserActivityTypeBrowsingWeb`, which other browsers send
+    /// when DuckDuckGo is the default browser. `NSUserActivity` only accepts http and https web page URLs.
     static func incomingURL(from activity: NSUserActivity) -> URL? {
-        guard activity.activityType == NSUserActivityTypeBrowsingWeb else { return nil }
+        guard [activityType, NSUserActivityTypeBrowsingWeb].contains(activity.activityType) else { return nil }
         return activity.webpageURL
     }
 }

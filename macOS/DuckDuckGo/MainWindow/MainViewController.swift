@@ -945,7 +945,7 @@ final class MainViewController: NSViewController {
         guard webpageURL != userActivity?.webpageURL else { return }
         userActivity?.invalidate()
         userActivity = webpageURL.map { webpageURL in
-            let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+            let activity = NSUserActivity(activityType: BrowsingHandoff.activityType)
             activity.webpageURL = webpageURL
             return activity
         }

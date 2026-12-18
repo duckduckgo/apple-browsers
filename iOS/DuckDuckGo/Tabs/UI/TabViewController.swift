@@ -1872,7 +1872,7 @@ class TabViewController: UIViewController {
             handoffActivity = nil
             return
         }
-        let activity = handoffActivity ?? NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        let activity = handoffActivity ?? NSUserActivity(activityType: BrowsingHandoff.activityType)
         activity.webpageURL = webpageURL
         activity.becomeCurrent()
         handoffActivity = activity

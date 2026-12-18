@@ -89,7 +89,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     func setInputPlacement(_ placement: FocusedInputPlacement) {
         guard inputPlacement != placement else { return }
         inputPlacement = placement
-        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(placement.duckAIEmptyState == .welcome)
+        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(placement.placesEscapeHatchAboveInput)
         duckAIPlacementChanged.send()
     }
 
@@ -853,7 +853,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         host.setAdditionalTopInset(0)
         host.setIsFireTab(switchBarHandler.isFireTab)
         host.setLandscape(isLandscapeOrientation)
-        host.setPlacesEscapeHatchAboveInput(inputPlacement.duckAIEmptyState == .welcome)
+        host.setPlacesEscapeHatchAboveInput(inputPlacement.placesEscapeHatchAboveInput)
         updateSingleHostTopOffset()
         unifiedSuggestionsHost = host
         updateFocusedContent()

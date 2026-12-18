@@ -1896,7 +1896,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     var onModeChangeStarted: ((TextEntryMode) -> Void)?
 
     /// Runs a mode change that swaps the keyboard's keys, so its motion can wait for the new keys.
-    var performKeyboardSwappingChange: ((_ change: () -> Void) -> Void)?
+    var performKeyboardSwappingChange: ((_ mode: TextEntryMode, _ change: () -> Void) -> Void)?
 
     /// Places a focused omnibar card for `mode`, before anything moves it there. The content takes the mode
     /// first, so it never shows the old mode's empty state at the new placement.
@@ -3413,7 +3413,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         }
         let swapsKeys = vc.switchKeyboardAhead(to: mode)
         if swapsKeys, let performKeyboardSwappingChange {
-            performKeyboardSwappingChange { changeInputMode(to: mode, in: vc) }
+            performKeyboardSwappingChange(mode) { changeInputMode(to: mode, in: vc) }
         } else {
             changeInputMode(to: mode, in: vc)
         }

@@ -28,8 +28,7 @@ struct FocusedCardGlide {
 }
 
 /// Moves the focused input card between the top bar and the keyboard. The glide is a transform, so the extra
-/// layout passes a keyboard or mode change triggers can't make the card jump. Under Reduce Motion nothing travels:
-/// the card crossfades between its places.
+/// layout passes a keyboard or mode change triggers can't make the card jump.
 final class FocusedCardMover {
 
     /// One spring for both directions, read off the design prototype: the card reaches its slot in about 0.19 s,
@@ -231,9 +230,8 @@ final class FocusedCardMover {
     }
 }
 
-/// A spring described the way SwiftUI's `spring(duration:bounce:)` is: `perceptualDuration` is one undamped
-/// period, and a bounce above 0 overshoots. UIKit and SwiftUI both run it from the same physical constants, so content
-/// riding the card moves on exactly its curve on every OS version.
+/// A spring described the way SwiftUI's `spring(duration:bounce:)` is, built from physical constants so UIKit and
+/// SwiftUI content riding the card follow exactly the same curve.
 private struct GlideSpring {
     let perceptualDuration: TimeInterval
     let bounce: CGFloat

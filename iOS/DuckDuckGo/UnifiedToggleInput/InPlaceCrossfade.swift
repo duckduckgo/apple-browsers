@@ -30,9 +30,8 @@ enum InPlaceCrossfade {
     static let minimumRevealHold: CFTimeInterval = 0.05
     private static let revealKey = "inPlaceCrossfadeReveal"
 
-    /// Hides the view behind a fading bitmap of how it looks now. The view stays hidden until `reveal`.
-    /// `includesPendingChanges` redraws the view first, which costs a full render: pass it only for changes made
-    /// this turn that must stay out of the picture.
+    /// Hides the view behind a fading bitmap of how it looks now, until `reveal`. `includesPendingChanges` costs a
+    /// full render: pass it only for changes made this turn that must stay out of the picture.
     static func fadeOutCurrentLook(of view: UIView, includesPendingChanges: Bool = true) {
         guard let container = view.superview else { return }
         let snapshot = frozenSnapshot(of: view, afterScreenUpdates: includesPendingChanges)

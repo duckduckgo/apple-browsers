@@ -49,6 +49,10 @@ enum FocusedInputPlacement: Equatable {
     var duckAIEmptyState: DuckAIEmptyState {
         showsTopBar ? .welcome : .recentsOrLogo
     }
+
+    var placesEscapeHatchAboveInput: Bool {
+        duckAIEmptyState == .welcome
+    }
 }
 
 /// On a portrait iPhone the experiment gives Duck.ai the top bar and its welcome, moving the card above the keyboard
@@ -76,7 +80,7 @@ struct DuckAIInputPlacementPolicy {
         !addressBarPosition.isBottom && isDuckAIAtBottomEnabled
     }
 
-    /// Enrolls the device in the experiment, so it is read only where the card would move.
+    /// Enrolls the device in the experiment, so it is read only where the treatment changes what the user sees.
     private var isDuckAIAtBottomEnabled: Bool {
         guard featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomForTopBar) else { return false }
         let cohort = featureFlagger.resolveCohort(for: FeatureFlag.unifiedToggleInputDuckAIAtBottomForTopBar)

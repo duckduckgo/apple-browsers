@@ -511,7 +511,7 @@ final class AIChatTabChatHeaderView: UIView {
         }
     }
 
-    /// Matches the focused top bar's Chats slide.
+    /// How Back grows in beside Chats.
     private enum Motion {
         static let revealDuration: TimeInterval = 0.35
         static let revealBounce: CGFloat = 0.3

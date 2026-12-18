@@ -132,13 +132,14 @@ class SwitchBarTextEntryView: UIView {
     private var keyboardMode: TextEntryMode { keyboardModeAhead ?? currentMode }
 
     /// Moves focus to `mode`'s control and keys now, ahead of the mode change that follows.
-    /// Returns whether the keyboard changes.
+    /// Returns whether the keys on screen change.
     func switchKeyboardAhead(to mode: TextEntryMode, style: Style) -> Bool {
+        let showsKeys = isFirstResponder
         keyboardModeAhead = mode == currentMode ? nil : mode
-        guard self.style != style else { return updateKeyboardConfiguration() }
+        guard self.style != style else { return updateKeyboardConfiguration() && showsKeys }
         applyKeyboardTraits()
         self.style = style
-        return true
+        return showsKeys
     }
 
     /// Pass `animated: false` when the caller drives its own animation — the snapshot crossfade

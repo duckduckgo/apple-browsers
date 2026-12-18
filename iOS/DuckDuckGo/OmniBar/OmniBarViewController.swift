@@ -879,7 +879,8 @@ class OmniBarViewController: UIViewController, OmniBar {
 
     /// Text submitted from the search field while in Duck.ai mode, e.g. Paste & Go.
     func submitAIChatQuery(_ query: String) {
-        omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: consumeAIChatControlValues(), termsAccepted: false)
+        omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: consumeAIChatControlValues(), termsAccepted: false,
+                                        tabAttachmentRequest: nil)
     }
 
     @objc private func pasteURLAndGo(sender: UIMenuItem) {

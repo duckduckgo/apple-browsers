@@ -1406,6 +1406,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         fireButtonView.setImage(DesignSystemImages.Glyphs.Size24.fireSolid)
         DefaultOmniBarView.setUpCommonProperties(for: fireButtonView)
         fireButtonView.accessibilityIdentifier = "Browser.Toolbar.Button.Fire"
+        fireButtonView.accessibilityLabel = UserText.actionForgetAll
         fireButtonView.isHidden = true
 
         tabSwitcherContainerView.translatesAutoresizingMaskIntoConstraints = false

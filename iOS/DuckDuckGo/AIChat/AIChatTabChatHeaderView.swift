@@ -487,6 +487,37 @@ final class AIChatTabChatHeaderView: UIView {
         state.voiceBackgroundColor = active ? (backgroundColor ?? UIColor(singleUseColor: .duckAIVoiceModeBackground)) : nil
     }
 
+    /// A chat started from an input whose Back sat in its card: Chats slides over from Back's slot as Back springs in
+    /// beside it, as the focused top bar's Chats does.
+    func revealLeadingButtonBesideChats() {
+        guard leadingButton != nil, !UIAccessibility.isReduceMotionEnabled else { return }
+        let distance = Constants.buttonSize + Constants.buttonSpacing
+        let restingAlpha = leadingButtonPill.alpha
+        chatListButtonPill.transform = CGAffineTransform(translationX: effectiveUserInterfaceLayoutDirection == .rightToLeft ? distance : -distance, y: 0)
+        leadingButtonPill.alpha = 0
+        leadingButtonPill.transform = CGAffineTransform(scaleX: Motion.revealedLeadingScale, y: Motion.revealedLeadingScale)
+        let animations = {
+            self.chatListButtonPill.transform = .identity
+            self.leadingButtonPill.transform = .identity
+            self.leadingButtonPill.alpha = restingAlpha
+        }
+        let options: UIView.AnimationOptions = [.beginFromCurrentState, .allowUserInteraction]
+        if #available(iOS 17.0, *) {
+            UIView.animate(springDuration: Motion.revealDuration, bounce: Motion.revealBounce, initialSpringVelocity: 0,
+                           delay: 0, options: options, animations: animations)
+        } else {
+            UIView.animate(withDuration: Motion.revealDuration, delay: 0, usingSpringWithDamping: 1 - Motion.revealBounce,
+                           initialSpringVelocity: 0, options: options, animations: animations)
+        }
+    }
+
+    /// How Back grows in beside Chats.
+    private enum Motion {
+        static let revealDuration: TimeInterval = 0.35
+        static let revealBounce: CGFloat = 0.3
+        static let revealedLeadingScale: CGFloat = 0.6
+    }
+
     /// Lock/unlock header controls during onboarding (close included — would otherwise let users escape via the NTP).
     /// Dimming is applied to the enclosing pills so the glass background and tab-count label fade uniformly with the icons.
     func setOnboardingLocked(_ locked: Bool) {
@@ -660,6 +691,15 @@ final class AIChatTabChatHeaderView: UIView {
 
         applyState()
         updateButtonShadows()
+
+        if case .standard = layout {
+            leadingButton?.accessibilityIdentifier = "AIChat.Header.Button.CloseTab"
+        }
+        freePlanLabel.accessibilityIdentifier = "AIChat.Header.Plan"
+        upgradeLabel.accessibilityIdentifier = "AIChat.Header.Upgrade"
+        chatListButton.accessibilityIdentifier = "AIChat.Header.Button.RecentChats"
+        newChatButton.accessibilityIdentifier = "AIChat.Header.Button.New"
+        tabSwitcherButton.accessibilityIdentifier = "AIChat.Header.Button.TabSwitcher"
     }
 
     private func makeIconButton(image: DesignSystemImage, accessibilityLabel: String, action: Selector,

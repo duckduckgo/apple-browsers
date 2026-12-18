@@ -105,6 +105,7 @@ class MainViewCoordinator {
     var unifiedInputContentContainer: UIView!
     /// Owned so a subsequent show can cancel an in-flight dismiss and skip the stale completion.
     private var omnibarDismissAnimator: UIViewPropertyAnimator?
+    private var actionsAfterOmnibarDismissFinishes: [() -> Void] = []
     var isOmnibarDismissInProgress: Bool { omnibarDismissAnimator != nil }
     /// Stationary focused-content snapshot retained until dismiss ends or is interrupted.
     private var omnibarDismissContentSnapshot: UIView?
@@ -601,7 +602,7 @@ class MainViewCoordinator {
     }
 
     @MainActor
-    func showUnifiedToggleInputOmnibar(expandedHeight: CGFloat) {
+    func showUnifiedToggleInputOmnibar(expandedHeight: CGFloat, placement: FocusedInputPlacement) {
         // Re-focus supersedes dismiss: drop any snapshot, but don't restore NTP under the new focus.
         stopInFlightOmnibarDismiss(runningInterruptCleanup: false)
         removeOmnibarDismissContentSnapshot()
@@ -632,8 +633,28 @@ class MainViewCoordinator {
             // The switch above unpins the status background from the safe area, which a page without a reserved bar still needs.
             updateStatusBackgroundAnchors()
         }
+        focusedCardSlot.show(at: placement, entry: focusedCardEntry)
         constraints.navigationBarContainerHeight.constant = expandedHeight
         superview.layoutIfNeeded()
+    }
+
+    // MARK: - Top address bar: Duck.ai card above the keyboard
+
+    private(set) lazy var focusedCardSlot = FocusedCardSlot(layouts: self, card: navigationBarContainer, input: unifiedToggleInputContainer,
+                                                            space: superview, topBarFloor: topSlideContainer)
+    private var topBarCardContentPin: NSLayoutConstraint?
+
+    var focusedCardEntry: FocusedCardEntry {
+        FocusedCardEntry(newTabPageTransition: newTabPageInputPresentation.transition)
+    }
+
+    /// Keeps the page where it was while the bar is away, so the NTP logo doesn't shift.
+    private func pinContentTopForTopBarCard() {
+        guard topBarCardContentPin == nil else { return }
+        let pin = topSlideContainer.bottomAnchor.constraint(equalTo: superview.topAnchor, constant: topSlideContainer.frame.maxY)
+        constraints.topSlideContainerBottomToNavigationBarBottom.isActive = false
+        pin.isActive = true
+        topBarCardContentPin = pin
     }
 
     func updateUnifiedToggleInputColors(inputView: UIView?) {
@@ -656,7 +677,7 @@ class MainViewCoordinator {
 
     @MainActor
     func restoreNavBarToKeyboardForOmnibarActive() {
-        guard addressBarPosition.isBottom else { return }
+        guard addressBarPosition.isBottom || focusedCardSlot.isAboveKeyboard else { return }
         if !constraints.navigationBarContainerBottom.isActive {
             constraints.navigationBarContainerBottom.isActive = true
         }
@@ -668,7 +689,36 @@ class MainViewCoordinator {
     }
 
 
+    /// A card held for a transition rests where the hold puts it; otherwise it can't sink below the keyboard floor.
+    var bottomCardFloorInWindow: CGFloat {
+        let floor = isBottomCardHeld ? layoutMaxY(of: navigationBarContainer) : keyboardFloorY
+        return superview.convert(CGPoint(x: 0, y: floor), to: nil).y
+    }
+
+    private var isBottomCardHeld: Bool {
+        if case .transition = navigationBarContainerBottomAnchor { return true }
+        return false
+    }
+
+    /// Where `restoreNavBarToKeyboardForOmnibarActive` stops a card following the keyboard down.
+    private var keyboardFloorY: CGFloat {
+        guard !toolbar.isHidden, let toolbarParent = toolbar.superview else {
+            return superview.safeAreaLayoutGuide.layoutFrame.maxY
+        }
+        return toolbarParent.convert(CGPoint(x: 0, y: layoutMinY(of: toolbar)), to: superview).y
+    }
+
+    /// The view's top edge as laid out, ignoring any transform.
+    private func layoutMinY(of view: UIView) -> CGFloat {
+        view.center.y - view.bounds.height / 2
+    }
+
+    private func layoutMaxY(of view: UIView) -> CGFloat {
+        view.center.y + view.bounds.height / 2
+    }
+
     func hideUnifiedToggleInput() {
+        focusedCardSlot.reset()
         unifiedToggleInputContainer.isHidden = true
         setAITabCollapsedTopSeparatorVisible(false)
         unifiedToggleInputContainer.backgroundColor = .clear
@@ -793,10 +843,12 @@ class MainViewCoordinator {
             self.isInlineInputDismissInProgress = false
             // Interrupted / superseded: still drop transient dismiss chrome, but skip finish so a concurrent show wins.
             guard position == .end else {
+                self.actionsAfterOmnibarDismissFinishes = []
                 input?.restoreGlassAfterOmnibarTransition()
                 self.performOmnibarDismissInterruptCleanup()
                 return
             }
+            defer { self.runActionsAfterOmnibarDismissFinishes() }
             self.omnibarDismissInterruptCleanup = nil
             self.removeOmnibarDismissContentSnapshot()
             self.finishUnifiedToggleInputOmnibarDismiss(reattachingOmnibar: reattachingOmnibar)
@@ -806,6 +858,21 @@ class MainViewCoordinator {
         omnibarDismissAnimator = animator
         animator.startAnimation()
         resigningInput?()
+    }
+
+    /// Runs `action` once the dismiss in flight finishes, at once when none is in flight; a show that interrupts it drops `action`.
+    func whenOmnibarDismissFinishes(_ action: @escaping () -> Void) {
+        guard omnibarDismissAnimator != nil else {
+            action()
+            return
+        }
+        actionsAfterOmnibarDismissFinishes.append(action)
+    }
+
+    private func runActionsAfterOmnibarDismissFinishes() {
+        let actions = actionsAfterOmnibarDismissFinishes
+        actionsAfterOmnibarDismissFinishes = []
+        actions.forEach { $0() }
     }
 
     private func installOmnibarDismissContentSnapshot(_ snapshot: UIView) {
@@ -863,6 +930,7 @@ class MainViewCoordinator {
 
     /// Call inside an animation context — alpha swap is deferred to completion to avoid a crossfade gap.
     func animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: Bool = true) {
+        focusedCardSlot.leaveKeyboardForDismiss(entry: focusedCardEntry, landsOnAddressBar: reattachingOmnibar)
         if addressBarPosition.isBottom {
             if isInMinimalChromeLayout {
                 applyMinimalChromeBottomLayout(pinnedToScreenBottom: true)
@@ -926,6 +994,7 @@ class MainViewCoordinator {
         }
         restoreContentContainerBottomAnchorAfterUnifiedToggleInput()
         bringFloatingNavigationBarToFrontIfNeeded()
+        focusedCardSlot.finishDismiss()
     }
 
     private var shouldHostOmnibarInFloatingToolbarAfterUTIExit: Bool {
@@ -1223,10 +1292,12 @@ class MainViewCoordinator {
         }
     }
 
+    /// A top-bar card above the keyboard has left the top too, but the page it covers keeps its full height.
     private var shouldUnifiedToggleInputOwnBottomAnchor: Bool {
         isUnifiedToggleInputVisible
             && !navigationBarContainer.isHidden
             && !constraints.navigationBarContainerTop.isActive
+            && !focusedCardSlot.isAboveKeyboard
     }
 
     private var restingNewTabPageBottomAnchorMode: ContentContainerBottomAnchorMode? {
@@ -1409,4 +1480,34 @@ extension MainViewCoordinator {
         logoText.tintColor = theme.ddgTextTintColor
     }
 
+}
+
+extension MainViewCoordinator: FocusedCardSlotLayouts {
+
+    func applyCardTopLayout() {
+        setNavBarContainerBottomToToolbar(active: false)
+        setAddressBarBottomActive(false)
+        setAddressBarTopActive(true)
+        topBarCardContentPin?.isActive = false
+        topBarCardContentPin = nil
+    }
+
+    func applyCardAboveKeyboardLayout() {
+        pinContentTopForTopBarCard()
+        setAddressBarTopActive(false)
+        setAddressBarBottomActive(true)
+        constraints.topSlideContainerBottomToStatusBackgroundBottom.isActive = false
+        setNavBarContainerBottomToKeyboard(floorAnchor: toolbar.topAnchor)
+    }
+
+    func applyRestingAddressBarLayout() {
+        applyCardTopLayout()
+        constraints.navigationBarContainerHeight.constant = standardNavigationBarContainerHeight
+        omniBar?.barView.restoreBarChrome()
+    }
+
+    func revealRestingAddressBar() {
+        guard !isNavigationChromeHidden else { return }
+        navigationBarCollectionView.alpha = 1
+    }
 }

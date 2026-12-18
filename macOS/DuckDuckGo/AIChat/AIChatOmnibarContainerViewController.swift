@@ -324,8 +324,25 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         didSet { scheduleAttachmentErrorExpiry() }
     }
 
-    /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
-    private var isPageTooLargeErrorShown = false
+    /// A picked PDF was over the size ceiling; clears after the temporary error lifetime, when a later pick reads fine, or when the panel closes.
+    private var isPageTooLargeErrorShown = false {
+        didSet { schedulePageTooLargeErrorExpiry() }
+    }
+    private var pageTooLargeErrorExpiryTask: Task<Void, Never>?
+
+    /// Temporary like a pick-time rejection, to match Windows.
+    private func schedulePageTooLargeErrorExpiry() {
+        pageTooLargeErrorExpiryTask?.cancel()
+        pageTooLargeErrorExpiryTask = nil
+        // Like pick-time rejections, it clears itself only in the notice area, not in the label paste text off uses.
+        guard omnibarController.isPasteTextEnabled, isPageTooLargeErrorShown else { return }
+        pageTooLargeErrorExpiryTask = Task { [weak self, lifetime = temporaryAttachmentErrorLifetime] in
+            try? await Task.sleep(nanoseconds: UInt64(lifetime * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.isPageTooLargeErrorShown = false
+            self.updateAttachmentsLayout()
+        }
+    }
     /// Set when a file newly goes hidden; shows only while one is still hidden, and the panel closing ends it.
     private var isHiddenFileErrorShown = false
     /// What was hidden at the last render, so only a newly hidden file raises the error.
@@ -559,9 +576,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// The too-large and hidden-file errors come last: they leave Send enabled, so they never hide a count error or a required disclosure.
     /// A newly hidden file clears the too-large error, so whichever came last shows.
     private var attachmentErrorText: String? {
-        lastAttachmentError ?? persistentAttachmentError ?? (isPageTooLargeErrorShown
+        lastAttachmentError ?? persistentAttachmentError ?? pageTooLargeErrorText ?? hiddenFileErrorText
+    }
+
+    private var pageTooLargeErrorText: String? {
+        isPageTooLargeErrorShown
             ? UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
-            : nil) ?? hiddenFileErrorText
+            : nil
     }
 
     /// What the notice area shows for attachments; nil with the flag off, where the label above the chips does.
@@ -708,6 +729,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                     self.isPageTooLargeErrorShown = false
                     self.updateAttachmentsLayout()
                 }
+                // Paste-text turning on moves the error into the notice area, where it needs its timer; other updates keep the deadline.
+                if self.pageTooLargeErrorExpiryTask == nil { self.schedulePageTooLargeErrorExpiry() }
                 guard self.lastAttachmentError != nil else { return self.refreshPromptOverLimitIfChanged() }
                 // A shown rejection swaps between the label and the notice with the flag, so both repaint.
                 self.scheduleAttachmentErrorExpiry()
@@ -1684,7 +1707,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var termsOfServiceStackedLine: AIChatUsageWarningCardView.StackedLine? {
         .underTermsOfService(
             pageContextErrorsEnabled: omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) && omnibarController.isPasteTextEnabled,
-            temporaryError: lastAttachmentError,
+            // Too large expires like a rejection, so it is temporary here too.
+            temporaryError: lastAttachmentError ?? pageTooLargeErrorText,
             // Under the ToS it is the only sign a file went; after the privacy disclosure, which a sent image still needs.
             persistentError: isPageTooLargeErrorShown ? nil : hiddenFileErrorText,
             showsAttachmentPrivacy: { shouldShowAttachmentPrivacyDisclosure })
@@ -3144,8 +3168,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         for item in items {
             switch item {
             case .model(let model, let subtitle, let isSelected):
-                menu.addItem(modelRow(for: model, subtitle: subtitle, isSelected: isSelected,
-                                      action: #selector(modelSelected(_:))))
+                // Disabled rather than picked and then dropping what the user staged.
+                let notice = isSelected ? nil : omnibarController.unsupportedAttachmentsNotice(for: model)
+                let row = modelRow(for: model, subtitle: notice ?? subtitle, isSelected: isSelected,
+                                   action: #selector(modelSelected(_:)))
+                row.isEnabled = notice == nil
+                menu.addItem(row)
             case .separator:
                 menu.addItem(.separator())
             case .sectionHeader(let title):
@@ -3182,7 +3210,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         return item
     }
 
-    /// Two-line row title: name plus an optional grey subtitle. Shared by the model and
+    /// Row title: name plus an optional grey subtitle. Shared by the model and
     /// reasoning-effort pickers so their rows match.
     private static func menuRowTitle(title: String, subtitle: String?) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()

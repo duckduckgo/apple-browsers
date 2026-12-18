@@ -42,6 +42,7 @@ final class IOSLaunchSettingsTests {
                                                        fireStore: InMemoryThrowingKeyValueStore(),
                                                        legacyStore: UserDefaults(suiteName: suiteName)!)
     private let appSettings = AppSettingsMock()
+    private let domainsProtectionStore = DomainsProtectionUserDefaultsStore(suiteName: suiteName)
     private let keyValueStore = InMemoryThrowingKeyValueStore()
     private let defaults = UserDefaults(suiteName: suiteName)!
     private let appConfigurationDefaults = UserDefaults(suiteName: appConfigurationSuiteName)!
@@ -65,7 +66,8 @@ final class IOSLaunchSettingsTests {
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
             statistics: StatisticsUserDefaults(groupName: Self.suiteName),
-            appKeyValueStore: { InMemoryThrowingKeyValueStore() }
+            appKeyValueStore: { InMemoryThrowingKeyValueStore() },
+            domainsProtectionStore: domainsProtectionStore
         ))
         return settings.apply(try LaunchProfile(json: Data(json.utf8)))
     }
@@ -138,6 +140,18 @@ final class IOSLaunchSettingsTests {
         #expect(!invalid.isSuccess)
         #expect(valid.isSuccess)
         #expect(launchArguments == ["privacyConfigURL": "http://localhost:8080/ios-config.json"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func protectedDomainsRemovesOnlyTheRequestedExceptions() throws {
+        domainsProtectionStore.disableProtection(forDomain: "fixture.test")
+        domainsProtectionStore.disableProtection(forDomain: "unrelated.test")
+
+        let outcome = try apply(#"{"debug.trackingProtection.protectedDomains": ["fixture.test"]}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(domainsProtectionStore.unprotectedDomains == ["unrelated.test"])
     }
 
     @available(iOS 16, macOS 13, *)

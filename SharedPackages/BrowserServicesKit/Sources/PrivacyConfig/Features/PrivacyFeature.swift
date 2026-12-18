@@ -140,9 +140,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Enabled by default; set to `disabled` in privacy config to suppress the messaging.
     case osSupportWarning
 
-    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1211260578559159?focus=true
-    case unifiedURLPredictor
-
     // Gradual rollout for new Fire dialog replacing the legacy popover
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1210417832822045
     case fireDialog
@@ -449,6 +446,14 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/0/0/1220262271015348/f
     case unifiedToggleInputSimplifiedPromptBox
 
+    /// With the address bar at the top, moves the focused input card above the keyboard in Duck.ai mode (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomForTopBar
+
+    /// With the Duck.ai card above the keyboard under a top address bar, Return adds a new line instead of a floating key (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomEnterInsertsNewline
+
     /// Controls the attachment privacy disclosure in Duck.ai on iPad.
     case iPadAttachmentPrivacy
 
@@ -675,6 +680,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Local SKILL.md skills offered to Duck.ai, and the sidebar chips built from them. Same name as on Windows.
     /// https://app.asana.com/1/137249556945/project/1216952547341829/task/1216952663396294
     case sidebarSkills
+
+    /// Entry points that open Duck.ai's import of chats from other AI chat apps.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221422775645423
+    case chatImport
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool

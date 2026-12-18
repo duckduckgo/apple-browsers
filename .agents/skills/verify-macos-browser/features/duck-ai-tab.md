@@ -50,9 +50,9 @@ it says otherwise.
   more; the tab bar menu's "Chats" item (`duckAIMenuChatsAction`, greyed out with no chats).
 - `duckai-tab-delete-all`: Duck.ai menu → "Delete All Chats...".
 - `duckai-tab-import-chats`: Duck.ai menu (menu bar) → "Import Chats…", and More options (⋯) → "Duck.ai" →
-  "Import Chats…" (`importChatsTapped`), the last item under Recent Chats. Needs `aiChatImport` (internal users only
-  by default); the item follows the flag each time the menu opens. Until the web team ships the import link, it
-  opens a placeholder: the Duck.ai URL with `import=chats`.
+  "Import Chats…" (`importChatsTapped`), the last item under Recent Chats, after its own separator. Needs
+  `aiChatImport` (internal users only by default); the item and its separator follow the flag each time the menu
+  opens. Until the web team ships the import link, it opens a placeholder: the Duck.ai URL with `import=chats`.
 
 ## Driving it
 

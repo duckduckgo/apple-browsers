@@ -214,9 +214,10 @@ final class AIChatMenuTests: XCTestCase {
         let viewAllIndex = menu.items.firstIndex { $0.title == UserText.aiChatMenuViewAllChats }!
         let deleteAllIndex = menu.items.firstIndex { $0.title == UserText.aiChatMenuDeleteAllChats }!
         XCTAssertLessThan(viewAllIndex, deleteAllIndex)
-        XCTAssertEqual(menu.items[viewAllIndex + 1].title, UserText.aiChatMenuImportChats)
-        XCTAssertTrue(menu.items[viewAllIndex + 2].isSeparatorItem)
-        XCTAssertEqual(menu.items[viewAllIndex + 3].title, UserText.aiChatMenuDeleteAllChats)
+        XCTAssertTrue(menu.items[viewAllIndex + 1].isSeparatorItem)
+        XCTAssertEqual(menu.items[viewAllIndex + 2].title, UserText.aiChatMenuImportChats)
+        XCTAssertTrue(menu.items[viewAllIndex + 3].isSeparatorItem)
+        XCTAssertEqual(menu.items[viewAllIndex + 4].title, UserText.aiChatMenuDeleteAllChats)
     }
 
     // MARK: - Import Chats
@@ -233,25 +234,31 @@ final class AIChatMenuTests: XCTestCase {
         XCTAssertEqual(chatImport.openedEntryPoints, [.mainMenu, .moreOptionsMenu])
     }
 
-    func testImportChats_whenUnavailable_isHidden() {
+    func testImportChats_whenUnavailable_isHiddenWithItsSeparator() {
         chatImport.isAvailable = false
         let menu = AIChatMenu(suggestionsReader: suggestionsReader, actions: actions, chatImport: chatImport)
-        let item = menu.items.first { $0.title == UserText.aiChatMenuImportChats }!
-        XCTAssertTrue(item.isHidden)
+        let index = menu.items.firstIndex { $0.title == UserText.aiChatMenuImportChats }!
+        XCTAssertTrue(menu.items[index].isHidden)
+        XCTAssertTrue(menu.items[index - 1].isSeparatorItem)
+        XCTAssertTrue(menu.items[index - 1].isHidden)
     }
 
     func testImportChats_followsAvailabilityEachTimeTheMenuOpens() {
         let menu = AIChatMenu(suggestionsReader: suggestionsReader, actions: actions, chatImport: chatImport)
-        let item = menu.items.first { $0.title == UserText.aiChatMenuImportChats }!
+        let index = menu.items.firstIndex { $0.title == UserText.aiChatMenuImportChats }!
+        let item = menu.items[index], separator = menu.items[index - 1]
         XCTAssertTrue(item.isHidden)
+        XCTAssertTrue(separator.isHidden)
 
         chatImport.isAvailable = true
         menu.update()
         XCTAssertFalse(item.isHidden)
+        XCTAssertFalse(separator.isHidden)
 
         chatImport.isAvailable = false
         menu.update()
         XCTAssertTrue(item.isHidden)
+        XCTAssertTrue(separator.isHidden)
     }
 
     func testImportChats_staysLastInTheRecentChatsSection() async {
@@ -264,9 +271,12 @@ final class AIChatMenuTests: XCTestCase {
         await fulfillment(of: [suggestionsReader.fetchExpectation], timeout: 1)
 
         let labelIndex = menu.items.firstIndex { $0.title == UserText.aiChatMenuRecentChats }!
-        XCTAssertEqual(menu.items[(labelIndex + 1)...].prefix(3).map(\.title),
-                       ["Chat 1", "Chat 2", UserText.aiChatMenuImportChats])
-        XCTAssertTrue(menu.items[labelIndex + 4].isSeparatorItem)
+        XCTAssertEqual(menu.items[labelIndex + 1].title, "Chat 1")
+        XCTAssertEqual(menu.items[labelIndex + 2].title, "Chat 2")
+        XCTAssertTrue(menu.items[labelIndex + 3].isSeparatorItem)
+        XCTAssertFalse(menu.items[labelIndex + 3].isHidden)
+        XCTAssertEqual(menu.items[labelIndex + 4].title, UserText.aiChatMenuImportChats)
+        XCTAssertTrue(menu.items[labelIndex + 5].isSeparatorItem)
     }
 
     func testViewAllChatsOnlyShowsMaxChatItems() async {

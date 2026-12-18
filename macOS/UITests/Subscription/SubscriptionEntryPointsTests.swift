@@ -22,6 +22,7 @@ import XCTest
 final class SubscriptionEntryPointsTests: UITestCase {
 
     private static let purchasePageURLPrefix = "https://duckduckgo.com/subscriptions"
+    private static let purchasePageTitleKeyword = "subscription"
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -73,7 +74,9 @@ final class SubscriptionEntryPointsTests: UITestCase {
         }
         XCTAssertTrue(selectedTab.wait(for: showsPurchasePage, timeout: UITests.Timeouts.navigation),
                       "The selected tab should show the purchase page (current URL: \(selectedTab.url ?? "<nil>"))", file: file, line: line)
-        XCTAssertTrue(app.windows.firstMatch.webViews.firstMatch.waitForExistence(timeout: UITests.Timeouts.navigation),
+        // A web view exists before the page loads (the New Tab Page, or the new tab's empty view), so wait for the page's own title
+        let purchasePageWebView = app.windows.firstMatch.webViews.containing(NSPredicate(format: "label CONTAINS[c] %@", Self.purchasePageTitleKeyword)).firstMatch
+        XCTAssertTrue(purchasePageWebView.waitForExistence(timeout: UITests.Timeouts.navigation),
                       "The purchase page should load", file: file, line: line)
     }
 }

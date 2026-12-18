@@ -227,6 +227,7 @@ class BookmarkFoldersViewController: UITableViewController {
         cell.urlTextField.becomeFirstResponder()
         cell.urlTextField.addTarget(self, action: #selector(urlTextFieldDidChange(_:)), for: .editingChanged)
         cell.urlTextField.addTarget(self, action: #selector(urlTextFieldDidReturn), for: .editingDidEndOnExit)
+        cell.urlTextField.accessibilityIdentifier = "Bookmarks.Editor.URL"
 
         cell.faviconImageView.loadFavicon(forDomain: viewModel?.bookmark.urlObject?.host, usingCache: .fireproof)
 

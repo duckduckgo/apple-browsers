@@ -83,8 +83,10 @@ public struct ScanQRCodeView: View {
                 .tag(Tab.scanQRCode)
             Text(UserText.simplifiedScanTabEnterCode)
                 .tag(Tab.enterCode)
+                .accessibilityIdentifier("SyncEnterCodeTab")
         }
         .pickerStyle(.segmented)
+        .accessibilityIdentifier("SyncScanCodeTabs")
         .fixedSize(horizontal: true, vertical: false)
     }
 

@@ -83,7 +83,7 @@ struct EnterCodeTabView: View {
     @ViewBuilder
     private var codeArea: some View {
         if let code = model.manuallyEnteredCode {
-            Text(code)
+            Text(codeForDisplay(code))
                 .font(.system(size: 17, design: .monospaced))
                 .tracking(2)
                 .foregroundColor(Color(designSystemColor: .textSecondary))
@@ -106,6 +106,12 @@ struct EnterCodeTabView: View {
             }
             .opacity(0.5)
         }
+    }
+
+    private func codeForDisplay(_ code: String) -> String {
+        guard ProcessInfo.processInfo.arguments.contains("isRunningUITests"),
+              ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true" else { return code }
+        return String(repeating: "•", count: code.count)
     }
 
     @ViewBuilder
@@ -134,6 +140,7 @@ struct EnterCodeTabView: View {
             }
         }
         .buttonStyle(PrimaryButtonStyle(compact: true, fullWidth: false))
+        .accessibilityIdentifier("SyncPasteCodeButton")
     }
 
     private enum Constants {

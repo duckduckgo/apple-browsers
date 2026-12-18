@@ -59,6 +59,7 @@ struct SyncAnotherDevicePromptView: View {
                         }
                     }
                     .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("SyncWithAnotherDeviceButton")
                     .disabled(model.isAnotherDevicePromptInteractionDisabled)
 
                     Button {
@@ -72,6 +73,7 @@ struct SyncAnotherDevicePromptView: View {
                         }
                     }
                     .buttonStyle(SecondaryFillButtonStyle())
+                    .accessibilityIdentifier("SyncThisDeviceOnlyButton")
                     .disabled(model.isAnotherDevicePromptInteractionDisabled)
                 }
                 .padding(.bottom, 20)

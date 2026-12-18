@@ -105,6 +105,11 @@ public protocol DDGSyncing: DDGSyncingDebuggingSupport {
     var isSyncInProgressPublisher: AnyPublisher<Bool, Never> { get }
 
     /**
+     Emits the result of each completed Sync operation.
+     */
+    var syncOperationResultPublisher: AnyPublisher<Result<Void, Error>, Never> { get }
+
+    /**
      Initializes Sync object, loads account info and prepares internal state.
      */
     func initializeIfNeeded()
@@ -330,6 +335,12 @@ public protocol DDGSyncing: DDGSyncingDebuggingSupport {
      Decryption is performed using `ddgSyncDecrypt` from the Sync Crypto (`DDGSyncCrypto`) library.
     */
     func base64URLDecodeAndDecrypt(_ values: [String]) throws -> [String]
+}
+
+public extension DDGSyncing {
+    var syncOperationResultPublisher: AnyPublisher<Result<Void, Error>, Never> {
+        Empty().eraseToAnyPublisher()
+    }
 }
 
 public protocol DDGSyncingDebuggingSupport {

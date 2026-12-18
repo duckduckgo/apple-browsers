@@ -77,6 +77,23 @@ struct BrowsingHandoffTests {
 
     @available(macOS 13, *)
     @MainActor
+    @Test("The pixel fires when pixels are set up after the handler is created", .timeLimit(.minutes(1)))
+    func pixelFiresWhenPixelsAreSetUpLater() {
+        var pixelFiring: PixelKitMock?
+        let handler = URLEventHandler(handler: { _ in }, pixelFiring: pixelFiring)
+        _ = handler.applicationDidFinishLaunching()
+        let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        activity.webpageURL = URL(string: "https://example.com")!
+
+        let mock = PixelKitMock()
+        pixelFiring = mock
+        _ = handler.handleUserActivity(activity)
+
+        #expect(mock.actualFireCalls == [ExpectedFireCall(pixel: BrowsingHandoffPixel.pageOpened, frequency: .dailyAndCount)])
+    }
+
+    @available(macOS 13, *)
+    @MainActor
     @Test("Other activities are left to the system", .timeLimit(.minutes(1)))
     func otherActivityIsNotHandled() {
         var openedURLs: [URL] = []

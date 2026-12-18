@@ -36,12 +36,13 @@ final class URLEventHandler {
     private static let vpnURLEventHandler = VPNURLEventHandler()
 
     private let handler: (URL) -> Void
-    private let pixelFiring: PixelFiring?
+    /// Looked up when a pixel fires: AppDelegate creates this handler before it sets up PixelKit.
+    private let pixelFiring: () -> PixelFiring?
 
     private var didFinishLaunching = false
     private var urlsToOpen = [URL]()
 
-    init(handler: ((URL) -> Void)? = nil, pixelFiring: PixelFiring? = PixelKit.shared) {
+    init(handler: ((URL) -> Void)? = nil, pixelFiring: @escaping @autoclosure () -> PixelFiring? = PixelKit.shared) {
         self.handler = handler ?? Self.openURL
         self.pixelFiring = pixelFiring
 
@@ -97,7 +98,7 @@ final class URLEventHandler {
     /// Returns `false` for any other activity.
     func handleUserActivity(_ userActivity: NSUserActivity) -> Bool {
         guard let url = BrowsingHandoff.incomingURL(from: userActivity) else { return false }
-        pixelFiring?.fire(BrowsingHandoffPixel.pageOpened, frequency: .dailyAndCount)
+        pixelFiring()?.fire(BrowsingHandoffPixel.pageOpened, frequency: .dailyAndCount)
         handleURLs([url])
         return true
     }

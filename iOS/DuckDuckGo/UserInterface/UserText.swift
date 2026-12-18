@@ -118,6 +118,7 @@ public struct UserText {
     static let imageMenuAttachFailed = NSLocalizedString("imageMenu.attachFailed", value: "Couldn’t attach image", comment: "Message shown when Duck.ai cannot attach an image from the image menu")
     static let imageMenuLoadFailed = NSLocalizedString("imageMenu.loadFailed", value: "Couldn’t load the image", comment: "Message shown when an image menu action cannot retrieve the image")
     static let imageMenuSaveFailed = NSLocalizedString("imageMenu.saveFailed", value: "Couldn’t save the image to Photos", comment: "Message shown when saving an image to the photo library fails")
+    static let linkMenuAttachmentFailed = NSLocalizedString("linkMenu.attachmentFailed", value: "Couldn’t attach the page", comment: "Message shown when Ask Duck.ai cannot attach the page from a link preview")
     public static let actionPrint = NSLocalizedString("action.title.print", value: "Print", comment: "Print action in the menu header")
     public static let actionPrintSite = NSLocalizedString("action.title.print.site", value: "Print", comment: "Print action in the menu list")
     public static let actionOpenAIChat = NSLocalizedString("action.title.duckai", value: "Duck.ai", comment: "Open AI Chat action in the menu list")
@@ -331,7 +332,7 @@ public struct UserText {
     public static let deleteBookmarkFolderAlertTitle = NSLocalizedString("bookmark.deleteFolderAlert.title", value: "Delete %@?", comment: "Delete bookmark folder alert title")
 
     public static func deleteBookmarkFolderAlertMessage(numberOfChildren: Int) -> String {
-        let message = NSLocalizedString("bookmark.deleteFolderAlert.message", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("bookmark.deleteFolderAlert.message", comment: "Alert message when deleting a bookmark folder. The number is how many items the folder contains.")
         return message.format(arguments: numberOfChildren)
     }
 
@@ -706,8 +707,13 @@ public struct UserText {
     public static let addWidgetTitle = NSLocalizedString("addWidget.title", value: "One tap to your favorite sites.", comment: "")
     public static let addWidgetDescription = NSLocalizedString("addWidget.description", value: "Get quick access to private search and the sites you love.", comment: "")
     public static let addWidgetSettingsFirstParagraph = NSLocalizedString("addWidget.settings.firstParagraph", value: "Long-press anywhere on the Home Screen until the apps jiggle", comment: "")
-    public static let addWidgetSettingsSecondParagraphiOS17 = NSLocalizedString("addWidget.settings.secondParagraph.%@", value: "Tap the plus %@ button.", comment: "Replacement string is a plus button icon.")
-    public static let addWidgetSettingsSecondParagraph = NSLocalizedString("addWidget.settings.secondParagraph", value: "Tap the **Edit** button, then choose **Add Widget**", comment: "")
+    public static var addWidgetSettingsSecondParagraph: String {
+        if #available(iOS 18, *) {
+            return NSLocalizedString("addWidget.settings.secondParagraph", value: "Tap the **Edit** button, then choose **Add Widget**", comment: "")
+        }
+        let format = NSLocalizedString("addWidget.settings.secondParagraph.%@", value: "Tap the plus %@ button.", comment: "The placeholder is the plus sign (+) on the button.")
+        return format.format(arguments: "+")
+    }
     public static let addWidgetSettingsThirdParagraph = NSLocalizedString("addWidget.settings.title", value: "Find and select **DuckDuckGo**. Then choose a widget.", comment: "")
 
     public static let actionSaveToDownloads = NSLocalizedString("downloads.alert.action.save-to-downloads", value: "Save to Downloads", comment: "Alert action for starting a file dowload")
@@ -740,7 +746,7 @@ public struct UserText {
     public static let actionGenericShow = NSLocalizedString("action.generic.show", value: "Show", comment: "Button label for a generic show action")
     public static let actionDownloads = NSLocalizedString("action.title.downloads", value: "Downloads", comment: "Downloads menu item opening the downlods list")
     public static func browsingMenuItemWithNewCount(name: String, count: Int) -> String {
-        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Browsing menu item label with a count of new items, such as Downloads, 2 new. The first argument is the menu item name, the second the number of new items.")
         return message.format(arguments: name, count)
     }
     public static let downloadsScreenTitle = NSLocalizedString("downloads.downloads-list.title", value: "Downloads", comment: "Downloads list screen title")
@@ -1287,19 +1293,19 @@ public struct UserText {
 
     public static let autofillLoginListToolbarDeleteAllButton = NSLocalizedString("autofill.logins.list.delete.all", value: "Delete All", comment: "Title for button to delete all saved autofill passwords")
     public static func autofillLoginListToolbarPasswordsCount(_ count: Int) -> String {
-        let message = NSLocalizedString("autofill.number.of.passwords", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.number.of.passwords", comment: "Number of saved passwords, shown in the toolbar of the passwords list.")
         return message.format(arguments: count)
     }
     public static func autofillDeleteAllPasswordsActionTitle(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.title", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.title", comment: "Title of the confirmation to delete passwords. The number is how many passwords will be deleted.")
         return message.format(arguments: count)
     }
     public static func autofillDeleteAllPasswordsActionMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.body", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.body", comment: "Message of the confirmation to delete passwords. Both numbers are how many passwords will be deleted.")
         return message.format(arguments: count, count)
     }
     public static func autofillDeleteAllPasswordsSyncActionMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.sync.confirmation.body", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.sync.confirmation.body", comment: "Message of the confirmation to delete passwords while Sync is on. Both numbers are how many passwords will be deleted.")
         return message.format(arguments: count, count)
     }
 
@@ -1307,7 +1313,7 @@ public struct UserText {
     public static let autofillDeleteAllPasswordsAuthenticationPromptButton = NSLocalizedString("autofill.logins.delete.all.authentication.prompt.button", value: "Authenticate Now", comment: "Title of button in prompt requiring authentication before all passwords are deleted")
     public static let autofillDeleteAllPasswordsAuthenticationReason = NSLocalizedString("autofill.logins.delete.all.authentication.reason", value: "Authenticate to confirm you want to delete all passwords", comment: "Reason for authentication when deleting all logins")
     public static func autofillAllPasswordsDeletedToastMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.completion", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.completion", comment: "Message shown after passwords are deleted. The number is how many were deleted.")
         return message.format(arguments: count)
     }
 
@@ -1802,7 +1808,7 @@ public struct UserText {
     }()
 
     public static func tabSwitcherTrackerCountTitle(_ count: Int64) -> String {
-        let message = NSLocalizedString("tab.switcher.tracker.count.title", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("tab.switcher.tracker.count.title", comment: "Tab switcher title with the number of trackers blocked. The first argument selects the plural form; the second is the formatted number shown to the user.")
         let formattedCount = tabSwitcherTrackerCountFormatter.string(from: NSNumber(value: count)) ?? "\(count)"
         return String.localizedStringWithFormat(message, count, formattedCount)
     }
@@ -2636,6 +2642,12 @@ public struct UserText {
     public static let aiChatAttachmentFileEncrypted = NSLocalizedString("aichat.attachment.file.encrypted", value: "We can't read the files attached because at least one of them is encrypted.", comment: "Error message displayed when one or more attached files are encrypted and cannot be read")
     public static let aiChatAttachmentFileUnreadable = NSLocalizedString("aichat.attachment.file.unreadable", value: "We can't read one of the files attached. Please check that it isn't corrupted and try again.", comment: "Error message displayed when one or more attached files cannot be read")
     public static let aiChatAttachmentUnavailable = NSLocalizedString("aichat.attachment.unavailable", value: "Attachments are temporarily unavailable. Please try again later.", comment: "Generic fallback error message displayed when attachments cannot be validated because the backend-provided attachment limits are unavailable")
+    public static let aiChatAttachmentUnsupportedForSelectedModel = NSLocalizedString("aichat.attachment.unsupported.file.type.model", value: "This file type is not supported for the selected model.", comment: "Error under the Duck.ai input when the newly selected model can't take an attached file or image. The attachment is kept and returns when a model that supports it is selected.")
+    public static let aiChatModelPDFsNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.pdfs", value: "PDFs not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt")
+    public static let aiChatModelImagesNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.images", value: "Images not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt")
+    public static let aiChatModelFilesNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.files", value: "Files not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt")
+    public static let aiChatModelAttachmentsNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.attachments", value: "Attachments not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images")
+    public static let aiChatAttachPageUnreadable = NSLocalizedString("aichat.attach-page.unreadable", value: "This page can't be read. Try adding it again.", comment: "Error under the Duck.ai input when a page or tab the user attached couldn't be read, so nothing was attached.")
     public static let aiChatTextSelectionTitle = NSLocalizedString("duckai.text-selection.context-title", value: "Text selection", comment: "Generic title sent to Duck.ai for an attached text selection rather than a full web page")
     public static func aiChatTextSelectionWordCount(_ count: Int) -> String {
         let format = Bundle.main.localizedString(forKey: "duckai.text-selection.word-count", value: nil, table: nil)
@@ -2950,6 +2962,8 @@ public struct UserText {
 
     // MARK: - AI Chat Welcome Message
     public static let aiChatWelcomeMessage = NSLocalizedString("duckai.welcome.message", value: "All chats are %@ private", comment: "Welcome message in Duck.ai contextual sheet. %@ is replaced by a shield icon.")
+    public static let aiChatFocusedWelcomeMessage = NSLocalizedString("duckai.focused-welcome.message", value: "All chats are %@", comment: "Welcome above the Duck.ai input while it waits for a prompt. %@ is the underlined word from duckai.focused-welcome.private.")
+    public static let aiChatFocusedWelcomePrivate = NSLocalizedString("duckai.focused-welcome.private", value: "private", comment: "Underlined word completing duckai.focused-welcome.message: All chats are private.")
 
     // MARK: - AI Chat Quick Actions
     public static let aiChatQuickActionAskAboutPage = NSLocalizedString("duckai.quick.action.ask.about.page", value: "Ask about page", comment: "Title for the ask about page quick action chip in Duck.ai contextual sheet. Tapping attaches the current page content.")

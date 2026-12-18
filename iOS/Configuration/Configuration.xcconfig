@@ -27,4 +27,6 @@ GROUP_ID_PREFIX = group.com.duckduckgo
 STATISTICS_APP_GROUP = $(GROUP_ID_PREFIX).statistics
 VPN_APP_GROUP = $(GROUP_ID_PREFIX).netp
 
+SWIFT_EMIT_LOC_STRINGS = YES
+
 #include? "../LocalOverrides.xcconfig"

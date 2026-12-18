@@ -53,6 +53,8 @@ final class UTIFooterController {
     private let createImagePixelFiring: CreateImagePixelFiring
     private let animator: Animator
     private let allowsSubscriptionUpsell: () -> Bool
+    private let isAttachmentErrorEnabled: () -> Bool
+    let attachmentErrors: UTIAttachmentErrorSlot
 
     private var isSuppressed = false
     private var isEditing = false
@@ -63,7 +65,7 @@ final class UTIFooterController {
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
     private var voiceUnavailableReason: String?
-    private var hasLongPressImageFailure = false
+    private var longPressAttachmentFailure: String?
     static let voiceUnavailableDisplayDuration: TimeInterval = 4
     private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
     private var voiceUnavailableHide: DispatchWorkItem?
@@ -100,6 +102,7 @@ final class UTIFooterController {
          highUsageMeasurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
          createImagePixelFiring: CreateImagePixelFiring,
          allowsSubscriptionUpsell: @escaping () -> Bool = { true },
+         isAttachmentErrorEnabled: @escaping () -> Bool = { false },
          animator: Animator? = nil,
          scheduleVoiceUnavailableHide: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
              DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
@@ -117,6 +120,12 @@ final class UTIFooterController {
         self.createImagePixelFiring = createImagePixelFiring
         self.animator = animator ?? Self.springAnimator
         self.allowsSubscriptionUpsell = allowsSubscriptionUpsell
+        self.isAttachmentErrorEnabled = isAttachmentErrorEnabled
+        self.attachmentErrors = UTIAttachmentErrorSlot(schedule: scheduleVoiceUnavailableHide)
+        attachmentErrors.onChange = { [weak self] in
+            self?.releaseWaitingMessages()
+            self?.applyCurrentState()
+        }
     }
 
     func refresh() {
@@ -143,6 +152,10 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    func refreshAttachmentError() {
+        applyCurrentState()
+    }
+
     func resetForPoseChange() {
         releaseWaitingMessages()
         measurement.inputSessionEnded()
@@ -156,7 +169,8 @@ final class UTIFooterController {
         sharedFilesNotAttached = nil
         sharedFilesNotAttachedHide?.cancel()
         sharedFilesNotAttachedHide = nil
-        hasLongPressImageFailure = false
+        longPressAttachmentFailure = nil
+        attachmentErrors.dropTemporary()
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -287,14 +301,14 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
-    func showLongPressImageFailure() {
-        hasLongPressImageFailure = true
+    func showLongPressAttachmentFailure(_ message: String) {
+        longPressAttachmentFailure = message
         applyCurrentState()
     }
 
-    func clearLongPressImageFailure() {
-        guard hasLongPressImageFailure else { return }
-        hasLongPressImageFailure = false
+    func clearLongPressAttachmentFailure() {
+        guard longPressAttachmentFailure != nil else { return }
+        longPressAttachmentFailure = nil
         applyCurrentState()
     }
 
@@ -304,9 +318,9 @@ final class UTIFooterController {
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .longPressImageFailure:
-            hasLongPressImageFailure = false
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached: return
+        case .longPressAttachmentFailure:
+            longPressAttachmentFailure = nil
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached, .attachmentError: return
         case .modelSwitch:
             if modelSwitchNotice?.reason == .imageCreation {
                 createImagePixelFiring.modelSwitchNoticeDismissed()
@@ -510,10 +524,10 @@ final class UTIFooterController {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
-        if hasLongPressImageFailure {
-            let message = UTIFooterMessage(icon: .alert, title: UserText.imageMenuAttachFailed, subtitle: nil,
+        if let longPressAttachmentFailure {
+            let message = UTIFooterMessage(icon: .alert, title: longPressAttachmentFailure, subtitle: nil,
                                            primaryAction: nil, isDismissible: true, titleStyle: .error)
-            items.append(.init(id: .longPressImageFailure, message: message))
+            items.append(.init(id: .longPressAttachmentFailure, message: message))
         }
         items += temporaryErrors()
         if let modelSwitchNotice {
@@ -533,7 +547,14 @@ final class UTIFooterController {
         if multiTabPromotion?.isPresented == true {
             items.append(.init(id: .multiTabPromotion, message: mapper.multiTabPromotionMessage()))
         }
-        return items
+        return appendingAttachmentError(to: items)
+    }
+
+    private func appendingAttachmentError(to items: [UTIFooterItem]) -> [UTIFooterItem] {
+        guard isAttachmentErrorEnabled(), let attachmentError = attachmentErrors.footerItem(stackingWith: items, mapper: mapper) else {
+            return items
+        }
+        return items + [attachmentError]
     }
 
     static let springAnimator: Animator = { changes in

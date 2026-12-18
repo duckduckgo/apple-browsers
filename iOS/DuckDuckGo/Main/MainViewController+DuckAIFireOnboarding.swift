@@ -389,7 +389,7 @@ extension MainViewController {
             } else {
                 self.runLegacyOnboardingTransition(snapshot: snapshot)
             }
-            self.newTabPageViewController?.onboardingCompleted()
+            self.completeNewTabPageOnboarding()
         }
     }
 

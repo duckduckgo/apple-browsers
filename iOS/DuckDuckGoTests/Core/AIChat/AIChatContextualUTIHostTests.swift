@@ -65,7 +65,8 @@ final class AIChatContextualUTIHostTests: XCTestCase {
             start: start,
             floatingUIManager: floatingUIManager,
             tabAttachmentSource: tabAttachmentSource,
-            isCurrentPageAttachInProgress: isCurrentPageAttachInProgress
+            isCurrentPageAttachInProgress: isCurrentPageAttachInProgress,
+            featureFlagger: AppDependencyProvider.shared.featureFlagger
         )
     }
 

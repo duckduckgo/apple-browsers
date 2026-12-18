@@ -127,6 +127,21 @@ class SwitchBarTextEntryView: UIView {
 
     private var usesTextField: Bool { style == .singleLine }
 
+    /// Set while the keys already show a picked mode that the input hasn't committed yet.
+    private var keyboardModeAhead: TextEntryMode?
+    private var keyboardMode: TextEntryMode { keyboardModeAhead ?? currentMode }
+
+    /// Moves focus to `mode`'s control and keys now, ahead of the mode change that follows.
+    /// Returns whether the keys on screen change.
+    func switchKeyboardAhead(to mode: TextEntryMode, style: Style) -> Bool {
+        let showsKeys = isFirstResponder
+        keyboardModeAhead = mode == currentMode ? nil : mode
+        guard self.style != style else { return updateKeyboardConfiguration() && showsKeys }
+        applyKeyboardTraits()
+        self.style = style
+        return showsKeys
+    }
+
     /// Pass `animated: false` when the caller drives its own animation — the snapshot crossfade
     /// would otherwise capture the old layout and drift as the parent moves.
     func setVoiceButtonAppearance(_ appearance: VoiceButtonAppearance, animated: Bool = true) {
@@ -652,40 +667,43 @@ class SwitchBarTextEntryView: UIView {
         wasTextEmptyForAutocorrection = textView.text.isEmpty
 
         setPlaceholderText(placeholderText(for: currentMode))
-        switch currentMode {
-        case .search:
-            textView.autocapitalizationType = .none
-        case .aiChat:
-            textView.autocapitalizationType = .sentences
-
-            /// Auto-focus the text field when switching to duck.ai mode (OmniBar toggle only)
-            /// https://app.asana.com/1/137249556945/project/72649045549333/task/1210975209610640?focus=true
-            if handler.isUsingFadeOutAnimation {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.window != nil else { return }
-                    self.becomeFirstResponder()
-                }
+        /// Auto-focus the text field when switching to duck.ai mode (OmniBar toggle only)
+        /// https://app.asana.com/1/137249556945/project/72649045549333/task/1210975209610640?focus=true
+        if currentMode == .aiChat && handler.isUsingFadeOutAnimation {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil else { return }
+                self.becomeFirstResponder()
             }
         }
+        keyboardModeAhead = nil
         updateKeyboardConfiguration()
         updatePoseForCurrentState()
         updatePlaceholderVisibility()
         updateButtonState()
     }
 
-    private func updateKeyboardConfiguration() {
-        if usesTextField {
-            textField.keyboardType = .webSearch
-            textField.returnKeyType = .search
-            textField.reloadInputViews()
-            return
-        }
-        switch currentMode {
+    /// Rebuilds the keyboard only when its traits change, so a repeated call never redraws the same keys.
+    @discardableResult
+    private func updateKeyboardConfiguration() -> Bool {
+        let input: UIResponder & UITextInputTraits = usesTextField ? textField : textView
+        let previousTraits = KeyboardTraits(input)
+        applyKeyboardTraits()
+        guard KeyboardTraits(input) != previousTraits else { return false }
+        input.reloadInputViews()
+        return true
+    }
+
+    private func applyKeyboardTraits() {
+        textField.keyboardType = .webSearch
+        textField.returnKeyType = .search
+        switch keyboardMode {
         case .search:
+            textView.autocapitalizationType = .none
             textView.keyboardType = .webSearch
             textView.returnKeyType = .search
             disableAutoCorrectionAndSpellChecking()
         case .aiChat:
+            textView.autocapitalizationType = .sentences
             textView.keyboardType = .default
             textView.returnKeyType = aiChatReturnKeyType
             if handler.shouldDisableAutocorrectOnEmpty && textView.text.isEmpty {
@@ -694,8 +712,6 @@ class SwitchBarTextEntryView: UIView {
                 enableAutoCorrectionAndSpellChecking()
             }
         }
-
-        textView.reloadInputViews()
     }
 
     private func updatePlaceholderVisibility() {
@@ -1343,5 +1359,21 @@ private extension SwitchBarTextEntryView {
 private extension UIDeviceOrientation {
     var orientationDescription: String {
         isLandscape ? "landscape" : "portrait"
+    }
+}
+
+private struct KeyboardTraits: Equatable {
+    let keyboardType: UIKeyboardType?
+    let returnKeyType: UIReturnKeyType?
+    let autocapitalizationType: UITextAutocapitalizationType?
+    let autocorrectionType: UITextAutocorrectionType?
+    let spellCheckingType: UITextSpellCheckingType?
+
+    init(_ input: UITextInputTraits) {
+        keyboardType = input.keyboardType
+        returnKeyType = input.returnKeyType
+        autocapitalizationType = input.autocapitalizationType
+        autocorrectionType = input.autocorrectionType
+        spellCheckingType = input.spellCheckingType
     }
 }

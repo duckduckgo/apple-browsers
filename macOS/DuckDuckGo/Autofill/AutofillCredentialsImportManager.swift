@@ -19,10 +19,14 @@
 import Foundation
 import PixelKit
 import BrowserServicesKit
+import Combine
+import PrivacyConfig
+import WebExtensions
 
 public protocol AutofillCredentialsImportPresentationDelegate: AnyObject {
     func autofillDidRequestCredentialsImportFlow(onFinished: @escaping () -> Void, onCancelled: @escaping () -> Void)
     func autofillDidPermanentlyDismissCredentialsImportPrompt()
+    func autofillDidOpenPasswordManagerPromo()
 }
 
 public protocol AutofillLoginImportStateProvider {
@@ -39,13 +43,28 @@ public protocol AutofillLoginImportStateProvider {
 final public class AutofillCredentialsImportManager {
     private var loginImportStateProvider: AutofillLoginImportStateProvider & AutofillLoginImportStateStoring
     private let isBurnerWindow: Bool
+    private let extensionsPromo: ExtensionsPromoDelegate?
+    private let webExtensionManager: @MainActor () -> WebExtensionManaging?
+    private var passwordManagerPromo: AutofillUserScript.PasswordManagerPromo?
+    private var extensionsPromoCancellable: AnyCancellable?
 
     weak var presentationDelegate: AutofillCredentialsImportPresentationDelegate?
 
     init(loginImportStateProvider: AutofillLoginImportStateProvider & AutofillLoginImportStateStoring = AutofillLoginImportState(),
-         isBurnerWindow: Bool) {
+         isBurnerWindow: Bool,
+         extensionsPromo: ExtensionsPromoDelegate?,
+         webExtensionManager: @escaping @MainActor () -> WebExtensionManaging?) {
         self.loginImportStateProvider = loginImportStateProvider
         self.isBurnerWindow = isBurnerWindow
+        self.extensionsPromo = extensionsPromo
+        self.webExtensionManager = webExtensionManager
+
+        extensionsPromoCancellable = extensionsPromo?.visibleOfferPublisher
+            .sink { [weak self] offer in
+                MainActor.assumeMainThread {
+                    self?.passwordManagerPromo = self?.makePasswordManagerPromo(for: offer)
+                }
+            }
     }
 }
 
@@ -111,6 +130,39 @@ extension AutofillCredentialsImportManager: AutofillPasswordImportDelegate {
             return false
         }
         return true
+    }
+}
+
+extension AutofillCredentialsImportManager: AutofillPasswordManagerPromoDelegate {
+    public func autofillUserScriptPasswordManagerPromo(_: AutofillUserScript) -> AutofillUserScript.PasswordManagerPromo? {
+        isBurnerWindow ? nil : passwordManagerPromo
+    }
+
+    public func autofillUserScriptDidOpenPasswordManagerPromo(_: AutofillUserScript) {
+        presentationDelegate?.autofillDidOpenPasswordManagerPromo()
+    }
+
+    public func autofillUserScriptDidDismissPasswordManagerPromo(_: AutofillUserScript) {
+        MainActor.assumeMainThread {
+            extensionsPromo?.dismiss()
+        }
+    }
+}
+
+private extension AutofillCredentialsImportManager {
+    @MainActor
+    func makePasswordManagerPromo(for offer: PasswordManagerPromoOffer?) -> AutofillUserScript.PasswordManagerPromo? {
+        switch offer {
+        case .install(let listing, detectedIn: _):
+            let iconUri = listing.iconURL?.absoluteString
+            return .init(kind: iconUri == nil ? .discover : .install, extensionName: listing.shortName, iconUri: iconUri)
+        case .discover:
+            // Names 1Password as the example, as the other extensions promos do.
+            guard #available(macOS 15.4, *) else { return nil }
+            return webExtensionManager()?.chromeWebStore?.listing(of: .onePassword).map { .init(kind: .discover, extensionName: $0.shortName) }
+        case nil:
+            return nil
+        }
     }
 }
 

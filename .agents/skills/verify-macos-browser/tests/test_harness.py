@@ -566,6 +566,57 @@ class RecordingTests(unittest.TestCase):
         self.assertIn("- screen recording cut short: ", text)
         self.assertNotIn("recording failed", text)
 
+    def test_a_recording_ended_early_is_stopped_once_and_noted_not_a_problem(self):
+        rec = record([("2 tab(s) open", True, None)])
+        rec.phase, rec.video = "proof", {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        ran = []
+        mac._sh = lambda command, *a: ran.append((command, *a)) or (
+            (0, "recording.mp4 seconds=4.0 bytes=10") if command == "record" else (0, "yes"))
+        mac.end_recording("Finder comes to the front next")
+        mac.end_recording("again")
+        harness._finish(mac, rec, mac.evidence)
+        self.assertEqual([c for c in ran if c[0] == "record"], [("record", "stop")])
+        self.assertEqual(rec.video["seconds"], 4.0)
+        self.assertEqual(rec.notes, ["the recording ends early: Finder comes to the front next"])
+        self.assertEqual(rec.problems, [])
+        self.assertEqual(harness.label(rec), ("PASS", 0))
+
+    def test_a_recording_that_fails_to_end_is_a_problem_without_the_callers_reason(self):
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        mac._sh = lambda *a: (1, "recording.mp4 seconds=2.0 bytes=10\nCUT: the app's window moved, resized or closed")
+        mac.end_recording("Finder comes to the front next")
+        self.assertNotIn("ended", rec.video)
+        self.assertEqual(rec.notes, [])
+        self.assertEqual(len(rec.problems), 1)
+        self.assertIn("screen recording cut short", rec.problems[0])
+
+    def test_a_signal_while_ending_a_recording_waits_for_the_stop_then_stops_the_run(self):
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        before = signal.getsignal(signal.SIGTERM)
+
+        def stop(*a):
+            os.kill(os.getpid(), signal.SIGTERM)
+            return 0, "recording.mp4 seconds=2.0 bytes=10"
+        mac._sh = stop
+        with self.assertRaises(harness._Stop):
+            mac.end_recording("why")
+        self.assertEqual(rec.video["ended"], "why")
+        self.assertIs(signal.getsignal(signal.SIGTERM), before)
+
+    def test_ending_a_recording_that_is_off_or_failed_does_nothing(self):
+        for video in (None, {"error": "screen recording not started: x"}):
+            rec = harness.Record()
+            rec.video = video
+            mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+            mac._sh = lambda *a: self.fail("nothing to stop")
+            mac.end_recording("why")
+            self.assertEqual(rec.notes, [])
+
     def test_no_video_records_nothing_and_says_so(self):
         rec, ran, text = self.finish((0, "recording.mp4 seconds=1 bytes=1"), video=False)
         self.assertNotIn("record", [c for c, *_ in ran])

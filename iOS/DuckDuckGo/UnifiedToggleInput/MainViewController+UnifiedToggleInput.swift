@@ -649,8 +649,9 @@ extension MainViewController {
             guard let self, let coordinator else { return }
             self.moveTopBarCardIfNeeded(for: mode, coordinator: coordinator)
         }
+        // Only a switch that moves the card waits for the new keys; any other keeps today's timing.
         coordinator.performKeyboardSwappingChange = { [weak self, weak coordinator] mode, change in
-            guard let self, let coordinator, self.movesFocusedCard(for: mode, coordinator: coordinator) else { return change() }
+            guard let self, let coordinator, self.topBarCardDestination(for: mode, coordinator: coordinator) != nil else { return change() }
             self.keyboardSwapMotionHold.hold(during: change)
         }
         coordinator.modeChangePublisher
@@ -829,11 +830,6 @@ extension MainViewController {
         if let backdropView {
             revealNewLook(of: backdropView, backdrop, mode: mode, cardArrival: glide.arrivalTime, coordinator: coordinator)
         }
-    }
-
-    /// Only a switch that places the card anew waits for the new keys; any other keeps today's timing.
-    private func movesFocusedCard(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> Bool {
-        coordinator.isOmnibarSession && focusedCardPlacement(for: mode) != coordinator.placement
     }
 
     /// Where the omnibar card moves for `mode`, or nil when it stays put.
@@ -1395,6 +1391,7 @@ extension MainViewController {
         if renderState.isContentVisible {
             coordinator.contentViewController.setActive(true)
             coordinator.syncContentInputMode(renderState.contentInputMode, animated: false)
+            coordinator.syncContentPlacement()
             coordinator.pushContentInsets()
             viewCoordinator.showUnifiedInputContent()
             coordinator.contentViewController.refreshVisibleContentIfNeeded()

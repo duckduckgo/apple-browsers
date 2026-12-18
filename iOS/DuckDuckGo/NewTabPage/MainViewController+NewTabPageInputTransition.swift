@@ -65,12 +65,6 @@ extension MainViewController {
         }
         inputContainer.alpha = 1
 
-        let revealsBackControl = !showsFocusedSurfaceDirectly && DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
-            .revealsBackControlWithTravel(addressBarPosition: appSettings.currentAddressBarPosition)
-        if revealsBackControl {
-            coordinator.viewController.stageInlineDismissAsResting()
-        }
-
         let contentOffset = UIAccessibility.isReduceMotionEnabled ? 0 : InlineNTPTransitionMetrics.contentTravel
         contentContainer.transform = CGAffineTransform(translationX: 0, y: contentOffset)
         let duration = UIAccessibility.isReduceMotionEnabled ? 0 : Constants.omnibarTransitionDuration(
@@ -80,9 +74,6 @@ extension MainViewController {
             inputContainer.transform = .identity
             // The card left the page in its resting layout and grows into the session's layout as it travels.
             let settledPose = layOutFocusedCard(coordinator: coordinator, pendingHeight: pendingHeight, transitionSource: transitionSource)
-            if revealsBackControl {
-                coordinator.viewController.revealInlineDismiss()
-            }
             viewCoordinator.focusedStateBackground.alpha = 1
             contentContainer.alpha = 1
             contentContainer.transform = .identity

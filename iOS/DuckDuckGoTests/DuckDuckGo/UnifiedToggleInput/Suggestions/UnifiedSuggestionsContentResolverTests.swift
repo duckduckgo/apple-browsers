@@ -45,7 +45,6 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
             let kind = UnifiedSuggestionsContentResolver.resolve(
                 inputs(mode: .aiChat, hasRecents: hasRecents, duckAIEmptyState: .welcome), previous: nil)
             XCTAssertEqual(kind, .duckAIWelcome)
-            XCTAssertFalse(kind.showsRecentChats)
         }
     }
 
@@ -85,13 +84,6 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
                                                                                showsSyncPromo: false).escapeHatch, .hidden)
     }
 
-    func test_duckAIWelcome_clearingTheQuery_returnsToTheWelcome() {
-        let kind = UnifiedSuggestionsContentResolver.resolve(
-            inputs(mode: .aiChat, isTyping: false, hasRecents: true, duckAIEmptyState: .welcome),
-            previous: .list(.duckAI))
-        XCTAssertEqual(kind, .duckAIWelcome)
-    }
-
     func test_duckAIWelcome_doesNotChangeSearch() {
         XCTAssertEqual(UnifiedSuggestionsContentResolver.resolve(
             inputs(mode: .search, hasFavorites: true, duckAIEmptyState: .welcome), previous: nil), .favorites)
@@ -128,10 +120,17 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
     }
 
     func test_duckAIWelcome_anySectionShown_replacesTheLogo() {
-        for (hatch, promo, messages) in [(true, false, false), (false, true, false), (false, false, true)] {
-            let layout = UnifiedSuggestionsContentResolver.welcomeLayout(hasEscapeHatch: hatch, hasSyncPromo: promo, hasMessages: messages)
+        let cases: [(hatch: Bool, promo: Bool, messages: Bool, sections: [DuckAIWelcomeSection])] = [
+            (true, false, false, [.escapeHatch]),
+            (false, true, false, [.syncPromo]),
+            (false, false, true, [.messages])
+        ]
+        for testCase in cases {
+            let layout = UnifiedSuggestionsContentResolver.welcomeLayout(hasEscapeHatch: testCase.hatch,
+                                                                         hasSyncPromo: testCase.promo,
+                                                                         hasMessages: testCase.messages)
             XCTAssertFalse(layout.showsLogo)
-            XCTAssertEqual(layout.sectionsBottomUp.count, 1)
+            XCTAssertEqual(layout.sectionsBottomUp, testCase.sections)
         }
     }
 

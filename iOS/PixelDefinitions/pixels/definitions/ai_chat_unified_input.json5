@@ -129,7 +129,7 @@
         ]
     },
     "m_aichat_ntp_input_chats_button_tapped": {
-        "description": "Fires when the user taps the chats button in the top bar of the focused browser input, shown while Duck.ai is selected and the input card sits above the keyboard under a top address bar (unifiedToggleInputDuckAIAtBottomForTopBar). Opens the Duck.ai chats, as the Duck.ai chat header's chats button does; that button fires m_aichat_omnibar_sidebar_button_tapped instead. Same name as on Android.",
+        "description": "Fires when the user taps the chats button in the top bar of the focused browser input, shown on a portrait iPhone while Duck.ai is selected in the focused input, with the address bar at the top or bottom, on the New Tab Page or a page (unifiedToggleInputDuckAIAtBottomForTopBar). Opens the Duck.ai chats, as the Duck.ai chat header's chats button does; that button fires m_aichat_omnibar_sidebar_button_tapped instead. Same name as on Android.",
         "owners": ["jaceklyp"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],

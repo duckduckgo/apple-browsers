@@ -1931,20 +1931,6 @@ final class UnifiedToggleInputView: UIView {
         cardTrailingConstraint.constant = -restingCardHorizontalMargin
     }
 
-    /// Poses the back control as the resting card shows it, hidden with the toggle at full width.
-    func stageInlineDismissAsResting() {
-        UIView.performWithoutAnimation {
-            applyInlineDismissVisibility(false)
-            toggleLeadingConstraint.constant = Constants.toggleHorizontalPadding
-            layoutIfNeeded()
-        }
-    }
-
-    /// Call inside an animation block: the back control fades in as the toggle makes room for it.
-    func revealInlineDismiss() {
-        refreshInlineDismissPresentation()
-    }
-
     /// Lays the toolbar out as `mode` shows it, leaving the selected mode for a later show pose to reveal.
     func stageToolbar(for mode: TextEntryMode) {
         guard isExpanded else { return }

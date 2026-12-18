@@ -269,9 +269,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
     private(set) var committedInputMode: TextEntryMode = .search
+    /// The content takes it only while it shows a session, so a dismiss never lays the fading content out again.
     private(set) var placement: FocusedInputPlacement = .bottom {
         didSet {
-            contentViewController.setInputPlacement(placement)
             syncInputBehaviorToHandler()
             updateFloatingReturnKeyState()
         }
@@ -1821,6 +1821,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // Omnibar without a toggle UI locks to .search; inlined to avoid an ordering coupling with `effectiveInputMode`.
         setInitialInputMode(isToggleEnabled ? inputMode : .search)
         self.placement = placement
+        syncContentPlacement()
         viewController.handler.hidesVoiceButton = false
         isInputVisibleForKeyboard = true
         hasSubmittedPrompt = false
@@ -1904,6 +1905,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         guard isOmnibarSession, placement != newPlacement else { return }
         syncContentInputMode(mode, animated: false)
         notifyingFloatingReturnKeyAvailability { placement = newPlacement }
+        syncContentPlacement()
     }
 
     /// Beside a bottom address bar the card stays where it is, so its chrome takes the new placement at once.
@@ -2420,6 +2422,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     func syncContentInputMode(_ mode: TextEntryMode, animated: Bool = true) {
         contentViewController.setInputMode(mode, animated: animated)
+    }
+
+    func syncContentPlacement() {
+        contentViewController.setInputPlacement(placement)
     }
 
     func setContentOverlaySuppressed(_ suppressed: Bool) {

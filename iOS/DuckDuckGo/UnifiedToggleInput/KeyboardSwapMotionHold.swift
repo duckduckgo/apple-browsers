@@ -31,6 +31,7 @@ final class KeyboardSwapMotionHold {
     private let layer: CALayer
     private var release: AnyCancellable?
     private var heldAt: CFTimeInterval = 0
+    private var speedBeforeHold: Float = 1
     private var pendingResume: CFRunLoopObserver?
 
     /// Core Animation commits at order 2000000; resuming just before it lets the turn's own work finish first.
@@ -51,6 +52,7 @@ final class KeyboardSwapMotionHold {
         cancelPendingResume()
         if layer.speed != 0 {
             heldAt = CACurrentMediaTime()
+            speedBeforeHold = layer.speed
             layer.timeOffset = layer.convertTime(heldAt, from: nil)
             layer.speed = 0
         }
@@ -78,7 +80,7 @@ final class KeyboardSwapMotionHold {
     private func resume() {
         release = nil
         let pausedTime = layer.timeOffset
-        layer.speed = 1
+        layer.speed = speedBeforeHold
         layer.timeOffset = 0
         layer.beginTime = 0
         layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime

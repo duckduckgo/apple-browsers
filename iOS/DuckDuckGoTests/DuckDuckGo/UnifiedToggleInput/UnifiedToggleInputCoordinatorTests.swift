@@ -1264,12 +1264,15 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(sut.inputMode, .aiChat)
     }
 
-    func testContentFollowsTheSessionsPlacementUntilTheSessionEnds() {
+    func testContentKeepsTheSessionsPlacementWhileItFadesAndTakesTheNextSessions() {
         sut.activateFromOmnibar(inputMode: .aiChat, placement: .aboveKeyboardUnderTopBar)
         XCTAssertEqual(sut.contentViewController.inputPlacement, .aboveKeyboardUnderTopBar)
 
         _ = sut.completeOmnibarDeactivation(resetView: false)
-        XCTAssertEqual(sut.contentViewController.inputPlacement, .bottom)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .aboveKeyboardUnderTopBar)
+
+        sut.activateFromOmnibar(inputMode: .search, placement: .top)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .top)
     }
 
     func testWhenInactiveSearchSwitchesToDuckAIThenOnlyTheDestinationInputGainsFocus() throws {

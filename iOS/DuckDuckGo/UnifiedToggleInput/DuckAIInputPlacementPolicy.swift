@@ -75,11 +75,6 @@ struct DuckAIInputPlacementPolicy {
         return usesDuckAITopBar ? .aboveKeyboardUnderTopBar : .top
     }
 
-    /// The experiment's entry from the New Tab Page grows the card's back control in as the card travels.
-    func revealsBackControlWithTravel(addressBarPosition: AddressBarPosition) -> Bool {
-        !addressBarPosition.isBottom && isDuckAIAtBottomEnabled
-    }
-
     /// Enrolls the device in the experiment, so it is read only where the treatment changes what the user sees.
     private var isDuckAIAtBottomEnabled: Bool {
         guard featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomForTopBar) else { return false }

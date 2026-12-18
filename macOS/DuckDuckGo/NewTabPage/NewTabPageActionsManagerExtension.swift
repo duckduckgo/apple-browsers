@@ -187,7 +187,6 @@ extension NewTabPageActionsManager {
             appearancePreferences: appearancePreferences,
             installDateProvider: { LocalStatisticsStore().installDate }
         )
-        let passwordManagerPromoOfferDecider = NSApp.delegateTyped.makePasswordManagerPromoOfferDecider()
         let nextStepsCardsProvider = NewTabPageNextStepsSingleCardProvider(
             cardActionHandler: NewTabPageNextStepsCardsActionHandler(
                 defaultBrowserProvider: SystemDefaultBrowserProvider(),
@@ -199,7 +198,6 @@ extension NewTabPageActionsManager {
                 newTabPageNavigator: DefaultNewTabPageNavigator(),
                 featureFlagger: featureFlagger,
                 videoPresenter: addToDockVideoPresenter,
-                passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
                 windowControllersManager: windowControllersManager
             ),
             pixelHandler: nextStepsPixelHandler,
@@ -215,7 +213,7 @@ extension NewTabPageActionsManager {
             subscriptionCardVisibilityManager: subscriptionCardVisibilityManager,
             syncService: syncService,
             adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability,
-            passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
+            passwordManagerPromoOfferDecider: NSApp.delegateTyped.makePasswordManagerPromoOfferDecider(),
             passwordManagerPromoOfferChanges: NSApp.delegateTyped.passwordManagerPromoOfferChanges
         )
         let buildType = StandardApplicationBuildType()

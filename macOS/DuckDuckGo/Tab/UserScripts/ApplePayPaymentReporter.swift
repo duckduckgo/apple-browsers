@@ -56,7 +56,7 @@ final class ApplePayPaymentReporter {
     /// a payment's order, fire nothing.
     func handle(_ messageName: MessageName, params: Any) {
         guard let pixel = ApplePayPaymentPixel(messageName: messageName, params: params), accept(pixel) else { return }
-        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
+        pixelFiring?.fire(pixel, frequency: pixel.frequency)
     }
 
     /// Updates the payment state for `pixel`, and returns whether it follows the payment's order.
@@ -131,6 +131,14 @@ enum ApplePayPaymentPixel: PixelKit.Event, Equatable {
     }
 
     var namePrefix: PixelKitNamePrefix { .none }
+
+    /// Pages load the SDK on every visit, so only whether a user met it on a day matters. Payments also count.
+    var frequency: PixelKit.Frequency {
+        switch self {
+        case .sdkLoaded: return .daily
+        case .started, .success, .failure, .cancel, .error: return .dailyAndCount
+        }
+    }
 
     var name: String {
         switch self {

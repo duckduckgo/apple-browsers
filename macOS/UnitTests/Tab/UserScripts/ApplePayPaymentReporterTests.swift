@@ -53,7 +53,8 @@ struct ApplePayPaymentReporterTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A payment flow fires each pixel daily and with a count, with the API as its parameter", .timeLimit(.minutes(1)),
+    @Test("A payment flow fires the SDK pixel daily, and each payment pixel daily and with a count, with the API as its parameter",
+          .timeLimit(.minutes(1)),
           arguments: ["paymentRequest", "applePaySession"])
     func paymentFlowFiresPixels(api: String) throws {
         let fired = try send([sdkLoaded, started(api), finished(api, "failure"), finished(api, "success")])
@@ -61,7 +62,8 @@ struct ApplePayPaymentReporterTests {
         #expect(fired == ["apple_pay_sdk_loaded_macos", "apple_pay_payment_started_macos",
                           "apple_pay_payment_failure_macos", "apple_pay_payment_success_macos"])
         #expect(pixelFiring.actualFireCalls.map(\.pixel.parameters) == [nil, ["api": api], ["api": api], ["api": api]])
-        #expect(pixelFiring.actualFireCalls.allSatisfy { $0.frequency == .dailyAndCount && $0.pixel.namePrefix == .none })
+        #expect(pixelFiring.actualFireCalls.map(\.frequency) == [.daily, .dailyAndCount, .dailyAndCount, .dailyAndCount])
+        #expect(pixelFiring.actualFireCalls.allSatisfy { $0.pixel.namePrefix == .none })
     }
 
     @available(iOS 16, macOS 13, *)

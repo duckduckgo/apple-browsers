@@ -4,7 +4,7 @@
         "description": "Apple's Apple Pay JS SDK loaded on a web page, and content-scope-scripts made the page's Apple Pay payments use the SDK's Scan Code with iPhone flow. Fires only while the webCompat applePayPaymentRequest setting is on.",
         "owners": ["ayoy"],
         "triggers": ["web_detection"],
-        "suffixes": ["daily_count"],
+        "suffixes": ["daily"],
         "parameters": ["appVersion", "channel"]
     },
     "apple_pay_payment_started_macos": {

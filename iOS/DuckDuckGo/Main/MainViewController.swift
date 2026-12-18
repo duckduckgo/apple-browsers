@@ -4434,7 +4434,7 @@ class MainViewController: UIViewController {
             && !isCurrentTabUsingUnifiedInputAIChrome
     }
 
-    /// Duck.ai's header moves its back, chats, Plus menu and tabs buttons into the vertical bar, and its input bar its fire and menu buttons.
+    /// Duck.ai's header moves its back, chats and tabs buttons into the vertical bar, and its input bar its fire and menu buttons.
     private var shouldHostAIChatControlsInVerticalBar: Bool {
         isVerticalBarHostingControls && isCurrentTabUsingUnifiedInputAIChrome
     }
@@ -4457,12 +4457,14 @@ class MainViewController: UIViewController {
         viewCoordinator.toolbarHandler.setVerticalBarButtonsOverride(hosts ? aiChatVerticalBarButtons : nil)
     }
 
+    /// Back and chats at the top; Fire, tabs and menu at the bottom, in the order browsing uses.
     private var aiChatVerticalBarButtons: VerticalBarControlsView.Buttons? {
         guard let header = aiChatTabChatHeaderView else { return nil }
         let bottom = unifiedToggleInputCoordinator.map {
-            [VerticalBarControlsView.ButtonGroup(buttons: [$0.verticalBarFireButton, $0.verticalBarMenuButton])]
-        } ?? []
-        return VerticalBarControlsView.Buttons(top: header.verticalBarButtonGroups, bottom: bottom)
+            [$0.verticalBarFireButton, header.verticalBarTabSwitcher, $0.verticalBarMenuButton]
+        } ?? [header.verticalBarTabSwitcher]
+        return VerticalBarControlsView.Buttons(top: header.verticalBarTopButtonGroups,
+                                               bottom: [VerticalBarControlsView.ButtonGroup(buttons: bottom)])
     }
 
     private func setMinimalChromeMode(_ enabled: Bool, expandsAddressBar: Bool = true) {

@@ -159,7 +159,7 @@ class ToolbarHandlerTests: XCTestCase {
         let bottom = UIButton()
 
         toolbarHandler.setVerticalBarButtonsOverride(VerticalBarControlsView.Buttons(
-            top: [.init(buttons: [single], foldsIntoOverflow: true), .init(buttons: pair)],
+            top: [.init(buttons: [single]), .init(buttons: pair)],
             bottom: [.init(buttons: [bottom])]
         ))
 

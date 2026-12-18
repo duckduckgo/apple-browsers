@@ -22,6 +22,12 @@ import UITestingSupport
 
 extension XCUIApplication {
 
+    func waitForFireOverlayToDisappear(file: StaticString = #filePath, line: UInt = #line) {
+        let overlay = otherElements["Browser.Fire.BurningOverlay"]
+        XCTAssertTrue(overlay.waitForNonExistence(timeout: UITestTimeouts.navigation),
+                      "The Fire overlay should disappear when clearing completes.", file: file, line: line)
+    }
+
     var browserWindow: XCUIElement {
         windows["Browser.Window.Main"]
     }
@@ -101,7 +107,8 @@ extension XCUIApplication {
         dismissAddressBarEditing(file: file, line: line)
     }
 
-    func dismissAddressBarEditing(timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
+    func dismissAddressBarEditing(file: StaticString = #filePath, line: UInt = #line) {
+        let timeout: TimeInterval = 20
         let startedAt = ProcessInfo.processInfo.systemUptime
         let deadline = startedAt + timeout
         var completedPasses = 0

@@ -2004,7 +2004,7 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
 
     func aiChatTabChatHeaderDidTapNewVoiceChat() {
         fireHeaderPlusMenuPixel(.newVoiceChat)
-        startDuckAIVoiceMode(from: .duckAI, entrySource: .duckAINewChat)
+        startDuckAIVoiceMode(from: .duckAI, entrySource: .duckAINewChat, keepsTabEntrySource: true)
     }
 
     func aiChatTabChatHeaderDidTapNewImage() {

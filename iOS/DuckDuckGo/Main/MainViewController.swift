@@ -5800,15 +5800,18 @@ class MainViewController: UIViewController {
 
     /// `opensNewTabOverContent` keeps voice from replacing the current page when Unified Input would load it in place.
     /// `staysInCurrentTab` loads voice in the current tab even over content, for an empty Duck.ai chat that voice replaces.
+    /// `keepsTabEntrySource` gives the voice tab the current tab's entry source, as `openNewChatFromDuckAIPage` does,
+    /// so `entrySource` names only the control, on the entry pixel.
     func startDuckAIVoiceMode(from source: VoiceEntryPointSource, entrySource: AIChatEntryPointSource,
-                              opensNewTabOverContent: Bool = false, staysInCurrentTab: Bool = false) {
+                              opensNewTabOverContent: Bool = false, staysInCurrentTab: Bool = false,
+                              keepsTabEntrySource: Bool = false) {
         pixelFiring?.fire(Pixel.Event.voiceEntryPointTapped, options: .parameters([PixelParameters.source: source.rawValue]))
         if let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
             ntpAfterIdleInstrumentation.barUsedFromNTP(afterIdle: tab.openedAfterIdle)
         }
         postIdleSessionInstrumentation.duckAIOpenedWithoutPrompt()
         openAIChatInVoiceMode(source: entrySource, fromDeepLink: false, opensNewTabOverContent: opensNewTabOverContent,
-                              staysInCurrentTab: staysInCurrentTab)
+                              staysInCurrentTab: staysInCurrentTab, keepsTabEntrySource: keepsTabEntrySource)
     }
 
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource) {
@@ -5816,12 +5819,12 @@ class MainViewController: UIViewController {
     }
 
     private func openAIChatInVoiceMode(source: AIChatEntryPointSource, fromDeepLink: Bool, opensNewTabOverContent: Bool = false,
-                                       staysInCurrentTab: Bool = false) {
+                                       staysInCurrentTab: Bool = false, keepsTabEntrySource: Bool = false) {
         guard !presentNoMicPermissionReminderIfNeeded() else { return }
 
         // Voice mode bypasses `openAIChat`, so fire the entry pixel directly.
         openAIChatVoiceModeInTab(source: source, fromDeepLink: fromDeepLink, opensNewTabOverContent: opensNewTabOverContent,
-                                 staysInCurrentTab: staysInCurrentTab)
+                                 staysInCurrentTab: staysInCurrentTab, keepsTabEntrySource: keepsTabEntrySource)
     }
 
     /// The microphone check every voice start makes first.
@@ -5844,7 +5847,7 @@ class MainViewController: UIViewController {
     }
 
     private func openAIChatVoiceModeInTab(source: AIChatEntryPointSource, fromDeepLink: Bool = false, opensNewTabOverContent: Bool = false,
-                                          staysInCurrentTab: Bool = false) {
+                                          staysInCurrentTab: Bool = false, keepsTabEntrySource: Bool = false) {
         guard tabManager.current(createIfNeeded: true) != nil else {
             assertionFailure("openAIChatVoiceModeInTab: no current tab available")
             return
@@ -5858,7 +5861,8 @@ class MainViewController: UIViewController {
         // Voice always opens a new tab over existing content (chat included) — voice over a chat would replace the prior conversation. NTP stays in-place via `link != nil`.
         let hasContent = currentTab.tabModel.link != nil
         let openInNewTab = hasContent && !staysInCurrentTab && (unifiedToggleInputFeature.isAvailable || fromDeepLink || opensNewTabOverContent)
-        let source = fireAIChatEntryPointPixel(source: source, opensNewTab: openInNewTab, hasPrompt: false, voice: true)
+        let pixelSource = fireAIChatEntryPointPixel(source: source, opensNewTab: openInNewTab, hasPrompt: false, voice: true)
+        let source = keepsTabEntrySource ? currentTab.tabModel.duckAIEntrySource : pixelSource
 
         if openInNewTab {
             let voiceURL = currentTab.aiChatContentHandler.buildVoiceModeURL()
@@ -5874,7 +5878,9 @@ class MainViewController: UIViewController {
             return
         }
 
-        stampDuckAIEntrySourceOnCurrentTab(source)
+        if let source {
+            stampDuckAIEntrySourceOnCurrentTab(source)
+        }
         prepareTabForRequest {
             currentTab.loadVoiceMode()
         }

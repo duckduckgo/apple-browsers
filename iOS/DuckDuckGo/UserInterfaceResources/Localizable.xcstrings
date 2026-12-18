@@ -269139,6 +269139,138 @@
         }
       }
     },
+    "onboarding.quickSetup.addressBarMode.title" : {
+      "comment" : "Title of the sheet on the returning-user onboarding screen where the user chooses between search only and a toggle between search and Duck.ai in the address bar.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Want Search & AI chat in the address bar?"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.addressBarPosition.footnote" : {
+      "comment" : "Note below the address bar position choices on the returning-user onboarding screen. Settings > Appearance is where the position can be changed later.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You can make changes in Settings > Appearance."
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.addressBarPosition.title" : {
+      "comment" : "Title of the sheet on the returning-user onboarding screen where the user picks the address bar position, top or bottom.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Where do you want your address bar?"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.message" : {
+      "comment" : "Message below the title of the onboarding screen for returning users that offers a few settings.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Want to customize anything?"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.row.addressBarMode" : {
+      "comment" : "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Address bar"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.row.addressBarPosition" : {
+      "comment" : "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Address bar position"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.row.addToDock" : {
+      "comment" : "Row on the returning-user onboarding screen that shows how to add the app to the dock.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add app to your Dock"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.row.defaultBrowser" : {
+      "comment" : "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set DuckDuckGo as default"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.title" : {
+      "comment" : "Title of the onboarding screen for returning users that offers a few settings before they start browsing.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Welcome back!"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.value.searchAndAI" : {
+      "comment" : "Value of the Address bar row when the address bar offers both search and Duck.ai.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search & AI"
+          }
+        }
+      }
+    },
+    "onboarding.quickSetup.value.searchOnly" : {
+      "comment" : "Value of the Address bar row when the address bar offers search only.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search"
+          }
+        }
+      }
+    },
     "onboarding.rebranding.first-search-done.message" : {
       "comment" : "After the user performs their first search using the browser, this dialog message explains the advantages of using DuckDuckGo",
       "extractionState" : "extracted_with_value",

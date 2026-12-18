@@ -110,7 +110,9 @@ extension XCUIApplication {
         var lastSummary = "No completed pass; keyboard/tabSwitcher/menu: not-evaluated."
         let ready = XCTContext.runActivity(named: "Dismiss address editing and wait for browser controls") { activity -> Bool in
             var succeeded = false
-            while ProcessInfo.processInfo.systemUptime < deadline {
+            var needsPostTapObservation = false
+            while needsPostTapObservation || ProcessInfo.processInfo.systemUptime < deadline {
+                needsPostTapObservation = false
                 let passStartedAt = ProcessInfo.processInfo.systemUptime
                 let observation = observeAddressBarEditing()
                 completedPasses += 1
@@ -125,6 +127,8 @@ extension XCUIApplication {
                 if let dismissButton = observation.dismissButton, dismissButton.exists {
                     guard ProcessInfo.processInfo.systemUptime < deadline else { break }
                     dismissButton.tap()
+                    // XCTest can wait for animations past the deadline even after the tap took effect.
+                    needsPostTapObservation = true
                     continue
                 }
                 let remaining = deadline - ProcessInfo.processInfo.systemUptime

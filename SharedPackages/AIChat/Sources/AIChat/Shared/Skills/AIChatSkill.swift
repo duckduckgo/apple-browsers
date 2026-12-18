@@ -27,6 +27,12 @@ public struct AIChatSkill: Equatable, Sendable {
         case menu
     }
 
+    public enum Origin: Equatable, Sendable {
+        case bundled
+        /// From the user's Skills folder.
+        case user
+    }
+
     public enum Condition: Equatable, Sendable {
         case differentLanguage
         /// A condition this build doesn't know. It never holds, so the skill stays hidden.
@@ -34,11 +40,22 @@ public struct AIChatSkill: Equatable, Sendable {
     }
 
     public let name: String
+    /// Empty when the file has no `duckai` block.
     public let label: String
     public let description: String?
     public let icon: String?
     public let order: Int
     public let scope: Scope
+    /// Duck.ai matches these against the page to pick its chips. Native only passes them on.
+    public let jsonLdType: [String]
+    public let ogType: [String]
+    public let domain: [String]
+    /// Offered only when no other page skill matches.
+    public let fallbackOnly: Bool
+    /// Duck.ai may run the skill only when the user picks it, never on the model's own choice.
+    public let disableModelInvocation: Bool
+    /// `false` when the file has no `duckai` block: the model can load it, but it is never shown as a chip or an action.
+    public let hasPresentation: Bool
     /// `nil` fits every kind of selection. An empty list fits none: the file named only kinds this build doesn't know.
     public let selectionTypes: [SelectionType]?
     /// `true` only on text being edited, `false` only on page text, `nil` on both.
@@ -47,7 +64,9 @@ public struct AIChatSkill: Equatable, Sendable {
     public let minLength: Int?
     public let maxLength: Int?
     public let prompt: String
-    public let localizedLabel: String?
+    public internal(set) var localizedLabel: String?
+    /// The parser always reads `.bundled`; the user folder sets `.user`.
+    public internal(set) var origin: Origin
 
     public var displayLabel: String { localizedLabel ?? label }
 
@@ -57,19 +76,32 @@ public struct AIChatSkill: Equatable, Sendable {
                 icon: String? = nil,
                 order: Int,
                 scope: Scope,
+                jsonLdType: [String] = [],
+                ogType: [String] = [],
+                domain: [String] = [],
+                fallbackOnly: Bool = false,
+                disableModelInvocation: Bool = false,
+                hasPresentation: Bool = true,
                 selectionTypes: [SelectionType]? = nil,
                 editable: Bool? = nil,
                 condition: Condition? = nil,
                 minLength: Int? = nil,
                 maxLength: Int? = nil,
                 prompt: String,
-                localizedLabel: String? = nil) {
+                localizedLabel: String? = nil,
+                origin: Origin = .bundled) {
         self.name = name
         self.label = label
         self.description = description
         self.icon = icon
         self.order = order
         self.scope = scope
+        self.jsonLdType = jsonLdType
+        self.ogType = ogType
+        self.domain = domain
+        self.fallbackOnly = fallbackOnly
+        self.disableModelInvocation = disableModelInvocation
+        self.hasPresentation = hasPresentation
         self.selectionTypes = selectionTypes
         self.editable = editable
         self.condition = condition
@@ -77,11 +109,12 @@ public struct AIChatSkill: Equatable, Sendable {
         self.maxLength = maxLength
         self.prompt = prompt
         self.localizedLabel = localizedLabel
+        self.origin = origin
     }
 
     func withLocalizedLabel(_ localizedLabel: String?) -> AIChatSkill {
-        AIChatSkill(name: name, label: label, description: description, icon: icon, order: order, scope: scope,
-                    selectionTypes: selectionTypes, editable: editable, condition: condition,
-                    minLength: minLength, maxLength: maxLength, prompt: prompt, localizedLabel: localizedLabel)
+        var skill = self
+        skill.localizedLabel = localizedLabel
+        return skill
     }
 }

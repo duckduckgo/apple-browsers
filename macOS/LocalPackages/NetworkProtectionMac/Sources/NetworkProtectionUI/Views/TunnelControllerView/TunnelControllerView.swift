@@ -420,6 +420,7 @@ public struct TunnelControllerView: View {
         }
         .disabled(!isEnabled || model.isToggleDisabled)
         .toggleStyle(.switch)
+        .accessibilityIdentifier("TunnelControllerView.vpnToggle")
         .padding(EdgeInsets(top: 3, leading: 9, bottom: 3, trailing: 9))
     }
 

@@ -84,15 +84,15 @@ final class LocalModelAccessSettingsViewModel: ObservableObject {
 
     /// Also Try Again after a failed download.
     func installDownloadableModel() {
-        service.installDownloadableModel()
+        service.installDownloadableModel(source: .settings)
     }
 
     func cancelDownloadableModelInstall() {
-        service.cancelDownloadableModelInstall()
+        service.cancelDownloadableModelInstall(source: .settings)
     }
 
     func uninstallDownloadableModel() {
-        service.uninstallDownloadableModel()
+        service.uninstallDownloadableModel(source: .settings)
     }
 
     private func update() {

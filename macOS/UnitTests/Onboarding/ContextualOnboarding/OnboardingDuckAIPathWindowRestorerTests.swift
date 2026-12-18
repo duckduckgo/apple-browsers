@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import Combine
 import Foundation
 import Testing
@@ -29,6 +30,7 @@ struct OnboardingDuckAIPathWindowRestorerTests {
     private let window = CapturingDuckAIOnboardingWindow()
     let windowDidOpen = PassthroughSubject<DuckAIOnboardingWindow, Never>()
     private let pixelReporter = CapturingDuckAIPathReporter()
+    private let nativePrompts = NativePromptRecorder()
 
     private func makeRestorer(isDuckAIAvailable: Bool = true,
                               clearDuckAIChats: @escaping () async -> Void = {}) -> OnboardingDuckAIPathWindowRestorer {
@@ -37,7 +39,8 @@ struct OnboardingDuckAIPathWindowRestorerTests {
                                            isDuckAIAvailable: { isDuckAIAvailable },
                                            clearDuckAIChats: clearDuckAIChats,
                                            aiChatURL: { URL(string: "https://duck.ai")! },
-                                           pixelReporter: pixelReporter)
+                                           pixelReporter: pixelReporter,
+                                           setNativePrompt: { [nativePrompts] in nativePrompts.prompts.append($0) })
     }
 
     @available(iOS 16, macOS 13, *)
@@ -106,13 +109,46 @@ struct OnboardingDuckAIPathWindowRestorerTests {
         let queryItems = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         #expect(queryItems.contains(URLQueryItem(name: "q", value: "Plan a day in London")))
         #expect(queryItems.contains(URLQueryItem(name: "flow", value: "desktop-app-onboarding")))
+        #expect(nativePrompts.prompts.isEmpty)
         withExtendedLifetime(restorer) {}
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With a saved model, the reopened chat sends the prompt with that model", .timeLimit(.minutes(1)))
+    func reopensDuckAIWithTheSavedModel() async throws {
+        onboarding.duckAIModelID = "claude-sonnet"
+        var promptsWhenReopened: [AIChatNativePrompt]?
+        let restorer = makeRestorer()
+
+        let reopened = await withCheckedContinuation { continuation in
+            window.onReplace = { [nativePrompts] content in
+                if case .aiChat = content {
+                    promptsWhenReopened = nativePrompts.prompts
+                    continuation.resume(returning: content)
+                }
+            }
+            windowDidOpen.send(window)
+        }
+
+        #expect(promptsWhenReopened == [.queryPrompt("Plan a day in London", autoSubmit: true, modelId: "claude-sonnet")])
+        guard case .aiChat(let url, _) = reopened else {
+            Issue.record("Expected a Duck.ai tab")
+            return
+        }
+        let queryItems = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(queryItems.contains(URLQueryItem(name: "flow", value: "desktop-app-onboarding")))
+        withExtendedLifetime(restorer) {}
+    }
+}
+
+private final class NativePromptRecorder {
+    var prompts: [AIChatNativePrompt] = []
 }
 
 private final class FakeDuckAIOnboarding: DuckAIOnboardingResuming {
     var isWaitingForDuckAIChatDeletion = true
     var duckAIPrompt: String? = "Plan a day in London"
+    var duckAIModelID: String?
     private(set) var restartCount = 0
     private(set) var fallBackCount = 0
 

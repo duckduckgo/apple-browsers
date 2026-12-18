@@ -51,7 +51,7 @@ struct OnboardingEndingStepsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("After High Five, eligible users get the upsell and the others complete", .timeLimit(.minutes(1)),
-          arguments: [(true, ContextualOnboardingDecision.next(.subscriptionUpsell)),
+          arguments: [(true, ContextualOnboardingDecision.next(.subscriptionUpsell(.standard))),
                       (false, .completed)])
     func afterHighFive(isEligible: Bool, expected: ContextualOnboardingDecision) {
         subscriptionManager.hasAppStoreProductsAvailable = isEligible
@@ -72,14 +72,27 @@ struct OnboardingEndingStepsTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Once the upsell was seen, onboarding completes", .timeLimit(.minutes(1)))
-    func upsellSeenCompletes() {
+    @Test("After High Five, only users who chose chat at the junction get the Duck.ai upsell", .timeLimit(.minutes(1)),
+          arguments: [(.duckAI, .duckAI), (.search, .standard), (nil, .standard)] as [(ContextualOnboardingPathKind?, SubscriptionUpsellVariant)])
+    func upsellFollowsPathKind(pathKind: ContextualOnboardingPathKind?, variant: SubscriptionUpsellVariant) {
         subscriptionManager.hasAppStoreProductsAvailable = true
+        progress.pathKind = pathKind
         progress.markSeen(.highFive)
-        progress.markSeen(.subscriptionUpsell)
+
+        #expect(sut.decisionForNextDialog() == .decided(.next(.subscriptionUpsell(variant))))
+        #expect(sut.gotItPressed(after: .highFive) == .next(.subscriptionUpsell(variant)))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Once either upsell was seen, onboarding completes", .timeLimit(.minutes(1)), arguments: [SubscriptionUpsellVariant.standard, .duckAI])
+    func upsellSeenCompletes(variant: SubscriptionUpsellVariant) {
+        subscriptionManager.hasAppStoreProductsAvailable = true
+        progress.pathKind = variant == .duckAI ? .duckAI : .search
+        progress.markSeen(.highFive)
+        progress.markSeen(.subscriptionUpsell(variant))
 
         #expect(sut.decisionForNextDialog() == .decided(.completed))
-        #expect(sut.gotItPressed(after: .subscriptionUpsell) == .completed)
+        #expect(sut.gotItPressed(after: .subscriptionUpsell(variant)) == .completed)
     }
 
     // MARK: - Try Duck.ai
@@ -92,7 +105,7 @@ struct OnboardingEndingStepsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("After Try Duck.ai, eligible users get the upsell and the others complete", .timeLimit(.minutes(1)),
-          arguments: [(true, ContextualOnboardingDecision.next(.subscriptionUpsell)),
+          arguments: [(true, ContextualOnboardingDecision.next(.subscriptionUpsell(.standard))),
                       (false, .completed)])
     func afterTryDuckAI(isEligible: Bool, expected: ContextualOnboardingDecision) {
         subscriptionManager.hasAppStoreProductsAvailable = isEligible

@@ -156,10 +156,6 @@ public final class CrashCollection {
             payloads.compactMap { payload in
                 var dict = payload.dictionaryRepresentation()
 
-                var pid: pid_t?
-                if #available(macOS 14.0, iOS 17.0, *) {
-                    pid = payload.crashDiagnostics?.first?.metaData.pid
-                }
                 // The `MXDiagnostic` payload may not include `crashDiagnostics`, but may instead contain `cpuExceptionDiagnostics`,
                 // `diskWriteExceptionDiagnostics`, or `hangDiagnostics`.
                 // For now, we are ignoring these.
@@ -177,9 +173,11 @@ public final class CrashCollection {
                     var stackTrace: [String]?
 
                     // Look up for NSException/C++ exception diagnostics data (name, reason, `userInfo` dictionary, stack trace)
-                    // by searching for the related crash diagnostics file using the provided crash event timestamp and/or the crashed process PID.
+                    // by searching for the related crash diagnostics file using the report time and the crashed process PID.
                     // The stored data was sanitized to remove any potential filename or email occurrences.
-                    if let diagnostic = try? CrashLogMessageExtractor().crashDiagnostic(for: payload.timeStampBegin, pid: pid)?.diagnosticData(), !diagnostic.isEmpty {
+                    let pid = (diagnosticMetaDataDict["pid"] as? NSNumber)?.int32Value
+                    if Self.canBeUncaughtExceptionCrash(signal: diagnosticMetaDataDict["signal"] as? Int),
+                       let diagnostic = try? CrashLogMessageExtractor().crashDiagnostic(forMetricKitReportAt: payload.timeStampBegin, pid: pid)?.diagnosticData(), !diagnostic.isEmpty {
                         // append the loaded crash diagnostics message if the `MXDiagnostic` already contains one
                         if let existingMessage = exceptionMessage, !existingMessage.isEmpty {
                             exceptionMessage = existingMessage + "\n\n---\n\n" + diagnostic.message
@@ -270,11 +268,18 @@ public final class CrashCollection {
     private static let watchdogEventCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz-")
     private static let visibilityCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz")
 
+    /// The values the crash pixels report by name, taken from iOS and macOS production crash pixels.
+    /// Keep in sync with the enums in the iOS and macOS pixel definitions.
+    static let knownWatchdogEvents: Set<String> = ["scene-create", "scene-update", "process-exit", "process-launch"]
+    /// "unknown" is a value the OS itself reports for ProcessVisibility.
+    static let knownVisibilities: Set<String> = ["background", "foreground", "unknown"]
+
     /// Builds the termination reason pixel parameters from an `MXCrashDiagnostic.terminationReason`.
     ///
-    /// Only short, validated tokens are kept, so free text from the OS (bundle identifiers,
+    /// Only values from known lists are kept, so free text from the OS (bundle identifiers,
     /// scene identifiers, PIDs) never reaches the pixel. Each parameter is "-1" when the
-    /// termination reason doesn't contain it, and "unknown" when it's present but can't be parsed.
+    /// termination reason doesn't contain it, "unknown" when it's present but can't be parsed,
+    /// and "other" when it parses but isn't in the parameter's known list.
     static func terminationReasonPixelParameters(from terminationReason: String?) -> [CrashReportPixelParameter: String] {
         guard let terminationReason, !terminationReason.isEmpty else {
             return [
@@ -289,32 +294,61 @@ public final class CrashCollection {
         return [
             .terminationReason: pixelTerminationReason(from: terminationReason),
             .watchdogEvent: validatedToken(firstCapture(of: watchdogEventRegex, in: terminationReason),
-                                           allowedCharacters: watchdogEventCharacters),
+                                           allowedCharacters: watchdogEventCharacters,
+                                           knownValues: knownWatchdogEvents),
             .watchdogLimit: pixelWatchdogLimit(from: terminationReason),
             .processVisibility: validatedToken(firstCapture(of: processVisibilityRegex, in: terminationReason),
-                                               allowedCharacters: visibilityCharacters),
+                                               allowedCharacters: visibilityCharacters,
+                                               knownValues: knownVisibilities),
             .watchdogVisibility: validatedToken(firstCapture(of: watchdogVisibilityRegex, in: terminationReason),
-                                                allowedCharacters: visibilityCharacters)
+                                                allowedCharacters: visibilityCharacters,
+                                                knownValues: knownVisibilities)
         ]
     }
+
+    /// The termination reasons the crash pixels report by name, taken from iOS and macOS production crash pixels.
+    /// Keep in sync with the `terminationReason` enum in the iOS and macOS pixel definitions.
+    static let knownPixelTerminationReasons: Set<String> = [
+        // RunningBoard format (domain 10 is the watchdog domain)
+        "domain10_0x8badf00d",       // watchdog timeout ("ate bad food")
+        "domain10_0x2bad45ec",       // unsafe work while the device was locked
+        "domain10_0x4badca11",
+        "domain10_0xc00010ff",       // thermal ("cool off")
+        // Namespace format
+        "springboard_0x8badf00d",    // watchdog timeout, older iOS versions
+        "runningboard_0xdead10cc",   // held a file or SQLite lock while suspended
+        "runningboard_0xd00d2bad",
+        "foundation_0x1",
+        "codesigning_0x2",
+        "libsystem_0x2",
+        "objc_0x1",
+        "signal_0x4",                // SIGILL
+        "signal_0x5",                // SIGTRAP
+        "signal_0x6",                // SIGABRT
+        "signal_0xa",                // SIGBUS
+        "signal_0xb"                 // SIGSEGV
+    ]
 
     /// Reduces an `MXCrashDiagnostic.terminationReason` to its namespace and code. Two formats are supported:
     /// - "Namespace SPRINGBOARD, Code 0x8badf00d, scene-update watchdog transgression" becomes "springboard_0x8badf00d".
     /// - "<RBSTerminateContext| domain:10 code:0x8BADF00D explanation:…>" becomes "domain10_0x8badf00d".
     ///
-    /// Only the namespace (or domain) and code are kept, so free text from the OS never reaches the pixel.
+    /// Only values in `knownPixelTerminationReasons` are reported, so free text from the OS never reaches the pixel.
     ///
-    /// - Returns: "-1" when the crash has no termination reason, "unknown" when it can't be parsed.
+    /// - Returns: The reduced reason when it's in `knownPixelTerminationReasons`, "other" when it parses but isn't,
+    ///   "-1" when the crash has no termination reason, and "unknown" when it can't be parsed.
     static func pixelTerminationReason(from terminationReason: String?) -> String {
         guard let terminationReason, !terminationReason.isEmpty else { return "-1" }
 
+        let reduced: String
         if case let (namespace, code)? = firstTwoCaptures(of: terminationReasonRegex, in: terminationReason) {
-            return "\(namespace)_\(code)".lowercased()
+            reduced = "\(namespace)_\(code)".lowercased()
+        } else if case let (domain, code)? = firstTwoCaptures(of: runningBoardTerminationReasonRegex, in: terminationReason) {
+            reduced = "domain\(domain)_\(code)".lowercased()
+        } else {
+            return "unknown"
         }
-        if case let (domain, code)? = firstTwoCaptures(of: runningBoardTerminationReasonRegex, in: terminationReason) {
-            return "domain\(domain)_\(code)".lowercased()
-        }
-        return "unknown"
+        return knownPixelTerminationReasons.contains(reduced) ? reduced : "other"
     }
 
     /// - Returns: "wall" when the watchdog's wall clock allowance ran out, "cpu" when its CPU time allowance ran out,
@@ -332,15 +366,16 @@ public final class CrashCollection {
         try? NSRegularExpression(pattern: "^\(key):[ \\t]*([^\\n]*)$", options: .anchorsMatchLines)
     }
 
-    /// - Returns: The lowercased value when it's 1–32 allowed characters, "-1" when there's no value, "unknown" otherwise.
-    private static func validatedToken(_ value: String?, allowedCharacters: CharacterSet) -> String {
+    /// - Returns: The lowercased value when it's in `knownValues`, "other" when it's 1–32 allowed characters but not known,
+    ///   "-1" when there's no value, "unknown" otherwise.
+    private static func validatedToken(_ value: String?, allowedCharacters: CharacterSet, knownValues: Set<String>) -> String {
         guard let value else { return "-1" }
 
         let token = value.trimmingCharacters(in: .whitespaces).lowercased()
         guard (1...32).contains(token.count), token.unicodeScalars.allSatisfy(allowedCharacters.contains) else {
             return "unknown"
         }
-        return token
+        return knownValues.contains(token) ? token : "other"
     }
 
     private static func firstCapture(of regex: NSRegularExpression?, in string: String) -> String? {
@@ -360,6 +395,16 @@ public final class CrashCollection {
             return nil
         }
         return (String(string[firstRange]), String(string[secondRange]))
+    }
+
+    // MARK: - Uncaught Exception Crash Detection
+
+    /// Uncaught NSException/C++ exceptions always terminate the process via `abort()`, i.e. with `SIGABRT`.
+    /// Reports for other signals (e.g. a segfault in a crash loop right after an exception crash) must not get
+    /// the saved exception diagnostics attached. An unknown signal is not used to reject the report.
+    static func canBeUncaughtExceptionCrash(signal: Int?) -> Bool {
+        guard let signal else { return true }
+        return signal == Int(SIGABRT)
     }
 
     // MARK: - Call Stack Tree Depth Limiting

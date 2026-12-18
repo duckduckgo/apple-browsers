@@ -125,9 +125,15 @@ final class AIChatContextualSheetCoordinator {
     let pageContextHandler: AIChatPageContextHandling
     private let tabURLPublishers: AIChatTabURLPublishers
     private var contextUpdateCancellable: AnyCancellable?
+    private var userReadFailureCancellable: AnyCancellable?
+    /// A user-requested page attach whose result hasn't arrived yet; automatic collection never sets it.
+    private var pendingUserPageRead: (isAwaiting: Bool, failure: PageContextExtractionOutcome?) = (false, nil)
+    private var pendingUserPageReadExpiry: DispatchWorkItem?
+    private let schedulePageReadExpiry: UTIAttachmentErrorSlot.Scheduler
     private var sessionEffectCancellable: AnyCancellable?
     weak var browserToolsOwner: Tab?
     var browserToolsService: AIChatBrowserToolsService?
+    var downloadMetadataStore: DownloadMetadataStore?
     var browserToolsPermissionPresenter: (any AIChatNativePermissionPresenting)?
     var browserToolScopeFactory: (@MainActor () -> BrowserToolScope?)?
     private(set) weak var browserToolsWebViewController: AIChatContextualWebViewController?
@@ -299,8 +305,12 @@ final class AIChatContextualSheetCoordinator {
          pixelHandler: AIChatContextualModePixelFiring = AIChatContextualModePixelHandler(),
          selectionJourneyScopeID: String = UUID().uuidString,
          selectionJourneyInstrumentation: DuckAISelectionJourneyInstrumenting? = nil,
-         tabAttachmentSource: MultiTabAttachmentSource? = nil) {
+         tabAttachmentSource: MultiTabAttachmentSource? = nil,
+         schedulePageReadExpiry: @escaping UTIAttachmentErrorSlot.Scheduler = {
+             DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
+         }) {
         self.tabAttachmentSource = tabAttachmentSource
+        self.schedulePageReadExpiry = schedulePageReadExpiry
         self.voiceSearchHelper = voiceSearchHelper
         self.aiChatSettings = aiChatSettings
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -384,6 +394,35 @@ final class AIChatContextualSheetCoordinator {
                       opensOntoSubmittedChat: Bool = false) async {
         let restoreURL = await vettedRestoreURL(restoreURL)
         await discardActiveChatIfDeleted()
+        presentPreparedSheet(from: presentingViewController, restoreURL: restoreURL, skippingAutoAttach: skippingAutoAttach,
+                             attachingPage: attachingPage, opensOntoSubmittedChat: opensOntoSubmittedChat)
+    }
+
+    func presentSheetWithLongPressImage(from presentingViewController: UIViewController,
+                                        canPresent: @MainActor () -> Bool,
+                                        load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) async -> Bool {
+        guard canDraftLongPressImage else { return false }
+        await discardActiveChatIfDeleted()
+        guard canPresent(), canDraftLongPressImage else { return false }
+
+        presentPreparedSheet(from: presentingViewController, skippingAutoAttach: true, promotingFloatingInput: true)
+        guard isSheetPresented, let persistentUTIHost else { return false }
+        persistentUTIHost.prepareLongPressImage(load: load)
+        persistentUTIHost.activateInput()
+        return true
+    }
+
+    private var canDraftLongPressImage: Bool {
+        isImmediateContextualUTIEnabled
+            && (!sessionState.hasActiveChat || persistentUTIHost?.activeConversationSupportsImageUpload == true)
+    }
+
+    private func presentPreparedSheet(from presentingViewController: UIViewController,
+                                      restoreURL: URL? = nil,
+                                      skippingAutoAttach: Bool,
+                                      attachingPage: Bool = false,
+                                      opensOntoSubmittedChat: Bool = false,
+                                      promotingFloatingInput: Bool = false) {
         sessionState.refreshAutoAttachSetting()
         sessionState.updateUnifiedToggleInputActive(isWebUTIEnabled, isImmediateContextual: isImmediateContextualUTIEnabled)
         clearStaleManualContextIfNeeded()
@@ -405,7 +444,9 @@ final class AIChatContextualSheetCoordinator {
 
         stopSessionTimer()
 
-        if let sheetViewController {
+        if promotingFloatingInput, isFloatingInputPresented {
+            promoteFloatingInputToSheet(opensOntoSubmittedChat: opensOntoSubmittedChat)
+        } else if let sheetViewController {
             presentExistingSheet(sheetViewController, from: presentingViewController,
                                  focusingInput: isCollectingPageContext)
         } else {
@@ -580,7 +621,7 @@ final class AIChatContextualSheetCoordinator {
 
     /// Hands the in-flight chat off from the floating input to the sheet, keeping the same input host
     /// so the prompt, attachments, model and user-script binding all survive.
-    func promoteFloatingInputToSheet() {
+    func promoteFloatingInputToSheet(opensOntoSubmittedChat: Bool = true) {
         guard let floatingInputViewController,
               let presentingViewController = floatingInputViewController.parent else { return }
 
@@ -599,7 +640,7 @@ final class AIChatContextualSheetCoordinator {
         if let sheetViewController {
             presentExistingSheet(sheetViewController, from: presentingViewController)
         } else {
-            presentNewSheet(from: presentingViewController, opensOntoSubmittedChat: true)
+            presentNewSheet(from: presentingViewController, opensOntoSubmittedChat: opensOntoSubmittedChat)
         }
     }
 
@@ -641,11 +682,40 @@ final class AIChatContextualSheetCoordinator {
     /// Explicit user request to attach the current page, as opposed to a passive auto-collect.
     private func requestManualPageContextAttach() {
         sessionState.beginManualAttach()
+        startUserPageRead()
         let didTrigger = pageContextHandler.triggerContextCollection(trigger: .userRequest)
         if !didTrigger {
             sessionState.cancelManualAttach()
+            finishUserPageRead(with: nil)
         }
         persistentUTIHost?.refreshTabAttachmentMenuIfNeeded()
+    }
+
+    /// The handler doesn't say which update a read produced, so the pending read expires once collection has timed out.
+    private func startUserPageRead() {
+        pendingUserPageRead = (true, nil)
+        pendingUserPageReadExpiry?.cancel()
+        let expiry = DispatchWorkItem { [weak self] in self?.endUserPageRead() }
+        pendingUserPageReadExpiry = expiry
+        schedulePageReadExpiry(Self.contextualContextCollectionTimeout + 1, expiry)
+    }
+
+    private func endUserPageRead() {
+        pendingUserPageRead = (false, nil)
+        pendingUserPageReadExpiry?.cancel()
+        pendingUserPageReadExpiry = nil
+    }
+
+    /// Only a read the user asked for explains a failure; any attached page ends a too-large error.
+    private func finishUserPageRead(with context: AIChatPageContext?) {
+        let (isAwaiting, failure) = pendingUserPageRead
+        endUserPageRead()
+        guard let host = persistentUTIHost else { return }
+        if context?.contextData.hasAttachedPage == true {
+            host.setPageTooLargeErrorShown(false)
+        } else if isAwaiting {
+            host.showPageReadError(PageContextAttachFailure(failure))
+        }
     }
 
     /// Returns whether an extraction that can put a chip on the input is now under way.
@@ -1184,7 +1254,8 @@ private extension AIChatContextualSheetCoordinator {
             tabAttachmentSource: tabAttachmentSource,
             duckAIWideEventInstrumentation: DefaultDuckAIWideEventInstrumentation(wideEvent: AppDependencyProvider.shared.wideEvent,
                                                                                   usageContextProvider: usageContextProvider),
-            isCurrentPageAttachInProgress: { [weak self] in self?.sessionState.isPageContextAttachInProgress ?? false }
+            isCurrentPageAttachInProgress: { [weak self] in self?.sessionState.isPageContextAttachInProgress ?? false },
+            featureFlagger: featureFlagger
         )
         host.onAttachRequested = { [weak self] in
             self?.requestManualPageContextAttach()
@@ -1261,6 +1332,13 @@ private extension AIChatContextualSheetCoordinator {
     func startObservingContextUpdates() {
         guard contextUpdateCancellable == nil else { return }
 
+        userReadFailureCancellable = pageContextHandler.userReadFailurePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] failure in
+                guard self?.pendingUserPageRead.isAwaiting == true else { return }
+                self?.pendingUserPageRead.failure = failure
+            }
+
         contextUpdateCancellable = pageContextHandler.contextPublisher
             .dropFirst()
             .receive(on: DispatchQueue.main)
@@ -1273,10 +1351,13 @@ private extension AIChatContextualSheetCoordinator {
     func stopObservingContextUpdates() {
         contextUpdateCancellable?.cancel()
         contextUpdateCancellable = nil
+        userReadFailureCancellable = nil
+        endUserPageRead()
     }
 
     func handleContextDataUpdate(_ context: AIChatPageContext?) {
         sessionState.updateContext(context)
+        finishUserPageRead(with: context)
         persistentUTIHost?.refreshTabAttachmentMenuIfNeeded()
     }
 
@@ -1372,7 +1453,9 @@ private extension AIChatContextualSheetCoordinator {
     func makeWebViewController() -> AIChatContextualWebViewController {
         let downloadsDirectoryHandler = DownloadsDirectoryHandler()
         downloadsDirectoryHandler.createDownloadsDirectoryIfNeeded()
-        let downloadHandler = makeDownloadHandler(downloadsPath: downloadsDirectoryHandler.downloadsDirectory)
+        let downloadHandler = makeDownloadHandler(downloadsPath: downloadsDirectoryHandler.downloadsDirectory, onBeginWrite: { [weak downloadMetadataStore] fileName in
+            downloadMetadataStore?.beginUnindexedWrite(fileName: fileName)
+        })
 
         let contextualUTIFeature = ContextualUnifiedToggleInputFeature(
             isAvailable: isWebUTIEnabled,
@@ -1641,12 +1724,7 @@ extension AIChatContextualSheetCoordinator: AIChatContextualSheetViewControllerD
     }
 
     func aiChatContextualSheetViewControllerDidRequestAttachPage(_ viewController: AIChatContextualSheetViewController) {
-        sessionState.beginManualAttach()
-        let didTrigger = pageContextHandler.triggerContextCollection(trigger: .userRequest)
-        if !didTrigger {
-            sessionState.cancelManualAttach()
-        }
-        persistentUTIHost?.refreshTabAttachmentMenuIfNeeded()
+        requestManualPageContextAttach()
     }
 
     func aiChatContextualSheetViewControllerDidRequestRemoveChip(_ viewController: AIChatContextualSheetViewController) {

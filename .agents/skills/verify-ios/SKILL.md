@@ -123,7 +123,7 @@ def run(ios):
     ios.expect_wide_event("data-clearing", status="SUCCESS")
 ```
 
-`examples/` shows how to drive the harness (t1–t13, listed in [features/](features/README.md)); start from the closest.
+`examples/` shows how to drive the harness (t1–t14, listed in [features/](features/README.md)); start from the closest.
 
 **Starting state:** `PROFILE` takes [launch profile keys](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys)
 ([rules](features/shared-steps.md#starting-state-profile)). Prefer a key to tapping through Settings or the Debug menu.
@@ -197,7 +197,8 @@ plus `nth=<n>` when several match (otherwise the action fails with AMBIGUOUS; it
 binary's sha256 per device as verified at launch, pinned flags, capture conditions including language and locale,
 each device's `app.log`, skill sha256, Xcode, simulators, live services and live hosts seen, video per device, rerun
 command), `report.md`, and per device `recording.mp4`, `transcript.jsonl`, your screenshots, `final.png`,
-`final-snapshot.txt`, `app.log`, `pixels.json`, `pixels.ndjson` (raw), `wide-events.json`, `result.json`.
+`final-snapshot.txt`, `app.log`, `pixels.json`, `pixels.ndjson` (raw), `wide-events.json`, `result.json`,
+`trace.jsonl` (step timings; `python3 .agents/apple-verify-trace/vtrace.py <trace>` sums them).
 Then PR-ready images: per device `key-frames.png` and `poster.png` (the video's last frame), `devices.png` (final
 screens side by side), with `--base` `before-after-<device>.png`; and `index.html`, the entry page (inline videos,
 key frames, checks with failures first, telemetry, details). An image not drawn is a Problem (exit 2).
@@ -334,7 +335,7 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 | `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `steps.py`, `compare.py` (`--base`), `device.py`, `driver.py` |
 | `lib/*.sh` | runner start and running-binary sha256, called by the library |
 | `runner/` | Swift XCUITest runner, XcodeGen spec and generated project; regenerate with `cd runner && xcodegen generate` |
-| `examples/` | worked proofs t1–t13, harness examples |
+| `examples/` | worked proofs t1–t14, harness examples |
 | `tests/` | `test_*.py` (no simulator), `must_fail.py` (refusals and build identity, as a proof) |
 | `fixture/` | local test pages |
 | `features/` | the feature map |

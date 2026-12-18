@@ -125,7 +125,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Provider for creating extension-specific message handlers.
     public private(set) var handlerProvider: WebExtensionHandlerProviding?
 
-    private let storedNativeMessagingHandler: WebExtensionNativeMessagingHandling?
+    let storedNativeMessagingHandler: WebExtensionNativeMessagingHandling?
     private let isNativeMessagingEnabled: @MainActor () -> Bool
 
     /// Talks to native messaging hosts. `nil` where hosts are unavailable, such as on iOS, or while native messaging is off.
@@ -156,7 +156,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     private var updateDisabledExtensionCache: [String: WKWebExtension] = [:]
 
-    /// Parsed extensions captured by `unloadAllExtensions()` so that `reloadInstalledExtensions()`
+    /// Parsed extensions captured by `unloadAllExtensions()` or `unloadEmbeddedExtensions()` so that `reloadInstalledExtensions()`
     /// can re-create their contexts without re-reading and re-parsing them from disk. Cleared once
     /// consumed by a reload.
     private var unloadedExtensionsCache: [String: WKWebExtension] = [:]
@@ -225,6 +225,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Answers `chrome.idle.queryState` for extension pages.
     private let idleHandler = WebExtensionIdleMessageHandler()
     private let clipboardReadHandler: WebExtensionClipboardReadMessageHandler
+    /// Answers `navigator.credentials.get` for the extensions allowed to use their service's passkeys.
+    private let passkeyHandler: WebExtensionPasskeyMessageHandler
     private let downloadHandler: WebExtensionDownloadMessageHandler
 
     /// Answers `chrome.privacy.services` calls for extension pages.
@@ -346,6 +348,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         clipboardReadHandler = WebExtensionClipboardReadMessageHandler()
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             clipboardReadHandler, contentWorld: .page, name: WebExtensionAPIStubScript.clipboardReadMessageHandlerName)
+        passkeyHandler = WebExtensionPasskeyMessageHandler()
+        controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
+            passkeyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.passkeyMessageHandlerName)
         // `chrome.privacy.services` settings are kept by the app, which decides who controls each one.
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             privacyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.privacyMessageHandlerName)
@@ -375,7 +380,15 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                                                    isInspectable: configuration.isInspectable,
                                                    permissionController: permissionController,
                                                    isPermissionEnforcementEnabled: isPermissionEnforcementEnabled,
-                                                   baseURLProvider: baseURLPolicy.baseURL, installationStore: installationStore)
+                                                   baseURLProvider: { identifier, webExtension in
+                                                       // NordPass's server accepts sign-in only from Safari's origin.
+                                                       guard webExtension.chromeExtensionIdentifier == ChromeWebStoreID.nordPass.rawValue else {
+                                                           return baseURLPolicy.baseURL(for: identifier, webExtension: webExtension)
+                                                       }
+                                                       // `baseURL` rejects a scheme WebKit doesn't know.
+                                                       WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
+                                                       return URL(string: "\(URL.NavigationalScheme.safariWebExtension.separated())\(identifier.lowercased())/")
+                                                   }, installationStore: installationStore)
         self.lifecycleDelegate = lifecycleDelegate
         self.internalSiteHandler = internalSiteHandler
         self.pixelFiring = pixelFiring
@@ -443,6 +456,11 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         privacyHandler.store = privacySettings
         clipboardReadHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
         clipboardReadHandler.hasPermission = { [weak self] in self?.permissionController?.isGranted(.clipboardRead, to: $0.uniqueIdentifier) == true }
+        passkeyHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
+        passkeyHandler.chromeWebStoreIdentifier = { [weak self] context in
+            let storeIdentity = self?.installationStore.installedExtension(withUniqueIdentifier: context.uniqueIdentifier)?.storeIdentity
+            return storeIdentity?.store == .chromeWebStore ? storeIdentity?.id : nil
+        }
         privacyHandler.extensionIdentifier = { [weak self] url in
             self?.extensionContext(for: url)?.uniqueIdentifier
         }
@@ -825,11 +843,22 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
     @MainActor
     public func unloadAllExtensions() {
+        unloadForDataClearing(controller.extensionContexts)
+    }
+
+    @MainActor
+    public func unloadEmbeddedExtensions() {
+        unloadForDataClearing(controller.extensionContexts.filter {
+            installationStore.installedExtension(withUniqueIdentifier: $0.uniqueIdentifier)?.isEmbedded == true
+        })
+    }
+
+    @MainActor
+    private func unloadForDataClearing(_ contexts: Set<WKWebExtensionContext>) {
         extensionUpdateGenerations.removeAll()
         updateInstaller?.cancelStartup()
         isDataClearingReloadPending = true
-        let contexts = controller.extensionContexts
-        Logger.webExtensions.debug("🔄 Unloading all extensions from memory (count: \(contexts.count))")
+        Logger.webExtensions.debug("🔄 Unloading extensions from memory (count: \(contexts.count))")
 
         var successCount = 0
         var failureCount = 0
@@ -1432,7 +1461,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         return summary
     }
 
-    /// Reloads the extensions that the most recent `unloadAllExtensions()` removed, reusing the
+    /// Reloads the extensions that the most recent unload for data clearing removed, reusing the
     /// parsed `WKWebExtension` objects captured at unload time. This deliberately skips the disk
     /// resolution, manifest parsing, installed-store reads and orphaned-file cleanup performed by
     /// `loadInstalledExtensions()`; the only retained work is the `controller.load` that restarts
@@ -1446,6 +1475,12 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         extensionUpdateGenerations.removeAll()
         await updateInstaller?.cancelAndWait()
         guard !unloadedExtensionsCache.isEmpty else {
+            if isDataClearingReloadPending, !controller.extensionContexts.isEmpty {
+                // The unload kept every loaded extension (store extensions stay loaded), so there is nothing to restore.
+                isDataClearingReloadPending = false
+                dataClearingReloadIdentifiers.removeAll()
+                return
+            }
             await loadInstalledExtensions()
             return
         }
@@ -1707,6 +1742,13 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     public func handleClipboardReadMessage(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         replyHandler(clipboardReadHandler.readText(for: message), nil)
+    }
+
+    /// Answers a passkey request from an extension page in a tab, where the controller's own message
+    /// handlers are not installed.
+    @MainActor
+    public func handlePasskeyMessage(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        passkeyHandler.reply(to: message, replyHandler: replyHandler)
     }
 
     /// Answers a `chrome.privacy.services` call from an extension page in a tab, where the

@@ -568,6 +568,7 @@ class BarsAnimatorFloatingTests: XCTestCase {
 
         XCTAssertEqual(sut.barsState, .hidden)
         XCTAssertEqual(delegate.receivedMessages.last, .setBarsVisibility(0))
+        XCTAssertEqual(delegate.hideTriggers, [.scroll])
         XCTAssertTrue(delegate.lastVisibilityUpdateWasAnimated)
         // No explicit duration override: the delegate scales the morph duration itself from how
         // much of the transition this jump skipped, so a full-travel jump gets the full morph.
@@ -690,6 +691,7 @@ class BarsAnimatorFloatingTests: XCTestCase {
 
         sut.didFinishScrolling(in: scrollView, velocity: BarsAnimator.Metrics.floatingVelocityCommitThreshold + 0.1)
 
+        XCTAssertEqual(delegate.hideTriggers, [.scroll])
         XCTAssertEqual(sut.barsState, .hidden)
         XCTAssertEqual(delegate.receivedMessages.last, .setBarsVisibility(0.0))
     }
@@ -895,9 +897,16 @@ private class BrowserChromeDelegateMock: BrowserChromeDelegate {
     }
 
     var lastAnimationDuration: CGFloat?
+    private(set) var hideTriggers: [BrowserChromeHideTrigger] = []
     var lastVisibilityUpdateWasAnimated = false
 
-    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+    func setBarsVisibility(_ percent: CGFloat,
+                           animated: Bool,
+                           animationDuration: CGFloat?,
+                           hideTrigger: BrowserChromeHideTrigger?) {
+        if let hideTrigger {
+            hideTriggers.append(hideTrigger)
+        }
         lastAnimationDuration = animationDuration
         lastVisibilityUpdateWasAnimated = animated
         setBarsVisibility(percent, animated: animated)
@@ -1140,6 +1149,81 @@ class BarsAnimatorShortPageTests: XCTestCase {
 
             XCTAssertTrue(delegate.receivedMessages.isEmpty, "scrollable height \(scrollableHeight)")
         }
+    }
+
+    func testWhenUserHidesBarsOnAPageThatFitsThenTheyStayHiddenUntilRevealed() {
+        for isFloating in [false, true] {
+            let manager = BrowserChromeManager()
+            let delegate = makeLegacyDelegate()
+            delegate.isFloatingChromeEnabled = isFloating
+            manager.delegate = delegate
+            let scrollView = mockShortScrollView(scrollableHeight: 0)
+            manager.attach(to: scrollView)
+
+            XCTAssertTrue(manager.hideBarsByUser(in: scrollView))
+            scrollView.contentSize.height -= 10
+
+            XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0)])
+            XCTAssertEqual(delegate.hideTriggers, [.menu])
+            XCTAssertTrue(manager.scrollViewShouldScrollToTop(scrollView))
+            XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0)])
+            manager.reset()
+            XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0), .setBarsVisibility(1)])
+        }
+    }
+
+    func testMenuHideSurvivesDraggingZoomingAndDecelerationUntilExplicitReveal() {
+        final class DraggingScrollView: UIScrollView {
+            var simulatesDrag = true
+            override var isDragging: Bool { simulatesDrag }
+            override var isTracking: Bool { simulatesDrag }
+            override var isDecelerating: Bool { !simulatesDrag }
+        }
+
+        for isFloating in [false, true] {
+            let manager = BrowserChromeManager()
+            let delegate = makeLegacyDelegate()
+            delegate.isFloatingChromeEnabled = isFloating
+            manager.delegate = delegate
+            let scrollView = DraggingScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+            scrollView.contentSize = CGSize(width: 300, height: 2_000)
+            scrollView.contentOffset.y = 300
+            manager.attach(to: scrollView)
+
+            XCTAssertTrue(manager.hideBarsByUser(in: scrollView))
+            var targetOffset = CGPoint.zero
+            manager.scrollViewWillBeginDragging(scrollView)
+            scrollView.contentOffset.y = 150
+            manager.scrollViewDidScroll(scrollView)
+            manager.scrollViewWillEndDragging(scrollView, withVelocity: CGPoint(x: 0, y: -1), targetContentOffset: &targetOffset)
+            manager.scrollViewDidZoom(scrollView)
+            scrollView.simulatesDrag = false
+            manager.scrollViewDidEndDragging(scrollView, willDecelerate: true)
+            XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0)])
+            XCTAssertTrue(manager.isHiddenByUser)
+
+            manager.reset()
+            scrollView.contentOffset.y = 120
+            manager.scrollViewDidScroll(scrollView)
+            manager.scrollViewDidEndDecelerating(scrollView)
+            XCTAssertFalse(manager.isHiddenByUser)
+            XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0), .setBarsVisibility(1)])
+        }
+    }
+
+    func testWhenAnotherTabIsAttachedThenAnOldHideRequestCannotHideItsBars() {
+        let manager = BrowserChromeManager()
+        let delegate = makeLegacyDelegate()
+        manager.delegate = delegate
+        let previousScrollView = mockShortScrollView(scrollableHeight: 0)
+        let currentScrollView = mockShortScrollView(scrollableHeight: 0)
+        manager.attach(to: previousScrollView)
+        XCTAssertTrue(manager.hideBarsByUser(in: previousScrollView))
+
+        manager.attach(to: currentScrollView)
+        manager.reset(animated: false)
+        XCTAssertFalse(manager.hideBarsByUser(in: previousScrollView))
+        XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0), .setBarsVisibility(1)])
     }
 
     func testWhenHidingTheChromeMakesAShortPageFitThenTheSameDragDoesNotRevealIt() {

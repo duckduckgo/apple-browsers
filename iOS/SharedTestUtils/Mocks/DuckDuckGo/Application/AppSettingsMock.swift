@@ -38,6 +38,8 @@ class AppSettingsMock: AppSettings {
 
     var keepAddressBarVisibleOnIPad: Bool = false
 
+    var showHomeButtonOnIPad: Bool = false
+
     var currentRefreshButtonPosition: DuckDuckGo.RefreshButtonPosition = .addressBar
 
     var showFullSiteAddress: Bool = false
@@ -99,7 +101,6 @@ class AppSettingsMock: AppSettings {
     }
 
     var crashCollectionOptInStatus: CrashCollectionOptInStatus = .undetermined
-    var crashCollectionShouldRevertOptedInStatusTrigger: Int = 0
 
     var newTabPageSectionsEnabled: Bool = false
 

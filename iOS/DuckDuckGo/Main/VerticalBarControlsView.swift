@@ -38,8 +38,6 @@ final class VerticalBarControlsView: UIView {
     /// Buttons that share one capsule. A single button is a circle.
     struct ButtonGroup {
         let buttons: [UIView]
-        /// Moves into the More menu, with the bottom controls, when the keyboard leaves no room for the groups below it.
-        var foldsIntoOverflow = false
     }
 
     struct Buttons {
@@ -60,7 +58,7 @@ final class VerticalBarControlsView: UIView {
     private var buttons = Buttons(top: [], bottom: [])
     private var topCapsules: [Capsule] = []
     private var bottomCapsules: [Capsule] = []
-    /// What the More button offers: the bottom controls, after any top groups folded into it.
+    /// What the More button offers: the bottom controls, while they don't fit.
     private var overflowViews: [UIView] = []
 
     /// Stands in for the bottom controls when the keyboard leaves no room for them.
@@ -125,13 +123,9 @@ final class VerticalBarControlsView: UIView {
         return false
     }
 
-    /// Like Safari, iPhone Duo's inner screen shows the status bar along the top unless the Debug menu keeps the vertical bar.
-    /// The Debug menu can also show it along the top of the front screen, so web pages get its full width.
+    /// The Debug menu can show the status bar along the top of iPhone Duo's inner screen, as in Safari.
     static func isVerticalBarDisabled(in view: UIView, duoSupportSettings: any KeyedStoring<DuoSupportDebugKeys>) -> Bool {
-        if BrowserToolbarView.isOnLargePhoneScreen(view) {
-            return !duoSupportSettings.keepsVerticalBarOnInnerScreen
-        }
-        return duoSupportSettings.showsHorizontalStatusBarWhenBrowsing
+        BrowserToolbarView.isOnLargePhoneScreen(view) && !duoSupportSettings.keepsVerticalBarOnInnerScreen
     }
 
     /// Fills the top capsules with a colour, for a prominent action such as the tab switcher's Done.
@@ -185,35 +179,21 @@ final class VerticalBarControlsView: UIView {
         let topSizes = topCapsules.map(Self.capsuleSize)
         let bottomSizes = bottomCapsules.map(Self.capsuleSize)
         let overflowHeight = Self.capsuleSize(of: overflowStack).height
-        let bottomViews = buttons.bottom.flatMap(\.buttons)
-        let foldable = buttons.top.map(\.foldsIntoOverflow)
+        let topHeight = Self.stackedHeight(topSizes.map(\.height))
 
-        func fits(topShown: [Bool], bottomHeight: CGFloat) -> Bool {
-            let topHeight = Self.stackedHeight(zip(topSizes, topShown).filter(\.1).map(\.0.height))
+        func fits(bottomHeight: CGFloat) -> Bool {
             let gap = topHeight > 0 && bottomHeight > 0 ? Metrics.edgePadding : 0
             return topHeight + gap + bottomHeight <= available
         }
 
-        let allTop = Array(repeating: true, count: topCapsules.count)
-        var topShown = allTop
-        let bottomFits = fits(topShown: allTop, bottomHeight: Self.stackedHeight(bottomSizes.map(\.height)))
-        var overflowFits = true
-        if bottomFits {
-            overflowViews = []
-        } else if !foldable.contains(true) || fits(topShown: allTop, bottomHeight: overflowHeight) {
-            overflowViews = bottomViews
-            overflowFits = fits(topShown: allTop, bottomHeight: overflowHeight)
-        } else {
-            topShown = foldable.map { !$0 }
-            overflowViews = zip(buttons.top, foldable).filter(\.1).flatMap(\.0.buttons) + bottomViews
-            overflowFits = fits(topShown: topShown, bottomHeight: overflowHeight)
-        }
+        let bottomFits = fits(bottomHeight: Self.stackedHeight(bottomSizes.map(\.height)))
+        overflowViews = bottomFits ? [] : buttons.bottom.flatMap(\.buttons)
+        let overflowFits = bottomFits || fits(bottomHeight: overflowHeight)
 
         var nextTop = topTop
         for (index, capsule) in topCapsules.enumerated() {
             place(capsule.view, around: capsule.stack, size: topSizes[index], centerX: column.midX, top: nextTop)
-            capsule.view.alpha = topShown[index] ? 1 : 0
-            if topShown[index] { nextTop += topSizes[index].height + Metrics.edgePadding }
+            nextTop += topSizes[index].height + Metrics.edgePadding
         }
 
         var nextBottom = bottomBottom

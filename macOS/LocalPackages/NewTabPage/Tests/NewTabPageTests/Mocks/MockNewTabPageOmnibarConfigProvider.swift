@@ -231,15 +231,6 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
         $isAttachTabsEnabled.removeDuplicates().eraseToAnyPublisher()
     }
 
-    @Published var isVoiceChatAccessEnabled: Bool = false
-
-    /// Mirrors the real `NewTabPageOmnibarConfigProvider.isVoiceChatAccessEnabledPublisher`
-    /// shape — emits the current value on subscribe (so `NewTabPageOmnibarClient.notifyConfigUpdated`
-    /// fires on init) and then de-duplicates subsequent flag flips.
-    var isVoiceChatAccessEnabledPublisher: AnyPublisher<Bool, Never> {
-        $isVoiceChatAccessEnabled.removeDuplicates().eraseToAnyPublisher()
-    }
-
     @Published var showAskAiSuggestion: Bool = true
 
     var showAskAiSuggestionPublisher: AnyPublisher<Bool, Never> {

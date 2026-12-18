@@ -689,6 +689,11 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     @MainActor
+    func setBrowserMenuAttachmentChatProvider(_ provider: @escaping () -> Bool) {
+        handler.isBrowserMenuAttachmentChat = provider
+    }
+
+    @MainActor
     func connectInitialPromptSession(_ session: AIChatInitialPromptSession) {
         handler.connectInitialPromptSession(session)
     }

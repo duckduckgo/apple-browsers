@@ -18,7 +18,7 @@
     "aichat_usage_warning_approaching_shown": {
         "description": "Fires when the approaching-limit card appears under the Duck.ai input. One per appearance: re-expanding the input reports again, while a refresh that only fills in the card's CTA does not.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -40,7 +40,7 @@
     "aichat_usage_warning_approaching_dismissed": {
         "description": "Fires when the user closes the approaching-limit card with its close button. Not a terminal outcome: the input session carries on, and a prompt sent afterwards is still reported against this exposure.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -62,7 +62,7 @@
     "aichat_usage_warning_approaching_prompt_submitted": {
         "description": "Fires for the first prompt the user sends after seeing the approaching-limit card, in the same input session. Once per exposure.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -84,7 +84,7 @@
     "aichat_usage_warning_approaching_model_switched": {
         "description": "Fires when the user changes model themselves after seeing the approaching-limit card, in the same input session. Once per exposure, and never for the switch the card's own CTA performs - that reports aichat_usage_warning_switch_model_tapped instead.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -106,7 +106,7 @@
     "aichat_usage_warning_approaching_abandoned": {
         "description": "Fires when the input session ends after an approaching-limit card with no follow-through: no prompt, no model change and no CTA taken.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -128,7 +128,7 @@
     "aichat_usage_warning_limit_reached_shown": {
         "description": "Fires when the limit-reached card appears under the Duck.ai input. One per appearance.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -144,7 +144,7 @@
     "aichat_usage_warning_limit_reached_prompt_submitted": {
         "description": "Fires for the first prompt the user sends after seeing the limit-reached card, in the same input session. Once per exposure.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -160,7 +160,7 @@
     "aichat_usage_warning_limit_reached_model_switched": {
         "description": "Fires when the user changes model themselves after seeing the limit-reached card, in the same input session. Once per exposure.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -176,7 +176,7 @@
     "aichat_usage_warning_limit_reached_abandoned": {
         "description": "Fires when the input session ends after a limit-reached card with no follow-through: no prompt, no model change and no CTA taken.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -192,7 +192,7 @@
     "aichat_usage_warning_switch_model_tapped": {
         "description": "Fires when the user taps the card's model-switch CTA. In practice this is the approaching-limit card's Switch button; the rung is absent when a card without one offers it.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -214,7 +214,7 @@
     "aichat_usage_warning_upsell_tapped": {
         "description": "Fires when the user taps the card's subscription CTA (Try for free / Subscribe), offered on a limit-reached card to a user without a paid tier.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -230,7 +230,7 @@
     "aichat_usage_warning_weekly_limit_tapped": {
         "description": "Fires when the user taps Start Using Weekly Limit on the daily limit-reached card. Counts as follow-through for the exposure, so no aichat_usage_warning_limit_reached_abandoned follows it.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -246,7 +246,7 @@
     "aichat_high_usage_model_notice_shown": {
         "description": "Fires when the high-usage model notice appears under the Duck.ai input. Keyed off the selected model rather than an allowance, and shown once per model until dismissed.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -261,7 +261,7 @@
     "aichat_high_usage_model_notice_dismissed": {
         "description": "Fires when the user closes the high-usage model notice with its close button, which retires it for that model.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -276,7 +276,7 @@
     "aichat_high_usage_model_notice_prompt_submitted": {
         "description": "Fires for the first prompt the user sends after seeing the high-usage model notice, in the same input session. Once per exposure.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -291,7 +291,7 @@
     "aichat_high_usage_model_notice_model_switched": {
         "description": "Fires when the user changes model after seeing the high-usage model notice, in the same input session. The notice's reason for existing, so worth reading against its impressions.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -306,7 +306,7 @@
     "aichat_high_usage_model_notice_abandoned": {
         "description": "Fires when the input session ends after a high-usage model notice with no follow-through: no prompt and no model change.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",

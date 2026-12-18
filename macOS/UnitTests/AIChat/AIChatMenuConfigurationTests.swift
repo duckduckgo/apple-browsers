@@ -67,15 +67,6 @@ class AIChatMenuConfigurationTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testShouldDisplayApplicationMenuShortcut() {
-        remoteSettings.isAIChatEnabled = true
-        mockStorage.isAIFeaturesEnabled = true
-        featureFlagger.featuresStub["aiChatMainMenuShortcut"] = true
-        let result = configuration.shouldDisplayApplicationMenuShortcut
-
-        XCTAssertTrue(result, "Application menu shortcut should be displayed when AI Chat is enabled.")
-    }
-
     func testShouldDisplayAddressBarShortcut() {
         mockStorage.showShortcutInAddressBar = true
         let result = configuration.shouldDisplayAddressBarShortcut
@@ -175,16 +166,6 @@ class AIChatMenuConfigurationTests: XCTestCase {
         let result = configuration.shouldDisplayAddressBarShortcut
 
         XCTAssertTrue(result, "Address bar shortcut should be displayed when both remote flag and storage are true.")
-    }
-
-    func testShouldDisplayApplicationMenuShortcutWhenRemoteFlagAndStorageAreTrue() {
-        remoteSettings.isAIChatEnabled = true
-        mockStorage.isAIFeaturesEnabled = true
-        featureFlagger.featuresStub["aiChatMainMenuShortcut"] = true
-
-        let result = configuration.shouldDisplayApplicationMenuShortcut
-
-        XCTAssertTrue(result, "Application menu shortcut should be displayed when AI Chat is enabled remotely and locally.")
     }
 
     func testShouldDisplayNewTabPageShortcutWhenStorageIsTrue() {

@@ -36,6 +36,7 @@ import PrivacyConfig
 import Subscription
 import SwiftUI
 import VPN
+import WebExtensions
 
 protocol OptionsButtonMenuDelegate: AnyObject {
 
@@ -54,6 +55,7 @@ protocol OptionsButtonMenuDelegate: AnyObject {
     func optionsButtonMenuRequestedPreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedAppearancePreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedAccessibilityPreferences(_ menu: NSMenu)
+    func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedDataBrokerProtection(_ menu: NSMenu)
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu)
     func optionsButtonMenuRequestedWinBackOfferPurchasePage(_ menu: NSMenu)
@@ -80,6 +82,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     private let emailManager: EmailManager
     private let fireproofDomains: FireproofDomains
     private let passwordManagerCoordinator: PasswordManagerCoordinating
+    private let webExtensionAvailability: WebExtensionAvailabilityProviding
     private let internalUserDecider: InternalUserDecider
     @MainActor
     private lazy var sharingMenu: NSMenu = SharingMenu(title: UserText.shareMenuItem, location: .moreOptionsMenu, delegate: self)
@@ -146,6 +149,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
          syncDeviceButtonModel: SyncDeviceButtonModel = SyncDeviceButtonModel(),
          freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
          winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager,
+         webExtensionAvailability: WebExtensionAvailabilityProviding = NSApp.delegateTyped.webExtensionAvailability,
          addToDockMenuAction: AddToDockMenuAction) {
 
         self.addToDockMenuAction = addToDockMenuAction
@@ -177,6 +181,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         self.isFireWindowDefault = isFireWindowDefault
         self.syncDeviceButtonModel = syncDeviceButtonModel
         self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
+        self.webExtensionAvailability = webExtensionAvailability
 
         super.init(title: "")
 
@@ -248,8 +253,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
         zoomMenuItem.submenu = ZoomSubMenu(targetting: self,
                                            tabCollectionViewModel: tabCollectionViewModel,
-                                           moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider,
-                                           featureFlagger: featureFlagger)
+                                           moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
         addItem(zoomMenuItem)
 
         addItem(NSMenuItem.separator())
@@ -271,7 +275,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
         let helpItem = NSMenuItem(title: UserText.mainMenuHelp, action: nil, keyEquivalent: "")
             .withImage(moreOptionsMenuIconsProvider.helpIcon, visibleOnMacOS27: true)
-        helpItem.submenu = HelpSubMenu(targetting: self, featureFlagger: featureFlagger)
+        helpItem.submenu = HelpSubMenu(targetting: self)
         addItem(helpItem)
 
         let preferencesItem = NSMenuItem(title: UserText.settings, action: #selector(openPreferences(_:)), keyEquivalent: "")
@@ -422,6 +426,10 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
     @objc func openAccessibilityPreferences(_ sender: NSMenuItem) {
         actionDelegate?.optionsButtonMenuRequestedAccessibilityPreferences(self)
+    }
+
+    @objc func openExtensionsPreferences(_ sender: NSMenuItem) {
+        actionDelegate?.optionsButtonMenuRequestedExtensionsPreferences(self)
     }
 
     @objc func openSubscriptionPurchasePage(_ sender: NSMenuItem) {
@@ -596,18 +604,6 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
             addItem(burnerWindowItem)
         }
 
-        // New Duck.ai Chat — shown only when the full Duck.ai submenu (more options FF) is off
-        if aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature &&
-            !aiChatMenuConfiguration.shouldDisplayMoreOptionsMenuShortcut {
-            let aiChatItem = NSMenuItem(title: UserText.newAIChatMenuItem,
-                                        action: #selector(newAiChat(_:)),
-                                        target: self)
-            aiChatItem.keyEquivalent = "n"
-            aiChatItem.keyEquivalentModifierMask = [.command, .option]
-            aiChatItem.withImage(moreOptionsMenuIconsProvider.newAIChatIcon, visibleOnMacOS27: true)
-            addItem(aiChatItem)
-        }
-
         addItem(NSMenuItem.separator())
     }
 
@@ -621,12 +617,16 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
             windowControllersManager: Application.appDelegate.windowControllersManager,
             aiChatSyncCleaner: { Application.appDelegate.aiChatSyncCleaner }
         )
-        return AIChatMenu(suggestionsReader: aiChatSuggestionsReader, actions: actions, maxChatItems: 8, origin: .moreOptionsMenu)
+        return AIChatMenu(suggestionsReader: aiChatSuggestionsReader,
+                          actions: actions,
+                          chatImport: Application.appDelegate.aiChatImportAction,
+                          maxChatItems: 8,
+                          origin: .moreOptionsMenu)
     }
 
     @MainActor
     private func addUtilityItems() {
-        if aiChatMenuConfiguration.shouldDisplayMoreOptionsMenuShortcut {
+        if aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature {
             let aiChatItem = NSMenuItem(title: "Duck.ai", action: #selector(newAiChat), keyEquivalent: "n")
             aiChatItem.keyEquivalentModifierMask = [.command, .option]
             aiChatItem.withImage(DesignSystemImages.Glyphs.Size12.duckAi, visibleOnMacOS27: true)
@@ -638,8 +638,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         let bookmarksSubMenu = BookmarksSubMenu(targetting: self,
                                                 tabCollectionViewModel: tabCollectionViewModel,
                                                 bookmarkManager: bookmarkManager,
-                                                moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider,
-                                                featureFlagger: featureFlagger)
+                                                moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
 
         addItem(withTitle: UserText.bookmarks, action: #selector(openBookmarks), keyEquivalent: "")
             .targetting(self)
@@ -656,21 +655,26 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
                 HistoryMenu(
                     location: .moreOptionsMenu,
                     historyGroupingDataSource: historyCoordinator,
-                    recentlyClosedCoordinator: recentlyClosedCoordinator,
-                    featureFlagger: featureFlagger
+                    recentlyClosedCoordinator: recentlyClosedCoordinator
                 )
             )
 
         let loginsSubMenu = LoginsSubMenu(targetting: self,
                                           passwordManagerCoordinator: passwordManagerCoordinator,
-                                          moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider,
-                                          featureFlagger: featureFlagger)
+                                          moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
 
         addItem(withTitle: UserText.passwordManagementTitle, action: #selector(openAutofillWithAllItems), keyEquivalent: "")
             .targetting(self)
             .withImage(moreOptionsMenuIconsProvider.passwordsIcon, visibleOnMacOS27: true)
             .withSubmenu(loginsSubMenu)
             .withAccessibilityIdentifier("MoreOptionsMenu.autofill")
+
+        if webExtensionAvailability.isExtensionManagementAvailable {
+            addItem(withTitle: UserText.extensionsSettingsTitle, action: #selector(openExtensionsPreferences), keyEquivalent: "")
+                .targetting(self)
+                .withImage(moreOptionsMenuIconsProvider.passwordManagerExtensionsIcon, visibleOnMacOS27: true)
+                .withAccessibilityIdentifier("MoreOptionsMenu.extensions")
+        }
 
         if syncDeviceButtonModel.shouldShowSyncButton {
             addItem(withTitle: UserText.sync, action: #selector(startSync), keyEquivalent: "")
@@ -995,14 +999,8 @@ final class FeedbackSubMenu: NSMenu, NSMenuDelegate {
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
         super.init(title: UserText.sendFeedback)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(targetting: target,
-                            featureFlagger: featureFlagger,
-                            moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1082,28 +1080,19 @@ final class ZoomSubMenu: NSMenu, NSMenuDelegate {
     private weak var target: AnyObject?
     private weak var tabCollectionViewModel: TabCollectionViewModel?
     private let moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     @MainActor
     init(targetting target: AnyObject,
          tabCollectionViewModel: TabCollectionViewModel,
-         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding,
-         featureFlagger: FeatureFlagger) {
+         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding) {
         self.target = target
         self.tabCollectionViewModel = tabCollectionViewModel
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.zoom)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(with: tabCollectionViewModel,
-                            targetting: target,
-                            moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1164,33 +1153,23 @@ final class BookmarksSubMenu: NSMenu, NSMenuDelegate {
     private weak var tabCollectionViewModel: TabCollectionViewModel?
     private let bookmarkManager: BookmarkManager
     private let moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     @MainActor
     init(targetting target: AnyObject,
          tabCollectionViewModel: TabCollectionViewModel,
          bookmarkManager: BookmarkManager,
-         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding,
-         featureFlagger: FeatureFlagger
+         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
     ) {
         self.target = target
         self.tabCollectionViewModel = tabCollectionViewModel
         self.bookmarkManager = bookmarkManager
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.passwordManagementTitle)
         self.autoenablesItems = false
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            addMenuItems(with: tabCollectionViewModel,
-                         target: target,
-                         bookmarkManager: bookmarkManager,
-                         moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1323,25 +1302,18 @@ final class LoginsSubMenu: NSMenu, NSMenuDelegate {
     let passwordManagerCoordinator: PasswordManagerCoordinating
     private weak var target: AnyObject?
     private let moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     init(targetting target: AnyObject,
          passwordManagerCoordinator: PasswordManagerCoordinating,
-         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding,
-         featureFlagger: FeatureFlagger) {
+         moreOptionsMenuIconsProvider: MoreOptionsMenuIconsProviding) {
         self.passwordManagerCoordinator = passwordManagerCoordinator
         self.target = target
         self.moreOptionsMenuIconsProvider = moreOptionsMenuIconsProvider
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.passwordManagementTitle)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(with: target, moreOptionsMenuIconsProvider: moreOptionsMenuIconsProvider)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {
@@ -1396,21 +1368,15 @@ final class LoginsSubMenu: NSMenu, NSMenuDelegate {
 final class HelpSubMenu: NSMenu, NSMenuDelegate {
 
     private weak var target: AnyObject?
-    private let featureFlagger: FeatureFlagger
     private var isPopulated = false
 
     @MainActor
-    init(targetting target: AnyObject, featureFlagger: FeatureFlagger) {
+    init(targetting target: AnyObject) {
         self.target = target
-        self.featureFlagger = featureFlagger
         super.init(title: UserText.mainMenuHelp)
 
-        if featureFlagger.isFeatureOn(.lazyMenuRebuild) {
-            addItem(NSMenuItem())
-            delegate = self
-        } else {
-            updateMenuItems(targetting: target)
-        }
+        addItem(NSMenuItem())
+        delegate = self
     }
 
     required init(coder: NSCoder) {

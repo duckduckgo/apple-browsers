@@ -20,28 +20,19 @@ import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
 final class PermissionTypeTests: XCTestCase {
-    func testWhenNativeVoiceFlowIsEnabledThenDuckAiMicrophoneIsNotEditable() {
-        XCTAssertFalse(PermissionType.microphone.isUserEditable(forDomain: "duck.ai", nativeVoiceFlowEnabled: true))
+    func testDuckAiMicrophoneIsNotEditable() {
+        XCTAssertFalse(PermissionType.microphone.isUserEditable(forDomain: "duck.ai"))
     }
 
-    func testWhenNativeVoiceFlowIsDisabledThenDuckAiMicrophoneIsEditable() {
-        XCTAssertTrue(PermissionType.microphone.isUserEditable(forDomain: "duck.ai", nativeVoiceFlowEnabled: false))
+    func testWhenDomainIsNotDuckAiThenMicrophoneIsEditable() {
+        XCTAssertTrue(PermissionType.microphone.isUserEditable(forDomain: "example.com"))
     }
 
-    func testWhenDomainIsNotDuckAiThenMicrophoneIsEditableRegardlessOfNativeVoiceFlow() {
-        for nativeVoiceFlowEnabled in [true, false] {
-            XCTAssertTrue(PermissionType.microphone.isUserEditable(forDomain: "example.com", nativeVoiceFlowEnabled: nativeVoiceFlowEnabled))
-        }
-    }
-
-    func testWhenPermissionIsNotMicrophoneThenItIsEditableOnDuckAiRegardlessOfNativeVoiceFlow() {
+    func testWhenPermissionIsNotMicrophoneThenItIsEditableOnDuckAi() {
         let permissionTypes: [PermissionType] = [.camera, .geolocation, .popups, .notification, .externalScheme(scheme: "mailto"), .autoplayPolicy]
 
-        for nativeVoiceFlowEnabled in [true, false] {
-            for permissionType in permissionTypes {
-                XCTAssertTrue(permissionType.isUserEditable(forDomain: "duck.ai", nativeVoiceFlowEnabled: nativeVoiceFlowEnabled),
-                              "Expected \(permissionType) to be editable with native voice flow enabled: \(nativeVoiceFlowEnabled)")
-            }
+        for permissionType in permissionTypes {
+            XCTAssertTrue(permissionType.isUserEditable(forDomain: "duck.ai"), "Expected \(permissionType) to be editable")
         }
     }
 }

@@ -36,6 +36,7 @@ final class LongPressBarMenuBuilder {
         let isPrivacyProtectionEnabled: Bool
         let onShare: () -> Void
         let onCopy: (URL) -> Void
+        let onHideToolbar: (() -> Void)?
         let onMoveAddressBar: () -> Void
         let onCloseTab: () -> Void
     }
@@ -69,12 +70,14 @@ final class LongPressBarMenuBuilder {
         if !context.isPad {
             let moveLabel = context.addressBarPosition == .top ? UserText.omnibarLongPressMoveToBottom : UserText.omnibarLongPressMoveToTop
             let moveImage = context.addressBarPosition == .top ? Glyphs.addressBarBottom : Glyphs.addressBarTop
-            sections.append(UIMenu(title: "", options: .displayInline, children: [
-                UIAction(title: moveLabel, image: moveImage) { [weak self] _ in
-                    self?.pixelFiring?.fire(Pixel.Event.longPressBarActionMove, frequency: .dailyAndCount)
-                    context.onMoveAddressBar()
-                },
-            ]))
+            var barActions = [UIAction(title: moveLabel, image: moveImage) { [weak self] _ in
+                self?.pixelFiring?.fire(Pixel.Event.longPressBarActionMove, frequency: .dailyAndCount)
+                context.onMoveAddressBar()
+            }]
+            if let hideToolbar = context.onHideToolbar {
+                barActions.append(UIAction(title: UserText.actionHideToolbar, image: Glyphs.expand) { _ in hideToolbar() })
+            }
+            sections.append(UIMenu(title: "", options: .displayInline, children: barActions))
         }
 
         sections.append(UIMenu(title: "", options: .displayInline, children: [

@@ -122,17 +122,21 @@ struct SubscriptionSettingsViewV2: View {
 
     private var configurationHeader: SubscriptionSettingsHeaderView {
         switch configuration {
-        case .subscribed:
-            return SubscriptionSettingsHeaderView(state: .active(isTrial: false, status: viewModel.state.subscriptionInfo?.status),
-                                                  tierBadge: viewModel.tierBadgeToDisplay)
+        case .subscribed, .trial:
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: configuration == .trial, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
+                                                  tierBadge: viewModel.tierBadgeToDisplay,
+                                                  keepSubscription: keepSubscriptionAction,
+                                                  isKeepingSubscription: viewModel.state.isKeepingSubscription)
         case .expired:
             return SubscriptionSettingsHeaderView(state: .expired(viewModel.state.subscriptionDetails))
         case .activating:
             return SubscriptionSettingsHeaderView(state: .activating)
-        case .trial:
-            return SubscriptionSettingsHeaderView(state: .active(isTrial: true, status: viewModel.state.subscriptionInfo?.status),
-                                                  tierBadge: viewModel.tierBadgeToDisplay)
         }
+    }
+
+    private var keepSubscriptionAction: (() -> Void)? {
+        guard viewModel.isEligibleToKeepSubscription else { return nil }
+        return { Task { await viewModel.keepSubscription() } }
     }
 
     @ViewBuilder
@@ -782,9 +786,9 @@ extension SubscriptionSettingsViewV2 {
 
 extension SubscriptionSettingsHeaderView.HeaderState {
 
-    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?) -> Self {
+    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?, expiringDetails: String?) -> Self {
         if status == .notAutoRenewable {
-            return .expiring
+            return .expiring(expiringDetails)
         }
         return isTrial ? .trial : .subscribed
     }

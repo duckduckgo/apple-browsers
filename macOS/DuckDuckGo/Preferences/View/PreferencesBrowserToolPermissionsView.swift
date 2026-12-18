@@ -72,7 +72,9 @@ final class BrowserToolPermissionsPreferences: ObservableObject {
     }
 
     func reload() {
+        // Only browser actions have a per-tool permission; loading a skill never asks.
         rows = catalog.enabledTools
+            .filter(\.isBrowserAction)
             .sorted { (Self.order.firstIndex(of: $0.name) ?? .max) < (Self.order.firstIndex(of: $1.name) ?? .max) }
             .map { Row(name: $0.name, defaultState: $0.permissionMode.defaultState, asksEveryTime: $0.asksEveryTime) }
         storedStates = permissions.storedDecisions

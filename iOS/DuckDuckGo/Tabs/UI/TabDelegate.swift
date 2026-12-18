@@ -98,6 +98,9 @@ protocol TabDelegate: AnyObject {
              inheritingAttribution: AdClickAttributionLogic.State?)
 
     func tabLoadingStateDidChange(tab: TabViewController)
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController)
+    func tabDidPresentToolbarMenuTip(_ tab: TabViewController)
+    func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool)
 
     /// Called once per settled navigation: WKNavigationDelegate didFinish or didFail.
     /// Fired regardless of whether the tab is current. Use this to persist tab state
@@ -117,6 +120,7 @@ protocol TabDelegate: AnyObject {
     func tab(_ tab: TabViewController, didExtractDaxEasterEggLogoURL logoURL: String?)
 
     func tabDidRequestReportBrokenSite(tab: TabViewController, entryPoint: PrivacyDashboardEntryPoint)
+    func tabDidRequestHideToolbar(_ tab: TabViewController) -> Bool
 
     func tab(_ tab: TabViewController, didRequestToggleReportWithCompletionHandler completionHandler: @escaping (Bool) -> Void)
 
@@ -169,7 +173,7 @@ protocol TabDelegate: AnyObject {
     func tabDidRequestSettingsToCreditCardManagement(_ tab: TabViewController,
                                                      source: AutofillSettingsSource)
 
-    func tabDidRequestSettingsToVPN(_ tab: TabViewController)
+    func tabDidRequestSettingsToVPN(_ tab: TabViewController, origin: SubscriptionFunnelOrigin)
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController)
 
@@ -260,9 +264,14 @@ protocol TabDelegate: AnyObject {
 
     /// The page became translated, or stopped being translated.
     func tabDidChangePageTranslationState(_ tab: TabViewController)
+    func tabDidChangeTranslationBannerVisibility(_ tab: TabViewController)
 }
 
 extension TabDelegate {
+
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController) {}
+    func tabDidPresentToolbarMenuTip(_ tab: TabViewController) {}
+    func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool) {}
 
     func tab(_ tab: TabViewController, didGrantSitePermissions permissionTypes: Set<SitePermissionType>) {}
 
@@ -297,5 +306,6 @@ extension TabDelegate {
     func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool { false }
 
     func tabDidChangePageTranslationState(_ tab: TabViewController) {}
+    func tabDidChangeTranslationBannerVisibility(_ tab: TabViewController) {}
 
 }

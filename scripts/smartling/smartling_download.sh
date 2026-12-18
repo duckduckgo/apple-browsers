@@ -46,7 +46,14 @@ if [ "${download_failed:-0}" = "1" ]; then
 	exit 0
 fi
 
-./scripts/smartling/smartling_import.sh "$DOWNLOAD_DIR" "$PLATFORM"
+if ! ./scripts/smartling/smartling_import.sh "$DOWNLOAD_DIR" "$PLATFORM"; then
+	rm -rf "$DOWNLOAD_DIR"
+	./scripts/smartling/smartling_messages.sh download download_message.txt "$PLATFORM" "$JOB_ID" "$SMARTLING_PROJECT_ID" failed
+	if [ -n "${GITHUB_OUTPUT:-}" ]; then
+		echo "download_result=failed" >> "$GITHUB_OUTPUT"
+	fi
+	exit 0
+fi
 
 # Cleanup temporary directories
 rm -rf "$DOWNLOAD_DIR"
@@ -72,9 +79,9 @@ if ! ./scripts/smartling/check_translation_integrity.py; then
 
 	# Reset any non-localization files (e.g., Package.resolved, build artifacts)
 	echo "Cleaning non-localization files from working tree..."
-	git restore --staged --worktree -- . ':(exclude)**/*.strings' ':(exclude)**/*.stringsdict' ':(exclude)**/*.xcstrings'
+	git restore --staged --worktree -- . ':(exclude)**/*.xcstrings'
 
-	git add -A -- ':(glob)**/*.strings' ':(glob)**/*.stringsdict' ':(glob)**/*.xcstrings'
+	git add -A -- ':(glob)**/*.xcstrings'
 	git commit -m "Smartling translations with deletions/replacements from job $JOB_ID"
 
 	# Push the new branch
@@ -117,10 +124,10 @@ else
 
 	# Reset any non-localization files (e.g., Package.resolved, build artifacts)
 	echo "Cleaning non-localization files from working tree..."
-	git restore --staged --worktree -- . ':(exclude)**/*.strings' ':(exclude)**/*.stringsdict' ':(exclude)**/*.xcstrings'
+	git restore --staged --worktree -- . ':(exclude)**/*.xcstrings'
 
 	# Add only localization files (including deletions)
-	git add -A -- ':(glob)**/*.strings' ':(glob)**/*.stringsdict' ':(glob)**/*.xcstrings'
+	git add -A -- ':(glob)**/*.xcstrings'
 
 	# Create commit message
 	git commit -m "Import translations from Smartling job $JOB_ID"

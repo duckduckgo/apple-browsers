@@ -107,7 +107,8 @@ public struct AIChatNativeConfigValues: Codable {
     public let supportsNativeChatInput: Bool
     /// `true` when native wants `responseState` updates even while Duck.ai keeps its own web input.
     public var supportsResponseStateReporting = false
-    /// `true` when iPad shows its own native chat list beside the full-tab chat, so Duck.ai can leave its list out.
+    /// `true` when native shows its own chat list for the full-tab chat, so Duck.ai can leave its list out.
+    /// Despite the name, iPhone sends it too: iPhone Duo's inner screen is wide enough for Duck.ai to show its list.
     public var supportsiPadNativeChatList = false
     /// `true` when native has taken Customize Responses out of its input, so Duck.ai shows it as a row in
     /// Duck.ai Settings. `nil` omits the key, which keeps today's behaviour.
@@ -192,6 +193,9 @@ public struct AIChatNativeConfigValues: Codable {
     /// Modes Duck.ai offers under "Add Screenshot" and passes to `captureScreenshot`, in menu order.
     /// Omitted when the platform can't capture, which hides the menu item.
     public var screenshotModes: [String]?
+    /// `true` when native answers `skills/list` and `userSkills/list` and offers `loadUserSkill`, so the sidebar takes its
+    /// chips from native skills. Omitted outside a Duck.ai chat, in Fire and when the sidebar-skills flag is off.
+    public var supportsSkills: Bool?
 
     public static var defaultValues: AIChatNativeConfigValues {
 #if os(iOS)
@@ -657,4 +661,98 @@ enum Platform {
 #if os(macOS)
     static let name: String = "macOS"
 #endif
+}
+
+/// The `skills/list` reply: metadata for every skill Duck.ai may show, of every scope, in no particular order. The
+/// bodies stay native until Duck.ai asks for one through `loadUserSkill`. The same shape as the Windows browser's.
+public struct AIChatSkillsListResponse: Encodable, Equatable {
+
+    public let skills: [Descriptor]
+
+    public static let empty = AIChatSkillsListResponse(skills: [])
+
+    /// Keeps the skills that have a `duckai` block and pass the publishing rules.
+    public init(publishing skills: [AIChatSkill]) {
+        self.skills = skills
+            .filter { $0.hasPresentation && AIChatPublishedSkills.isEligible($0) }
+            .map(Descriptor.init(skill:))
+    }
+
+    private init(skills: [Descriptor]) {
+        self.skills = skills
+    }
+
+    /// Empty lists and false flags are omitted: Duck.ai's defaults say the same, and every skill pays for them.
+    public struct Descriptor: Encodable, Equatable {
+        public let name: String
+        public let description: String?
+        public let disableModelInvocation: Bool?
+        public let duckai: Presentation
+
+        init(skill: AIChatSkill) {
+            name = skill.name.lowercased()
+            description = skill.description
+            disableModelInvocation = skill.disableModelInvocation ? true : nil
+            duckai = Presentation(skill: skill)
+        }
+    }
+
+    public struct Presentation: Encodable, Equatable {
+        public let label: String
+        public let scope: String
+        public let order: Int
+        public let icon: String?
+        public let jsonLdType: [String]?
+        public let ogType: [String]?
+        public let domain: [String]?
+        public let condition: String?
+        public let fallbackOnly: Bool?
+
+        init(skill: AIChatSkill) {
+            label = skill.label
+            scope = skill.scope.rawValue
+            order = skill.order
+            icon = skill.icon
+            jsonLdType = skill.jsonLdType.isEmpty ? nil : skill.jsonLdType
+            ogType = skill.ogType.isEmpty ? nil : skill.ogType
+            domain = skill.domain.isEmpty ? nil : skill.domain
+            condition = switch skill.condition {
+            case .differentLanguage: "differentLanguage"
+            case .unrecognized(let raw): raw
+            case nil: nil
+            }
+            fallbackOnly = skill.fallbackOnly ? true : nil
+        }
+    }
+}
+
+/// The `userSkills/list` reply: the user's own skills the model may choose to load.
+public struct AIChatUserSkillsListResponse: Encodable, Equatable {
+
+    public static let maxDescriptionBytes = 512
+
+    public let skills: [Descriptor]
+
+    public static let empty = AIChatUserSkillsListResponse(skills: [])
+
+    /// Keeps user skills that pass the publishing rules and have a short description, which is what the model reads.
+    public init(publishing skills: [AIChatSkill]) {
+        self.skills = skills.compactMap { skill in
+            guard skill.origin == .user, AIChatPublishedSkills.isEligible(skill),
+                  let description = skill.description,
+                  !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  description.utf8.count <= Self.maxDescriptionBytes else { return nil }
+            return Descriptor(name: skill.name.lowercased(), description: description, disableModelInvocation: skill.disableModelInvocation)
+        }
+    }
+
+    private init(skills: [Descriptor]) {
+        self.skills = skills
+    }
+
+    public struct Descriptor: Encodable, Equatable {
+        public let name: String
+        public let description: String
+        public let disableModelInvocation: Bool
+    }
 }

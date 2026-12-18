@@ -29,7 +29,10 @@ public enum AIChatSkillParser {
 
     /// Top-level keys belong to the Agent Skills format (agentskills.io); ours live in this block so they
     /// can't collide with keys a later version of that format adds.
-    private static let clientBlock = "duckai"
+    static let clientBlock = "duckai"
+
+    /// Named by the Agent Skills format, so it keeps that format's kebab-case and stays top level.
+    private static let disableModelInvocationKey = "disable-model-invocation"
 
     public static func parse(_ content: String) -> AIChatSkill? {
         let lines = content.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
@@ -37,10 +40,27 @@ public enum AIChatSkillParser {
               let closing = lines.indices.dropFirst().first(where: { lines[$0].trimmingCharacters(in: .whitespaces) == delimiter }),
               let fields = FrontMatter(lines: lines[1..<closing]),
               let name = fields.standard["name"],
-              let label = fields.client["label"],
-              let order = fields.client["order"].flatMap({ Int($0) }),
               let scope = scope(from: fields.client["scope"]) else {
             return nil
+        }
+
+        // Without the block the skill is model-only, so it needs no label or order. With it, both are required.
+        let label: String
+        let order: Int
+        if fields.hasClientBlock {
+            guard let blockLabel = fields.client["label"], let blockOrder = fields.client["order"].flatMap({ Int($0) }) else { return nil }
+            label = blockLabel
+            order = blockOrder
+        } else {
+            label = ""
+            order = 0
+        }
+
+        // Windows rejects an unreadable value here, so a skill meant to be user-only can't become model-invocable.
+        var disableModelInvocation = false
+        if fields.topLevelKeys.contains(disableModelInvocationKey) {
+            guard let flag = optionalFlag(fields.standard[disableModelInvocationKey]) else { return nil }
+            disableModelInvocation = flag
         }
 
         return AIChatSkill(
@@ -50,6 +70,12 @@ public enum AIChatSkillParser {
             icon: fields.client["icon"],
             order: order,
             scope: scope,
+            jsonLdType: list(fields.client["jsonldtype"]),
+            ogType: list(fields.client["ogtype"]),
+            domain: list(fields.client["domain"]),
+            fallbackOnly: optionalFlag(fields.client["fallbackonly"]) == true,
+            disableModelInvocation: disableModelInvocation,
+            hasPresentation: fields.hasClientBlock,
             selectionTypes: selectionTypes(from: fields.client["selectiontype"]),
             editable: optionalFlag(fields.client["editable"]),
             condition: fields.client["condition"].map(condition(from:)),
@@ -104,6 +130,9 @@ private struct FrontMatter {
     /// Keys are lowercased: a hand-written `Order:` is better read than silently missing.
     private(set) var standard: [String: String] = [:]
     private(set) var client: [String: String] = [:]
+    private(set) var topLevelKeys = Set<String>()
+    /// `true` once the `duckai` block holds at least one key.
+    private(set) var hasClientBlock = false
 
     private var block = Block.none
     private var blockIndent: Int?
@@ -112,6 +141,10 @@ private struct FrontMatter {
     init?(lines: ArraySlice<String>) {
         for line in lines {
             guard read(line) else { return nil }
+        }
+        // YAML reads an empty `duckai:` as null rather than a block, and Windows rejects that.
+        if topLevelKeys.contains(AIChatSkillParser.clientBlock) && !hasClientBlock {
+            return nil
         }
     }
 
@@ -129,10 +162,13 @@ private struct FrontMatter {
 
     private mutating func readTopLevel(_ key: String, _ value: String) -> Bool {
         guard seenKeys.insert(key).inserted else { return false }
+        topLevelKeys.insert(key)
         if value.isEmpty {
-            block = key == "duckai" ? .client : .other
+            block = key == AIChatSkillParser.clientBlock ? .client : .other
             blockIndent = nil
         } else {
+            // A `duckai: value` is a mangled block, not a field.
+            guard key != AIChatSkillParser.clientBlock else { return false }
             block = .none
             standard[key] = value
         }
@@ -145,6 +181,7 @@ private struct FrontMatter {
         guard indent == (blockIndent ?? indent) else { return false }
         blockIndent = indent
         guard seenKeys.insert("duckai." + key).inserted else { return false }
+        hasClientBlock = true
         if !value.isEmpty {
             client[key] = value
         }

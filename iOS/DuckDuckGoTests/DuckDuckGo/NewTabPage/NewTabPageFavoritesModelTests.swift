@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import FaviconCache
 import XCTest
 import Combine
 import Bookmarks

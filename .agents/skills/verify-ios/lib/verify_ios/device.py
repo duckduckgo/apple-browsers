@@ -8,6 +8,7 @@ from functools import cached_property
 from . import env
 from .driver import XCUITestRunner
 from .env import APP, APP_DD, BUNDLE, HOME, KEY, ROOT, RUNNER_DD, SKILL, Failed, RuntimeUnavailable, Unsupported, run
+from .vt import vtrace
 from .web import SUMMARY_JS, Web
 
 
@@ -104,6 +105,20 @@ def webkit_overlay(runtime):
     return path if os.path.isfile(os.path.join(path, "libswiftWebKit.dylib")) else None
 
 
+def _stat(path):
+    """[size, mtime_ns] of a build product, or None: a cheap check that it is still the one `build` made."""
+    try:
+        st = os.stat(path)
+        return [st.st_size, st.st_mtime_ns]
+    except OSError:
+        return None
+
+
+def _has_xctestrun():
+    products = f"{RUNNER_DD}/Build/Products"
+    return os.path.isdir(products) and any(f.endswith(".xctestrun") for f in os.listdir(products))
+
+
 class Device:
     def __init__(self, device):
         if device not in env.TARGETS:
@@ -161,7 +176,9 @@ class Device:
         found = self._find()
         if found:
             self._udid = found["udid"]
+            vtrace.decision("simulator", "adopt", options=["adopt", "create"], out=self._udid)
             return False
+        vtrace.decision("simulator", "create", options=["adopt", "create"])
         runtime = self.require_runtime()
         p = run(["xcrun", "simctl", "create", self.name, self.profile.type_id, runtime["identifier"]])
         if p.returncode:
@@ -189,6 +206,7 @@ class Device:
         return env.load_state().get("devices", {}).get(self.device, {})
 
     # setup / build -------------------------------------------------------------
+    @vtrace.traced("device", "boot", attrs=lambda self: dict(stage="boot", device=self.device))
     def setup(self):
         """Create (or adopt) this worktree's simulator for the device, and boot it."""
         created = self._ensure()
@@ -222,6 +240,15 @@ class Device:
                                     "-derivedDataPath", RUNNER_DD]))
         source = env.source_stamp() if app else None
         runner_source = env.runner_stamp() if runner else None
+        try:   # only for the usage pixel, so it never fails a build
+            st = env.load_state()
+            app_rec, runner_rec = st.get("appBuild") or {}, st.get("runnerBuild") or {}
+            out["upToDate"] = [part for part, current in (
+                ("app", source and app_rec.get("source") == source and app_rec.get("stat") == _stat(f"{APP}/DuckDuckGo")),
+                ("runner", runner_source and runner_rec.get("source") == runner_source and _has_xctestrun()))
+                if current]   # the same checks as check_build_current, from stamps computed here anyway and no hashing
+        except Exception:
+            pass
         for name, cmd in jobs:
             log = f"{HOME}/logs/{name}-build.log"
             t0 = time.time()
@@ -241,7 +268,8 @@ class Device:
             if env.source_stamp() != source:
                 env.update_state(lambda st: st.pop("appBuild", None))
                 raise Failed("the app source changed while it was building; build again")
-            built = dict(source=source, sha256=env.sha256(f"{APP}/DuckDuckGo"), at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+            built = dict(source=source, sha256=env.sha256(f"{APP}/DuckDuckGo"), stat=_stat(f"{APP}/DuckDuckGo"),
+                         at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
             env.update_state(lambda st: st.__setitem__("appBuild", built))
             out["appSha"] = built["sha256"]
         return out
@@ -259,8 +287,7 @@ class Device:
         elif env.source_stamp() != built["source"]:
             stale["app"] = "the app source changed since it was built"
         runner = st.get("runnerBuild")
-        products = f"{RUNNER_DD}/Build/Products"
-        if not runner or not os.path.isdir(products) or not any(f.endswith(".xctestrun") for f in os.listdir(products)):
+        if not runner or not _has_xctestrun():
             stale["runner"] = "no record of a runner build"
         elif env.runner_stamp() != runner["source"]:
             stale["runner"] = "the runner source changed since it was built"
@@ -274,18 +301,30 @@ class Device:
         p = run(["xcrun", "simctl", "get_app_container", self.udid, BUNDLE, "app"])
         return None if p.returncode else env.sha256(os.path.join(p.stdout.strip(), "DuckDuckGo"))
 
-    def install(self, fresh):
+    @vtrace.traced("device", "install", attrs=lambda self, fresh, **_: dict(stage="install", fresh=fresh))
+    def install(self, fresh, onboarding=False):
+        """Install this worktree's build. Every install skips onboarding (isOnboardingCompleted=true) unless
+        `onboarding`. Then a fresh install deletes the key, so the app decides from its own state as it does for users,
+        and a relaunch leaves it alone. `simctl spawn defaults` writes outside the app's container, so an uninstall
+        keeps it."""
         if not os.path.exists(APP):
             raise Failed(f"no app build at {APP}: run `build --app-only`")
         run(["xcrun", "simctl", "terminate", self.udid, BUNDLE])
         if fresh:
             run(["xcrun", "simctl", "uninstall", self.udid, BUNDLE])
-        if fresh or self.installed_sha() != env.sha256(f"{APP}/DuckDuckGo"):
+        changed = fresh or self.installed_sha() != env.sha256(f"{APP}/DuckDuckGo")
+        vtrace.decision("install", "fresh" if fresh else "install" if changed else "skip", options=["skip", "install", "fresh"])
+        if changed:
             p = run(["xcrun", "simctl", "install", self.udid, APP])
             if p.returncode:
                 raise Failed("simctl install failed", stderr=p.stderr.strip())
-        for k, t, v in (("automationPort", "-int", str(self.web_port)), ("isOnboardingCompleted", "-string", "true")):
+        writes = [("automationPort", "-int", str(self.web_port))]
+        if not onboarding:
+            writes.append(("isOnboardingCompleted", "-string", "true"))
+        for k, t, v in writes:
             run(["xcrun", "simctl", "spawn", self.udid, "defaults", "write", BUNDLE, k, t, v], check=True)
+        if fresh and onboarding:   # fails harmlessly when the key isn't there
+            run(["xcrun", "simctl", "spawn", self.udid, "defaults", "delete", BUNDLE, "isOnboardingCompleted"])
 
     def identity(self, app=APP):
         p = run([f"{SKILL}/lib/ios_identity.sh", self.udid, app])
@@ -294,13 +333,15 @@ class Device:
         except (IndexError, ValueError):
             return dict(ok=False, reason=(p.stdout[-200:] + p.stderr[-200:]).strip())
 
-    def launch(self, fresh=False, flags=None, language=None, profile=None):
+    @vtrace.traced("device", "launch", attrs=lambda self, fresh=False, **_: dict(stage="launch", fresh=fresh))
+    def launch(self, fresh=False, flags=None, language=None, profile=None, onboarding=False):
         """Install this worktree's build if it changed, start the runner, launch, and wait for a real ready signal.
 
         `flags` pins remote feature flags for this launch ({"newTabPageRedesign": True}) on top of env.PINNED_FLAGS, so
         a proof never depends on what the live privacy configuration currently says. `language` ({"language": "fr",
         "locale": "fr_FR"}) replaces env.LANGUAGE, the en-US the text locators assume. `profile` is a proof's PROFILE:
-        more launch profile keys (settings, tabs, Duck.ai options), for a fresh install.
+        more launch profile keys (settings, tabs, Duck.ai options), for a fresh install. `onboarding`: the proof starts on
+        onboarding, so a fresh install doesn't skip it and the launch doesn't wait for the address bar.
         """
         t0 = time.time()
         flags = {**env.PINNED_FLAGS, **(flags or {})}
@@ -313,7 +354,7 @@ class Device:
                 run(["xcrun", "simctl", "terminate", sim["udid"], BUNDLE])
         if env.port_listening(self.web_port, "::1") and not self.web.ready_now():
             raise Failed(f"port {self.web_port} is taken by an app outside this simulator; refusing to drive it")
-        self.install(fresh=fresh)
+        self.install(fresh=fresh, onboarding=onboarding)
         started = self.driver.start()
         if started:
             env.update_state(lambda st: st.setdefault("devices", {}).setdefault(self.device, {}).setdefault("started", []).append(
@@ -337,7 +378,9 @@ class Device:
             launch_env["DYLD_LIBRARY_PATH"] = f"{overlay}:{RUNNER_DD}/Build/Products/Debug-iphonesimulator"
         self.driver.launch(launch_env, args)
         self.language = dict(language)
-        if self.web.wait_ready(60) is None:
+        with vtrace.span("device", "ready: contentBlockerReady") as ready:
+            ready["_ok"] = is_ready = self.web.wait_ready(60) is not None
+        if not is_ready:
             raise Failed(f"AutomationServer on [::1]:{self.web_port} never reported /contentBlockerReady true")
         profile_result = self.launch_profile_line(since) if launch_args else None
         if profile_result and not profile_result.startswith("LAUNCH_PROFILE_APPLIED"):
@@ -347,7 +390,8 @@ class Device:
                          "profiles", profile=launch_args)
         config_url = flat_profile(profile).get("privacyConfigURL")
         override = self.config_override(since, config_url) if config_url else None
-        self.driver.wait({"id": "searchEntry"}, "exists", 20)
+        if not onboarding:   # onboarding covers the browser; the proof waits for its own first screen
+            self.driver.wait({"id": "searchEntry"}, "exists", 20)
         ident = self.identity()
         if not ident.get("ok"):
             raise Failed("running app is not this worktree's build", build=ident)
@@ -410,10 +454,10 @@ class Device:
         from .driver import APP_FOREGROUND
         return self.driver.state() == APP_FOREGROUND
 
-    def reset(self, flags=None, language=None, profile=None):
+    def reset(self, flags=None, language=None, profile=None, onboarding=False):
         """Known state: reinstall (clears app data, per-site permissions and pixel frequency state), launch, one blank tab,
-        or the proof's PROFILE."""
-        return self.launch(fresh=True, flags=flags, language=language, profile=profile)
+        or the proof's PROFILE; onboarding showing instead when `onboarding`."""
+        return self.launch(fresh=True, flags=flags, language=language, profile=profile, onboarding=onboarding)
 
     def terminate(self):
         self.driver.terminate()

@@ -22,9 +22,12 @@ import UITestingSupport
 
 final class TabManagementUITests: UITestCase {
 
-    override var additionalLaunchEnvironment: [String: String] {
+    override var additionalLaunchProfile: [String: Any] {
         // Avoid XCTest's repeated animation-idle timeouts in tab context menus.
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+        [
+            "debug.disableAnimations": true,
+            "settings.keyboard.onNewTab": false,
+        ]
     }
 
     func testWhenTabsAreCreatedSwitchedAndClosedThenRemainingTabIsPreserved() throws {
@@ -62,6 +65,60 @@ final class TabManagementUITests: UITestCase {
             app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
             app.assertPageContains(LocalUITestWebsite.Page.first.title)
         }
+    }
+
+    func testWhenNewWindowLinkOpensChildThenCloseAndBackReturnToParent() {
+        let done = app.buttons["TabSwitcher.Button.Done"]
+        let parentHeading = "A link that opens in a new window"
+        let newWindowLink = app.webViews.links["Opens in new window"]
+        let closeLink = app.webViews.links["Close"]
+
+        app.openURL("https://privacy-test-pages.site", expecting: "Privacy Test Pages")
+        let exampleLink = app.webViews.links["Links Open in New Window"]
+        app.webViews.firstMatch.swipeUpToReveal(exampleLink, timeout: UITestTimeouts.navigation)
+        exampleLink.tapWhenHittable(in: app)
+        XCTAssertTrue(newWindowLink.waitForExistence(timeout: UITestTimeouts.navigation))
+        app.openTabSwitcher()
+        assertPrivateTabSwitcherCount("1 Private Tab")
+        done.tapWhenHittable(in: app)
+
+        XCTContext.runActivity(named: "Close the child using the page's Close link") { _ in
+            newWindowLink.tapWhenHittable(in: app)
+            XCTAssertTrue(closeLink.waitForExistence(timeout: UITestTimeouts.navigation))
+            app.openTabSwitcher()
+            assertPrivateTabSwitcherCount("2 Private Tabs")
+            done.tapWhenHittable(in: app)
+
+            XCTAssertTrue(closeLink.waitForExistence(timeout: UITestTimeouts.elementExistence))
+            let closeFrame = closeLink.frame
+            XCTAssertFalse(closeFrame.isEmpty)
+            XCTAssertTrue(app.browserWindow.frame.contains(closeFrame))
+            // XCTest can report the JavaScript link as non-hittable in a page-opened child tab.
+            closeLink.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            app.assertPageContains(parentHeading)
+        }
+
+        XCTContext.runActivity(named: "Reopen the child and close it using browser Back") { _ in
+            newWindowLink.tapWhenHittable(in: app)
+            XCTAssertTrue(closeLink.waitForExistence(timeout: UITestTimeouts.navigation))
+            app.openTabSwitcher()
+            assertPrivateTabSwitcherCount("2 Private Tabs")
+            done.tapWhenHittable(in: app)
+
+            app.buttons["Browser.Toolbar.Button.Back"].tapWhenHittable(in: app)
+            app.assertPageContains(parentHeading)
+            app.openTabSwitcher()
+            assertPrivateTabSwitcherCount("1 Private Tab")
+            done.tapWhenHittable(in: app)
+        }
+    }
+
+    private func assertPrivateTabSwitcherCount(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        // Fire Mode exposes the same count label on the normal-tabs badge instead of the text title.
+        let count = app.browserWindow.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", label)).firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: UITestTimeouts.elementExistence),
+                      "Expected the tab switcher to display '\(label)'.", file: file, line: line)
     }
 
     func testWhenBackIsTappedInChildTabThenChildClosesAndParentIsSelected() throws {
@@ -196,6 +253,82 @@ final class TabManagementUITests: UITestCase {
         }
 
         XCTContext.runActivity(named: "Exit selection mode") { _ in
+            app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
+            XCTAssertTrue(app.buttons["TabSwitcher.Button.ViewStyle"].waitForExistence(timeout: UITestTimeouts.elementExistence))
+        }
+    }
+
+    func testWhenSelectedContentTabIsClosedThenRemainingTabCanBeSelectedByLongPress() throws {
+        let site = try localWebsite()
+        let fixtureHost = site.hostAndPort.components(separatedBy: ":")[0]
+        let tabs = XCTContext.runActivity(named: "Create two content tabs") { _ in
+            app.dismissAddressBarEditing()
+            site.open(.first, in: app)
+            app.webViews.firstMatch.swipeDown()
+            app.openNewTab()
+            site.open(.second, in: app)
+            app.webViews.firstMatch.swipeDown()
+            app.openTabSwitcher()
+            app.assertTabCount(2)
+            let privateTabCount = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", "2 Private Tabs"))
+                .firstMatch
+            XCTAssertTrue(privateTabCount.waitForExistence(timeout: UITestTimeouts.elementExistence))
+            let firstTab = app.tabCell(at: 0)
+            let secondTab = app.tabCell(at: 1)
+            XCTAssertTrue(firstTab.buttons["TabSwitcher.Tab.Open"].label.contains(LocalUITestWebsite.Page.first.title))
+            XCTAssertTrue(firstTab.buttons["TabSwitcher.Tab.Open"].label.contains(fixtureHost))
+            XCTAssertTrue(secondTab.buttons["TabSwitcher.Tab.Open"].label.contains(LocalUITestWebsite.Page.second.title))
+            XCTAssertTrue(secondTab.buttons["TabSwitcher.Tab.Open"].label.contains(fixtureHost))
+            return (first: firstTab, second: secondTab)
+        }
+
+        XCTContext.runActivity(named: "Enter selection mode") { _ in
+            app.buttons["TabSwitcher.Button.Edit"].tapWhenHittable(in: app)
+            app.buttons["TabSwitcher.Menu.SelectTabs"].tapWhenHittable(in: app)
+            app.assertTabSwitcherTitle("2 Private Tabs")
+        }
+
+        XCTContext.runActivity(named: "Select and deselect all tabs") { _ in
+            app.buttons["TabSwitcher.Button.SelectAll"].tapWhenHittable(in: app)
+            app.assertTabSwitcherTitle("2 Selected")
+            app.buttons["TabSwitcher.Button.DeselectAll"].tapWhenHittable(in: app)
+            app.assertTabSwitcherTitle("2 Private Tabs")
+            XCTAssertTrue(app.buttons["TabSwitcher.Button.SelectAll"].exists)
+        }
+
+        XCTContext.runActivity(named: "Close one selected tab") { _ in
+            tabs.first.buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
+            app.assertTabSwitcherTitle("1 Selected")
+
+            app.buttons["TabSwitcher.Button.More"].tapWhenHittable(in: app)
+            app.buttons["TabSwitcher.Menu.CloseSelected"].tapWhenHittable(in: app)
+
+            let alert = app.alerts["Close tab?"]
+            XCTAssertTrue(alert.waitForExistence(timeout: UITestTimeouts.elementExistence))
+            // UIKit can expose nested buttons for the same alert action.
+            alert.buttons.matching(identifier: "TabSwitcher.CloseTabs.Confirm").firstMatch.tapWhenHittable(in: app)
+
+            app.assertTabCount(1)
+            app.assertTabSwitcherTitle("1 Private Tab")
+            XCTAssertTrue(
+                tabs.first.wait(for: NSPredicate(format: "exists == false"), timeout: UITestTimeouts.elementExistence),
+                "The selected tab remained after it was closed.")
+            XCTAssertTrue(tabs.second.exists, "The unselected tab did not survive closing the selected tab.")
+        }
+
+        XCTContext.runActivity(named: "Exit selection mode") { _ in
+            app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
+            XCTAssertTrue(app.buttons["TabSwitcher.Button.ViewStyle"].waitForExistence(timeout: UITestTimeouts.elementExistence))
+        }
+
+        XCTContext.runActivity(named: "Long-press the remaining content tab to select it") { _ in
+            let secondTab = tabs.second.buttons["TabSwitcher.Tab.Open"]
+            XCTAssertTrue(secondTab.label.contains(LocalUITestWebsite.Page.second.title))
+            XCTAssertTrue(secondTab.label.contains(fixtureHost))
+            secondTab.press(forDuration: 1)
+            app.buttons["TabSwitcher.Menu.SelectTab"].tapWhenHittable(in: app)
+            app.assertTabSwitcherTitle("1 Selected")
             app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
             XCTAssertTrue(app.buttons["TabSwitcher.Button.ViewStyle"].waitForExistence(timeout: UITestTimeouts.elementExistence))
         }

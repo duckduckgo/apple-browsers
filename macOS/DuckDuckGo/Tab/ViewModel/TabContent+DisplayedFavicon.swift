@@ -89,6 +89,8 @@ extension TabContent {
                 return DesignSystemImages.Color.Size16.duckAI
             } else if url.isEmailProtection {
                 return DesignSystemImages.Color.Size16.emailProtection
+            } else if url.isOfflineGames {
+                return DesignSystemImages.Color.Size16.duckDuckGo
             }
 
             // For regular URLs, return the actual favicon if available

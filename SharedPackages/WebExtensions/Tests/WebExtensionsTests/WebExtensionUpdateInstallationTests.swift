@@ -946,6 +946,18 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         manager.unloadAllExtensions()
     }
 
+    func testWhenFullLoadFollowsTheFireUnload_ThenTheLoadedStoreExtensionKeepsItsContext() async throws {
+        let manager = makeManager()
+        await manager.loadInstalledExtensions()
+        let loaded = try XCTUnwrap(manager.context(for: identifier))
+        manager.unloadEmbeddedExtensions()
+
+        await manager.loadInstalledExtensions()
+
+        XCTAssertTrue(manager.context(for: identifier) === loaded)
+        manager.unloadAllExtensions()
+    }
+
     private func recreateInventory() throws {
         installationStore.installedExtensions = try JSONDecoder().decode([InstalledWebExtension].self, from: JSONEncoder().encode(installationStore.installedExtensions))
     }

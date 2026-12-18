@@ -80,6 +80,7 @@ release/
 
 # loc_export artifacts
 scripts/assets/loc/*.xliff
+scripts/assets/loc/catalogs/
 
 PixelDefinitions/pixels/pixel_processing_results
 

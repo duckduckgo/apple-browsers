@@ -43,6 +43,7 @@ struct FocusedChromeView: View {
                         .onAppear { onHeightChange(proxy.size.height) }
                 }
             )
+            .environment(\.followsNewTabPageTheme, usesRaisedEscapeHatch)
     }
 
     @ViewBuilder

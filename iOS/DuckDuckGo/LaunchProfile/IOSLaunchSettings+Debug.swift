@@ -28,6 +28,8 @@ import Foundation
 import LaunchProfile
 import Onboarding
 import Persistence
+import PrivacyConfig
+import Subscription
 
 /// Debug menu options, written through the same stores the Debug menu writes. They persist like a Debug menu change.
 extension IOSLaunchSettings {
@@ -38,19 +40,23 @@ extension IOSLaunchSettings {
                           statistics: StatisticsUserDefaults,
                           customConfigurationURLs urlStore: CustomConfigurationURLStoring,
                           appKeyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
-                          keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+                          keyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
+                          domainsProtectionStore: DomainsProtectionStore) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
+         onboardingForceRestorePromptEligible(appSettings),
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          duoSupportVerticalBarControls(appDefaults.keyedStoring()),
          duoSupportInnerScreenVerticalBar(appDefaults.keyedStoring()),
-         duoSupportHorizontalBrowsingStatusBar(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
-         daysSinceInstall(statistics)]
+         daysSinceInstall(statistics),
+         resetToolbarRevealTip(appDefaults),
+         protectedDomains(domainsProtectionStore)]
         + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
+        + [subscriptionSimulatedState(appKeyValueStore)]
         + segmentSkipAnalytics(keyValueStore)
     }
 
@@ -64,6 +70,24 @@ extension IOSLaunchSettings {
                        summary: "Pins the Segment Skip analytics disclaimer hidden (true) or shown (false).") { (isHidden: Bool) in
             SegmentSkipPreferences(store: try keyValueStore()).shouldHideDisclosure = isHidden
         }]
+    }
+
+    static func resetToolbarRevealTip(_ appDefaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("debug.resetToolbarRevealTip",
+                      summary: "Resets the toolbar reveal tip before the next eligible toolbar hide.") { (shouldReset: Bool) in
+            if shouldReset {
+                ToolbarRevealTipPresenter.requestReset(in: appDefaults)
+            }
+        }
+    }
+
+    static func protectedDomains(_ store: DomainsProtectionStore) -> LaunchSetting {
+        LaunchSetting("debug.trackingProtection.protectedDomains",
+                      summary: "Removes the listed domains from the unprotected sites list.") { (domains: [String]) in
+            for domain in domains {
+                store.enableProtection(forDomain: domain)
+            }
+        }
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {
@@ -84,6 +108,14 @@ extension IOSLaunchSettings {
                        name: \.rawValue) { flow in
             var settings = settings
             settings.onboardingFlowType = flow
+        }
+    }
+
+    static func onboardingForceRestorePromptEligible(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("debug.onboarding.forceRestorePromptEligible",
+                      summary: "Shows the sync restore prompt to returning users without a preserved sync account.") { (isOn: Bool) in
+            var settings = settings
+            settings.onboardingForceRestorePromptEligible = isOn
         }
     }
 
@@ -116,13 +148,6 @@ extension IOSLaunchSettings {
         LaunchSetting("debug.duoSupport.innerScreenVerticalBar",
                       summary: "Whether iPhone Duo keeps the vertical status bar on the inner screen, as Debug > Duo Support sets it.") { (isOn: Bool) in
             storage.innerScreenVerticalBar = isOn
-        }
-    }
-
-    static func duoSupportHorizontalBrowsingStatusBar(_ storage: any KeyedStoring<DuoSupportDebugKeys>) -> LaunchSetting {
-        LaunchSetting("debug.duoSupport.horizontalBrowsingStatusBar",
-                      summary: "Whether iPhone Duo shows the status bar along the top of the front screen, as Debug > Duo Support sets it.") { (isOn: Bool) in
-            storage.horizontalBrowsingStatusBar = isOn
         }
     }
 
@@ -234,6 +259,23 @@ extension IOSLaunchSettings {
                        write: { (seconds: Int) in
             SubscriptionTokenRefreshDebugSettings(keyValueStore: try store()).retryIntervalOverride = TimeInterval(seconds)
         })]
+    }
+
+    /// Only internal users see the simulated state; see `SubscriptionStateSimulator`.
+    static func subscriptionSimulatedState(_ store: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {
+        let names = SimulatedSubscriptionState.allCases.map(\.rawValue) + ["none"]
+        return LaunchSetting("debug.subscription.simulatedState",
+                             summary: "Shows this fake subscription state in Settings instead of the real one. One of: \(names.joined(separator: ", ")).",
+                             requires: requiresInternalUser,
+                             parse: { (name: String) -> SimulatedSubscriptionState? in
+            guard name != "none" else { return nil }
+            guard let state = SimulatedSubscriptionState(rawValue: name) else {
+                throw LaunchSettingInvalidValue("use one of \(names.joined(separator: ", ")).")
+            }
+            return state
+        }, write: { state in
+            SubscriptionStateSimulator(keyValueStore: try store(), isAllowed: { true }).simulatedState = state
+        })
     }
 
     private static func requirePositiveSeconds(_ seconds: Int) throws {

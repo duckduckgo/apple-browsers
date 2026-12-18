@@ -41,9 +41,14 @@ final class WebViewSnapshotRenderer: WebViewSnapshotRendering {
 
         do {
             try? await Task.sleep(interval: delay)
-            let image = try await webView.takeSnapshot(configuration: configuration)
+            var image = try await webView.takeSnapshot(configuration: configuration)
             Logger.tabSnapshots.debug("Preview rendered for \(String(describing: webView.url))")
 
+            // A tab keeps its web view transparent until it's first on screen, which a background tab may not be yet.
+            // Fill in the white WebKit draws by default, or the preview shows the page over nothing.
+            if webView.value(forKey: "drawsBackground") as? Bool == false {
+                image = image.withOpaqueBackground(.white)
+            }
             return image
         } catch {
             Logger.tabSnapshots.error("Failed to render snapshot for \(String(describing: webView.url))")
@@ -59,6 +64,19 @@ fileprivate extension WKSnapshotConfiguration {
         let configuration = WKSnapshotConfiguration()
         configuration.snapshotWidth = NSNumber(floatLiteral: TabPreviewWindowController.width)
         return configuration
+    }
+
+}
+
+private extension NSImage {
+
+    func withOpaqueBackground(_ color: NSColor) -> NSImage {
+        NSImage(size: size, flipped: false) { rect in
+            color.setFill()
+            rect.fill()
+            self.draw(in: rect)
+            return true
+        }
     }
 
 }

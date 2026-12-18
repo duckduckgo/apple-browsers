@@ -17,9 +17,7 @@
 //
 
 import Combine
-import FeatureFlags_macOS
 import Foundation
-import PrivacyConfig
 
 protocol WebsitePermissionDefaultsProtocol: AnyObject {
     /// The options this category's "Default" radio group offers, in the order the design lists them.
@@ -38,7 +36,6 @@ final class WebsitePermissionDefaults: WebsitePermissionDefaultsProtocol {
     private let uniformDecisions: [PersistedPermissionDecision] = [.ask, .deny]
 
     private let storage: WebsitePermissionDefaultsStorage
-    private let featureFlagger: FeatureFlagger
     private let autoplayPreferences: AutoplayPreferences
     /// Holds every category but Autoplay, whose default lives in `AutoplayPreferences`.
     private var storedDecisions: [WebsitePermissionCategory: PersistedPermissionDecision]
@@ -50,10 +47,8 @@ final class WebsitePermissionDefaults: WebsitePermissionDefaultsProtocol {
     }
 
     init(storage: WebsitePermissionDefaultsStorage,
-         featureFlagger: FeatureFlagger,
          autoplayPreferences: AutoplayPreferences) {
         self.storage = storage
-        self.featureFlagger = featureFlagger
         self.autoplayPreferences = autoplayPreferences
 
         self.storedDecisions = [:]
@@ -61,13 +56,6 @@ final class WebsitePermissionDefaults: WebsitePermissionDefaultsProtocol {
 
         storedDecisions = loadDecisions()
         subject.send(effectiveDecisions)
-
-        featureFlagger.updatesPublisher
-            .sink { [weak self] in
-                guard let self else { return }
-                subject.send(effectiveDecisions)
-            }
-            .store(in: &cancellables)
 
         // The all-sites autoplay mode is also editable from the Permission Center, so the pane has to
         // follow changes made outside it. `@Published` fires on willSet, so the new value is passed
@@ -89,13 +77,12 @@ final class WebsitePermissionDefaults: WebsitePermissionDefaultsProtocol {
     }
 
     func defaultDecision(for category: WebsitePermissionCategory) -> PersistedPermissionDecision {
-        guard isFeatureEnabled else { return fallbackDecision }
         guard category != .autoplay else { return PersistedPermissionDecision(autoplayPreferences.autoplayBlockingMode) }
         return storedDecisions[category] ?? fallbackDecision
     }
 
     func setDefaultDecision(_ decision: PersistedPermissionDecision, for category: WebsitePermissionCategory) {
-        guard isFeatureEnabled, availableDecisions(for: category).contains(decision) else { return }
+        guard availableDecisions(for: category).contains(decision) else { return }
 
         // Autoplay writes through to the all-sites blocking mode, which also fires its own pixel and
         // feeds the WebKit policy; `autoplayPreferences` publishes the change back to `subject`.
@@ -113,10 +100,6 @@ final class WebsitePermissionDefaults: WebsitePermissionDefaultsProtocol {
 
     // MARK: - Private
 
-    private var isFeatureEnabled: Bool {
-        featureFlagger.isFeatureOn(.websitePermissionsSettings)
-    }
-
     private var effectiveDecisions: [WebsitePermissionCategory: PersistedPermissionDecision] {
         effectiveDecisions(autoplayBlockingMode: autoplayPreferences.autoplayBlockingMode)
     }
@@ -124,14 +107,9 @@ final class WebsitePermissionDefaults: WebsitePermissionDefaultsProtocol {
     private func effectiveDecisions(
         autoplayBlockingMode: AutoplayBlockingMode
     ) -> [WebsitePermissionCategory: PersistedPermissionDecision] {
-        guard isFeatureEnabled else { return disabledDecisions }
         var decisions = storedDecisions
         decisions[.autoplay] = PersistedPermissionDecision(autoplayBlockingMode)
         return decisions
-    }
-
-    private var disabledDecisions: [WebsitePermissionCategory: PersistedPermissionDecision] {
-        WebsitePermissionCategory.allCases.reduce(into: [:]) { $0[$1] = fallbackDecision }
     }
 
     /// Autoplay is skipped: its default is the all-sites blocking mode, not a value of our own.

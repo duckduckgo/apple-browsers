@@ -32,6 +32,7 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
 
     private let mainCoordinator: MainCoordinator
     private let inactivityStateStore: InactivityNotificationStateStoring
+    private let launchSourceManager: LaunchSourceManaging
     private let handleAppAction: @MainActor (AppAction) -> Void
 
     static let notificationCategories: Set<UNNotificationCategory> = [
@@ -42,10 +43,12 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
 
     init(mainCoordinator: MainCoordinator,
          inactivityStateStore: InactivityNotificationStateStoring,
+         launchSourceManager: LaunchSourceManaging,
          handleAppAction: @escaping @MainActor (AppAction) -> Void,
          notificationCenter: UNUserNotificationCenterRepresentable = UNUserNotificationCenter.current()) {
         self.mainCoordinator = mainCoordinator
         self.inactivityStateStore = inactivityStateStore
+        self.launchSourceManager = launchSourceManager
         self.handleAppAction = handleAppAction
         super.init()
         Self.registerNotificationCategories(on: notificationCenter)
@@ -71,6 +74,8 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
     @MainActor
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
+
+        Self.markOpenedWithIntentIfTapped(actionIdentifier: response.actionIdentifier, launchSourceManager: launchSourceManager)
 
         let id = response.notification.request.identifier
 
@@ -107,6 +112,15 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
 // MARK: - Testability
 
 extension NotificationServiceManager {
+
+    /// Any notification the user taps opens the app with intent, including our own inactivity notification.
+    /// A dismissal doesn't open the app.
+    @MainActor
+    static func markOpenedWithIntentIfTapped(actionIdentifier: String, launchSourceManager: LaunchSourceManaging) {
+        if actionIdentifier == UNNotificationDefaultActionIdentifier {
+            launchSourceManager.markOpenedWithIntent()
+        }
+    }
 
     @MainActor
     static func handleSyncNotification(request: UNNotificationRequest,

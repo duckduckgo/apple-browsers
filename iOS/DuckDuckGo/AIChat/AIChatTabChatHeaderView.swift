@@ -142,7 +142,8 @@ final class AIChatTabChatHeaderView: UIView {
     case .standard:
         makeIconButton(image: DesignSystemImages.Glyphs.Size24.close,
                        accessibilityLabel: UserText.aiChatHeaderCloseTabAccessibilityLabel,
-                       action: #selector(closeTapped))
+                       action: #selector(closeTapped),
+                       accessibilityIdentifier: "AIChat.Header.Button.CloseTab")
     case .newTabActionsWithHomeButton:
         {
             let button = makeIconButton(image: DesignSystemImages.Glyphs.Size24.chevronLeft,
@@ -159,7 +160,8 @@ final class AIChatTabChatHeaderView: UIView {
     private lazy var chatListButton: UIButton = makeIconButton(
         image: DesignSystemImages.Glyphs.Size24.chats,
         accessibilityLabel: UserText.aiChatHeaderRecentChatsAccessibilityLabel,
-        action: #selector(chatListTapped)
+        action: #selector(chatListTapped),
+        accessibilityIdentifier: "AIChat.Header.Button.RecentChats"
     )
 
     lazy var leadingButtonPill = AIChatHeaderGlassPill(cornerRadius: Constants.buttonSize / 2, usesFloatingAIChrome: usesFloatingAIChrome)
@@ -168,7 +170,23 @@ final class AIChatTabChatHeaderView: UIView {
 
     private var glassPills: [AIChatHeaderGlassPill] { [leadingButtonPill, chatListButtonPill, rightPairPill] }
 
-    private var titleSpacingConstraints: [NSLayoutConstraint] = []
+    private lazy var titleLeadingSpacingConstraint = titleHolder.leadingAnchor.constraint(greaterThanOrEqualTo: leftStack.trailingAnchor,
+                                                                                            constant: Constants.titleEdgeSpacing)
+    private lazy var titleTrailingSpacingConstraint = titleHolder.trailingAnchor.constraint(lessThanOrEqualTo: rightStack.leadingAnchor,
+                                                                                              constant: -Constants.titleEdgeSpacing)
+
+    // The side buttons keep to the safe area, so the title centres between them, not under iPhone Duo's vertical bar.
+    private lazy var titleCenteringConstraints = [
+        titleHolder.centerXAnchor.constraint(equalTo: usesFloatingAIChrome ? safeAreaLayoutGuide.centerXAnchor : centerXAnchor),
+        titleLabel.centerXAnchor.constraint(equalTo: titleHolder.centerXAnchor),
+    ]
+
+    // The title's text lines up with the content edge; the upgrade plate's padding extends before it.
+    private lazy var titleLeadingConstraints = [
+        titleHolder.leadingAnchor.constraint(equalTo: usesFloatingAIChrome ? safeAreaLayoutGuide.leadingAnchor : leadingAnchor,
+                                             constant: Constants.horizontalPadding - Constants.titleHorizontalPadding),
+        titleLabel.leadingAnchor.constraint(equalTo: titleHolder.leadingAnchor, constant: Constants.titleHorizontalPadding),
+    ]
 
     /// Reuses the toolbar's tab-switcher renderer so count formatting (incl. the ∞ overflow
     /// threshold), unread-dot, and fire-mode tint stay defined in a single place.
@@ -189,6 +207,7 @@ final class AIChatTabChatHeaderView: UIView {
         // Capsule-clip the button so the adjacent Plus menu dismissal can't flash a rectangle highlight.
         button.layer.cornerRadius = Constants.buttonSize / 2
         button.clipsToBounds = true
+        button.accessibilityIdentifier = "AIChat.Header.Button.TabSwitcher"
         return button
     }()
 
@@ -235,6 +254,7 @@ final class AIChatTabChatHeaderView: UIView {
         // highlight on menu dismiss renders as a rectangle against the surrounding pill.
         button.layer.cornerRadius = Constants.buttonSize / 2
         button.clipsToBounds = true
+        button.accessibilityIdentifier = "AIChat.Header.Button.New"
         return button
     }()
 
@@ -501,6 +521,37 @@ final class AIChatTabChatHeaderView: UIView {
         }
     }
 
+    /// A chat started from an input whose Back sat in its card: Chats slides over from Back's slot as Back springs in
+    /// beside it, as the focused top bar's Chats does.
+    func revealLeadingButtonBesideChats() {
+        guard leadingButton != nil, !UIAccessibility.isReduceMotionEnabled else { return }
+        let distance = Constants.buttonSize + Constants.buttonSpacing
+        let restingAlpha = leadingButtonPill.alpha
+        chatListButtonPill.transform = CGAffineTransform(translationX: effectiveUserInterfaceLayoutDirection == .rightToLeft ? distance : -distance, y: 0)
+        leadingButtonPill.alpha = 0
+        leadingButtonPill.transform = CGAffineTransform(scaleX: Motion.revealedLeadingScale, y: Motion.revealedLeadingScale)
+        let animations = {
+            self.chatListButtonPill.transform = .identity
+            self.leadingButtonPill.transform = .identity
+            self.leadingButtonPill.alpha = restingAlpha
+        }
+        let options: UIView.AnimationOptions = [.beginFromCurrentState, .allowUserInteraction]
+        if #available(iOS 17.0, *) {
+            UIView.animate(springDuration: Motion.revealDuration, bounce: Motion.revealBounce, initialSpringVelocity: 0,
+                           delay: 0, options: options, animations: animations)
+        } else {
+            UIView.animate(withDuration: Motion.revealDuration, delay: 0, usingSpringWithDamping: 1 - Motion.revealBounce,
+                           initialSpringVelocity: 0, options: options, animations: animations)
+        }
+    }
+
+    /// How Back grows in beside Chats.
+    private enum Motion {
+        static let revealDuration: TimeInterval = 0.35
+        static let revealBounce: CGFloat = 0.3
+        static let revealedLeadingScale: CGFloat = 0.6
+    }
+
     /// Lock/unlock header controls during onboarding (close included — would otherwise let users escape via the NTP).
     /// Dimming is applied to the enclosing pills so the glass background and tab-count label fade uniformly with the icons.
     func setOnboardingLocked(_ locked: Bool) {
@@ -537,9 +588,20 @@ final class AIChatTabChatHeaderView: UIView {
         chatListButton.isHidden = voiceActive
         leadingButtonPill.isHidden = voiceActive
         leadingButton?.isHidden = voiceActive
-        titleSpacingConstraints.forEach { $0.isActive = !titleHolder.isHidden }
+        titleTrailingSpacingConstraint.isActive = !titleHolder.isHidden
+        titleLeadingSpacingConstraint.isActive = !titleHolder.isHidden && !hostsButtonsInVerticalBar
         leftStack.isHidden = hostsButtonsInVerticalBar
-        rightStack.isHidden = hostsButtonsInVerticalBar
+        tabSwitcherButton.isHidden = hostsButtonsInVerticalBar
+        applyTitleAlignment()
+    }
+
+    /// With the vertical bar hosting back and chats, nothing sits left of the title, so it leads instead of centring.
+    private func applyTitleAlignment() {
+        let leads = hostsButtonsInVerticalBar
+        NSLayoutConstraint.deactivate(leads ? titleCenteringConstraints : titleLeadingConstraints)
+        NSLayoutConstraint.activate(leads ? titleLeadingConstraints : titleCenteringConstraints)
+        freeTitleStack.alignment = leads ? .leading : .center
+        titleLabel.textAlignment = leads ? .natural : .center
     }
 
     /// During voice, repaint with the voice `backgroundColor` (light-on-dark controls, no separator) so the
@@ -619,8 +681,6 @@ final class AIChatTabChatHeaderView: UIView {
             rightStackClearOfObstructionConstraint,
             rightStack.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            // The side buttons keep to the safe area, so the title centres between them, not under iPhone Duo's vertical bar.
-            titleHolder.centerXAnchor.constraint(equalTo: usesFloatingAIChrome ? safeAreaLayoutGuide.centerXAnchor : centerXAnchor),
             titleHolder.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             titleContainer.topAnchor.constraint(equalTo: titleHolder.topAnchor),
@@ -644,7 +704,6 @@ final class AIChatTabChatHeaderView: UIView {
             freeTitleStack.trailingAnchor.constraint(equalTo: titleContainer.layoutMarginsGuide.trailingAnchor),
             freeTitleStack.bottomAnchor.constraint(equalTo: titleContainer.layoutMarginsGuide.bottomAnchor),
 
-            titleLabel.centerXAnchor.constraint(equalTo: titleHolder.centerXAnchor),
             titleLabel.centerYAnchor.constraint(equalTo: titleHolder.centerYAnchor),
             titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleHolder.leadingAnchor),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: titleHolder.trailingAnchor),
@@ -675,18 +734,24 @@ final class AIChatTabChatHeaderView: UIView {
             }
         ]
 
-        titleSpacingConstraints = [
-            titleHolder.leadingAnchor.constraint(greaterThanOrEqualTo: leftStack.trailingAnchor, constant: Constants.titleEdgeSpacing),
-            titleHolder.trailingAnchor.constraint(lessThanOrEqualTo: rightStack.leadingAnchor, constant: -Constants.titleEdgeSpacing),
-        ]
-
         applyState()
         updateButtonShadows()
+
+        if case .standard = layout {
+            leadingButton?.accessibilityIdentifier = "AIChat.Header.Button.CloseTab"
+        }
+        freePlanLabel.accessibilityIdentifier = "AIChat.Header.Plan"
+        upgradeLabel.accessibilityIdentifier = "AIChat.Header.Upgrade"
+        chatListButton.accessibilityIdentifier = "AIChat.Header.Button.RecentChats"
+        newChatButton.accessibilityIdentifier = "AIChat.Header.Button.New"
+        tabSwitcherButton.accessibilityIdentifier = "AIChat.Header.Button.TabSwitcher"
     }
 
-    private func makeIconButton(image: DesignSystemImage, accessibilityLabel: String, action: Selector) -> UIButton {
+    private func makeIconButton(image: DesignSystemImage, accessibilityLabel: String, action: Selector,
+                                accessibilityIdentifier: String? = nil) -> UIButton {
         let button = UIButton(type: .system)
         configureIconButton(button, image: image, accessibilityLabel: accessibilityLabel, action: action)
+        button.accessibilityIdentifier = accessibilityIdentifier
         return button
     }
 
@@ -715,7 +780,8 @@ final class AIChatTabChatHeaderView: UIView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         pill.contentView.addSubview(stack)
         NSLayoutConstraint.activate(items.flatMap { [
-            $0.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
+            // Below required, so the stack view can collapse a hidden item.
+            $0.widthAnchor.constraint(equalToConstant: Constants.buttonSize).withPriority(.required - 1),
             $0.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
         ] } + [
             pill.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
@@ -740,7 +806,7 @@ final class AIChatTabChatHeaderView: UIView {
 
     // MARK: - Vertical bar
 
-    /// iPhone Duo's vertical bar takes over the header's buttons, so the header keeps only its title.
+    /// iPhone Duo's vertical bar takes over back, chats and tabs, so the header keeps its title and New Chat.
     var hostsButtonsInVerticalBar = false {
         didSet {
             guard hostsButtonsInVerticalBar != oldValue else { return }
@@ -751,19 +817,20 @@ final class AIChatTabChatHeaderView: UIView {
     /// Called while the vertical bar hosts the buttons and the ones it should show change, as voice chat hides some.
     var verticalBarButtonsDidChange: (() -> Void)?
 
-    /// For the top of the vertical bar: back and chats on their own, then the Plus menu and tabs together. Back and chats
-    /// make way for the pair when the keyboard is up, and voice chat leaves them out, as the header hides them.
-    var verticalBarButtonGroups: [VerticalBarControlsView.ButtonGroup] {
-        let pair = VerticalBarControlsView.ButtonGroup(buttons: [verticalBarNewChatButton, verticalBarTabSwitcherButton])
-        guard state.voiceBackgroundColor == nil else { return [pair] }
-        let singles = [verticalBarLeadingButton, verticalBarChatListButton].compactMap { $0 }.map {
-            VerticalBarControlsView.ButtonGroup(buttons: [$0], foldsIntoOverflow: true)
+    /// For the top of the vertical bar: back and chats, each on its own, where the browser puts its navigation.
+    /// Voice chat leaves them out, as the header hides them.
+    var verticalBarTopButtonGroups: [VerticalBarControlsView.ButtonGroup] {
+        guard state.voiceBackgroundColor == nil else { return [] }
+        return [verticalBarLeadingButton, verticalBarChatListButton].compactMap { $0 }.map {
+            VerticalBarControlsView.ButtonGroup(buttons: [$0])
         }
-        return singles + [pair]
     }
 
+    /// For the vertical bar's bottom group, between Fire and the menu as when browsing.
+    var verticalBarTabSwitcher: UIView { verticalBarTabSwitcherButton }
+
     private var verticalBarButtonsAll: [UIButton] {
-        [verticalBarLeadingButton, verticalBarChatListButton, verticalBarNewChatButton, verticalBarTabSwitcherButton].compactMap { $0 }
+        [verticalBarLeadingButton, verticalBarChatListButton, verticalBarTabSwitcherButton].compactMap { $0 }
     }
 
     private lazy var verticalBarLeadingButton: UIButton? = switch layout {
@@ -782,13 +849,6 @@ final class AIChatTabChatHeaderView: UIView {
     private lazy var verticalBarChatListButton = makeVerticalBarButton(image: DesignSystemImages.Glyphs.Size24.chats,
                                                                        accessibilityLabel: UserText.aiChatHeaderRecentChatsAccessibilityLabel,
                                                                        action: #selector(chatListTapped))
-
-    private lazy var verticalBarNewChatButton: UIButton = {
-        let button = BrowserChromeButton.createToolbarButton(title: UserText.aiChatHeaderPlusMenuAccessibilityLabel, image: Self.plusIcon)
-        button.menu = makeNewChatPlusMenu()
-        button.showsMenuAsPrimaryAction = true
-        return button
-    }()
 
     private lazy var verticalBarTabSwitcherButton: TabSwitcherStaticButton = {
         let button = TabSwitcherStaticButton(showMenuOnLongPress: false)
@@ -856,7 +916,8 @@ final class AIChatTabChatHeaderView: UIView {
     }
 
     private func makeRightPairStandIn() -> AIChatHeaderGlassPill {
-        let pill = Self.makeRightPairPill(holding: [makePlusIconStandIn(), makeTabSwitcherStandIn()], usesFloatingAIChrome: usesFloatingAIChrome)
+        let items = tabSwitcherButton.isHidden ? [makePlusIconStandIn()] : [makePlusIconStandIn(), makeTabSwitcherStandIn()]
+        let pill = Self.makeRightPairPill(holding: items, usesFloatingAIChrome: usesFloatingAIChrome)
         pill.applyShadow(dimmed: state.isOnboardingLocked)
         pill.isUserInteractionEnabled = false
         return pill

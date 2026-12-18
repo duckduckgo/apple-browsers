@@ -22,9 +22,9 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import Foundation
+import OfflineGames
 import os.log
 import Persistence
-import URLPredictor
 
 import PixelKit
 
@@ -107,56 +107,7 @@ extension URL {
     }
 
     static func makeURL(from addressBarString: String) -> URL? {
-        guard Application.appDelegate.featureFlagger.isFeatureOn(.unifiedURLPredictor) else {
-            return makeURLUsingNativePredictionLogic(from: addressBarString)
-        }
-
-        return makeURLUsingUnifiedPredictionLogic(from: addressBarString)
-    }
-
-    static func makeURLUsingUnifiedPredictionLogic(from addressBarString: String) -> URL? {
-        do {
-            switch try Classifier.classify(input: addressBarString) {
-            case .navigate(let url):
-                return url
-            case .search(let query):
-                return URL.makeSearchUrl(from: query)
-            }
-        } catch let error as Classifier.Error {
-            Logger.general.error("Failed to classify \"\(addressBarString)\" as URL or search phrase: \(error)")
-            return nil
-        } catch {
-            Logger.general.error("URL extension: Making URL from \(addressBarString) failed")
-            return nil
-        }
-    }
-
-    static func makeURLUsingNativePredictionLogic(from addressBarString: String) -> URL? {
-        let trimmed = addressBarString.trimmingWhitespace()
-
-        if let addressBarUrl = URL(trimmedAddressBarString: trimmed), addressBarUrl.isValid {
-            return addressBarUrl
-        }
-
-        if let searchUrl = URL.makeSearchUrl(from: trimmed) {
-            return searchUrl
-        }
-
-        Logger.general.error("URL extension: Making URL from \(addressBarString) failed")
-        return nil
-    }
-
-    static func makeURL(fromSuggestionPhrase phrase: String, useUnifiedLogic: Bool) -> URL? {
-        guard useUnifiedLogic else {
-            guard let url = URL(trimmedAddressBarString: phrase),
-                  let scheme = url.scheme.map(NavigationalScheme.init),
-                  NavigationalScheme.hypertextSchemes.contains(scheme),
-                  url.isValid else {
-                return nil
-            }
-            return url
-        }
-        return .init(trimmedAddressBarString: phrase, useUnifiedLogic: true)
+        URL.addressBarURL(from: addressBarString, makeSearchURL: URL.makeSearchUrl(from:))
     }
 
     static let newtab = URL(string: "duck://newtab")!
@@ -194,6 +145,10 @@ extension URL {
 
     var isHistory: Bool {
         return navigationalScheme == .duck && host == URL.history.host
+    }
+
+    var isOfflineGames: Bool {
+        return navigationalScheme == .duck && host == OfflineGame.indexURL.host
     }
 
     var isNTP: Bool {
@@ -394,8 +349,10 @@ extension URL {
         return filename
     }
 
+    /// A link that opens another app never loads in the tab, so its host isn't a useful title.
     var suggestedTitlePlaceholder: String? {
-        host?.droppingWwwPrefix()
+        guard !isExternalSchemeLink else { return nil }
+        return host?.droppingWwwPrefix()
     }
 
     var emailAddresses: [String] {
@@ -413,11 +370,12 @@ extension URL {
     }
 
     var isExternalSchemeLink: Bool {
-        return ![.https, .http, .about, .file, .blob, .data, .ftp, .javascript, .duck, .debug, .webkitExtension].contains(navigationalScheme)
+        return ![.https, .http, .about, .file, .blob, .data, .ftp, .javascript, .duck, .debug, .webkitExtension, .safariWebExtension]
+            .contains(navigationalScheme)
     }
 
     var isWebExtensionUrl: Bool {
-        return navigationalScheme == .webkitExtension
+        return navigationalScheme?.isWebExtension == true
     }
 
     /// Raw value of ``NavigationalScheme/debug``.

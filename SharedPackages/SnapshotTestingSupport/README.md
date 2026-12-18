@@ -164,7 +164,7 @@ Example: `iOS/DuckDuckGoTests/SyncUI/SyncSuccessViewTests.swift`.
 Snapshots are pixel-strict, so the test environment is validated before each assertion:
 
 - **iOS**: must run on **iOS 27.0** at **@3x** (simulator runtime).
-- **macOS**: must run on **macOS 27**. References are compared only on the CI version, `SnapshotEnvironment.ciMacOSVersion` (**27.0**, matched on major.minor).
+- **macOS**: must run on **macOS 27**. References are compared only on the CI version, `SnapshotEnvironment.ciMacOSVersion` (**27.3**, matched on major.minor).
 
 A mismatch on the checks above makes the helper record a failure (`XCTFail` / `Issue.record`) with an explanatory message and skip the comparison. The exception is a local Mac on another macOS major version: its snapshot assertions are skipped with a warning, so engineers who haven't upgraded can still run the suites.
 
@@ -192,7 +192,7 @@ Every image helper compares with two thresholds:
 - `perceptualPrecision` (default `0.98`): how close a pixel's color must be to the reference to count as matching.
 - `precision` (default `0.9999`): the fraction of pixels that must match. Up to 0.01% may differ — about 300 pixels on a full @3x iPhone screen.
 
-Even with an identical OS, Xcode and simulator runtime, different CI runners can anti-alias overlapping vector shapes slightly differently. The result is deterministic per runner, so test retries don't help. The `precision` budget absorbs those few edge pixels while any real layout, text or color change still fails. macOS snapshots render in sRGB whatever display the machine has, so a Mac with a P3 display and a CI VM produce the same colors. Sizes measured from the view (`.intrinsicContentSize`, or a fixed width with fitted height) round up to whole points on macOS, so a fractional text width can't produce a 1px-wider image on another machine. Override either argument on a single call only when a view needs a different budget.
+Even with an identical OS, Xcode and simulator runtime, different CI runners can anti-alias overlapping vector shapes slightly differently. The result is deterministic per runner, so test retries don't help. The `precision` budget absorbs those few edge pixels while any real layout, text or color change still fails. macOS snapshots render in sRGB whatever display the machine has, so a Mac with a P3 display and a CI VM produce the same colors. iOS references and renderings are both redrawn into 8-bit sRGB before comparing, because the simulator renders 16-bit Display P3 or extended-range sRGB on some hosts (such as M2 Pro VMs) and the perceptual check compares raw channel values without converting color spaces. Sizes measured from the view (`.intrinsicContentSize`, or a fixed width with fitted height) round up to whole points on macOS, so a fractional text width can't produce a 1px-wider image on another machine. Override either argument on a single call only when a view needs a different budget.
 
 ## Reference storage
 

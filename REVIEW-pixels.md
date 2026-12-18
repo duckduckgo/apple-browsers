@@ -8,6 +8,10 @@ A missing or wrong definition breaks the remote data pipeline silently — nothi
 fails to build and nothing crashes — so treat these as 🔴 Important unless a rule
 below says otherwise.
 
+For privacy, also check each new or changed pixel against section A of the shared
+[pixel privacy checklist](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md#a-rules): bounded values, crowded
+buckets, frequent events and outcome pixels.
+
 ## Detecting a new or changed pixel
 
 A PR introduces a pixel if it adds or changes a case, or a `name` string, in:

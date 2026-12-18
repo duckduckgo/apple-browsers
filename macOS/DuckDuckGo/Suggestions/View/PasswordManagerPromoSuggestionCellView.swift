@@ -32,8 +32,9 @@ final class PasswordManagerPromoSuggestionCellView: NSTableCellView {
         static let cardHeight: CGFloat = 57
         static let bottomPadding: CGFloat = 7
         static let padding: CGFloat = 12
+        static let titleTopPadding: CGFloat = 10
         static let spacing: CGFloat = 8
-        static let textSpacing: CGFloat = 2
+        static let textSpacing: CGFloat = 5
         static let iconSize: CGFloat = 16
     }
 
@@ -147,9 +148,9 @@ private extension PasswordManagerPromoSuggestionCellView {
             iconImageView.widthAnchor.constraint(equalToConstant: Constants.iconSize),
             iconImageView.heightAnchor.constraint(equalToConstant: Constants.iconSize),
             iconImageView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: Constants.padding),
-            iconImageView.topAnchor.constraint(equalTo: titleTextField.topAnchor),
+            iconImageView.topAnchor.constraint(equalTo: cardView.topAnchor, constant: Constants.padding),
 
-            titleTextField.topAnchor.constraint(equalTo: cardView.topAnchor, constant: Constants.padding),
+            titleTextField.topAnchor.constraint(equalTo: cardView.topAnchor, constant: Constants.titleTopPadding),
             titleTextField.leadingAnchor.constraint(equalTo: iconImageView.trailingAnchor, constant: Constants.spacing),
             closeButton.leadingAnchor.constraint(greaterThanOrEqualTo: titleTextField.trailingAnchor, constant: Constants.spacing),
 

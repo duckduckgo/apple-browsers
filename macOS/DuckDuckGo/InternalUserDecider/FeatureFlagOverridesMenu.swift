@@ -18,6 +18,7 @@
 
 import AppKit
 import FeatureFlags_macOS
+import PixelKit
 import PrivacyConfig
 
 final class FeatureFlagOverridesMenu: NSMenu {
@@ -67,6 +68,9 @@ final class FeatureFlagOverridesMenu: NSMenu {
 
                 sectionHeader(title: "Experiments")
                 experimentFeatureMenuItems()
+#if DEBUG
+                NSMenuItem(title: "Reset Experiment Pixel History", action: #selector(resetExperimentPixelHistory(_:)), target: self)
+#endif
                 NSMenuItem.separator()
                 resetAllOverridesMenuItem()
             }
@@ -212,6 +216,24 @@ final class FeatureFlagOverridesMenu: NSMenu {
         featureFlagger.localOverrides?.setExperimentCohortOverride(for: experimentFeature, cohort: cohort)
     }
 
+#if DEBUG
+    @objc func performExperimentDebugAction(_ sender: NSMenuItem) {
+        guard case let (experiment, action)? = sender.representedObject as? (FeatureFlag, ExperimentDebugAction) else { return }
+        debugOverrides?.performExperimentDebugAction(action, for: experiment)
+        if action.startsNewEnrollment, case .remoteReleasable(let subfeature) = experiment.source {
+            PixelKit.shared?.clearFrequencyHistoryForExperimentPixels(subfeatureID: subfeature.rawValue)
+        }
+    }
+
+    @objc func resetExperimentPixelHistory(_ sender: NSMenuItem) {
+        PixelKit.shared?.clearFrequencyHistoryForExperimentPixels()
+    }
+
+    private var debugOverrides: FeatureFlagLocalOverrides? {
+        featureFlagger.localOverrides as? FeatureFlagLocalOverrides
+    }
+#endif
+
     @objc func resetOverride(_ sender: NSMenuItem) {
         guard let featureFlag = sender.representedObject as? FeatureFlag else { return }
         featureFlagger.localOverrides?.clearOverride(for: featureFlag)
@@ -228,7 +250,12 @@ final class FeatureFlagOverridesMenu: NSMenu {
     }
 
     private func experimentMenuItemTitle(for flag: FeatureFlag) -> String {
+#if DEBUG
+        let enrolled = debugOverrides?.enrolledExperimentCohort(for: flag) ?? "none"
+        return "\(flag.rawValue) (forced: \(experimentOverrideValue(for: flag)), enrolled: \(enrolled))"
+#else
         return "\(flag.rawValue) (default: \(defaultExperimentValue(for: flag)), override: \(experimentOverrideValue(for: flag)))"
+#endif
     }
 
     // MARK: - Menu Icons
@@ -284,6 +311,9 @@ final class FeatureFlagOverridesMenu: NSMenu {
     }
 
     private func cohortSubmenu(for flag: FeatureFlag) -> NSMenu {
+#if DEBUG
+        return debugCohortSubmenu(for: flag)
+#else
         let submenu = NSMenu()
 
         // Get the current override cohort
@@ -316,7 +346,26 @@ final class FeatureFlagOverridesMenu: NSMenu {
         submenu.addItem(removeOverrideItem)
 
         return submenu
+#endif
     }
+
+#if DEBUG
+    private func debugCohortSubmenu(for flag: FeatureFlag) -> NSMenu {
+        let submenu = NSMenu()
+        let groups = debugOverrides?.experimentDebugActions(for: flag) ?? []
+        for (index, group) in groups.enumerated() {
+            if index > 0 {
+                submenu.addItem(NSMenuItem.separator())
+            }
+            for action in group {
+                let item = NSMenuItem(title: action.title, action: #selector(performExperimentDebugAction(_:)), target: self)
+                item.representedObject = (flag, action)
+                submenu.addItem(item)
+            }
+        }
+        return submenu
+    }
+#endif
 
     private func removeOverrideSubmenuItem(for flag: FeatureFlag) -> NSMenuItem {
         let defaultValueString = defaultValue(for: flag) ? "ON" : "OFF"

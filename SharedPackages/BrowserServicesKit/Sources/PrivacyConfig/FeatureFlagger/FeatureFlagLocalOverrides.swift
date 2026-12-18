@@ -210,6 +210,28 @@ public protocol FeatureFlagLocalOverriding: AnyObject {
 
     /// Returns the effective cohort of a feature flag, considering the current state and overrides.
     func currentExperimentCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> (any FeatureFlagCohortDescribing)?
+
+    /// Cohort override for the app's experiment trigger. With `experimentCohortsDebugger` set, also enrolls in it; otherwise a plain read.
+    func enrollExperimentOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> CohortID?
+
+    /// Cohort override for read-only checks. With `experimentCohortsDebugger` set, returned only once enrolled; otherwise a plain read.
+    func assignedExperimentOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> CohortID?
+
+    /// Subfeatures enrolled through a cohort override, kept active whatever the remote config says. Empty without `experimentCohortsDebugger`.
+    var forcedExperimentSubfeatureIDs: Set<SubfeatureID> { get }
+}
+
+public extension FeatureFlagLocalOverriding {
+
+    func enrollExperimentOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> CohortID? {
+        experimentOverride(for: featureFlag)
+    }
+
+    func assignedExperimentOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> CohortID? {
+        experimentOverride(for: featureFlag)
+    }
+
+    var forcedExperimentSubfeatureIDs: Set<SubfeatureID> { [] }
 }
 
 public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
@@ -217,6 +239,8 @@ public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
     public var actionHandler: FeatureFlagLocalOverridesHandling
     public weak var featureFlagger: FeatureFlagger?
     private let persistor: FeatureFlagLocalOverridesPersisting
+    /// Enrolls cohort overrides for real. Set by the app in debug builds.
+    public var experimentCohortsDebugger: ExperimentCohortsDebugging?
 
     public convenience init(
         keyValueStore: KeyValueStoring,
@@ -281,6 +305,9 @@ public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
         // Clear the experiment cohort override
         if let experimentOverride = experimentOverride(for: featureFlag) {
             persistor.setExperiment(nil, for: featureFlag)
+            if let subfeature = remoteSubfeature(of: featureFlag) {
+                experimentCohortsDebugger?.removeCohort(for: subfeature.rawValue)
+            }
             if let defaultValue = currentExperimentCohort(for: featureFlag)?.rawValue, defaultValue != experimentOverride {
                 actionHandler.experimentFlagDidChange(featureFlag, cohort: defaultValue)
             }

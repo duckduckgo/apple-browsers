@@ -243,6 +243,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 privacyStats: MockPrivacyStats(),
                 whatsNewRepository: MockWhatsNewMessageRepository(scheduledRemoteMessage: nil),
                 darkReaderFeatureSettings: MockDarkReaderFeatureSettings(),
+                onboardingResumeStepStore: InMemoryKeyValueStore().keyedStoring(),
                 onboardingManager: OnboardingManagerMock(),
                 usageContextProvider: UsageContextProvider(),
                 promptExposureReporter: MockPromptExposureReporter(),
@@ -666,16 +667,19 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
     }
 
     func testToolbarTipsWaitForLinearAndContextualOnboardingToFinish() throws {
-        let daxDialogs = try XCTUnwrap(sut.daxDialogsManager as? MockDaxDialogsManager)
+        let host = makeHost(sut.homePageConfiguration)
+        host.onboardingResumeStepStore.resumeStep = .downloadReasonSelection
+        host.loadViewIfNeeded()
+        let daxDialogs = try XCTUnwrap(host.daxDialogsManager as? MockDaxDialogsManager)
         daxDialogs.hasSeenOnboarding = true
-        XCTAssertFalse(sut.hasCompletedBrowserOnboarding)
+        XCTAssertFalse(host.hasCompletedBrowserOnboarding)
 
         daxDialogs.hasSeenOnboarding = false
-        sut.markOnboardingSeen()
-        XCTAssertFalse(sut.hasCompletedBrowserOnboarding)
+        host.markOnboardingSeen()
+        XCTAssertFalse(host.hasCompletedBrowserOnboarding)
 
         daxDialogs.hasSeenOnboarding = true
-        XCTAssertTrue(sut.hasCompletedBrowserOnboarding)
+        XCTAssertTrue(host.hasCompletedBrowserOnboarding)
     }
 
     func testWhenAddFavouriteIsCalled_ThenItShouldEnableAddFavouriteFlowOnContextualOnboardingLogic() {

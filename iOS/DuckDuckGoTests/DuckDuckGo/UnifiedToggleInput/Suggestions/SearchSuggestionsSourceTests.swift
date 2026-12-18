@@ -217,8 +217,9 @@ final class SearchSuggestionsSourceTests: XCTestCase {
         XCTAssertEqual(row.viewID, row.id)
     }
 
-    func test_askDuckAIRow_whenRedesignOn_logoFollowsSearchSuggestionCount() throws {
-        let threshold = AskDuckAIRowAppearance.highlightThreshold
+    func test_askDuckAIRow_whenRedesignOn_logoFollowsEveryVisibleRow() throws {
+        // Rows above the Ask row that still leave it full colour; the Ask row itself counts too, as on Android.
+        let mostRowsAbove = AskDuckAIRowAppearance.fullColourBelowRowCount - 2
         func icon(phraseCount: Int) throws -> SuggestionRowIcon {
             let result = SuggestionResult(topHits: [],
                                           duckduckgoSuggestions: (0..<phraseCount).map { .phrase(phrase: "weather \($0)") },
@@ -228,8 +229,15 @@ final class SearchSuggestionsSourceTests: XCTestCase {
         }
 
         XCTAssertEqual(try icon(phraseCount: 0), .duckAI(highlighted: true))
-        XCTAssertEqual(try icon(phraseCount: threshold), .duckAI(highlighted: true))
-        XCTAssertEqual(try icon(phraseCount: threshold + 1), .duckAI(highlighted: false))
+        XCTAssertEqual(try icon(phraseCount: mostRowsAbove - 1), .duckAI(highlighted: true))
+        XCTAssertEqual(try icon(phraseCount: mostRowsAbove), .duckAI(highlighted: false))
+    }
+
+    func test_askDuckAIRow_whenRedesignOn_emptyResultWithFallbackRowIsFullColour() throws {
+        let sections = SearchSuggestionsSource.sections(from: .appEmpty, query: "weather", showAskAIChat: true, isAskDuckAIRedesignEnabled: true)
+
+        XCTAssertEqual(sections.flatMap(\.rows).count, 2)
+        XCTAssertEqual(try XCTUnwrap(askDuckAIRow(in: sections)).icon, .duckAI(highlighted: true))
     }
 
     func test_askDuckAIRow_whenRedesignOn_otherRowsAreUnchanged() {

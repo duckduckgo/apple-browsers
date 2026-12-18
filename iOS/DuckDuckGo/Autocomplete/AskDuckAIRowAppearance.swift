@@ -26,28 +26,25 @@ import SwiftUI
 enum AskDuckAIRowAppearance: Equatable {
     /// Today's row: the query as title, "Ask anything privately" under it, chat bubble glyph.
     case legacy
-    /// Redesigned row with the one-colour Duck.ai logo: plenty of search suggestions above it.
+    /// Redesigned row with the one-colour Duck.ai logo: plenty of suggestions above it.
     case oneColour
-    /// Redesigned row with the full-colour Duck.ai logo: few search suggestions left.
+    /// Redesigned row with the full-colour Duck.ai logo: few suggestions left.
     case fullColour
 
-    /// The row is highlighted when this many search suggestions or fewer are shown: design asked for full colour
-    /// once fewer than 5 remain.
-    static let highlightThreshold = 4
+    /// The logo is full colour while the list shows fewer rows than this, counting the Ask Duck.ai row itself.
+    /// Matches Android, which counts every suggestion row in its list.
+    static let fullColourBelowRowCount = 5
 
-    /// Cross-fade between the one-colour and full-colour logo (ease-out). Design's value, to be tuned on device.
+    /// Cross-fade between the one-colour and full-colour logo (ease-out), the same 400 ms as Android.
     static let iconFadeDuration: TimeInterval = 0.4
 
-    /// Counts the search suggestions in the raw result, so the fallback row that repeats the query when the
-    /// result is empty never counts. Sites, bookmarks, history and open tabs don't count either.
+    /// Counts every row the list shows: top hits, searches, sites, bookmarks, history and open tabs, or the
+    /// fallback row that repeats the query when there are none, plus the Ask Duck.ai row. Section breaks don't count.
     static func make(isRedesignEnabled: Bool, result: SuggestionResult) -> Self {
         guard isRedesignEnabled else { return .legacy }
-        let shown = result.topHits + result.duckduckgoSuggestions + result.localSuggestions
-        let searchSuggestionCount = shown.filter {
-            if case .phrase = $0 { return true }
-            return false
-        }.count
-        return searchSuggestionCount <= highlightThreshold ? .fullColour : .oneColour
+        let suggestionRows = max(result.topHits.count + result.duckduckgoSuggestions.count + result.localSuggestions.count, 1)
+        let rowCount = suggestionRows + 1
+        return rowCount < fullColourBelowRowCount ? .fullColour : .oneColour
     }
 
     /// VoiceOver label for the redesigned row: "Ask Duck.ai, <query>".

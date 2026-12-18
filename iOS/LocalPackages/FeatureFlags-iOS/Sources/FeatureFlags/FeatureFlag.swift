@@ -818,7 +818,7 @@ public enum FeatureFlag: String {
     case blankFrameOptimizations
 
     /// Shows the Ask Duck.ai row in address bar suggestions as an action: "Ask Duck.ai" over the typed query,
-    /// with the Duck.ai logo, which turns full colour when few search suggestions are left.
+    /// with the Duck.ai logo, which turns full colour when few suggestions are left.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220934712322633
     case askDuckAIRowRedesign
 }

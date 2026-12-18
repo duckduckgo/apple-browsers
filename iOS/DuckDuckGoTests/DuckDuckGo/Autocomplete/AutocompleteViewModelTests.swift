@@ -206,7 +206,7 @@ final class AutocompleteViewModelTests: XCTestCase {
         (0..<count).map { .phrase(phrase: "query \($0)") }
     }
 
-    func testUpdateSuggestions_WhenRedesignOff_KeepsLegacyAppearanceEvenWithFewSearchSuggestions() {
+    func testUpdateSuggestions_WhenRedesignOff_KeepsLegacyAppearanceEvenWithFewSuggestions() {
         let (vm, _) = makeViewModel(showAskAIChat: true, isAskDuckAIRedesignEnabled: false)
         vm.query = "what are the best running shoes"
 
@@ -219,7 +219,7 @@ final class AutocompleteViewModelTests: XCTestCase {
     func testUpdateSuggestions_WhenRedesignOn_AppearanceFollowsTheCurrentList() {
         let (vm, _) = makeViewModel(showAskAIChat: true, isAskDuckAIRedesignEnabled: true)
         vm.query = "running shoes"
-        let threshold = AskDuckAIRowAppearance.highlightThreshold
+        let threshold = AskDuckAIRowAppearance.fullColourBelowRowCount - 2 // rows above the Ask row; it counts too
 
         vm.updateSuggestions(SuggestionResult(topHits: [], duckduckgoSuggestions: phrases(threshold + 1), localSuggestions: []))
         XCTAssertEqual(vm.askDuckAIAppearance, .oneColour)

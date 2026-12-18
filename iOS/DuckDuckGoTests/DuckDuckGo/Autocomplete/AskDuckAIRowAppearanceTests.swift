@@ -40,26 +40,29 @@ final class AskDuckAIRowAppearanceTests: XCTestCase {
         XCTAssertEqual(appearance(ddg: phrases(8), isRedesignEnabled: false), .legacy)
     }
 
+    /// The most rows above the Ask Duck.ai row that still leave the logo full colour (the Ask row counts too).
+    private let mostRowsAboveForFullColour = AskDuckAIRowAppearance.fullColourBelowRowCount - 2
+
     func testEmptyResult_IsFullColour() {
-        // The list shows a fallback row repeating the query here; it isn't a search suggestion.
+        // The list shows a fallback row repeating the query, plus the Ask Duck.ai row: two rows.
         XCTAssertEqual(appearance(), .fullColour)
     }
 
-    func testAtThreshold_IsFullColour() {
-        XCTAssertEqual(appearance(ddg: phrases(AskDuckAIRowAppearance.highlightThreshold)), .fullColour)
+    func testFourRowsIncludingAskDuckAI_IsFullColour() {
+        XCTAssertEqual(appearance(ddg: phrases(mostRowsAboveForFullColour)), .fullColour)
     }
 
-    func testAboveThreshold_IsOneColour() {
-        XCTAssertEqual(appearance(ddg: phrases(AskDuckAIRowAppearance.highlightThreshold + 1)), .oneColour)
+    func testFiveRowsIncludingAskDuckAI_IsOneColour() {
+        XCTAssertEqual(appearance(ddg: phrases(mostRowsAboveForFullColour + 1)), .oneColour)
     }
 
-    func testSearchSuggestionsCountFromEverySection() {
-        // One more than the threshold, spread over all three sections.
-        let total = AskDuckAIRowAppearance.highlightThreshold + 1
-        XCTAssertEqual(appearance(topHits: phrases(1), ddg: phrases(total - 2), local: phrases(1)), .oneColour)
+    func testRowsCountFromEverySection() {
+        XCTAssertEqual(appearance(topHits: phrases(1), ddg: phrases(mostRowsAboveForFullColour - 1), local: phrases(1)), .oneColour)
+        XCTAssertEqual(appearance(topHits: phrases(1), ddg: phrases(mostRowsAboveForFullColour - 2), local: phrases(1)), .fullColour)
     }
 
-    func testSitesBookmarksHistoryAndOpenTabsDoNotCount() {
+    func testSitesBookmarksHistoryAndOpenTabsCount() {
+        // Like Android, every suggestion row counts, not only searches.
         let url = URL(string: "https://example.com")!
         let nonSearch: [Suggestion] = [
             .website(url: url),
@@ -69,6 +72,7 @@ final class AskDuckAIRowAppearanceTests: XCTestCase {
             .openTab(title: "Tab", url: url, tabId: nil, score: 0)
         ]
 
-        XCTAssertEqual(appearance(topHits: nonSearch, ddg: phrases(AskDuckAIRowAppearance.highlightThreshold), local: nonSearch), .fullColour)
+        XCTAssertEqual(appearance(local: Array(nonSearch.prefix(mostRowsAboveForFullColour))), .fullColour)
+        XCTAssertEqual(appearance(topHits: [nonSearch[0]], local: Array(nonSearch.dropFirst())), .oneColour)
     }
 }

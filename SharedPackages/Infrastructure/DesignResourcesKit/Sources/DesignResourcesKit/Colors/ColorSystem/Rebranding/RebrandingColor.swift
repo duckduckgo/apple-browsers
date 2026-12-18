@@ -25,6 +25,8 @@ import SwiftUI
 /// here stays internal until it goes through the same process.
 /// `mandarin50`, `blossom70` and `pondwater60` are `public` for the Duck.ai keyboard edge sweep on iOS,
 /// which draws the Search Assist gradient from these exact tokens.
+/// `pollen60`, `green40`, `green50`, `lilypad0`, `lilypad20` and `lilypad70` are `public` for the macOS
+/// PIR assisted opt-out window, whose status colors were reviewed against these exact tokens.
 public enum RebrandingColor {
 
     enum GrayScale {
@@ -86,15 +88,15 @@ public enum RebrandingColor {
         static let pondwater100 = Color(0x01142D)
     }
 
-    enum Lilypad {
-        static let lilypad0 = Color(0xF8FCF9)
+    public enum Lilypad {
+        public static let lilypad0 = Color(0xF8FCF9)
         static let lilypad10 = Color(0xE2F3E9)
-        static let lilypad20 = Color(0xCFEBDA)
+        public static let lilypad20 = Color(0xCFEBDA)
         static let lilypad30 = Color(0xAED5C2)
         static let lilypad40 = Color(0x84BBA8)
         static let lilypad50 = Color(0x589D88)
         static let lilypad60 = Color(0x247A64)
-        static let lilypad70 = Color(0x11604D)
+        public static let lilypad70 = Color(0x11604D)
         static let lilypad80 = Color(0x0A4739)
         static let lilypad90 = Color(0x052F25)
         static let lilypad100 = Color(0x082119)
@@ -121,7 +123,7 @@ public enum RebrandingColor {
         public static let pollen30 = Color(0xFFD885)
         static let pollen40 = Color(0xFFC95C)
         static let pollen50 = Color(0xFAB341)
-        static let pollen60 = Color(0xF5A031)
+        public static let pollen60 = Color(0xF5A031)
         static let pollen70 = Color(0xB66A1F)
         static let pollen80 = Color(0x783B13)
         static let pollen90 = Color(0x47210A)
@@ -142,11 +144,11 @@ public enum RebrandingColor {
         static let red100 = Color(0x2A0C14)
     }
 
-    enum Green {
+    public enum Green {
         static let green20 = Color(0x81D59E)
         static let green30 = Color(0x5EC987)
-        static let green40 = Color(0x38B26A)
-        static let green50 = Color(0x269B61)
+        public static let green40 = Color(0x38B26A)
+        public static let green50 = Color(0x269B61)
         static let green60 = Color(0x138356)
         static let green70 = Color(0x006B4B)
         static let green80 = Color(0x00523F)

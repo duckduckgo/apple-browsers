@@ -20,6 +20,7 @@ import Foundation
 
 public enum VPNCommand: Codable {
     case expireRegistrationKey
+    case resetRegistrationKey
     case removeSystemExtension
     case removeVPNConfiguration
     case sendTestNotification

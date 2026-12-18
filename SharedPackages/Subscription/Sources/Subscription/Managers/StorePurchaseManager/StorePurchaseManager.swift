@@ -160,6 +160,7 @@ public protocol StorePurchaseManager {
     func subscriptionTierOptions() async -> Result<SubscriptionTierOptions, StoreError>
 
     var purchasedProductIDs: [String] { get }
+    var purchasedProductAppAccountTokens: [String: UUID] { get }
     var purchaseQueue: [String] { get }
     var areProductsAvailable: Bool { get }
     /// Publisher that emits a boolean value indicating whether products are available.
@@ -192,6 +193,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
 
     @Published public private(set) var availableProducts: [any SubscriptionProduct] = []
     @Published public private(set) var purchasedProductIDs: [String] = []
+    public private(set) var purchasedProductAppAccountTokens: [String: UUID] = [:]
     @Published public private(set) var purchaseQueue: [String] = []
 
     public var areProductsAvailable: Bool { !availableProducts.isEmpty }
@@ -441,6 +443,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
         Logger.subscriptionStorePurchaseManager.log("Update purchased products")
 
         var purchasedSubscriptions: [String] = []
+        var appAccountTokens: [String: UUID] = [:]
 
         do {
             for await result in Transaction.currentEntitlements {
@@ -451,6 +454,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
 
                 if let expirationDate = transaction.expirationDate, expirationDate > .now {
                     purchasedSubscriptions.append(transaction.productID)
+                    appAccountTokens[transaction.productID] = transaction.appAccountToken
                 }
             }
         } catch {
@@ -462,6 +466,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
         if self.purchasedProductIDs != purchasedSubscriptions {
             self.purchasedProductIDs = purchasedSubscriptions
         }
+        self.purchasedProductAppAccountTokens = appAccountTokens
     }
 
     @MainActor

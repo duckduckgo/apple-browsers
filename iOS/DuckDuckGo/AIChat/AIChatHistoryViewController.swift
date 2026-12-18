@@ -30,6 +30,11 @@ protocol AIChatHistorySidebarDelegate: AnyObject {
     func chatHistorySidebarDidRequestClose()
     func chatHistorySidebarDidRequestSyncSettings()
     func chatHistorySidebarDidRequestDuckAISettings()
+    func chatHistorySidebarDidRequestUpgrade()
+    /// Reports the New menu's Chat; the list then starts the chat as its New Chat button always has.
+    func chatHistorySidebarDidChooseNewChat()
+    func chatHistorySidebarDidRequestNewImage()
+    func chatHistorySidebarDidRequestNewVoiceChat()
 }
 
 final class AIChatHistoryViewController: UIViewController {
@@ -52,6 +57,14 @@ final class AIChatHistoryViewController: UIViewController {
         didSet {
             guard currentChatId != oldValue, isViewLoaded, !isApplyingLocalUpdate else { return }
             tableView.reloadData()
+        }
+    }
+
+    /// Free Duck.ai users get an Upgrade button beside fire in the sidebar's toolbar.
+    var showsUpgradeButton = false {
+        didSet {
+            guard showsUpgradeButton != oldValue, isViewLoaded, isSidebar else { return }
+            configureToolbar()
         }
     }
 
@@ -419,25 +432,72 @@ final class AIChatHistoryViewController: UIViewController {
             )
             fire.isEnabled = isFireAllEnabled
             fire.accessibilityLabel = UserText.aiChatHistoryFireAllAccessibilityLabel
-            let newChat = makeToolbarItem(
+            let newChat = isSidebar ? makeSidebarNewItem() : makeToolbarItem(
                 title: UserText.actionNewAIChat,
                 image: DesignSystemImages.Glyphs.Size24.compose,
                 action: #selector(composeButtonTapped)
             )
             // New Chat stays when there are no chats; fire has nothing to delete.
-            toolbarItems = isShowingEmptyState ? [spacer, newChat] : [fire, spacer, newChat]
+            let leadingItems = (isShowingEmptyState ? [] : [fire]) + (isSidebar && showsUpgradeButton ? [makeUpgradeItem()] : [])
+            toolbarItems = leadingItems + [spacer, newChat]
+        }
+    }
+
+    private func makeSidebarNewItem() -> UIBarButtonItem {
+        let item = makeToolbarItem(title: UserText.aiChatHistorySidebarNewTitle, image: DesignSystemImages.Glyphs.Size24.compose)
+        guard let button = item.customView as? UIButton else { return item }
+        Self.attachSidebarNewMenu(Self.makeSidebarNewMenu(
+            onImage: { [weak self] in self?.sidebarDelegate?.chatHistorySidebarDidRequestNewImage() },
+            onVoiceChat: { [weak self] in self?.sidebarDelegate?.chatHistorySidebarDidRequestNewVoiceChat() },
+            onChat: { [weak self] in
+                self?.sidebarDelegate?.chatHistorySidebarDidChooseNewChat()
+                self?.composeButtonTapped()
+            }), to: button)
+        return item
+    }
+
+    private func makeUpgradeItem() -> UIBarButtonItem {
+        let item = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.arrowCircleUp,
+                                   style: .plain,
+                                   target: self,
+                                   action: #selector(upgradeButtonTapped))
+        item.accessibilityLabel = UserText.aiChatHeaderUpgrade
+        return item
+    }
+
+    /// The sidebar's "New" menu, shared by its toolbar button and the floating button shown while it's closed.
+    static func makeSidebarNewMenu(onImage: @escaping () -> Void,
+                                   onVoiceChat: @escaping () -> Void,
+                                   onChat: @escaping () -> Void) -> UIMenu {
+        let image = UIAction(title: UserText.aiChatHeaderNewTabImageTitle, image: DesignSystemImages.Glyphs.Size24.image) { _ in onImage() }
+        let voiceChat = UIAction(title: UserText.aiChatHeaderNewTabVoiceChatTitle, image: DesignSystemImages.Glyphs.Size24.voice) { _ in onVoiceChat() }
+        let chat = UIAction(title: UserText.aiChatHeaderNewTabChatTitle, image: DesignSystemImages.Glyphs.Size24.compose) { _ in onChat() }
+        return UIMenu(children: [
+            UIMenu(options: .displayInline, children: [image, voiceChat]),
+            UIMenu(options: .displayInline, children: [chat]),
+        ])
+    }
+
+    /// Opens the "New" menu on tap. The buttons sit at the bottom, where the automatic order would put Chat on top.
+    static func attachSidebarNewMenu(_ menu: UIMenu, to button: UIButton) {
+        button.menu = menu
+        button.showsMenuAsPrimaryAction = true
+        if #available(iOS 16, *) {
+            button.preferredMenuElementOrder = .fixed
         }
     }
 
     /// Icon+title toolbar button via a custom view (a standard bar item drops the title on iOS 26).
-    private func makeToolbarItem(title: String, image: UIImage, action: Selector) -> UIBarButtonItem {
+    private func makeToolbarItem(title: String, image: UIImage, action: Selector? = nil) -> UIBarButtonItem {
         var config = UIButton.Configuration.plain()
         config.image = image
         config.title = title
         config.imagePadding = 6
         let button = UIButton(configuration: config)
         button.tintColor = UIColor(designSystemColor: .icons)
-        button.addTarget(self, action: action, for: .touchUpInside)
+        if let action {
+            button.addTarget(self, action: action, for: .touchUpInside)
+        }
         return UIBarButtonItem(customView: button)
     }
 
@@ -562,6 +622,10 @@ final class AIChatHistoryViewController: UIViewController {
         } else {
             viewModel.newChatTapped()
         }
+    }
+
+    @objc private func upgradeButtonTapped() {
+        sidebarDelegate?.chatHistorySidebarDidRequestUpgrade()
     }
 
     @objc private func settingsButtonTapped() {

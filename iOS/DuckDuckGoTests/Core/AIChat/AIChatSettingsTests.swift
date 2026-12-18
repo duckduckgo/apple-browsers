@@ -451,40 +451,16 @@ class AIChatSettingsTests: XCTestCase {
 
     // MARK: - DuckAIChromeShortcutVisibility
 
-    func testDuckAIChromeShortcutVisibility_settingsRowVisible_onIPad_whenFlagOn() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
-        XCTAssertTrue(DuckAIChromeShortcutVisibility.isSettingsRowVisible(isIPad: true, featureFlagger: flagger))
+    func testDuckAIChromeShortcutVisibility_settingsRowVisible_onIPad() {
+        XCTAssertTrue(DuckAIChromeShortcutVisibility.isSettingsRowVisible(isIPad: true))
     }
 
-    func testDuckAIChromeShortcutVisibility_settingsRowHidden_onIPhone_evenWhenFlagOn() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
-        XCTAssertFalse(DuckAIChromeShortcutVisibility.isSettingsRowVisible(isIPad: false, featureFlagger: flagger))
+    func testDuckAIChromeShortcutVisibility_settingsRowHidden_onIPhone() {
+        XCTAssertFalse(DuckAIChromeShortcutVisibility.isSettingsRowVisible(isIPad: false))
     }
 
-    func testDuckAIChromeShortcutVisibility_settingsRowHidden_onIPad_whenFlagOff() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [])
-        XCTAssertFalse(DuckAIChromeShortcutVisibility.isSettingsRowVisible(isIPad: true, featureFlagger: flagger))
-    }
-
-    func testDuckAIChromeShortcutVisibility_settingsRowHidden_onIPhone_whenFlagOff() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [])
-        XCTAssertFalse(DuckAIChromeShortcutVisibility.isSettingsRowVisible(isIPad: false, featureFlagger: flagger))
-    }
-
-    func testDuckAIChromeShortcutVisibility_chromeButtonVisible_whenFlagOn_andSettingOn() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
+    func testDuckAIChromeShortcutVisibility_chromeButtonVisible_whenSettingOn() {
         XCTAssertTrue(DuckAIChromeShortcutVisibility.isChromeButtonVisible(
-            featureFlagger: flagger,
-            isTabBarShortcutEnabled: true,
-            isDuckAIButtonVisible: true,
-            isContextualSheetButtonVisible: true
-        ))
-    }
-
-    func testDuckAIChromeShortcutVisibility_chromeButtonHidden_whenFlagOff() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [])
-        XCTAssertFalse(DuckAIChromeShortcutVisibility.isChromeButtonVisible(
-            featureFlagger: flagger,
             isTabBarShortcutEnabled: true,
             isDuckAIButtonVisible: true,
             isContextualSheetButtonVisible: true
@@ -492,9 +468,7 @@ class AIChatSettingsTests: XCTestCase {
     }
 
     func testDuckAIChromeShortcutVisibility_chromeButtonHidden_whenSettingOff() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
         XCTAssertFalse(DuckAIChromeShortcutVisibility.isChromeButtonVisible(
-            featureFlagger: flagger,
             isTabBarShortcutEnabled: false,
             isDuckAIButtonVisible: true,
             isContextualSheetButtonVisible: true
@@ -503,19 +477,12 @@ class AIChatSettingsTests: XCTestCase {
 
     // MARK: - DuckAIChromeShortcutVisibility — Address Bar row / button
 
-    func testDuckAIChromeShortcutVisibility_addressBarRowHidden_whenTabBarRowIsShown() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
-        XCTAssertFalse(DuckAIChromeShortcutVisibility.isAddressBarRowVisible(isIPad: true, featureFlagger: flagger))
+    func testDuckAIChromeShortcutVisibility_addressBarRowHidden_onIPad() {
+        XCTAssertFalse(DuckAIChromeShortcutVisibility.isAddressBarRowVisible(isIPad: true))
     }
 
-    func testDuckAIChromeShortcutVisibility_addressBarRowVisible_onIPhone_evenWhenFlagOn() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
-        XCTAssertTrue(DuckAIChromeShortcutVisibility.isAddressBarRowVisible(isIPad: false, featureFlagger: flagger))
-    }
-
-    func testDuckAIChromeShortcutVisibility_addressBarRowVisible_onIPad_whenFlagOff() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [])
-        XCTAssertTrue(DuckAIChromeShortcutVisibility.isAddressBarRowVisible(isIPad: true, featureFlagger: flagger))
+    func testDuckAIChromeShortcutVisibility_addressBarRowVisible_onIPhone() {
+        XCTAssertTrue(DuckAIChromeShortcutVisibility.isAddressBarRowVisible(isIPad: false))
     }
 
     func testDuckAIChromeShortcutVisibility_addressBarButtonHidden_onIPad_atLargeWidth() {

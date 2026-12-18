@@ -20,8 +20,6 @@
 import UIKit
 import AIChat
 import Core
-import PrivacyConfig
-import FeatureFlags_iOS
 
 protocol UserInterfaceIdiomProviding {
     var userInterfaceIdiom: UIUserInterfaceIdiom { get }
@@ -47,32 +45,29 @@ protocol AIChatAddressBarExperienceProviding {
 
 struct AIChatAddressBarExperience: AIChatAddressBarExperienceProviding {
 
-    private let featureFlagger: FeatureFlagger
     private let aiChatSettings: AIChatSettingsProvider
     private let userInterfaceIdiomProvider: UserInterfaceIdiomProviding
     private let largeWidthProvider: LargeWidthProviding
+    /// The onboarding Search/Duck.ai choice. It is saved to settings only when contextual onboarding ends.
+    /// `nil` when no choice is pending.
+    private let pendingOnboardingSearchInputChoice: () -> Bool?
 
-    init(featureFlagger: FeatureFlagger,
-         aiChatSettings: AIChatSettingsProvider,
+    init(aiChatSettings: AIChatSettingsProvider,
          userInterfaceIdiomProvider: UserInterfaceIdiomProviding = SystemUserInterfaceIdiomProvider(),
-         largeWidthProvider: LargeWidthProviding = AppWidthObserver.shared) {
-        self.featureFlagger = featureFlagger
+         largeWidthProvider: LargeWidthProviding = AppWidthObserver.shared,
+         pendingOnboardingSearchInputChoice: @escaping () -> Bool? = { nil }) {
         self.aiChatSettings = aiChatSettings
         self.userInterfaceIdiomProvider = userInterfaceIdiomProvider
         self.largeWidthProvider = largeWidthProvider
+        self.pendingOnboardingSearchInputChoice = pendingOnboardingSearchInputChoice
     }
 
     var isIPadAIToggleExperienceEnabled: Bool {
         userInterfaceIdiomProvider.userInterfaceIdiom == .pad
     }
 
-    private var isIPadChromeShortcutInPlay: Bool {
-        userInterfaceIdiomProvider.userInterfaceIdiom == .pad
-            && featureFlagger.isFeatureOn(.aiChatChromeShortcutIPad)
-    }
-
     var shouldShowDuckAIAddressBarButton: Bool {
-        if isIPadChromeShortcutInPlay {
+        if userInterfaceIdiomProvider.userInterfaceIdiom == .pad {
             return DuckAIChromeShortcutVisibility.isAddressBarButtonVisibleOnIPad(
                 isLargeWidth: largeWidthProvider.isLargeWidth,
                 isTabBarShortcutEnabled: aiChatSettings.isAIChatTabBarUserSettingsEnabled
@@ -81,9 +76,10 @@ struct AIChatAddressBarExperience: AIChatAddressBarExperienceProviding {
         return aiChatSettings.isAIChatAddressBarUserSettingsEnabled
     }
 
+    /// A pending onboarding choice wins over the setting, as on iPhone.
     var shouldShowModeToggle: Bool {
         isIPadAIToggleExperienceEnabled
-            && aiChatSettings.isAIChatSearchInputUserSettingsEnabled
+            && (pendingOnboardingSearchInputChoice() ?? aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
     }
 }
 

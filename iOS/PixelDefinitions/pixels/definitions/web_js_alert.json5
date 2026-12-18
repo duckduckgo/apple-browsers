@@ -1,0 +1,9 @@
+{
+    "web-js-alert_duplicate-completion": {
+        "description": "Fires when a web page JavaScript alert, confirm or prompt dialog is asked to complete after its WebKit completion handler was already called. The second request is ignored, because calling the handler twice crashes the app. Measures how often the duplicate-call guard prevents that crash.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    }
+}

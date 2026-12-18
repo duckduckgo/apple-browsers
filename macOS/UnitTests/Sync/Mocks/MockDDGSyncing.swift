@@ -186,7 +186,11 @@ class MockDDGSyncing: DDGSyncing {
     }
 
     func pollAuditLog() async throws -> Bool { false }
-    func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool { false }
+    var auditLogPollingAvailable = false
+
+    func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool {
+        auditLogPollingAvailable && (accountID == nil || account?.userId == accountID)
+    }
 
     var makeAuditLogReaderError: Error?
 
@@ -295,7 +299,12 @@ final class MockSyncConnectionControlling: SyncConnectionControlling {
     var spyStartConnectModeShouldGenerateURLBasedCode: Bool?
     var startConnectModeStub: PairingInfo = .init(base64Code: "", deviceName: "")
     var startConnectModeError: Error?
+    var startConnectModeWillFinish: (() async -> Void)?
     func startConnectMode() async throws -> PairingInfo {
+        if let willFinish = startConnectModeWillFinish {
+            startConnectModeWillFinish = nil
+            await willFinish()
+        }
         if let error = startConnectModeError {
             throw error
         }

@@ -25,39 +25,258 @@ import XCTest
 @MainActor
 final class GeolocationUserScriptWebKitTests: XCTestCase {
 
-    func testDisabledRegistrationLeavesNativePageAPIUntouched() async throws {
-        let script = GeolocationUserScript()
-        let harness = makeHarness(script: script)
+    func testPermissionShimsFollowDocumentTypeRatherThanURLSuffix() async throws {
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"
+        let html = "<html><body><svg xmlns=\"http://www.w3.org/2000/svg\"></svg></body></html>"
+        let cases = [
+            (path: "permissions.svg", contentType: "image/svg+xml", body: svg, expectsShims: true),
+            (path: "permissions", contentType: "image/svg+xml", body: svg, expectsShims: true),
+            (path: "permissions.svg", contentType: "text/html", body: html, expectsShims: true),
+            (path: "permissions.xml", contentType: "application/xml", body: "<document></document>", expectsShims: false),
+            (path: "permissions.svg", contentType: "application/xml", body: "<document>\(svg)</document>", expectsShims: false)
+        ]
 
-        try await harness.load(nativeAPICaptureHTML)
-        try await waitUntil(in: harness.webView, expression: "window.pageStart !== undefined")
+        for testCase in cases {
+            let geolocation = GeolocationUserScript()
+            geolocation.activationHandler = { _ in true }
+            let contentScope = try SitePermissionsContentScope(geolocation: geolocation, mediaCapture: MediaCaptureUserScript())
+            let configuration = WKWebViewConfiguration()
+            contentScope.install(in: configuration.userContentController)
+            let harness = WebKitTestHarness(configuration: configuration, contentScope: contentScope)
+            let server = try await WebKitLoopbackHTTPServer.start(html: testCase.body, contentType: testCase.contentType)
+            defer { server.stop() }
+            let url = try XCTUnwrap(server.url).appendingPathComponent(testCase.path)
+            try await harness.load(url)
 
-        let state = try await javaScriptDictionary(in: harness.webView, body: """
-        return {
-            markerInstalled: Boolean(window.__ddgSitePermissionsGeolocation),
-            geolocationUnchanged: window.pageStart.geolocation === navigator.geolocation,
-            getCurrentPositionUnchanged: window.pageStart.getCurrentPosition === navigator.geolocation.getCurrentPosition,
-            permissionsQueryUnchanged: window.pageStart.permissionsQuery === navigator.permissions.query
-        };
-        """)
+            let state = try await javaScriptDictionary(in: harness.webView, body: """
+            return {
+                contentType: document.contentType,
+                geolocationWrapped: \(SitePermissionsContentScope.geolocationShimInstalled),
+                mediaWrapped: !navigator.mediaDevices.getUserMedia.toString().includes('[native code]')
+            };
+            """)
 
-        XCTAssertEqual(state["markerInstalled"] as? Bool, false)
-        XCTAssertEqual(state["geolocationUnchanged"] as? Bool, true)
-        XCTAssertEqual(state["getCurrentPositionUnchanged"] as? Bool, true)
-        XCTAssertEqual(state["permissionsQueryUnchanged"] as? Bool, true)
+            let diagnostic = "\(url.absoluteString) \(state)"
+            // WebKit can classify application/xml at a .svg URL as image/svg+xml.
+            if testCase.contentType == "application/xml" && url.pathExtension == "svg" {
+                XCTAssertTrue(["application/xml", "image/svg+xml"].contains(state["contentType"] as? String ?? ""), diagnostic)
+            } else {
+                XCTAssertEqual(state["contentType"] as? String, testCase.contentType, diagnostic)
+            }
+            XCTAssertEqual(state["geolocationWrapped"] as? Bool, testCase.expectsShims, diagnostic)
+            XCTAssertEqual(state["mediaWrapped"] as? Bool, testCase.expectsShims, diagnostic)
+        }
     }
 
-    func testEnabledRegistrationInstallsShimInThePageWorld() async throws {
-        let script = GeolocationUserScript(installImmediately: true)
+    func testSVGGeolocationRequestsAndQueriesRoundTripThroughBothContentWorlds() async throws {
+        for path in ["permissions.svg", "permissions"] {
+            for permissionState in [GeolocationPermissionState.granted, .denied] {
+                let delegate = WebKitTestGeolocationDelegate()
+                delegate.permissionState = permissionState
+                let script = GeolocationUserScript(delegate: delegate)
+                script.activationHandler = { _ in true }
+                let harness = try makeHarness(script: script)
+                let server = try await WebKitLoopbackHTTPServer.start(html: svgDocument(), contentType: "image/svg+xml")
+                defer { server.stop() }
+                try await harness.load(try XCTUnwrap(server.url).appendingPathComponent(path))
+
+                let state = try await exerciseGeolocation(in: harness.webView)
+
+                if permissionState == .granted {
+                    assertAllowed(state)
+                } else {
+                    assertDenied(state)
+                }
+                XCTAssertEqual(delegate.positionRequestCount, 1)
+                XCTAssertEqual(delegate.permissionQueryCount, 1)
+                try await assertSVGPolicyFrame(try XCTUnwrap(delegate.positionFrames.first), in: harness.webView, isMainFrame: true)
+                if permissionState == .granted {
+                    try await assertSVGPermissionStatusDelivery(script: script, delegate: delegate, in: harness.webView, isFrame: false)
+                }
+            }
+        }
+    }
+
+    func testSameOriginSVGFrameGeolocationRoundTripsThroughBothContentWorlds() async throws {
+        for permissionState in [GeolocationPermissionState.granted, .denied] {
+            let delegate = WebKitTestGeolocationDelegate()
+            delegate.permissionState = permissionState
+            let script = GeolocationUserScript(delegate: delegate)
+            script.activationHandler = { _ in true }
+            let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
+            let server = try await WebKitLoopbackHTTPServer.start(html: frameHostHTML(source: "/frame.svg"),
+                                                                  frameHTML: frameExerciseSVG,
+                                                                  frameContentType: "image/svg+xml")
+            defer { server.stop() }
+            try await harness.load(try XCTUnwrap(server.url))
+
+            let state = try await frameResult(in: harness.webView)
+
+            if permissionState == .granted {
+                assertAllowed(state)
+            } else {
+                assertDenied(state)
+            }
+            XCTAssertEqual(state["contentType"] as? String, "image/svg+xml")
+            XCTAssertEqual(delegate.positionRequestCount, 1)
+            XCTAssertEqual(delegate.permissionQueryCount, 1)
+            try await assertSVGPolicyFrame(try XCTUnwrap(delegate.positionFrames.first), in: harness.webView, isMainFrame: false)
+            if permissionState == .granted {
+                try await assertSVGPermissionStatusDelivery(script: script, delegate: delegate, in: harness.webView, isFrame: true)
+            }
+        }
+    }
+
+    func testSVGFramesKeepOriginSandboxAndAllowRestrictions() async throws {
+        for scenario in ["allowNone", "opaqueSandbox", "crossOrigin", "policyDenied"] {
+            let delegate = WebKitTestGeolocationDelegate()
+            let script = GeolocationUserScript(delegate: delegate)
+            script.activationHandler = { _ in true }
+            let harness = try makeHarness(script: script,
+                                          precedingScript: scenario == "policyDenied" ? deniedPolicyScript : unavailablePolicyScript)
+            let frameServer = try await WebKitLoopbackHTTPServer.start(html: frameExerciseSVG, contentType: "image/svg+xml")
+            defer { frameServer.stop() }
+            let frameURL = try XCTUnwrap(frameServer.url)
+            let source = scenario == "crossOrigin" ? frameURL.absoluteString : "/frame.svg"
+            let server = try await WebKitLoopbackHTTPServer.start(
+                html: frameHostHTML(source: source,
+                                    allow: scenario == "allowNone" ? "geolocation 'none'" : "geolocation",
+                                    sandbox: scenario == "opaqueSandbox" ? "allow-scripts" : nil),
+                frameHTML: frameExerciseSVG,
+                frameContentType: "image/svg+xml"
+            )
+            defer { server.stop() }
+            try await harness.load(try XCTUnwrap(server.url))
+
+            assertDenied(try await frameResult(in: harness.webView), scenario)
+            XCTAssertEqual(delegate.positionRequestCount, 0, scenario)
+            XCTAssertEqual(delegate.permissionQueryCount, 0, scenario)
+        }
+    }
+
+    func testSVGWithoutIsolatedPolicyFailsClosed() async throws {
+        let delegate = WebKitTestGeolocationDelegate()
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script)
+        let harness = try makeHarness(script: script, includePolicyScript: false)
+        let server = try await WebKitLoopbackHTTPServer.start(html: svgDocument(), contentType: "image/svg+xml")
+        defer { server.stop() }
+        try await harness.load(try XCTUnwrap(server.url))
+
+        assertDenied(try await exerciseGeolocation(in: harness.webView))
+        XCTAssertEqual(delegate.positionRequestCount, 0)
+        XCTAssertEqual(delegate.permissionQueryCount, 0)
+    }
+
+    func testSVGMediaRequestsUseNativeBrokerBeforeCallingSavedNativeFunction() async throws {
+        for isFrame in [false, true] {
+            for decision in [MediaCaptureBridgeDecision.allow, .deny] {
+                let delegate = WebKitTestMediaCaptureDelegate(decision: decision)
+                let mediaCapture = MediaCaptureUserScript()
+                mediaCapture.delegate = delegate
+                let harness = try makeHarness(script: GeolocationUserScript(),
+                                              precedingScript: unavailablePolicyScript + fakeMediaDevicesScript,
+                                              mediaCapture: mediaCapture)
+                let server = try await WebKitLoopbackHTTPServer.start(
+                    html: isFrame ? frameHostHTML(source: "/frame.svg", allow: "camera; microphone") : mediaExerciseSVG,
+                    frameHTML: isFrame ? mediaExerciseSVG : nil,
+                    contentType: isFrame ? "text/html" : "image/svg+xml",
+                    frameContentType: "image/svg+xml"
+                )
+                defer { server.stop() }
+                try await harness.load(try XCTUnwrap(server.url))
+                let state = try await mediaResult(in: harness.webView, isFrame: isFrame)
+
+                XCTAssertEqual(state["contentType"] as? String, "image/svg+xml")
+                XCTAssertEqual(state["nativeCallCount"] as? Int, decision == .allow ? 1 : 0)
+                XCTAssertEqual(state["result"] as? String, decision == .allow ? "native-result" : "NotAllowedError")
+                let request = try XCTUnwrap(delegate.requests.first)
+                XCTAssertEqual(delegate.requests.count, 1)
+                XCTAssertEqual(request.permissionTypes, [.camera, .microphone])
+                XCTAssertTrue(MediaCaptureUserScript.isValidRequestID(request.requestID))
+                XCTAssertEqual(request.frame.isMainFrame, !isFrame)
+                XCTAssertEqual(request.frame.securityOrigin.host, "localhost")
+                XCTAssertTrue(request.frame.webView === harness.webView)
+                XCTAssertTrue(request.webView === harness.webView)
+            }
+        }
+    }
+
+    func testSVGMediaFramesKeepOriginSandboxAndAllowRestrictions() async throws {
+        for scenario in ["allowNone", "opaqueSandbox", "crossOrigin"] {
+            let delegate = WebKitTestMediaCaptureDelegate(decision: .allow)
+            let mediaCapture = MediaCaptureUserScript()
+            mediaCapture.delegate = delegate
+            let harness = try makeHarness(script: GeolocationUserScript(),
+                                          precedingScript: unavailablePolicyScript + fakeMediaDevicesScript,
+                                          mediaCapture: mediaCapture)
+            let frameServer = try await WebKitLoopbackHTTPServer.start(html: mediaExerciseSVG, contentType: "image/svg+xml")
+            defer { frameServer.stop() }
+            let frameURL = try XCTUnwrap(frameServer.url)
+            let source = scenario == "crossOrigin" ? frameURL.absoluteString : "/frame.svg"
+            let server = try await WebKitLoopbackHTTPServer.start(
+                html: frameHostHTML(source: source,
+                                    allow: scenario == "allowNone" ? "camera 'none'; microphone 'none'" : "camera; microphone",
+                                    sandbox: scenario == "opaqueSandbox" ? "allow-scripts" : nil),
+                frameHTML: mediaExerciseSVG,
+                frameContentType: "image/svg+xml"
+            )
+            defer { server.stop() }
+            try await harness.load(try XCTUnwrap(server.url))
+
+            let state = try await mediaResult(in: harness.webView, isFrame: true)
+
+            XCTAssertEqual(state["result"] as? String, "NotAllowedError", scenario)
+            XCTAssertEqual(state["nativeCallCount"] as? Int, 0, scenario)
+            XCTAssertTrue(delegate.requests.isEmpty, scenario)
+        }
+    }
+
+    func testPageCannotSpoofDocumentTypeInTheIsolatedWorld() async throws {
+        let script = GeolocationUserScript()
+        script.activationHandler = { _ in true }
+        let harness = try makeHarness(script: script)
+        let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
+        defer { server.stop() }
+        try await harness.load(try XCTUnwrap(server.url).appendingPathComponent("permissions.svg"))
+
+        let pageContentType = try await harness.webView.callAsyncJavaScript("""
+        Object.defineProperty(document, 'contentType', { value: 'image/svg+xml' });
+        return document.contentType;
+        """, arguments: [:], in: nil, contentWorld: .page)
+        let isolatedContentType = try await harness.webView.callAsyncJavaScript("return document.contentType;",
+                                                                               arguments: [:],
+                                                                               in: nil,
+                                                                               contentWorld: .defaultClient)
+
+        XCTAssertEqual(pageContentType as? String, "image/svg+xml")
+        XCTAssertEqual(isolatedContentType as? String, "text/html")
+    }
+
+    func testWithoutActivationRequestsAreDeniedWithoutReachingTheDelegate() async throws {
+        let delegate = WebKitTestGeolocationDelegate()
+        let script = GeolocationUserScript(delegate: delegate)
+        let harness = try makeHarness(script: script)
+        let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
+        defer { server.stop() }
+        try await harness.load(try XCTUnwrap(server.url))
+
+        assertDenied(try await exerciseGeolocation(in: harness.webView))
+        XCTAssertEqual(delegate.positionRequestCount, 0)
+        XCTAssertEqual(delegate.permissionQueryCount, 0)
+    }
+
+    func testShimInstallsInThePageWorldBeforePageScripts() async throws {
+        let script = GeolocationUserScript()
+        script.activationHandler = { _ in true }
+        let harness = try makeHarness(script: script)
 
         try await harness.load(nativeAPICaptureHTML)
-        try await waitUntil(in: harness.webView, expression: "Boolean(window.__ddgSitePermissionsGeolocation)")
+        try await waitUntil(in: harness.webView, expression: SitePermissionsContentScope.geolocationShimInstalled)
 
         let state = try await javaScriptDictionary(in: harness.webView, body: """
         return {
-            markerInstalled: Boolean(window.__ddgSitePermissionsGeolocation),
+            markerInstalled: \(SitePermissionsContentScope.geolocationShimInstalled),
             installedBeforePageScript: window.pageStart.geolocation === navigator.geolocation &&
                                        window.pageStart.getCurrentPosition === navigator.geolocation.getCurrentPosition &&
                                        window.pageStart.permissionsQuery === navigator.permissions.query
@@ -70,9 +289,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testPolicyStateLivesInIsolatedWorldWhilePageRequestsStillWork() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
         try await harness.load(try XCTUnwrap(server.url))
@@ -80,14 +299,14 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         let pageState = try await javaScriptDictionary(in: harness.webView, body: """
         globalThis.pageOnlySentinel = "page";
         return {
-            hasPolicyState: globalThis.__ddgSitePermissionsGeolocationPolicy !== undefined,
-            hasPageShim: globalThis.__ddgSitePermissionsGeolocation !== undefined
+            hasPolicyState: \(SitePermissionsContentScope.geolocationPolicyInstalled),
+            hasPageShim: \(SitePermissionsContentScope.geolocationShimInstalled)
         };
         """)
         let isolatedState = try await harness.webView.callAsyncJavaScript("""
         return {
             hasPageSentinel: globalThis.pageOnlySentinel !== undefined,
-            hasPolicyState: typeof globalThis.__ddgSitePermissionsGeolocationPolicy?.getConstraints === "function"
+            hasPolicyState: \(SitePermissionsContentScope.geolocationPolicyInstalled)
         };
         """, arguments: [:], in: nil, contentWorld: .defaultClient)
         let isolated = try XCTUnwrap(isolatedState as? [String: Any])
@@ -103,9 +322,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testMissingIsolatedPolicyScriptDeniesRequestWatchAndQuery() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript, includePolicyScript: false)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript, includePolicyScript: false)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
         try await harness.load(try XCTUnwrap(server.url))
@@ -125,14 +344,14 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testDeletionAndDirectPrototypeCallsCannotRecoverNativeAPI() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script)
+        let harness = try makeHarness(script: script)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
 
         try await harness.load(try XCTUnwrap(server.url))
-        try await waitUntil(in: harness.webView, expression: "Boolean(window.__ddgSitePermissionsGeolocation)")
+        try await waitUntil(in: harness.webView, expression: SitePermissionsContentScope.geolocationShimInstalled)
 
         let state = try await javaScriptDictionary(in: harness.webView, body: """
         const geolocation = navigator.geolocation;
@@ -191,14 +410,14 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testTopLevelRequestAndQueryUseFallbackWhenPolicyAPIIsUnavailable() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
 
         try await harness.load(try XCTUnwrap(server.url))
-        try await waitUntil(in: harness.webView, expression: "Boolean(window.__ddgSitePermissionsGeolocation)")
+        try await waitUntil(in: harness.webView, expression: SitePermissionsContentScope.geolocationShimInstalled)
 
         let state = try await javaScriptDictionary(in: harness.webView, body: """
         const policy = document.permissionsPolicy ?? document.featurePolicy;
@@ -230,9 +449,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testSameOriginIframeRequestAndQueryReachDelegate() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: frameHostHTML(source: "/frame"),
                                                               frameHTML: frameExerciseHTML)
         defer { server.stop() }
@@ -245,12 +464,28 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         XCTAssertEqual(delegate.permissionQueryCount, 1)
     }
 
-    func testBlankIframesKeepShimWithoutRegisteringWhileRequestsStillWork() async throws {
+    func testSameOriginIframeFollowsAllowAttributeWithoutPolicyAPI() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let recorder = RegistrationRecordingHandler(script: script)
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript, messageHandler: recorder)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let server = try await WebKitLoopbackHTTPServer.start(html: frameHostHTML(source: "/frame"),
+                                                              frameHTML: frameExerciseHTML)
+        defer { server.stop() }
+
+        try await harness.load(try XCTUnwrap(server.url))
+        let state = try await frameResult(in: harness.webView)
+
+        assertAllowed(state)
+        XCTAssertEqual(delegate.positionRequestCount, 1)
+        XCTAssertEqual(delegate.permissionQueryCount, 1)
+    }
+
+    func testBlankIframesKeepShimAndSendNothingWhileRequestsStillWork() async throws {
+        let delegate = WebKitTestGeolocationDelegate()
+        let script = GeolocationUserScript(delegate: delegate)
+        script.activationHandler = { _ in true }
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let blankFrames = """
         <script>
             for (let index = 0; index < 50; index++) {
@@ -275,7 +510,7 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         ));
         return {
             count: frames.length,
-            shimmed: frames.every((frame) => frame.__ddgSitePermissionsGeolocation !== undefined),
+            shimmed: frames.every((frame) => !String(frame.navigator.geolocation.getCurrentPosition).includes("[native code]")),
             errorCode
         };
         """)
@@ -283,27 +518,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         XCTAssertEqual(blankFrameState["count"] as? Int, 50)
         XCTAssertEqual(blankFrameState["shimmed"] as? Bool, true, "A blank frame must not expose WebKit's own geolocation API")
         XCTAssertEqual(blankFrameState["errorCode"] as? Int, GeolocationPositionError.Code.permissionDenied.rawValue)
-        // One web content process delivers messages in order, so blank-frame registrations would arrive first.
-        XCTAssertEqual(Set(recorder.registeredDocumentIDs).count, 2, "Only frames that use geolocation may register")
+        // Only the top page and the same-origin frame used geolocation.
         XCTAssertEqual(delegate.positionRequestCount, 2)
         XCTAssertEqual(delegate.permissionQueryCount, 2)
-    }
-
-    func testSameOriginIframeFollowsAllowAttributeWithoutPolicyAPI() async throws {
-        let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
-        script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
-        let server = try await WebKitLoopbackHTTPServer.start(html: frameHostHTML(source: "/frame"),
-                                                              frameHTML: frameExerciseHTML)
-        defer { server.stop() }
-
-        try await harness.load(try XCTUnwrap(server.url))
-        let state = try await frameResult(in: harness.webView)
-
-        assertAllowed(state)
-        XCTAssertEqual(delegate.positionRequestCount, 1)
-        XCTAssertEqual(delegate.permissionQueryCount, 1)
     }
 
     func testSameOriginIframeAllowAttributeIsParsedLikeWebKitWithoutPolicyAPI() async throws {
@@ -339,9 +556,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         for row in rows {
             let message = "allow: \(row.allow ?? "nil")"
             let delegate = WebKitTestGeolocationDelegate()
-            let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+            let script = GeolocationUserScript(delegate: delegate)
             script.activationHandler = { _ in true }
-            let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+            let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
             let server = try await WebKitLoopbackHTTPServer.start(
                 html: frameHostHTML(source: "/frame", allow: row.allow).replacingOccurrences(of: "</iframe>", with: fillInOrigin),
                 frameHTML: frameExerciseHTML
@@ -363,9 +580,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testPolicyDeniedIframeFailsClosed() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: deniedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: deniedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: frameHostHTML(source: "/frame"),
                                                               frameHTML: frameExerciseHTML)
         defer { server.stop() }
@@ -380,9 +597,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testSameOriginIframeWorksWithApplicationPromiseSubclass() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let frameHTML = frameExerciseHTML.replacingOccurrences(of: "<head>", with: """
         <head><script>globalThis.Promise = class ApplicationPromise extends Promise {};</script>
         """)
@@ -397,9 +614,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testSameSiteCrossOriginIframeRequestAndQueryFailClosed() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let frameServer = try await WebKitLoopbackHTTPServer.start(html: frameExerciseHTML)
         defer { frameServer.stop() }
         let frameURL = try XCTUnwrap(frameServer.url)
@@ -416,9 +633,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testCrossSiteIframeRequestAndQueryFailClosed() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let frameServer = try await WebKitLoopbackHTTPServer.start(html: frameExerciseHTML)
         defer { frameServer.stop() }
         var frameURL = try XCTUnwrap(URLComponents(url: try XCTUnwrap(frameServer.url), resolvingAgainstBaseURL: false))
@@ -438,13 +655,13 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testInsecureTopLevelRequestAndQueryFailClosed() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script)
+        let harness = try makeHarness(script: script)
         let insecureURL = try XCTUnwrap(URL(string: "http://example.com"))
 
         try await harness.load("<html><body></body></html>", baseURL: insecureURL)
-        try await waitUntil(in: harness.webView, expression: "Boolean(window.__ddgSitePermissionsGeolocation)")
+        try await waitUntil(in: harness.webView, expression: SitePermissionsContentScope.geolocationShimInstalled)
         let state = try await exerciseGeolocation(in: harness.webView)
 
         XCTAssertEqual(state["isSecureContext"] as? Bool, false, "Page state: \(state)")
@@ -456,9 +673,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testSandboxWithAllowSameOriginKeepsOriginAndFollowsAllowAttribute() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(
             html: frameHostHTML(source: "/frame", sandbox: "allow-scripts allow-same-origin allow-forms allow-popups"),
             frameHTML: frameExerciseHTML
@@ -475,9 +692,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testOpaqueOriginSandboxFailsClosedWithoutCallingDelegate() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(
             html: frameHostHTML(source: "/frame", sandbox: "allow-scripts"),
             frameHTML: frameExerciseHTML
@@ -495,9 +712,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testPageCannotForgeParentPolicyVerdict() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
         let forgedVerdict = """
         <script>
             window.__ddgSitePermissionsGeolocationPolicy = { embeddedFrameAllowed: () => true };
@@ -520,9 +737,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testReplacingPromiseThenCannotBypassPolicyDenial() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
         let frameHTML = """
         <html><head><script>
             const originalThen = Promise.prototype.then;
@@ -573,9 +790,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     private func nestedIframeResult(middleFrameAllow: String?) async throws -> ([String: Any], WebKitTestGeolocationDelegate) {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
         let setMiddleFrameAllow = middleFrameAllow.map { "child.allow = \"\($0)\";" } ?? ""
         let server = try await WebKitLoopbackHTTPServer.start(
             html: frameHostHTML(source: "/frame?outer"),
@@ -605,15 +822,44 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         return (try await frameResult(in: harness.webView), delegate)
     }
 
+    func testSameOriginIframeInsideSrcdocFrameUsesDefaultSelfAllowlistWithoutPolicyAPI() async throws {
+        let delegate = WebKitTestGeolocationDelegate()
+        let script = GeolocationUserScript(delegate: delegate)
+        script.activationHandler = { _ in true }
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        // The srcdoc frame inherits the top-level origin, although its URL's origin is opaque.
+        let server = try await WebKitLoopbackHTTPServer.start(
+            html: frameHostHTML(source: "/frame").replacingOccurrences(
+                of: " src=\"/frame\"",
+                with: " srcdoc=\"&lt;iframe src=&quot;/frame&quot;&gt;&lt;/iframe&gt;\""
+            ),
+            frameHTML: """
+            <html><head><script>
+                window.addEventListener("load", () => navigator.geolocation.getCurrentPosition(
+                    () => top.postMessage({ test: "geolocation-frame-result", status: "success" }, "*"),
+                    (error) => top.postMessage({ test: "geolocation-frame-result", status: "error", code: error.code }, "*")
+                ));
+            </script></head><body></body></html>
+            """
+        )
+        defer { server.stop() }
+
+        try await harness.load(try XCTUnwrap(server.url))
+        let state = try await frameResult(in: harness.webView)
+
+        XCTAssertEqual(state["status"] as? String, "success", "Page state: \(state)")
+        XCTAssertEqual(delegate.positionRequestCount, 1)
+    }
+
     func testWatchAcceptsRepeatedUpdatesUntilClearWatch() async throws {
         let delegate = WebKitTestGeolocationDelegate()
         let started = expectation(description: "Native watch started")
         let cancelled = expectation(description: "Native watch cancelled")
         delegate.watchStarted = started
         delegate.watchCancelled = cancelled
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
         try await harness.load(try XCTUnwrap(server.url))
@@ -640,14 +886,14 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         XCTAssertFalse(script.send(delegate.positionResult, toWatchWithID: requestID))
     }
 
-    func testWatchClearedDuringRegistrationNeverStartsNatively() async throws {
+    func testWatchClearedStraightAwayNeverStartsNatively() async throws {
         let delegate = WebKitTestGeolocationDelegate()
         let started = expectation(description: "Native watch started")
         started.isInverted = true
         delegate.watchStarted = started
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
         try await harness.load(try XCTUnwrap(server.url))
@@ -678,18 +924,20 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         delegate.watchStarted = started
         delegate.watchCancelled = watchCancelled
         delegate.permissionStatusCancelled = statusCancelled
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: allowedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: allowedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(
             html: frameHostHTML(source: "/frame"),
             frameHTML: """
             <html><head><script>
                 if (location.search === "?replacement") {
-                    if (!window.__ddgSitePermissionsGeolocation) {
-                        window.__ddgSitePermissionsGeolocation = new Proxy({}, {
-                            get: () => (...payload) => { parent.staleDeliveries.push(payload); return true; }
-                        });
+                    if (!navigator.duckduckgo) {
+                        Object.defineProperty(navigator, "duckduckgo", { value: {
+                            messageHandlers: new Proxy({}, {
+                                get: () => (...payload) => { parent.staleDeliveries.push(payload); return true; }
+                            })
+                        } });
                     }
                     parent.replacementLoaded = true;
                 }
@@ -757,9 +1005,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testPolicyIntrospectionDenialDoesNotCallDelegate() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: deniedPolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: deniedPolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
         try await harness.load(try XCTUnwrap(server.url))
@@ -773,9 +1021,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         let delegate = WebKitTestGeolocationDelegate()
         // The embedding app owns response-header enforcement; arrange its denial here.
         delegate.permissionState = .denied
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>",
                                                               permissionsPolicy: "geolocation=()")
         defer { server.stop() }
@@ -788,9 +1036,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testIframeAllowNoneDeniesRequestWatchAndQueryWithoutPolicyAPI() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: unavailablePolicyScript)
+        let harness = try makeHarness(script: script, precedingScript: unavailablePolicyScript)
         let server = try await WebKitLoopbackHTTPServer.start(
             html: frameHostHTML(source: "/frame", allow: "geolocation 'none'"),
             frameHTML: """
@@ -821,9 +1069,9 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testPolicyIsReevaluatedAfterIframeAllowAttributeBecomesRestrictive() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script, precedingScript: """
+        let harness = try makeHarness(script: script, precedingScript: """
         Object.defineProperty(document, "permissionsPolicy", {
             value: { allowsFeature: () => globalThis.frameElement?.getAttribute("allow") !== "geolocation 'none'" }
         });
@@ -849,16 +1097,16 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         XCTAssertEqual(delegate.permissionQueryCount, 1)
     }
 
-    func testOperationReregistersAfterNativeLifecycleReset() async throws {
+    func testOperationsStillWorkAfterNativeLifecycleReset() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script)
+        let harness = try makeHarness(script: script)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
 
         try await harness.load(try XCTUnwrap(server.url))
-        try await waitUntil(in: harness.webView, expression: "Boolean(window.__ddgSitePermissionsGeolocation)")
+        try await waitUntil(in: harness.webView, expression: SitePermissionsContentScope.geolocationShimInstalled)
         _ = try await harness.webView.callAsyncJavaScript(
             "return (await navigator.permissions.query({ name: 'geolocation' })).state;",
             arguments: [:],
@@ -877,14 +1125,14 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
     func testPermissionStatusChangesOnceAndInvokesListenerAndOnchange() async throws {
         let delegate = WebKitTestGeolocationDelegate()
         delegate.permissionState = .prompt
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script)
+        let harness = try makeHarness(script: script)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
 
         try await harness.load(try XCTUnwrap(server.url))
-        try await waitUntil(in: harness.webView, expression: "Boolean(window.__ddgSitePermissionsGeolocation)")
+        try await waitUntil(in: harness.webView, expression: SitePermissionsContentScope.geolocationShimInstalled)
         let initial = try await javaScriptDictionary(in: harness.webView, body: """
         const status = await navigator.permissions.query({ name: "geolocation" });
         window.testPermissionStatus = status;
@@ -915,14 +1163,14 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 
     func testPermissionStatusNameBeforeAndAfterGeolocationRequest() async throws {
         let delegate = WebKitTestGeolocationDelegate()
-        let script = GeolocationUserScript(delegate: delegate, installImmediately: true)
+        let script = GeolocationUserScript(delegate: delegate)
         script.activationHandler = { _ in true }
-        let harness = makeHarness(script: script)
+        let harness = try makeHarness(script: script)
         let server = try await WebKitLoopbackHTTPServer.start(html: "<html><body></body></html>")
         defer { server.stop() }
 
         try await harness.load(try XCTUnwrap(server.url))
-        try await waitUntil(in: harness.webView, expression: "Boolean(window.__ddgSitePermissionsGeolocation)")
+        try await waitUntil(in: harness.webView, expression: SitePermissionsContentScope.geolocationShimInstalled)
         let result = try await javaScriptDictionary(in: harness.webView, body: """
         const before = await navigator.permissions.query({ name: "geolocation" });
         const nameBefore = before.name;
@@ -940,6 +1188,90 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
         XCTAssertEqual(result["request"] as? String, "success")
         XCTAssertEqual(delegate.permissionQueryCount, 2)
         XCTAssertEqual(delegate.positionRequestCount, 1)
+    }
+
+    private func assertSVGPolicyFrame(_ frame: GeolocationFrame, in webView: WKWebView, isMainFrame: Bool) async throws {
+        XCTAssertEqual(frame.isMainFrame, isMainFrame)
+        XCTAssertEqual(frame.securityOrigin.host, "localhost")
+        XCTAssertTrue(frame.isAssociated(with: webView))
+        let value = try await withCheckedThrowingContinuation { continuation in
+            frame.evaluateJavaScript("""
+            ({contentType: document.contentType, hasPolicy: \(SitePermissionsContentScope.geolocationPolicyInstalled)})
+            """, in: webView) { result in
+                continuation.resume(with: result)
+            }
+        }
+        let state = try XCTUnwrap(value as? [String: Any])
+        XCTAssertEqual(state["contentType"] as? String, "image/svg+xml")
+        XCTAssertEqual(state["hasPolicy"] as? Bool, true)
+    }
+
+    private func assertSVGPermissionStatusDelivery(script: GeolocationUserScript,
+                                                   delegate: WebKitTestGeolocationDelegate,
+                                                   in webView: WKWebView,
+                                                   isFrame: Bool) async throws {
+        let scope = isFrame ? "document.getElementById('test-frame').contentWindow" : "globalThis"
+        _ = try await javaScriptDictionary(in: webView, body: """
+        const scope = \(scope);
+        scope.svgPermissionStatus = await scope.navigator.permissions.query({name: 'geolocation'});
+        return {state: scope.svgPermissionStatus.state};
+        """)
+        let statusID = try XCTUnwrap(delegate.permissionStatusIDs.last)
+
+        XCTAssertTrue(script.send(.denied, toPermissionStatusWithID: statusID))
+        try await waitUntil(in: webView, expression: "\(scope).svgPermissionStatus.state === 'denied'")
+    }
+
+    private func svgDocument(script: String = "") -> String {
+        """
+        <svg xmlns="http://www.w3.org/2000/svg"><script><![CDATA[
+        \(script)
+        ]]></script></svg>
+        """
+    }
+
+    private var frameExerciseSVG: String {
+        frameExerciseHTML
+            .replacingOccurrences(of: "<html><head><script>", with: "<svg xmlns=\"http://www.w3.org/2000/svg\"><script><![CDATA[")
+            .replacingOccurrences(of: "</script></head><body></body></html>", with: "]]></script></svg>")
+    }
+
+    private var fakeMediaDevicesScript: String {
+        """
+        class FakeMediaDevices {
+            getUserMedia() {
+                globalThis.nativeMediaCallCount += 1;
+                return Promise.resolve('native-result');
+            }
+        }
+        globalThis.nativeMediaCallCount = 0;
+        Object.defineProperty(navigator, 'mediaDevices', { value: new FakeMediaDevices(), configurable: true });
+        """
+    }
+
+    private var mediaExerciseSVG: String {
+        svgDocument(script: """
+        addEventListener('load', async () => {
+            let result;
+            try {
+                result = await navigator.mediaDevices.getUserMedia({video: true, audio: true});
+            } catch (error) {
+                result = error.name;
+            }
+            globalThis.mediaResult = {result, nativeCallCount: globalThis.nativeMediaCallCount, contentType: document.contentType};
+            if (parent !== window) {
+                parent.postMessage({test: 'geolocation-frame-result', ...globalThis.mediaResult}, '*');
+            }
+        });
+        """)
+    }
+
+    private func mediaResult(in webView: WKWebView, isFrame: Bool) async throws -> [String: Any] {
+        if isFrame {
+            return try await frameResult(in: webView)
+        }
+        try await waitUntil(in: webView, expression: "window.mediaResult !== undefined")
+        return try await javaScriptDictionary(in: webView, body: "return window.mediaResult;")
     }
 
     private func exerciseGeolocation(in webView: WKWebView) async throws -> [String: Any] {
@@ -1025,6 +1357,7 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
                 });
                 parent.postMessage({
                     test: "geolocation-frame-result",
+                    contentType: document.contentType,
                     hasPolicyAPI: typeof policy?.allowsFeature === "function",
                     isSecureContext: globalThis.isSecureContext,
                     permissionState: permission.state,
@@ -1059,7 +1392,7 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
     private func makeHarness(script: GeolocationUserScript,
                              precedingScript: String? = nil,
                              includePolicyScript: Bool = true,
-                             messageHandler: WKScriptMessageHandlerWithReply? = nil) -> WebKitTestHarness {
+                             mediaCapture: MediaCaptureUserScript? = nil) throws -> WebKitTestHarness {
         let configuration = WKWebViewConfiguration()
         if let precedingScript {
             for world in [WKContentWorld.page, .defaultClient] {
@@ -1069,21 +1402,11 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
                                                                                 in: world))
             }
         }
-        if includePolicyScript {
-            let policyScript = script.policyScript
-            configuration.userContentController.addUserScript(WKUserScript(source: policyScript.source,
-                                                                            injectionTime: policyScript.injectionTime,
-                                                                            forMainFrameOnly: policyScript.forMainFrameOnly,
-                                                                            in: .defaultClient))
-        }
-        configuration.userContentController.addUserScript(WKUserScript(source: script.source,
-                                                                        injectionTime: script.injectionTime,
-                                                                        forMainFrameOnly: script.forMainFrameOnly,
-                                                                        in: .page))
-        for messageName in script.messageNames {
-            configuration.userContentController.addScriptMessageHandler(messageHandler ?? script, contentWorld: .page, name: messageName)
-        }
-        return WebKitTestHarness(configuration: configuration)
+        let contentScope = try SitePermissionsContentScope(geolocation: script,
+                                                          mediaCapture: mediaCapture,
+                                                          includesGeolocationPolicy: includePolicyScript)
+        contentScope.install(in: configuration.userContentController)
+        return WebKitTestHarness(configuration: configuration, contentScope: contentScope)
     }
 
     private func waitUntil(in webView: WKWebView,
@@ -1115,9 +1438,12 @@ final class GeolocationUserScriptWebKitTests: XCTestCase {
 private final class WebKitTestHarness: NSObject, WKNavigationDelegate {
 
     let webView: WKWebView
+    /// Keeps the content-scope scripts, which own the message brokers, alive with the web view.
+    let contentScope: SitePermissionsContentScope
     private var navigationContinuation: CheckedContinuation<Void, Error>?
 
-    init(configuration: WKWebViewConfiguration) {
+    init(configuration: WKWebViewConfiguration, contentScope: SitePermissionsContentScope) {
+        self.contentScope = contentScope
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.navigationDelegate = self
@@ -1170,20 +1496,20 @@ private final class WebKitLoopbackHTTPServer: @unchecked Sendable {
     private(set) var url: URL?
     private var startContinuation: CheckedContinuation<Void, Swift.Error>?
 
-    private init(html: String, frameHTML: String?, permissionsPolicy: String) throws {
+    private init(html: String, frameHTML: String?, permissionsPolicy: String, contentType: String, frameContentType: String) throws {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
 
-        response = Self.response(html: html, permissionsPolicy: permissionsPolicy)
-        frameResponse = frameHTML.map { Self.response(html: $0, permissionsPolicy: permissionsPolicy) }
+        response = Self.response(html: html, permissionsPolicy: permissionsPolicy, contentType: contentType)
+        frameResponse = frameHTML.map { Self.response(html: $0, permissionsPolicy: permissionsPolicy, contentType: frameContentType) }
     }
 
-    private static func response(html: String, permissionsPolicy: String) -> Data {
+    private static func response(html: String, permissionsPolicy: String, contentType: String = "text/html; charset=utf-8") -> Data {
         let body = Data(html.utf8)
         let header = """
         HTTP/1.1 200 OK\r
-        Content-Type: text/html; charset=utf-8\r
+        Content-Type: \(contentType)\r
         Permissions-Policy: \(permissionsPolicy)\r
         Content-Length: \(body.count)\r
         Connection: close\r
@@ -1195,10 +1521,14 @@ private final class WebKitLoopbackHTTPServer: @unchecked Sendable {
 
     static func start(html: String,
                       frameHTML: String? = nil,
-                      permissionsPolicy: String = "geolocation=*") async throws -> WebKitLoopbackHTTPServer {
+                      permissionsPolicy: String = "geolocation=*",
+                      contentType: String = "text/html; charset=utf-8",
+                      frameContentType: String = "text/html; charset=utf-8") async throws -> WebKitLoopbackHTTPServer {
         let server = try WebKitLoopbackHTTPServer(html: html,
                                                   frameHTML: frameHTML,
-                                                  permissionsPolicy: permissionsPolicy)
+                                                  permissionsPolicy: permissionsPolicy,
+                                                  contentType: contentType,
+                                                  frameContentType: frameContentType)
         try await server.start()
         return server
     }
@@ -1252,33 +1582,11 @@ private final class WebKitLoopbackHTTPServer: @unchecked Sendable {
     }
 }
 
-/// Records frame registrations, then passes every message to the script.
-@MainActor
-private final class RegistrationRecordingHandler: NSObject, WKScriptMessageHandlerWithReply {
-
-    private let script: GeolocationUserScript
-    private(set) var registeredDocumentIDs = [String]()
-
-    init(script: GeolocationUserScript) {
-        self.script = script
-    }
-
-    func userContentController(_ userContentController: WKUserContentController,
-                               didReceive message: WKScriptMessage,
-                               replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
-        if let body = message.body as? [String: Any], body["kind"] as? String == "registerFrame" {
-            registeredDocumentIDs.append(body["documentID"] as? String ?? "")
-        }
-        (script as WKScriptMessageHandlerWithReply).userContentController(userContentController,
-                                                                          didReceive: message,
-                                                                          replyHandler: replyHandler)
-    }
-}
-
 @MainActor
 private final class WebKitTestGeolocationDelegate: GeolocationUserScriptDelegate {
 
     private(set) var positionRequestCount = 0
+    private(set) var positionFrames = [GeolocationFrame]()
     private(set) var permissionQueryCount = 0
     private(set) var permissionStatusIDs = [String]()
     private(set) var watchIDs = [String]()
@@ -1294,6 +1602,7 @@ private final class WebKitTestGeolocationDelegate: GeolocationUserScriptDelegate
                                constraints: GeolocationRequestConstraints,
                                in frame: GeolocationFrame) async -> GeolocationPositionResult {
         positionRequestCount += 1
+        positionFrames.append(frame)
         if permissionState == .denied {
             return .failure(.init(code: .permissionDenied, message: "Denied by native permission checks"))
         }
@@ -1339,5 +1648,34 @@ private final class WebKitTestGeolocationDelegate: GeolocationUserScriptDelegate
                                didCancelPermissionStatusWithID statusID: String) {
         cancelledPermissionStatusIDs.append(statusID)
         permissionStatusCancelled?.fulfill()
+    }
+}
+
+@MainActor
+private final class WebKitTestMediaCaptureDelegate: MediaCaptureUserScriptDelegate {
+
+    struct Request {
+        let permissionTypes: Set<SitePermissionType>
+        let requestID: String
+        let frame: WKFrameInfo
+        let webView: WKWebView
+    }
+
+    let isMediaCapturePermissionHandlingEnabled = true
+    private let decision: MediaCaptureBridgeDecision
+    private(set) var requests = [Request]()
+
+    init(decision: MediaCaptureBridgeDecision) {
+        self.decision = decision
+    }
+
+    func mediaCaptureUserScript(_ userScript: MediaCaptureUserScript,
+                                requestPermissionFor permissionTypes: Set<SitePermissionType>,
+                                requestID: String,
+                                topLevelOrigin: SitePermissionSecurityOrigin,
+                                in frame: WKFrameInfo,
+                                webView: WKWebView) async -> MediaCaptureBridgeDecision {
+        requests.append(Request(permissionTypes: permissionTypes, requestID: requestID, frame: frame, webView: webView))
+        return decision
     }
 }

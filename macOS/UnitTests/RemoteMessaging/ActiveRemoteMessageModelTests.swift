@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppUpdaterShared
 import Combine
 import Foundation
 import XCTest
@@ -424,6 +425,39 @@ final class ActiveRemoteMessageModelTests: XCTestCase {
         XCTAssertEqual(openedURL?.absoluteString, refreshedSurveyURL)
     }
 
+    func testWhenURLActionHasMacAppStoreLinkThenItOpensInAppStoreWithoutTab() async {
+        var openedInTab: URL?
+        var openedExternally: URL?
+        model = makeModel(openURLHandler: { openedInTab = $0 }, openExternalAppURLHandler: { openedExternally = $0 })
+
+        await model.handleAction(.url(value: "macappstores://apps.apple.com/app/id663592361"), andDismissUsing: .action)
+
+        XCTAssertEqual(openedExternally?.absoluteString, "macappstores://apps.apple.com/app/id663592361")
+        XCTAssertNil(openedInTab)
+    }
+
+    func testWhenURLActionHasWebLinkThenItOpensInTab() async {
+        var openedInTab: URL?
+        var openedExternally: URL?
+        model = makeModel(openURLHandler: { openedInTab = $0 }, openExternalAppURLHandler: { openedExternally = $0 })
+
+        await model.handleAction(.url(value: "https://apps.apple.com/app/id663592361?platform=mac"), andDismissUsing: .action)
+
+        XCTAssertEqual(openedInTab?.absoluteString, "https://apps.apple.com/app/id663592361?platform=mac")
+        XCTAssertNil(openedExternally)
+    }
+
+    func testWhenAppStoreActionIsHandledThenMacAppStoreOpensWithoutTab() async {
+        var openedInTab: URL?
+        var openedExternally: URL?
+        model = makeModel(openURLHandler: { openedInTab = $0 }, openExternalAppURLHandler: { openedExternally = $0 })
+
+        await model.handleAction(.appStore, andDismissUsing: .action)
+
+        XCTAssertEqual(openedExternally, .macAppStore)
+        XCTAssertNil(openedInTab)
+    }
+
     func testSurveyURLRefresherOnlyReadsRequestedUsageStates() {
         let expectations = [
             (url: "https://survey.example.com?param=value", searchReadCount: 0, duckAIReadCount: 0),
@@ -453,4 +487,16 @@ final class ActiveRemoteMessageModelTests: XCTestCase {
         }
     }
 
+    private func makeModel(openURLHandler: @escaping (URL) async -> Void,
+                           openExternalAppURLHandler: @escaping (URL) async -> Void) -> ActiveRemoteMessageModel {
+        ActiveRemoteMessageModel(
+            remoteMessagingStore: self.store,
+            remoteMessagingAvailabilityProvider: MockRemoteMessagingAvailabilityProvider(),
+            openURLHandler: openURLHandler,
+            openExternalAppURLHandler: openExternalAppURLHandler,
+            navigateToFeedbackHandler: { },
+            navigateToPIRHandler: { },
+            navigateToSoftwareUpdateHandler: { }
+        )
+    }
 }

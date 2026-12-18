@@ -49,12 +49,11 @@ enum WebPageTranslationPixel: PixelKit.Event {
         case unreliable
     }
 
-    case bannerShown(pair: String)
+    case bannerShown
     /// A page in a language we have no pair for, or one CLD2 couldn't tell; a page in the user's first language isn't counted.
     case notOffered(reason: NotOfferedReason, sourceLanguage: String?)
     case translateStarted(entry: Entry, pair: String, downloaded: Bool)
-    case downloadSheetShown(pair: String)
-    case downloadSheetConfirmed(pair: String)
+    case downloadSheetShown
     case showOriginal
     case askToggled(enabled: Bool)
 
@@ -113,7 +112,6 @@ enum WebPageTranslationPixel: PixelKit.Event {
         case .notOffered: return "page-translation_offer_not-offered"
         case .translateStarted: return "page-translation_translate_started"
         case .downloadSheetShown: return "page-translation_download-sheet_shown"
-        case .downloadSheetConfirmed: return "page-translation_download-sheet_confirmed"
         case .showOriginal: return "page-translation_show-original"
         case .askToggled: return "page-translation_settings_ask-toggled"
         case .translationFailed: return "page-translation_translation_failed"
@@ -140,21 +138,21 @@ enum WebPageTranslationPixel: PixelKit.Event {
         // One sample per translation, so every run counts toward the timings.
         case .downloadCompleted, .viewportTranslated, .pageTranslated, .modelLoaded: return .standard
         case .translated: return .uniqueByName
+        // Sent on page loads, so only whether a device saw it that day counts.
+        case .bannerShown: return .daily
         default: return .dailyAndCount
         }
     }
 
     var parameters: [String: String]? {
         switch self {
-        case .bannerShown(let pair), .downloadSheetShown(let pair), .downloadSheetConfirmed(let pair):
-            return [Parameter.pair: pair]
         case .notOffered(let reason, let sourceLanguage):
             var parameters = [Parameter.reason: reason.rawValue]
             parameters[Parameter.sourceLanguage] = sourceLanguage
             return parameters
         case .translateStarted(let entry, let pair, let downloaded):
             return [Parameter.entry: entry.rawValue, Parameter.pair: pair, Parameter.downloaded: String(downloaded)]
-        case .showOriginal, .languageDetectionFailed, .translated:
+        case .bannerShown, .downloadSheetShown, .showOriginal, .languageDetectionFailed, .translated:
             return nil
         case .offerBannerDismissed(let reason):
             return [Parameter.reason: reason.rawValue]

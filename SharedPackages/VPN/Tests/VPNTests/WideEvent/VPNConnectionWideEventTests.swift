@@ -133,6 +133,20 @@ final class VPNConnectionWideEventTests: XCTestCase {
         XCTAssertEqual(parameters["feature.data.ext.vpn_screen_entry_token_state"], "missing")
     }
 
+    func testPixelParameters_withOnboardingEntryContext() {
+        let eventData = VPNConnectionWideEventData(
+            extensionType: .app,
+            startupMethod: .manualByMainApp,
+            entryContext: .init(source: .appOnboarding, tokenState: .present),
+            contextData: WideEventContextData(name: "Test-Context")
+        )
+
+        let parameters = eventData.pixelParameters()
+
+        XCTAssertEqual(parameters["feature.data.ext.vpn_screen_source"], "app_onboarding")
+        XCTAssertEqual(parameters["feature.data.ext.vpn_screen_entry_token_state"], "present")
+    }
+
     // MARK: - Abandoned and Delayed Flows
 
     func testPixelParameters_withAbandonedFlows() {

@@ -113,6 +113,18 @@ final class URLExtensionTests {
         #expect(expectation == url.absoluteString, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Mac App Store links open as URLs, not searches", .timeLimit(.minutes(1)), arguments: [true, false])
+    func macAppStoreLinkIsTreatedAsURL(useUnifiedLogic: Bool) throws {
+        let link = "macappstores://apps.apple.com/app/id663592361"
+        let url = useUnifiedLogic
+            ? URL.makeURLUsingUnifiedPredictionLogic(from: link)
+            : URL.makeURLUsingNativePredictionLogic(from: link)
+
+        #expect(url?.absoluteString == link)
+        #expect(url?.isExternalSchemeLink == true)
+    }
+
     static let sanitizedForQuarantine_args = [
         ("file:///local/file/name", nil, #line),
         ("http://example.com", "http://example.com", #line),

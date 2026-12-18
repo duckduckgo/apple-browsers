@@ -43,6 +43,11 @@ public struct PreferencesSubscriptionSettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 TextMenuTitle(UserText.preferencesSubscriptionSettingsTitle)
 
+                if let simulatedState = model.simulatedState {
+                    SimulatedSubscriptionStateNotice(state: simulatedState)
+                        .padding(.vertical, 8)
+                }
+
                 if model.withdrawal.confirmation != nil {
                     withdrawnHeaderView
                 } else {

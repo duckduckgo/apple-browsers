@@ -80,6 +80,13 @@ XCBEAUTIFY_STUB = """#!/bin/bash
 cat
 """
 
+MACOS_EXPORT_STUB = """#!/bin/bash
+echo "export" >> "$STUB_DIR/loc_tool.log"
+mkdir -p macOS/scripts/assets/loc/catalogs
+echo '{}' > "macOS/scripts/assets/loc/catalogs/macOS~App~Localizable.xcstrings"
+echo '{}' > "macOS/scripts/assets/loc/catalogs/SharedPackages~Chat~Localizable.xcstrings"
+"""
+
 IMPORT_STUB = """#!/bin/bash
 cp "$STUB_DIR/imported.strings" iOS/App/de.lproj/Localizable.strings
 """
@@ -149,7 +156,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
 
     def run_import(self, *args, release_branch=RELEASE_BRANCH, existing_pr='', imported='"a" = "A";\n"b" = "B";\n"c" = "C";\n',
                    release_status=None, refresh_passes=True, task_url=TRANSLATIONS_TASK_URL,
-                   expected_exit_code=0):
+                   expected_exit_code=0, platform='iOS'):
         (self.stub_dir / 'existing_pr').write_text(existing_pr, encoding='utf-8')
         (self.stub_dir / 'release_status.json').write_text(json.dumps(release_status or READY), encoding='utf-8')
         (self.stub_dir / 'refresh_exit_code').write_text('0' if refresh_passes else '1', encoding='utf-8')
@@ -170,7 +177,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         env.pop('GITHUB_STEP_SUMMARY', None)
         env.pop('GITHUB_RUN_ID', None)
         result = subprocess.run(
-            ['./scripts/smartling/smartling_release_import.sh', 'iOS', '--release-branch', release_branch, *args],
+            ['./scripts/smartling/smartling_release_import.sh', platform, '--release-branch', release_branch, *args],
             cwd=self.repo, env=env, capture_output=True, text=True, check=False
         )
         self.assertEqual(result.returncode, expected_exit_code, result.stdout + result.stderr)
@@ -251,6 +258,25 @@ class ReleaseImportScriptTests(unittest.TestCase):
         )
         self.assertIn(f'--file-uris {REFRESH_PREFIX}/en.xliff {REFRESH_PREFIX}/Localizable.stringsdict', calls[2])
 
+    def testWhenImportingMacOSThenEveryExportedCatalogIsRefreshedAndDownloaded(self):
+        (self.repo / 'macOS' / 'scripts').mkdir(parents=True)
+        write_executable(self.repo / 'macOS' / 'scripts' / 'loc_export.sh', MACOS_EXPORT_STUB)
+        (self.repo / 'macOS' / '.gitignore').write_text('scripts/assets/loc/catalogs/\n', encoding='utf-8')
+        git(self.repo, 'add', '-A')
+        git(self.repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'macOS')
+
+        outputs = self.run_import('--version', '0.1.0', '--dry-run', release_branch=TEST_BRANCH, platform='macOS')
+
+        self.assertEqual(outputs['outcome'], 'ready_dry_run')
+        calls = self.tool_calls()
+        catalogs = './macOS/scripts/assets/loc/catalogs'
+        prefix = f'{TEST_BRANCH}/current'
+        self.assertEqual(calls[1], f'refresh-files --file-uri-prefix {prefix} --files '
+                                   f'{catalogs}/SharedPackages~Chat~Localizable.xcstrings {catalogs}/macOS~App~Localizable.xcstrings')
+        uris = f'{prefix}/SharedPackages~Chat~Localizable.xcstrings {prefix}/macOS~App~Localizable.xcstrings'
+        self.assertIn(f'--file-uris {uris}', calls[2])
+        self.assertTrue(any(call.startswith(f'download --file-uris {uris}') for call in calls))
+
     def testWhenTheExportChangesTrackedFilesThenOnlyTheImportedTranslationsAreCommitted(self):
         outputs = self.run_import()
 
@@ -325,7 +351,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
     def testWhenThePullRequestIsOpenedThenItsDescriptionLinksTheTranslationsTaskAndTheTechDesign(self):
         self.run_import()
 
-        self.assertTrue(self.body(0).startswith(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\nTech Design URL: '))
+        self.assertTrue(self.body(0).startswith(f'Asana: {TRANSLATIONS_TASK_URL}\nTech Design URL: '))
 
     def testWhenReimportUpdatesAnOpenPullRequestThenItKeepsItsTaskLink(self):
         first = self.run_import()
@@ -335,8 +361,16 @@ class ReleaseImportScriptTests(unittest.TestCase):
             '--reimport', existing_pr=f"OPEN {first['pr_url']}", imported='"a" = "A";\n', task_url='https://app.asana.com/0/0/2000/f'
         )
 
-        self.assertIn(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\n', self.body(1))
+        self.assertIn(f'Asana: {TRANSLATIONS_TASK_URL}\n', self.body(1))
         self.assertNotIn('2000', self.body(1))
+
+    def testWhenReimportUpdatesAnOpenPullRequestWithALegacyTaskLinkThenItKeepsThatLink(self):
+        legacy_url = 'https://app.asana.com/0/0/3000/f'
+        (self.stub_dir / 'open_pr_body.md').write_text(f'Asana:\r\nTask/Issue URL: {legacy_url}\r\n', encoding='utf-8')
+
+        self.run_import('--reimport', existing_pr='OPEN https://github.com/duckduckgo/apple-browsers/pull/1')
+
+        self.assertTrue(self.body(0).startswith(f'Asana: {legacy_url}\n'))
 
     def testWhenReimportUpdatesAnOpenPullRequestWithoutATaskLinkThenItLinksTheTranslationsTask(self):
         (self.stub_dir / 'open_pr_body.md').write_text('Task/Issue URL:\r\nTech Design URL: https://app.asana.com/0/0/1/f\r\n', encoding='utf-8')
@@ -344,7 +378,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         outputs = self.run_import('--reimport', existing_pr='OPEN https://github.com/duckduckgo/apple-browsers/pull/1')
 
         self.assertEqual(outputs['outcome'], 'pr_updated')
-        self.assertIn(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\n', self.body(0))
+        self.assertIn(f'Asana: {TRANSLATIONS_TASK_URL}\n', self.body(0))
 
     def testWhenReimportFindsNothingNewThenTheSupersededOpenPullRequestIsClosed(self):
         first = self.run_import(imported='"a" = "A";\n"b" = "B2";\n')

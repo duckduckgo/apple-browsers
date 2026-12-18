@@ -141,6 +141,10 @@ platform :ios do
           profile_name: "match AdHoc com.duckduckgo.mobile.ios.alpha.OpenAction2"
         },
         {
+          targets: ["AskDuckAiShareExtension"],
+          profile_name: "match AdHoc com.duckduckgo.mobile.ios.alpha.AskDuckAiShareExtension"
+        },
+        {
           targets: ["WidgetsExtension"],
           profile_name: "match AdHoc com.duckduckgo.mobile.ios.alpha.Widgets"
         },
@@ -541,7 +545,7 @@ platform :ios do
     sync_code_signing(
       api_key: get_api_key,
       username: get_username(options),
-      readonly: !is_ci
+      readonly: options.fetch(:readonly, !is_ci)
     )
   end
 

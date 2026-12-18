@@ -243,7 +243,7 @@
             "pixelSource",
             {
                 "key": "suggestionId",
-                "description": "Catalog key of the selected suggestion (e.g. summarize-page, translate-page, ask-about-page). Bounded and PII-free.",
+                "description": "Key of the selected suggestion: a Duck.ai catalog key (e.g. summarize-page, translate-page, ask-about-page) or a bundled skill name. Any other ID, such as a skill the user added, is sent as custom. Bounded and PII-free.",
                 "type": "string"
             },
             {

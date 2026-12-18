@@ -45,6 +45,13 @@ protocol Promo {
     /// Default: empty (no coexistence exceptions).
     var coexistingPromoIDs: Set<String> { get }
 
+    /// IDs of promos that can't be visible at the same time as this one, whatever their severity.
+    ///
+    /// For promos the global rules never block, such as two low-severity promos that share a spot.
+    /// One promo declaring it is enough.
+    /// Default: empty (no additional conflicts).
+    var conflictingPromoIDs: Set<String> { get }
+
     /// When false, this promo can show even if the global cooldown for its PromoInitiated type hasn't elapsed.
     /// Default: true for internal promos; false for external promos.
     var respectsGlobalCooldown: Bool { get }
@@ -78,6 +85,7 @@ struct InternalPromo: Promo {
     let promoType: PromoType
     let context: PromoContext
     let coexistingPromoIDs: Set<String>
+    let conflictingPromoIDs: Set<String>
     let respectsGlobalCooldown: Bool
     let setsGlobalCooldown: Bool
     let canShowDuringOnboarding: Bool
@@ -91,6 +99,7 @@ struct InternalPromo: Promo {
          promoType: PromoType,
          context: PromoContext,
          coexistingPromoIDs: Set<String> = [],
+         conflictingPromoIDs: Set<String> = [],
          respectsGlobalCooldown: Bool = true,
          setsGlobalCooldown: Bool = true,
          canShowDuringOnboarding: Bool = false,
@@ -102,6 +111,7 @@ struct InternalPromo: Promo {
         self.promoType = promoType
         self.context = context
         self.coexistingPromoIDs = coexistingPromoIDs
+        self.conflictingPromoIDs = conflictingPromoIDs
         self.respectsGlobalCooldown = respectsGlobalCooldown
         self.setsGlobalCooldown = setsGlobalCooldown
         self.canShowDuringOnboarding = canShowDuringOnboarding
@@ -122,6 +132,9 @@ struct ExternalPromo: Promo {
     let context: PromoContext
     let coexistingPromoIDs: Set<String>
     let setsGlobalCooldown: Bool
+
+    /// External promos show themselves; an internal promo declares the conflict to be kept from showing with one
+    let conflictingPromoIDs: Set<String> = []
 
     /// External promos show themselves without PromoService triggers
     let triggers: Set<PromoTrigger> = []

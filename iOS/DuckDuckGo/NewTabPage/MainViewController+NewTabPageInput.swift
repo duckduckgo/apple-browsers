@@ -131,7 +131,7 @@ extension MainViewController {
     func newTabPageDidRequestSearch(_ controller: any NewTabPage, textEntryMode: TextEntryMode) {
         if textEntryMode == .aiChat, !aiChatSettings.isAIChatSearchInputUserSettingsEnabled {
             // Unified input locks to search when the toggle is disabled.
-            recordNewTabPageSessionAction { $0.tapDuckaiButton() }
+            recordNewTabPageSessionAction(.tapDuckaiButton)
             openAIChatFromAddressBar(prefilledText: nil)
             return
         }
@@ -201,7 +201,10 @@ extension MainViewController {
     /// Returns true when focus on the parked input is refused and an omnibar session is started instead.
     func refuseRestingFocusAndActivate() -> Bool {
         guard unifiedToggleInputCoordinator?.isParkedOnNewTabPage == true else { return false }
-        scheduleRestingNewTabPageActivation()
+        // Parking re-adds the text field to the window, and UIKit restores the focus it had there; only a tap starts a session.
+        if !isParkingUnifiedToggleInput {
+            scheduleRestingNewTabPageActivation()
+        }
         return true
     }
 
@@ -225,6 +228,8 @@ extension MainViewController {
         let inputViewController = coordinator.viewController
         guard !(coordinator.isParkedOnNewTabPage && slot.parkedViewController === inputViewController) else { return }
         let mode = tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) } ?? .search
+        isParkingUnifiedToggleInput = true
+        defer { isParkingUnifiedToggleInput = false }
         // The first layout after the reparent can land inside a running animation, which would slide the toggle labels in.
         UIView.performWithoutAnimation {
             coordinator.parkOnNewTabPage(inputMode: mode)

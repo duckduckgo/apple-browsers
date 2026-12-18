@@ -33,6 +33,9 @@ final class LocalUITestWebsite {
         static let second = Page(path: "/second-test-page", title: "Second test page")
         static let child = Page(path: "/child-test-page", title: "Child test page")
         static let browsing = Page(path: "/browsing-test", title: "Browsing test page")
+        static let autoRefresh = Page(path: "/features/auto-refresh.html", title: "Website that refreshes every 3 seconds.")
+
+        static let storage = Page(path: "/storage-test", title: "Storage test page")
 
         static func bookmark(_ index: Int) -> Page {
             Page(path: "/bookmark-\(index)", title: "Bookmark test page \(index)")
@@ -43,7 +46,7 @@ final class LocalUITestWebsite {
     private let state: PageState
     let hostAndPort: String
 
-    init() throws {
+    init(hostname: String = "127.0.0.1") throws {
         let server = HttpServer()
         let state = PageState()
         let pages: [Page] = [.first, .second, .child] + (0..<4).map(Page.bookmark)
@@ -67,6 +70,72 @@ final class LocalUITestWebsite {
                 "Content-Type": "text/html; charset=utf-8",
                 "Content-Length": String(body.count),
             ]) { try $0.write(body) }
+        }
+        let autoRefreshResource = Bundle(for: LocalUITestWebsite.self).url(forResource: "auto-refresh", withExtension: "html")
+        server.GET[Page.autoRefresh.path] = { request in
+            Self.autoRefreshResponse(for: request, resource: autoRefreshResource, state: state)
+        }
+        server.GET["/features/auto-refresh-loaded"] = { request in
+            guard let token = request.queryParams.first(where: { $0.0 == "run" })?.1,
+                  let run = UUID(uuidString: token) else {
+                return .badRequest(nil)
+            }
+            let generation = request.queryParams.first(where: { $0.0 == "generation" })?.1
+            if let generation, UUID(uuidString: generation) == nil {
+                return .badRequest(nil)
+            }
+            state.recordAutoRefreshLoad(for: run, generation: generation)
+            return .raw(204, "No Content", ["Cache-Control": "no-store"], nil)
+        }
+        server.GET["/features/auto-refresh-reload"] = { request in
+            guard let token = request.queryParams.first(where: { $0.0 == "run" })?.1,
+                  let run = UUID(uuidString: token) else {
+                return .badRequest(nil)
+            }
+            let body = Array((state.autoRefreshReloadGeneration(for: run) ?? "").utf8)
+            return .raw(200, "OK", [
+                "Cache-Control": "no-store",
+                "Content-Type": "text/plain; charset=utf-8",
+                "Content-Length": "\(body.count)",
+            ]) { try $0.write(body) }
+        }
+        // Cookies are shared across ports. Give each fixture server its own counter cookie.
+        let storageKey = "storageCounter-\(UUID().uuidString)"
+        let storageHTML = """
+            <!doctype html>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>\(Page.storage.title)</title>
+            <h1>\(Page.storage.title)</h1>
+            <button id="increment" type="button">Manual Increment</button>
+            <p id="storage-counter"></p>
+            <p id="cookie-counter"></p>
+            <script>
+              const storageKey = '\(storageKey)';
+              const cookiePrefix = storageKey + '=';
+              function showCounters() {
+                const cookie = document.cookie.split('; ').find(value => value.startsWith(cookiePrefix));
+                document.getElementById('storage-counter').textContent =
+                  'Storage Counter: ' + (localStorage.getItem(storageKey) ?? 'undefined');
+                document.getElementById('cookie-counter').textContent =
+                  'Cookie Counter: ' + (cookie?.slice(cookiePrefix.length) ?? '');
+              }
+              document.getElementById('increment').addEventListener('click', () => {
+                const count = Number(localStorage.getItem(storageKey)) + 1;
+                localStorage.setItem(storageKey, count);
+                document.cookie = cookiePrefix + count + '; Path=/';
+                showCounters();
+              });
+              showCounters();
+            </script>
+            """
+        let storageBody = Array(storageHTML.utf8)
+        server[Page.storage.path] = { _ in
+            state.receivedRequest(for: Page.storage.path)
+            return .raw(200, "OK", [
+                "Cache-Control": "no-store",
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Length": String(storageBody.count),
+            ]) { try $0.write(storageBody) }
         }
         for download in Download.all {
             server[download.path] = { request in
@@ -97,7 +166,7 @@ final class LocalUITestWebsite {
         server.listenAddressIPv4 = "127.0.0.1"
         try server.start(0, forceIPv4: true, priority: .userInitiated)
         do {
-            hostAndPort = "127.0.0.1:\(try server.port())"
+            hostAndPort = "\(hostname):\(try server.port())"
         } catch {
             server.stop()
             throw error
@@ -108,6 +177,27 @@ final class LocalUITestWebsite {
 
     deinit {
         server.stop()
+    }
+
+    private static func autoRefreshResponse(for request: HttpRequest, resource: URL?, state: PageState) -> HttpResponse {
+        guard let runValue = request.queryParams.first(where: { $0.0 == "run" })?.1,
+              let run = UUID(uuidString: runValue),
+              let resource,
+              let template = try? String(contentsOf: resource, encoding: .utf8) else {
+            return .internalServerError
+        }
+        let generation = request.queryParams.first(where: { $0.0 == "generation" })?.1
+        guard generation.map({ UUID(uuidString: $0) != nil }) ?? true,
+              state.recordAutoRefreshRequest(for: run, generation: generation) else {
+            return .badRequest(nil)
+        }
+        let html = template.replacingOccurrences(of: "__AUTO_REFRESH_GENERATION__", with: generation ?? "")
+        let body = Array(html.utf8)
+        return .raw(200, "OK", [
+            "Cache-Control": "no-store",
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Length": String(body.count),
+        ]) { try $0.write(body) }
     }
 
     func open(_ page: Page, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
@@ -133,6 +223,18 @@ final class LocalUITestWebsite {
         state.updateBrowsingPage()
     }
 
+    func autoRefreshURL(run: UUID) -> String {
+        "http://\(hostAndPort)\(Page.autoRefresh.path)?run=\(run.uuidString)"
+    }
+
+    func requestAutoRefreshReload(for run: UUID, generation: UUID) {
+        state.requestAutoRefreshReload(for: run, generation: generation.uuidString)
+    }
+
+    func didAutoRefreshLoad(for run: UUID, generation: String) -> Bool {
+        state.didAutoRefreshLoad(for: run, generation: generation)
+    }
+
     @discardableResult
     func startDownload(_ download: Download,
                        in app: XCUIApplication,
@@ -152,6 +254,9 @@ final class LocalUITestWebsite {
         private let lock = NSLock()
         private var pending: [String: XCTestExpectation] = [:]
         private var didUpdateBrowsingPage = false
+        private var autoRefreshRequestGenerations: [UUID: Set<String>] = [:]
+        private var autoRefreshLoads: [UUID: Set<String>] = [:]
+        private var autoRefreshReloadGenerations: [UUID: String] = [:]
 
         var browsingHeading: String {
             lock.withLock { didUpdateBrowsingPage ? LocalUITestWebsite.refreshedHeading : Page.browsing.title }
@@ -159,6 +264,43 @@ final class LocalUITestWebsite {
 
         func updateBrowsingPage() {
             lock.withLock { didUpdateBrowsingPage = true }
+        }
+
+        func recordAutoRefreshRequest(for run: UUID, generation: String?) -> Bool {
+            lock.withLock {
+                let requestGeneration = generation ?? "initial"
+                let wasPreviouslyRequested = autoRefreshRequestGenerations[run, default: []].contains(requestGeneration)
+                guard requestGeneration == "initial"
+                    || wasPreviouslyRequested
+                    || autoRefreshReloadGenerations[run] == requestGeneration else {
+                    return false
+                }
+                autoRefreshRequestGenerations[run, default: []].insert(requestGeneration)
+                return true
+            }
+        }
+
+        func recordAutoRefreshLoad(for run: UUID, generation: String?) {
+            lock.withLock {
+                let reportedGeneration = generation ?? "initial"
+                guard autoRefreshRequestGenerations[run, default: []].contains(reportedGeneration) else { return }
+                autoRefreshLoads[run, default: []].insert(reportedGeneration)
+                if autoRefreshReloadGenerations[run] == generation {
+                    autoRefreshReloadGenerations.removeValue(forKey: run)
+                }
+            }
+        }
+
+        func requestAutoRefreshReload(for run: UUID, generation: String) {
+            lock.withLock { autoRefreshReloadGenerations[run] = generation }
+        }
+
+        func autoRefreshReloadGeneration(for run: UUID) -> String? {
+            lock.withLock { autoRefreshReloadGenerations[run] }
+        }
+
+        func didAutoRefreshLoad(for run: UUID, generation: String) -> Bool {
+            lock.withLock { autoRefreshLoads[run, default: []].contains(generation) }
         }
 
         func expectRequest(for path: String) -> XCTestExpectation {

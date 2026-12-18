@@ -28,6 +28,8 @@ struct BrowsingMenuModel {
     var headerItems: [BrowsingMenuModel.Entry]
     var sections: [BrowsingMenuModel.Section]
     var preferredDetentItemCount: Int?
+    /// The floating UI uses the regular 44 pt glass close button; otherwise the button is sized to its icon.
+    var usesRegularCloseButton = false
 }
 
 struct BrowsingMenuSheetView: View {
@@ -75,8 +77,10 @@ struct BrowsingMenuSheetView: View {
         static let listTopPaddingAdjustment: CGFloat = 4
 
         static let websiteHeaderHeight: CGFloat = 56
-        /// Height of header when only close button is shown (compact mode without website info)
+        /// Height of header when only close button is shown (compact mode without website info):
+        /// the close button plus the header's 8 pt bottom padding.
         static let closeButtonHeaderHeight: CGFloat = 48
+        static let regularCloseButtonHeaderHeight: CGFloat = 52
     }
 
     @Environment(\.dismiss) var dismiss
@@ -152,6 +156,7 @@ struct BrowsingMenuSheetView: View {
             displayURL: headerDataSource.displayURL,
             iconType: headerDataSource.iconType,
             isWebsiteInfoVisible: headerDataSource.isHeaderVisible,
+            usesRegularCloseButton: model.usesRegularCloseButton,
             onDismiss: { dismiss() }
         )
         .padding(.horizontal, 20)
@@ -462,6 +467,7 @@ private struct BrowsingMenuHeaderView: View {
     let displayURL: String?
     let iconType: HeaderIconType
     let isWebsiteInfoVisible: Bool
+    let usesRegularCloseButton: Bool
     let onDismiss: () -> Void
 
     var body: some View {
@@ -487,7 +493,7 @@ private struct BrowsingMenuHeaderView: View {
         Button(action: onDismiss) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(GlassCloseButtonStyle())
+        .buttonStyle(usesRegularCloseButton ? GlassCloseButtonStyle.sheet : GlassCloseButtonStyle())
         .accessibilityLabel(UserText.keyCommandClose)
     }
 

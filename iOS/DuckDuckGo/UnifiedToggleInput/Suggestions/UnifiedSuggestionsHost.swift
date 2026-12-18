@@ -70,10 +70,6 @@ final class UnifiedSuggestionsHost {
         rebuildRootView()
     }
 
-    func updateOpenedAfterIdle(_ openedAfterIdle: Bool) {
-        favoritesPresentation.updateOpenedAfterIdle(openedAfterIdle)
-    }
-
     func setFocusedContent(mode: TextEntryMode, escapeHatchPlacement: FocusedContentPlacement, escapeHatch: EscapeHatchModel?, syncPromo: AnyView?) {
         focusedMode = mode
         viewModel.setEscapeHatchPlacement(escapeHatchPlacement)

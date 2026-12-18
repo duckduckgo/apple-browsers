@@ -301,6 +301,23 @@ struct IsDuckAIBoostActiveMatchingAttribute: SingleValueMatching {
     var fallback: Bool?
 }
 
+/// Matches the `isWebExtensionsInstalled` RMF attribute: the user installed at least one web extension.
+/// Extensions bundled with the app don't count.
+struct IsWebExtensionsInstalledMatchingAttribute: SingleValueMatching {
+    var value: Bool?
+    var fallback: Bool?
+}
+
+extension IsWebExtensionsInstalledMatchingAttribute {
+    /// An absent, null or non-Boolean `value` is treated as `false`.
+    init(jsonMatchingAttribute: AnyDecodable) {
+        let json = jsonMatchingAttribute.value as? [String: Any]
+        let value = json?[RuleAttributes.value] as? Bool
+        let fallback = json?[RuleAttributes.fallback] as? Bool
+        self.init(value: value ?? false, fallback: fallback)
+    }
+}
+
 struct DaysSinceDuckAIUsedMatchingAttribute: NumericRangeMatching {
     var min: Int = MatchingAttributeDefaults.intDefaultValue
     var max: Int = MatchingAttributeDefaults.intDefaultMaxValue

@@ -152,6 +152,7 @@ public struct DesktopUserAttributeMatcher: AttributeMatching {
     private let hasCustomHomePage: Bool
     private let isCurrentFreemiumPIRUser: Bool
     private let isCurrentPIRUser: Bool
+    private let isWebExtensionsInstalled: Bool
     private let dismissedDeprecatedMacRemoteMessageIds: [String]
 
     private let commonUserAttributeMatcher: CommonUserAttributeMatcher
@@ -182,6 +183,7 @@ public struct DesktopUserAttributeMatcher: AttributeMatching {
                 isDuckPlayerEnabled: Bool,
                 isCurrentFreemiumPIRUser: Bool,
                 isCurrentPIRUser: Bool = false,
+                isWebExtensionsInstalled: Bool = false,
                 dismissedDeprecatedMacRemoteMessageIds: [String],
                 enabledFeatureFlags: [String],
                 isReturningUser: Bool?,
@@ -193,6 +195,7 @@ public struct DesktopUserAttributeMatcher: AttributeMatching {
         self.hasCustomHomePage = hasCustomHomePage
         self.isCurrentFreemiumPIRUser = isCurrentFreemiumPIRUser
         self.isCurrentPIRUser = isCurrentPIRUser
+        self.isWebExtensionsInstalled = isWebExtensionsInstalled
         self.dismissedDeprecatedMacRemoteMessageIds = dismissedDeprecatedMacRemoteMessageIds
 
         commonUserAttributeMatcher = .init(
@@ -236,6 +239,8 @@ public struct DesktopUserAttributeMatcher: AttributeMatching {
             return matchingAttribute.evaluate(for: isCurrentFreemiumPIRUser)
         case let matchingAttribute as PIRCurrentUserMatchingAttribute:
             return matchingAttribute.evaluate(for: isCurrentPIRUser)
+        case let matchingAttribute as IsWebExtensionsInstalledMatchingAttribute:
+            return matchingAttribute.evaluate(for: isWebExtensionsInstalled)
         case let matchingAttribute as InteractedWithDeprecatedMacRemoteMessageMatchingAttribute:
             if dismissedDeprecatedMacRemoteMessageIds.contains(where: { messageId in
                 StringArrayMatchingAttribute(matchingAttribute.value).matches(value: messageId) == .match

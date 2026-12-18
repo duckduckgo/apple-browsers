@@ -56,6 +56,16 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         promoQueueLeaseArbiter = PromoQueueLeaseArbiter()
     }
 
+    /// Reconciles the previous modal before acquiring, as `PromoCoordinationService` does.
+    private func presentModalPrompt() {
+        sut.reconcilePresentedModal()
+        guard case .acquired(let lease) = promoQueueLeaseArbiter.acquireModalLease() else {
+            Issue.record("Expected modal lease acquisition")
+            return
+        }
+        sut.presentModalPromptIfNeeded(from: presenterMock, with: lease)
+    }
+
     @Test("Check Is In Cooldown After Presenting Prompt")
     func whenPromptIsPresentedThenIsInCooldown() {
         // GIVEN
@@ -70,7 +80,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         #expect(!cooldownManager.isInCooldownPeriod)
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN
         #expect(cooldownManager.isInCooldownPeriod)
@@ -92,7 +102,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
 
         // WHEN - Advance time but stay within 24-hour cooldown
         timeTraveller.advanceBy(.hours(23))
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN
         #expect(cooldownManager.isInCooldownPeriod)
@@ -122,7 +132,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         #expect(!cooldownManager.isInCooldownPeriod)
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
         #expect(firstProvider.didCallProvideModalPrompt)
         #expect(presenterMock.didCallPresent)
         #expect(firstProvider.didCallDidPresentModal)
@@ -146,7 +156,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         )
 
         // WHEN presenting the first prompt
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN first prompt is presented
         #expect(provider1.didCallDidPresentModal)
@@ -164,7 +174,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
 
         // WHEN presenting the modal again
         provider1.modalConfigurationToReturn = nil
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN second prompt is presented
         #expect(!provider1.didCallDidPresentModal)
@@ -181,7 +191,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         #expect(!cooldownManager.isInCooldownPeriod)
 
         // WHEN presenting the first prompt
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN third prompt is presented
         #expect(!provider1.didCallDidPresentModal)
@@ -205,7 +215,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         )
 
         // WHEN presenting the first modal
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN
         #expect(provider1.didCallDidPresentModal)
@@ -223,7 +233,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         presenterMock.reset()
 
         // WHEN trying to present again during cooldown
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN no modals are presented
         #expect(!provider1.didCallDidPresentModal)
@@ -247,7 +257,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         let presentationTime = timeTraveller.getDate()
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN
         let info = cooldownManager.cooldownInfo
@@ -268,7 +278,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
             promptExposureReporter: MockPromptExposureReporter()
         )
         var lastPresentationTime = timeTraveller.getDate()
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // Advance time to 12 hours later (still in cooldown)
         timeTraveller.advanceBy(.hours(12))
@@ -294,7 +304,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
 
         // WHEN
         lastPresentationTime = timeTraveller.getDate()
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         let infoAfterCooldownAfterPresentingModalAgain = cooldownManager.cooldownInfo
 
@@ -320,7 +330,7 @@ final class ModalPromptCoordinationManagerIntegrationTests {
         let presentationTime = timeTraveller.getDate()
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        presentModalPrompt()
 
         // THEN
         let storedTimestamp = try keyValueStore.object(forKey: PromptCooldownKeyValueFilesStore.StorageKey.lastPromptShownTimestamp) as? TimeInterval

@@ -66,6 +66,27 @@
             "crashWatchdogVisibility"
         ]
     },
+    "m_d_crash_askduckaishareextension": {
+        "description": "Fires once per crash of the Ask Duck.ai share extension, reported by MetricKit on a later launch of the main app. The daily variant fires at most once per day and sends only appVersion. Crashes older than 7 days are not reported.",
+        "owners": ["aataraxiaa"],
+        "triggers": ["exception"],
+        "suffixes": [
+            ["daily", "platform", "form_factor"],
+            ["platform", "form_factor"]
+        ],
+        "parameters": [
+            "crashAppVersion",
+            "crashFirst",
+            "crashCode",
+            "crashType",
+            "crashSignal",
+            "crashTerminationReason",
+            "crashWatchdogEvent",
+            "crashWatchdogLimit",
+            "crashProcessVisibility",
+            "crashWatchdogVisibility"
+        ]
+    },
     "m_d_crash_credentialextension": {
         "description": "Fires once per crash of the Credential Provider extension, reported by MetricKit on a later launch of the main app. The daily variant fires at most once per day and sends only appVersion. Crashes older than 7 days are not reported.",
         "owners": ["bwaresiak"],

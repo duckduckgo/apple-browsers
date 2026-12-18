@@ -20,25 +20,28 @@ import SwiftUI
 import BrowserServicesKit
 import DesignResourcesKitIcons
 import DesignResourcesKit
+import WebExtensions
 
 struct NewImportSummaryView: View {
 
     @StateObject private var viewModel: NewImportSummaryViewModel
     @Binding var reportModel: DataImportReportModel
     private let sourceImage: NSImage
+    let onAddExtension: (ChromeWebStoreListing) -> Void
     let onShowDetail: ((DataImport.DataType) -> Void)?
 
     init(
         summary: DataImportSummary,
-        isHistoryImportEnabled: Bool,
         sourceImage: NSImage,
         reportModel: Binding<DataImportReportModel>,
         pinningManager: PinningManager,
+        onAddExtension: @escaping (ChromeWebStoreListing) -> Void,
         onShowDetail: ((DataImport.DataType) -> Void)? = nil
     ) {
-        _viewModel = .init(wrappedValue: .init(summary: summary, isHistoryImportEnabled: isHistoryImportEnabled, pinningManager: pinningManager))
+        _viewModel = .init(wrappedValue: .init(summary: summary, pinningManager: pinningManager))
         _reportModel = reportModel
         self.sourceImage = sourceImage
+        self.onAddExtension = onAddExtension
         self.onShowDetail = onShowDetail
     }
 
@@ -63,12 +66,16 @@ struct NewImportSummaryView: View {
                 }
                 .borderedBackground()
             }
+            if case .install(let listing, let browser) = viewModel.extensionsPromoOffer {
+                ExtensionsImportFlowPromoView(listing: listing, browser: browser) { onAddExtension(listing) }
+            }
             if viewModel.shouldShowFeedbackView {
                 NewReportFeedbackView(model: $reportModel)
             }
         }
         .padding(.vertical, 40)
         .padding(.horizontal, 20)
+        .animation(.default, value: viewModel.extensionsPromoOffer)
     }
 
     @ViewBuilder

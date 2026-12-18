@@ -740,5 +740,21 @@ Je les ai bloqués !
 			<string>%1$d mots</string>
 		</dict>
 	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%2$d nouveau</string>
+			<key>other</key>
+			<string>%2$d nouveaux</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

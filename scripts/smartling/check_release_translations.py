@@ -23,6 +23,7 @@ from xml.parsers.expat import ExpatError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'translation-pr-checks'))
 from check_marker_consistency import marker_issues
+from translation_rules import SPECIFIER_TYPES, link_problem, placeholder_problem, specifiers, tag_problem
 from localization_utils import get_merge_base
 
 LOCALIZATION_EXTENSIONS = ('.strings', '.stringsdict', '.xcstrings')
@@ -30,18 +31,6 @@ STRINGS_TOKEN = re.compile(
     r'\s+|/\*.*?\*/|//[^\n]*|"(?P<key>(?:[^"\\]|\\.)*)"\s*=\s*"(?P<value>(?:[^"\\]|\\.)*)"\s*;',
     re.DOTALL,
 )
-SPECIFIER = re.compile(
-    r"%arg|%(?:(?P<variable_position>\d+)\$)?#@(?P<variable>\w+)@|%%"
-    r"|%(?:(?P<position>\d+)\$)?[-+#0']*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?(?P<type>[@dDiuUxXoOfFeEgGcCsSaAp])"
-)
-SPECIFIER_TYPES = {
-    **dict.fromkeys('dDiuUxXoOcC', 'integer'),
-    **dict.fromkeys('fFeEgGaA', 'decimal'),
-    '@': 'object',
-    's': 'C string',
-    'S': 'C string',
-    'p': 'pointer',
-}
 PLURAL_CATEGORIES = {'zero', 'one', 'two', 'few', 'many', 'other'}
 COMMENT_MARKER = '<!-- smartling-release-translations-check'
 MAX_ROWS = 40
@@ -59,59 +48,7 @@ class Finding:
     locale: str
     translation: str = ''
     english: str = ''
-
-
-def specifiers(value: str) -> Tuple[Dict[int, str], Set[str]]:
-    """Return the format specifiers by argument position, and the stringsdict and xcstrings plural variables.
-    Positional specifiers keep their position; the others, plural variables included, are numbered in order among
-    themselves, which is how a stringsdict plural's own %d refers to its count."""
-    positions, variables, sequence = {}, set(), 0
-    for match in SPECIFIER.finditer(value):
-        if match[0] == '%%':
-            continue
-        if match[0] == '%arg':
-            variables.add('arg')
-        elif match['variable']:
-            variables.add(match['variable'])
-            if not match['variable_position']:
-                sequence += 1
-        else:
-            if not match['position']:
-                sequence += 1
-            position = int(match['position']) if match['position'] else sequence
-            positions[position] = SPECIFIER_TYPES.get(match['type'], match['type'])
-    return positions, variables
-
-
-def placeholder_problem(translation: str, english: List[str], plural: bool) -> Optional[str]:
-    """Describe how the translation's format specifiers differ from English, or return None when they match. A plural
-    variant is compared with each English variant of its plural, and may leave out a specifier, since languages word
-    their plural categories differently. English without specifiers is never formatted, so a percent sign in its
-    translation is just text."""
-    english_positions: Dict[int, Set[str]] = {}
-    english_variables: Set[str] = set()
-    for value in english:
-        value_positions, value_variables = specifiers(value)
-        for position, kind in value_positions.items():
-            english_positions.setdefault(position, set()).add(kind)
-        english_variables |= value_variables
-    if not english_positions and not english_variables:
-        return None
-    positions, variables = specifiers(translation)
-    unknown = variables - english_variables - {'arg'}
-    if unknown:
-        return f"Unknown plural variable {', '.join(sorted(unknown))}"
-    for position, kind in sorted(positions.items()):
-        if position not in english_positions:
-            return f'Extra {kind} argument {position}'
-        if kind not in english_positions[position]:
-            return f"Argument {position} is {kind}, English has {' or '.join(sorted(english_positions[position]))}"
-    missing = sorted(set(english_positions) - set(positions))
-    if missing and not plural:
-        return f"Missing argument {', '.join(str(position) for position in missing)}"
-    if english_variables - {'arg'} - variables and not plural:
-        return f"Missing plural variable {', '.join(sorted(english_variables - {'arg'} - variables))}"
-    return None
+    previous: str = ''
 
 
 def value_type(value: str) -> str:
@@ -139,6 +76,33 @@ def plural_group(path: Path_) -> Optional[Path_]:
     for index, part in enumerate(path):
         if part in PLURAL_CATEGORIES:
             return path[:index] + path[index + 1:]
+    return None
+
+
+def variable_positions(path: Path_, english: Dict[Path_, str]) -> Set[int]:
+    """Return the argument positions of the plural variable a variant belongs to, read from the English format key, or
+    {1} for anything else. A stringsdict variant's path starts with its variable, an xcstrings one with its
+    substitution. A variable used twice formats its variant once for each of its arguments."""
+    if path[:1] == ('substitutions',) and len(path) > 1:
+        variable = path[1]
+    elif len(path) == 2 and is_plural(path):
+        variable = path[0]
+    else:
+        return {1}
+    return next((positions for value in english.values() if (positions := specifiers(value)[1].get(variable))), {1})
+
+
+def binding_problem(translation: str, english: List[str], first_position: int = 1) -> Optional[str]:
+    """Describe a plural variable the translation binds to an argument that English doesn't bind it to."""
+    english_variables: Dict[str, Set[int]] = {}
+    for value in english:
+        for variable, positions in specifiers(value, first_position)[1].items():
+            english_variables.setdefault(variable, set()).update(positions)
+    for variable, positions in sorted(specifiers(translation, first_position)[1].items()):
+        extra = positions - english_variables.get(variable, positions)
+        if extra:
+            english_positions = ' or '.join(str(position) for position in sorted(english_variables[variable]))
+            return f"Plural variable {variable} is argument {min(extra)}, English has {english_positions}"
     return None
 
 
@@ -205,6 +169,21 @@ def parse_stringsdict(content: Optional[str]) -> Dict[Path_, str]:
     return leaves(data)
 
 
+def bind_substitutions(value: str, localization: dict) -> str:
+    """Number each unnumbered substitution in an xcstrings value with its argNum, which binds it to its argument
+    whatever its order in the text: `%#@total@` with argNum 2 becomes `%2$#@total@`."""
+    substitutions = localization.get('substitutions')
+    if not isinstance(substitutions, dict):
+        return value
+    def bind(match: re.Match) -> str:
+        if match[0] == '%%':
+            return match[0]
+        substitution = substitutions.get(match[1])
+        argument = substitution.get('argNum') if isinstance(substitution, dict) else None
+        return f'%{argument}$#@{match[1]}@' if isinstance(argument, int) else match[0]
+    return re.sub(r'%%|%#@(\w+)@', bind, value)
+
+
 def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple[str, str], Dict[Path_, str]]]:
     """Return the keys and {(key, locale): {path: value}} for every translated value, English included, or nothing for
     a file that doesn't exist. Raises ValueError when the content isn't a string catalog."""
@@ -220,7 +199,8 @@ def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple
         if not isinstance(localizations, dict):
             raise ValueError(f'{key} has no localizations dictionary')
         for locale, localization in localizations.items():
-            values = {path: value for path, value in leaves(localization).items() if path[-1] == 'value'}
+            values = {path: bind_substitutions(value, localization) for path, value in leaves(localization).items()
+                      if path[-1] == 'value'}
             if values:
                 translations[(key, locale)] = values
     return set(strings), translations
@@ -240,14 +220,19 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
         return [finding(False, 'Empty translation')] if english_text.strip() else []
 
     findings = []
-    problem = placeholder_problem(translation, english_specifiers, is_plural(path))
+    problem = next((problem for position in sorted(variable_positions(path, english))
+                    if (problem := placeholder_problem(translation, english_specifiers, is_plural(path), position)
+                        or binding_problem(translation, english_specifiers, position))), None)
     if problem:
         findings.append(finding(True, problem))
+    findings.extend(finding(True, problem) for problem in (link_problem(translation, english_text),
+                                                          tag_problem(translation, english_text)) if problem)
     findings.extend(finding(False, f'Bold markers: {issue}') for issue in marker_issues(english_text, translation))
     if previous and previous != english_text and translation == english_text and len(re.findall(r'\w{2,}', translation)) >= 3:
         findings.append(finding(False, 'Translation replaced by the English text'))
-    elif previous and len(translation.strip()) < len(previous.strip()) // 2:
-        findings.append(Finding(False, 'Less than half its previous length', file, key, locale, translation, previous))
+    elif previous and 2 * len(translation.strip()) < min(len(previous.strip()), len(english_text.strip())):
+        findings.append(Finding(False, 'Less than half its previous and English length', file, key, locale, translation,
+                                english_text, previous))
     return findings
 
 
@@ -373,7 +358,8 @@ def table(findings: List[Finding]) -> List[str]:
     rows = ['| Problem | Locale | Key | Translation | English or previous |', '| --- | --- | --- | --- | --- |']
     for finding in findings[:MAX_ROWS]:
         key = cell(finding.key, 60) or cell(finding.file.rsplit('/', 1)[-1], 60)
-        rows.append(f'| {finding.problem} | {finding.locale} | {key} | {cell(finding.translation)} | {cell(finding.english)} |')
+        english = cell(finding.english) + (f'<br>Previous: {cell(finding.previous)}' if finding.previous else '')
+        rows.append(f'| {finding.problem} | {finding.locale} | {key} | {cell(finding.translation)} | {english} |')
     if len(findings) > MAX_ROWS:
         rows.append(f'\n…and {len(findings) - MAX_ROWS} more. The workflow log lists them all.')
     return rows
@@ -407,10 +393,12 @@ def comment(findings: List[Finding], run_url: str) -> str:
     lines += ['', '<details><summary>What this checks</summary>', '',
               'Each translation this pull request changes is compared with the release branch\'s English:',
               '- **Needs a fix:** format specifiers (`%@`, `%d`, `%1$@`, plural variables) that are missing, extra or '
-              'of another type, files that don\'t parse or were deleted, and files other than `.strings`, '
+              'of another type, markdown links and HTML tags that are missing or broken, files that don\'t parse or were '
+              'deleted, and files other than `.strings`, '
               '`.stringsdict` and `.xcstrings`.',
               '- **Warnings:** bold `**` markers that differ from English, empty or removed translations, '
-              'translations replaced by the English text, translations less than half their previous length, and '
+              'translations replaced by the English text, translations less than half the length of both their previous '
+              'translation and English, and '
               'English that differs from the release branch\'s.',
               '',
               "Translation quality isn't checked: Smartling's translators own it.",
@@ -431,7 +419,8 @@ def main():
     findings = check(changed_files(merge_base), git_reader('HEAD'), git_reader(merge_base))
     for finding in findings:
         print(f"{'❌' if finding.needs_fix else '⚠️'} {finding.problem}: {finding.file} {finding.key} "
-              f"[{finding.locale}] {finding.translation!r} vs {finding.english!r}")
+              f"[{finding.locale}] {finding.translation!r} vs {finding.english!r}"
+              + (f" (previous {finding.previous!r})" if finding.previous else ''))
     result = verdict(findings)
     print(f'Verdict: {result}')
 

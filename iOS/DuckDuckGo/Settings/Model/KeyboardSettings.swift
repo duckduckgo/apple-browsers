@@ -18,13 +18,15 @@
 //
 
 import Core
+import Foundation
 
 struct KeyboardSettings {
 
-    @UserDefaultsWrapper(key: .keyboardOnNewTab, defaultValue: true)
-    var onNewTab: Bool
+    @UserDefaultsWrapper var onNewTab: Bool
+    @UserDefaultsWrapper var onAppLaunch: Bool
 
-    @UserDefaultsWrapper(key: .keyboardOnAppLaunch, defaultValue: false)
-    var onAppLaunch: Bool
-
+    init(defaults: UserDefaults = .app) {
+        _onNewTab = UserDefaultsWrapper(key: .keyboardOnNewTab, defaultValue: true, container: defaults)
+        _onAppLaunch = UserDefaultsWrapper(key: .keyboardOnAppLaunch, defaultValue: false, container: defaults)
+    }
 }

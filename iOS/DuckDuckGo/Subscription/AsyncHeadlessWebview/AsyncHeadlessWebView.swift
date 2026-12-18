@@ -22,6 +22,8 @@ import WebKit
 import UserScript
 import SwiftUI
 import DesignResourcesKit
+import Common
+import FoundationExtensions
 import Core
 import PrivacyConfig
 
@@ -52,7 +54,9 @@ struct AsyncHeadlessWebViewSettings {
         self.featureFlagger = featureFlagger
     }
 
-    internal static func makeAllowedDomains(baseURL: URL, isInternalUser: Bool) -> [String] {
+    private static let maxAdditionalDomains = 20
+
+    internal static func makeAllowedDomains(baseURL: URL, isInternalUser: Bool, additionalDomains: [String]) -> [String] {
         let duoAuthenticationDomains = ["duckduckgo.com", "duosecurity.com", "login.microsoftonline.com"]
         var allowedDomains = Set<String>()
 
@@ -69,8 +73,22 @@ struct AsyncHeadlessWebViewSettings {
             allowedDomains.formUnion(duoAuthenticationDomains)
         }
 
+        allowedDomains.formUnion(validHostnames(from: additionalDomains))
+
         assert(!allowedDomains.isEmpty, "Allowed domains should not be empty.")
         return Array(allowedDomains)
+    }
+
+    private static func validHostnames(from domains: [String]) -> [String] {
+        let hostnames = domains
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { $0.isValidHostname && isRegistrable($0) }
+            .removingDuplicates(byKey: { $0 })
+        return Array(hostnames.prefix(maxAdditionalDomains))
+    }
+
+    private static func isRegistrable(_ host: String) -> Bool {
+        TLD().eTLDplus1(host) != nil
     }
 }
 

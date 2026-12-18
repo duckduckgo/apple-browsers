@@ -128,6 +128,8 @@ final class MainCoordinator {
          subscriptionService: SubscriptionService,
          voiceSearchHelper: VoiceSearchHelper,
          featureFlagger: FeatureFlagger,
+         downloadManager: DownloadManager,
+         downloadMetadataStore: DownloadMetadataStore,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
          aiChatSettings: AIChatSettings,
          fireproofing: Fireproofing,
@@ -220,7 +222,7 @@ final class MainCoordinator {
         let dailyActivityStore = DefaultBrowserPromptUserActivityKeyValueFilesStore(keyValueFilesStore: keyValueStore)
         let daxGreetingActivity = DaxGreetingActivityStore(
             readLastActiveDate: { dailyActivityStore.currentActivity().lastActiveDate },
-            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable })
+            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore).isAvailable })
         self.daxGreetingActivity = daxGreetingActivity
         self.privacyStats = DeferredPrivacyStats()
         let toggleModeStorage: ToggleModeStoring = ToggleModeStorage()
@@ -254,6 +256,7 @@ final class MainCoordinator {
                                 contextualOnboardingLogic: daxDialogs,
                                 onboardingPixelReporter: reportingService.onboardingPixelReporter,
                                 featureFlagger: featureFlagger,
+                                downloadMetadataStore: downloadMetadataStore,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
                                 appSettings: appSettings,
@@ -286,6 +289,8 @@ final class MainCoordinator {
         // Start before any tab saves a decision, so each saved site keeps its favicon.
         _ = tabManager.sitePermissionsFavicons
         let fireExecutor = FireExecutor(tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         websiteDataManager: websiteDataManager,
                                         daxDialogsManager: daxDialogsManager,
                                         syncService: syncService.sync,
@@ -315,7 +320,10 @@ final class MainCoordinator {
             syncSetupAttemptTracker: syncSetupAttemptTracker,
             featureFlagger: featureFlagger
         )
-        let aiChatAddressBarExperience = AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+        let aiChatAddressBarExperience = AIChatAddressBarExperience(
+            aiChatSettings: aiChatSettings,
+            pendingOnboardingSearchInputChoice: { onboardingSearchExperienceSettingsResolver.deferredValue }
+        )
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(
             keyValueStore: keyValueStore,
             idleReturnEligibilityManager: idleReturnEligibilityManager
@@ -334,6 +342,8 @@ final class MainCoordinator {
                                         appSettings: AppDependencyProvider.shared.appSettings,
                                         previewsSource: previewsSource,
                                         tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         syncPausedStateManager: syncService.syncErrorHandler,
                                         subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                         contextualOnboardingLogic: daxDialogs,
@@ -564,8 +574,19 @@ final class MainCoordinator {
         // unavailable (device locked / before first unlock) makes WKWebExtension fail with
         // WKWebExtensionErrorInvalidArchive (domain code 9). Stay pending and retry on unlock.
         // Failsafe-disableable via .webExtensionProtectedDataLoadGate (off → load immediately).
-        if featureFlagger.isFeatureOn(.webExtensionProtectedDataLoadGate),
-           !UIApplication.shared.isProtectedDataAvailable {
+        let timing = WebExtensionLoadTiming.resolve(
+            applicationState: UIApplication.shared.applicationState,
+            isProtectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
+            isProtectedDataGateEnabled: featureFlagger.isFeatureOn(.webExtensionProtectedDataLoadGate)
+        )
+        switch timing {
+        case .now:
+            break
+        case .nextForeground:
+            // The protected-data retry and the foreground callback can both arrive in the background.
+            isWebExtensionLoadPending = true
+            return
+        case .protectedDataAvailable:
             isWebExtensionLoadPending = true
             deferUntilProtectedDataAvailable { [weak self] in
                 self?.loadWebExtensionsIfPending()
@@ -750,7 +771,7 @@ final class MainCoordinator {
         controller.presentDataBrokerProtectionDashboard(freeScanEntryPoint: freeScanEntryPoint)
     }
 
-    func presentLaunchPromptsIfNeeded() {
+    func presentLaunchPromptsIfNeeded(in foreground: ForegroundID) {
         isReadyForLaunchPrompts = true
 
         // The age request takes the whole foreground, so a modal prompt never shares the screen with it.
@@ -758,7 +779,7 @@ final class MainCoordinator {
             return
         }
 
-        presentModalPromptIfNeeded()
+        presentModalPromptIfNeeded(in: foreground)
     }
 
     private func declaredAgeAnchor() -> UIViewController? {
@@ -776,8 +797,8 @@ final class MainCoordinator {
         return anchor
     }
 
-    private func presentModalPromptIfNeeded() {
-        promoCoordinationService.presentModalPromptIfNeeded(from: controller)
+    private func presentModalPromptIfNeeded(in foreground: ForegroundID) {
+        promoCoordinationService.presentModalPromptIfNeeded(from: controller, in: foreground)
         _ = runOnceModalPromptCloses {}
     }
 

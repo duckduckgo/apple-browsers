@@ -270,7 +270,7 @@ final class AIChatUserScript: NSObject, Subfeature {
     /// A replaced script leaves the page's runs to the script that replaced it.
     private var isReplacedOnItsPage = false
     private let localModelAccessPrompt: LocalModelAccessAsking?
-    private var localTaskForSubmission: AIChatLocalModelTask?
+    private var suggestionIdForSubmission: String?
     private(set) var messageOriginPolicy: MessageOriginPolicy
     private(set) var messageDestinationPolicy: MessageOriginPolicy
     let messageFramePolicy: MessageFramePolicy
@@ -689,6 +689,11 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     @MainActor
+    func setTabSwitcherAttachmentChatProvider(_ provider: @escaping () -> Bool) {
+        handler.isTabSwitcherAttachmentChat = provider
+    }
+
+    @MainActor
     func connectInitialPromptSession(_ session: AIChatInitialPromptSession) {
         handler.connectInitialPromptSession(session)
     }
@@ -716,21 +721,21 @@ final class AIChatUserScript: NSObject, Subfeature {
                       reasoningEffort: AIChatReasoningEffort? = nil,
                       termsAccepted: Bool = false) {
         let selections = attachedSelectionsPayload
-        let localTask = localTaskForSubmission
+        let suggestionId = suggestionIdForSubmission
         submitWithTabContexts(currentPageContext: pageContext, request: attachedTabContextsProvider?()) { context in
             AIChatNativePrompt.queryPrompt(prompt, autoSubmit: true, modelId: modelId,
                                            pageContext: context, selections: selections, reasoningEffort: reasoningEffort,
-                                           localTask: localTask)
+                                           suggestionId: suggestionId)
                 .withTermsAccepted(termsAccepted)
         }
     }
 
-    /// Marks a prompt submitted inside `submit` as `localTask`, so Duck.ai can run it on the local model.
-    /// It's set only for the duration of the call: a prompt that's queued and goes out later uses the cloud.
+    /// Tags a prompt submitted inside `submit` with the suggestion chip it came from.
+    /// It's set only for the duration of the call: a prompt that goes out later is sent without it.
     @MainActor
-    func submitting(localTask: AIChatLocalModelTask, _ submit: () -> Void) {
-        localTaskForSubmission = localTask
-        defer { localTaskForSubmission = nil }
+    func submitting(suggestionId: String, _ submit: () -> Void) {
+        suggestionIdForSubmission = suggestionId
+        defer { suggestionIdForSubmission = nil }
         submit()
     }
 
@@ -763,7 +768,7 @@ final class AIChatUserScript: NSObject, Subfeature {
                       onPromptDispatched: (() -> Void)? = nil) {
         let currentPageContext = pageContext ?? attachedPageContextProvider?()
         let selections = attachedSelectionsPayload
-        let localTask = localTaskForSubmission
+        let suggestionId = suggestionIdForSubmission
         let onPromptSubmitted = onPromptSubmitted
         submitWithTabContexts(currentPageContext: currentPageContext, request: tabAttachmentRequest, didSubmit: {
             onPromptSubmitted?()
@@ -778,7 +783,7 @@ final class AIChatUserScript: NSObject, Subfeature {
                 pageContext: context,
                 selections: selections,
                 reasoningEffort: reasoningEffort,
-                localTask: localTask
+                suggestionId: suggestionId
             ).withTermsAccepted(termsAccepted)
         })
     }

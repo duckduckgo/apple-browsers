@@ -65,6 +65,8 @@ final class EscapeHatchModel: ObservableObject {
 
     @Published private(set) var openTabCount: Int = 0
     @Published private(set) var isTargetTabPresent: Bool = true
+    @Published private(set) var duckAIGridItem: DuckAIGridItem?
+    @Published private(set) var isTargetChatDeleted = false
     private let afterInactivityOptionAdapter: AfterInactivityOptionAdapter
     private let lastTabShortcutAdapter: LastTabShortcutAdapter
     private var cancellables = [AnyCancellable]()
@@ -75,6 +77,7 @@ final class EscapeHatchModel: ObservableObject {
     let domain: String?
     let targetTab: Tab
     let thumbnail: UIImage?
+    let duckAIThumbnailLoader: DuckAIThumbnailLoading?
     /// `false` for tab-switcher-only hatches, so the card never appears (it would be empty: no tab to return to).
     let hasReturnToTabCard: Bool
     let onCardTap: () -> Void
@@ -93,6 +96,8 @@ final class EscapeHatchModel: ObservableObject {
          domain: String?,
          targetTab: Tab,
          thumbnail: UIImage? = nil,
+         duckAIGridItem: DuckAIGridItem? = nil,
+         duckAIThumbnailLoader: DuckAIThumbnailLoading? = nil,
          tabsSource: some EscapeHatchTabsSource,
          hasReturnToTabCard: Bool = true,
          afterInactivityOptionAdapter: AfterInactivityOptionAdapter,
@@ -111,6 +116,8 @@ final class EscapeHatchModel: ObservableObject {
         self.domain = domain
         self.targetTab = targetTab
         self.thumbnail = thumbnail
+        self.duckAIGridItem = duckAIGridItem
+        self.duckAIThumbnailLoader = duckAIThumbnailLoader
         self.hasReturnToTabCard = hasReturnToTabCard
         self.afterInactivityOptionAdapter = afterInactivityOptionAdapter
         self.lastTabShortcutAdapter = lastTabShortcutAdapter
@@ -130,7 +137,7 @@ final class EscapeHatchModel: ObservableObject {
 
     /// Builds the model with action closures wired to a router. The router is captured weakly so holders of `EscapeHatchModel` don't pin its owner's lifecycle.
     ///
-    convenience init(title: String, subtitle: String, tabType: TabType, domain: String?, targetTab: Tab, thumbnail: UIImage? = nil, tabsSource: some EscapeHatchTabsSource, hasReturnToTabCard: Bool = true, router: EscapeHatchActionRouter, afterInactivityOptionAdapter: AfterInactivityOptionAdapter, lastTabShortcutAdapter: LastTabShortcutAdapter, onShortcutHidden: @escaping () -> Void = {}, instrumentation: NTPAfterIdleInstrumentation? = nil) {
+    convenience init(title: String, subtitle: String, tabType: TabType, domain: String?, targetTab: Tab, thumbnail: UIImage? = nil, duckAIGridItem: DuckAIGridItem? = nil, duckAIThumbnailLoader: DuckAIThumbnailLoading? = nil, tabsSource: some EscapeHatchTabsSource, hasReturnToTabCard: Bool = true, router: EscapeHatchActionRouter, afterInactivityOptionAdapter: AfterInactivityOptionAdapter, lastTabShortcutAdapter: LastTabShortcutAdapter, onShortcutHidden: @escaping () -> Void = {}, instrumentation: NTPAfterIdleInstrumentation? = nil) {
         self.init(
             title: title,
             subtitle: subtitle,
@@ -138,6 +145,8 @@ final class EscapeHatchModel: ObservableObject {
             domain: domain,
             targetTab: targetTab,
             thumbnail: thumbnail,
+            duckAIGridItem: duckAIGridItem,
+            duckAIThumbnailLoader: duckAIThumbnailLoader,
             tabsSource: tabsSource,
             hasReturnToTabCard: hasReturnToTabCard,
             afterInactivityOptionAdapter: afterInactivityOptionAdapter,
@@ -201,6 +210,15 @@ extension EscapeHatchModel {
         afterInactivityOptionAdapter.afterInactivityOption
     }
 
+    func updateDuckAIGridItem(_ item: DuckAIGridItem?) {
+        guard duckAIGridItem != item else { return }
+        // A chat whose content disappears was deleted, so the card stops offering to return to it.
+        if duckAIGridItem != nil, item == nil {
+            isTargetChatDeleted = true
+        }
+        duckAIGridItem = item
+    }
+
     var isFireTab: Bool {
         targetTab.mode == .fire
     }
@@ -216,10 +234,10 @@ extension EscapeHatchModel {
         lastTabShortcutAdapter.isEnabled
     }
 
-    /// The card shows only while its target tab is open and the user hasn't hidden the shortcut; otherwise
-    /// the view collapses the card and expands the tab-switcher pill.
+    /// The card shows only while its target tab is open, its chat (if any) still exists and the user hasn't hidden
+    /// the shortcut; otherwise the view collapses the card and expands the tab-switcher pill.
     var isReturnToTabCardVisible: Bool {
-        hasReturnToTabCard && isTargetTabPresent && isLastTabShortcutEnabled
+        hasReturnToTabCard && isTargetTabPresent && !isTargetChatDeleted && isLastTabShortcutEnabled
     }
 
     /// Fire tabs have no soft-close semantics, so swipe defaults to burn-immediately.

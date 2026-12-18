@@ -174,6 +174,45 @@ class DesktopUserAttributeMatcherTests: XCTestCase {
                        .fail)
     }
 
+    // MARK: - IsWebExtensionsInstalled
+
+    func testWhenWebExtensionsAreInstalledThenMatchesTrue() throws {
+        setUpUserAttributeMatcher(isWebExtensionsInstalled: true)
+        XCTAssertEqual(matcher.evaluate(matchingAttribute: IsWebExtensionsInstalledMatchingAttribute(value: true, fallback: nil)), .match)
+        XCTAssertEqual(matcher.evaluate(matchingAttribute: IsWebExtensionsInstalledMatchingAttribute(value: false, fallback: nil)), .fail)
+    }
+
+    func testWhenNoWebExtensionsAreInstalledThenMatchesFalse() throws {
+        setUpUserAttributeMatcher(isWebExtensionsInstalled: false)
+        XCTAssertEqual(matcher.evaluate(matchingAttribute: IsWebExtensionsInstalledMatchingAttribute(value: false, fallback: nil)), .match)
+        XCTAssertEqual(matcher.evaluate(matchingAttribute: IsWebExtensionsInstalledMatchingAttribute(value: true, fallback: nil)), .fail)
+    }
+
+    func testWhenJsonValueIsAbsentNullOrInvalidThenItIsTreatedAsFalse() throws {
+        let jsonValues: [AnyDecodable] = [
+            AnyDecodable([String: Any]()),
+            AnyDecodable(["value": NSNull()]),
+            AnyDecodable(["value": "yes"]),
+            AnyDecodable(["value": 1]),
+            AnyDecodable(NSNull())
+        ]
+        for json in jsonValues {
+            XCTAssertEqual(IsWebExtensionsInstalledMatchingAttribute(jsonMatchingAttribute: json),
+                           IsWebExtensionsInstalledMatchingAttribute(value: false, fallback: nil))
+        }
+
+        let attribute = IsWebExtensionsInstalledMatchingAttribute(jsonMatchingAttribute: AnyDecodable([String: Any]()))
+        setUpUserAttributeMatcher(isWebExtensionsInstalled: false)
+        XCTAssertEqual(matcher.evaluate(matchingAttribute: attribute), .match)
+        setUpUserAttributeMatcher(isWebExtensionsInstalled: true)
+        XCTAssertEqual(matcher.evaluate(matchingAttribute: attribute), .fail)
+    }
+
+    func testWhenJsonHasValueAndFallbackThenBothAreParsed() throws {
+        let attribute = IsWebExtensionsInstalledMatchingAttribute(jsonMatchingAttribute: AnyDecodable(["value": true, "fallback": true]))
+        XCTAssertEqual(attribute, IsWebExtensionsInstalledMatchingAttribute(value: true, fallback: true))
+    }
+
     // MARK: - DeprecatedMacRemoteMessage
 
     func testWhenNoDismissedMessageIdsAreProvidedThenReturnFail() throws {
@@ -204,7 +243,9 @@ class DesktopUserAttributeMatcherTests: XCTestCase {
 
     // MARK: -
 
-    private func setUpUserAttributeMatcher(dismissedMessageIds: [String] = [], dismissedDeprecatedMacRemoteMessageIds: [String] = [], isCurrentPIRUser: Bool = false) {
+    private func setUpUserAttributeMatcher(dismissedMessageIds: [String] = [], dismissedDeprecatedMacRemoteMessageIds: [String] = [],
+                                           isCurrentPIRUser: Bool = false,
+                                           isWebExtensionsInstalled: Bool = false) {
         matcher = DesktopUserAttributeMatcher(
             statisticsStore: mockStatisticsStore,
             featureDiscovery: mockFeatureDiscovery,
@@ -232,6 +273,7 @@ class DesktopUserAttributeMatcherTests: XCTestCase {
             isDuckPlayerEnabled: false,
             isCurrentFreemiumPIRUser: false,
             isCurrentPIRUser: isCurrentPIRUser,
+            isWebExtensionsInstalled: isWebExtensionsInstalled,
             dismissedDeprecatedMacRemoteMessageIds: dismissedDeprecatedMacRemoteMessageIds,
             enabledFeatureFlags: [],
             isReturningUser: nil,

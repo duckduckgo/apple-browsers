@@ -68,6 +68,17 @@ extension TabViewController {
         )
     }
 
+    @MainActor
+    func presentContextualAIChat(withLongPressImage load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?,
+                                 from presentingViewController: UIViewController,
+                                 canPresent: @MainActor () -> Bool) async -> Bool {
+        // A persisted conversation has no live model until its sheet has been restored.
+        guard aiChatContextualSheetCoordinator.hasActiveSheet || tabModel.contextualChatURL == nil else { return false }
+        return await aiChatContextualSheetCoordinator.presentSheetWithLongPressImage(
+            from: presentingViewController, canPresent: canPresent, load: load
+        )
+    }
+
     /// A conversation this tab can return to: either still live in the coordinator, or persisted by an
     /// earlier launch and waiting to be restored.
     var hasContextualChatToReopen: Bool {

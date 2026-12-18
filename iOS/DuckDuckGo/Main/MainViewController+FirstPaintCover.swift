@@ -20,8 +20,6 @@
 import UIKit
 import Bookmarks
 import Core
-import FeatureFlags_iOS
-import PrivacyConfig
 import Suggestions
 
 extension MainViewController {
@@ -47,7 +45,7 @@ extension MainViewController {
     /// Reads the results page colour from the tab preview it already renders; once per appearance.
     func learnSearchPageColorIfNeeded(from tab: TabViewController, preview: UIImage) {
         let style = traitCollection.userInterfaceStyle
-        guard Self.coversSearchSubmit(isLargeWidth: AppWidthObserver.shared.isLargeWidth, featureFlagger: featureFlagger),
+        guard Self.coversSearchSubmit(isLargeWidth: AppWidthObserver.shared.isLargeWidth),
               tab === currentTab,
               tab.url?.isDuckDuckGoSearch == true,
               searchPageColorMemory.needsSample(for: style) else { return }
@@ -59,7 +57,7 @@ extension MainViewController {
         let style = traitCollection.userInterfaceStyle
         guard tab === currentTab,
               let url = tab.url,
-              Self.learnsSearchPageHeader(from: url, isFireTab: tab.tabModel.fireTab, isLargeWidth: AppWidthObserver.shared.isLargeWidth, featureFlagger: featureFlagger) else { return }
+              Self.learnsSearchPageHeader(from: url, isFireTab: tab.tabModel.fireTab, isLargeWidth: AppWidthObserver.shared.isLargeWidth) else { return }
         let generation = searchPageHeaderMemory.generation
         tab.captureSearchPageHeader { [weak self] header in
             guard let self, let header, self.traitCollection.userInterfaceStyle == style else { return }
@@ -68,8 +66,8 @@ extension MainViewController {
     }
 
     /// iPhone layout only, which includes narrow iPad windows; the large-width iPad layout keeps the plain submit.
-    static func coversSearchSubmit(isLargeWidth: Bool, featureFlagger: FeatureFlagger) -> Bool {
-        !isLargeWidth && featureFlagger.isFeatureOn(.searchSubmitPageCover)
+    static func coversSearchSubmit(isLargeWidth: Bool) -> Bool {
+        !isLargeWidth
     }
 
     /// Websites keep the plain cover; only the results page has a known shape.
@@ -78,9 +76,9 @@ extension MainViewController {
     }
 
     /// Fire tabs are meant to leave no trace, so their results never teach the header.
-    static func learnsSearchPageHeader(from url: URL, isFireTab: Bool, isLargeWidth: Bool, featureFlagger: FeatureFlagger) -> Bool {
+    static func learnsSearchPageHeader(from url: URL, isFireTab: Bool, isLargeWidth: Bool) -> Bool {
         !isFireTab
-            && coversSearchSubmit(isLargeWidth: isLargeWidth, featureFlagger: featureFlagger)
+            && coversSearchSubmit(isLargeWidth: isLargeWidth)
             && showsSearchResultsSkeleton(for: url)
             && isAllResultsPage(url)
     }
@@ -123,7 +121,7 @@ extension MainViewController {
         FirstPaintCover.signposter.emitEvent("Submit")
         pendingFirstPaintCover = nil
         // Other schemes, such as mailto:, never load in the tab.
-        guard Self.coversSearchSubmit(isLargeWidth: AppWidthObserver.shared.isLargeWidth, featureFlagger: featureFlagger),
+        guard Self.coversSearchSubmit(isLargeWidth: AppWidthObserver.shared.isLargeWidth),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
               aiBoundaryDecision(for: url) == .loadInPlace else { return }
 

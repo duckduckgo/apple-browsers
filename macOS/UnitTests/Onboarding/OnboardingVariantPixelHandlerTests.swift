@@ -59,6 +59,23 @@ struct OnboardingVariantPixelHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Linear step pixels shown again after the choice carry no variant", .timeLimit(.minutes(1)))
+    func linearPixelsAfterChoiceCarryNoVariant() {
+        handler.fire(.searchChatToggle(.clicked(.customChat)))
+        handler.fire(.welcome(.shown))
+        handler.fire(.setDefault(.shown))
+        handler.fire(.addToDock(.shown))
+        handler.fire(.importData(.shown))
+        handler.fire(.chromeExtensionInstall(.shown))
+        handler.fire(.duckPlayer(.shown))
+        handler.fire(.customization(.shown))
+        handler.fire(.topSitesPicker(.shown))
+        handler.fire(.searchExperience(.shown))
+
+        #expect(recorder.searchExperienceVariants.dropFirst().allSatisfy { $0 == nil })
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("The first choice is kept", .timeLimit(.minutes(1)))
     func firstChoiceIsKept() {
         handler.fire(.searchChatToggle(.clicked(.customChat)))

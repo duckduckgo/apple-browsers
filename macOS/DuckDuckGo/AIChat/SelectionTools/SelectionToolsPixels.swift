@@ -209,17 +209,18 @@ final class SelectionToolsPixels: SelectionToolsInstrumentation {
         return true
     }
 
-    /// The pixel definition lists Ask and the bundled skills by name. macOS runs no skills of the user's own, so
-    /// `custom` only guards against another name reaching the pixel.
+    /// The pixel definition lists Ask and the bundled skills by name, so the user's own skills report `custom`. A user
+    /// skill that replaces a bundled one reports the bundled name, whatever its case, as on Windows.
     private func reportedName(of actionID: String) -> String {
-        let isListed = actionID == SelectionAction.askID || AIChatBundledSkills.selectionSkills.contains { $0.name == actionID }
-        return isListed ? actionID : "custom"
+        let name = actionID.lowercased()
+        let isListed = name == SelectionAction.askID || AIChatBundledSkills.selectionSkills.contains { $0.name == name }
+        return isListed ? name : "custom"
     }
 
     /// The translate choices offer the user's language by its full tag, such as en-US, and every other one by its
     /// primary tag.
     private func targetLanguage(of actionID: String, parameter: String?) -> SelectionToolsTargetLanguage? {
-        guard actionID == AIChatBundledSkills.translateSelection, let parameter, !parameter.isEmpty else { return nil }
+        guard actionID.lowercased() == AIChatBundledSkills.translateSelection, let parameter, !parameter.isEmpty else { return nil }
         return parameter.caseInsensitiveCompare(userLanguage()) == .orderedSame ? .userLanguage : .other
     }
 }

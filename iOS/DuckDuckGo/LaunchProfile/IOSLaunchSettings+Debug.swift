@@ -28,6 +28,7 @@ import Foundation
 import LaunchProfile
 import Onboarding
 import Persistence
+import Subscription
 
 /// Debug menu options, written through the same stores the Debug menu writes. They persist like a Debug menu change.
 extension IOSLaunchSettings {
@@ -41,14 +42,18 @@ extension IOSLaunchSettings {
                           keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
+         onboardingForceRestorePromptEligible(appSettings),
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          duoSupportVerticalBarControls(appDefaults.keyedStoring()),
          duoSupportInnerScreenVerticalBar(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
-         daysSinceInstall(statistics)]
+         daysSinceInstall(statistics),
+         resetToolbarRevealTip(appDefaults)]
+        + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
+        + [subscriptionSimulatedState(appKeyValueStore)]
         + segmentSkipAnalytics(keyValueStore)
     }
 
@@ -62,6 +67,15 @@ extension IOSLaunchSettings {
                        summary: "Pins the Segment Skip analytics disclaimer hidden (true) or shown (false).") { (isHidden: Bool) in
             SegmentSkipPreferences(store: try keyValueStore()).shouldHideDisclosure = isHidden
         }]
+    }
+
+    static func resetToolbarRevealTip(_ appDefaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("debug.resetToolbarRevealTip",
+                      summary: "Resets the toolbar reveal tip before the next eligible toolbar hide.") { (shouldReset: Bool) in
+            if shouldReset {
+                ToolbarRevealTipPresenter.requestReset(in: appDefaults)
+            }
+        }
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {
@@ -82,6 +96,14 @@ extension IOSLaunchSettings {
                        name: \.rawValue) { flow in
             var settings = settings
             settings.onboardingFlowType = flow
+        }
+    }
+
+    static func onboardingForceRestorePromptEligible(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("debug.onboarding.forceRestorePromptEligible",
+                      summary: "Shows the sync restore prompt to returning users without a preserved sync account.") { (isOn: Bool) in
+            var settings = settings
+            settings.onboardingForceRestorePromptEligible = isOn
         }
     }
 
@@ -127,6 +149,78 @@ extension IOSLaunchSettings {
         })
     }
 
+    static func atRiskSegmentFakes(_ storage: any KeyedStoring<AtRiskSegmentDebugOverridesKeys>) -> [LaunchSetting] {
+        let defaultBrowserOptions: [Bool?] = [nil, false, true]
+        return [
+            LaunchSetting("debug.atRiskSegments.installAgeDays",
+                          summary: "At-risk segments use this install age instead of the real one, or \"actual\".",
+                          validate: { (value: AtRiskSegmentInstallAgeLaunchValue) in
+                if case .days(let days) = value, days < 0 {
+                    throw LaunchSettingInvalidValue("use 0 or more days.")
+                }
+            }, write: { value in
+                switch value {
+                case .actual: storage.installAgeDays = nil
+                case .days(let days): storage.installAgeDays = days
+                }
+            }),
+            .choice("debug.atRiskSegments.defaultBrowser",
+                    summary: "At-risk segments use this default-browser answer instead of asking the system.",
+                    options: defaultBrowserOptions,
+                    name: { isDefault in
+                switch isDefault {
+                case .none: "actual"
+                case .some(false): "notDefault"
+                case .some(true): "default"
+                }
+            }, write: { storage.isDefaultBrowser = $0 }),
+            LaunchSetting("debug.atRiskSegments.activeDays",
+                          summary: "At-risk segments treat these days before today (0–27) as active instead of the real history, or \"actual\".",
+                          validate: { (value: AtRiskSegmentActiveDaysLaunchValue) in
+                if case .days(let days) = value, !days.allSatisfy(AtRiskSegmentWindow.all.contains) {
+                    throw LaunchSettingInvalidValue("use days from 0 to 27.")
+                }
+            }, write: { value in
+                switch value {
+                case .actual: storage.activeDayOffsets = nil
+                case .days(let days): storage.activeDayOffsets = days.sorted()
+                }
+            })
+        ]
+    }
+
+    enum AtRiskSegmentInstallAgeLaunchValue: Decodable {
+        case actual
+        case days(Int)
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let days = try? container.decode(Int.self) {
+                self = .days(days)
+            } else if try container.decode(String.self) == "actual" {
+                self = .actual
+            } else {
+                throw LaunchSettingInvalidValue("use \"actual\" or 0 or more days.")
+            }
+        }
+    }
+
+    enum AtRiskSegmentActiveDaysLaunchValue: Decodable {
+        case actual
+        case days([Int])
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let days = try? container.decode([Int].self) {
+                self = .days(days)
+            } else if try container.decode(String.self) == "actual" {
+                self = .actual
+            } else {
+                throw LaunchSettingInvalidValue("use \"actual\" or a list of days from 0 to 27.")
+            }
+        }
+    }
+
     static func syncEnvironment(_ appDefaults: UserDefaults) -> LaunchSetting {
         let environments: [ServerEnvironment] = [.production, .development]
         return .choice("debug.syncEnvironment",
@@ -153,6 +247,23 @@ extension IOSLaunchSettings {
                        write: { (seconds: Int) in
             SubscriptionTokenRefreshDebugSettings(keyValueStore: try store()).retryIntervalOverride = TimeInterval(seconds)
         })]
+    }
+
+    /// Only internal users see the simulated state; see `SubscriptionStateSimulator`.
+    static func subscriptionSimulatedState(_ store: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {
+        let names = SimulatedSubscriptionState.allCases.map(\.rawValue) + ["none"]
+        return LaunchSetting("debug.subscription.simulatedState",
+                             summary: "Shows this fake subscription state in Settings instead of the real one. One of: \(names.joined(separator: ", ")).",
+                             requires: requiresInternalUser,
+                             parse: { (name: String) -> SimulatedSubscriptionState? in
+            guard name != "none" else { return nil }
+            guard let state = SimulatedSubscriptionState(rawValue: name) else {
+                throw LaunchSettingInvalidValue("use one of \(names.joined(separator: ", ")).")
+            }
+            return state
+        }, write: { state in
+            SubscriptionStateSimulator(keyValueStore: try store(), isAllowed: { true }).simulatedState = state
+        })
     }
 
     private static func requirePositiveSeconds(_ seconds: Int) throws {

@@ -272,8 +272,8 @@ private extension NewTabDaxDialogFactory {
             return AttributedString(fullText)
         }
 
-        // If Duck.ai CPP flow or Private AI Chat Download reason show AI-flavored message and redirect to AI-flavored page of the Subscription flow
-        let isAIFlowFlavored: Bool = onboardingFlowProvider.currentOnboardingFlow == .duckAI || onboardingFlowProvider.currentDownloadReason == .privateAIChat
+        // Duck.ai CPP flow, or an AI chat at the onboarding Search/Duck.ai step: Duck.ai copy and Duck.ai page of the purchase flow.
+        let isAIFlowFlavored = onboardingFlowProvider.currentOnboardingFlow == .duckAI || onboardingSubscriptionPromotionHelper.isDuckAIPromotion
 
         let isChatPath = daxDialogsFlowCoordinator.isChatFirstPath
         let title = UserText.SubscriptionPromotionOnboarding.Promo.title

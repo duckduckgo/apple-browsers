@@ -80,10 +80,24 @@ final class PageTranslationOfferProvider {
             return nil
         }
 
+        guard let sample = await sample(in: webView) else {
+            return nil
+        }
+        return await decision(forSample: sample)
+    }
+
+    /// The language the page reads in now, without the offer rules or their pixels; nil when it's unclear.
+    func pageLanguage(in webView: WKWebView) async -> String? {
+        guard let sample = await sample(in: webView) else {
+            return nil
+        }
+        return await detector.detectLanguage(of: sample)
+    }
+
+    private func sample(in webView: WKWebView) async -> String? {
         let script = "(() => (document.body?.innerText ?? '').slice(0, \(settings.sampleLength)))()"
         do {
-            let sample = try await webView.evaluateJavaScript(script, contentWorld: .defaultClient) as? String
-            return await decision(forSample: sample ?? "")
+            return try await webView.evaluateJavaScript(script, contentWorld: .defaultClient) as? String ?? ""
         } catch {
             Logger.webPageTranslation.error("Reading the page sample failed: \(error.localizedDescription, privacy: .public)")
             return nil

@@ -25,6 +25,8 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
+# A platform exports either fixed files or one String Catalog per catalog into EXPORT_DIR.
+EXPORT_DIR=""
 case "$PLATFORM" in
 	iOS)
 		PLATFORM_SLUG="ios"
@@ -35,7 +37,8 @@ case "$PLATFORM" in
 		;;
 	macOS)
 		PLATFORM_SLUG="macos"
-		EXPORT_FILES=("./macOS/scripts/assets/loc/en.xliff")
+		EXPORT_DIR="./macOS/scripts/assets/loc/catalogs"
+		EXPORT_FILES=()
 		;;
 	*)
 		usage
@@ -65,9 +68,13 @@ JOB_NAME="Release $PLATFORM $VERSION"
 IMPORT_BRANCH="smartling/release-$PLATFORM_SLUG-$VERSION"
 REFRESH_PREFIX="$RELEASE_BRANCH/current"
 FILE_URIS=()
-for export_file in "${EXPORT_FILES[@]}"; do
-	FILE_URIS+=("$REFRESH_PREFIX/$(basename "$export_file")")
-done
+
+set_file_uris() {
+	FILE_URIS=()
+	for export_file in "${EXPORT_FILES[@]}"; do
+		FILE_URIS+=("$REFRESH_PREFIX/$(basename "$export_file")")
+	done
+}
 
 OUTCOME=""
 REASON=""
@@ -140,7 +147,6 @@ finish() {
 trap 'finish error "Failed at line $LINENO: $BASH_COMMAND"' ERR
 
 echo "Release branch: $RELEASE_BRANCH"
-echo "Smartling files: ${FILE_URIS[*]}"
 
 OPEN_PR_URL=""
 if [ "$REIMPORT" = "true" ]; then
@@ -158,7 +164,7 @@ if [ -n "$(git status --porcelain)" ]; then
 	finish error "The working tree has uncommitted changes"
 fi
 
-for export_file in "${EXPORT_FILES[@]}"; do
+for export_file in ${EXPORT_FILES[@]+"${EXPORT_FILES[@]}"}; do
 	git ls-files --error-unmatch -- "$export_file" > /dev/null 2>&1 || rm -f "$export_file"
 done
 
@@ -166,9 +172,19 @@ echo "Exporting the release branch's strings..."
 "./$PLATFORM/scripts/loc_export.sh" | xcbeautify
 git restore --staged --worktree -- .
 
+if [ -n "$EXPORT_DIR" ]; then
+	shopt -s nullglob
+	EXPORT_FILES=("$EXPORT_DIR"/*.xcstrings)
+	shopt -u nullglob
+	[ ${#EXPORT_FILES[@]} -gt 0 ] || finish error "The export did not produce any catalog in $EXPORT_DIR"
+fi
+
 for export_file in "${EXPORT_FILES[@]}"; do
 	[ -f "$export_file" ] || finish error "The export did not produce $export_file"
 done
+
+set_file_uris
+echo "Smartling files: ${FILE_URIS[*]}"
 
 if ! ./scripts/smartling/loc_tool.sh refresh-files --file-uri-prefix "$REFRESH_PREFIX" --files "${EXPORT_FILES[@]}"; then
 	finish status_error "Could not refresh the release files in Smartling"
@@ -246,14 +262,14 @@ fi
 
 TASK_URL="${TRANSLATIONS_TASK_URL:-}"
 if [ -n "$OPEN_PR_URL" ]; then
-	open_pr_task_url="$(gh pr view "$OPEN_PR_URL" --json body --jq '.body' | tr -d '\r' | sed -n 's#^Task/Issue URL:[[:space:]]*\(https://[^[:space:]]*\).*#\1#p' | sed -n '1p')"
+	open_pr_task_url="$(gh pr view "$OPEN_PR_URL" --json body --jq '.body' | tr -d '\r' | sed -nE 's#^(Asana|Task/Issue URL):[[:space:]]*(https://[^[:space:]]*).*#\2#p' | sed -n '1p')"
 	TASK_URL="${open_pr_task_url:-$TASK_URL}"
 fi
-[ -n "$TASK_URL" ] || echo "::warning::No Translations task to link, so the pull request has no Task/Issue URL"
+[ -n "$TASK_URL" ] || echo "::warning::No Translations task to link, so the pull request has no Asana link"
 
 PR_BODY_FILE="$(mktemp)"
 cat > "$PR_BODY_FILE" <<EOF
-Task/Issue URL: $TASK_URL
+Asana: $TASK_URL
 Tech Design URL: https://app.asana.com/0/0/1219548238783890/f
 
 ### Description

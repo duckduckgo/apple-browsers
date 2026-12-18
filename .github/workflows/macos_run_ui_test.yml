@@ -67,8 +67,10 @@ jobs:
     # `uses:` a reusable workflow cannot set continue-on-error itself.
     continue-on-error: ${{ inputs.user-mode == 'internal' }}
 
+    # On a labelled PR run the label is added, as in the macos_ui_tests.yml group, so runs of two labels
+    # that share a class (for example All and a folder label) do not cancel each other's job.
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-${{ join(fromJSON(inputs.runner), ',') }}-${{ inputs.test }}-${{ inputs.user-mode }}-${{ inputs.build-type }}-${{ github.event_name }}
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ join(fromJSON(inputs.runner), ',') }}-${{ inputs.test }}-${{ inputs.user-mode }}-${{ inputs.build-type }}-${{ github.event_name }}${{ github.event.label.name && format('-{0}', github.event.label.name) || '' }}
       cancel-in-progress: true
 
     timeout-minutes: 120

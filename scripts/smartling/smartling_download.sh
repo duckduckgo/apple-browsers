@@ -46,7 +46,14 @@ if [ "${download_failed:-0}" = "1" ]; then
 	exit 0
 fi
 
-./scripts/smartling/smartling_import.sh "$DOWNLOAD_DIR" "$PLATFORM"
+if ! ./scripts/smartling/smartling_import.sh "$DOWNLOAD_DIR" "$PLATFORM"; then
+	rm -rf "$DOWNLOAD_DIR"
+	./scripts/smartling/smartling_messages.sh download download_message.txt "$PLATFORM" "$JOB_ID" "$SMARTLING_PROJECT_ID" failed
+	if [ -n "${GITHUB_OUTPUT:-}" ]; then
+		echo "download_result=failed" >> "$GITHUB_OUTPUT"
+	fi
+	exit 0
+fi
 
 # Cleanup temporary directories
 rm -rf "$DOWNLOAD_DIR"

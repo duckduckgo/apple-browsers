@@ -85,7 +85,6 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
     var onViewDidAppear: (() -> Void)?
 
     init(isFocussedState: Bool,
-         openedAfterIdle: Bool = false,
          tab: Tab,
          interactionModel: FavoritesListInteracting,
          homePageMessagesConfiguration: HomePageMessagesConfiguration,
@@ -126,18 +125,15 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
         self.internalUserCommands = internalUserCommands
 
         newTabPageViewModel = NewTabPageViewModel(fireTab: tab.fireTab)
-        newTabPageViewModel.openedAfterIdle = openedAfterIdle
         favoritesModel = FavoritesViewModel(isFocussedState: isFocussedState,
                                             favoriteDataSource: FavoritesListInteractingAdapter(favoritesListInteracting: interactionModel),
                                             faviconLoader: faviconLoader,
                                             faviconsCache: faviconsCache)
-        let viewModel = newTabPageViewModel
         messagesModel = NewTabPageMessagesModel(homePageMessagesConfiguration: homePageMessagesConfiguration,
                                                 subscriptionDataReporter: subscriptionDataReporting,
                                                 messageActionHandler: remoteMessagingActionHandler,
                                                 imageLoader: remoteMessagingImageLoader,
-                                                pixelReporter: remoteMessagingPixelReporter,
-                                                isOpenedAfterIdle: { [weak viewModel] in viewModel?.openedAfterIdle ?? false })
+                                                pixelReporter: remoteMessagingPixelReporter)
 
         let pageView = NewTabPageView(isFocussedState: isFocussedState,
                                      narrowLayoutInLandscape: narrowLayoutInLandscape,
@@ -171,7 +167,6 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
 
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         newTabPageViewModel.escapeHatch = model
-        newTabPageViewModel.openedAfterIdle = (model != nil)
         messagesModel.refresh()
         updateBorderView()
     }
@@ -195,11 +190,6 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
     func setFocusedLogoFrame(_ frame: CGRect?) {
         guard newTabPageViewModel.focusedLogoFrame != frame else { return }
         newTabPageViewModel.focusedLogoFrame = frame
-    }
-
-    func setOpenedAfterIdle(_ openedAfterIdle: Bool) {
-        newTabPageViewModel.openedAfterIdle = openedAfterIdle
-        messagesModel.refresh()
     }
 
     func setChromeLayoutContext(isBorderSuppressed: Bool) {

@@ -261,7 +261,9 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
             content: context.content ?? "",
             truncated: context.truncated ?? false,
             fullContentLength: context.fullContentLength ?? 0,
-            tabId: context.tabId
+            tabId: context.tabId,
+            mimeType: context.mimeType ?? AIChatPageContextData.htmlMIMEType,
+            data: context.data
         )
     }
 

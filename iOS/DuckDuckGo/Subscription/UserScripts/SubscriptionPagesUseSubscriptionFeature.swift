@@ -1010,11 +1010,12 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         switch status {
         case .authorized, .ephemeral:
             return NotificationsPermissionResponse(granted: true)
-        case .denied, .provisional:
-            // OS won't show a prompt in either state — `.denied` is blocked, and `.provisional` has
-            // no programmatic upgrade path (only Settings can raise it to `.authorized`).
+        case .denied:
+            // The OS won't show a prompt once the user has denied; only Settings can change it.
             return NotificationsPermissionResponse(granted: false)
-        case .notDetermined:
+        case .notDetermined, .provisional:
+            // Requesting authorization without `.provisional` shows the system prompt in both states,
+            // which upgrades a provisional grant to `.authorized` if the user allows.
             let granted = (try? await userNotificationCenter.requestAuthorization(options: [.alert, .sound])) ?? false
             return NotificationsPermissionResponse(granted: granted)
         @unknown default:
@@ -1022,8 +1023,8 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         }
     }
 
-    /// Any status that requires a Settings change to become `.authorized` is reported as `.denied`,
-    /// except `.provisional`, which is reported separately even though it also needs a Settings change.
+    /// Any status that requires a Settings change to become `.authorized` is reported as `.denied`.
+    /// `.provisional` is reported separately; requesting authorization from it shows the system prompt.
     private static func permissionStatus(from status: UNAuthorizationStatus) -> NotificationsPermissionStatus {
         switch status {
         case .authorized, .ephemeral: return .granted

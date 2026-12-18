@@ -573,6 +573,18 @@ class ReleaseStatusTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('no strings', result.reason)
 
 
+class SmartlingFileTypeTests(unittest.TestCase):
+
+    def test_names_the_smartling_file_type_of_each_exported_file(self):
+        self.assertEqual(LOCALIZATION_TOOL.smartling_file_type(Path('en.xcstrings')), 'xcstrings')
+        self.assertEqual(LOCALIZATION_TOOL.smartling_file_type(Path('en.xliff')), 'xliff')
+        self.assertEqual(LOCALIZATION_TOOL.smartling_file_type(Path('Localizable.stringsdict')), 'stringsdict')
+
+    def test_refuses_a_file_smartling_cannot_parse(self):
+        with self.assertRaises(ValueError):
+            LOCALIZATION_TOOL.smartling_file_type(Path('Localizable.strings'))
+
+
 class ProjectLocalesTests(unittest.IsolatedAsyncioTestCase):
 
     async def testWhenALocaleIsDisabledThenItIsNotAProjectLocale(self):

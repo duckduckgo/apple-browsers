@@ -33,6 +33,7 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
     private(set) var aiChatTabAttachments: [AIChatTabAttachment] = []
     private(set) var aiChatFileAttachments: [AIChatFileAttachment] = []
     private(set) var aiChatPastedTexts: [AIChatPastedText] = []
+    private(set) var resetCount = 0
     private(set) var aiChatModelPick: DuckAIModelPick = .empty
     var filledPromptSuggestion: PromptSuggestionRef?
 
@@ -93,6 +94,7 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
     /// Emits only when something actually changed, so resetting an empty store doesn't churn the
     /// carousel.
     func reset() {
+        resetCount += 1
         hasUserInteractedWithText = false
         filledPromptSuggestion = nil
         selectionRange = NSRange(location: 0, length: 0)

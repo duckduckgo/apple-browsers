@@ -1397,6 +1397,32 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertTrue(center.didRequestAuthorization)
     }
 
+    func testRequestNotificationsPermission_WhenProvisionalAndUserAllows_PromptsAndReturnsTrue() async throws {
+        let center = MockUNUserNotificationCenter()
+        center.authorizationStatus = .provisional
+        center.requestAuthorizationResult = true
+        let sut = makeFeature(notificationCenter: center)
+
+        let response = await sut.requestNotificationsPermission(params: "", original: WKScriptMessage.mock())
+        let result = try XCTUnwrap(response as? DefaultSubscriptionPagesUseSubscriptionFeature.NotificationsPermissionResponse)
+
+        XCTAssertTrue(result.granted)
+        XCTAssertTrue(center.didRequestAuthorization)
+    }
+
+    func testRequestNotificationsPermission_WhenProvisionalAndUserDenies_PromptsAndReturnsFalse() async throws {
+        let center = MockUNUserNotificationCenter()
+        center.authorizationStatus = .provisional
+        center.requestAuthorizationResult = false
+        let sut = makeFeature(notificationCenter: center)
+
+        let response = await sut.requestNotificationsPermission(params: "", original: WKScriptMessage.mock())
+        let result = try XCTUnwrap(response as? DefaultSubscriptionPagesUseSubscriptionFeature.NotificationsPermissionResponse)
+
+        XCTAssertFalse(result.granted)
+        XCTAssertTrue(center.didRequestAuthorization)
+    }
+
     func testRequestNotificationsPermission_WhenFeatureFlagOff_ReturnsFalseWithoutPrompting() async throws {
         let center = MockUNUserNotificationCenter()
         center.authorizationStatus = .notDetermined

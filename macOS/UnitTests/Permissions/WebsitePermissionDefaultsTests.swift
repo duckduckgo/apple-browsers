@@ -17,23 +17,19 @@
 //
 
 import Combine
-import FeatureFlags_macOS
 @_spi(Testing) import Persistence
-import PrivacyConfig
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
 final class WebsitePermissionDefaultsTests: XCTestCase {
 
     private var keyValueStore: MockKeyValueFileStore!
-    private var featureFlagger: MockFeatureFlagger!
     private var autoplayPreferences: AutoplayPreferences!
     private var cancellables: Set<AnyCancellable>!
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         keyValueStore = try MockKeyValueFileStore()
-        featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.websitePermissionsSettings.rawValue: true])
         autoplayPreferences = AutoplayPreferences(
             persistor: AutoplayPreferencesPersistorMock(autoplayBlockingModeRawValue: AutoplayBlockingMode.blockAudio.rawValue)
         )
@@ -42,7 +38,6 @@ final class WebsitePermissionDefaultsTests: XCTestCase {
 
     override func tearDown() {
         keyValueStore = nil
-        featureFlagger = nil
         autoplayPreferences = nil
         cancellables = nil
         super.tearDown()
@@ -98,42 +93,6 @@ final class WebsitePermissionDefaultsTests: XCTestCase {
         XCTAssertEqual(published.count, 2, "Setting the same decision again should publish nothing")
     }
 
-    // MARK: - Feature flag
-
-    func testWhenFeatureFlagIsOffThenReadsReturnAskEachTimeAndWritesAreIgnored() {
-        featureFlagger.featuresStub = [FeatureFlag.websitePermissionsSettings.rawValue: false]
-        let sut = makeSUT()
-
-        sut.setDefaultDecision(.deny, for: .camera)
-
-        XCTAssertEqual(sut.defaultDecision(for: .camera), .ask)
-        XCTAssertNil(persistedRawValue(for: .camera))
-    }
-
-    func testWhenFeatureFlagIsTurnedOffThenStoredDecisionsAreIgnoredButPreserved() {
-        let sut = makeSUT()
-        sut.setDefaultDecision(.deny, for: .camera)
-
-        featureFlagger.featuresStub = [FeatureFlag.websitePermissionsSettings.rawValue: false]
-        XCTAssertEqual(sut.defaultDecision(for: .camera), .ask)
-
-        featureFlagger.featuresStub = [FeatureFlag.websitePermissionsSettings.rawValue: true]
-        XCTAssertEqual(sut.defaultDecision(for: .camera), .deny, "Re-enabling the flag should restore the stored default")
-    }
-
-    func testWhenFeatureFlagFlipsThenPublisherEmitsTheEffectiveDecisions() {
-        let sut = makeSUT()
-        sut.setDefaultDecision(.deny, for: .camera)
-
-        var published: [[WebsitePermissionCategory: PersistedPermissionDecision]] = []
-        sut.defaultsPublisher.dropFirst().sink { published.append($0) }.store(in: &cancellables)
-
-        featureFlagger.featuresStub = [FeatureFlag.websitePermissionsSettings.rawValue: false]
-        featureFlagger.triggerUpdate()
-
-        XCTAssertEqual(published.last?[.camera], .ask)
-    }
-
     // MARK: - Autoplay
 
     func testWhenAutoplayDefaultIsReadThenItMirrorsTheAllSitesBlockingMode() {
@@ -176,22 +135,11 @@ final class WebsitePermissionDefaultsTests: XCTestCase {
         XCTAssertEqual(published.last?[.autoplay], .deny)
     }
 
-    func testWhenFeatureFlagIsOffThenAutoplayWritesAreIgnored() {
-        featureFlagger.featuresStub = [FeatureFlag.websitePermissionsSettings.rawValue: false]
-        let sut = makeSUT()
-
-        sut.setDefaultDecision(.deny, for: .autoplay)
-
-        XCTAssertEqual(autoplayPreferences.autoplayBlockingMode, .blockAudio)
-        XCTAssertEqual(sut.defaultDecision(for: .autoplay), .ask)
-    }
-
     // MARK: - Helpers
 
     private func makeSUT() -> WebsitePermissionDefaults {
         WebsitePermissionDefaults(
             storage: WebsitePermissionDefaultsUserDefaultsStorage(keyValueStore: keyValueStore),
-            featureFlagger: featureFlagger,
             autoplayPreferences: autoplayPreferences
         )
     }

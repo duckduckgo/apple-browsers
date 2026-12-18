@@ -38,9 +38,15 @@ for file in "$DOWNLOAD_DIR"/*; do
 	fi
 done
 
-# Import XLIFF files first
+if [ "$PLATFORM" = "macOS" ] && ls "$IMPORT_DIR"/*/*.xliff >/dev/null 2>&1; then
+	echo "::error::This Smartling job returned XLIFF files. macOS now sends String Catalogs, so XLIFF jobs submitted before that change can't be imported. Submit the strings again and import the new job."
+	rm -rf "$IMPORT_DIR"
+	exit 1
+fi
+
+# Import XLIFF files first (iOS only)
 echo "Importing XLIFF files..."
-if ls "$IMPORT_DIR"/*/*.xliff >/dev/null 2>&1; then
+if [ "$PLATFORM" = "iOS" ] && ls "$IMPORT_DIR"/*/*.xliff >/dev/null 2>&1; then
 	# Determine the base name from the first xliff file found
 	XLIFF_BASE=""
 	for xliff in "$IMPORT_DIR"/*/*.xliff; do
@@ -52,15 +58,15 @@ if ls "$IMPORT_DIR"/*/*.xliff >/dev/null 2>&1; then
 	done
 
 	if [ -n "$XLIFF_BASE" ]; then
-		if [ "$PLATFORM" = "iOS" ]; then
-			./iOS/scripts/loc_import.sh "$IMPORT_DIR" "$XLIFF_BASE" | xcbeautify
-		else
-			# macOS import
-			./macOS/scripts/loc_import.sh "$IMPORT_DIR" "$XLIFF_BASE" | xcbeautify
-		fi
+		./iOS/scripts/loc_import.sh "$IMPORT_DIR" "$XLIFF_BASE" | xcbeautify
 	fi
 else
 	echo "No XLIFF files found to import"
+fi
+
+if ls "$IMPORT_DIR"/*/*.xcstrings >/dev/null 2>&1; then
+	echo "Importing String Catalogs..."
+	python3 ./scripts/smartling/string_catalogs.py import "$IMPORT_DIR"
 fi
 
 # Import stringsdict files if present (iOS only)

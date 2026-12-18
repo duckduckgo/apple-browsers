@@ -7,7 +7,7 @@ import json
 from verify_ios import steps
 
 DEVICES = ["iphone", "ipad"]
-LIVE = ["dev-sync-use.duckduckgo.com"]
+LIVE = ["sync-staging.duckduckgo.com"]
 FLAGS = {**steps.SYNC_FLAGS}
 PROFILE = steps.SYNC_DEV_PROFILE
 

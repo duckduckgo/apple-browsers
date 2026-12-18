@@ -30,8 +30,15 @@ final class HoverTrackingArea: NSTrackingArea {
         let trackingArea = HoverTrackingArea(owner: view)
         view.addTrackingArea(trackingArea)
 
-        view.isMouseOver = view.isMouseLocationInsideBounds()
+        trackingArea.setMouseOver(isMouseInside(view))
         trackingArea.updateLayer(animated: false)
+    }
+
+    /// AppKit delivers neither `mouseEntered` nor `mouseExited` to a tracking area added while its window is not key
+    /// and the cursor is inside it, even after the window becomes key: a hover state set from the cursor location
+    /// would never be reset. In the key window AppKit sends `mouseEntered` itself.
+    private static func isMouseInside(_ view: NSView) -> Bool {
+        view.window?.isKeyWindow == true && view.isMouseLocationInsideBounds()
     }
 
     private enum Animations {
@@ -160,7 +167,7 @@ final class HoverTrackingArea: NSTrackingArea {
     @objc func mouseEntered(_ event: NSEvent) {
         checkLastEventTimestamp(event)
 
-        view?.isMouseOver = true
+        setMouseOver(true)
         view?.mouseEntered(with: event)
         self.lastEventTimestamp = event.timestamp
     }
@@ -168,15 +175,13 @@ final class HoverTrackingArea: NSTrackingArea {
     @objc func mouseMoved(_ event: NSEvent) {
         checkLastEventTimestamp(event)
 
-        if let view, !view.isMouseOver {
-            view.isMouseOver = true
-        }
+        setMouseOver(true)
         view?.mouseMoved(with: event)
         self.lastEventTimestamp = event.timestamp
     }
 
     @objc func mouseExited(_ event: NSEvent) {
-        view?.isMouseOver = false
+        setMouseOver(false)
         view?.mouseExited(with: event)
         self.lastEventTimestamp = event.timestamp
     }
@@ -196,9 +201,15 @@ final class HoverTrackingArea: NSTrackingArea {
         }
     }
 
+    /// `isMouseOver` delegates and observers are called on every assignment, even of the same value: assign a changed value only
+    private func setMouseOver(_ isMouseOver: Bool) {
+        guard let view, view.isMouseOver != isMouseOver else { return }
+        view.isMouseOver = isMouseOver
+    }
+
     private func viewWindowDidChange() {
         guard let view else { return }
-        view.isMouseOver = view.isMouseLocationInsideBounds()
+        setMouseOver(Self.isMouseInside(view))
         updateLayer(animated: false)
     }
 }

@@ -27,30 +27,38 @@ final class TabSwitcherPageReorderTests: XCTestCase {
 
     private var model: TabsModel!
     private var pixels: PixelKitMock!
+    private var previews: MockTabPreviewsSource!
     private var page: TabSwitcherPageViewController!
+    private var window: UIWindow!
 
     override func setUp() {
         super.setUp()
         let tabs = (0..<5).map { _ in Tab(desktop: false, fireTab: false) }
         model = TabsModel(tabs: tabs, currentIndex: 0, desktop: false)
         pixels = PixelKitMock()
+        previews = MockTabPreviewsSource()
         page = TabSwitcherPageViewController(browsingMode: .normal,
                                              tabsModel: model,
-                                             previewsSource: MockTabPreviewsSource(),
+                                             previewsSource: previews,
                                              tabSwitcherSettings: ReorderTestTabSwitcherSettings(),
                                              trackerCountViewModel: nil,
                                              isFireModeEnabled: false,
                                              duckAIGridContentProvider: nil,
                                              duckAIVoiceSessionTracker: nil,
                                              pixelFiring: pixels)
-        page.loadViewIfNeeded()
-        page.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        // In a window, so the collection view keeps its cells across run loop passes.
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        window.rootViewController = page
+        window.isHidden = false
         page.view.layoutIfNeeded()
     }
 
     override func tearDown() {
+        window.isHidden = true
+        window = nil
         page = nil
         pixels = nil
+        previews = nil
         model = nil
         super.tearDown()
     }
@@ -114,6 +122,38 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertTrue(pixels.actualFireCalls.isEmpty)
     }
 
+    func testWhenCurrentTabIsMovedThenOnlyItsCellShowsAsCurrent() throws {
+        let current = try XCTUnwrap(model.get(tabAt: 0))
+
+        drag(from: 0, droppingAt: 3, location: try frameOfTab(at: 3).center)
+        waitForBatchUpdates()
+
+        XCTAssertEqual(currentCells().map(\.tab), [current])
+    }
+
+    func testWhenTabIsMovedThenNoTabIsReconfigured() throws {
+        // Reconfiguring a cell during the drop shows up as a flash: a reloaded cell crossfades from its old
+        // snapshot, and a deleted cell fades out over the tab that took its slot.
+        let requestsBeforeDrop = previews.previewRequestCount
+
+        drag(from: 1, droppingAt: 3, location: try frameOfTab(at: 3).center)
+        waitForBatchUpdates()
+
+        XCTAssertEqual(previews.previewRequestCount, requestsBeforeDrop)
+    }
+
+    func testWhenCellComesOnScreenThenItShowsWhetherItsTabIsCurrent() throws {
+        // A cell kept off screen misses border refreshes, e.g. after a keyboard selection and a drop.
+        let collectionView = page.collectionView!
+        let indexPath = IndexPath(row: 0, section: 0)
+        let cell = try XCTUnwrap(collectionView.cellForItem(at: indexPath) as? TabViewCell)
+        cell.isCurrent = false
+
+        page.collectionView(collectionView, willDisplay: cell, forItemAt: indexPath)
+
+        XCTAssertTrue(cell.isCurrent)
+    }
+
     func testWhenTabIsDroppedInItsOwnSlotThenSamePositionPixelFires() throws {
         let order = model.tabs
 
@@ -124,11 +164,14 @@ final class TabSwitcherPageReorderTests: XCTestCase {
     }
 
     func testWhenTabIsDroppedInItsOwnSlotThenSelectionFollowsTheModel() throws {
-        model.select(tab: try XCTUnwrap(model.get(tabAt: 3)))
+        let current = try XCTUnwrap(model.get(tabAt: 3))
+        model.select(tab: current)
 
         drag(from: 2, droppingAt: 2, location: try frameOfTab(at: 2).center)
+        page.collectionView.layoutIfNeeded()
 
         XCTAssertEqual(page.currentSelection, 3)
+        XCTAssertEqual(currentCells().map(\.tab), [current])
     }
 
     func testWhenTabIsDroppedWithoutProposedRowThenItStaysAndSamePositionPixelFires() throws {
@@ -177,6 +220,17 @@ final class TabSwitcherPageReorderTests: XCTestCase {
             page.collectionView(collectionView, performDropWith: drop)
         }
         page.collectionView(collectionView, dragSessionDidEnd: session)
+    }
+
+    /// The move's batch update and the border refresh finish on later run loop passes.
+    /// The layout pass is what the screen would do next; it builds any cells a reload discarded.
+    private func waitForBatchUpdates() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        page.collectionView.layoutIfNeeded()
+    }
+
+    private func currentCells() -> [TabViewCell] {
+        page.collectionView.visibleCells.compactMap { $0 as? TabViewCell }.filter(\.isCurrent)
     }
 
     private func frameOfTab(at row: Int) throws -> CGRect {

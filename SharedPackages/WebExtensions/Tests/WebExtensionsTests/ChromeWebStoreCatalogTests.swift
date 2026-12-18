@@ -76,12 +76,19 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.listing(of: .bitwarden),
                        ChromeWebStoreListing(entry: .bitwarden,
                                              name: "Extension",
+                                             shortName: "Extension",
                                              publisher: "",
                                              publisherURL: URL(string: publisherURL),
                                              iconURL: URL(string: iconURL),
                                              storeURL: try XCTUnwrap(URL(string: storeURL))))
         XCTAssertNil(catalog.listing(of: .onePassword))
         XCTAssertNil(catalog.listing(of: .darkReader))
+    }
+
+    func testCatalogReadsAnEntrysShortName() throws {
+        let catalog = try makeCatalog(extensions: ["bitwarden": entry(identifier, shortName: "Short", cwsUri: "https://chromewebstore.google.com/detail/\(identifier)")])
+
+        XCTAssertEqual(catalog.listing(of: .bitwarden)?.shortName, "Short")
     }
 
     func testUnknownSubfeaturesAndMalformedEntriesAreIgnored() throws {
@@ -203,10 +210,11 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func entry(_ id: String, state: String = "enabled", order: Int? = nil, iconUri: String? = nil, cwsUri: String? = nil,
+    private func entry(_ id: String, state: String = "enabled", order: Int? = nil, shortName: String? = nil, iconUri: String? = nil, cwsUri: String? = nil,
                        publisherUri: String? = nil) -> [String: Any] {
         var settings: [String: Any] = ["id": id, "name": "Extension"]
         settings["order"] = order
+        settings["shortName"] = shortName
         settings["iconUri"] = iconUri
         settings["cwsUri"] = cwsUri
         settings["publisherUri"] = publisherUri

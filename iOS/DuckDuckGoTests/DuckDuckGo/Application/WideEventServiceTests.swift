@@ -21,6 +21,7 @@ import XCTest
 import Common
 import FoundationExtensions
 @_spi(Testing) import WideEvent
+@_spi(Testing) import PixelKit
 @_spi(Testing) import Subscription
 import BrowserServicesKit
 import DDGSync
@@ -31,20 +32,24 @@ final class WideEventServiceTests: XCTestCase {
     private var wideEventMock: WideEventMock!
     private var subscriptionManager: SubscriptionManagerMock!
     private var service: WideEventService!
+    private var pixelKit: PixelKitMock!
     private var isSyncSetupWideEventEnabled = true
 
     override func setUp() {
         super.setUp()
         wideEventMock = WideEventMock()
         subscriptionManager = SubscriptionManagerMock()
+        pixelKit = PixelKitMock()
         isSyncSetupWideEventEnabled = true
         service = WideEventService(wideEvent: wideEventMock,
                                    subscriptionManager: subscriptionManager,
-                                   isSyncSetupWideEventEnabled: { [unowned self] in isSyncSetupWideEventEnabled })
+                                   isSyncSetupWideEventEnabled: { [unowned self] in isSyncSetupWideEventEnabled },
+                                   pixelFiring: pixelKit)
     }
 
     override func tearDown() {
         service = nil
+        pixelKit = nil
         subscriptionManager = nil
         wideEventMock = nil
         super.tearDown()
@@ -296,4 +301,65 @@ final class WideEventServiceTests: XCTestCase {
         )
     }
 
+    // MARK: - Subscription undo cancellation
+
+    func testUndoCancellation_whenTimedOutAndRenewing_firesSuccessAndCompletesAsSuccess() async {
+        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
+        wideEventMock.started = [makeUndoCancellationData(isTrial: true, method: .store, startedAt: timedOutStart)]
+
+        await service.sendPendingEvents(trigger: .appLaunch)
+
+        XCTAssertEqual(wideEventMock.completions.map(\.1), [.success()])
+        XCTAssertEqual(pixelKit.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionSettingsUndoCancellationSuccess(isTrial: true, method: .store),
+                                                                   frequency: .dailyAndCount)])
+    }
+
+    func testUndoCancellation_whenTimedOutAndNotRenewing_completesAsTimeoutWithoutPixel() async {
+        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable))
+        wideEventMock.started = [makeUndoCancellationData(startedAt: timedOutStart)]
+
+        await service.sendPendingEvents(trigger: .appLaunch)
+
+        XCTAssertEqual(wideEventMock.completions.map(\.1), [.unknown(reason: "timeout")])
+        XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
+    }
+
+    func testUndoCancellation_beforeTimeout_staysOpenWithoutPixel() async {
+        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
+        wideEventMock.started = [makeUndoCancellationData(startedAt: Date().addingTimeInterval(-60 * 60))]
+
+        await service.sendPendingEvents(trigger: .appLaunch)
+
+        XCTAssertTrue(wideEventMock.completions.isEmpty)
+        XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
+    }
+
+    func testUndoCancellation_whenFlowCompletedElsewhereDuringCheck_firesNoSecondSuccess() async {
+        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
+        let data = makeUndoCancellationData(startedAt: timedOutStart)
+        wideEventMock.started = [data]
+        subscriptionManager.onGetSubscription = { [wideEventMock] in
+            wideEventMock?.completeFlow(data, status: .success(), onComplete: { _, _ in })
+        }
+
+        await service.sendPendingEvents(trigger: .appLaunch)
+
+        XCTAssertEqual(wideEventMock.completions.map(\.1), [.success()])
+        XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
+    }
+
+    private var timedOutStart: Date {
+        Date().addingTimeInterval(-SubscriptionUndoCancellationWideEventData.timeout - 1)
+    }
+
+    private func makeUndoCancellationData(isTrial: Bool = false,
+                                          method: SubscriptionUndoCancellationMethod = .inApp,
+                                          startedAt startDate: Date) -> SubscriptionUndoCancellationWideEventData {
+        let data = SubscriptionUndoCancellationWideEventData(plan: .plusMonthly,
+                                                             isTrial: isTrial,
+                                                             daysToExpiry: .d0,
+                                                             startDate: startDate)
+        data.method = method
+        return data
+    }
 }

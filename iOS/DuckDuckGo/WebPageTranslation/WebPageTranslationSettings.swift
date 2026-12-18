@@ -29,6 +29,10 @@ struct WebPageTranslationSettings {
         static let defaultSampleLength = 4096
         static let batchCharacterLimitKey = "batchCharacterLimit"
         static let defaultBatchCharacterLimit = 2000
+        static let bannerDelayKey = "bannerDelayMilliseconds"
+        static let defaultBannerDelay = 500
+        static let bannerDismissDelayKey = "bannerDismissDelayMilliseconds"
+        static let defaultBannerDismissDelay = 5000
     }
 
     private let configManager: PrivacyConfigurationManaging
@@ -39,18 +43,29 @@ struct WebPageTranslationSettings {
 
     /// How many characters of the page's text language detection reads (default 4096).
     var sampleLength: Int {
-        positiveInt(forKey: Constants.sampleLengthKey) ?? Constants.defaultSampleLength
+        int(forKey: Constants.sampleLengthKey, atLeast: 1) ?? Constants.defaultSampleLength
     }
 
     /// How many characters of text a translation batch holds at most (default 2000).
     var batchCharacterLimit: Int {
-        positiveInt(forKey: Constants.batchCharacterLimitKey) ?? Constants.defaultBatchCharacterLimit
+        int(forKey: Constants.batchCharacterLimitKey, atLeast: 1) ?? Constants.defaultBatchCharacterLimit
     }
 
-    /// Nil when the setting is absent, not an integer, or not positive.
-    private func positiveInt(forKey key: String) -> Int? {
+    /// How long the banner waits after the page loads, so a page that redirects at once doesn't flash it
+    /// (default 500 ms; 0 shows it at once).
+    var bannerDelayMilliseconds: Int {
+        int(forKey: Constants.bannerDelayKey, atLeast: 0) ?? Constants.defaultBannerDelay
+    }
+
+    /// How long the translation offer stays before it closes on its own (default 5000 ms).
+    var bannerDismissDelayMilliseconds: Int {
+        int(forKey: Constants.bannerDismissDelayKey, atLeast: 1) ?? Constants.defaultBannerDismissDelay
+    }
+
+    /// Nil when the setting is absent, not an integer, or below `minimum`.
+    private func int(forKey key: String, atLeast minimum: Int) -> Int? {
         guard let value = configManager.privacyConfig.settings(for: .pageTranslation)[key] as? Int,
-                value > 0 else {
+                value >= minimum else {
             return nil
         }
         return value

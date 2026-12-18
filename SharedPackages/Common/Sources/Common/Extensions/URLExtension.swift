@@ -104,9 +104,15 @@ extension URL {
         public static let duck = NavigationalScheme(rawValue: "duck")
         public static let mailto = NavigationalScheme(rawValue: "mailto")
         public static let webkitExtension = NavigationalScheme(rawValue: "webkit-extension")
+        public static let safariWebExtension = NavigationalScheme(rawValue: "safari-web-extension")
 
         public init(rawValue: String) {
             self.rawValue = rawValue
+        }
+
+        /// Whether pages under this scheme are web extension pages, matched case-insensitively.
+        public var isWebExtension: Bool {
+            [.webkitExtension, .safariWebExtension].contains(NavigationalScheme(rawValue: rawValue.lowercased()))
         }
 
         public func separated() -> String {

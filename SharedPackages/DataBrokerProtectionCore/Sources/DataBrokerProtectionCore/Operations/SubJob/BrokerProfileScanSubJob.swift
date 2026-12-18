@@ -525,6 +525,9 @@ struct BrokerProfileScanSubJob {
                                                                                 profileQueryId: profileQueryId,
                                                                                 extractedProfileId: extractedProfileId))?
                         .contains { $0.type == .optOutByUserEmail } == true
+                    // Approximation: assisted brokers can only be removed through an assisted run today.
+                    // Replace with a request marker before a broker can be removed both ways: https://app.asana.com/1/137249556945/task/1221280863246984
+                    let userAssisted = dependencies.userAssistanceConfig.isEnabled(forBrokerURL: brokerProfileQueryData.dataBroker.url)
                     pixelHandler.fire(.optOutFinish(dataBroker: attempt.dataBroker,
                                                     attemptId: attemptUUID,
                                                     duration: calculateDurationSinceLastStage,
@@ -536,7 +539,8 @@ struct BrokerProfileScanSubJob {
                                                      brokerType: brokerProfileQueryData.dataBroker.type,
                                                      vpnConnectionState: vpnConnectionState,
                                                      vpnBypassStatus: vpnBypassStatus,
-                                                     emailSent: userSentEmail))
+                                                     emailSent: userSentEmail,
+                                                     userAssisted: userAssisted))
                 }
             }
         }

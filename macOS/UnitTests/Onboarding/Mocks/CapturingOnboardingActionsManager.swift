@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import Onboarding
 @testable import DuckDuckGo_Privacy_Browser
 
 class CapturingOnboardingActionsManager: OnboardingActionsManaging {
@@ -26,7 +27,6 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
             systemSettings: SystemSettings(rows: []),
             getStarted: GetStarted(options: [])
         ),
-        exclude: [],
         steps: [],
         order: "",
         env: "environment",
@@ -98,6 +98,32 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
         homeButtonVisible = enabled
     }
 
+    private(set) var personalizationChanges: [(setting: OnboardingPersonalizationSetting, enabled: Bool)] = []
+
+    func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool) {
+        personalizationChanges.append((setting, enabled))
+    }
+
+    private(set) var downloadReasons: [OnboardingDownloadReason] = []
+
+    func setDownloadReason(_ reason: OnboardingDownloadReason) {
+        downloadReasons.append(reason)
+    }
+
+    var aiSearchSettingsToReturn = OnboardingUserScript.AISearchSettings(searchAssist: true, hideAIImages: false)
+    var adBlockingSettingsToReturn = OnboardingUserScript.AdBlockingSettings(youTubeAdBlocking: false, cookiePopUpProtection: true, acceptSomeCookies: false)
+    var searchOrChatModeToReturn = OnboardingUserScript.SearchOrChatMode(mode: .both)
+
+    func aiSearchSettings() -> OnboardingUserScript.AISearchSettings { aiSearchSettingsToReturn }
+    func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings { adBlockingSettingsToReturn }
+    func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode { searchOrChatModeToReturn }
+
+    var aiModelsToReturn = OnboardingUserScript.AIModels(models: [])
+    private(set) var pickedAIModels: [String] = []
+
+    func aiModels() -> OnboardingUserScript.AIModels { aiModelsToReturn }
+    func setAIModel(_ id: String) { pickedAIModels.append(id) }
+
     func setDuckAiInAddressBar(enabled: Bool) {
         setDuckAiInAddressBarCalled = true
         duckAiInAddressBarEnabled = enabled
@@ -113,6 +139,11 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
 
     func stepShown(step: OnboardingSteps) {
         shownStep = step
+    }
+
+    var nextSteps: [String?] = []
+    func nextStep(_ next: String?) {
+        nextSteps.append(next)
     }
 
     func reportException(with param: [String: String]) {

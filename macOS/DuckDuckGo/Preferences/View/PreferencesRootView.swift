@@ -78,6 +78,7 @@ enum Preferences {
         let aiChatConversationSourceHandler: AIChatConversationSourceHandler
         let wideEvent: WideEventManaging
         let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
+        let subscriptionStateSimulator: SubscriptionStateSimulating
         let blackFridayCampaignProvider: BlackFridayCampaignProviding
         let pixelHandler: (SubscriptionPixel, PixelKit.Frequency) -> Void
         let pinningManager: PinningManager
@@ -114,6 +115,7 @@ enum Preferences {
             windowControllersManager: WindowControllersManagerProtocol,
             websitePermissionDefaults: WebsitePermissionDefaultsProtocol = NSApp.delegateTyped.websitePermissionDefaults,
             winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager,
+            subscriptionStateSimulator: SubscriptionStateSimulating = NSApp.delegateTyped.subscriptionStateSimulator,
             showTab: @escaping @MainActor (Tab.TabContent) -> Void = { Application.appDelegate.windowControllersManager.showTab(with: $0) },
             aiChatTabOpener: AIChatTabOpening = NSApp.delegateTyped.aiChatTabOpener,
             aiChatConversationSourceHandler: AIChatConversationSourceHandler = NSApp.delegateTyped.aiChatConversationSourceHandler,
@@ -132,9 +134,10 @@ enum Preferences {
             self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
             self.wideEvent = wideEvent
             self._websitePermissionsModel = StateObject(wrappedValue: WebsitePermissionsViewModel(permissionManager: permissionManager,
-                                                                                                 featureFlagger: featureFlagger,
                                                                                                  defaults: websitePermissionDefaults))
-            self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
+            self.subscriptionStateSimulator = subscriptionStateSimulator
+            self.winBackOfferVisibilityManager = SimulatedWinBackOfferVisibilityManager(base: winBackOfferVisibilityManager,
+                                                                                        simulator: subscriptionStateSimulator)
             self.blackFridayCampaignProvider = blackFridayCampaignProvider
             self.pixelHandler = pixelHandler
             self.pinningManager = pinningManager
@@ -227,11 +230,14 @@ enum Preferences {
                                 tabsModel: model.tabsPreferences,
                                 dataClearingModel: NSApp.delegateTyped.dataClearingPreferences,
                                 maliciousSiteDetectionModel: MaliciousSiteProtectionPreferences.shared,
-                                autoplayModel: NSApp.delegateTyped.autoplayPreferences,
                                 dockModel: model.dockPreferences,
                                 showWebsitePermissions: { model.selectPane(.websitePermissions) })
                 case .sync:
-                    SyncView(source: model.syncSource)
+                    if let syncView = SyncView(source: model.syncSource) {
+                        syncView
+                    } else {
+                        FailedAssertionView("Failed to initialize Sync Management View")
+                    }
                 case .appearance:
                     AppearanceView(model: NSApp.delegateTyped.appearancePreferences,
                                    aiChatModel: model.aiChatPreferences,
@@ -335,7 +341,8 @@ enum Preferences {
                                                         winBackOfferVisibilityManager: winBackOfferVisibilityManager,
                                                         userEventHandler: userEventHandler,
                                                         sheetActionHandler: sheetActionHandler,
-                                                        blackFridayCampaignProvider: blackFridayCampaignProvider)
+                                                        blackFridayCampaignProvider: blackFridayCampaignProvider,
+                                                        subscriptionStateSimulator: subscriptionStateSimulator)
         }
 
         private func makePersonalInformationRemovalViewModel() -> PreferencesPersonalInformationRemovalModel {
@@ -474,7 +481,8 @@ enum Preferences {
                                                         cancelPendingDowngradeHandler: { [flowPerformer] productId in
                 _ = await flowPerformer.performTierChange(to: productId, changeType: nil, wideEventFunnelName: "CancelDowngradeButton")
             },
-                                                        isWithdrawalEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.stripeInternationalSubscriptionWithdrawal) })
+                                                        isWithdrawalEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.stripeInternationalSubscriptionWithdrawal) },
+                                                        subscriptionStateSimulator: subscriptionStateSimulator)
         }
 
         private func openURL(subscriptionURL: SubscriptionURL) {

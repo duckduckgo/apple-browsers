@@ -27,38 +27,33 @@ import FeatureFlags_iOS
 /// Visibility logic for the Duck.ai chrome shortcut surfaces.
 ///
 /// The chrome shortcut (the Duck.ai pill in the iPad tabs bar and its matching
-/// row in Settings → AI Features → Manage Duck.ai Shortcuts) is iPad-only and
-/// gated behind the `aiChatChromeShortcutIPad` feature flag.
+/// row in Settings → AI Features → Manage Duck.ai Shortcuts) is iPad-only.
 ///
 /// Extracted as a free type so the platform check can be exercised in tests
 /// without depending on `UIDevice.current`.
 enum DuckAIChromeShortcutVisibility {
-    static func isSettingsRowVisible(isIPad: Bool, featureFlagger: FeatureFlagger) -> Bool {
-        isIPad && featureFlagger.isFeatureOn(.aiChatChromeShortcutIPad)
+    static func isSettingsRowVisible(isIPad: Bool) -> Bool {
+        isIPad
     }
 
     /// Address Bar settings row hides whenever the Tab Bar row is shown — they describe the same surface.
-    static func isAddressBarRowVisible(isIPad: Bool, featureFlagger: FeatureFlagger) -> Bool {
-        !isSettingsRowVisible(isIPad: isIPad, featureFlagger: featureFlagger)
+    static func isAddressBarRowVisible(isIPad: Bool) -> Bool {
+        !isSettingsRowVisible(isIPad: isIPad)
     }
 
     /// No `isIPad` parameter — the only caller (`TabsBarViewController`) is iPad-only by construction.
     /// Shown when the master "Tab Bar" toggle is on and at least one half is still visible.
     static func isChromeButtonVisible(
-        featureFlagger: FeatureFlagger,
         isTabBarShortcutEnabled: Bool,
         isDuckAIButtonVisible: Bool,
         isContextualSheetButtonVisible: Bool
     ) -> Bool {
-        featureFlagger.isFeatureOn(.aiChatChromeShortcutIPad)
-            && isTabBarShortcutEnabled
+        isTabBarShortcutEnabled
             && (isDuckAIButtonVisible || isContextualSheetButtonVisible)
     }
 
     static func isChromeMenuButtonAvailable(isIPad: Bool, featureFlagger: FeatureFlagger) -> Bool {
-        isIPad
-            && featureFlagger.isFeatureOn(.aiChatChromeShortcutIPad)
-            && featureFlagger.isFeatureOn(.aiChatChromeMenuButtonIPad)
+        isIPad && featureFlagger.isFeatureOn(.aiChatChromeMenuButtonIPad)
     }
 
     static func isChromeMenuButtonVisible(featureFlagger: FeatureFlagger, isTabBarShortcutEnabled: Bool) -> Bool {
@@ -88,7 +83,8 @@ struct SettingsAIChatShortcutsView: View {
 
                 if shouldShowAddressBarShortcut {
                     SettingsCellView(label: UserText.aiChatSettingsEnableAddressBarToggle,
-                                     accessory: .toggle(isOn: viewModel.aiChatAddressBarEnabledBinding))
+                                     accessory: .toggle(isOn: viewModel.aiChatAddressBarEnabledBinding),
+                                     accessoryAccessibilityIdentifier: "Settings.AIChat.AddressBarToggle")
                 }
 
                 if shouldShowTabBarShortcut {
@@ -110,6 +106,7 @@ struct SettingsAIChatShortcutsView: View {
             shortcutsSection
         }
         .applySettingsListModifiers(title: UserText.settingsAiChatShortcuts, displayMode: .inline, viewModel: viewModel)
+        .accessibilityIdentifier("Settings.AIChat.Shortcuts.List")
     }
 
     @ViewBuilder
@@ -170,17 +167,11 @@ struct SettingsAIChatShortcutsView: View {
     }
 
     private var shouldShowAddressBarShortcut: Bool {
-        DuckAIChromeShortcutVisibility.isAddressBarRowVisible(
-            isIPad: UIDevice.current.userInterfaceIdiom == .pad,
-            featureFlagger: viewModel.featureFlagger
-        )
+        DuckAIChromeShortcutVisibility.isAddressBarRowVisible(isIPad: UIDevice.current.userInterfaceIdiom == .pad)
     }
 
     private var shouldShowTabBarShortcut: Bool {
-        DuckAIChromeShortcutVisibility.isSettingsRowVisible(
-            isIPad: UIDevice.current.userInterfaceIdiom == .pad,
-            featureFlagger: viewModel.featureFlagger
-        )
+        DuckAIChromeShortcutVisibility.isSettingsRowVisible(isIPad: UIDevice.current.userInterfaceIdiom == .pad)
     }
 }
 

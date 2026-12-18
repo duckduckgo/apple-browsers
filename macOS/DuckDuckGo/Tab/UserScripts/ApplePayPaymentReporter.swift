@@ -24,6 +24,11 @@ import PixelKit
 ///
 /// ContentScopeScripts' `webCompat` feature sends the messages when its `applePayPaymentRequest` setting is on.
 /// They carry only the API the page used and the result: no merchant data, amounts or URLs.
+///
+/// Page scripts can post the same messages, so the reporter fires only messages that follow a payment's order in its
+/// tab: a payment starts after the SDK loads, and a payment that started ends once. This keeps the counts to real
+/// payment flows, but a page that imitates the whole order can still add to them.
+@MainActor
 final class ApplePayPaymentReporter {
 
     enum MessageName: String, CaseIterable {
@@ -34,14 +39,52 @@ final class ApplePayPaymentReporter {
 
     private let pixelFiring: PixelFiring?
 
-    init(pixelFiring: PixelFiring? = PixelKit.shared) {
+    /// Whether the SDK loaded in this tab.
+    private var isSDKLoaded = false
+    /// The payment that started and hasn't ended, if any.
+    private var activePayment: ApplePayPaymentPixel.API?
+    /// Whether the active payment already reported a failure. A retried payment can still succeed after it.
+    private var didReportFailure = false
+    /// Whether a payment that couldn't start was reported since the last payment started.
+    private var didReportError = false
+
+    nonisolated init(pixelFiring: PixelFiring? = PixelKit.shared) {
         self.pixelFiring = pixelFiring
     }
 
-    /// Fires the pixel for a message from ContentScopeScripts. Messages with unknown values fire nothing.
+    /// Fires the pixel for a message from ContentScopeScripts. Messages with unknown values, and messages out of
+    /// a payment's order, fire nothing.
     func handle(_ messageName: MessageName, params: Any) {
-        guard let pixel = ApplePayPaymentPixel(messageName: messageName, params: params) else { return }
+        guard let pixel = ApplePayPaymentPixel(messageName: messageName, params: params), accept(pixel) else { return }
         pixelFiring?.fire(pixel, frequency: .dailyAndCount)
+    }
+
+    /// Updates the payment state for `pixel`, and returns whether it follows the payment's order.
+    private func accept(_ pixel: ApplePayPaymentPixel) -> Bool {
+        switch pixel {
+        case .sdkLoaded:
+            isSDKLoaded = true
+            return true
+        case .started(let api):
+            guard isSDKLoaded else { return false }
+            activePayment = api
+            didReportFailure = false
+            didReportError = false
+            return true
+        case .success(let api), .cancel(let api):
+            guard activePayment == api else { return false }
+            activePayment = nil
+            return true
+        case .failure(let api):
+            guard activePayment == api, !didReportFailure else { return false }
+            didReportFailure = true
+            return true
+        case .error:
+            // A payment can't start while another one is active, so an error doesn't need an active payment.
+            guard isSDKLoaded, !didReportError else { return false }
+            didReportError = true
+            return true
+        }
     }
 }
 

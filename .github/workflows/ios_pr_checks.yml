@@ -393,7 +393,6 @@ jobs:
             && 'true' || 'false' }}
 
     outputs:
-      changed_files: ${{ steps.changed-strings-files.outputs.changed_files }}
       size-report: ${{ steps.measure-size.outputs.report }}
       size-sha: ${{ steps.measure-size.outputs.sha }}
       size-base-sha: ${{ steps.measure-size.outputs.base-sha }}
@@ -478,6 +477,12 @@ jobs:
         IOS_SIZE_ARCHIVE_PATH: ${{ env.IOS_SIZE_ENABLED == 'true' && format('{0}/ios-app-size.xcarchive', runner.temp) || '' }}
       run: bash scripts/build_release_app.sh "$IOS_SIZE_ARCHIVE_PATH"
 
+    - name: Check that the String Catalogs have the strings in code
+      run: python3 ../scripts/smartling/string_catalogs.py check-extraction --platform iOS --derived-data DerivedData
+
+    - name: Check that the String Catalogs match their storyboards
+      run: python3 ../scripts/smartling/string_catalogs.py check-storyboards --platform iOS
+
     - name: Measure the iOS app size
       id: measure-size
       if: env.IOS_SIZE_ENABLED == 'true'
@@ -518,15 +523,6 @@ jobs:
         pixel-name: m_ci_apple_duration_ios_release_build
         pixel-params: |
           runner: ${{ env.RUNS_ON }}
-
-    - name: Check for changed strings files
-      id: changed-strings-files
-      run: |
-        changed_files=$(git diff --name-only HEAD -- ':(glob)**/*.strings' || true)
-        # Preserve newlines in the changed_files output
-        echo "changed_files<<EOF" >> $GITHUB_OUTPUT
-        echo "$changed_files" >> $GITHUB_OUTPUT
-        echo "EOF" >> $GITHUB_OUTPUT
 
   ios-app-size:
     name: iOS App Size
@@ -575,20 +571,6 @@ jobs:
 
       - name: Verify locale list
         run: python3 scripts/translation-pr-checks/verify_locale_list.py --platform iOS
-
-      - name: Verify string extraction to strings files
-        env:
-          CHANGED_FILES: ${{ needs.release-build.outputs.changed_files }}
-        run: |
-          # Check if any .strings files were modified during build
-          if [[ -n "$CHANGED_FILES" ]]; then
-            echo "⚠️ Uncommitted changes to .strings files detected after build. Please commit these files:"
-            echo "$CHANGED_FILES"
-            exit 1
-          else
-            echo "✅ No uncommitted changes to .strings files detected after build"
-            exit 0
-          fi
 
       - name: Verify string extraction to xcstrings files
         run: python3 scripts/translation-pr-checks/verify_string_extraction.py --platform iOS

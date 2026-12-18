@@ -217337,6 +217337,18 @@
         }
       }
     },
+    "linkMenu.attachmentFailed" : {
+      "comment" : "Message shown when Ask Duck.ai cannot attach the page from a link preview",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t attach the page"
+          }
+        }
+      }
+    },
     "mac-browser.waitlist.summary" : {
       "comment" : "Summary text for the macOS browser waitlist",
       "extractionState" : "extracted_with_value",

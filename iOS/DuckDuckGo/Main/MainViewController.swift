@@ -9419,6 +9419,21 @@ extension MainViewController: TabDelegate {
         return view.convert(card, to: nil).minY
     }
 
+    func openChatWithLongPressLink(from tab: TabViewController, pageContext: AIChatPageContextData?) {
+        guard tab === currentTab, tab.isLongPressAskDuckAIAvailable, !clearInProgress,
+              unifiedToggleInputCoordinator != nil else { return }
+        let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+        let attachment = pageContext.flatMap(UnifiedToggleInputTabAttachment.init(linkPreview:))
+        let recipient = tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
+                                       in: tabManager.tabsModel(for: tab.tabModel.mode)) {
+            $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
+            $0.tabModel.pendingPageAttachmentDraft = attachment.map { [$0] } ?? []
+            $0.tabModel.startedWithBrowserMenuAttachments = attachment != nil
+            $0.tabModel.linkPreviewAttachmentFailed = attachment == nil
+        }
+        newTabTransitions.open { selectTab(recipient.tabModel) }
+    }
+
     func openChatWithLongPressImage(from tab: TabViewController,
                                     isImageDocument: Bool,
                                     isCurrentDocument: @escaping @MainActor () -> Bool,
@@ -10093,12 +10108,14 @@ extension MainViewController: TabSwitcherDelegate {
             let tabIDs = tabSwitcher.selectedTabs.compactMap { tabSwitcher.tabsModel.get(tabAt: $0.row)?.uid }
             pendingTabSwitcherMultiSelection = (mode, Set(tabIDs))
         }
-        tabSwitcher.dismiss(animated: true) { [weak self] in
+        newTabTransitions.openClosingTabManager(dismiss: { animated, completion in
+            tabSwitcher.dismiss(animated: animated, completion: completion)
+        }) { [weak self] in
             guard let self, self.tabManager.currentBrowsingMode == mode,
                   !self.clearInProgress, self.tabSwitcherSupportsAIChatDrafts,
-                  let currentTab = self.currentTab else { return }
+                  let currentTab = self.currentTab else { return nil }
             self.setUpUnifiedToggleInputIfNeeded()
-            guard self.unifiedToggleInputCoordinator != nil else { return }
+            guard self.unifiedToggleInputCoordinator != nil else { return nil }
 
             let tabsModel = self.tabManager.tabsModel(for: mode)
             let eligibleTabs = TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs)
@@ -10107,7 +10124,7 @@ extension MainViewController: TabSwitcherDelegate {
                 return UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle, url: link.url,
                                                        source: .tabPicker, isFromTabSwitcher: true)
             }
-            guard !attachments.isEmpty else { return }
+            guard !attachments.isEmpty else { return nil }
 
             let chatURL = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
             let source = self.fireAIChatEntryPointPixel(source: .tabSwitcher, opensNewTab: true, hasPrompt: false)
@@ -10115,10 +10132,10 @@ extension MainViewController: TabSwitcherDelegate {
                                                 in: tabsModel) {
                 $0.tabModel.duckAIEntrySource = source
                 $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
-                $0.tabModel.pendingTabSwitcherDraft = attachments
-                $0.tabModel.startedWithTabSwitcherAttachments = true
+                $0.tabModel.pendingPageAttachmentDraft = attachments
+                $0.tabModel.startedWithBrowserMenuAttachments = true
             }
-            self.newTabTransitions.open { self.selectTab(recipient.tabModel) }
+            return { self.selectTab(recipient.tabModel) }
         }
     }
 
@@ -10569,6 +10586,7 @@ extension MainViewController: TabManagerFireModeDelegate {
 extension MainViewController: FireExecutorDelegate {
     
     func willStartBurning(fireRequest: FireRequest) {
+        tabManager.longPressLinkAttachmentManager.willStartBurning(fireRequest: fireRequest)
         searchPageHeaderMemory.clear()
         switch fireRequest.trigger {
         case .manualFire:

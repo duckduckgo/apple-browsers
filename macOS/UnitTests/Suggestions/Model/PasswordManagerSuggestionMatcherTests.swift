@@ -43,19 +43,21 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
         super.tearDown()
     }
 
-    func testWhenFewerThanFiveCharactersAreTyped_ThenTheCatalogIsNotQueried() {
+    func testWhenFewerThanFourCharactersAreTyped_ThenTheCatalogIsNotQueried() {
         let matcher = PasswordManagerSuggestionMatcher {
-            XCTFail("Matching should only start at five characters")
+            XCTFail("Matching should only start at four characters")
             return nil
         }
 
-        XCTAssertNil(matcher.match(query: "1pas", in: .phrases("1password")))
-        XCTAssertNil(matcher.match(query: "1 pas", in: .phrases("1password")))
+        XCTAssertNil(matcher.match(query: "1pa", in: .phrases("1password")))
+        XCTAssertNil(matcher.match(query: "1 pa", in: .phrases("1password")))
     }
 
-    func testFromFiveCharactersOnward_ThenTheEntireQueryMustMatchTheNamePrefix() {
+    func testFromFourCharactersOnward_ThenTheEntireQueryMustMatchTheNamePrefix() {
         let result = SuggestionResult.phrases("1password")
 
+        XCTAssertEqual(matcher.match(query: "1pas", in: result), onePassword)
+        XCTAssertEqual(matcher.match(query: "1 pas", in: result), onePassword)
         XCTAssertEqual(matcher.match(query: "1pass", in: result), onePassword)
         XCTAssertEqual(matcher.match(query: "1passw", in: result), onePassword)
         XCTAssertNil(matcher.match(query: "1passwz", in: result))
@@ -121,11 +123,11 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
         XCTAssertEqual(matcher.match(query: "1passw", in: .phrases("1passkey", "1password")), onePassword)
     }
 
-    func testWhenTheNameIsShorterThanFiveCharacters_ThenEvenTheFullNameDoesNotMatch() throws {
-        try catalog.add(.nordPass, name: "Nord")
+    func testWhenTheNameIsFourCharacters_ThenOnlyTheFullNameMatches() throws {
+        let nord = try catalog.add(.nordPass, name: "Nord")
 
         XCTAssertNil(matcher.match(query: "nor", in: .phrases("nord")))
-        XCTAssertNil(matcher.match(query: "nord", in: .phrases("nord")))
+        XCTAssertEqual(matcher.match(query: "nord", in: .phrases("nord")), nord)
     }
 
     func testWhenTheExtensionIsNotAPasswordManager_ThenNothingMatches() throws {

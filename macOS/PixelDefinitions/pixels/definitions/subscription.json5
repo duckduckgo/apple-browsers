@@ -227,12 +227,12 @@
             {
                 "key": "d",
                 "type": "string",
-                "description": "Error Type: com.duckduckgo.subscription.StripePurchaseFlowError"
+                "description": "Error Type: com.duckduckgo.subscription.StoreError"
             },
             {
                 "key": "e",
                 "type": "string",
-                "description": "Error Code: 12700, 12701, 12702, 12703, 12704, 12705, 12706"
+                "description": "Error Code: 12201, 12202, 12203, 12204, 12205"
             },
             {
                 "keyPattern": "^ud[0-9]?$",

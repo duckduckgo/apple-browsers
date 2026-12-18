@@ -610,7 +610,8 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         let focusedPage = makeNewTabPage(homePageMessagesConfiguration: makeConfiguration())
 
         // WHEN
-        focusedPage.viewDidAppear(false)
+        focusedPage.beginAppearanceTransition(true, animated: false)
+        focusedPage.endAppearanceTransition()
 
         // THEN
         XCTAssertFalse(focusedPage.isPresentingOnboardingDialog)

@@ -4000,6 +4000,8 @@ class MainViewController: UIViewController {
         } else if !tabManager.currentTabsModel.allowsEmpty {
             attachHomeScreen()
         } else {
+            // The last Fire tab can close itself mid-drag. There's no page to return to.
+            tabSwitcherSwipeUpTransition.discardDrag()
             showTabSwitcher()
         }
     }

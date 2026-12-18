@@ -550,6 +550,11 @@ final class TabSwitcherSwipeUpTransition: NSObject {
 
     // MARK: - Cancel
 
+    func discardDrag() {
+        guard phase == .dragging else { return }
+        tearDownOverlay()
+    }
+
     private func cancel(velocity: CGFloat, returningTo neighbor: NeighboringTab? = nil) {
         phase = .returning
         previewTask?.cancel()

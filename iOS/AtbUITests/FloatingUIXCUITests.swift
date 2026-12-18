@@ -318,6 +318,36 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
     }
 
+    func verifyLastFireTabClosesDuringSwipe() {
+        relaunchForSwipeTest(isEnabled: true)
+        openNewTab(fire: true)
+        openPage(path: "/fire-opener", heading: "Fire opener")
+        app.buttons["Open child"].tap()
+        let close = app.webViews.buttons["Close child"]
+        XCTAssertTrue(close.waitForExistence(timeout: timeout))
+
+        // Only a page-opened tab can close itself. Leave the child as the sole Fire tab.
+        tabSwitcherButton.tap()
+        let closeOpener = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", "TabSwitcher.Tab.Close", "Fire opener")).firstMatch
+        XCTAssertTrue(closeOpener.waitForHittable(timeout: timeout))
+        closeOpener.tap()
+        XCTAssertTrue(closeOpener.waitForNonExistence(timeout: timeout))
+        let done = element(withIdentifier: AccessibilityID.tabSwitcherDone)
+        done.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: timeout))
+
+        // A short drag would normally cancel. Hold it across window.close().
+        let start = searchField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        close.tap()
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -25)),
+                    withVelocity: .slow, thenHoldForDuration: 5)
+
+        XCTAssertTrue(app.buttons["New Fire Tab"].waitForHittable(timeout: timeout))
+        XCTAssertTrue(done.exists)
+        XCTAssertFalse(done.isEnabled)
+    }
+
     func verifyBrowserChromeLongPressMenus() {
         searchField.press(forDuration: 0.8)
 
@@ -2161,9 +2191,9 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
     }
 
-    private func openNewTab(file: StaticString = #filePath, line: UInt = #line) {
+    private func openNewTab(fire: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         tabSwitcherButton.press(forDuration: 0.8)
-        let newTabButton = app.buttons["New Tab"]
+        let newTabButton = app.buttons[fire ? "New Fire Tab" : "New Tab"]
         XCTAssertTrue(newTabButton.waitForHittable(timeout: timeout), file: file, line: line)
         newTabButton.tap()
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout), file: file, line: line)
@@ -2288,6 +2318,18 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
         server["/swipe-two"] = { _ in
             .ok(.html(Self.swipeTwoHTML))
+        }
+        server["/fire-opener"] = { _ in
+            .ok(.html("""
+            <meta name="viewport" content="width=device-width"><title>Fire opener</title>
+            <h1>Fire opener</h1><button onclick="window.open('/fire-child')">Open child</button>
+            """))
+        }
+        server["/fire-child"] = { _ in
+            .ok(.html("""
+            <meta name="viewport" content="width=device-width"><title>Fire child</title>
+            <h1>Fire child</h1><button onclick="setTimeout(() => window.close(), 3000)">Close child</button>
+            """))
         }
         for index in 1...Page.favoriteCount {
             let favoriteIndex = index
@@ -2761,6 +2803,7 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testTabSwitcherSwipeUpWhileMenuTipIsVisible() { verifyTabSwitcherSwipeUpWhileMenuTipIsVisible() }
     func testTabSwitcherSwipeUpGestureDisabled() { verifyTabSwitcherSwipeUpGesture(isEnabled: false) }
     func testTabSwitcherSwipeUpCancellationAndAdjacentTabs() { verifyTabSwitcherSwipeUpCancellationAndAdjacentTabs() }
+    func testLastFireTabClosesDuringSwipe() { verifyLastFireTabClosesDuringSwipe() }
     func testBrowserChromeLongPressMenus() { verifyBrowserChromeLongPressMenus() }
     func testAddressBarButtonMenus() { verifyAddressBarButtonMenus() }
     func testBrowserChromeInLandscape() { verifyBrowserChromeInLandscape() }

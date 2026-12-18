@@ -148,9 +148,8 @@ private extension XCUIApplication {
     }
 
     func resetAutofillData() {
-        debugMenu.click()
-        menuItems["MainMenu.resetData"].hover()
-        menuItems["MainMenu.resetSecureVaultData"].clickAfterExistenceTestSucceeds()
+        revealDebugMenuItem(AccessibilityIdentifiers.debugMenuResetSecureVaultData, in: AccessibilityIdentifiers.debugMenuResetData)
+            .clickAfterExistenceTestSucceeds()
     }
 
     func openAutofillTestPage(_ page: AutofillTestPage) {

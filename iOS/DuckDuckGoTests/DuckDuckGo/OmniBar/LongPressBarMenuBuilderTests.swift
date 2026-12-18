@@ -19,6 +19,7 @@
 
 import UIKit
 import XCTest
+import AppStatistics
 @testable import DuckDuckGo
 @testable import AppTelemetry
 import DesignResourcesKitIcons

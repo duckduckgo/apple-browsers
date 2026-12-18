@@ -131,12 +131,20 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
 
     @MainActor
     func testGetConfigFlagsFileAttachmentsUnavailableOnlyWithoutAttachmentLimits() async throws {
+        configProvider.isPdfInspectionEnabled = true
         var config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
         XCTAssertEqual(config.fileAttachmentsUnavailable, true)
 
         modelsProvider.attachmentLimits = .init(files: nil, images: nil, tabs: nil)
         config = try await messageHelper.handleMessage(named: .getConfig)
         XCTAssertEqual(config.fileAttachmentsUnavailable, false)
+    }
+
+    @MainActor
+    func testGetConfigOmitsFileAttachmentsUnavailableWhenTheFlagIsOff() async throws {
+        configProvider.isPdfInspectionEnabled = false
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertNil(config.fileAttachmentsUnavailable)
     }
 
     @MainActor

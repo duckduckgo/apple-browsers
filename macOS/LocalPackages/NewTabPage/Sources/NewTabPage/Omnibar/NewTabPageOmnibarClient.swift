@@ -235,7 +235,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePerTabModelPick: configProvider.isModelPickPerTab,
             imageGenerationModelId: perTabImageGenerationModelId,
             promptSuggestions: configProvider.promptSuggestions,
-            fileAttachmentsUnavailable: modelsProvider.map { $0.attachmentLimits == nil },
+            fileAttachmentsUnavailable: configProvider.isPdfInspectionEnabled ? modelsProvider.map { $0.attachmentLimits == nil } : nil,
             enablePdfInspection: configProvider.isPdfInspectionEnabled ? true : nil
         )
     }
@@ -370,7 +370,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePerTabModelPick: configProvider.isModelPickPerTab,
             imageGenerationModelId: perTabImageGenerationModelId,
             promptSuggestions: configProvider.promptSuggestions,
-            fileAttachmentsUnavailable: modelsProvider.map { $0.attachmentLimits == nil },
+            fileAttachmentsUnavailable: configProvider.isPdfInspectionEnabled ? modelsProvider.map { $0.attachmentLimits == nil } : nil,
             enablePdfInspection: configProvider.isPdfInspectionEnabled ? true : nil
         )
         pushMessage(named: MessageName.onConfigUpdate.rawValue, params: config)

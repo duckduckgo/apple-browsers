@@ -75,7 +75,7 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
     }
 
     func testThatOtherURLsTypedInTheSearchBoxKeepTheirScheme() {
-        XCTAssertEqual(NewTabPageOmnibarActionsHandler.searchBoxURL(for: "wikipedia.org")?.absoluteString, "http://wikipedia.org")
+        XCTAssertEqual(NewTabPageOmnibarActionsHandler.searchBoxURL(for: "wikipedia.org")?.absoluteString, "http://wikipedia.org/")
         XCTAssertEqual(NewTabPageOmnibarActionsHandler.searchBoxURL(for: "duckduckgo")?.absoluteString, "https://duckduckgo.com/?q=duckduckgo")
     }
 

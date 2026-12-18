@@ -1,9 +1,0 @@
-/* Bundle display name */
-"CFBundleDisplayName" = "PacketTunnelProvider";
-
-/* Bundle name */
-"CFBundleName" = "PacketTunnelProvider";
-
-/* Copyright (human-readable) */
-"NSHumanReadableCopyright" = "Autorių teisės © „DuckDuckGo“, 2023. Visos teisės saugomos.";
-

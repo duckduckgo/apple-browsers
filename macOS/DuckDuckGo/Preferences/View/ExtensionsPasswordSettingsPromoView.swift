@@ -18,7 +18,6 @@
 
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import PreferencesUI_macOS
 import RemoteMessaging
 import SwiftUI
 import SwiftUIExtensions
@@ -52,17 +51,11 @@ struct ExtensionsPasswordSettingsPromoView: View {
                 buttons
                     .padding(.top, Metrics.buttonsTopPadding)
             }
-            // Keeps the text clear of the close button.
-            .padding(.trailing, Metrics.textTrailingPadding)
         }
         .padding(Metrics.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardShape.fill(Color(designSystemColor: .containerFillPrimary, palette: palette)))
         .overlay(cardShape.strokeBorder(Color(designSystemColor: .surfaceDecorationPrimary, palette: palette), lineWidth: Metrics.borderWidth))
-        .overlay(alignment: .topTrailing) {
-            CloseButton(icon: NSImage(resource: .close), size: Metrics.closeButtonSize, action: onDismiss)
-                .padding(Metrics.closeButtonPadding)
-        }
     }
 
     private var cardShape: RoundedRectangle {
@@ -149,10 +142,7 @@ struct ExtensionsPasswordSettingsPromoView: View {
         static let extensionIconSize: CGFloat = 40
         static let fontSize: CGFloat = 13
         static let textSpacing: CGFloat = 4
-        static let textTrailingPadding: CGFloat = 16
         static let buttonsTopPadding: CGFloat = 12
         static let buttonSpacing: CGFloat = 10
-        static let closeButtonSize: CGFloat = 16
-        static let closeButtonPadding: CGFloat = 12
     }
 }

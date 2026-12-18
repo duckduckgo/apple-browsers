@@ -194,7 +194,7 @@ extension TabViewController {
         let controller = preview.controller ?? backgroundPage
         let page = controller?.makeMultiTabAttachmentPage()
         let selected = page?.state()
-        main.tabManager.startLongPressLinkAttachment(from: tabModel, page: controller) { [weak self, weak main] in
+        main.tabManager.longPressLinkAttachmentManager.start(from: tabModel, page: controller) { [weak self, weak main] in
             defer {
                 if !Task.isCancelled {
                     backgroundPage?.webView.stopLoading()

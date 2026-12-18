@@ -100,21 +100,6 @@ protocol TrackerAnimationSuppressing {
 
 class TabManager: TabManaging, TrackerAnimationSuppressing {
 
-    private struct LongPressLinkAttachment {
-        let id: UUID
-        let mode: BrowsingMode
-        let page: TabViewController?
-        let task: Task<Void, Never>
-
-        @MainActor
-        func cancel(keeping reusedPage: TabViewController? = nil) {
-            task.cancel()
-            if let page, page !== reusedPage {
-                page.prepareForDataClearing()
-            }
-        }
-    }
-
     private let tabsModelProvider: TabsModelProviding
     private var fireModeCapability: FireModeCapable {
         FireModeCapability.create()
@@ -148,9 +133,10 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         tabsModelProvider.aggregateTabsModel
     }
     
+    let longPressLinkAttachmentManager: LongPressLinkAttachmentManager
+
     private var tabControllerCache = [TabViewController]()
     private var tabAttachmentReservations: [ObjectIdentifier: Set<UUID>] = [:]
-    @MainActor private var longPressLinkAttachments: [ObjectIdentifier: LongPressLinkAttachment] = [:]
     /// Page-opened tabs added in the background: their web view already belongs to the page, so they can't be rebuilt.
     private var tabsAwaitingFirstSelection: Set<ObjectIdentifier> = []
     private let tabAttachmentControllerChanges = PassthroughSubject<Void, Never>()
@@ -325,6 +311,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.duckAiFireModeStorageHandler = duckAiFireModeStorageHandler
         self.usageContextProvider = usageContextProvider
         self.tabsModelProvider = tabsModelProvider
+        self.longPressLinkAttachmentManager = LongPressLinkAttachmentManager()
         self.previewsSource = previewsSource
         self.interactionStateSource = interactionStateSource
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -459,25 +446,6 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     private static func isEligibleForBrowserToolClose(_ tab: Tab) -> Bool {
         guard tab.mode == .normal, let url = tab.link?.url, let scheme = url.scheme?.lowercased() else { return false }
         return (scheme == "http" || scheme == "https") && !url.isDuckAIURL
-    }
-
-    @MainActor
-    func startLongPressLinkAttachment(from source: Tab,
-                                      page: TabViewController?,
-                                      operation: @escaping @MainActor () async -> Void) {
-        let sourceID = ObjectIdentifier(source)
-        let id = UUID()
-        let task = Task { @MainActor [weak self] in
-            defer {
-                if self?.longPressLinkAttachments[sourceID]?.id == id {
-                    self?.longPressLinkAttachments[sourceID] = nil
-                }
-            }
-            guard !Task.isCancelled else { return }
-            await operation()
-        }
-        let attachment = LongPressLinkAttachment(id: id, mode: source.mode, page: page, task: task)
-        longPressLinkAttachments.updateValue(attachment, forKey: sourceID)?.cancel(keeping: page)
     }
 
     @MainActor
@@ -945,7 +913,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     @MainActor
     private func removeFromCache(_ controller: TabViewController) {
-        longPressLinkAttachments.removeValue(forKey: ObjectIdentifier(controller.tabModel))?.cancel()
+        longPressLinkAttachmentManager.cancel(from: controller.tabModel)
         controller.imageLongPressMenu?.cancelPhotoSaves()
         controller.detachBrowserTools()
         if controllerPendingTerminationRecovery === controller {
@@ -1091,25 +1059,6 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
             perform()
         } else {
             DispatchQueue.main.sync(execute: perform)
-        }
-    }
-
-    @MainActor
-    func cancelLongPressLinkAttachments(for scope: FireRequest.Scope) {
-        let mode: BrowsingMode?
-        switch scope {
-        case .all:
-            mode = nil
-        case .normalMode:
-            mode = .normal
-        case .fireMode:
-            mode = .fire
-        case .tab(let viewModel):
-            // Link pages in the same mode use the same website data store.
-            mode = viewModel.tab.mode
-        }
-        for (sourceID, attachment) in longPressLinkAttachments where mode == nil || attachment.mode == mode {
-            longPressLinkAttachments.removeValue(forKey: sourceID)?.cancel()
         }
     }
 

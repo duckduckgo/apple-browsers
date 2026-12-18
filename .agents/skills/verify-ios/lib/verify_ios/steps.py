@@ -30,6 +30,7 @@ IDS = {
 # The tab switcher ships in two layouts that alternate between runs.
 NEW_TAB = ['role=button label="New Tab"', 'label="Add 24"']
 DONE = ["id=TabSwitcher.Button.Done", 'role=button label="Done"']
+SETTINGS_DONE = "id=Settings.Button.Done"
 FIXTURE_TAB = 'label="Open \\"verify-ios fixture\\" at 127.0.0.1" nth=0'
 
 
@@ -524,9 +525,9 @@ def open_settings(ios):
     dismiss_address_bar(ios)
     ios.tap(BROWSING_MENU[ios.device])
     ios.tap('role=button label="Settings"')
-    if not ios.exists('role=button label="Done"', 5):
+    if not ios.exists(SETTINGS_DONE, 5):
         ios.tap('role=button label="Settings"')
-    ios.wait('role=button label="Done"', "visible", 10)
+    ios.wait(SETTINGS_DONE, "visible", 10)
 
 
 def open_sync_settings(ios):
@@ -626,13 +627,13 @@ def close_settings(ios):
     """From Settings or a screen one level inside it (Sync & Backup): back, then Done, to the browser."""
     if ios.exists("id=BackButton", 1):
         ios.tap("id=BackButton")
-    ios.wait('role=button label="Done"', "visible", 10)
+    ios.wait(SETTINGS_DONE, "visible", 10)
     try:
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     except Failed as e:
         if runner_code(e) != "MATCHES_CHANGED":
             raise
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     ios.wait("id=searchEntry", "exists", 10)
 
 

@@ -1,6 +1,6 @@
 ---
 name: verify-pixel-privacy
-description: Checks new or changed pixels and wide events on iOS, macOS or in SharedPackages against the shared pixel privacy checklist, writes the self-assessment into the PR description and decides whether and where to apply the privacy triage label. Use whenever a change touches iOS/PixelDefinitions, macOS/PixelDefinitions or code that fires pixels, before opening or marking ready a PR, and on each PR of a stack. Not for running the app or unit tests.
+description: Use when a change adds or changes a pixel or wide event, before its PR is ready. Checks it against the shared pixel privacy checklist, writes the self-assessment and decides where the privacy triage label goes.
 ---
 
 # Verify pixel privacy (iOS and macOS)

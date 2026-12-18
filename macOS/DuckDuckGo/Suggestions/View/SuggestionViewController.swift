@@ -60,8 +60,6 @@ final class SuggestionViewController: NSViewController {
     }
 
     private let sectionDividerRowHeight: CGFloat = 14
-    /// The card plus the gap below it.
-    private let passwordManagerPromoRowHeight: CGFloat = 59
     private let scrollViewBottomInset: CGFloat = 3
 
     required init?(coder: NSCoder) {
@@ -653,7 +651,7 @@ extension SuggestionViewController: NSTableViewDelegate {
             return sectionDividerRowHeight
         }
         if case .passwordManagerPromo = suggestionContainerViewModel.rowContent(at: row) {
-            return passwordManagerPromoRowHeight
+            return PasswordManagerPromoSuggestionCellView.rowHeight
         }
         let barStyleProvider = themeManager.theme.addressBarStyleProvider
         return barStyleProvider.sizeForSuggestionRow(isHomePage: suggestionContainerViewModel.isHomePage)

@@ -28,7 +28,7 @@ It's marked as a safety switch, so check it's no longer needed.
 
 ## Cleanup
 
-$reason Remove the flag yourself, or pick an Auto Removal option to get a PR opened for you.
+$recommendation Remove the flag yourself, or pick an Auto Removal option to get a PR opened for you.
 
 $postpone, or mark the flag as permanent (Is permanent: True) if it's here to stay.
 

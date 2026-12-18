@@ -50,7 +50,8 @@ def cleanup_notice(task: RegistryTask, case: FlagCase, template: str, date: date
         fields["change"] = f", {change}" if change else ""
         fields["safety"] = " " + TEMPLATES["Safety switch"].substitute() if task.is_safety_switch else ""
     age = f"{(today - date).days // 7} weeks"
-    reason = TEMPLATES[template].substitute(flag=html.escape(case.name), platform=html.escape(case.platform),
-                                            date=date, age=age, **fields)
-    text = TEMPLATES["Cleanup"].substitute(reason=reason, postpone=POSTPONE)
+    recommendation = TEMPLATES[template].substitute(
+        flag=html.escape(case.name), platform=html.escape(case.platform), date=date, age=age, **fields
+    )
+    text = TEMPLATES["Cleanup"].substitute(recommendation=recommendation, postpone=POSTPONE)
     return notice(task, case.name, case.platform, text, date)

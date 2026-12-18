@@ -84,6 +84,7 @@ final class WebNotificationsHandler: NSObject, Subfeature {
     private let notificationService: WebNotificationService
     private let iconFetcher: NotificationIconFetching
     private let featureFlagger: FeatureFlagger
+    private let applePayPaymentReporter: ApplePayPaymentReporter
 
     /// The webView associated with this handler's tab, set by `WebNotificationsTabExtension`.
     weak var webView: WKWebView?
@@ -100,11 +101,13 @@ final class WebNotificationsHandler: NSObject, Subfeature {
     init(tabUUID: String,
          notificationService: WebNotificationService = UNUserNotificationCenter.current(),
          iconFetcher: NotificationIconFetching = NotificationIconFetcher(),
-         featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger) {
+         featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger,
+         applePayPaymentReporter: ApplePayPaymentReporter = ApplePayPaymentReporter()) {
         self.tabUUID = tabUUID
         self.notificationService = notificationService
         self.iconFetcher = iconFetcher
         self.featureFlagger = featureFlagger
+        self.applePayPaymentReporter = applePayPaymentReporter
         super.init()
     }
 
@@ -115,6 +118,13 @@ final class WebNotificationsHandler: NSObject, Subfeature {
     // MARK: - Subfeature Handler
 
     func handler(forMethodNamed methodName: String) -> Subfeature.Handler? {
+        // The webCompat feature also sends Apple Pay messages, and only one subfeature can handle a feature name.
+        if let applePayMessage = ApplePayPaymentReporter.MessageName(rawValue: methodName) {
+            return { [weak self] params, _ in
+                self?.applePayPaymentReporter.handle(applePayMessage, params: params)
+                return nil
+            }
+        }
         switch MessageNames(rawValue: methodName) {
         case .showNotification:
             return { [weak self] params, original in

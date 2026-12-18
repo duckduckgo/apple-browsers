@@ -35,10 +35,8 @@ TASK_FIELDS = ",".join([
 # Older tasks label the line "Owner:", or leave the label plain; with several people on it, the first one is the owner.
 # The label must start a line or follow a tag, so labels like "Product Owner:" don't count.
 AUTHOR_LABEL = r'(?:^|>|\n)\s*(?:<strong>)?\s*(?:Author|Owner):\s*(?:</strong>)?\s*'
-# Some tasks link the author's profile instead of mentioning them; the profile URL ends in the user's gid.
 AUTHOR_MENTION = re.compile(AUTHOR_LABEL + r'<a [^>]*data-asana-gid="(\d+)"[^>]*data-asana-type="user"'
-                            r'|' + AUTHOR_LABEL + r'<a [^>]*data-asana-type="user"[^>]*data-asana-gid="(\d+)"'
-                            r'|' + AUTHOR_LABEL + r'<a [^>]*href="[^"]*/profile/(\d+)"')
+                            r'|' + AUTHOR_LABEL + r'<a [^>]*data-asana-type="user"[^>]*data-asana-gid="(\d+)"')
 
 
 class AsanaError(RuntimeError):
@@ -67,7 +65,7 @@ def registry_section(task: dict) -> Optional[str]:
 
 def author_gid(html_notes: str) -> Optional[str]:
     match = AUTHOR_MENTION.search(html_notes or "")
-    return next(gid for gid in match.groups() if gid) if match else None
+    return (match.group(1) or match.group(2)) if match else None
 
 
 def registry_task(task: dict, fallback_owner_gid: Optional[str]) -> RegistryTask:

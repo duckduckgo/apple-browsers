@@ -136,7 +136,7 @@
     "m_ios_dbp_optout_stage_condition-found": {
         "description": "Fired when DBP runs a condition action and its expectation is met",
         "owners": ["samsymons", "quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -405,7 +405,7 @@
     "m_ios_dbp_optout_stage_condition-not-found": {
         "description": "Fired when DBP runs a condition action and its expectation is not met",
         "owners": ["samsymons", "quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",

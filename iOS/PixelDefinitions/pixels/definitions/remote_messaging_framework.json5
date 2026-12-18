@@ -285,7 +285,7 @@
     "m_remote_message_image_load_success": {
         "description": "Triggered when a remote message image is successfully loaded and displayed",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -299,7 +299,7 @@
     "m_remote_message_image_load_failed": {
         "description": "Triggered when a remote message image fails to load",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -313,7 +313,7 @@
     "m_remote_message_card_image_load_success": {
         "description": "Triggered when a per-card remote message image is successfully loaded and displayed within a card-style remote message",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -332,7 +332,7 @@
     "m_remote_message_card_image_load_failed": {
         "description": "Triggered when a per-card remote message image fails to load within a card-style remote message",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",

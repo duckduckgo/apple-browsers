@@ -419,7 +419,7 @@
     "m_mac_dbp_optout_stage_condition-found": {
         "description": "Fired at the condition-found stage of an opt-out attempt.",
         "owners": ["quanganhdo", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -438,7 +438,7 @@
     "m_mac_dbp_optout_stage_condition-not-found": {
         "description": "Fired when DBP runs a condition action and its expectation is not met",
         "owners": ["samsymons", "quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",

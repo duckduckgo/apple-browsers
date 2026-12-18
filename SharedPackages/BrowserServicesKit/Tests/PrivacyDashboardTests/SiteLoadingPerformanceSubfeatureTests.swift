@@ -22,6 +22,7 @@ import PixelKit
 import WebKit
 import BrowserServicesKitTestsUtils
 
+@MainActor
 final class SiteLoadingPerformanceSubfeatureTests: XCTestCase {
 
     private struct FiredPixel {
@@ -59,7 +60,7 @@ final class SiteLoadingPerformanceSubfeatureTests: XCTestCase {
                 "domContentLoaded": 961.0
             ]
         ]
-        let message = await WKScriptMessage.mock(name: "expandedPerformanceMetricsResult", body: payload)
+        let message = WKScriptMessage.mock(name: "expandedPerformanceMetricsResult", body: payload)
 
         _ = try await subfeature.expandedPerformanceMetricsResult(params: payload, original: message)
 
@@ -88,7 +89,7 @@ final class SiteLoadingPerformanceSubfeatureTests: XCTestCase {
             pixelFire: { _, _ in fired += 1 }
         )
         let bogus = "not a dictionary"
-        let message = await WKScriptMessage.mock(name: "expandedPerformanceMetricsResult", body: bogus)
+        let message = WKScriptMessage.mock(name: "expandedPerformanceMetricsResult", body: bogus)
 
         _ = try await subfeature.expandedPerformanceMetricsResult(params: bogus, original: message)
 
@@ -102,7 +103,7 @@ final class SiteLoadingPerformanceSubfeatureTests: XCTestCase {
             pixelFire: { _, _ in fired += 1 }
         )
         let payload = ["other": "value"]
-        let message = await WKScriptMessage.mock(name: "expandedPerformanceMetricsResult", body: payload)
+        let message = WKScriptMessage.mock(name: "expandedPerformanceMetricsResult", body: payload)
 
         _ = try await subfeature.expandedPerformanceMetricsResult(params: payload, original: message)
 
@@ -116,7 +117,6 @@ final class SiteLoadingPerformanceSubfeatureTests: XCTestCase {
         override var url: URL? { stubbedURL }
     }
 
-    @MainActor
     private func firePixels(reportsBenchmarkSiteLCP: Bool,
                             pageURL: String,
                             metrics: [String: Any] = ["largestContentfulPaint": 1234.0]) async throws -> [FiredPixel] {
@@ -137,7 +137,6 @@ final class SiteLoadingPerformanceSubfeatureTests: XCTestCase {
         return fired
     }
 
-    @MainActor
     func testWhenBenchmarkHomepageLoadsThenBenchmarkLCPPixelIsFiredUnsampledWithoutTheSite() async throws {
         let fired = try await firePixels(reportsBenchmarkSiteLCP: true, pageURL: "https://www.reddit.com/")
 
@@ -147,21 +146,18 @@ final class SiteLoadingPerformanceSubfeatureTests: XCTestCase {
         XCTAssertEqual(benchmarkPixel.event.parameters, ["largest_contentful_paint_ms": "1234"])
     }
 
-    @MainActor
     func testWhenBenchmarkSiteLCPIsNotReportedThenOnlyThePerformancePixelIsFired() async throws {
         let fired = try await firePixels(reportsBenchmarkSiteLCP: false, pageURL: "https://www.reddit.com/")
 
         XCTAssertEqual(fired.map(\.event.name), ["site_loading_performance"])
     }
 
-    @MainActor
     func testWhenPageIsNotABenchmarkHomepageThenOnlyThePerformancePixelIsFired() async throws {
         let fired = try await firePixels(reportsBenchmarkSiteLCP: true, pageURL: "https://www.reddit.com/r/swift")
 
         XCTAssertEqual(fired.map(\.event.name), ["site_loading_performance"])
     }
 
-    @MainActor
     func testWhenMetricsHaveNoLCPThenOnlyThePerformancePixelIsFired() async throws {
         let fired = try await firePixels(reportsBenchmarkSiteLCP: true,
                                          pageURL: "https://www.reddit.com/",

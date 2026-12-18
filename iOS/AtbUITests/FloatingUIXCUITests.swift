@@ -196,6 +196,26 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
     }
 
+    func verifyTabSwitcherFromFocusedDuckAIInput() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-launchProfile", #"{"duckAI.enabled":true,"duckAI.searchInput":true}"#,
+            "-ff.unifiedToggleInputDuckAIAtBottomForTopBar", "true",
+            "-experiment.unifiedToggleInputDuckAIAtBottomForTopBar", "treatment",
+        ])
+        searchField.tap()
+        let duckAI = element(withIdentifier: "AddressBar.Button.DuckAI")
+        XCTAssertTrue(duckAI.waitForHittable(timeout: timeout))
+        duckAI.tap()
+        let tabs = app.buttons["FocusedInput.TopBar.Button.Tabs"]
+        XCTAssertTrue(tabs.waitForHittable(timeout: timeout))
+        tabs.tap()
+        let done = element(withIdentifier: AccessibilityID.tabSwitcherDone)
+        XCTAssertTrue(done.waitForHittable(timeout: timeout))
+        done.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+    }
+
     func verifyTabSwitcherTransitions() {
         tabSwitcherButton.tap()
 
@@ -1271,7 +1291,7 @@ class FloatingUIXCUITestCase: XCTestCase {
     }
 
     func verifyTabSwitcherSwipeUpWhileMenuTipIsVisible() {
-        let menuTip = openPageWithMenuTip(additionalArguments: ["-ff.tabSwitcherSwipeUpGesture", "true"])
+        let menuTip = openPageWithMenuTip(additionalArguments: ["-ff.tabSwitcherSwipeUpGesture", "true", "-disableAnimations", "true"])
         // The tip covers the address bar, leaving the bottom toolbar exposed.
         let start = tabSwitcherButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -app.frame.height * 0.6)))
@@ -2677,6 +2697,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     func testExistingSearchReplacementWithToggleDisabled() { verifyExistingSearchReplacement(toggleEnabled: false) }
 
     func testUnifiedToggleInputTransitions() { verifyUnifiedToggleInputTransitions() }
+    func testTabSwitcherFromFocusedDuckAIInput() { verifyTabSwitcherFromFocusedDuckAIInput() }
     func testTabSwitcherTransitions() { verifyTabSwitcherTransitions() }
     func testBrowserChromeLongPressMenus() { verifyBrowserChromeLongPressMenus() }
     func testAddressBarButtonMenus() { verifyAddressBarButtonMenus() }

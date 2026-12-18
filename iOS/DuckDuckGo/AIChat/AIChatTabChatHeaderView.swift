@@ -660,6 +660,15 @@ final class AIChatTabChatHeaderView: UIView {
 
         applyState()
         updateButtonShadows()
+
+        if case .standard = layout {
+            leadingButton?.accessibilityIdentifier = "AIChat.Header.Button.CloseTab"
+        }
+        freePlanLabel.accessibilityIdentifier = "AIChat.Header.Plan"
+        upgradeLabel.accessibilityIdentifier = "AIChat.Header.Upgrade"
+        chatListButton.accessibilityIdentifier = "AIChat.Header.Button.RecentChats"
+        newChatButton.accessibilityIdentifier = "AIChat.Header.Button.New"
+        tabSwitcherButton.accessibilityIdentifier = "AIChat.Header.Button.TabSwitcher"
     }
 
     private func makeIconButton(image: DesignSystemImage, accessibilityLabel: String, action: Selector,

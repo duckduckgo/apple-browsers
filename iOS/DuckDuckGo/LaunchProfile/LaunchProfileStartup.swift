@@ -56,7 +56,8 @@ enum LaunchProfileStartup {
             appConfigurationDefaults: UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults(),
             aiChatDebugSettings: AIChatDebugSettings(),
             statistics: StatisticsUserDefaults(),
-            appKeyValueStore: { try AppKeyValueFileStoreService().keyValueFilesStore }
+            appKeyValueStore: { try AppKeyValueFileStoreService().keyValueFilesStore },
+            domainsProtectionStore: DomainsProtectionUserDefaultsStore()
         ))
     }
 

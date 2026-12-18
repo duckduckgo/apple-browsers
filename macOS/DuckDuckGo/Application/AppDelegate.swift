@@ -373,6 +373,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         aiChatTabManaging: windowControllersManager,
         entryPointReporter: AIChatEntryPointReporter(sourceHandler: aiChatConversationSourceHandler)
     )
+    /// The one action every chat import entry point calls.
+    private(set) lazy var aiChatImportAction: AIChatImportOpening = AIChatImportAction(
+        featureFlagger: featureFlagger,
+        aiChatMenuConfiguration: aiChatMenuConfiguration,
+        tabOpener: aiChatTabOpener
+    )
     /// App-scoped mailbox that carries the surface that opened a Duck.ai chat to the conversation pixels.
     /// Open surfaces stamp it via `NSApp.delegateTyped.aiChatConversationSourceHandler`; the user-script
     /// handler is injected the same instance.

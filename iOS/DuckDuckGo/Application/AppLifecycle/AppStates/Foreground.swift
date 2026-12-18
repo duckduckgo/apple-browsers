@@ -197,8 +197,6 @@ struct Foreground: ForegroundHandling {
 
         appDependencies.mainCoordinator.onForeground(isFirstForeground: isFirstForeground)
 
-        appDependencies.backgroundTaskManager.endBackgroundTask()
-
         fireAIFeaturesStateDailyPixel()
         fireDuckAISettingsStateDailyPixel()
 

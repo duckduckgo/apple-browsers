@@ -69,7 +69,6 @@ struct Background: BackgroundHandling {
         if sceneDependencies.authenticationService.isUnlocked {
             try? lastBackgroundDateStorage.set(Date(), for: \.lastBackgroundDate)
         }
-        appDependencies.backgroundTaskManager.startBackgroundTask()
 
         services.dbpService.onBackground()
         services.vpnService.suspend()

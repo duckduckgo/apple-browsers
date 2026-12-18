@@ -239,6 +239,7 @@ struct Widgets: WidgetBundle {
                                                   PasswordsWidget(),
                                                   VPNBundle().body,
                                                   SearchWidget(),
+                                                  DuckAIRecentChatsHomeScreenWidget(),
                                                   lockScreenWidgets)
         }
         
@@ -291,6 +292,14 @@ extension UIImage {
 extension TimelineEntry {
 
     var isAIChatEnabled: Bool {
+        AIChatSetting.isEnabled
+    }
+
+}
+
+enum AIChatSetting {
+
+    static var isEnabled: Bool {
         let userDefaults = UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults()
         if let isEnabled = userDefaults.object(forKey: AppConfigurationKeyNames.isAIChatEnabled) as? Bool {
             return isEnabled
@@ -298,5 +307,4 @@ extension TimelineEntry {
         // Respect the user decision or default to true of not made yet.
         return true
     }
-
 }

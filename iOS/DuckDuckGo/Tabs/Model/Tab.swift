@@ -90,6 +90,9 @@ public class Tab: NSObject, NSCoding {
     var startedWithTabSwitcherAttachments = false
     var delegateSessionFindInPageQuery = ""
 
+    /// Deliberately not persisted.
+    var homeButtonHistory = HomeButtonHistory()
+
     var link: Link? {
         didSet {
             if link != nil {

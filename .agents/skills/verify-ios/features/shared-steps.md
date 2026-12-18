@@ -34,9 +34,9 @@
   `nth=0` (see Driving conventions).
 - `close_current_new_tab`: iPad taps `Close tab` or `Close Tab` in the tab bar. iPhone opens the switcher, taps
   `Close Tab`, `Close tab` or `Close "New Tab"`, then Done (`TabSwitcher.Button.Done` or `role=button label="Done"`).
-- `fire`: taps the Fire button (`Browser.Toolbar.Button.Fire` on iPhone; on iPad it has no id, only the icon label
-  `Fire Solid 24`), screenshots the sheet, taps `alert.forget-data.confirm`, then waits for `searchEntry`: the app
-  rebuilds the tab UI after clearing. "Closes all tabs" needs a second tab first. The remaining tab is a blank new-tab
+- `fire`: taps the Fire button (`Browser.Toolbar.Button.Fire` on iPhone, icon label `Fire Solid 24` on iPad),
+  screenshots the sheet, taps `alert.forget-data.confirm`, then waits for `searchEntry`: the app rebuilds the tab UI
+  after clearing. "Closes all tabs" needs a second tab first. The remaining tab is a blank new-tab
   page, so `ios.url()` fails there by design; use `ios.expect_no_web_page()`. `m_forget-all-executed_daily_*` is a
   daily pixel: a second Fire in one run logs it `Skipped`, without the `_ios_<form factor>` suffix.
 - `reset_location_permission`, `set_simulated_location`: simulator settings that a reinstall doesn't reset, so each
@@ -58,8 +58,8 @@ Duck.ai contextual chat (details in [Duck.ai: contextual chat](./duck-ai-context
 
 Sync & Backup (details in [Sync & Backup](./sync.md)):
 
-- `SYNC_FLAGS`: the `FLAGS` a sync proof pins: the setup UI (`syncImprovedPairingFlow`) and the V2 pairing protocol
-  (`syncCanUseV2ConnectFlow`, `syncCanShowV2ConnectCode`), all on.
+- `SYNC_FLAGS`: the `FLAGS` a sync proof pins: the V2 pairing protocol (`syncCanUseV2ConnectFlow`,
+  `syncCanShowV2ConnectCode`), both on.
 - `SYNC_DEV_PROFILE`: the `PROFILE` a sync proof sets, `{"debug.syncEnvironment": "Development"}`. Debug builds talk
   to the production sync server otherwise.
 - `open_settings`, `open_sync_settings`: the browsing menu (`Browser.Toolbar.Button.Menu` on iPhone,

@@ -4,7 +4,7 @@
         "owners": ["SabrinaTardio"],
         "meta": {
             "type": "ios-duckai-entry",
-            "version": "5.0"
+            "version": "6.0"
         },
         "feature": {
             "name": "duckai_entry",
@@ -65,6 +65,7 @@
                             "widget_favorite",
                             "widget_lock_screen",
                             "widget_control_center",
+                            "widget_recent_chats",
                             "address_bar_custom_button",
                             "toolbar_custom_button",
                             "onboarding_completion_promo",

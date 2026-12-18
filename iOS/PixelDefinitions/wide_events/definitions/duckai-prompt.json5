@@ -4,7 +4,7 @@
         "owners": ["samsymons"],
         "meta": {
             "type": "ios-duckai-prompt",
-            "version": "7.0"
+            "version": "8.0"
         },
         "feature": {
             "name": "duckai-prompt",
@@ -118,6 +118,7 @@
                                     "widget_favorite",
                                     "widget_lock_screen",
                                     "widget_control_center",
+                                    "widget_recent_chats",
                                     "address_bar_custom_button",
                                     "toolbar_custom_button",
                                     "onboarding_completion_promo",

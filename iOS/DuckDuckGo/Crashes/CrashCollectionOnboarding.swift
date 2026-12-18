@@ -34,6 +34,20 @@ final class CrashCollectionOnboardingViewController: UIHostingController<CrashCo
         }
         return .portrait
     }
+
+    /// Runs once the sheet is no longer presented, however it closed: its buttons, a swipe, or a dismissal in code.
+    var onClose: (() -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // UIKit finishes the dismissal before the next turn of the run loop, so the screen below is free by then.
+        // A screen covering the sheet also hides it, but the sheet is still presented then.
+        DispatchQueue.main.async { [self] in
+            guard presentingViewController == nil, let onClose else { return }
+            self.onClose = nil
+            onClose()
+        }
+    }
 }
 
 final class CrashCollectionOnboarding: NSObject {
@@ -52,10 +66,9 @@ final class CrashCollectionOnboarding: NSObject {
     // increment this value by 1
     private let crashCollectionShouldRevertOptedInStatusTriggerTargetValue: Int = 1
 
+    /// Sends the report when the user opted in. While they haven't decided, the opt-in sheet waits for `prompt`.
     @MainActor
-    func presentOnboardingIfNeeded(for payloads: [Data], from viewController: UIViewController, sendReport: @escaping () -> Void) {
-        let isCurrentlyPresenting = viewController.presentedViewController != nil
-        
+    func presentOnboardingIfNeeded(for payloads: [Data], prompt: CrashReportPrompt, sendReport: @escaping () -> Void) {
         // Note: DO NOT TURN THIS ON until updated screens for the opt-in prompt and screen for reviewing the kinds of data
         // we collect are updated (project coming soon)
         if featureFlagger.isFeatureOn(.crashReportOptInStatusResetting) {
@@ -66,14 +79,32 @@ final class CrashCollectionOnboarding: NSObject {
                 appSettings.crashCollectionShouldRevertOptedInStatusTrigger = crashCollectionShouldRevertOptedInStatusTriggerTargetValue
             }
         }
-        
-        guard shouldPresentOnboarding, !isCurrentlyPresenting else {
+
+        guard shouldPresentOnboarding else {
             if appSettings.crashCollectionOptInStatus == .optedIn {
                 sendReport()
             }
             return
         }
 
+        prompt.enqueue { [weak self] anchor, didClose in
+            guard let self else { return false }
+            // The user may have answered another report's sheet while this one waited.
+            guard shouldPresentOnboarding else {
+                if appSettings.crashCollectionOptInStatus == .optedIn {
+                    sendReport()
+                }
+                return false
+            }
+            return present(for: payloads, from: anchor, sendReport: sendReport, didClose: didClose)
+        }
+    }
+
+    @MainActor
+    private func present(for payloads: [Data],
+                         from anchor: UIViewController,
+                         sendReport: @escaping () -> Void,
+                         didClose: @escaping () -> Void) -> Bool {
         let controller = CrashCollectionOnboardingViewController(rootView: CrashCollectionOnboardingView(model: viewModel))
 
         if #available(iOS 16.0, *) {
@@ -98,15 +129,22 @@ final class CrashCollectionOnboarding: NSObject {
         }
 
         viewModel.setReportDetails(with: payloads)
-        viewModel.onDismiss = { [weak self, weak viewController] optInStatus in
-            if optInStatus == .optedIn {
+        // Closing without a button, by a swipe or by a return after inactivity, leaves the choice undecided.
+        var decision = CrashCollectionOptInStatus.undetermined
+        controller.onClose = { [weak self] in
+            if decision == .optedIn {
                 sendReport()
             }
-            viewController?.dismiss(animated: true)
             self?.detailsCancellable = nil
+            didClose()
+        }
+        viewModel.onDismiss = { [weak controller] optInStatus in
+            decision = optInStatus
+            controller?.dismiss(animated: true)
         }
 
-        viewController.present(controller, animated: true)
+        anchor.present(controller, animated: true)
+        return true
     }
 
     private var shouldPresentOnboarding: Bool {

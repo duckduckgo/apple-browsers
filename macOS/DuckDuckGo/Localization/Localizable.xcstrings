@@ -61,6 +61,54 @@
         }
       }
     },
+    "tab.context.menu.show.tabs.vertically" : {
+      "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Vertically"
+          }
+        }
+      }
+    },
+    "tab.sidebar.expand.while.hovering" : {
+      "comment" : "Menu item that, when checked, opens the collapsed vertical tab sidebar over the page while the pointer rests on it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand While Hovering"
+          }
+        }
+      }
+    },
+    "tab.sidebar.options" : {
+      "comment" : "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sidebar Options"
+          }
+        }
+      }
+    },
+    "tab.sidebar.show.tabs.horizontally" : {
+      "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Horizontally"
+          }
+        }
+      }
+    },
     "⚠️ Notes are deprecated." : {
       "localizations" : {
         "de" : {
@@ -3044,7 +3092,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "We can't read the files attached because at least one of them is encrypted."
+            "value" : "We can't read the files added because at least one of them is encrypted."
           }
         },
         "es" : {
@@ -3704,7 +3752,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Attachments are temporarily unavailable. Please try again later."
+            "value" : "This feature is temporarily unavailable. Please try again later."
           }
         },
         "es" : {
@@ -3807,6 +3855,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Формат не поддерживается."
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.file.type.model" : {
+      "comment" : "Error shown when a file added to the Duck.ai prompt is hidden because the selected model does not accept its type",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This file type is not supported for the selected model."
           }
         }
       }
@@ -3931,6 +3991,54 @@
         }
       }
     },
+    "aichat.attachment.unsupported.model.attachments" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attachments not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.files" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Files not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.images" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Images not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.pdfs" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "PDFs not supported"
+          }
+        }
+      }
+    },
     "aichat.attachments.limit-error" : {
       "comment" : "Error message shown when the user tries to add more than 3 images in AI chat",
       "extractionState" : "extracted_with_value",
@@ -3944,7 +4052,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only add 3 images at a time"
+            "value" : "You can only add 3 images at a time."
           }
         },
         "es" : {
@@ -17720,7 +17828,7 @@
     },
     "autofill.content-stored-securely.identities" : {
       "comment" : "Explanatory text about the secure storage of autofill information",
-      "extractionState" : "extracted_with_value",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20474,6 +20582,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настройки"
+          }
+        }
+      }
+    },
+    "autofill.settings.section.identities-and-credit-cards" : {
+      "comment" : "Identities and Credit Cards section title in the Autofill Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Identities and Credit Cards"
+          }
+        }
+      }
+    },
+    "autofill.settings.section.passwords" : {
+      "comment" : "Passwords section title in the Autofill Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Passwords"
+          }
+        }
+      }
+    },
+    "autofill.settings.subtitle" : {
+      "comment" : "Subtitle below the Passwords & Autofill title in Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Passwords, identities, and credit cards are stored securely on your device."
           }
         }
       }
@@ -33398,6 +33542,18 @@
         }
       }
     },
+    "contextual.onboarding.subscription-upsell.duckai.message" : {
+      "comment" : "Message of the onboarding screen promoting the optional paid subscription, shown after the user tried Duck.ai. GPT and Claude are brand names and must not be translated.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "We also offer a paid subscription featuring advanced AI models with higher chat limits from GPT and Claude, a secure VPN, and more."
+          }
+        }
+      }
+    },
     "contextual.onboarding.subscription-upsell.message" : {
       "comment" : "Message of the onboarding screen promoting the optional paid subscription. Text between single asterisks is rendered in bold; keep the asterisks in the translation.",
       "extractionState" : "extracted_with_value",
@@ -43325,66 +43481,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить чаты"
-          }
-        }
-      }
-    },
-    "duckai.menu.new" : {
-      "comment" : "Menu item to launch AI Chat",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Duck.ai-Chat"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "New Duck.ai Chat"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuevo chat de Duck.ai"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouveau chat Duck.ai"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuova chat Duck.ai"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nieuwe Duck.ai Chat"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nowy czat Duck.ai"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nova conversa Duck.ai"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Новый чат Duck.ai"
           }
         }
       }
@@ -71557,126 +71653,6 @@
         }
       }
     },
-    "import.summary.bookmarks.imported" : {
-      "comment" : "Summary text showing number of bookmarks successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Lesezeichen: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bookmarks Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores importados: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signets importés : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnalibri importati: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bladwijzers geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane zakładki: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores Importados: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано закладок: %d"
-          }
-        }
-      }
-    },
-    "import.summary.bookmarks.imported.partial" : {
-      "comment" : "Summary text showing number of bookmarks successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Lesezeichen: %1$d / %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bookmarks Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores importados: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signets importés : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnalibri importati: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bladwijzers geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane zakładki: %1$d/%2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcadores Importados: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано закладок: %1$d из %2$d"
-          }
-        }
-      }
-    },
     "import.summary.bookmarks.partial" : {
       "comment" : "Summary text showing number of bookmarks successfully imported out of total attempted",
       "extractionState" : "extracted_with_value",
@@ -71793,126 +71769,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импортировано платежных карт: %d"
-          }
-        }
-      }
-    },
-    "import.summary.credit.cards.imported" : {
-      "comment" : "Summary text showing number of credit cards successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Kreditkarten: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Credit Cards Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tarjetas de crédito importadas: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartes bancaires importées : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte di credito importate: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creditcards geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane karty kredytowe: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartões de crédito importados: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано кредитных карт: %d"
-          }
-        }
-      }
-    },
-    "import.summary.credit.cards.imported.partial" : {
-      "comment" : "Summary text showing number of credit cards successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Kreditkarten: %1$d von %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Credit Cards Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tarjetas de crédito importadas: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartes bancaires importées : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte di credito importate: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creditcards geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane karty kredytowe: %1$d / %2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartões de crédito importados: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано кредитных карт: %1$d из %2$d"
           }
         }
       }
@@ -72884,126 +72740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Паролей: %d"
-          }
-        }
-      }
-    },
-    "import.summary.passwords.imported" : {
-      "comment" : "Summary text showing number of passwords successfully imported",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Passwörter: %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Passwords Imported: %d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contraseñas importadas: %d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mots de passe importés : %d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password importate: %d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wachtwoorden geïmporteerd: %d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane hasła: %d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palavras-passe importadas: %d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано паролей: %d"
-          }
-        }
-      }
-    },
-    "import.summary.passwords.imported.partial" : {
-      "comment" : "Summary text showing number of passwords successfully imported out of total attempted",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importierte Passwörter: %1$d / %2$d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Passwords Imported: %1$d / %2$d"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contraseñas importadas: %1$d / %2$d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mots de passe importés : %1$d / %2$d"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password importate: %1$d / %2$d"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wachtwoorden geïmporteerd: %1$d / %2$d"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaimportowane hasła: %1$d z %2$d"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palavras-passe importadas: %1$d / %2$d"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Импортировано паролей: %1$d из %2$d"
           }
         }
       }
@@ -82258,12 +81994,6 @@
               "formatSpecifier" : "d",
               "variations" : {
                 "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Tracker wurden blockiert"
-                    }
-                  },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
@@ -82292,12 +82022,6 @@
               "formatSpecifier" : "d",
               "variations" : {
                 "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "new",
-                      "value" : "%arg Trackers Blocked"
-                    }
-                  },
                   "one" : {
                     "stringUnit" : {
                       "state" : "new",
@@ -82428,12 +82152,6 @@
               "formatSpecifier" : "d",
               "variations" : {
                 "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg trackers geblokkeerd"
-                    }
-                  },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
@@ -87960,66 +87678,6 @@
         }
       }
     },
-    "permission.center.autoplay.disclaimer.settings.link" : {
-      "comment" : "Clickable label in the autoplay disclaimer UI that opens the General settings pane",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen → Allgemein → Berechtigungen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Settings → General → Permissions."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes → General → Permisos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paramètres → Général → Autorisations."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impostazioni → Generali → Autorizzazioni."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instellingen → Algemeen → Toestemmingen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ustawienia → Ogólne → Uprawnienia."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Definições → Geral → Permissões."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Настройки → Общие → Разрешения."
-          }
-        }
-      }
-    },
     "permission.center.autoplay.disclaimer.title" : {
       "comment" : "Title of the informational card explaining autoplay blocking in the Permission Center",
       "extractionState" : "extracted_with_value",
@@ -90358,7 +90016,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bloccato %1$# @popups@"
+            "value" : "Bloccato %#@popups@"
           },
           "substitutions" : {
             "popups" : {
@@ -95797,6 +95455,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сохраненных карт пока нет"
+          }
+        }
+      }
+    },
+    "pm.empty.default.button.passwords.title" : {
+      "comment" : "Import passwords button title for the passwords empty state",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import Passwords"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar contraseñas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer les mots de passe"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa password"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachtwoorden importeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importuj hasła"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar palavras-passe"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт паролей"
           }
         }
       }
@@ -104140,126 +103858,6 @@
         }
       }
     },
-    "preferences.appearance.force-dark-mode-on-websites" : {
-      "comment" : "Toggle to force dark mode on websites using DarkReader",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erzwinge den Dunkelmodus für Webseiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Force dark mode for websites"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forzar Modo Oscuro para sitios web"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forcer le mode sombre pour les sites web"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forzare la modalità scura sui siti web"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donkere modus forceren voor websites"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wymuszaj tryb ciemny witryn internetowych"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forçar o Modo Escuro para Websites"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переводить сайты на темный режим"
-          }
-        }
-      }
-    },
-    "preferences.appearance.force-dark-mode-on-websites.footer" : {
-      "comment" : "Footer shown below the force dark mode toggle explaining its behavior",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verleiht Webseiten ein dunkles Aussehen, wenn du ein dunkles Design verwendest."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Gives websites a dark appearance if you're using dark theme."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Da a los sitios web un aspecto oscuro si utilizas un tema oscuro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donne aux sites Web une apparence sombre si vous utilisez le thème sombre."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea un effetto scuro sui siti web se stai usando un tema scuro"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geeft websites een donker uiterlijk als je een donker thema gebruikt."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nadaje witrynom ciemny wygląd, jeśli używasz ciemnego motywu."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dá aos sites um aspeto escuro se estiveres a usar um tema escuro."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если у вас включена темная тема, она применится к сайтам."
-          }
-        }
-      }
-    },
     "preferences.appearance.show-aichat" : {
       "comment" : "Option to show AI Chat the address bar",
       "extractionState" : "extracted_with_value",
@@ -104556,6 +104154,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Полный адрес сайта"
+          }
+        }
+      }
+    },
+    "preferences.appearance.show.tabs.vertically" : {
+      "comment" : "Appearance setting that replaces the horizontal tab bar with a vertical list of tabs at the side of the window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show tabs vertically"
           }
         }
       }
@@ -105096,126 +104706,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В этом браузере включено автозаполнение для:"
-          }
-        }
-      }
-    },
-    "preferences.autoplay.caption" : {
-      "comment" : "Caption for the autoplay blocking preference picker in General preferences",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gilt nicht für Videos, die im Duck Player geöffnet werden, wenn die Option „Videos beim Öffnen im Duck Player automatisch abspielen“ aktiviert ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Doesn't apply to videos opened in Duck Player when 'Autoplay videos when opened in Duck Player' is on."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se aplica a los vídeos que se abren en Duck Player cuando la opción «Reproducir automáticamente los vídeos cuando se abran en Duck Player» está activada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne s'applique pas aux vidéos ouvertes dans Duck Player lorsque l'option « Lecture automatique des vidéos ouvertes dans Duck Player » est activée."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non si applica ai video aperti in Duck Player quando l'opzione \"Riproduzione automatica dei video quando li apri in Duck Player\" è attiva."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niet van toepassing op video's die worden geopend in Duck Player wanneer 'Video's automatisch afspelen wanneer geopend in Duck Player' is ingeschakeld."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie dotyczy filmów otwieranych w Duck Player, gdy opcja „Automatyczne odtwarzanie filmów po otwarciu w Duck Player” jest włączona."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não se aplica a vídeos abertos no Duck Player quando a opção \"Reproduzir vídeos automaticamente quando abertos no Duck Player\" estiver ativada."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не относится к видео, открытым в Duck Player, когда включена опция «Автовоспроизведение видео при открытии в Duck Player»."
-          }
-        }
-      }
-    },
-    "preferences.autoplay.label" : {
-      "comment" : "Label for the autoplay blocking preference picker in General preferences",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Website-Medien automatisch abspielen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Autoplay website media"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reproducción automática de medios web"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lecture automatique des médias du site web"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Riproduzione automatica dei contenuti multimediali dei siti web"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisch afspelen van websitemedia"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatyczne odtwarzanie multimediów w witrynach"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reproduzir multimédia do website automaticamente"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Автовоспроизведение медиа на сайте"
           }
         }
       }
@@ -124798,6 +124288,114 @@
         }
       }
     },
+    "tab.sidebar.accessibility.label" : {
+      "comment" : "Accessibility label read by VoiceOver for the vertical list of tabs at the side of the window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs"
+          }
+        }
+      }
+    },
+    "tab.sidebar.close.tabs.above" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed above it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close Tabs Above"
+          }
+        }
+      }
+    },
+    "tab.sidebar.close.tabs.below" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed below it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close Tabs Below"
+          }
+        }
+      }
+    },
+    "tab.sidebar.collapse" : {
+      "comment" : "View menu item and button label that narrows the vertical list of tabs at the side of the window to an icon rail",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Collapse Tab Sidebar"
+          }
+        }
+      }
+    },
+    "tab.sidebar.expand" : {
+      "comment" : "View menu item and button label that widens the icon rail at the side of the window to the full vertical list of tabs",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand Tab Sidebar"
+          }
+        }
+      }
+    },
+    "tab.sidebar.move.tab.down" : {
+      "comment" : "VoiceOver action that moves a tab one place down in the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move Down"
+          }
+        }
+      }
+    },
+    "tab.sidebar.move.tab.up" : {
+      "comment" : "VoiceOver action that moves a tab one place up in the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move Up"
+          }
+        }
+      }
+    },
+    "tab.sidebar.new.tab.below" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Opens a new tab listed just below it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Tab Below"
+          }
+        }
+      }
+    },
+    "tab.sidebar.pinned.tabs" : {
+      "comment" : "Accessibility label read by VoiceOver for the grid of pinned tabs at the top of the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pinned Tabs"
+          }
+        }
+      }
+    },
     "Text Replacement" : {
       "comment" : "Main Menu Edit-Substitutions item",
       "localizations" : {
@@ -137775,6 +137373,126 @@
         }
       }
     },
+    "webExtensions.promo.addressBar.subtitle" : {
+      "comment" : "Subtitle of the promo row above the address bar suggestions that offers to add a password manager extension",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Password manager extensions now work in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.addressBar.title" : {
+      "comment" : "Title of the promo row above the address bar suggestions that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add the %@ Extension"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.button" : {
+      "comment" : "Button in the extensions promo that opens the Extensions settings pane",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View Extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.message" : {
+      "comment" : "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like 1Password now work in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.title" : {
+      "comment" : "Title of the promo that points to the password manager extensions DuckDuckGo supports",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add your password manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.emptyState.button" : {
+      "comment" : "Button under the Passwords panel empty state for adding a password manager extension",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add a Password Manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.emptyState.install.caption" : {
+      "comment" : "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like %@ now work in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.button" : {
+      "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add Extension"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.message" : {
+      "comment" : "Body of the promo that offers to add the password manager extension the user had in another browser",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Want to install it here too?"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.title" : {
+      "comment" : "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You used %1$@ in %2$@"
+          }
+        }
+      }
+    },
     "webExtensions.remove.button" : {
       "comment" : "Confirm removing an extension from its toolbar button",
       "extractionState" : "extracted_with_value",
@@ -141802,7 +141520,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr. Abonniere noch heute erneut und spare 25 %.\nZeitlich begrenztes Angebot."
+            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr.\nAbonniere noch heute erneut und spare 25 %. Zeitlich begrenztes Angebot."
           }
         },
         "en" : {
@@ -141814,43 +141532,43 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más. Vuelve a suscribirte hoy y ahorra un 25 %.Oferta por tiempo limitado."
+            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más.\nVuelve a suscribirte hoy y ahorra un 25 %. Oferta por tiempo limitado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore. Réabonnez-vous aujourd'hui et économisez 25 %.Offre à durée limitée."
+            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore.\nRéabonnez-vous aujourd'hui et économisez 25 %. Offre à durée limitée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora. Rinnova oggi stesso e risparmia il 25%.\nOfferta a tempo limitato."
+            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora.\nRinnova oggi stesso e risparmia il 25%. Offerta a tempo limitato."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Blijf beschermd met onze VPN, private AI en meer. Meld je vandaag nog opnieuw aan en bespaar 25%.\nTijdelijke aanbieding."
+            "value" : "Blijf beschermd met onze VPN, private AI en meer.\nMeld je vandaag nog opnieuw aan en bespaar 25%. Tijdelijke aanbieding."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zachowaj bezpieczeństwo dzięki naszej sieci VPN, prywatnej AI i innym usługom.Odnów subskrypcję już dziś i zaoszczędź 25%. Oferta ograniczona czasowo."
+            "value" : "Zachowaj bezpieczeństwo dzięki naszej sieci VPN, prywatnej AI i innym usługom.\nOdnów subskrypcję już dziś i zaoszczędź 25%. Oferta ograniczona czasowo."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais. Volta a subscrever hoje mesmo e poupa 25%.Oferta por tempo limitado."
+            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais.\nVolta a subscrever hoje mesmo e poupa 25%. Oferta por tempo limitado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Всегда под защитой: VPN, приватный ИИ и не только.Скидка 25% при возобновлении подписки. Срок действия предложения ограничен."
+            "value" : "Всегда под защитой: VPN, приватный ИИ и не только.\nСкидка 25% при возобновлении подписки. Срок действия предложения ограничен."
           }
         }
       }
@@ -142102,7 +141820,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr. Abonniere noch heute erneut und spare 25 %.\nZeitlich begrenztes Angebot."
+            "value" : "Bleib geschützt mit unserem VPN, privater KI und mehr.\nAbonniere noch heute erneut und spare 25 %. Zeitlich begrenztes Angebot."
           }
         },
         "en" : {
@@ -142114,25 +141832,25 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más. Vuelve a suscribirte hoy y ahorra un 25 %.Oferta por tiempo limitado."
+            "value" : "Mantente protegido con nuestra VPN, IA privada y mucho más.\nVuelve a suscribirte hoy y ahorra un 25 %. Oferta por tiempo limitado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore. Réabonnez-vous aujourd'hui et économisez 25 %.Offre à durée limitée."
+            "value" : "Protégez-vous grâce à notre VPN, à notre IA privée et plus encore.\nRéabonnez-vous aujourd'hui et économisez 25 %. Offre à durée limitée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora. Rinnova oggi stesso e risparmia il 25%.\nOfferta a tempo limitato."
+            "value" : "Proteggiti con la nostra VPN, AI privata e altro ancora.\nRinnova oggi stesso e risparmia il 25%. Offerta a tempo limitato."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Blijf beschermd met onze VPN, private AI en meer. Meld je vandaag nog opnieuw aan en bespaar 25%.\nTijdelijke aanbieding."
+            "value" : "Blijf beschermd met onze VPN, private AI en meer.\nMeld je vandaag nog opnieuw aan en bespaar 25%. Tijdelijke aanbieding."
           }
         },
         "pl" : {
@@ -142144,13 +141862,13 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais. Volta a subscrever hoje mesmo e poupa 25%.Oferta por tempo limitado."
+            "value" : "Mantém a tua proteção com a nossa VPN, IA privada e muito mais.\nVolta a subscrever hoje mesmo e poupa 25%. Oferta por tempo limitado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вы всегда под защитой: VPN, приватный ИИ и многое другое.Скидка 25% при возобновлении подписки. Срок акции ограничен."
+            "value" : "Вы всегда под защитой: VPN, приватный ИИ и многое другое.\nСкидка 25% при возобновлении подписки. Срок акции ограничен."
           }
         }
       }

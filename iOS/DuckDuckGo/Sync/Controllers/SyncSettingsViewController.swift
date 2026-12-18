@@ -156,8 +156,6 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     var isRestoreOfferVisible = false
     private var hasHandledFirstAppearance = false
 
-    var onConfirmAndDeleteAllData: (() -> Void)?
-
     let syncSetupUIVersion: SyncSetupWideEventData.UIVersion = .v2
 
     var syncUIVersion: String {
@@ -223,7 +221,6 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
                 UserDefaults.standard.set(ServerEnvironment.production.description, forKey: UserDefaultsWrapper<String>.Key.syncEnvironment.rawValue)
             },
             autoRestoreProvider: syncAutoRestoreHandler,
-            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow),
             deviceActivityViewModel: DeviceActivityViewModel.make(syncService: syncService),
             notificationSettingsViewModel: SyncNotificationSettingsViewModel(provider: SyncNotificationSettings())
         )

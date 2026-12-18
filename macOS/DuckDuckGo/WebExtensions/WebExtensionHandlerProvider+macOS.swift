@@ -28,7 +28,6 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let autoconsentPreferences: AutoconsentPreferencesProviding
     private let autoconsentMessageHandler: MacOSAutoconsentMessageHandlerDelegate
-    private let darkReaderExcludedDomainsProvider: DarkReaderExcludedDomainsProviding?
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
 
@@ -36,7 +35,6 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring,
-        darkReaderExcludedDomainsProvider: DarkReaderExcludedDomainsProviding? = nil,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool
     ) {
@@ -44,7 +42,6 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
         self.autoconsentPreferences = autoconsentPreferences
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor
         self.autoconsentMessageHandler = MacOSAutoconsentMessageHandlerDelegate(eventHub: eventHub)
-        self.darkReaderExcludedDomainsProvider = darkReaderExcludedDomainsProvider
         self.isAppleSurrogateRedirectionEnabled = isAppleSurrogateRedirectionEnabled
     }
 
@@ -61,9 +58,6 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
                 ),
                 UserAllowlistWebExtensionMessageHandler(privacyConfigurationManager: privacyConfigurationManager),
             ]
-        case .darkReader:
-            guard let provider = darkReaderExcludedDomainsProvider else { return [] }
-            return [DarkReaderWebExtensionMessageHandler(excludedDomainsProvider: provider)]
         default:
             return []
         }

@@ -127,7 +127,7 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
 
         handler.submitSearch("wikipedia.org", target: target)
 
-        XCTAssertEqual(windowControllersManager.lastKeyMainWindowController?.mainViewController.tabCollectionViewModel.tabs.last?.url?.absoluteString, "http://wikipedia.org")
+        XCTAssertEqual(windowControllersManager.lastKeyMainWindowController?.mainViewController.tabCollectionViewModel.tabs.last?.url?.absoluteString, "http://wikipedia.org/")
         XCTAssertEqual(windowControllersManager.lastKeyMainWindowController?.mainViewController.tabCollectionViewModel.tabs.count, 1)
     }
 
@@ -205,6 +205,32 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
         }
         XCTAssertEqual(query.files?.first?.fileName, "doc.pdf")
         XCTAssertEqual(query.files?.first?.mimeType, "application/pdf")
+    }
+
+    @MainActor
+    func testWhenSubmitAIChatWithPDFTabContext_ThenPromptCarriesPDFTypeAndData() {
+        let context = NewTabPageDataModel.OmnibarPageContext(tabId: "tab-1", title: "Report", url: "https://example.com/report.pdf", favicon: nil, content: "", truncated: false, fullContentLength: 0, mimeType: "application/pdf", data: "JVBERi0=")
+
+        handler.submitChat("summarize", target: .sameTab, modelId: nil, images: nil, mode: nil, toolChoice: nil, reasoningEffort: nil, pageContexts: [context], files: nil, textPasted: nil, aiTermsAccepted: false)
+
+        guard case .multiple(let contexts) = promptHandler.consumeData()?.pageContext else {
+            return XCTFail("Expected multiple page contexts on the prompt")
+        }
+        XCTAssertEqual(contexts.first?.mimeType, "application/pdf")
+        XCTAssertEqual(contexts.first?.data, "JVBERi0=")
+    }
+
+    @MainActor
+    func testWhenSubmitAIChatWithHTMLTabContext_ThenPromptDefaultsToHTML() {
+        let context = NewTabPageDataModel.OmnibarPageContext(tabId: "tab-1", title: "Apple", url: "https://apple.com", favicon: nil, content: "## Apple", truncated: false, fullContentLength: 8)
+
+        handler.submitChat("summarize", target: .sameTab, modelId: nil, images: nil, mode: nil, toolChoice: nil, reasoningEffort: nil, pageContexts: [context], files: nil, textPasted: nil, aiTermsAccepted: false)
+
+        guard case .multiple(let contexts) = promptHandler.consumeData()?.pageContext else {
+            return XCTFail("Expected multiple page contexts on the prompt")
+        }
+        XCTAssertEqual(contexts.first?.mimeType, "text/html")
+        XCTAssertNil(contexts.first?.data)
     }
 
     @MainActor

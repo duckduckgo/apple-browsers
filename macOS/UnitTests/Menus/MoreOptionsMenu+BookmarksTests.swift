@@ -76,7 +76,6 @@ final class MockMoreOpationsMenuIconProvider: MoreOptionsMenuIconsProviding {
     var newTabIcon: NSImage = NSImage(resource: .logo)
     var newWindowIcon: NSImage = NSImage(resource: .logo)
     var newFireWindowIcon: NSImage = NSImage(resource: .logo)
-    var newAIChatIcon: NSImage = NSImage(resource: .logo)
     var zoomIcon: NSImage = NSImage(resource: .logo)
     var zoomInIcon: NSImage = NSImage(resource: .logo)
     var zoomOutIcon: NSImage = NSImage(resource: .logo)

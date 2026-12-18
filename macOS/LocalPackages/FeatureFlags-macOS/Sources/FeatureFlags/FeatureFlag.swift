@@ -26,7 +26,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866473245911
     case scamSiteProtection
 
-    // https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614987519
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614987519
     case freemiumDBP
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866470686549
@@ -57,7 +57,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216512684334175
     case fireDialogSimplified
 
-    // https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866715698981
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866715698981
     case unknownUsernameCategorization
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614369626
@@ -164,9 +164,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220206657688032
     case segmentSkip
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213538183403577
-    case forceDarkModeOnWebsites
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866616130440
     case syncSeamlessAccountSwitching
 
@@ -187,6 +184,7 @@ public enum FeatureFlag: String, CaseIterable {
     case dbpCustomWebViewUserAgent
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1212843034975366
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221377105402435
     case dbpOptOutRetryError96Hours
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217396600005661
@@ -280,9 +278,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219579052808597?focus=true
     case moreProminentUpdates
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866720696560
-    case unifiedURLPredictor
-
     /// Address-bar render-performance instrumentation kill switch.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214767817210667?focus=true
     case addressBarPerformanceInstrumentation
@@ -311,10 +306,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866721266209
     case dataImportNewSafariFilePicker
 
-    /// Imports browsing history from third-party browsers.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219685718776840
-    case dataImportHistory
-
     /// https://app.asana.com/1/137249556945/project/1205842942115003/task/1210884473312053
     case attributedMetrics
 
@@ -332,10 +323,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Web Notifications API polyfill - allows websites to show notifications via native macOS Notification Center
     /// https://app.asana.com/1/137249556945/project/414235014887631/task/1211395954816928?focus=true
     case webNotifications
-
-    /// Enables the Website Permissions entry point in Settings.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218235979978094?focus=true
-    case websitePermissionsSettings
 
     /// Enables the new website permission prompts (Allow this visit / Always allow / Never allow).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218983616151303?focus=true
@@ -437,17 +424,11 @@ public enum FeatureFlag: String, CaseIterable {
     /// Enables the web search tool in the Duck.ai omnibar
     case aiChatOmnibarWebSearch
 
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case aiChatOmnibarReasoningEffort
-
     /// Gates the "Try for free"/"Upgrade" subscription-upsell tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar — a kill switch independent of the
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.
     /// https://app.asana.com/1/137249556945/project/1208671677432066/task/1215275657171787
     case aiChatOmnibarSubscriptionUpsell
-
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1214283076614743?focus=true
-    case aiChatOmnibarVoiceChatAccess
 
     /// Enables attaching content from multiple open tabs to the Duck.ai sidebar chat.
     /// https://app.asana.com/1/137249556945/task/1214804748957572?focus=true
@@ -457,18 +438,11 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/task/1214804748957575?focus=true
     case aiChatOmnibarAttachMoreTabs
 
-    /// Kill switch for the tab-attachment limit (native omnibar and NTP). Default on.
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1216831900874433?focus=true
-    case aiChatTabAttachmentLimit
-
     /// https://app.asana.com/1/137249556945/task/1213316822018797
     case aiChatSidebarResizable
 
     /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1213356927349370?focus=true
     case aiChatNtpRecentChats
-
-    /// https://app.asana.com/1/137249556945/task/1213833143996469
-    case aiChatNtpViewAllChats
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213622362394873
     case aiChatNtpChatTools
@@ -556,19 +530,8 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213883766662888?focus=true
     case tabSuspensionDebugging
 
-    /// Enables the Duck.ai top-level main menu shortcut (macOS only, disabled by default)
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1213833143996470
-    case aiChatMainMenuShortcut
-
-    /// Enables the Duck.ai submenu in the more options (hamburger) menu (macOS only, disabled by default)
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1213833143996470
-    case aiChatMoreOptionsMenuShortcut
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213973058005627?focus=true
     case aiChatSidebarAboutSchemeNavigationFix
-
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1213833143996468?focus=true
-    case aiChatViewAllChatsNativeOmnibar
 
     case aiChatNativeStorage
 
@@ -581,23 +544,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Surfaces page read failures to the user instead of attaching nothing silently.
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
     case aiChatPageContextErrors
-
-    /// Gates the macOS "Customize Responses" native UI (omnibar + New Tab Page entry points).
-    /// Internal-only while in development.
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1216299435808476
-    case aiChatCustomizeResponses
-
-    /// macOS only. Gates the native-driven Duck.ai voice-chat microphone permission flow
-    /// (auto-grant at launch, locked Permission Center row, system-disabled warning UI,
-    /// FE→native failure handler that surfaces the popover).
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214713654448759
-    case aiChatNativeVoicePermissionFlow
-
-    /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
-    /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to fall back to the
-    /// trampoline if the SPI ever misbehaves.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215026874168279
-    case newErrorPageReload
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215597855114757?focus=true
     case syncScopedAccessCredentials
@@ -632,10 +578,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221064841943089?focus=true
     case syncAuditLogBackgroundPolling
 
-    /// Kill switch for the privacy disclosure shown while a file or image attachment is staged in
-    /// a Duck.ai input.
-    case aiChatAttachmentPrivacyDisclosure
-
     /// Gates the bookmarks "Sort by name permanently" action, which permanently reorders the target
     /// folder's direct children alphabetically and persists the new order.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217076881156357?focus=true
@@ -652,10 +594,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Shows the Duck.ai Terms of Service disclaimer under the native Duck.ai input, where clicking Ask accepts them.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218934499511209?focus=true
     case aiChatNativeTermsOfService
-
-    /// Lets the user drag the prompt bar and remembers where it was left.
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1219360966399299?focus=true
-    case aiChatDragPromptBar
 
     /// Offers on-device page summaries and lets Duck.ai run them locally: Apple Intelligence where it's available,
     /// otherwise a downloadable model run by llama.cpp. Internal-only for the first version.
@@ -755,6 +693,14 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1217794811303080
     case aiChatSelectionTools
 
+    /// Local SKILL.md skills offered to Duck.ai, and the sidebar chips built from them.
+    /// https://app.asana.com/1/137249556945/project/1216952547341829/task/1216952663396294
+    case aiChatSidebarSkills
+
+    /// Entry points that open Duck.ai's import of chats from other AI chat apps.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221422775645423
+    case aiChatImport
+
     /// Removes tracking parameters without `URLComponents`, which is slow and memory-hungry on very large URLs.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220580902953934
     case fastTrackingParameterFilter
@@ -762,6 +708,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+    /// Shows tabs in a full-height sidebar instead of the horizontal tab bar.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221229560294658
+    case verticalTabs
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
@@ -906,8 +855,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabledByDefault), category: .adBlocking)
         case .segmentSkip:
             Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.softLaunchEnabled), supportsLocalOverriding: true, category: .adBlocking)
-        case .forceDarkModeOnWebsites:
-            Config(source: .remoteReleasable(ForceDarkModeOnWebsitesSubfeature.featureRollout), category: .webExtensions)
         case .syncSeamlessAccountSwitching:
             Config(source: .remoteReleasable(SyncSubfeature.seamlessAccountSwitching), category: .sync)
         case .tabCrashDebugging:
@@ -976,8 +923,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.skipReleaseNotesUpdateCheck), category: .updates)
         case .moreProminentUpdates:
             Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.moreProminentUpdates), category: .updates)
-        case .unifiedURLPredictor:
-            Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.unifiedURLPredictor))
         case .addressBarPerformanceInstrumentation:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.addressBarPerformanceInstrumentation))
         case .startupFailureMetrics:
@@ -996,8 +941,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncIdentities))
         case .dataImportNewSafariFilePicker:
             Config(defaultValue: .enabled, source: .remoteReleasable(DataImportSubfeature.newSafariFilePicker))
-        case .dataImportHistory:
-            Config(defaultValue: .enabled, source: .remoteReleasable(DataImportSubfeature.historyImport))
         case .attributedMetrics:
             Config(defaultValue: .enabled, source: .remoteReleasable(AttributedMetricsSubfeature.featureEnabled))
         case .standaloneMigration:
@@ -1008,10 +951,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(PopupBlockingSubfeature.featureEnabled), category: .popupBlocking)
         case .webNotifications:
             Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.webNotifications), category: .webNotifications)
-        case .websitePermissionsSettings:
-            Config(defaultValue: .enabled,
-                   source: .remoteReleasable(MacOSBrowserConfigSubfeature.websitePermissionsSettings),
-                   supportsLocalOverriding: true)
         case .websitePermissionsPrompts:
             Config(defaultValue: .enabled,
                    source: .remoteReleasable(MacOSBrowserConfigSubfeature.websitePermissionsPrompts),
@@ -1066,24 +1005,16 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.updatedCreateImage), category: .duckAI)
         case .aiChatOmnibarWebSearch:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarWebSearch), category: .duckAI)
-        case .aiChatOmnibarReasoningEffort:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarReasoningEffort), category: .duckAI)
         case .aiChatOmnibarSubscriptionUpsell:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarSubscriptionUpsell), category: .duckAI)
-        case .aiChatOmnibarVoiceChatAccess:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarVoiceChatAccess), category: .duckAI)
         case .aiChatSidebarAttachMoreTabs:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebarAttachMoreTabs), category: .duckAI)
         case .aiChatOmnibarAttachMoreTabs:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarAttachMoreTabs), category: .duckAI)
-        case .aiChatTabAttachmentLimit:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabAttachmentLimit), category: .duckAI)
         case .aiChatSidebarResizable:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebarResizable), category: .duckAI)
         case .aiChatNtpRecentChats:
             Config(source: .remoteReleasable(AIChatSubfeature.ntpRecentChats), category: .duckAI)
-        case .aiChatNtpViewAllChats:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.ntpViewAllChats), category: .duckAI)
         case .aiChatNtpChatTools:
             Config(source: .remoteReleasable(AIChatSubfeature.ntpChatTools), category: .duckAI)
         case .aiChatNtpImageGeneration:
@@ -1134,16 +1065,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(TabSuspensionSubfeature.memoryPressureTrigger))
         case .tabSuspensionDebugging:
             Config(source: .disabled)
-        case .aiChatMoreOptionsMenuShortcut:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.moreOptionsMenuShortcut), category: .duckAI)
-        case .aiChatMainMenuShortcut:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.mainMenuShortcut), category: .duckAI)
         case .aiChatSidebarAboutSchemeNavigationFix:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebarAboutSchemeNavigationFix), category: .duckAI)
-        case .aiChatViewAllChatsNativeOmnibar:
-            Config(defaultValue: .enabled,
-                   source: .remoteReleasable(AIChatSubfeature.viewAllChatsNativeOmnibar),
-                   category: .duckAI)
         case .aiChatNativeStorage:
             Config(source: .remoteReleasable(AIChatSubfeature.nativeStorage), category: .duckAI)
         case .aiChatNativeDataAccess:
@@ -1152,15 +1075,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
         case .aiChatPageContextErrors:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
-        case .aiChatCustomizeResponses:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.customizeResponses), category: .duckAI)
-        case .aiChatNativeVoicePermissionFlow:
-            Config(defaultValue: .enabled,
-                   source: .remoteReleasable(AIChatSubfeature.nativeVoicePermissionFlow),
-                   supportsLocalOverriding: true,
-                   category: .duckAI)
-        case .newErrorPageReload:
-            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.newErrorPageReload))
         case .syncScopedAccessCredentials:
             Config(source: .remoteReleasable(SyncSubfeature.scopedAccessCredentials), category: .sync)
         case .syncCanUseV2ConnectFlow:
@@ -1191,12 +1105,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.launcherPromo), category: .duckAI)
         case .aiChatNativeTermsOfService:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.nativeTermsOfService), category: .duckAI)
-        case .aiChatDragPromptBar:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.dragPromptBar), category: .duckAI)
         case .aiChatLocalModels:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.localModels), category: .duckAI)
-        case .aiChatAttachmentPrivacyDisclosure:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.attachmentPrivacyDisclosure), category: .duckAI)
         case .aiChatBrowserTools:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.featureEnabled), category: .duckAI)
         case .aiChatBrowserToolListOpenTabs:
@@ -1245,10 +1155,16 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
         case .aiChatSelectionTools:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.selectionTools), category: .duckAI)
+        case .aiChatSidebarSkills:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarSkills), category: .duckAI)
+        case .aiChatImport:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
+        case .verticalTabs:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.verticalTabs))
         case .offlineGames:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
         case .tabHoverAccessibilityForUITests:

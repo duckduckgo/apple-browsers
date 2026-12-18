@@ -1579,3 +1579,24 @@ struct OnboardingIntroContentProviderTests {
     }
 
 }
+
+@MainActor
+@Suite("Onboarding - Content Provider - Returning user setup")
+struct OnboardingQuickSetupContentProviderTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test(
+        "Start button matches the flow's skip button",
+        .timeLimit(.minutes(1)),
+        arguments: zip(
+            [OnboardingFlowType.default, .duckAI],
+            [UserText.Onboarding.Skip.confirmSkipOnboardingCTA, UserText.Onboarding.DuckAICPP.Skip.confirmSkipOnboardingCTA]
+        )
+    )
+    func startButtonMatchesFlow(flow: OnboardingFlowType, expectedCTA: String) {
+        let sut = OnboardingIntroContentProvider(flowType: flow, featureFlagger: MockFeatureFlagger())
+
+        #expect(sut.quickSetupContent.primaryCTA == expectedCTA)
+    }
+
+}

@@ -23,6 +23,7 @@ import FoundationExtensions
 import History
 import HistoryView
 @_spi(Testing) import Persistence
+import Onboarding
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -92,6 +93,7 @@ final class ScriptSourceProviderTests: XCTestCase {
             featureFlagger: featureFlagger,
             onboardingNavigationDelegate: CapturingOnboardingNavigation(),
             onboardingPathStarter: { CapturingPathStarter() },
+            onboardingAIModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
             appearancePreferences: appearancePreferences,
             themeManager: MockThemeManager(),
             startupPreferences: startupPreferences,
@@ -102,6 +104,7 @@ final class ScriptSourceProviderTests: XCTestCase {
             fireproofDomains: MockFireproofDomains(domains: []),
             fireCoordinator: fireCoordinator,
             autoconsentManagement: AutoconsentManagement(),
+            contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             syncServiceProvider: { nil },
             syncErrorHandler: SyncErrorHandler(),
             aiChatBonusOffer: AIChatBonusOfferDependencies(handler: AIChatBonusHandler(service: AIChatBonusService(), factsProvider: AIChatBonusFactsProvider()), messageLog: AIChatBonusMessageLog()),
@@ -109,7 +112,9 @@ final class ScriptSourceProviderTests: XCTestCase {
             dockCustomization: DockCustomizerMock(),
             reinstallUserDetection: MockReinstallingUserDetecting(),
             installDateProvider: { Date() },
-            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder()
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            selectionToolsAvailability: .unavailable,
+            isAppleSurrogateRedirectionEnabled: false
         )
 
         let cohorts = try XCTUnwrap(sourceProvider.currentCohorts)

@@ -32,9 +32,6 @@ enum AIChatPixel: PixelKit.Event {
     /// Event Trigger: AI Chat is opened via the ... Menu -> New Duck.ai Chat
     case aichatApplicationMenuAppClicked
 
-    /// Event Trigger: AI Chat is opened via File -> New Duck.ai Chat
-    case aichatApplicationMenuFileClicked
-
     /// Event Trigger: Can't find privacy config settings for AI Chat
     /// Anomaly Investigation:
     /// - Check if this is not a widespread issue. Sometimes users can change config data manually on macOS which could cause this
@@ -330,7 +327,7 @@ enum AIChatPixel: PixelKit.Event {
     case aiChatAddressBarAttachTabRemoved
 
     /// Event Trigger: The page error for a tab the user attached in the address bar is visible. `tabCount` includes the failed tab.
-    case aiChatAddressBarPageContextErrorShown(error: String, reason: String, tabCount: Int)
+    case aiChatAddressBarPageContextErrorShown(error: AIChatPageErrorPixelValue, reason: String?, tabCount: Int)
 
     /// Event Trigger: User dismisses the "Add Page Content" submenu without toggling any tab
     /// during that open session (no chosen / removed events fired between open and close).
@@ -564,7 +561,8 @@ enum AIChatPixel: PixelKit.Event {
                                            firstPromptNewInstall: Bool)
 
     /// Event Trigger: User taps a sidebar page-suggestion chip (a tailored prompt or "Ask about this page").
-    /// `suggestionId` is the FE's fixed catalog key; `pageType` is the FE's coarse page classification.
+    /// `suggestionId` is a known catalog key or bundled skill name, else `custom` (see `suggestionPixelID`);
+    /// `pageType` is the FE's coarse page classification.
     case aiChatSuggestionSelected(suggestionId: String, pageType: String)
 
     /// Event Trigger: The Duck.ai sidebar presents page-suggestion chips to the user.
@@ -677,8 +675,6 @@ enum AIChatPixel: PixelKit.Event {
         switch self {
         case .aichatApplicationMenuAppClicked:
             return "aichat_application-menu-app-clicked"
-        case .aichatApplicationMenuFileClicked:
-            return "aichat_application-menu-file-clicked"
         case .aichatNoRemoteSettingsFound(let settings):
             return "aichat_no_remote_settings_found-\(settings.rawValue.lowercased())"
         case .aiChatSettingsGlobalToggleTurnedOn:
@@ -1074,7 +1070,6 @@ enum AIChatPixel: PixelKit.Event {
     var parameters: [String: String]? {
         switch self {
         case .aichatApplicationMenuAppClicked,
-                .aichatApplicationMenuFileClicked,
                 .aichatNoRemoteSettingsFound,
                 .aiChatSettingsGlobalToggleTurnedOn,
                 .aiChatSettingsGlobalToggleTurnedOff,
@@ -1289,7 +1284,9 @@ enum AIChatPixel: PixelKit.Event {
         case .aiChatAddressBarSubmitWithTabs(let tabCount):
             return ["tabCount": String(tabCount)]
         case .aiChatAddressBarPageContextErrorShown(let error, let reason, let tabCount):
-            return ["error": error, "reason": reason, "tab_count": Self.tabCountBucket(tabCount)]
+            var parameters = ["error": error.rawValue, "tab_count": Self.tabCountBucket(tabCount)]
+            parameters["reason"] = reason
+            return parameters
         case .aiChatAddressBarSubmitWithFiles(let fileCount):
             return ["fileCount": String(fileCount)]
         case .aiChatAddressBarSubmitWithPastedText(let pastedTextCount):
@@ -1359,7 +1356,6 @@ enum AIChatPixel: PixelKit.Event {
     var standardParameters: [PixelKitStandardParameter]? {
         switch self {
         case .aichatApplicationMenuAppClicked,
-                .aichatApplicationMenuFileClicked,
                 .aichatNoRemoteSettingsFound,
                 .aiChatSettingsGlobalToggleTurnedOn,
                 .aiChatSettingsGlobalToggleTurnedOff,
@@ -1613,6 +1609,13 @@ enum AIChatAddressBarAction: String, CaseIterable {
     case tabWithPrompt = "tab-with-prompt"
 }
 
+/// The `error` of `aichat_addressbar_page_context_error_shown`: which page error the user sees.
+enum AIChatPageErrorPixelValue: String {
+    case cantReadPage = "cant_read_page"
+    case fileTooLarge = "file_too_large"
+    case unsupportedType = "unsupported_type"
+}
+
 /// How a tab reached Duck.ai directly, as `aiChatDuckAIDirectNavigation` reports it.
 enum AIChatDirectNavigationVia: String, CaseIterable {
     case typed, suggestion, bookmark, favorite, history, external, link
@@ -1800,4 +1803,30 @@ enum AIChatVoiceChatStartFailedReason: String, CaseIterable {
     case micOsDenied = "mic_os_denied"
     /// Any other reason (transient WebKit error, hardware unavailable, etc.) — no action taken.
     case other
+}
+
+extension AIChatPixel {
+
+    /// Fails closed: a chip can carry a user skill's name, and Duck.ai can still show it after the skill is renamed or
+    /// deleted or the flag turns off. So only IDs we ship or Duck.ai ships are sent; anything else is `custom`.
+    static func suggestionPixelID(_ suggestionId: String) -> String {
+        let id = suggestionId.lowercased()
+        guard !id.isEmpty else { return id }
+        return knownSuggestionIDs.contains(id) ? id : "custom"
+    }
+
+    /// Duck.ai's own page-suggestion catalog keys, plus its "Ask about this page" chip. A key missing here is
+    /// reported as `custom`, so a new one only loses detail until it is added.
+    private static let duckAISuggestionIDs: Set<String> = [
+        "ask-about-page",
+        "cast-crew", "counterarguments", "course-learn", "course-worth", "cover-letter", "event-details",
+        "explain-answer", "explain-paper", "explain-repo", "explain-simply", "faq-answer", "faq-summary",
+        "find-alternatives", "howto-materials", "howto-steps", "interview-prep", "key-takeaways", "menu-highlights",
+        "paper-contributions", "person-background", "place-hours", "place-reviews", "product-pros-cons",
+        "recipe-nutrition", "related-articles", "review-summary", "review-verdict", "scale-recipe", "shopping-list",
+        "similar-books", "similar-titles", "summarize-book", "summarize-page", "summarize-thread", "summarize-video",
+        "tailor-resume", "translate-page", "video-key-points", "who-is-this", "worth-watching"
+    ]
+
+    private static let knownSuggestionIDs = duckAISuggestionIDs.union(AIChatBundledSkills.all.map { $0.name.lowercased() })
 }

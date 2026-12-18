@@ -223,6 +223,37 @@ class ActionEffectTests(unittest.TestCase):
         self.assertNotIn("Warnings:", text)
 
 
+class PointerActionTests(unittest.TestCase):
+    """click's button and modifiers and drag's destination reach ax as the words it parses; bad ones never run."""
+    def ax_args(self, act, refused=False):
+        ran = []
+        mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
+        mac._sh = lambda command, *args: (ran.append(args), (0, "done\nchanged=yes"))[1]
+        if refused:
+            self.assertRaises(harness.ProofError, act, mac)
+        else:
+            act(mac)
+        return ran
+
+    def test_click_passes_button_and_modifiers_after_the_target(self):
+        self.assertEqual(self.ax_args(lambda m: m.click("TabBarViewItem", nth=1, button="right")),
+                         [("clickel", "TabBarViewItem", "nth=1", "button=right")])
+        self.assertEqual(self.ax_args(lambda m: m.click("link", mods="cmd+shift")), [("clickel", "link", "mods=cmd+shift")])
+        self.assertEqual(self.ax_args(lambda m: m.click("link")), [("clickel", "link")])
+
+    def test_drag_passes_an_element_or_an_offset_as_its_destination(self):
+        self.assertEqual(self.ax_args(lambda m: m.drag("TabBarViewItem", nth=2, by=(0, -60))),
+                         [("drag", "TabBarViewItem", "nth=2", "--by", "0", "-60")])
+        self.assertEqual(self.ax_args(lambda m: m.drag("TabBarViewItem", to="Tabs", to_nth=1)),
+                         [("drag", "TabBarViewItem", "--to", "Tabs", "nth=1")])
+
+    def test_a_bad_button_modifier_or_destination_is_refused_before_ax_runs(self):
+        for act in (lambda m: m.click("x", button="back"), lambda m: m.click("x", mods="cmd+fn"),
+                    lambda m: m.drag("x"), lambda m: m.drag("x", to="y", by=(0, 1))):
+            with self.subTest():
+                self.assertEqual(self.ax_args(act, refused=True), [])
+
+
 class ConditionsRunTests(unittest.TestCase):
     """set_conditions and _finish against a fake verify.sh: what is set, read back, recorded and undone."""
     def fake(self, target="vm-1", fail=()):
@@ -309,6 +340,15 @@ class ConditionsRunTests(unittest.TestCase):
         mac, rec, ran, _ = self.fake(fail=("appearance",))
         with self.assertRaises(harness.ProofError):
             harness.set_conditions(mac, dict(appearance="dark"), "vm-1", launched=False)
+
+    def test_relaunch_returns_the_new_pid_and_unexpected_output_is_setup_trouble(self):
+        mac, rec, _, _ = self.fake()
+        mac._sh = lambda command, *a: (0, "READY\nrelaunched pid=42 old=41 quit=SIGKILL")
+        self.assertEqual(mac.relaunch(force=True), 42)
+        mac._sh = lambda command, *a: (0, "READY")
+        with self.assertRaises(harness.ProofError):
+            mac.relaunch()
+        self.assertEqual(len(rec.action_errors), 1)
 
     def test_a_condition_that_does_not_take_is_setup_trouble(self):
         mac, rec, ran, _ = self.fake(fail=("window",))

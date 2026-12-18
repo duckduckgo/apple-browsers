@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppUpdaterShared
 import Combine
 import Foundation
 import NewTabPage
@@ -44,7 +45,7 @@ extension ActiveRemoteMessageModel: NewTabPageActiveRemoteMessageProviding {
         switch remoteAction {
         case .url(let value), .share(let value, _):
             if let url = URL.makeURL(from: value) {
-                await openURLHandler(url)
+                await open(url)
             }
         case .survey(let value):
             let refreshedURL = surveyURLRefresher(value)
@@ -52,7 +53,7 @@ extension ActiveRemoteMessageModel: NewTabPageActiveRemoteMessageProviding {
                 await openURLHandler(url)
             }
         case .appStore:
-            await openURLHandler(.appStore)
+            await openExternalAppURLHandler(.macAppStore)
         case .navigation(let value):
             switch value {
             case .feedback:
@@ -65,6 +66,14 @@ extension ActiveRemoteMessageModel: NewTabPageActiveRemoteMessageProviding {
             }
         default:
             break
+        }
+    }
+
+    private func open(_ url: URL) async {
+        if url.isExternalSchemeLink {
+            await openExternalAppURLHandler(url)
+        } else {
+            await openURLHandler(url)
         }
     }
 

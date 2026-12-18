@@ -20,6 +20,7 @@ import AIChat
 import AppKitExtensions
 
 import Foundation
+import Onboarding
 import WebKit
 import Combine
 import ContentBlocking
@@ -79,6 +80,7 @@ final class AppContentBlocking {
         contentScopeExperimentsManager: @autoclosure @escaping () -> ContentScopeExperimentsManaging,
         onboardingNavigationDelegate: OnboardingNavigating,
         onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
+        onboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching,
         appearancePreferences: AppearancePreferences,
         themeManager: ThemeManaging,
         startupPreferences: StartupPreferences,
@@ -127,6 +129,7 @@ final class AppContentBlocking {
             contentScopeExperimentsManager: contentScopeExperimentsManager(),
             onboardingNavigationDelegate: onboardingNavigationDelegate,
             onboardingPathStarter: onboardingPathStarter,
+            onboardingAIModelsPrefetcher: onboardingAIModelsPrefetcher,
             appearancePreferences: appearancePreferences,
             themeManager: themeManager,
             startupPreferences: startupPreferences,
@@ -162,6 +165,7 @@ final class AppContentBlocking {
         contentScopeExperimentsManager: @autoclosure @escaping () -> ContentScopeExperimentsManaging,
         onboardingNavigationDelegate: OnboardingNavigating,
         onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
+        onboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching,
         appearancePreferences: AppearancePreferences,
         themeManager: ThemeManaging,
         startupPreferences: StartupPreferences,
@@ -221,6 +225,7 @@ final class AppContentBlocking {
                                                   featureFlagger: featureFlagger,
                                                   onboardingNavigationDelegate: onboardingNavigationDelegate,
                                                   onboardingPathStarter: onboardingPathStarter,
+                                                  onboardingAIModelsPrefetcher: onboardingAIModelsPrefetcher,
                                                   appearancePreferences: appearancePreferences,
                                                   themeManager: themeManager,
                                                   startupPreferences: startupPreferences,

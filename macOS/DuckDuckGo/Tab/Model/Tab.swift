@@ -1062,12 +1062,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
             // navigations) cancel it.
             let script = "location.replace('\(failingUrl.absoluteString.escapedJavaScriptString())')"
             self.content = .url(failingUrl, credential: nil, source: .reload)
-            if featureFlagger.isFeatureOn(.newErrorPageReload),
-               webView.evaluateJavaScriptWithoutUserGesture(script) {
+            if webView.evaluateJavaScriptWithoutUserGesture(script) {
                 return nil
             }
-            // Kill-switch fallback: legacy `javascript:` URL trampoline. Reintroduces the
-            // transient address-bar flash but preserves all the navigation semantics.
+            // Fall back to the legacy `javascript:` URL trampoline if the SPI is unavailable.
             if let redirectUrl = URL(string: "javascript:\(script)") {
                 webView.load(URLRequest(url: redirectUrl))
             }
@@ -1145,8 +1143,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
     @MainActor
     private func shouldReload(_ url: URL, source: ReloadIfNeededSource) -> Bool {
-        /// Use unified logic if enabled to decide if URL is valid
-        guard url.isValid(usingUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor))
+        guard URL.addressBarURL(from: url.absoluteString) != nil
                 // treat debug:// URLs as valid hypertext URLs for reloading (used in UI tests to simulate connection errors)
                 || (featureFlagger.isFeatureOn(.debugURLScheme) && url.isDebugURLScheme) else { return false }
 

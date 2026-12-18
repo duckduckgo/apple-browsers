@@ -306,6 +306,23 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
     private var transferredTabAttachmentIDs = Set<UUID>()
     private var tabsPreparingInitialPrompt = Set<TabUID>()
+    private enum LongPressImageInput: Hashable {
+        case tab(TabUID)
+        case contextualChat
+    }
+    private var longPressImagePreparations: [LongPressImageInput: UUID] = [:]
+
+    private var currentLongPressImageInput: LongPressImageInput? {
+        if host == .contextualChat {
+            return isContextualInputPresented ? .contextualChat : nil
+        }
+        return currentTabUID.map(LongPressImageInput.tab)
+    }
+
+    private var isLoadingLongPressImage: Bool {
+        guard let input = currentLongPressImageInput else { return false }
+        return longPressImagePreparations[input] != nil
+    }
     private var isSynchronizingTabAttachments = false
     var browserTabAttachmentSourceProvider: ((TabUID) -> MultiTabAttachmentSource?)?
     private var tabAttachmentSource: MultiTabAttachmentSource?
@@ -984,6 +1001,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         Logger.unifiedInputState.debug("applyState for tab [\(self.currentTabUID ?? "nil")]: \(state.summary)")
 
         attachmentPrivacyNoticeSource?.clear()
+        footerController?.clearLongPressImageFailure()
         footerController?.defaultModelNudgeLeftChat()
         aiChatInputBoxVisibility = state.aiChatInputBoxVisibility
         isVoiceSessionActive = state.isVoiceSessionActive
@@ -1051,7 +1069,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// A committed navigation replaces the tab's FE document: FE-asserted visibility/voice state
     /// resets (unless natively pre-asserted for it), and a chat change discards the draft.
-    func handleNavigationCommit(tabUID: TabUID, didChangeChat: Bool, startsWithHiddenInput: Bool = false) {
+    func handleNavigationCommit(tabUID: TabUID,
+                                didChangeChat: Bool,
+                                isExistingChat: Bool = false,
+                                startsWithHiddenInput: Bool = false) {
         Logger.unifiedInputState.debug("handleNavigationCommit [\(tabUID, privacy: .public)] didChangeChat=\(didChangeChat, privacy: .public) startsHidden=\(startsWithHiddenInput, privacy: .public) — live tab [\(self.currentTabUID ?? "nil", privacy: .public)]")
         let visibility: AIChatInputBoxVisibility = startsWithHiddenInput ? .hidden : .unknown
         if tabUID == currentTabUID {
@@ -1060,6 +1081,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             isVoiceSessionActive = false
             voiceInChatAvailability = nil
             if didChangeChat {
+                footerController?.clearLongPressImageFailure()
                 if !currentText.isEmpty { setText("") }
                 clearAttachments()
                 pendingImageGeneration = nil
@@ -1076,6 +1098,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             updated.clearDraft()
             updated.chatOnlyModelID = nil
             let isCurrentTab = tabUID == currentTabUID
+            if isExistingChat, longPressImagePreparations.removeValue(forKey: .tab(tabUID)) != nil, isCurrentTab {
+                updateInitialPromptPreparationState()
+            }
             if let pick = modelStore.pickForNewChat(openedWithModelId: isCurrentTab ? openingChatModelId : nil) {
                 updated.startNewChat(on: pick)
             }
@@ -1551,13 +1576,15 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     // MARK: - Usage Warnings
 
     private func setUpFooter(subscriptionManager: any SubscriptionManager, termsOfServiceStore: DuckAiTermsOfServiceStore?) {
+        // The persisted id, not the live one: before a chat starts it is what a prompt would use.
+        let selectedModelIdProvider: () -> String? = { [weak self] in self?.persistedModelId }
         let viewModel = usageLimitsStore?.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: { [weak self] in self?.models ?? [] },
-                // The persisted id, not the live one: before a chat starts it is what a prompt would use.
-                currentModelIdProvider: { [weak self] in self?.persistedModelId },
+                currentModelIdProvider: selectedModelIdProvider,
                 requirementsProvider: { [weak self] in self?.chatCapabilityRequirements ?? .plainText }
             ),
+            selectedModelId: selectedModelIdProvider,
             isTrialEligible: { subscriptionManager.isUserEligibleForFreeTrial() },
             // Re-read per refresh: an isolated fire session has no usage worth warning about, and
             // must never surface the regular session's.
@@ -2420,7 +2447,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if let currentTabUID {
             newChatHintsUsage.leftNewChat(tab: currentTabUID)
         }
+        footerController?.clearLongPressImageFailure()
         attachmentController.resetPasteConversation()
+        if host == .contextualChat {
+            longPressImagePreparations.removeValue(forKey: .contextualChat)
+            updateInitialPromptPreparationState()
+        }
         isNewChatPending = true
         multiTabPromotionSource?.startNewChat()
         footerController?.defaultModelNudgeLeftChat()
@@ -2611,6 +2643,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         multiTabPromotionSource?.beginPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = true
+        updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
     }
 
@@ -2618,6 +2651,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         multiTabPromotionSource?.endPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = false
+        updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
     }
 
@@ -2784,6 +2818,72 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     var isPageContextAttachable: (() -> Bool)?
     /// Reports whether page context is attached but not yet submitted, for the voice-tap pixel. Host-injected; nil off the contextual sheet.
     var hasPendingPageContextProvider: (() -> Bool)?
+
+    var activeConversationSupportsImageUpload: Bool {
+        guard let model = selectedModel, model.id == currentModelId else { return false }
+        return model.supportsImageUpload
+    }
+
+    func prepareLongPressImage(for uid: TabUID, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        prepareLongPressImage(in: .tab(uid), load: load)
+    }
+
+    func prepareLongPressImage(load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        prepareLongPressImage(in: .contextualChat, load: load)
+    }
+
+    private func prepareLongPressImage(in input: LongPressImageInput, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        guard currentLongPressImageInput == input, longPressImagePreparations[input] == nil else { return }
+        let preparation = UUID()
+        longPressImagePreparations[input] = preparation
+        updateInitialPromptPreparationState()
+        if modelStore.models.isEmpty { fetchModels() }
+
+        Task { [weak self] in
+            defer {
+                if let self, longPressImagePreparations[input] == preparation {
+                    longPressImagePreparations.removeValue(forKey: input)
+                    updateInitialPromptPreparationState()
+                }
+            }
+            for _ in 0..<20 where self?.modelStore.models.isEmpty == true {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard self?.currentLongPressImageInput == input, self?.longPressImagePreparations[input] == preparation else { return }
+            }
+            guard self?.currentLongPressImageInput == input, self?.longPressImagePreparations[input] == preparation else { return }
+            let image = await load(self?.modelStore.attachmentLimits?.files)
+            guard let self, currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
+            guard let image else {
+                footerController?.showLongPressImageFailure()
+                return
+            }
+            attachLoadedLongPressImage(image, preservingModel: input == .contextualChat && contextualChatHasActiveConversation())
+        }
+    }
+
+    private func attachLoadedLongPressImage(_ image: UIImage, preservingModel: Bool) {
+        if preservingModel {
+            guard activeConversationSupportsImageUpload else {
+                footerController?.showLongPressImageFailure()
+                return
+            }
+        } else {
+            guard let model = capableModel(for: .photo) else {
+                footerController?.showLongPressImageFailure()
+                return
+            }
+            switchModel(to: model)
+        }
+        if let message = attachmentPolicy.imageCapacityValidationMessage() {
+            attachmentController.presentValidationError(message)
+            return
+        }
+        guard attachmentPolicy.canAttachImages else {
+            footerController?.showLongPressImageFailure()
+            return
+        }
+        addImageAttachment(image: image, fileName: "Image")
+    }
 
     func addImageAttachment(image: UIImage, fileName: String) {
         attachmentController.addImageAttachment(image: image, fileName: fileName)
@@ -2959,7 +3059,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didSubmitText text: String, mode: TextEntryMode, trigger: TextSubmissionTrigger) {
-        if mode == .aiChat, let currentTabUID, tabsPreparingInitialPrompt.contains(currentTabUID) { return }
+        if mode == .aiChat, isLoadingLongPressImage || currentTabUID.map(tabsPreparingInitialPrompt.contains) == true { return }
         commitCurrentToggleState()
 
         switch mode {
@@ -3088,7 +3188,9 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     private func updateInitialPromptPreparationState() {
         let isPreparing = inputMode == .aiChat
             && currentTabUID.map(tabsPreparingInitialPrompt.contains) == true
+        let isLoadingImage = inputMode == .aiChat && isLoadingLongPressImage
         viewController.isPreparingInitialPrompt = isPreparing
+        viewController.setLongPressImageLoading(isLoadingImage)
         viewController.isInputFrozenForInitialPromptPreparation = isPreparing
     }
 
@@ -3355,7 +3457,7 @@ extension UnifiedToggleInputCoordinator {
 private extension UnifiedToggleInputCoordinator {
 
     func submitCurrentInputFromCoordinator() {
-        if inputMode == .aiChat, let currentTabUID, tabsPreparingInitialPrompt.contains(currentTabUID) { return }
+        if inputMode == .aiChat, isLoadingLongPressImage || currentTabUID.map(tabsPreparingInitialPrompt.contains) == true { return }
         let hasText = !currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasValidAttachment = inputMode == .aiChat && viewController.currentAttachments.contains { !$0.isInvalid }
         let hasInvalidAttachment = inputMode == .aiChat && viewController.currentAttachments.contains(where: \.isInvalid)
@@ -4014,13 +4116,19 @@ extension UnifiedToggleInputCoordinator {
             }
         }
         if let text = input.text {
-            setText(text)
+            applySharedText(text)
         }
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()
         }
         reportFilesLeftOut(imagesOverLimit: imagesOverLimit, filesNotAttached: filesNotAttached,
                            unreadable: input.unreadableFileCount, instrumentation: pending.instrumentation)
+    }
+
+    /// Long shared text lands as a pasted-text attachment, as the same text pasted would.
+    private func applySharedText(_ text: String) {
+        guard !attachmentController.pasteHandler.attachInsertedTextIfLong(text) else { return }
+        setText(text)
     }
 
     private func settlePendingSharedInputWithoutModels() {
@@ -4040,7 +4148,7 @@ extension UnifiedToggleInputCoordinator {
         }
         guard pending.tabUID == currentTabUID else { return }
         if let text = input.text {
-            setText(text)
+            applySharedText(text)
         }
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()

@@ -18,6 +18,7 @@
 //
 
 import XCTest
+import WebExtensions
 import WebKit
 import Combine
 import Common
@@ -61,6 +62,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     let configManager = PrivacyConfigurationManagerMock()
     let rulesManager = ContentBlockerRulesManagerMock()
     let featureFlagger = MockFeatureFlagger()
+    private let webExtensionAvailability = MainThreadCheckingWebExtensionAvailability()
     var updating: ContentBlockingUpdating!
     let segmentSkipPreferences = SegmentSkipPreferences(store: InMemoryKeyValueStore())
 
@@ -74,11 +76,16 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                                                           contentScopeExperimentsManager: MockContentScopeExperimentManager(),
                                                                           internalUserDecider: MockInternalUserDecider(),
                                                                           syncErrorHandler: CapturingAdapterErrorHandler(),
-                                                                          webExtensionAvailability: nil,
+                                                                          webExtensionAvailability: webExtensionAvailability,
                                                                           aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
                                                                           segmentSkipPrefixList: .makeMock()),
                                            featureFlagger: featureFlagger,
+                                           devicePlatform: PhonePlatform.self,
                                            segmentSkipPreferences: segmentSkipPreferences)
+    }
+
+    private enum PhonePlatform: DevicePlatformProviding {
+        static let isIphone = true
     }
 
     override static func setUp() {
@@ -105,30 +112,71 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         }
     }
 
+    // Every tab of an update shares the isolated source, so the flag reaches pages through an update of its own
     @MainActor
-    func testToolbarMenuFlagChangesPublishNewScriptAssets() async {
+    func testToolbarMenuFlagChangesRebuildTheIsolatedSourceWithBrowserUiLockDetection() async throws {
         defer { updating.stopUpdates() }
-        rulesManager.updatesSubject.send(Self.testUpdate())
-        let initialAssets = expectation(description: "Initial script assets")
-        var updates = 0
-        let subscription = updating.userContentBlockingAssets.sink { _ in
-            updates += 1
-            if updates == 1 { initialAssets.fulfill() }
+        configManager.currentConfig = Data(#"{"features":{"browserUiLock":{"state":"disabled"}},"unprotectedTemporary":[]}"#.utf8)
+        // As it reads inside the string literal the config is embedded in
+        let enabledState = #"\"state\":\"enabled\""#
+
+        let initial = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) }, skippingBuffered: false)
+        XCTAssertFalse(initial.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+
+        let flagOn = try await assets(after: {
+            featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+            featureFlagger.triggerUpdate()
+        })
+        XCTAssertTrue(flagOn.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+        XCTAssertFalse(flagOn.sourceProvider.contentScopeSource.source.contains(enabledState))
+
+        let unchangedFlag = expectation(description: "No assets for an unchanged flag")
+        unchangedFlag.isInverted = true
+        let subscription = updating.userContentBlockingAssets.dropFirst().sink { _ in unchangedFlag.fulfill() }
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [unchangedFlag], timeout: 0.5)
+        subscription.cancel()
+
+        let flagOff = try await assets(after: {
+            featureFlagger.enabledFeatureFlags = []
+            featureFlagger.triggerUpdate()
+        })
+        XCTAssertFalse(flagOff.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+    }
+
+    @MainActor
+    func testSurrogateRedirectionIsReadOnTheMainThreadAndBuiltIntoThePageWorldSource() async throws {
+        defer { updating.stopUpdates() }
+        let disabledInjection = try NSRegularExpression(pattern: #"disableScriptSurrogateInjection\\?":true"#)
+        func disablesInjection(_ source: String) -> Bool {
+            disabledInjection.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) != nil
+        }
+
+        let initial = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) }, skippingBuffered: false)
+        XCTAssertFalse(disablesInjection(initial.sourceProvider.contentScopeSource.source))
+
+        webExtensionAvailability.isAppleSurrogateRedirectionEnabled = true
+        let redirecting = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) })
+        XCTAssertTrue(disablesInjection(redirecting.sourceProvider.contentScopeSource.source))
+
+        XCTAssertFalse(webExtensionAvailability.wasReadOffMainThread)
+    }
+
+    /// The assets published after `change`, skipping the ones already buffered.
+    @MainActor
+    private func assets(after change: () -> Void, skippingBuffered: Bool = true) async throws -> ContentBlockingUpdating.NewContent {
+        let published = expectation(description: "Script assets")
+        var content: ContentBlockingUpdating.NewContent?
+        let subscription = updating.userContentBlockingAssets.dropFirst(skippingBuffered ? 1 : 0).first().sink {
+            content = $0
+            published.fulfill()
         }
         defer { subscription.cancel() }
-
-        await fulfillment(of: [initialAssets], timeout: 5)
-        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
-        featureFlagger.triggerUpdate()
-        XCTAssertEqual(updates, 2)
-
-        featureFlagger.triggerUpdate()
-        XCTAssertEqual(updates, 2)
-
-        featureFlagger.enabledFeatureFlags = []
-        featureFlagger.triggerUpdate()
-        XCTAssertEqual(updates, 3)
+        change()
+        await fulfillment(of: [published], timeout: 5)
+        return try XCTUnwrap(content)
     }
+
 
     func testNavigationWaitsForGeolocationOnlyWhenEnabledAndPreservesLegacyContentBlockingWaits() {
         for assetsInstalled in [false, true] {
@@ -444,11 +492,6 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenFireClearsPendingGeolocationDocumentValidationThenWebViewIsReleased() async throws {
-        try await assertPendingGeolocationEvaluationIsReleased(stage: .currentDocument) { $0.prepareForDataClearing() }
-    }
-
-    @MainActor
     func testWhenTabClosesBeforeGeolocationPolicyResumesThenDocumentValidationDoesNotStart() async throws {
         try await assertPendingGeolocationEvaluationIsReleased(stage: .completedPolicy) { $0.closeSitePermissions() }
     }
@@ -480,18 +523,15 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             webView.onDeinit { released.fulfill() }
             let script = GeolocationUserScript()
             tab.configureSitePermissionsGeolocation(with: script)
-            let controller = webView.configuration.userContentController
             let frame = WKFrameInfo.mock(isMainFrame: true, securityOriginHost: "example.com", webView: webView)
             let message = MockWKScriptMessageObject(webView: webView, frameInfo: frame, body: [
-                "kind": "registerFrame",
                 "capability": GeolocationUserScript.capabilityToken,
-                "nonce": String(repeating: "a", count: 32),
                 "documentID": String(repeating: "b", count: 32)
             ]).scriptMessage
             // The message and frame mocks hold the WebView weakly; the request must not capture the tab.
             let request = Task { @MainActor in
-                let response = await script.userContentController(controller, didReceive: message)
-                XCTAssertEqual((response.0 as? [String: Any])?["code"] as? Int,
+                let response = await script.handle(.getCurrentPosition, body: message.body as? [String: Any] ?? [:], message: message)
+                XCTAssertEqual(response["code"] as? Int,
                                GeolocationPositionError.Code.permissionDenied.rawValue)
                 replies += 1
                 replied.fulfill()
@@ -516,7 +556,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             XCTAssertEqual(decisions, [.cancel])
             XCTAssertTrue(tab.sitePermissionsState.contentBlockingWaitTasks.isEmpty)
             if stage == .completedPolicy {
-                XCTAssertEqual(evaluation.currentDocumentEvaluationCount, 0)
+                XCTAssertEqual(evaluation.laterEvaluationCount, 0)
             }
             return request
         }
@@ -620,9 +660,21 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     }
 
     @MainActor
-    func testGeolocationUserScriptIsRegisteredOnlyWhenSitePermissionsIsSupported() async throws {
+    func testGeolocationUserScriptIsRegisteredOnlyWhenSitePermissionsIsSupported() throws {
         let sourceProvider = makeScriptSourceProvider()
         let geolocationUserScript = GeolocationUserScript()
+        let capability = try XCTUnwrap(geolocationUserScript.featureSettings["capability"] as? String)
+        // The injected configuration entry, as it appears inside the source's JSON string literal; the bundle's own
+        // code names the feature differently.
+        let policyFeatureEntry = "\\\"\(GeolocationUserScript.policyFeatureName)\\\":{"
+
+        /// Whether the content-scope scripts carry the settings that activate geolocation in each world.
+        func geolocationFeatures(in scripts: UserScripts) -> (page: Bool, isolated: Bool) {
+            XCTAssertFalse(scripts.contentScopeUserScript.source.contains(policyFeatureEntry), "The policy feature runs only in the isolated world")
+            XCTAssertFalse(scripts.contentScopeUserScriptIsolated.source.contains(capability), "The page capability stays out of the isolated world")
+            return (scripts.contentScopeUserScript.source.contains(capability),
+                    scripts.contentScopeUserScriptIsolated.source.contains(policyFeatureEntry))
+        }
 
         let disabledScripts = UserScripts(
             with: sourceProvider,
@@ -632,8 +684,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             segmentSkipPreferences: segmentSkipPreferences
         )
         XCTAssertNil(disabledScripts.geolocationUserScript)
-        XCTAssertFalse(disabledScripts.userScripts.contains { $0 is GeolocationUserScript })
-        XCTAssertFalse(disabledScripts.userScripts.contains { $0 is GeolocationPolicyUserScript })
+        XCTAssertTrue(geolocationFeatures(in: disabledScripts) == (false, false))
 
         let enabledScripts = UserScripts(
             with: sourceProvider,
@@ -643,16 +694,9 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             segmentSkipPreferences: segmentSkipPreferences
         )
         XCTAssertTrue(enabledScripts.geolocationUserScript === geolocationUserScript)
-        XCTAssertTrue(enabledScripts.userScripts.contains { ($0 as? GeolocationUserScript) === geolocationUserScript })
-        let pageIndex = try XCTUnwrap(enabledScripts.userScripts.firstIndex { $0 === geolocationUserScript })
-        let policyIndex = try XCTUnwrap(enabledScripts.userScripts.firstIndex { $0 === geolocationUserScript.policyScript })
-        XCTAssertEqual(policyIndex + 1, pageIndex)
-        let wkScripts = await enabledScripts.loadWKUserScripts()
-        XCTAssertEqual(wkScripts.count, enabledScripts.userScripts.count)
-        XCTAssertEqual(wkScripts[policyIndex].source, geolocationUserScript.policyScript.makeWKUserScriptSync().source)
-        XCTAssertEqual(wkScripts[pageIndex].source, geolocationUserScript.makeWKUserScriptSync().source)
-        XCTAssertEqual(geolocationUserScript.policyScript.getContentWorld(), .defaultClient)
-        XCTAssertEqual(geolocationUserScript.getContentWorld(), .page)
+        XCTAssertTrue(geolocationFeatures(in: enabledScripts) == (true, true))
+        XCTAssertTrue(enabledScripts.contentScopeUserScript.allowedNonisolatedFeatures.contains(GeolocationUserScript.featureNameValue))
+        XCTAssertTrue(geolocationUserScript.broker === enabledScripts.contentScopeUserScript.broker)
 
         let nonTabScripts = UserScripts(
             with: sourceProvider,
@@ -660,8 +704,24 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             segmentSkipPreferences: segmentSkipPreferences
         )
         XCTAssertNil(nonTabScripts.geolocationUserScript)
-        XCTAssertFalse(nonTabScripts.userScripts.contains { $0 is GeolocationUserScript })
-        XCTAssertFalse(nonTabScripts.userScripts.contains { $0 is GeolocationPolicyUserScript })
+        XCTAssertTrue(geolocationFeatures(in: nonTabScripts) == (false, false))
+    }
+
+    @MainActor
+    func testMediaCaptureFeatureIsConfiguredOnlyForTabScripts() throws {
+        let sourceProvider = makeScriptSourceProvider()
+        let mediaCaptureUserScript = MediaCaptureUserScript()
+        let capability = try XCTUnwrap(mediaCaptureUserScript.featureSettings["capability"] as? String)
+
+        let tabScripts = UserScripts(with: sourceProvider,
+                                     mediaCaptureUserScript: mediaCaptureUserScript,
+                                     segmentSkipPreferences: segmentSkipPreferences)
+        XCTAssertTrue(tabScripts.contentScopeUserScript.source.contains(capability))
+        XCTAssertTrue(tabScripts.contentScopeUserScript.allowedNonisolatedFeatures.contains(MediaCaptureUserScript.featureNameValue))
+        XCTAssertTrue(mediaCaptureUserScript.broker === tabScripts.contentScopeUserScript.broker)
+
+        let nonTabScripts = UserScripts(with: sourceProvider, segmentSkipPreferences: segmentSkipPreferences)
+        XCTAssertFalse(nonTabScripts.contentScopeUserScript.source.contains(capability))
     }
 
     /// The site permissions navigation wait has no deadline, so every bundle must carry the geolocation script
@@ -950,13 +1010,13 @@ final class ContentBlockingUpdatingTests: XCTestCase {
 private final class SuspendedGeolocationEvaluation {
     enum Stage {
         case policy
-        case currentDocument
         case completedPolicy
     }
 
     let stage: Stage
     let started: XCTestExpectation
-    var currentDocumentEvaluationCount = 0
+    /// Counts evaluations after the policy, such as deliveries to the page.
+    var laterEvaluationCount = 0
     var completion: (@MainActor @Sendable (Any?, Error?) -> Void)?
 
     init(stage: Stage, started: XCTestExpectation) {
@@ -965,14 +1025,14 @@ private final class SuspendedGeolocationEvaluation {
     }
 
     var policy: [String: Any] {
-        ["documentID": String(repeating: "c", count: 32),
+        ["documentID": String(repeating: "c", count: 32), "pageDocumentID": String(repeating: "b", count: 32),
          "isSecureContext": true, "isSandboxed": false, "isPolicyAllowed": true]
     }
 
     func complete() {
         let callback = completion
         completion = nil
-        callback?(stage == .currentDocument ? String(repeating: "b", count: 32) : policy, nil)
+        callback?(policy, nil)
     }
 }
 
@@ -987,25 +1047,16 @@ private final class SuspendedGeolocationWebView: WKWebView {
                                         inFrame frame: WKFrameInfo?,
                                         in contentWorld: WKContentWorld,
                                         completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)?) {
-        if evaluation.stage == .currentDocument {
-            completionHandler?(evaluation.policy, nil)
-        } else {
-            evaluation.completion = completionHandler
-            evaluation.started.fulfill()
-        }
+        evaluation.completion = completionHandler
+        evaluation.started.fulfill()
     }
 
     override func __evaluateJavaScript(_ javaScriptString: String,
                                        inFrame frame: WKFrameInfo?,
                                        in contentWorld: WKContentWorld,
                                        completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)?) {
-        evaluation.currentDocumentEvaluationCount += 1
-        if evaluation.stage == .currentDocument {
-            evaluation.completion = completionHandler
-            evaluation.started.fulfill()
-        } else {
-            completionHandler?(String(repeating: "b", count: 32), nil)
-        }
+        evaluation.laterEvaluationCount += 1
+        completionHandler?(true, nil)
     }
 }
 
@@ -1036,4 +1087,35 @@ extension WKContentRuleList {
     @objc
     func swizzled_dealloc() { }
 
+}
+
+/// Records whether surrogate redirection was ever read off the main thread, as WebKit's extension state must not be.
+private final class MainThreadCheckingWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    private let lock = NSLock()
+    private var enabled = false
+    private var offMainThreadRead = false
+
+    var isAvailable: Bool { true }
+    var isAutoconsentExtensionAvailable: Bool { false }
+    var isExtensionManagementAvailable: Bool { false }
+
+    var isAppleSurrogateRedirectionEnabled: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            if !Thread.isMainThread { offMainThreadRead = true }
+            return enabled
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            enabled = newValue
+        }
+    }
+
+    var wasReadOffMainThread: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return offMainThreadRead
+    }
 }

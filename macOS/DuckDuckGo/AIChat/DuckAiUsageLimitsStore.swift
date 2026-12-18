@@ -39,6 +39,7 @@ final class DuckAiUsageLimitsStore {
 
     /// `nil` means inactive (flag off, or no storage bridge), which differs from having nothing to show.
     func makeWarningViewModel(modelSuggester: DuckAiModelSuggesting,
+                              selectedModelId: @escaping () -> String?,
                               isTrialEligible: @escaping () -> Bool,
                               allowsSubscriptionUpsell: @escaping () -> Bool,
                               isFireMode: @escaping () -> Bool) -> DuckAiUsageWarningViewModel? {
@@ -47,6 +48,7 @@ final class DuckAiUsageLimitsStore {
             storage: storageHandler,
             dismissalStore: DuckAiUsageWarningDismissalStore(),
             modelSuggester: modelSuggester,
+            selectedModelId: selectedModelId,
             isTrialEligible: isTrialEligible,
             allowsSubscriptionUpsell: allowsSubscriptionUpsell,
             isFireMode: isFireMode,

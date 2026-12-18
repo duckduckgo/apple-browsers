@@ -135,18 +135,13 @@ struct ManageDeviceView: View {
                     .accessibility(identifier: "SyncThisDeviceToggle")
             }
         } footer: {
-            Text(turnOffFooter)
+            Text(UserText.simplifiedManageDeviceTurnOffFooter(editModel.name))
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
         .removeDeviceConfirmationAlert(isPresented: $model.isThisDeviceTurnOffConfirmationVisible,
-                                       deviceName: editModel.name,
-                                       isImprovedPairingFlowEnabled: model.isImprovedPairingFlowEnabled) {
+                                       deviceName: editModel.name) {
             model.thisDeviceDetailsTurnOffSyncConfirmed()
         }
-    }
-
-    private var turnOffFooter: String {
-        model.isImprovedPairingFlowEnabled ? UserText.simplifiedManageDeviceTurnOffFooter(editModel.name) : UserText.simplifiedManageDeviceTurnOffFooter
     }
 
     private var syncToggleBinding: Binding<Bool> {
@@ -180,19 +175,14 @@ struct ManageDeviceView: View {
             }
             .accessibility(identifier: "removeDevice")
         } footer: {
-            Text(removeFooter)
+            Text(UserText.simplifiedManageDeviceRemoveFooter(device.name))
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
         .removeDeviceConfirmationAlert(isPresented: $isShowingRemoveConfirmation,
-                                       deviceName: device.name,
-                                       isImprovedPairingFlowEnabled: model.isImprovedPairingFlowEnabled) {
+                                       deviceName: device.name) {
             model.createRemoveDeviceModel(device).remove()
             dismiss()
         }
-    }
-
-    private var removeFooter: String {
-        model.isImprovedPairingFlowEnabled ? UserText.simplifiedManageDeviceRemoveFooter(device.name) : UserText.simplifiedManageDeviceRemoveFooter
     }
 }
 
@@ -213,8 +203,7 @@ private extension SyncSettingsViewModel {
         let model = SyncSettingsViewModel(
             isOnDevEnvironment: { false },
             switchToProdEnvironment: {},
-            autoRestoreProvider: SyncAutoRestorePreviewProvider.disabled,
-            isImprovedPairingFlowEnabled: true
+            autoRestoreProvider: SyncAutoRestorePreviewProvider.disabled
         )
         model.isSyncEnabled = isSyncEnabled
         return model

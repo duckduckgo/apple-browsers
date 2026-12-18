@@ -37,64 +37,44 @@ final class AIChatAddressBarExperienceTests: XCTestCase {
 
     func testWhenIPhoneThenDuckAIAddressBarButtonIsShown() {
         MockUIDevice.mockUserInterfaceIdiom = .phone
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings)
-
-        XCTAssertTrue(testee.shouldShowDuckAIAddressBarButton)
-    }
-
-    func testWhenIPadThenDuckAIAddressBarButtonIsShown() {
-        MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
-        let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings)
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings)
 
         XCTAssertTrue(testee.shouldShowDuckAIAddressBarButton)
     }
 
     func testWhenIPhoneAndSearchInputEnabledThenModeToggleIsHidden() {
         MockUIDevice.mockUserInterfaceIdiom = .phone
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true,
                                                         isAIChatSearchInputUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings)
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings)
 
         XCTAssertFalse(testee.shouldShowModeToggle)
     }
 
     func testWhenIPadAndSearchInputEnabledThenModeToggleIsShown() {
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true,
                                                         isAIChatSearchInputUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings)
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings)
 
         XCTAssertTrue(testee.shouldShowModeToggle)
     }
 
     func testWhenIPadAndAddressBarDisabledAndSearchInputEnabledThenModeToggleIsShown() {
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: false,
                                                         isAIChatSearchInputUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings)
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings)
 
         XCTAssertTrue(testee.shouldShowModeToggle)
     }
 
     func testWhenIPadAndSearchInputDisabledThenModeToggleIsHidden() {
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true,
                                                         isAIChatSearchInputUserSettingsEnabled: false)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings)
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings)
 
         XCTAssertFalse(testee.shouldShowModeToggle)
     }
@@ -130,72 +110,60 @@ final class AIChatAddressBarExperienceTests: XCTestCase {
     }
 
     private func makeExperience(isSearchInputSettingEnabled: Bool, pendingOnboardingChoice: Bool?) -> AIChatAddressBarExperience {
-        AIChatAddressBarExperience(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []),
-                                   aiChatSettings: MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true,
+        AIChatAddressBarExperience(aiChatSettings: MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true,
                                                                               isAIChatSearchInputUserSettingsEnabled: isSearchInputSettingEnabled),
                                    pendingOnboardingSearchInputChoice: { pendingOnboardingChoice })
     }
 
     // MARK: - iPad chrome shortcut consolidation
 
-    func testWhenIPadAndChromeShortcutOnAndLargeWidthThenAddressBarButtonHidden() {
+    func testWhenIPadAndLargeWidthThenAddressBarButtonHidden() {
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatTabBarUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings,
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                                 largeWidthProvider: MockLargeWidthProvider(isLargeWidth: true))
 
         XCTAssertFalse(testee.shouldShowDuckAIAddressBarButton)
     }
 
-    func testWhenIPadAndChromeShortcutOnAndNarrowWidthThenAddressBarButtonShown() {
+    func testWhenIPadAndNarrowWidthThenAddressBarButtonShown() {
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatTabBarUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings,
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                                 largeWidthProvider: MockLargeWidthProvider(isLargeWidth: false))
 
         XCTAssertTrue(testee.shouldShowDuckAIAddressBarButton)
     }
 
-    func testWhenIPadAndChromeShortcutOnAndTabBarOffThenAddressBarButtonHiddenAtAnyWidth() {
+    func testWhenIPadAndTabBarOffThenAddressBarButtonHiddenAtAnyWidth() {
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatTabBarUserSettingsEnabled: false)
 
-        let large = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                               aiChatSettings: aiChatSettings,
+        let large = AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                                largeWidthProvider: MockLargeWidthProvider(isLargeWidth: true))
-        let narrow = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings,
+        let narrow = AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                                 largeWidthProvider: MockLargeWidthProvider(isLargeWidth: false))
 
         XCTAssertFalse(large.shouldShowDuckAIAddressBarButton)
         XCTAssertFalse(narrow.shouldShowDuckAIAddressBarButton)
     }
 
-    func testWhenIPadAndChromeShortcutOnThenIgnoresLegacyAddressBarSetting() {
-        // Legacy Address Bar value should not affect address-bar button visibility under the new flag.
+    func testWhenIPadThenIgnoresLegacyAddressBarSetting() {
+        // Legacy Address Bar value should not affect address-bar button visibility on iPad.
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true,
                                                         isAIChatTabBarUserSettingsEnabled: false)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings,
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                                 largeWidthProvider: MockLargeWidthProvider(isLargeWidth: false))
 
         XCTAssertFalse(testee.shouldShowDuckAIAddressBarButton)
     }
 
-    func testWhenIPhoneAndChromeShortcutFlagOnThenStillReadsLegacyAddressBarSetting() {
+    func testWhenIPhoneThenStillReadsLegacyAddressBarSetting() {
         MockUIDevice.mockUserInterfaceIdiom = .phone
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: false,
                                                         isAIChatTabBarUserSettingsEnabled: true)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings)
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings)
 
         XCTAssertFalse(testee.shouldShowDuckAIAddressBarButton)
     }
@@ -204,11 +172,9 @@ final class AIChatAddressBarExperienceTests: XCTestCase {
         // The omnibar button mirrors the master Tab Bar toggle: with the shortcut on it shows at
         // narrow width even if one half (here the Duck.ai-open button) was hidden from the menu.
         MockUIDevice.mockUserInterfaceIdiom = .pad
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatChromeShortcutIPad])
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatTabBarUserSettingsEnabled: true,
                                                         isAIChatTabBarDuckAIButtonVisible: false)
-        let testee = AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                aiChatSettings: aiChatSettings,
+        let testee = AIChatAddressBarExperience(aiChatSettings: aiChatSettings,
                                                 largeWidthProvider: MockLargeWidthProvider(isLargeWidth: false))
 
         XCTAssertTrue(testee.shouldShowDuckAIAddressBarButton)

@@ -58,10 +58,12 @@ final class LegacyCrashReport: CrashReport {
 
     let url: URL
     private let fileManager: FileManager
+    private let crashLogMessageExtractor: CrashLogMessageExtractor?
 
-    init(url: URL, fileManager: FileManager = .default) {
+    init(url: URL, fileManager: FileManager = .default, crashLogMessageExtractor: CrashLogMessageExtractor? = nil) {
         self.url = url
         self.fileManager = fileManager
+        self.crashLogMessageExtractor = crashLogMessageExtractor
     }
 
     lazy var content: String? = {
@@ -81,7 +83,7 @@ final class LegacyCrashReport: CrashReport {
         let timestamp = fileContents.firstMatch(of: Self.timestampRegex)?.range(at: 1, in: fileContents).flatMap {
             Self.dateFormatter.date(from: String(fileContents[$0]))
         }
-        if let diagnostic = try? CrashLogMessageExtractor().crashDiagnostic(for: timestamp, pid: pid)?.diagnosticData(), !diagnostic.isEmpty,
+        if let diagnostic = try? (crashLogMessageExtractor ?? CrashLogMessageExtractor()).crashDiagnostic(for: timestamp, pid: pid)?.diagnosticData(), !diagnostic.isEmpty,
            let message = try? JSONEncoder().encode(diagnostic).utf8String()?.replacingOccurrences(of: "\n", with: "\\n") {
             fileContents = "Message: " + message + "\n" + fileContents
         }
@@ -122,10 +124,12 @@ final class JSONCrashReport: CrashReport {
 
     let url: URL
     private let fileManager: FileManager
+    private let crashLogMessageExtractor: CrashLogMessageExtractor?
 
-    init(url: URL, fileManager: FileManager = .default) {
+    init(url: URL, fileManager: FileManager = .default, crashLogMessageExtractor: CrashLogMessageExtractor? = nil) {
         self.url = url
         self.fileManager = fileManager
+        self.crashLogMessageExtractor = crashLogMessageExtractor
     }
 
     lazy var content: String? = {
@@ -144,7 +148,7 @@ final class JSONCrashReport: CrashReport {
         let timestamp = fileContents.firstMatch(of: Self.timestampRegex)?.range(at: 1, in: fileContents).flatMap {
             Self.dateFormatter.date(from: String(fileContents[$0]))
         }
-        if let diagnostic = try? CrashLogMessageExtractor().crashDiagnostic(for: timestamp, pid: pid)?.diagnosticData(), !diagnostic.isEmpty,
+        if let diagnostic = try? (crashLogMessageExtractor ?? CrashLogMessageExtractor()).crashDiagnostic(for: timestamp, pid: pid)?.diagnosticData(), !diagnostic.isEmpty,
            let json = try? JSONEncoder().encode(diagnostic).utf8String()?.trimmingCharacters(in: CharacterSet(charactersIn: "{}")),
            let openBraceIdx = fileContents.firstIndex(of: "{") {
             // insert `"message": "…", "stackTrace": […],` json part after the first `{` in the report

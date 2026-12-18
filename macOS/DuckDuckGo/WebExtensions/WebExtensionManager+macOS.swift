@@ -102,7 +102,6 @@ enum WebExtensionManagerFactory {
         themeManager: ThemeManager,
         buildType: ApplicationBuildType = StandardApplicationBuildType(),
         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger,
-        darkReaderExcludedDomainsProvider: DarkReaderExcludedDomainsProviding? = nil,
         scriptletConfiguration: ScriptletConfiguration? = nil,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool = { false }
@@ -192,7 +191,6 @@ enum WebExtensionManagerFactory {
                 privacyConfigurationManager: privacyConfigurationManager,
                 autoconsentPreferences: autoconsentPreferences,
                 cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
-                darkReaderExcludedDomainsProvider: darkReaderExcludedDomainsProvider,
                 eventHub: eventHub,
                 isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled
             ),

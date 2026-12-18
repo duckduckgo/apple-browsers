@@ -86,25 +86,22 @@ public class ScanOrPasteCodeViewModel: ObservableObject {
 
     var showQRCodeModel: ShowQRCodeViewModel
     private let source: CodeCollectionSource
-    let isImprovedPairingFlowEnabled: Bool
     let isSyncPairingUrlEnabled: Bool
 
     var canPlayIntroAnimation: Bool {
-        !isImprovedPairingFlowEnabled || videoPermission == .authorised
+        videoPermission == .authorised
     }
 
     var showsScanInstructions: Bool {
-        !isImprovedPairingFlowEnabled || videoPermission != .denied
+        videoPermission != .denied
     }
 
     public init(codeForDisplayOrPasting: String,
                 qrCodeString: String,
                 source: CodeCollectionSource,
-                isImprovedPairingFlowEnabled: Bool = false,
                 isSyncPairingUrlEnabled: Bool = false) {
         showQRCodeModel = ShowQRCodeViewModel(codeForDisplayOrPasting: codeForDisplayOrPasting, qrCodeString: qrCodeString)
         self.source = source
-        self.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
         self.isSyncPairingUrlEnabled = isSyncPairingUrlEnabled
     }
 
@@ -138,11 +135,6 @@ public class ScanOrPasteCodeViewModel: ObservableObject {
         isScanningEnabled = false
     }
 
-    func introAnimationCompleted() {
-        guard !isImprovedPairingFlowEnabled else { return }
-        delegate?.requestCameraPermission(for: self)
-    }
-
     func scanTabAppeared() {
         requestCameraPermissionUpFront()
     }
@@ -152,7 +144,6 @@ public class ScanOrPasteCodeViewModel: ObservableObject {
     }
 
     private func requestCameraPermissionUpFront() {
-        guard isImprovedPairingFlowEnabled else { return }
         delegate?.requestCameraPermission(for: self)
     }
 

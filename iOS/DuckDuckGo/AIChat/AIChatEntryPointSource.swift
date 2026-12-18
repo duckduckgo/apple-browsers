@@ -92,6 +92,7 @@ public enum AIChatEntryPointSource: String, CaseIterable {
     case widgetFavorite = "widget_favorite"
     case widgetLockScreen = "widget_lock_screen"
     case widgetControlCenter = "widget_control_center"
+    case widgetRecentChats = "widget_recent_chats"
     case addressBarCustomButton = "address_bar_custom_button"
     case toolbarCustomButton = "toolbar_custom_button"
     case siri
@@ -171,6 +172,7 @@ extension WidgetSourceType {
         case .favorite: return .widgetFavorite
         case .lockscreenComplication: return .widgetLockScreen
         case .controlCenter: return .widgetControlCenter
+        case .recentChats: return .widgetRecentChats
         }
     }
 }

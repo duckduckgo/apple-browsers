@@ -432,7 +432,7 @@ extension TabViewController {
     ) -> AnyPublisher<ContentBlockingUpdating.NewContent, Never> {
         // Content updates rebuild UserScripts, but geolocation owns frame registrations and watch callbacks.
         let geolocationUserScript = sitePermissionsState.geolocationUserScript
-            ?? GeolocationUserScript(installImmediately: true)
+            ?? GeolocationUserScript()
         geolocationUserScript.activationHandler = { [weak self] frame in
             self?.shouldActivateSitePermissionsGeolocation(in: frame) ?? false
         }
@@ -466,8 +466,8 @@ extension TabViewController {
             sitePermissionsState.mediaCaptureUserScript = nil
         }
 
-        // Install before navigation, even when content-blocking assets are not ready.
-        // On iOS 15 the bridge hands every request back to WebKit's own flow.
+        // The content-scope script carries the bridge once content-blocking assets are ready, and navigation
+        // waits for them. On iOS 15 the bridge hands every request back to WebKit's own flow.
         let userScript = MediaCaptureUserScript()
         sitePermissionsState.mediaCaptureUserScript = userScript
         userScript.delegate = self
@@ -593,6 +593,60 @@ extension TabViewController {
         }
         showSitePermissionGrantAnimation(for: permissionTypes)
         decisionHandler(.grant)
+    }
+
+    /// WebKit asks only for frames without our geolocation shim. With site permissions on, a subframe gets here when a
+    /// reduced termination reload keeps the shim out of subframes: deny it instead of WebKit's own prompt.
+    @available(iOS 27.0, *)
+    func webView(_ webView: WKWebView,
+                 requestGeolocationPermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(geolocationPermissionDecision(for: frame))
+    }
+
+    /// The SPI for the method above before iOS 27. WebKit calls it only when the public method isn't implemented.
+    @objc(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:)
+    func webView(_ webView: WKWebView,
+                 requestGeolocationPermissionForOriginSPI origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(geolocationPermissionDecision(for: frame))
+    }
+
+    /// `.prompt` shows WebKit's delegate alert, which differs from its flow without these methods (see `responds(to:)`).
+    private func geolocationPermissionDecision(for frame: WKFrameInfo) -> WKPermissionDecision {
+        isSitePermissionsEnabled && userScriptScope.limitsSubframes && !frame.isMainFrame ? .deny : .prompt
+    }
+
+    /// The geolocation methods exist only while a page with `tabTerminationReducedReload` runs without our scripts in
+    /// subframes, where they deny subframe requests. Without them WebKit keeps its own flow: CoreLocation authorization,
+    /// then its prompt that remembers the site's answer. With them, `.prompt` gets another alert that remembers nothing.
+    override func responds(to aSelector: Selector!) -> Bool {
+        if let aSelector, Self.geolocationPermissionSelectors.contains(aSelector), !handlesGeolocationPermissions {
+            return false
+        }
+        return super.responds(to: aSelector)
+    }
+
+    private var handlesGeolocationPermissions: Bool {
+        isSitePermissionsEnabled && featureFlagger.isFeatureOn(.tabTerminationReducedReload) && userScriptScope.limitsSubframes
+    }
+
+    private static let geolocationPermissionSelectors: Set<Selector> = {
+        var selectors: Set<Selector> = [NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")]
+        if #available(iOS 27.0, *) {
+            selectors.insert(#selector(WKUIDelegate.webView(_:requestGeolocationPermissionFor:initiatedByFrame:decisionHandler:)))
+        }
+        return selectors
+    }()
+
+    /// WebKit reads which methods its UI delegate has only when `uiDelegate` is set (`UIDelegate::setDelegate`), so it is
+    /// set again whenever the geolocation methods appear or disappear. Setting `nil` first makes it a change for WebKit.
+    func reloadGeolocationDelegateMethods() {
+        guard let webView, webView.uiDelegate === self else { return }
+        webView.uiDelegate = nil
+        webView.uiDelegate = self
     }
 
     private func showSitePermissionGrantAnimation(for permissionTypes: Set<SitePermissionType>) {

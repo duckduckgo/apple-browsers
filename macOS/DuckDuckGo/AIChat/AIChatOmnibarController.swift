@@ -19,13 +19,13 @@
 import Cocoa
 import Combine
 import AIChat
+import Common
 import FeatureFlags_macOS
 import os.log
 import Persistence
 import PixelKit
 import PrivacyConfig
 import Subscription
-import URLPredictor
 
 protocol AIChatOmnibarControllerDelegate: AnyObject {
     func aiChatOmnibarControllerDidSubmit(_ controller: AIChatOmnibarController)
@@ -268,6 +268,9 @@ final class AIChatOmnibarController {
     /// A picked tab's page read finished in the active draft: the failure, or `nil` on success.
     var onTabReadFinished: ((AIChatTabReadFailure?) -> Void)?
 
+    /// A picked tab PDF attached in the active draft, hidden because the selected model can't take it.
+    var onTabAttachedHidden: (() -> Void)?
+
     /// A pick started, finished or was cancelled, which can change whether Send has anything to send.
     var onPendingTabPicksChanged: (() -> Void)?
 
@@ -302,10 +305,6 @@ final class AIChatOmnibarController {
         featureFlagger.isFeatureOn(.aiChatOmnibarTools)
     }
 
-    var isViewAllChatsEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatViewAllChatsNativeOmnibar)
-    }
-
     /// Whether the image generation tool is available.
     var isImageGenerationEnabled: Bool {
         featureFlagger.isFeatureOn(.aiChatOmnibarImageGeneration)
@@ -322,12 +321,7 @@ final class AIChatOmnibarController {
 
     /// Whether the Customize Responses tool is available in the omnibar tools menu.
     var isCustomizeResponsesEnabled: Bool {
-        surface.supportsCustomizeResponses && featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
-    }
-
-    /// Whether the reasoning effort picker is available.
-    var isReasoningEffortEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
+        surface.supportsCustomizeResponses
     }
 
     /// Whether gated rows show the "Try for free"/"Upgrade" tag and route to the confirmation
@@ -350,12 +344,6 @@ final class AIChatOmnibarController {
     var shouldOfferFreeTrial: Bool {
         guard userTier == .free else { return false }
         return subscriptionManager.isUserEligibleForFreeTrial()
-    }
-
-    /// Whether 1-click voice-chat access in the omnibar is available. When disabled, the submit
-    /// button keeps its legacy "arrow / disabled when empty" behavior.
-    var isVoiceChatAccessEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarVoiceChatAccess)
     }
 
     /// Whether the omnibar's tab picker (Attach Page Content) is available.
@@ -501,12 +489,14 @@ final class AIChatOmnibarController {
     }
 
     private func setUpUsageWarnings() {
+        let selectedModelIdProvider: () -> String? = { [weak self] in self?.currentModelId }
         usageWarningViewModel = usageLimitsStore?.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: { [weak self] in self?.models ?? [] },
-                currentModelIdProvider: { [weak self] in self?.currentModelId },
+                currentModelIdProvider: selectedModelIdProvider,
                 requirementsProvider: { [weak self] in self?.chatCapabilityRequirements ?? .plainText }
             ),
+            selectedModelId: selectedModelIdProvider,
             isTrialEligible: { [weak self] in self?.shouldOfferFreeTrial ?? false },
             allowsSubscriptionUpsell: { [weak self] in self?.allowsSubscriptionUpsell ?? false },
             isFireMode: { [weak self] in self?.isBurner ?? false }
@@ -702,14 +692,14 @@ final class AIChatOmnibarController {
         currentFetchTask = Task { [weak self] in
             guard let self else { return }
 
-            let maxChats = isViewAllChatsEnabled ? reader.maxHistoryCount + 1 : reader.maxHistoryCount
+            let maxChats = reader.maxHistoryCount + 1
             let suggestions = await reader.fetchSuggestions(query: query.isEmpty ? nil : query, maxChats: maxChats)
 
             // Check if task was cancelled
             guard !Task.isCancelled else { return }
 
             let totalFetched = suggestions.pinned.count + suggestions.recent.count
-            let showViewAllChats = isViewAllChatsEnabled && totalFetched > reader.maxHistoryCount
+            let showViewAllChats = totalFetched > reader.maxHistoryCount
             self.suggestionsViewModel.setChats(pinned: suggestions.pinned, recent: suggestions.recent, showViewAllChats: showViewAllChats)
         }
     }
@@ -724,7 +714,11 @@ final class AIChatOmnibarController {
     /// The selected model ID: the pick if it's still available and accessible for the user's tier,
     /// else the new-chat default, else the first accessible model.
     var persistedModelId: String {
-        if let selectedId = modelPick.modelId,
+        modelId(picked: modelPick.modelId)
+    }
+
+    private func modelId(picked selectedId: String?) -> String {
+        if let selectedId,
            models.contains(where: { $0.id == selectedId && $0.entityHasAccess }) {
             return selectedId
         }
@@ -859,17 +853,16 @@ final class AIChatOmnibarController {
 
     /// Hardcoded cap on tabs attached as page context (not backend-driven, unlike images/files).
     static let maxTabAttachments: Int = 3
-    /// Kill switch (default on) for the whole tab-attachment cap. Off → no cap.
-    var isTabAttachmentLimitEnabled: Bool { featureFlagger.isFeatureOn(.aiChatTabAttachmentLimit) }
-    /// One over the cap, mirroring the image/file display cap; unbounded when the limit is disabled.
-    var tabAttachmentsDisplayCap: Int { isTabAttachmentLimitEnabled ? Self.maxTabAttachments + 1 : .max }
+    /// One over the cap, mirroring the image/file display cap.
+    var tabAttachmentsDisplayCap: Int { Self.maxTabAttachments + 1 }
 
     var isActiveTabAttachmentsFull: Bool {
-        isTabAttachmentLimitEnabled && activeTabAttachments.count >= Self.maxTabAttachments
+        activeTabAttachments.count >= Self.maxTabAttachments
     }
 
+    /// A tab PDF the selected model hides is neither shown nor sent, so it doesn't count here.
     var hasExcessTabAttachments: Bool {
-        isTabAttachmentLimitEnabled && activeTabAttachments.count > Self.maxTabAttachments
+        activeTabAttachments.filter { !isHiddenByModel(.tab($0)) }.count > Self.maxTabAttachments
     }
 
     /// Whether the currently selected model supports file (PDF etc.) upload.
@@ -887,6 +880,66 @@ final class AIChatOmnibarController {
         return models.first(where: { $0.id == persistedModelId })?.supportedFileTypes ?? []
     }
 
+    /// The address bar checks each file's type against the model; other surfaces, and the flag off, keep the old rule.
+    private var checksFileTypesForModel: Bool {
+        surface == .addressBar && featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+    }
+
+    /// Without the type check, any file type passes once the model takes files, as before.
+    private func selectedModelAcceptsFile(mimeType: String) -> Bool {
+        guard checksFileTypesForModel else { return selectedModelSupportsFileUpload }
+        return selectedModelSupportedFileTypes.contains(mimeType)
+    }
+
+    /// A picked file or tab PDF the selected model can't take stays in the draft, unseen and unsent, until a model that can is picked.
+    func isHiddenByModel(_ attachment: AIChatPanelAttachment) -> Bool {
+        switch attachment {
+        case .file(let file):
+            return !selectedModelAcceptsFile(mimeType: file.mimeType)
+        case .tab(let tab):
+            guard checksFileTypesForModel, let file = tab.pageRead?.file else { return false }
+            return !selectedModelAcceptsFile(mimeType: file.mimeType)
+        case .image, .pastedText:
+            return false
+        }
+    }
+
+    /// Shown while the selected model hides a file, in the address bar only; nil without the type check, where the file is dropped silently.
+    var hiddenFileError: String? {
+        guard activePanelAttachments.contains(where: isFileHiddenWithError) else { return nil }
+        return UserText.aiChatAttachmentFileTypeNotSupportedByModel
+    }
+
+    /// Hidden by the type check, which explains itself with `hiddenFileError`; a file hidden the old way has no error.
+    func isFileHiddenWithError(_ attachment: AIChatPanelAttachment) -> Bool {
+        checksFileTypesForModel && isHiddenByModel(attachment)
+    }
+
+    /// Why a model picker row is disabled: `model` can't take some staged attachments, so picking it would drop them; address bar only.
+    func unsupportedAttachmentsNotice(for model: AIChatModel) -> String? {
+        guard checksFileTypesForModel else { return nil }
+        var unsupported: Set<String> = []
+        func checkFile(_ mimeType: String) {
+            guard !model.supportedFileTypes.contains(mimeType) else { return }
+            unsupported.insert(mimeType == AIChatPageContextData.pdfMIMEType ? UserText.aiChatPDFsNotSupportedByModel : UserText.aiChatFilesNotSupportedByModel)
+        }
+        // What the selected model already hides is lost under any model, so it disables none.
+        for attachment in activePanelAttachments where !isHiddenByModel(attachment) {
+            switch attachment {
+            case .file(let file):
+                checkFile(file.mimeType)
+            case .tab(let tab):
+                if let file = tab.pageRead?.file { checkFile(file.mimeType) }
+            case .image:
+                let isShown = selectedModelSupportsImageUpload || isImageGenerationMode
+                if isShown && !model.supportsImageUpload { unsupported.insert(UserText.aiChatImagesNotSupportedByModel) }
+            case .pastedText:
+                break
+            }
+        }
+        return unsupported.count > 1 ? UserText.aiChatAttachmentsNotSupportedByModel : unsupported.first
+    }
+
     /// The currently selected model, or `nil` when models haven't loaded.
     var selectedModel: AIChatModel? {
         models.first(where: { $0.id == persistedModelId })
@@ -897,11 +950,12 @@ final class AIChatOmnibarController {
     /// zero — pending attachments are the whole picture.
     func makeAttachmentValidator(
         pendingImageCount: Int,
-        pendingFiles: [AIChatAttachmentValidator.FileDescriptor]
+        pendingFiles: [AIChatAttachmentValidator.FileDescriptor],
+        model: AIChatModel? = nil
     ) -> AIChatAttachmentValidator {
         AIChatAttachmentValidator(
             limits: attachmentLimits,
-            model: selectedModel,
+            model: model ?? selectedModel,
             usage: .zero,
             pendingImageCount: pendingImageCount,
             pendingFiles: pendingFiles,
@@ -1088,7 +1142,7 @@ final class AIChatOmnibarController {
     /// persisted effort that outlived a downgrade: still supported so not cleared as stale, but no
     /// longer accessible — submitting it would fail on the server.
     var effectiveReasoningEffort: AIChatReasoningEffort? {
-        guard isReasoningEffortEnabled, !isImageGenerationMode else { return nil }
+        guard !isImageGenerationMode else { return nil }
         guard !models.isEmpty else { return newChatDefaultReasoningEffortBeforeModelsLoad }
         guard let effort = selectedReasoningEffort,
               selectedModelReasoningEfforts.contains(effort),
@@ -1289,6 +1343,10 @@ final class AIChatOmnibarController {
         let read = AIChatTabPageRead(pickOrder: pickOrder) { [weak self, weak store] read in
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
             let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
+            // Kept with the flag off too, so a PDF read during a flip still counts once the flag is back on.
+            if case .success(let context) = outcome {
+                read.file = await Self.pdfFile(in: context)
+            }
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
             let finalOutcome = self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
             // A file:// page is never attachable, so its empty read is no extraction failure.
@@ -1303,6 +1361,19 @@ final class AIChatOmnibarController {
             return finalOutcome
         }
         return attachment.withPageRead(read)
+    }
+
+    /// Inspected off the main actor, as a picked file is.
+    private nonisolated static func pdfFile(in context: AIChatPageContextData) async -> AIChatAttachmentValidator.FileDescriptor? {
+        guard context.mimeType == AIChatPageContextData.pdfMIMEType, let base64 = context.data else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            let data = Data(base64Encoded: base64) ?? Data()
+            let inspection = AIChatPDFInspector.inspect(data: data, mimeType: AIChatPageContextData.pdfMIMEType)
+            return AIChatAttachmentValidator.FileDescriptor(mimeType: AIChatPageContextData.pdfMIMEType,
+                                                            fileSizeBytes: data.count,
+                                                            pageCount: inspection.pageCount,
+                                                            isEncrypted: inspection.isEncrypted)
+        }.value
     }
 
     private func readPage(of attachment: AIChatTabAttachment) async -> AIChatPageContextRead {
@@ -1376,8 +1447,11 @@ final class AIChatOmnibarController {
         // Flipped off mid-read: the pick attaches as it would with the flag off, and nothing is reported.
         let isFlagOn = featureFlagger.isFeatureOn(.aiChatPageContextErrors)
         // The tab may have closed while it was read.
-        let outcome: AIChatTabPageRead.Outcome = isFlagOn && (try? outcome.get()) != nil && !isTabOpen(id: tabId)
+        var outcome: AIChatTabPageRead.Outcome = isFlagOn && (try? outcome.get()) != nil && !isTabOpen(id: tabId)
             ? .failure(.unreadable(.tabEvicted)) : outcome
+        if isFlagOn, case .success = outcome, let error = fileValidationError(of: read, tabId: tabId, isPick: pick != nil, in: store) {
+            outcome = .failure(.invalidFile(error))
+        }
         var current = store.aiChatTabAttachments
         if let pick {
             let attaches = !isFlagOn || (try? outcome.get()) != nil
@@ -1395,8 +1469,43 @@ final class AIChatOmnibarController {
                 attachedTabsTracker.trackAttachments(of: store)
             }
         }
+        if case .failure(.invalidFile(let error)) = outcome {
+            pixelHandler.fire(.fileValidationFailed(reason: error.reason.rawValue))
+        }
         if isFlagOn { reportTabRead(outcome, in: store) }
+        if isFlagOn, store === draftStore, !isInputHidden, case .success = outcome,
+           let tab = store.aiChatTabAttachments.first(where: { $0.pageRead === read }), isHiddenByModel(.tab(tab)) {
+            onTabAttachedHidden?()
+        }
         return outcome
+    }
+
+    /// Mirrors `addPickedAttachments`: limits reject the file outright, and a pick may go one over the count as a cue.
+    private func fileValidationError(of read: AIChatTabPageRead,
+                                     tabId: String,
+                                     isPick: Bool,
+                                     in store: any DuckAIPromptDraftStoring) -> AIChatAttachmentValidator.FileValidationError? {
+        guard let file = read.file, let model = selectedModel(for: store), model.supportsFileUpload else { return nil }
+        // The address bar hides a PDF the model's types exclude instead, so a switch back can bring it.
+        if checksFileTypesForModel, !model.supportedFileTypes.contains(file.mimeType) { return nil }
+        let others = fileDescriptors(in: store, excludingTab: tabId)
+        if attachmentLimits != nil,
+           let error = makeAttachmentValidator(pendingImageCount: store.aiChatAttachments.count, pendingFiles: others, model: model)
+            .fileValidationError(for: file, enforceCount: false) {
+            return error
+        }
+        guard isPick, others.count >= fileAttachmentsDisplayCap else { return nil }
+        return AIChatAttachmentValidator.FileValidationError(
+            reason: .countExceeded,
+            message: UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: maxFileAttachments)
+        )
+    }
+
+    /// A read can finish after the user switched drafts, and each draft may pick its own model.
+    private func selectedModel(for store: any DuckAIPromptDraftStoring) -> AIChatModel? {
+        guard store !== draftStore, newChatDefaults != nil else { return selectedModel }
+        let id = modelId(picked: store.aiChatModelPick.modelId)
+        return models.first { $0.id == id }
     }
 
     private func reportTabRead(_ outcome: AIChatTabPageRead.Outcome, in store: any DuckAIPromptDraftStoring) {
@@ -1499,6 +1608,21 @@ final class AIChatOmnibarController {
     /// File attachments persisted on the current tab (PDFs etc.). Empty when no tab is active.
     var activeFileAttachments: [AIChatFileAttachment] {
         draftStore?.aiChatFileAttachments ?? []
+    }
+
+    /// Everything on the active tab that counts as a file and would be sent: picked files and, with page context errors on, tab PDFs.
+    var activeFileDescriptors: [AIChatAttachmentValidator.FileDescriptor] {
+        guard let draftStore else { return [] }
+        let files = draftStore.aiChatFileAttachments.filter { !isHiddenByModel(.file($0)) }.map(AIChatAttachmentValidator.FileDescriptor.init)
+        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors) else { return files }
+        return files + draftStore.aiChatTabAttachments.filter { !isHiddenByModel(.tab($0)) }.compactMap { $0.pageRead?.file }
+    }
+
+    private func fileDescriptors(in store: any DuckAIPromptDraftStoring,
+                                 excludingTab tabId: String? = nil) -> [AIChatAttachmentValidator.FileDescriptor] {
+        let files = store.aiChatFileAttachments.map(AIChatAttachmentValidator.FileDescriptor.init)
+        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors) else { return files }
+        return files + store.aiChatTabAttachments.filter { $0.id != tabId }.compactMap { $0.pageRead?.file }
     }
 
     /// Persists the supplied file-attachment list onto the active tab's shared state. The
@@ -1832,8 +1956,8 @@ final class AIChatOmnibarController {
     /// Attachments that would ship with a submit, so a prompt with no text can still be sent.
     var hasSendableAttachments: Bool {
         (canSendImages && !activeImageAttachments.isEmpty)
-            || (selectedModelSupportsFileUpload && !activeFileAttachments.isEmpty)
-            || !activeTabAttachments.isEmpty
+            || activeFileAttachments.contains { !isHiddenByModel(.file($0)) }
+            || activeTabAttachments.contains { !isHiddenByModel(.tab($0)) }
             || !activePastedTexts.isEmpty
             || (featureFlagger.isFeatureOn(.aiChatPageContextErrors) && draftStore.map { !pendingPicks(in: $0).isEmpty } == true)
     }
@@ -1859,7 +1983,7 @@ final class AIChatOmnibarController {
         if canSendImages && activeImageAttachments.count > maxImageAttachments {
             return true
         }
-        if selectedModelSupportsFileUpload && activeFileAttachments.count > maxFileAttachments {
+        if selectedModelSupportsFileUpload && activeFileDescriptors.count > maxFileAttachments {
             return true
         }
         // Unconditional, since tab cards render regardless of the picker flag.
@@ -1871,7 +1995,7 @@ final class AIChatOmnibarController {
         guard attachmentLimits != nil, selectedModelSupportsFileUpload else { return nil }
 
         var validated: [AIChatAttachmentValidator.FileDescriptor] = []
-        for descriptor in activeFileAttachments.map(AIChatAttachmentValidator.FileDescriptor.init) {
+        for descriptor in activeFileDescriptors {
             let validator = makeAttachmentValidator(
                 pendingImageCount: activeImageAttachments.count,
                 pendingFiles: validated
@@ -1949,8 +2073,9 @@ final class AIChatOmnibarController {
         let toolChoice = effectiveToolChoice
         let reasoningEffort = effectiveReasoningEffort
         let snapshotImageAttachments: [AIChatImageAttachment] = canSendImages ? activeImageAttachments : []
-        let snapshotTabAttachments: [AIChatTabAttachment] = activeTabAttachments
-        let snapshotFileAttachments: [AIChatFileAttachment] = selectedModelSupportsFileUpload ? activeFileAttachments : []
+        // Tab reads have all finished by now with page context errors on, so a tab PDF is known to be one.
+        let snapshotTabAttachments: [AIChatTabAttachment] = activeTabAttachments.filter { !isHiddenByModel(.tab($0)) }
+        let snapshotFileAttachments: [AIChatFileAttachment] = activeFileAttachments.filter { !isHiddenByModel(.file($0)) }
         let snapshotPastedTexts = activePastedTexts
         let snapshotActiveTabUUID: String? = origin?.activeTabUUID
         // Capture the *per-tab* shared text state reference itself, not just a copy of its
@@ -2218,16 +2343,7 @@ final class AIChatOmnibarController {
     /// classifier (after URL construction strips the whitespace) would navigate to the concatenated string.
     private func classifyAsNavigableURL(_ text: String) -> URL? {
         guard text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
-        do {
-            switch try Classifier.classify(input: text) {
-            case .navigate(let url):
-                return url
-            case .search:
-                return nil
-            }
-        } catch {
-            return nil
-        }
+        return URL.addressBarURL(from: text)
     }
 }
 

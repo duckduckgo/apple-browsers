@@ -102,7 +102,7 @@ final class WebExtensionAvailabilityTests: XCTestCase {
     }
 
     func testWhenOnlyAnotherExtensionIsLoadedThenDisabled() async throws {
-        try await loadExtension(withIdentifier: DuckDuckGoWebExtensionType.darkReader.rawValue)
+        try await loadExtension(withIdentifier: DuckDuckGoWebExtensionType.adBlockingExtension.rawValue)
         setFlags([.embeddedExtension, .appleSurrogateRedirection])
 
         XCTAssertFalse(makeSUT().isAppleSurrogateRedirectionEnabled)

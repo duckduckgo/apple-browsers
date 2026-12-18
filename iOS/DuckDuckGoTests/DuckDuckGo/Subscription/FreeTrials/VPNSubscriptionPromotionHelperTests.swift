@@ -118,15 +118,6 @@ final class VPNSubscriptionPromotionHelperTests: XCTestCase {
         XCTAssertEqual(sut.subscriptionPromoStatus, .noPromo)
     }
 
-    func testSubscriptionURLComponents() {
-        // When
-        let components = sut.subscriptionURLComponents()
-
-        // Then
-        XCTAssertNotNil(components)
-        XCTAssertEqual(components?.queryItems?.first(where: { $0.name == "origin" })?.value, SubscriptionFunnelOrigin.newTabMenu.rawValue)
-    }
-
     func testSubscriptionPromoWasShown_IncrementsPersistorCount() {
         // When
         mockFeatureFlagger.enabledFeatureFlags = [.vpnMenuItem]

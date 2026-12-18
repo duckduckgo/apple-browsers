@@ -53,9 +53,10 @@ class QuerySubmittedTests: XCTestCase {
 
     func testValidAddressSubmissions() {
         let validQueries = [
-            ("www.test.com", "http://www.test.com"),
+            ("www.test.com", "http://www.test.com/"),
+            ("http://[::1]:80", "http://[::1]/"),
             ("http://example.com/path?query=123", "http://example.com/path?query=123"),
-            (" www.test.com ", "http://www.test.com")
+            (" www.test.com ", "http://www.test.com/")
         ]
 
         for (query, expected) in validQueries {
@@ -67,7 +68,6 @@ class QuerySubmittedTests: XCTestCase {
         let invalidQueries = [
             "16385-12228.75",
             "invalid-url",
-            "http://[::1]:80",
             "12345"
         ]
 
@@ -554,6 +554,12 @@ private final class MockNewTabPageInputActivation: UnifiedToggleInputOmnibarActi
 }
 
 final class MockOmniBarDelegate: OmniBarDelegate {
+    var homePressedCount = 0
+
+    func onHomePressed() {
+        homePressedCount += 1
+    }
+
 
     var query: String = ""
     var promptQuery: String = ""

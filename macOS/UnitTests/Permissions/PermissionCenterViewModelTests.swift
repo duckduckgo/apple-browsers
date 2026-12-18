@@ -194,7 +194,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
 
     // MARK: - Autoplay Settings Tests
 
-    func testWhenOpenAutoplaySettingsThenPermissionsSectionIsOpenedAndPopoverDismissed() {
+    func testWhenOpenAutoplaySettingsThenAutoplayDetailIsOpenedAndPopoverDismissed() {
         var destinations: [PreferencesDestination] = []
         var dismissCallCount = 0
 
@@ -213,48 +213,9 @@ final class PermissionCenterViewModelTests: XCTestCase {
 
         viewModel.openAutoplaySettings()
 
-        XCTAssertEqual(destinations, [.generalPermissions])
-        XCTAssertEqual(dismissCallCount, 1)
-    }
-
-    func testWhenWebsitePermissionsIsEnabledThenOpenAutoplaySettingsTargetsAutoplayDetail() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = true
-        var destinations: [PreferencesDestination] = []
-
-        let viewModel = PermissionCenterViewModel(
-            domain: "example.com",
-            usedPermissions: Permissions(),
-            permissionManager: mockPermissionManager,
-            autoplayPreferences: autoplayPreferences,
-            featureFlagger: mockFeatureFlagger,
-            removePermission: { _ in },
-            dismissPopover: { },
-            openSettings: { destinations.append($0) },
-            displaysAutoplayPolicy: true,
-            systemPermissionManager: mockSystemPermissionManager
-        )
-
-        viewModel.openAutoplaySettings()
-
         XCTAssertEqual(destinations, [.websitePermission(.autoplay)])
         XCTAssertEqual(viewModel.autoplaySettingsLinkTitle, UserText.permissionCenterAutoplayDisclaimerWebsitePermissionsLink)
-    }
-
-    func testWhenWebsitePermissionsIsDisabledThenTheDisclaimerStillNamesGeneralPreferences() {
-        let viewModel = PermissionCenterViewModel(
-            domain: "example.com",
-            usedPermissions: Permissions(),
-            permissionManager: mockPermissionManager,
-            autoplayPreferences: autoplayPreferences,
-            featureFlagger: mockFeatureFlagger,
-            removePermission: { _ in },
-            dismissPopover: { },
-            openSettings: { _ in },
-            displaysAutoplayPolicy: true,
-            systemPermissionManager: mockSystemPermissionManager
-        )
-
-        XCTAssertEqual(viewModel.autoplaySettingsLinkTitle, UserText.permissionCenterAutoplayDisclaimerSettingsLink)
+        XCTAssertEqual(dismissCallCount, 1)
     }
 
     // MARK: - Autoplay Disclaimer Tests
@@ -439,7 +400,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
         viewModel.openAutoplaySettings()
 
         XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), [AutoplayPromoPixel.settingsLinkClicked.name])
-        XCTAssertEqual(openedPanes, [.generalPermissions])
+        XCTAssertEqual(openedPanes, [.websitePermission(.autoplay)])
     }
 
     /// The disclaimer link only exists within the promo: a settings jump from anywhere else isn't promo attribution.
@@ -464,7 +425,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
         viewModel.openAutoplaySettings()
 
         XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
-        XCTAssertEqual(openedPanes, [.generalPermissions])
+        XCTAssertEqual(openedPanes, [.websitePermission(.autoplay)])
     }
 
     // MARK: - currentAutoplayDecision Tests
@@ -653,13 +614,12 @@ final class PermissionCenterViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.showReloadBanner, "Reload banner should be shown after changing autoplay decision")
     }
 
-    // MARK: - aiChatNativeVoicePermissionFlow flag
+    // MARK: - Duck.ai microphone
 
-    /// On duck.ai with the flag on, mic rows are stripped from the Permission Center entirely
+    /// On duck.ai, mic rows are stripped from the Permission Center entirely
     /// (the override masks any edits, and the OS-denied remediation surface lives in
     /// `SystemDisabledPermissionInfoView` anchored to the shield, not in this list).
-    func testWhenFlagOn_andMicrophoneOnDuckAi_andOSDenied_thenNoMicRowAppears() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenMicrophoneOnDuckAi_andOSDenied_thenNoMicRowAppears() {
         mockSystemPermissionManager.authorizationStateToReturn = .denied
 
         let viewModel = PermissionCenterViewModel(
@@ -676,37 +636,12 @@ final class PermissionCenterViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.permissionItems.contains(where: { $0.permissionType == .microphone }))
     }
 
-    /// With the flag off, mic items behave like any other site: regular row, no special
-    /// system-disabled surfacing for duck.ai.
-    func testWhenFlagOff_thenMicrophoneSystemAuthorizationStateStaysNil() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = false
-        mockSystemPermissionManager.authorizationStateToReturn = .denied
-        var usedPermissions = Permissions()
-        usedPermissions[.microphone] = .active
-
-        let viewModel = PermissionCenterViewModel(
-            domain: "duck.ai",
-            usedPermissions: usedPermissions,
-            permissionManager: mockPermissionManager,
-            autoplayPreferences: autoplayPreferences,
-            featureFlagger: mockFeatureFlagger,
-            removePermission: { _ in },
-            dismissPopover: { },
-            systemPermissionManager: mockSystemPermissionManager
-        )
-
-        let micItem = viewModel.permissionItems.first { $0.permissionType == .microphone }
-        XCTAssertNil(micItem?.systemAuthorizationState,
-                     "Flag off → no special duck.ai handling, no async probe → state stays nil")
-    }
-
     // MARK: - Row visibility on duck.ai
 
-    /// On duck.ai with the flag on, mic is removed from the row pipeline regardless of OS
+    /// On duck.ai, mic is removed from the row pipeline regardless of OS
     /// state. The Permission Center is not the surface for OS-denied remediation any more
     /// (that lives in `SystemDisabledPermissionInfoView`), so no mic row appears here.
-    func testWhenFlagOn_duckAiMic_osAuthorized_rowIsHidden() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenDuckAiMic_osAuthorized_rowIsHidden() {
         mockSystemPermissionManager.authorizationStateToReturn = .authorized
         var usedPermissions = Permissions()
         usedPermissions[.microphone] = .active
@@ -728,8 +663,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
     /// `.systemDisabled` is unreachable for microphone today (AVCaptureDevice never returns
     /// it for audio), but the switch is exhaustive so we cover the case. Treated like
     /// `.authorized` — nothing actionable in the row, so it's hidden.
-    func testWhenFlagOn_duckAiMic_osSystemDisabled_rowIsHidden() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenDuckAiMic_osSystemDisabled_rowIsHidden() {
         mockSystemPermissionManager.authorizationStateToReturn = .systemDisabled
         var usedPermissions = Permissions()
         usedPermissions[.microphone] = .active
@@ -751,8 +685,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
     /// `.notDetermined` means the OS hasn't been asked yet — the OS prompt will fire
     /// naturally on first mic use, so we shouldn't pre-emptively show a "System Settings"
     /// row that wouldn't help.
-    func testWhenFlagOn_duckAiMic_osNotDetermined_rowIsHidden() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenDuckAiMic_osNotDetermined_rowIsHidden() {
         mockSystemPermissionManager.authorizationStateToReturn = .notDetermined
         var usedPermissions = Permissions()
         usedPermissions[.microphone] = .active
@@ -771,8 +704,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.permissionItems.contains(where: { $0.permissionType == .microphone }))
     }
 
-    func testWhenFlagOn_duckAiMic_osRestricted_rowIsHidden() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenDuckAiMic_osRestricted_rowIsHidden() {
         mockSystemPermissionManager.authorizationStateToReturn = .restricted
         var usedPermissions = Permissions()
         usedPermissions[.microphone] = .active
@@ -793,11 +725,10 @@ final class PermissionCenterViewModelTests: XCTestCase {
 
     // MARK: - Duck.ai-only scoping (non-duck.ai sites unaffected)
 
-    /// The voice-chat flag's mic-row stripping is scoped to duck.ai. Other sites with
+    /// The duck.ai mic-row stripping is scoped to duck.ai. Other sites with
     /// persisted or in-use mic permission must keep their regular editable row — otherwise
     /// we'd silently hide controls on unrelated sites like zoom.us.
-    func testWhenFlagOn_otherDomainMic_osDenied_micRowStaysVisibleAsRegular() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenOtherDomainMic_osDenied_micRowStaysVisibleAsRegular() {
         mockSystemPermissionManager.authorizationStateToReturn = .denied
         var usedPermissions = Permissions()
         usedPermissions[.microphone] = .active
@@ -824,8 +755,7 @@ final class PermissionCenterViewModelTests: XCTestCase {
     /// Pre-existing duck.ai/mic decisions (from before the override existed) are masked at
     /// the read layer. The view model must additionally filter them out of the persisted
     /// path so the user never sees an editable row whose changes are silently ignored.
-    func testWhenFlagOn_duckAiMic_legacyDenyPersisted_andOSAuthorized_thenNoMicRowAppears() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenDuckAiMic_legacyDenyPersisted_andOSAuthorized_thenNoMicRowAppears() {
         mockSystemPermissionManager.authorizationStateToReturn = .authorized
         // Legacy entry that the override now shadows.
         mockPermissionManager.savedPermissions["duck.ai"] = [.microphone: .deny]
@@ -845,31 +775,8 @@ final class PermissionCenterViewModelTests: XCTestCase {
                        "Legacy persisted entries must not produce a row that lets the user toggle a masked decision")
     }
 
-    /// With the flag *off*, legacy persisted entries still surface as regular rows so users
-    /// retain control. The filter only kicks in when the override is actually in effect.
-    func testWhenFlagOff_duckAiMic_legacyDenyPersisted_thenRegularRowAppears() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = false
-        mockPermissionManager.savedPermissions["duck.ai"] = [.microphone: .deny]
-
-        let viewModel = PermissionCenterViewModel(
-            domain: "duck.ai",
-            usedPermissions: Permissions(),
-            permissionManager: mockPermissionManager,
-            autoplayPreferences: autoplayPreferences,
-            featureFlagger: mockFeatureFlagger,
-            removePermission: { _ in },
-            dismissPopover: { },
-            systemPermissionManager: mockSystemPermissionManager
-        )
-
-        let micItem = viewModel.permissionItems.first { $0.permissionType == .microphone }
-        XCTAssertNotNil(micItem,
-                        "Flag off → no override, the legacy decision surfaces as a regular row")
-    }
-
     /// Non-duck.ai sites with mic permission keep their existing UX regardless of OS state.
-    func testWhenFlagOn_otherDomainMic_osAuthorized_rowIsVisibleNormally() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenOtherDomainMic_osAuthorized_rowIsVisibleNormally() {
         mockSystemPermissionManager.authorizationStateToReturn = .authorized
         var usedPermissions = Permissions()
         usedPermissions[.microphone] = .active

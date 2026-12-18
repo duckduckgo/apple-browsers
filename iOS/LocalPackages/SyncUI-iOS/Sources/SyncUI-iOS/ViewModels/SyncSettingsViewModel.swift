@@ -37,7 +37,6 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
     func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination)
     func showSyncWithAnotherDevice()
     func shareRecoveryPDF()
-    func confirmAndDeleteAllData() async -> Bool
     func deleteAllData() async -> Bool
     func confirmRemoveDevice(_ device: SyncSettingsViewModel.Device) async -> Bool
     func removeDevice(_ device: SyncSettingsViewModel.Device)
@@ -348,19 +347,16 @@ public class SyncSettingsViewModel: ObservableObject {
     private var postTurnOffSyncSheetDismissAction: (() -> Void)?
 
     private let autoRestoreProvider: SyncAutoRestoreProviding
-    let isImprovedPairingFlowEnabled: Bool
 
     public init(
         isOnDevEnvironment: @escaping () -> Bool,
         switchToProdEnvironment: @escaping () -> Void,
         autoRestoreProvider: SyncAutoRestoreProviding,
-        isImprovedPairingFlowEnabled: Bool = false,
         deviceActivityViewModel: DeviceActivityViewModel? = nil,
         notificationSettingsViewModel: SyncNotificationSettingsViewModel? = nil
     ) {
         self.isOnDevEnvironment = isOnDevEnvironment()
         self.autoRestoreProvider = autoRestoreProvider
-        self.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
         self.deviceActivityViewModel = deviceActivityViewModel
         self.notificationSettingsViewModel = notificationSettingsViewModel
         self.isAutoRestoreFeatureAvailable = autoRestoreProvider.isAutoRestoreFeatureEnabled
@@ -445,24 +441,7 @@ public class SyncSettingsViewModel: ObservableObject {
         delegate?.fireAutoRestorePixel(event: .manualRecoveryShown)
     }
 
-    func deleteAllData(requireAuthentication: Bool = false) {
-        isBusy = true
-        Task { @MainActor in
-            defer { isBusy = false }
-            if requireAuthentication {
-                guard await commonAuthenticate() else { return }
-            }
-            if await delegate!.confirmAndDeleteAllData() {
-                isSyncEnabled = false
-            }
-        }
-    }
-
     func turnOffSyncTapped() {
-        guard isImprovedPairingFlowEnabled else {
-            deleteAllData(requireAuthentication: true)
-            return
-        }
         guard !isBusy else { return }
         isBusy = true
         Task { @MainActor in
@@ -580,7 +559,7 @@ public class SyncSettingsViewModel: ObservableObject {
     }
 
     private func shouldDeferAuthentication(for continuation: PreservedAccountContinuation) -> Bool {
-        isImprovedPairingFlowEnabled && continuation != .setup(.pairing)
+        continuation != .setup(.pairing)
     }
 
     @MainActor
@@ -626,11 +605,7 @@ public class SyncSettingsViewModel: ObservableObject {
     func thisDeviceDetailsTurnOffSyncTapped() {
         guard !isBusy else { return }
         delegate?.fireDeviceDetailsPixel(event: .thisDeviceTurnOffSyncTapped)
-        if isImprovedPairingFlowEnabled {
-            isThisDeviceTurnOffConfirmationVisible = true
-        } else {
-            disableSyncToggleTapped()
-        }
+        isThisDeviceTurnOffConfirmationVisible = true
     }
 
     func thisDeviceDetailsTurnOffSyncConfirmed() {

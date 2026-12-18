@@ -351,13 +351,15 @@ extension OnboardingView {
                     restoreAction: {
                         model.restoreSyncAccountAction()
                         animateContentTransition {
-                            model.startOnboardingAction(isResumingOnboarding: false)
+                            model.continueAfterRestoreAction()
                         }
                     },
                     skipAction: {
                         model.restorePromptSkipAction()
                         model.skipOnboardingAction()
                     },
+                    routing: model.returningUserIntroRouting,
+                    showQuickSetupAction: showQuickSetup,
                     onSkipOnboardingPresented: {
                         model.skipOnboardingPresented()
                     }
@@ -374,11 +376,28 @@ extension OnboardingView {
                         }
                     },
                     skipAction: model.skipOnboardingAction,
+                    routing: model.returningUserIntroRouting,
+                    showQuickSetupAction: showQuickSetup,
                     onSkipOnboardingPresented: {
                         model.skipOnboardingPresented()
                     }
                 )
             }
+        }
+
+        private func showQuickSetup() {
+            animateContentTransition {
+                model.showQuickSetupAction()
+            }
+        }
+
+        private func quickSetupView(content: OnboardingQuickSetupContent) -> some View {
+            QuickSetupContent(
+                content: content,
+                model: model.quickSetupViewModel,
+                isVisible: $showBubbleContent,
+                startBrowsingAction: model.confirmQuickSetupAction
+            )
         }
 
         private func setDefaultBrowserView(content: OnboardingComparisonContent) -> some View {
@@ -504,6 +523,8 @@ extension OnboardingView {
                 searchExperienceSelectionView(content: content)
             case let .duckAIQueryDialog(content):
                 duckAIQuerySelectionView(content: content)
+            case let .quickSetupDialog(content):
+                quickSetupView(content: content)
             }
         }
 
@@ -751,6 +772,8 @@ extension OnboardingView {
                 return content.daxAnimation
             case .duckAIQueryDialog(let content):
                 return content.daxAnimation
+            case .quickSetupDialog(let content):
+                return content.daxAnimation
             }
         }
 
@@ -917,6 +940,12 @@ private extension OnboardingView {
              .vpnActivationDialog, .subscriptionReminderDialog:
             return BubbleBackedDialogConfiguration(
                 tailOffset: tailLeadingOffset,
+                tailDirection: .leading,
+                isVisible: true
+            )
+        case .quickSetupDialog:
+            return BubbleBackedDialogConfiguration(
+                tailOffset: 0.27,
                 tailDirection: .leading,
                 isVisible: true
             )

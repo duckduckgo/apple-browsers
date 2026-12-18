@@ -113,7 +113,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
     
     var syncCredentialsPausedButtonTitle: String? {
-        UserText.bookmarksLimitExceededAction
+        UserText.credentialsLimitExceededAction
     }
 
     var syncCreditCardsPausedButtonTitle: String? {
@@ -699,7 +699,6 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             codeForDisplayOrPasting: codeForDisplayOrPasting,
             qrCodeString: stringForQRCode,
             source: CodeCollectionSource(syncSetupSource: source),
-            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow),
             isSyncPairingUrlEnabled: featureFlagger.isFeatureOn(.syncPairingUrl))
         model.delegate = self
         scanCodeViewModel = model
@@ -894,26 +893,6 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         } catch {
             await handleError(SyncErrorMessage.unableToTurnSyncOff, error: error, event: .syncLogoutError)
             return false
-        }
-    }
-
-    func confirmAndDeleteAllData() async -> Bool {
-        return await withCheckedContinuation { continuation in
-            let alert = UIAlertController(title: UserText.simplifiedSyncDeleteAllConfirmTitle,
-                                          message: UserText.simplifiedSyncDeleteAllConfirmMessage,
-                                          preferredStyle: .alert)
-            alert.addAction(title: UserText.actionCancel, style: .cancel) {
-                continuation.resume(returning: false)
-            }
-            self.onConfirmAndDeleteAllData = { [weak self] in
-                Task { @MainActor in
-                    continuation.resume(returning: await self?.deleteAllData() ?? false)
-                }
-            }
-            alert.addAction(title: UserText.syncDeleteAllConfirmAction, style: .destructive) {
-                self.onConfirmAndDeleteAllData?()
-            }
-            self.present(alert, animated: true)
         }
     }
 

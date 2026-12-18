@@ -140,9 +140,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Enabled by default; set to `disabled` in privacy config to suppress the messaging.
     case osSupportWarning
 
-    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1211260578559159?focus=true
-    case unifiedURLPredictor
-
     // Gradual rollout for new Fire dialog replacing the legacy popover
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1210417832822045
     case fireDialog
@@ -192,10 +189,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/414235014887631/task/1211395954816928?focus=true
     case webNotifications
 
-    /// Enables the Website Permissions entry point in Settings.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218235979978094?focus=true
-    case websitePermissionsSettings
-
     /// Enables the new website permission prompts (Allow this visit / Always allow / Never allow).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218983616151303?focus=true
     case websitePermissionsPrompts
@@ -242,11 +235,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
 
-    /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
-    /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to revert to the
-    /// trampoline if the SPI ever misbehaves.
-    case newErrorPageReload
-
     /// "Sort by name permanently" — permanently reorders a bookmark folder's direct children alphabetically.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217076881156357?focus=true
     case bookmarksReorderByName
@@ -277,6 +265,8 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+    /// https://app.asana.com/1/137249556945/project/1201037661562251/task/1215966320151884
+    case verticalTabs
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
@@ -370,9 +360,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Global switch to disable all AI Chat related functionality
     case globalToggle
-
-    /// Kill switch for the privacy disclosure shown while a file or image attachment is staged.
-    case attachmentPrivacyDisclosure
 
     /// Adds support for passing currently visible website context to the sidebar
     case pageContext
@@ -487,9 +474,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables recent AI chats on the New Tab Page omnibar
     case ntpRecentChats
 
-    /// Enables the "View all chats" button on the New Tab Page omnibar
-    case ntpViewAllChats
-
     /// Enables AI chat tools (model selector, image upload) on the New Tab Page omnibar
     case ntpChatTools
 
@@ -562,9 +546,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
     case chipRedesign
 
-    /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
-    case tabAttachmentLimit
-
     /// Enables deleting recent AI chats from the New Tab Page omnibar
     case ntpSuggestionsDeletion
 
@@ -574,20 +555,11 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
     case promptSuggestions
 
-    /// Enables the Duck.ai top-level main menu shortcut (macOS only)
-    case mainMenuShortcut
-
-    /// Enables the Duck.ai submenu in the more options (hamburger) menu (macOS only)
-    case moreOptionsMenuShortcut
-
     /// Enables native-side storage for AI Chat (settings, chats, files)
     case nativeStorage
 
     /// Prevents about: scheme navigations (e.g. about:srcdoc) from opening new tabs in the sidebar
     case sidebarAboutSchemeNavigationFix
-
-    /// Enabled 'View all chats' for Duck.ai in the omnibar
-    case viewAllChatsNativeOmnibar
 
     /// Enables image generation mode toggle in the Duck.ai omnibar
     case omnibarImageGeneration
@@ -595,31 +567,16 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables web search tool in the Duck.ai omnibar
     case omnibarWebSearch
 
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case omnibarReasoningEffort
-
     /// Enables the subscription-upsell "Try for free"/"Upgrade" tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar. A kill switch independent of the
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.
     case omnibarSubscriptionUpsell
-
-    /// Enables 1-click voice-chat access from the Duck.ai omnibar (mic icon shown when input is empty)
-    case omnibarVoiceChatAccess
 
     /// Enables querying AI Chat data directly from local storage instead of via webview
     case nativeDataAccess
 
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case homepageChatSuggestions
-
-    /// macOS only. Routes duck.ai voice-chat microphone permission entirely through native:
-    /// auto-grants per-site mic permission at launch, locks the Permission Center row,
-    /// surfaces a "System microphone disabled" warning when the OS has denied access, and
-    /// presents the Permission Center popover when the FE reports `getUserMedia` failure.
-    case nativeVoicePermissionFlow
-
-    /// Displays the Duck.ai shortcut in the iPad browser chrome (tabs bar).
-    case iPadChromeShortcut
 
     /// Single Duck.ai menu button in the iPad tabs bar.
     case iPadChromeMenuButton
@@ -653,9 +610,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
 
-    /// Enables the macOS native "Customize Responses" UI (omnibar + New Tab Page entry points).
-    case customizeResponses
-
     /// Native Chats screen redesign: search toggle, overflow menu, and multi-select actions.
     case historyMultiselect
 
@@ -679,8 +633,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Restores the web app's Terms of Service record from the app's own acceptance when it's missing at page load.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220469546567099
     case termsOfServiceRecordRestore
-
-    case dragPromptBar
 
     /// Enables the Duck.ai limit extension promo (Boost bonus)
     /// https://app.asana.com/1/137249556945/project/1206329551987282/task/1217224457965768?focus=true
@@ -716,6 +668,14 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Same name as on Windows.
     /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1217794811303080
     case selectionTools
+
+    /// Local SKILL.md skills offered to Duck.ai, and the sidebar chips built from them. Same name as on Windows.
+    /// https://app.asana.com/1/137249556945/project/1216952547341829/task/1216952663396294
+    case sidebarSkills
+
+    /// Entry points that open Duck.ai's import of chats from other AI chat apps.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221422775645423
+    case chatImport
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool
@@ -865,9 +825,6 @@ public enum SyncSubfeature: String, PrivacySubfeature {
     case loginNotification
     case auditLogBackgroundPolling
 
-    /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1219096435922095?focus=true
-    case improvedPairingFlow
-
     /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1220380918806338
     case sendSyncSetupWideEvent
 
@@ -920,6 +877,14 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// Gates the cancellation flow shown from "Cancel Subscription" in Subscription Settings.
     case subscriptionCancellationFlow
 
+    /// Gates "Keep Subscription" in Subscription Settings, which turns renewal back on for an App Store subscription.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221291923595743
+    case subscriptionUndoCancellation
+
+    /// Kill switch for retrying "Keep Subscription" once when renewal is still off after a successful re-purchase.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221390971820150
+    case subscriptionUndoCancellationRetry
+
     /// Gates "Withdraw from Contract" in Subscription Settings, letting international Stripe subscribers withdraw for a full refund.
     case stripeInternationalSubscriptionWithdrawal
 
@@ -959,7 +924,6 @@ public enum SyncPromotionSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .syncPromotion }
     case bookmarks
     case passwords
-    case syncAnotherDevice
 }
 
 public enum HTMLHistoryPageSubfeature: String, Equatable, PrivacySubfeature {
@@ -1067,7 +1031,6 @@ public enum DataImportSubfeature: String, PrivacySubfeature {
     case newSafariFilePicker
     case newDataImportExperience
     case dataImportSummarySyncPromotion
-    case historyImport
 }
 
 public enum PopupBlockingSubfeature: String, PrivacySubfeature {

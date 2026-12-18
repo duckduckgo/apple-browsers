@@ -75,7 +75,10 @@ internal class ChromiumDataImporter: DataImporter {
     }
 
     func importData(types: Set<DataImport.DataType>) -> DataImportTask {
-        .detachedWithProgress { updateProgress in
+        // Recorded before the task starts, so the promo queue resolves while the import runs.
+        recordPasswordManagerExtensions()
+
+        return .detachedWithProgress { updateProgress in
             do {
                 let result = try await self.importDataSync(types: types, updateProgress: updateProgress)
                 return result
@@ -158,8 +161,6 @@ internal class ChromiumDataImporter: DataImporter {
             try updateProgress(.importingHistory(numberOfVisits: try? historySummary.get().successful,
                                                  fraction: historyFraction + dataTypeFraction))
         }
-
-        recordPasswordManagerExtensions()
 
         return summary
     }

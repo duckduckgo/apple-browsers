@@ -25,11 +25,11 @@ import PrivacyConfig
 
 extension SyncPairingURL {
 
-    init?(addressBarQuery: String, syncService: DDGSyncing, featureFlagger: FeatureFlagger, useUnifiedLogic: Bool) {
+    init?(addressBarQuery: String, syncService: DDGSyncing, featureFlagger: FeatureFlagger) {
         guard featureFlagger.isFeatureOn(.syncPairingUrl),
               syncService.featureFlags.contains(.connectFlows),
               syncService.authState != .inactive || syncService.featureFlags.contains(.accountCreation),
-              let url = URL(trimmedAddressBarString: addressBarQuery.trimmingCharacters(in: .whitespacesAndNewlines), useUnifiedLogic: useUnifiedLogic) else {
+              let url = URL.addressBarURL(from: addressBarQuery.trimmingCharacters(in: .whitespacesAndNewlines)) else {
             return nil
         }
         self.init(url: url)

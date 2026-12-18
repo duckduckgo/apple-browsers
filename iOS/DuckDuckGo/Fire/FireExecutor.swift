@@ -542,11 +542,13 @@ class FireExecutor: FireExecuting {
             dataClearingWideEventService?.start(.clearFaviconCache)
             let faviconResult = favicons.clearCache(.tabs)
             dataClearingWideEventService?.update(.clearFaviconCache, result: faviconResult)
+            favicons.forgetFailedFaviconLoads()
         case .fireMode:
             tabManager.prepareCurrentTabForDataClearing(browsingMode: .fire)
             dataClearingWideEventService?.start(.clearTabs)
             let removeAllResult = tabManager.removeAll(browsingMode: .fire)
             dataClearingWideEventService?.update(.clearTabs, result: removeAllResult)
+            favicons.forgetFailedFaviconLoads()
         case .normalMode:
             tabManager.prepareCurrentTabForDataClearing(browsingMode: .normal)
             dataClearingWideEventService?.start(.clearTabs)

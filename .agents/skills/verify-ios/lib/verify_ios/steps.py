@@ -56,22 +56,34 @@ ONBOARDING = {
 # Only fresh_start sets these: check rejects them in a proof's PROFILE.
 ONBOARDING_KEYS = frozenset(k for start in ONBOARDING.values() for k in start)
 # What each onboarding start shows first, once the intro's typing animation has finished: the button's key in the
-# app's Localizable.strings, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
+# app's Localizable table, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
 ONBOARDING_INTRO = {"newUser": "onboarding.intro.cta", "returningUser": "onboarding.intro.cta.skip",
                     "returningUserRestore": "onboarding.restore.prompt.restore.cta"}
-STRINGS = "iOS/DuckDuckGo/UserInterfaceResources"
+CATALOG = "iOS/DuckDuckGo/UserInterfaceResources/Localizable.xcstrings"
 
 
 def app_string(key, language="en"):
-    """The app's text for a Localizable.strings `key` in `language`: from the built app when there is one, else from
-    this checkout's sources. Falls back to English when the language has no strings file."""
+    """The app's text for a Localizable `key` in `language`: from the built app's compiled strings when there is one,
+    else from this checkout's String Catalog. Falls back to English when the language has no translation."""
+    catalog = None
     for lang in dict.fromkeys([language, language.split("-")[0], "en"]):
-        for path in (f"{env.APP}/{lang}.lproj/Localizable.strings", f"{env.ROOT}/{STRINGS}/{lang}.lproj/Localizable.strings"):
+        path = f"{env.APP}/{lang}.lproj/Localizable.strings"
+        if os.path.exists(path):
+            p = env.run(["plutil", "-convert", "json", "-o", "-", path])
+            strings = json.loads(p.stdout) if p.returncode == 0 else {}
+            if key in strings:
+                return strings[key]
+        if catalog is None:
+            path = f"{env.ROOT}/{CATALOG}"
+            catalog = {}
             if os.path.exists(path):
-                p = env.run(["plutil", "-convert", "json", "-o", "-", path])
-                strings = json.loads(p.stdout) if p.returncode == 0 else {}
-                if key in strings:
-                    return strings[key]
+                with open(path, encoding="utf-8") as f:
+                    catalog = json.load(f).get("strings", {})
+        unit = catalog.get(key, {}).get("localizations", {}).get(lang, {}).get("stringUnit", {})
+        if unit.get("value"):
+            return unit["value"]
+        if lang == "en" and key in catalog and "en" not in catalog[key].get("localizations", {}):
+            return key
     raise Failed(f"no app string {key!r} for language {language!r}")
 
 
@@ -421,7 +433,7 @@ def duckai_storage(ios, needles):
 # chat docks beside the page, iPhone uses the floating native input with Fire beside it (`aiChatTabHandoffImprovements`,
 # which CONTEXTUAL_IDS["iphone"]["fire"] relies on), and page attachment is manual (the default).
 # Proofs copy it (`FLAGS = {**steps.CONTEXTUAL_FLAGS}`) so an override never leaks into another proof in the same run.
-CONTEXTUAL_FLAGS = {"contextualDuckAIMode": True, "aiChatChromeShortcutIPad": True, "aiChatChromeMenuButtonIPad": True,
+CONTEXTUAL_FLAGS = {"contextualDuckAIMode": True, "aiChatChromeMenuButtonIPad": True,
                     "ipadAIChatContextSidebar": True, "aiChatContextualUnifiedToggleInput": True,
                     "aiChatContextualFloatingInput": True, "aiChatTabHandoffImprovements": True,
                     "aiChatAutoAttachContextByDefault": False}
@@ -515,7 +527,7 @@ BROWSING_MENU = {"iphone": "id=Browser.Toolbar.Button.Menu", "ipad": "id=Browser
 PASSCODE_FIELD = 'app=springboard id="Passcode field"'
 CAMERA_PROMPT = 'app=springboard role=alert contains="access your camera"'
 SYNC_DEV_PROFILE = {"debug.syncEnvironment": "Development"}
-SYNC_FLAGS = {"syncImprovedPairingFlow": True, "syncCanUseV2ConnectFlow": True, "syncCanShowV2ConnectCode": True}
+SYNC_FLAGS = {"syncCanUseV2ConnectFlow": True, "syncCanShowV2ConnectCode": True}
 
 
 def open_settings(ios):

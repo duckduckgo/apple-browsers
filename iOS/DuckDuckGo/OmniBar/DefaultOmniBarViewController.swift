@@ -20,6 +20,7 @@
 import UIKit
 import BrowserServicesKit
 import Combine
+import Common
 import PrivacyDashboard
 import AIChat
 import Core
@@ -334,7 +335,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
 
     private func extractCurrentTextForEditing(_ textField: UITextField) -> String? {
         guard let text = textField.text?.trimmingWhitespace(), !text.isEmpty else { return nil }
-        if URL(trimmedAddressBarString: text, useUnifiedLogic: isUsingUnifiedPredictor) != nil,
+        if URL.addressBarURL(from: text) != nil,
            let url = omniDelegate?.didRequestCurrentURL() {
             return AddressDisplayHelper.addressForDisplay(url: url, showsFullURL: true).string
         }
@@ -543,10 +544,25 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         }
 
         omniBarView.setLayoutMode(newMode, animated: isExpandedPhone)
+        updateHomeButtonLayout(for: state)
 
         let clearButtonHidden = shouldHideClearButton(for: state)
         omniBarView.isClearButtonHidden = clearButtonHidden
 
+        updateAccessorySeparator()
+        updateShadowAppearanceByApplyingLayerMask()
+    }
+
+    private func updateHomeButtonLayout(for state: any OmniBarState) {
+        let showsHome = shouldShowHomeButton(in: omniBarView.layoutMode, for: state)
+        omniBarView.isHomeButtonHidden = !showsHome
+
+        guard showsHome, state.showRefreshOutsideAddressBar else { return }
+        omniBarView.isExternalRefreshButtonHidden = true
+        omniBarView.isRefreshButtonHidden = !state.showRefresh
+    }
+
+    private func updateAccessorySeparator() {
         let hasTrailingAccessory = !omniBarView.isAIChatButtonHidden || !omniBarView.isModeToggleHidden
         let hasAdjacentButton = !omniBarView.isClearButtonHidden
             || !omniBarView.isVoiceSearchButtonHidden
@@ -554,8 +570,13 @@ final class DefaultOmniBarViewController: OmniBarViewController {
             || !omniBarView.isAbortButtonHidden
             || !omniBarView.isCustomizableButtonHidden
         omniBarView.isShowingSeparator = hasTrailingAccessory && hasAdjacentButton
+    }
 
-        updateShadowAppearanceByApplyingLayerMask()
+    func shouldShowHomeButton(in layoutMode: OmniBarLayoutMode, for state: any OmniBarState) -> Bool {
+        layoutMode == .expandedPad
+            && state.showBackButton
+            && dependencies.appSettings.showHomeButtonOnIPad
+            && dependencies.featureFlagger.isFeatureOn(.iPadHomeButton)
     }
 
     /// Whether the clear button should be hidden for `state`.
@@ -740,7 +761,7 @@ extension DefaultOmniBarViewController {
 
         // Preserve non-URL user input when switching to duck.ai.
         guard let text = textField.text,
-              URL(trimmedAddressBarString: text.trimmingWhitespace(), useUnifiedLogic: isUsingUnifiedPredictor) != nil else {
+              URL.addressBarURL(from: text.trimmingWhitespace()) != nil else {
             return false
         }
 
@@ -888,6 +909,7 @@ extension DefaultOmniBarViewController {
                 currentModelIdProvider: { store.persistedModelId },
                 requirementsProvider: { [weak self] in self?.chatCapabilityRequirements ?? .plainText }
             ),
+            selectedModelId: { store.persistedModelId },
             isTrialEligible: { store.freeTrialEligibility == .eligible },
             isFireMode: { [weak self] in self?.isFireMode ?? false }
         )

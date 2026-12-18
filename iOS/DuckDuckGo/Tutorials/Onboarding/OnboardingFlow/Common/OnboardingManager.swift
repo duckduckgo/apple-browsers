@@ -51,11 +51,16 @@ protocol OnboardingFlowProviding {
     var currentOnboardingFlow: OnboardingFlowType { get }
 }
 
+protocol OnboardingSearchAndAISelecting {
+    /// The Duck.ai flows select Search & AI whatever the user picks: the Duck.ai tailored flow and Duck.ai CPP installs.
+    var selectsSearchAndAI: Bool { get }
+}
+
 protocol OnboardingFlowManaging: OnboardingFlowProviding {
     func configureOnboardingFlow(from url: URL?)
 }
 
-typealias OnboardingManaging = OnboardingStepsProvider & OnboardingDownloadReasonHandling & OnboardingAddToDockVisibilityManager & OnboardingFlowManaging
+typealias OnboardingManaging = OnboardingStepsProvider & OnboardingDownloadReasonHandling & OnboardingAddToDockVisibilityManager & OnboardingFlowManaging & OnboardingSearchAndAISelecting
 
 final class OnboardingManager {
     private let onboardingFlowEvaluator: OnboardingFlowEvaluating
@@ -165,6 +170,7 @@ extension OnboardingIntroStep {
     static let duckAIQuerySelection: Self = .renderable(.duckAIQuerySelection)
     static let tryVPN: Self = .renderable(.tryVPN)
     static let tryVPNFollowUp: Self = .renderable(.tryVPNFollowUp)
+    static let quickSetup: Self = .renderable(.quickSetup)
 
     static func introDialog(isReturningUser: Bool) -> Self {
         .renderable(.introDialog(isReturningUser: isReturningUser))
@@ -190,6 +196,7 @@ extension OnboardingIntroStep {
         case duckAIQuerySelection
         case tryVPN // VPN download reason: offers the VPN free trial.
         case tryVPNFollowUp // VPN download reason: turns on the VPN for subscribers, otherwise says where to subscribe later.
+        case quickSetup // Returning users: offers a set of core settings instead of the full tutorial.
     }
 
     /// Identifies which interlude experience the host should run.
@@ -224,6 +231,7 @@ extension OnboardingIntroStep {
         case .renderable(.duckAIQuerySelection): return .duckAIQuerySelection
         case .renderable(.tryVPN): return .tryVPN
         case .renderable(.tryVPNFollowUp): return .tryVPNFollowUp
+        case .renderable(.quickSetup): return .quickSetup
         case .interlude(.duckAI): return .interludeDuckAI
         }
     }
@@ -237,7 +245,7 @@ extension OnboardingIntroStep {
     /// current/total step counts shown in the progress bar.
     func countsTowardProgress(flow: OnboardingFlowType) -> Bool {
         switch self {
-        case .renderable(.introDialog), .renderable(.downloadReasonSelection), .interlude:
+        case .renderable(.introDialog), .renderable(.downloadReasonSelection), .renderable(.quickSetup), .interlude:
             return false
         case .duckAIQuerySelection where flow == .duckAI:
             return true
@@ -266,6 +274,7 @@ enum OnboardingResumeStep: String {
     case searchExperienceSelection
     case tryVPN
     case tryVPNFollowUp
+    case quickSetup
     /// User reached the Duck.ai / search selection screen but has not yet submitted a query.
     case duckAIQuerySelection
     /// User submitted a Duck.ai query and is waiting for the Fire onboarding dialog.
@@ -344,14 +353,22 @@ extension OnboardingManager: OnboardingDownloadReasonHandling {
 
 extension OnboardingManager: OnboardingAddToDockVisibilityManager {
 
-    // Every iPhone onboarding flow includes the Add to Dock promo while iPad flow doesn't.
+    // iPhone onboarding always shows the Add to Dock promo. On iPad, it counts once the returning-user setup screen opens the Add to Dock sheet.
     var userHasSeenAddToDockPromoDuringOnboarding: Bool {
-        isIphone
+        isIphone || tutorialSettings.hasOpenedAddToDockFromQuickSetup
     }
 
 }
 
 // MARK: - Onboarding Manager + Onboarding Flows
+
+extension OnboardingManager: OnboardingSearchAndAISelecting {
+
+    var selectsSearchAndAI: Bool {
+        currentOnboardingFlow == .duckAI || shouldPresetAIDownloadReasonFromInstall
+    }
+
+}
 
 extension OnboardingManager: OnboardingFlowProviding {
 

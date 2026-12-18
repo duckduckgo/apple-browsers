@@ -118,8 +118,7 @@ struct DuckAISettingsStatePixelReporter {
         guard isPad else { return false }
         let isShortcutEnabled = settings.isAIChatTabBarUserSettingsEnabled
         return DuckAIChromeShortcutVisibility.isChromeMenuButtonVisible(featureFlagger: featureFlagger, isTabBarShortcutEnabled: isShortcutEnabled)
-            || DuckAIChromeShortcutVisibility.isChromeButtonVisible(featureFlagger: featureFlagger,
-                                                                    isTabBarShortcutEnabled: isShortcutEnabled,
+            || DuckAIChromeShortcutVisibility.isChromeButtonVisible(isTabBarShortcutEnabled: isShortcutEnabled,
                                                                     isDuckAIButtonVisible: settings.isAIChatTabBarDuckAIButtonVisible,
                                                                     isContextualSheetButtonVisible: settings.isAIChatTabBarContextualSheetButtonVisible)
     }

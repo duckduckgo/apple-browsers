@@ -1640,6 +1640,108 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
     }
 
+    func test_submitAIChat_whenTabSwitcherMenusAreOff_sendsFromTextEntryAndToolbar() async {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
+        sut = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                            featureFlagger: flags)
+        sut.delegate = mockDelegate
+        sut.viewController.loadViewIfNeeded()
+        sut.activateForTab("tab-A")
+        sut.updateInputMode(.aiChat, animated: false)
+        configureImageAttachments()
+
+        sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "Text entry prompt", mode: .aiChat, trigger: .textEntry)
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Text entry prompt")
+
+        let submitted = expectation(description: "Toolbar prompt is delivered")
+        mockDelegate.onPromptSubmit = { submitted.fulfill() }
+        sut.setText("Toolbar prompt")
+        sut.unifiedToggleInputVCDidRequestSubmitCurrentInput(sut.viewController)
+
+        await fulfillment(of: [submitted], timeout: 1)
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Toolbar prompt")
+    }
+
+    func test_submitAIChat_whenContextualImageIsLoading_blocksTextEntryAndToolbarUntilItAttaches() async {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        sut = UnifiedToggleInputCoordinator(host: .contextualChat, isToggleEnabled: false,
+                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                            contextualStart: .expandedPreSubmit, featureFlagger: flags)
+        sut.delegate = mockDelegate
+        sut.viewController.loadViewIfNeeded()
+        sut.beginContextualInputPresentation()
+        configureImageAttachments()
+        let limits = makeLimits()
+        let files = AIChatAttachmentFileLimits(maxPerConversation: limits.files.maxPerConversation, maxFileSizeMB: 9,
+                                               maxTotalFileSizeBytes: limits.files.maxTotalFileSizeBytes, maxPagesPerFile: limits.files.maxPagesPerFile)
+        sut.modelStore.attachmentLimits = AIChatAttachmentTierLimits(files: files, images: limits.images)
+        sut.setText("Prompt with image")
+        XCTAssertNil(sut.currentTabUID)
+
+        let (downloadFinished, completeDownload) = AsyncStream<Void>.makeStream()
+        defer { completeDownload.finish() }
+        let bounds = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let image = UIGraphicsImageRenderer(bounds: bounds).image { context in
+            UIColor.red.setFill()
+            context.fill(bounds)
+        }
+        sut.prepareLongPressImage { fileLimits in
+            XCTAssertEqual(fileLimits?.maxFileSizeMB, 9)
+            var pendingDownload = downloadFinished.makeAsyncIterator()
+            guard await pendingDownload.next() != nil else { return nil }
+            return image
+        }
+
+        var toolbarSubmissions: [String] = []
+        sut.viewController.handler.textSubmissionPublisher
+            .sink { toolbarSubmissions.append($0.text) }
+            .store(in: &cancellables)
+
+        sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "Text entry prompt", mode: .aiChat, trigger: .textEntry)
+        sut.unifiedToggleInputVCDidRequestSubmitCurrentInput(sut.viewController)
+        XCTAssertNil(mockDelegate.submittedPrompt)
+        XCTAssertTrue(toolbarSubmissions.isEmpty)
+
+        let imageAttached = expectation(description: "Downloaded image is attached")
+        sut.attachmentsChangePublisher
+            .filter { [weak coordinator = sut] in
+                coordinator?.viewController.currentAttachments.contains(where: \.isImage) == true
+            }
+            .prefix(1)
+            .sink { imageAttached.fulfill() }
+            .store(in: &cancellables)
+        completeDownload.yield(())
+        await fulfillment(of: [imageAttached], timeout: 1)
+
+        let submitted = expectation(description: "Prompt with image is delivered")
+        mockDelegate.onPromptSubmit = { submitted.fulfill() }
+        sut.unifiedToggleInputVCDidRequestSubmitCurrentInput(sut.viewController)
+
+        await fulfillment(of: [submitted], timeout: 1)
+        XCTAssertEqual(toolbarSubmissions, ["Prompt with image"])
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Prompt with image")
+        XCTAssertEqual(mockDelegate.submittedAttachments?.images?.count, 1)
+    }
+
+    func test_longPressImageLoadingIsClearedWhenADifferentExistingChatOpens() throws {
+        sut.activateForTab("tab-A")
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        let strip = try XCTUnwrap(firstDescendant(of: UnifiedToggleInputAttachmentsStripView.self, in: sut.viewController.view))
+
+        sut.prepareLongPressImage(for: "tab-A") { _ in nil }
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: false, isExistingChat: true)
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true, isExistingChat: false)
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true, isExistingChat: true)
+        XCTAssertFalse(strip.showsLongPressImageLoading)
+    }
+
     // MARK: - New chats start on the default (flag on)
 
     func test_newChatDefault_whenChatChanges_userPickResetsToDefault() {

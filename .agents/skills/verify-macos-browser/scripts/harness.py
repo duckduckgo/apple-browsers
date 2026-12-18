@@ -346,9 +346,26 @@ class Mac:
         a disabled or off-window target is refused."""
         return self._act(f"press({target!r})", "press", target, *([f"nth={nth}"] if nth is not None else []))
 
-    def click(self, target, nth=None):
-        """A real mouse click at the element's center."""
-        return self._act(f"click({target!r})", "clickel", target, *([f"nth={nth}"] if nth is not None else []))
+    def click(self, target, nth=None, mods="", button="left"):
+        """A real mouse click at the element's center, holding mods ("cmd+shift"), with the left, right or middle
+        button: button="right" opens a context menu."""
+        held = mods.split("+") if mods else []
+        if any(m not in MODIFIERS for m in held) or button not in ("left", "right", "middle"):
+            raise self._error(f"click({target!r}): mods are {MODIFIERS} joined by +, button is left, right or middle")
+        what = (f"click({target!r}" + (f", mods={mods!r}" if mods else "")
+                + (f", button={button!r}" if button != "left" else "") + ")")
+        return self._act(what, "clickel", target, *([f"nth={nth}"] if nth is not None else []),
+                         *([f"mods={mods}"] if mods else []), *([f"button={button}"] if button != "left" else []))
+
+    def drag(self, target, nth=None, to=None, to_nth=None, by=None):
+        """A real mouse drag from the element's center to another element's center (to=, to_nth=) or by (dx, dy)
+        points (by=): a tab onto another window's tab bar, or out of the bar to tear it off."""
+        if (to is None) == (by is None):
+            raise self._error(f"drag({target!r}): pass either to= or by=")
+        dest = ["--to", to, *([f"nth={to_nth}"] if to_nth is not None else [])] if to is not None \
+            else ["--by", str(by[0]), str(by[1])]
+        what = f"drag({target!r}, " + (f"to={to!r})" if to is not None else f"by={tuple(by)!r})")
+        return self._act(what, "drag", target, *([f"nth={nth}"] if nth is not None else []), *dest)
 
     def activate(self):
         """Setup only: bring the app back to the front after another app took it (a page the app opened in the default
@@ -365,6 +382,17 @@ class Mac:
         if key not in KEYS or any(m not in MODIFIERS for m in mods):
             raise self._error(f"key({combo!r}): unknown key or modifier (keys: {sorted(KEYS)}, modifiers: {MODIFIERS})")
         return self._act(f"key({combo!r})", "key", KEYS[key], *mods)
+
+    def relaunch(self, force=False):
+        """Quit the app (DuckDuckGo > Quit; force=True kills it, as a crash) and open the same build with the same
+        launch settings and its data kept. The pixel stream follows the new process: mark() again before the next action
+        under test. Returns the new pid."""
+        out = self._do("relaunch", *(["--force"] if force else []))
+        m = re.search(r"^relaunched pid=(\d+) old=(\d+) quit=(.*)$", out, re.M)
+        if not m:
+            raise self._error(f"relaunch: unexpected output: {out[-600:]}")
+        self.rec.notes.append(f"relaunched: {m[3]} quit pid {m[2]}, new pid {m[1]}")
+        return int(m[1])
 
     # read -------------------------------------------------------------------
     def find(self, target):

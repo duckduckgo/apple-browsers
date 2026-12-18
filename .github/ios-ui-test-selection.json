@@ -1,4 +1,5 @@
 {
+  "sync": "SyncEndToEndUITests",
   "standard": {
     "AppLaunchUITests": [
       "testAppLaunchesIntoBrowser",

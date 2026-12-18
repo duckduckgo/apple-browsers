@@ -1,0 +1,157 @@
+name: iOS - Native Sync UI Tests
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: iOS
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 1 * * *' # Run alongside the Maestro Sync workflow.
+
+concurrency:
+  group: ${{ github.workflow }}-ios-sync-ui-tests
+  cancel-in-progress: false
+
+jobs:
+  sync-ui-tests:
+    name: Sync UI Tests (iOS ${{ matrix.ios-version }}, ${{ matrix.user-mode }})
+    runs-on: ['image:osx-27-edge', ui-tests]
+    timeout-minutes: 60
+    env:
+      IPHONE_DEVICE_NAME: iPhone 17
+    strategy:
+      fail-fast: false
+      matrix:
+        ios-version: ['26.5', '27.0']
+        user-mode: [production, internal]
+
+    steps:
+    - name: Register SSH keys for private repos
+      uses: webfactory/ssh-agent@v0.10.0
+      with:
+        ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
+
+    - name: Check out the code
+      uses: actions/checkout@v6
+      with:
+        submodules: recursive
+        persist-credentials: false
+
+    - name: Print macOS version
+      run: sw_vers
+
+    - name: Select Xcode
+      uses: ./.github/actions/select-xcode-version
+
+    - name: Select iPhone simulator
+      id: simulator
+      uses: ./.github/actions/select-ios-simulator
+      with:
+        preferred-versions: ${{ matrix.ios-version }}
+        device-name: ${{ env.IPHONE_DEVICE_NAME }}
+
+    - name: Validate simulator selection
+      env:
+        DESTINATION: ${{ steps.simulator.outputs.destination }}
+        REQUESTED_IOS: ${{ matrix.ios-version }}
+        SELECTED_IOS: ${{ steps.simulator.outputs.ios-version }}
+      run: |
+        set -euo pipefail
+        exact_ios="${DESTINATION##*,OS=}"
+        runtime="com.apple.CoreSimulator.SimRuntime.iOS-${exact_ios//./-}"
+        if [[ "$SELECTED_IOS" != "$REQUESTED_IOS" ]] || ! xcrun simctl list devices available --json \
+          | jq -e --arg runtime "$runtime" --arg name "$IPHONE_DEVICE_NAME" '
+              any(.devices[$runtime][]?; .name == $name)
+            ' > /dev/null; then
+          echo "::error::The requested iOS $REQUESTED_IOS simulator is unavailable."
+          exit 1
+        fi
+
+    - name: Build for testing
+      id: build-for-testing
+      env:
+        DESTINATION: ${{ steps.simulator.outputs.destination }}
+      run: |
+        work_dir=$(mktemp -d "$RUNNER_TEMP/ios-sync.XXXXXX")
+        echo "work-dir=$work_dir" >> "$GITHUB_OUTPUT"
+        derived_data="$work_dir/DerivedData"
+        if ! xcodebuild build-for-testing -scheme "iOS UI Tests" -testPlan "UI Tests" \
+          -destination "$DESTINATION" -derivedDataPath "$derived_data" \
+          -skipPackagePluginValidation \
+          -skipMacroValidation \
+          COMPILATION_CACHE_ENABLE_CACHING=YES \
+          OTHER_CODE_SIGN_FLAGS=--timestamp=none > "$work_dir/build.log" 2>&1; then
+          echo "::error::Could not build the iOS UI Tests scheme."
+          exit 1
+        fi
+
+    - name: Run UI Tests
+      id: run-ui-tests
+      env:
+        DESTINATION: ${{ steps.simulator.outputs.destination }}
+        WORK_DIR: ${{ steps.build-for-testing.outputs.work-dir }}
+        TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
+      run: |
+        set -euo pipefail
+        sync_class=$(jq -er '.sync | select(type == "string" and test("^[A-Za-z_][A-Za-z_0-9]*$"))' \
+          ../.github/ios-ui-test-selection.json)
+        derived_data="$WORK_DIR/DerivedData"
+        run_files=("$derived_data"/Build/Products/iOS\ UI\ Tests_UI\ Tests_*.xctestrun)
+        if [[ ${#run_files[@]} != 1 || ! -f "${run_files[0]}" ]]; then
+          echo "::error::Expected exactly one iPhone UI Tests run configuration."
+          exit 1
+        fi
+
+        sync_selector="UI Tests/$sync_class"
+        test_command=(xcodebuild test-without-building -xctestrun "${run_files[0]}" \
+          -destination "$DESTINATION" -parallel-testing-enabled NO "-only-testing:$sync_selector")
+        if ! "${test_command[@]}" -enumerate-tests -test-enumeration-format json \
+          -test-enumeration-style flat -test-enumeration-output-path "$WORK_DIR/discovery.json" \
+          > "$WORK_DIR/discovery.log" 2>&1; then
+          echo "::error::Could not enumerate the native Sync tests."
+          exit 1
+        fi
+        if ! expected=$(jq -er --arg prefix "$sync_selector/" '
+          select(.errors == [])
+          | select(all(.values[].disabledTests[]?; .identifier | startswith($prefix) | not))
+          | [.values[].enabledTests[]? | .identifier | select(startswith($prefix))]
+          | unique | length | select(. > 0)
+          ' "$WORK_DIR/discovery.json"); then
+          echo "::error::Discovery must find at least one enabled native Sync test and no disabled native Sync tests."
+          exit 1
+        fi
+
+        echo "expected-tests=$expected" >> "$GITHUB_OUTPUT"
+
+        # XCTest diagnostics can include recovery material. Do not print or upload them.
+        if ! "${test_command[@]}" -collect-test-diagnostics never \
+          -resultBundlePath "$WORK_DIR/Sync.xcresult" > "$WORK_DIR/test.log" 2>&1; then
+          echo "::error::The native Sync tests failed."
+          exit 1
+        fi
+
+    - name: Check test results
+      env:
+        WORK_DIR: ${{ steps.build-for-testing.outputs.work-dir }}
+        EXPECTED_TESTS: ${{ steps.run-ui-tests.outputs.expected-tests }}
+      run: |
+        set -o pipefail
+        if ! xcrun xcresulttool get test-results summary --path "$WORK_DIR/Sync.xcresult" \
+          | jq -e --argjson expected "$EXPECTED_TESTS" '
+              .totalTestCount == $expected and .passedTests == $expected
+              and .failedTests == 0 and .skippedTests == 0 and .expectedFailures == 0
+            ' > /dev/null; then
+          echo "::error::The native Sync run did not pass all $EXPECTED_TESTS discovered tests."
+          exit 1
+        fi
+        echo "Passed all $EXPECTED_TESTS native Sync tests." >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Remove private test output
+      if: always() && steps.build-for-testing.outputs.work-dir != ''
+      env:
+        WORK_DIR: ${{ steps.build-for-testing.outputs.work-dir }}
+      run: rm -rf -- "$WORK_DIR"

@@ -60,6 +60,32 @@ class DeviceSpecificSelectionTests(unittest.TestCase):
             "ipad": {"DuckAIIPadUITests": ["testControls"]},
         })
 
+    def test_sync_methods_are_excluded_from_both_nightly_devices(self):
+        sync_class = STANDARD["sync"]
+        nightly = "NewUITests/testNightly"
+        result = SELECTION.resolve(
+            STANDARD,
+            discovery(enabled=[f"{sync_class}/testSetup", f"{sync_class}/testRecovery", nightly]),
+            plan(),
+            plan(["AppLaunchUITests", sync_class, "NewUITests"]),
+        )
+        self.assertEqual(result["nightlyByDevice"], {
+            "iphone": {"NewUITests": ["testNightly"]},
+            "ipad": {"NewUITests": ["testNightly"]},
+        })
+
+    def test_missing_or_null_sync_reservation_is_rejected(self):
+        for selection in ({"standard": STANDARD["standard"]}, {**STANDARD, "sync": None}):
+            with self.subTest(selection=selection.keys()):
+                with self.assertRaisesRegex(ValueError, "Expected a single Sync UI test class name"):
+                    SELECTION.resolve(selection, discovery(), plan(), plan(["AppLaunchUITests"]))
+
+    def test_sync_class_cannot_be_added_to_standard(self):
+        sync_class = STANDARD["sync"]
+        selection = {**STANDARD, "standard": {**STANDARD["standard"], sync_class: ["testSetup"]}}
+        with self.assertRaisesRegex(ValueError, "reserved for the dedicated Sync workflow"):
+            SELECTION.resolve(selection, discovery(), plan(), plan(["AppLaunchUITests"]))
+
     def test_compiled_nightly_method_ineligible_on_both_devices_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "ineligible on both device plans"):
             SELECTION.resolve(

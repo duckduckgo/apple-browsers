@@ -377,6 +377,22 @@ class Mac:
         browser, say), as a user clicking its window would. It never stands in for the action under proof."""
         return self._act("activate()", "activate")
 
+    def end_recording(self, why):
+        if self.rec.video is None or "error" in self.rec.video or "ended" in self.rec.video:
+            return
+        pending = []
+        old = {s: signal.signal(s, lambda signum, _frame: pending.append(signum)) for s in (signal.SIGINT, signal.SIGTERM)}
+        try:
+            _record(self, self.rec, "stop")
+        finally:
+            for s, h in old.items():
+                signal.signal(s, h)
+        if "error" not in self.rec.video:
+            self.rec.video["ended"] = why
+            self.rec.notes.append(f"the recording ends early: {why}")
+        if pending:
+            raise _Stop(signal.Signals(pending[0]).name)
+
     def type(self, text):
         """Typed into the focused text element; refused when nothing that takes text has keyboard focus."""
         return self._act(f"type({text!r})", "type", text)
@@ -964,7 +980,7 @@ def _finish(mac, rec, evidence):
         code, out = mac._sh("shot", "final") if rec.app_running else (1, "app not running")
         if code:
             rec.problems.append(f"final screenshot not taken: {out[-300:]}")
-        if rec.video is not None and "error" not in rec.video:
+        if rec.video is not None and "error" not in rec.video and "ended" not in rec.video:
             _record(mac, rec, "stop")   # after the final screenshot, so the video ends on the final state
         if rec.hosts is not None and rec.app_running:
             mac._sweep_hosts()

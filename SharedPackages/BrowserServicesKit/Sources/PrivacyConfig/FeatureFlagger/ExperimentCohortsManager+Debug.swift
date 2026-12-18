@@ -16,11 +16,9 @@
 //  limitations under the License.
 //
 
-#if DEBUG
-
 import Foundation
 
-/// Enrolls cohorts forced from the debug menu for real. Debug builds only, where pixels are dry run.
+/// Enrolls cohorts forced from the debug menu for real. Apps inject it in debug builds only, where pixels are dry run.
 public protocol ExperimentCohortsDebugging: AnyObject {
     var experiments: Experiments? { get }
 
@@ -109,4 +107,3 @@ extension ExperimentsDataStore {
     }
 }
 
-#endif

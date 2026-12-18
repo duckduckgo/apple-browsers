@@ -265,6 +265,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// new URL into the field, which persists the draft) can't overwrite the tab's attachments
     /// with an empty list. Mirrors `UTITextModel.currentText` surviving `clearForDismiss()`.
     private var attachmentsRetainedForDismiss: [UnifiedToggleInputAttachment]?
+    /// Tab documents that passed the file checks, so the next one counts them.
+    private var tabDocuments: [UUID: AIChatAttachmentValidator.FileDescriptor] = [:]
+    private var isAttachmentErrorFooterShown: Bool
+    /// Attach-time verdicts still running, cancelled when Send takes the tab or its chip leaves.
+    private var tabReadVerdicts: [UUID: Task<Void, Never>] = [:]
+    var evaluateTabRead: @MainActor (MultiTabAttachmentCollectionResult, UTIAttachmentPolicy) async -> MultiTabAttachmentReadVerdict = {
+        await MultiTabAttachmentReadVerdict.evaluate($0, policy: $1)
+    }
     /// Whether attachments are being put back from saved state, which is not the user adding one.
     private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
@@ -547,6 +555,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         self.isToggleEnabled = isToggleEnabled
         self.hidesToggleOnDuckAITab = hidesToggleOnDuckAITab
         self.featureFlagger = featureFlagger
+        self.isAttachmentErrorFooterShown = featureFlagger.isFeatureOn(.aiChatPageContextErrors)
         self.tabSwitcherMenusFeature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let newChatHintsFeature = newChatHintsFeature ?? NewChatHintsFeature(featureFlagger: featureFlagger)
         self.newChatHintsFeature = newChatHintsFeature
@@ -689,7 +698,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 isDuckAISurfaceForAttribution: { [weak self] in self?.isDuckAISurfaceForAttribution ?? false },
                 hasSubmittedPrompt: { [weak self] in self?.hasSubmittedPrompt ?? false },
                 host: { [weak self] in self?.host },
-                isModelPickerForcedVisible: { [weak self] in self?.isModelPickerForcedVisible ?? false }
+                isModelPickerForcedVisible: { [weak self] in self?.isModelPickerForcedVisible ?? false },
+                unsupportedAttachmentsNotice: { [weak self] in self?.unsupportedAttachmentsNotice(for: $0) }
             ),
             callbacks: .init(
                 onModelsUpdated: { [weak self] in self?.handleModelsUpdated() },
@@ -748,7 +758,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 isVoiceSessionActive: { [weak self] in self?.isVoiceSessionActive ?? false },
                 pastedTextSheetMode: { [weak self] in self?.promptLengthGate.sheetMode(for: $0) ?? .editable(limit: 0) },
                 usesSimplifiedAttachMenu: { [weak self] in self?.simplifiedPromptBoxFeature.isAvailable ?? false },
-                attachMenuTools: { [weak self] in self?.attachMenuTools }
+                attachMenuTools: { [weak self] in self?.attachMenuTools },
+                attachmentErrors: { [weak self] in self?.enabledAttachmentErrors }
             ),
             callbacks: .init(
                 onDraftChanged: { [weak self] in
@@ -761,6 +772,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                     footerController?.refresh()
                     promptLengthGate.refresh()
                     refreshNewChatState()
+                    modelSelector.refreshModelPickerMenu()
                 },
                 onExpandIfNeeded: { [weak self] in self?.expandIfOnExpandedInputHost() },
                 updateFloatingReturnKey: { [weak self] in self?.updateFloatingReturnKeyState() },
@@ -811,7 +823,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             .store(in: &cancellables)
         featureFlagger.updatesPublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.refreshNewChatState() }
+            .sink { [weak self] in
+                self?.refreshNewChatState()
+                self?.attachmentErrorFooterAvailabilityMayHaveChanged()
+            }
             .store(in: &cancellables)
         wideEventReporter.subscribe(
             aiChatStatus: $aiChatStatus.eraseToAnyPublisher(),
@@ -1051,7 +1066,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         TabInputState(
             text: currentText,
             toggleMode: inputMode,
-            attachments: attachmentsRetainedForDismiss ?? viewController.currentAttachments,
+            attachments: attachmentsRetainedForDismiss ?? attachmentController.draftAttachments,
             selectedModelID: modelSelectionForTabState.modelID,
             chatOnlyModelID: modelStore.chatOnlyModelId,
             selectedReasoningMode: modelSelectionForTabState.reasoningMode,
@@ -1622,6 +1637,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                               createImagePixelFiring: createImagePixelFiring,
                                               allowsSubscriptionUpsell: { [weak self] in
                                                   self?.modelStore.allowsSubscriptionUpsell ?? false
+                                              },
+                                              isAttachmentErrorEnabled: { [weak self] in
+                                                  self?.isAttachmentErrorFooterEnabled ?? false
                                               })
         footerController?.onAttachmentPrivacyEvent = { [weak self] action, kind in
             self?.pixelReporter.reportAttachmentPrivacy(action, kind: kind)
@@ -1663,6 +1681,34 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.footerController?.refresh() }
             .store(in: &cancellables)
+    }
+
+    private var isAttachmentErrorFooterEnabled: Bool {
+        featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+    }
+
+    private var enabledAttachmentErrors: UTIAttachmentErrorSlot? {
+        isAttachmentErrorFooterEnabled ? footerController?.attachmentErrors : nil
+    }
+
+    /// Why the model picker disables `model`; nil while attachment errors are off.
+    private func unsupportedAttachmentsNotice(for model: AIChatModel) -> String? {
+        guard enabledAttachmentErrors != nil else { return nil }
+        return UTIAttachmentPolicy.unsupportedAttachmentsNotice(for: model, attachments: viewController.currentAttachments)
+    }
+
+    /// A flag change moves attachment errors between the footer and the banner, so neither keeps a stale one.
+    private func attachmentErrorFooterAvailabilityMayHaveChanged() {
+        guard isAttachmentErrorFooterEnabled != isAttachmentErrorFooterShown else { return }
+        isAttachmentErrorFooterShown = isAttachmentErrorFooterEnabled
+        if !isAttachmentErrorFooterShown {
+            footerController?.attachmentErrors.reset()
+            attachmentController.restoreHiddenAttachments()
+        } else {
+            viewController.clearAttachmentValidationError()
+        }
+        attachmentController.syncValidationErrorForCurrentMode()
+        footerController?.refreshAttachmentError()
     }
 
     private func makeDefaultModelNudgeSource() -> UTIFooterDefaultModelNudgeSource {
@@ -2496,6 +2542,19 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentController.clearRejectionBanner()
     }
 
+    func presentTemporaryAttachmentError(_ message: String) {
+        attachmentController.presentTemporaryAttachmentError(message)
+    }
+
+    func setPageTooLargeErrorShown(_ shown: Bool) {
+        attachmentController.setPageTooLargeErrorShown(shown)
+    }
+
+    /// The footer's attachment error, nil while the flag is off.
+    var attachmentErrorMessage: String? {
+        enabledAttachmentErrors?.message
+    }
+
     /// A model an entry point opens a chat with. It wins over the default for that chat only.
     func updateSelectedModel(_ modelId: String, origin: UTIOpeningModelOrigin = .user) {
         openingChatModelId = modelId
@@ -2666,6 +2725,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         viewController.mentionHandler = nil
         tabAttachmentPreparations.values.forEach { $0.cancel() }
         tabAttachmentPreparations.removeAll()
+        cancelTabReadVerdicts { _ in true }
         tabAttachmentSource = source
         tabAttachmentFeature = feature
         tabAttachmentContext = MultiTabAttachmentContext(source: source, feature: feature, includesCurrentTab: host == .omnibar)
@@ -2715,7 +2775,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         guard tabSwitcherMenusFeature.isAvailable else { return }
         let draftAttachments = attachments.map(UnifiedToggleInputAttachment.tab)
         if currentTabUID == tabID {
-            attachmentController.replaceAllAttachments(with: draftAttachments + viewController.currentAttachments)
+            attachmentController.replaceAllAttachments(with: draftAttachments + attachmentController.draftAttachments)
             persistDraftToStore()
             synchronizeTabAttachmentPreparations()
         } else {
@@ -2745,6 +2805,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         for id in Array(tabAttachmentPreparations.keys) where !ids.contains(id) {
             tabAttachmentPreparations.removeValue(forKey: id)?.cancel()
         }
+        tabDocuments = tabDocuments.filter { ids.contains($0.key) }
+        cancelTabReadVerdicts { !ids.contains($0) }
         let canPrepareBrowserAttachments = isTabAttachmentFeatureAvailable
             && (host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID)
         let switcherContext = tabSwitcherAttachmentContext(for: attachments)
@@ -2780,6 +2842,38 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
     }
 
+    /// Footer errors only: a tab that read nothing, or a tab document that fails the file checks, leaves the draft with a reason.
+    private func tabPreparationFinished(_ id: UUID, _ result: MultiTabAttachmentCollectionResult) {
+        var policy = attachmentPolicy
+        policy.additionalPendingFiles = tabDocuments.filter { $0.key != id }.map(\.value)
+        tabReadVerdicts[id]?.cancel()
+        tabReadVerdicts[id] = Task { @MainActor [weak self, evaluateTabRead] in
+            let verdict = await evaluateTabRead(result, policy)
+            guard !Task.isCancelled, let self, isAttachmentErrorFooterEnabled,
+                  viewController.currentAttachments.contains(where: { $0.id == id }) else { return }
+            tabReadVerdicts[id] = nil
+            switch verdict {
+            case .pending:
+                return
+            case .keep(let document):
+                tabDocuments[id] = document
+                attachmentController.setPageTooLargeErrorShown(false)
+            case .reject(let message):
+                removeAttachment(id: id)
+                attachmentController.presentTemporaryAttachmentError(message)
+            case .rejectTooLarge:
+                removeAttachment(id: id)
+                attachmentController.setPageTooLargeErrorShown(true)
+            }
+        }
+    }
+
+    private func cancelTabReadVerdicts(where shouldCancel: (UUID) -> Bool) {
+        for id in Array(tabReadVerdicts.keys) where shouldCancel(id) {
+            tabReadVerdicts.removeValue(forKey: id)?.cancel()
+        }
+    }
+
     private func prepareTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, using context: MultiTabAttachmentContext?) {
         let preparation = context?.prepare(attachment) { [weak self, draftTabID = currentTabUID] updated in
             guard let self, self.currentTabUID == draftTabID,
@@ -2799,6 +2893,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             removeAttachment(id: attachment.id)
         } else {
             tabAttachmentPreparations[attachment.id] = preparation
+            if isAttachmentErrorFooterEnabled {
+                preparation?.onPreparationFinished = { [weak self] in self?.tabPreparationFinished(attachment.id, $0) }
+            }
         }
     }
 
@@ -2817,6 +2914,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         let preparations = viewController.currentAttachments.compactMap { tabAttachmentPreparations[$0.id] }
         transferredTabAttachmentIDs.formUnion(preparations.map { $0.attachment.id })
         tabAttachmentPreparations.removeAll()
+        cancelTabReadVerdicts { _ in true }
         let requestContext = isTabAttachmentFeatureAvailable ? tabAttachmentContext ?? switcherContext : switcherContext
         let browserRequest = requestContext?.makeRequest(
             preparations: preparations,
@@ -2954,7 +3052,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// reports them. Mirrors `UTITextModel.clearForDismiss()` keeping `currentText`. The host
     /// notification and the footer refresh still run.
     func clearAttachmentsForDismiss() {
-        let retained = viewController.currentAttachments
+        let retained = attachmentController.draftAttachments
         guard !retained.isEmpty else { return attachmentController.clearAttachments() }
         attachmentsRetainedForDismiss = retained
         isClearingAttachmentsForDismiss = true

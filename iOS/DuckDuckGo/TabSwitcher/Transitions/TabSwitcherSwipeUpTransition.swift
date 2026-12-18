@@ -351,7 +351,8 @@ final class TabSwitcherSwipeUpTransition: NSObject {
     private func showPreview(_ controller: TabSwitcherViewController) {
         guard phase == .dragging, let mainViewController else { return }
         previewLayoutMargins = controller.view.directionalLayoutMargins
-        controller.view.directionalLayoutMargins = FloatingTabSwitcherChrome.previewMargins(for: mainViewController)
+        controller.view.directionalLayoutMargins = mainViewController.systemMinimumLayoutMargins
+        controller.chrome.setSwipePreview(true)
         controller.view.frame = previewContainer.bounds
         previewContainer.addSubview(controller.view)
         controller.prepareForPresentation(centerCurrentTab: true)
@@ -475,6 +476,7 @@ final class TabSwitcherSwipeUpTransition: NSObject {
         context.containerView.insertSubview(tabSwitcher.view, aboveSubview: backdrop)
         if let previewLayoutMargins {
             tabSwitcher.view.directionalLayoutMargins = previewLayoutMargins
+            tabSwitcher.chrome.setSwipePreview(false)
         } else {
             // The grid wasn't visible during the flick. Fade it in as the card lands.
             previewCover.alpha = 1

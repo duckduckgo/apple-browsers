@@ -45,11 +45,11 @@ protocol AIChatContextualModePixelFiring {
     func fireFireButtonConfirmed()
 
     // MARK: - Address Bar Menu
-    func fireAddressBarMenuShown(source: DuckAIMenuSource)
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource)
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource)
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource)
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource)
+    func fireAddressBarMenuShown(context: DuckAIMenuContext)
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext)
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext)
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext)
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext)
 
     // MARK: - Floating Input
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool)
@@ -209,24 +209,24 @@ final class AIChatContextualModePixelHandler: AIChatContextualModePixelFiring {
         firePixel(.aiChatContextualQuickActionAskAboutPageSelected)
     }
 
-    func fireAddressBarMenuShown(source: DuckAIMenuSource) {
-        firePixelWithParameters(.aiChatContextualAddressBarMenuShown, source.parameters)
+    func fireAddressBarMenuShown(context: DuckAIMenuContext) {
+        firePixelWithParameters(.aiChatContextualAddressBarMenuShown, context.parametersWithPageType)
     }
 
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource) {
-        firePixelWithParameters(.aiChatContextualAddressBarMenuNewChatSelected, source.parameters)
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext) {
+        firePixelWithParameters(.aiChatContextualAddressBarMenuNewChatSelected, context.parametersWithPageType)
     }
 
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource) {
-        firePixelWithParameters(.aiChatContextualAddressBarMenuAskAboutPageSelected, source.parameters)
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext) {
+        firePixelWithParameters(.aiChatContextualAddressBarMenuAskAboutPageSelected, context.parameters)
     }
 
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource) {
-        firePixelKitEvent(AIChatAddressBarMenuPixel.askAboutSearchSelected(source), .dailyAndCount)
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext) {
+        firePixelKitEvent(AIChatAddressBarMenuPixel.askAboutSearchSelected(context), .dailyAndCount)
     }
 
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource) {
-        firePixelKitEvent(AIChatAddressBarMenuPixel.recentChatsSelected(source), .dailyAndCount)
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext) {
+        firePixelKitEvent(AIChatAddressBarMenuPixel.recentChatsSelected(context), .dailyAndCount)
     }
 
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool) {
@@ -567,14 +567,45 @@ enum DuckAIMenuSource: String {
         self = entrySource == .tabsBarButton ? .tabsBarButton : .addressBar
     }
 
+}
+
+/// The page the Duck.ai menu was opened on. Values match Android's `page_type`.
+enum DuckAIMenuPageType: String {
+    case ntp
+    case serp
+    case website
+
+    static func resolve(isHomeTab: Bool, tabType: TabType?) -> DuckAIMenuPageType {
+        if isHomeTab { return .ntp }
+        return tabType == .serp ? .serp : .website
+    }
+}
+
+/// Where the Duck.ai menu was opened, captured once per display so the shown and selection pixels agree.
+struct DuckAIMenuContext: Equatable {
+    static let pageTypeKey = "page_type"
+    static let addressBarPositionKey = "address_bar_position"
+
+    let source: DuckAIMenuSource
+    let pageType: DuckAIMenuPageType
+    /// Nil on iPad, where the position is fixed.
+    let addressBarPosition: AddressBarPosition?
+
     var parameters: [String: String] {
-        [PixelParameters.source: rawValue]
+        var parameters = [PixelParameters.source: source.rawValue]
+        parameters[Self.addressBarPositionKey] = addressBarPosition?.rawValue
+        return parameters
+    }
+
+    /// Ask About Page and Ask About Search already imply the page, so only the other pixels carry it.
+    var parametersWithPageType: [String: String] {
+        parameters.merging([Self.pageTypeKey: pageType.rawValue]) { _, new in new }
     }
 }
 
 enum AIChatAddressBarMenuPixel: PixelKit.Event {
-    case recentChatsSelected(DuckAIMenuSource)
-    case askAboutSearchSelected(DuckAIMenuSource)
+    case recentChatsSelected(DuckAIMenuContext)
+    case askAboutSearchSelected(DuckAIMenuContext)
 
     var name: String {
         switch self {
@@ -587,8 +618,10 @@ enum AIChatAddressBarMenuPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .recentChatsSelected(let source), .askAboutSearchSelected(let source):
-            return source.parameters
+        case .recentChatsSelected(let context):
+            return context.parametersWithPageType
+        case .askAboutSearchSelected(let context):
+            return context.parameters
         }
     }
 

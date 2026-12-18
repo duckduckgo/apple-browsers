@@ -741,6 +741,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1216352541195038?focus=true
     case nativeAIPromptEditing
 
+    /// Handoff: continue the current page on another of the user's Apple devices
+    /// https://app.asana.com/1/137249556945/project/1214749231578703/task/1221035665981308
+    case browsingHandoff
+
     /// Declared Age Range: age signal request
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
@@ -1339,6 +1343,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.auditLogBackgroundPolling))
         case .nativeAIPromptEditing:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.nativePromptEditing))
+        case .browsingHandoff:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.browsingHandoff))
         case .declaredAgeRange:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.declaredAgeRange))
         case .aiChatLimitExtensionPromo:

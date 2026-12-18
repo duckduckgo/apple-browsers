@@ -36,12 +36,14 @@ final class URLEventHandler {
     private static let vpnURLEventHandler = VPNURLEventHandler()
 
     private let handler: (URL) -> Void
+    private let pixelFiring: PixelFiring?
 
     private var didFinishLaunching = false
     private var urlsToOpen = [URL]()
 
-    init(handler: ((URL) -> Void)? = nil) {
+    init(handler: ((URL) -> Void)? = nil, pixelFiring: PixelFiring? = PixelKit.shared) {
         self.handler = handler ?? Self.openURL
+        self.pixelFiring = pixelFiring
 
         NSAppleEventManager.shared().setEventHandler(
             self,
@@ -89,6 +91,15 @@ final class URLEventHandler {
         PixelKit.fire(GeneralPixel.navigationToExternalURL, frequency: .dailyAndStandard)
 
         handleURLs([url])
+    }
+
+    /// A page continued from another of the user's Apple devices through Handoff opens like an external link.
+    /// Returns `false` for any other activity.
+    func handleUserActivity(_ userActivity: NSUserActivity) -> Bool {
+        guard let url = BrowsingHandoff.incomingURL(from: userActivity) else { return false }
+        pixelFiring?.fire(BrowsingHandoffPixel.pageOpened, frequency: .dailyAndCount)
+        handleURLs([url])
+        return true
     }
 
     func handleFiles(_ files: [String]) {

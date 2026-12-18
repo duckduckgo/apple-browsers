@@ -212,6 +212,46 @@ final class LaunchActionHandlerTests {
         #expect(userActivityHandler.lastHandledUserActivity?.activityType == userActivity.activityType)
     }
 
+    @available(iOS 16, *)
+    @Test("A page handed off from another device opens in a tab and fires the pixel", .timeLimit(.minutes(1)))
+    func handedOffPageOpens() {
+        let url = URL(string: "https://example.com/article")!
+        let userActivity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        userActivity.webpageURL = url
+
+        launchActionHandler.handleLaunchAction(.handleUserActivity(userActivity))
+
+        #expect(urlHandler.lastHandledURL == url)
+        #expect(!userActivityHandler.handleUserActivityCalled)
+        #expect(pixelKitMock.actualFireCalls.map(\.pixel.name) == ["browsing-handoff_page-opened"])
+        #expect(pixelKitMock.actualFireCalls.first?.frequency == .dailyAndCount)
+    }
+
+    @available(iOS 16, *)
+    @Test("A handed-off page does not open or fire the pixel while deep links are held back", .timeLimit(.minutes(1)))
+    func handedOffPageHeldBack() {
+        let userActivity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        userActivity.webpageURL = URL(string: "https://example.com")!
+        urlHandler.shouldProcessDeepLinkResult = false
+
+        launchActionHandler.handleLaunchAction(.handleUserActivity(userActivity))
+
+        #expect(!urlHandler.handleURLCalled)
+        #expect(pixelKitMock.actualFireCalls.isEmpty)
+    }
+
+    @available(iOS 16, *)
+    @Test("A browsing activity without a web page goes to the user activity handler", .timeLimit(.minutes(1)))
+    func handedOffActivityWithoutPage() {
+        let userActivity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+
+        launchActionHandler.handleLaunchAction(.handleUserActivity(userActivity))
+
+        #expect(!urlHandler.handleURLCalled)
+        #expect(userActivityHandler.handleUserActivityCalled)
+        #expect(pixelKitMock.actualFireCalls.isEmpty)
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("A standard launch passes the authentication state to the keyboard", .timeLimit(.minutes(1)), arguments: [false, true])
     func passesAuthenticationStateToKeyboard(hasCompletedAuthentication: Bool) {

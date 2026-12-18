@@ -745,7 +745,6 @@ struct Launching: LaunchingHandling {
             featureFlagger: featureFlagger,
             voiceSearchHelper: voiceSearchHelper,
             appSettings: appSettings,
-            backgroundTaskManager: BackgroundTaskManager(featureFlagger: featureFlagger),
             idleReturnEligibilityManager: idleReturnEligibilityManager,
             idleReturnEvaluator: idleReturnEvaluator
         )

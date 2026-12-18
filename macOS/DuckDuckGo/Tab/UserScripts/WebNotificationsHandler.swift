@@ -118,13 +118,6 @@ final class WebNotificationsHandler: NSObject, Subfeature {
     // MARK: - Subfeature Handler
 
     func handler(forMethodNamed methodName: String) -> Subfeature.Handler? {
-        // The webCompat feature also sends Apple Pay messages, and only one subfeature can handle a feature name.
-        if let applePayMessage = ApplePayPaymentReporter.MessageName(rawValue: methodName) {
-            return { [weak self] params, _ in
-                self?.applePayPaymentReporter.handle(applePayMessage, params: params)
-                return nil
-            }
-        }
         switch MessageNames(rawValue: methodName) {
         case .showNotification:
             return { [weak self] params, original in
@@ -146,7 +139,12 @@ final class WebNotificationsHandler: NSObject, Subfeature {
                 return nil
             }
         default:
-            return nil
+            // The webCompat feature also sends Apple Pay messages, and only one subfeature can handle a feature name.
+            guard let applePayMessage = ApplePayPaymentReporter.MessageName(rawValue: methodName) else { return nil }
+            return { [weak self] params, _ in
+                self?.applePayPaymentReporter.handle(applePayMessage, params: params)
+                return nil
+            }
         }
     }
 

@@ -75,22 +75,12 @@ struct WidgetEducationContentView: View {
         self.thirdParagraphDetail = thirdParagraphDetail
     }
 
-    private var secondParagraphText: Text {
-        if #available(iOS 18, *) {
-            // The LocalizedStringKey wrapper is necessary to properly parse markdown
-            return Text(LocalizedStringKey(UserText.addWidgetSettingsSecondParagraph))
-        } else {
-            // Ref: https://stackoverflow.com/questions/62168292/what-s-the-equivalent-to-string-localizedstringwithformat-for-swiftuis-lo
-            return Text("addWidget.settings.secondParagraph.\(Image.add)")
-        }
-    }
-
     var body: some View {
         NumberedParagraphListView(
             paragraphConfig: [
                 NumberedParagraphConfig(text: UserText.addWidgetSettingsFirstParagraph),
                 NumberedParagraphConfig(
-                    text: secondParagraphText,
+                    text: UserText.addWidgetSettingsSecondParagraph,
                     detail: .image(Image.homeScreen,
                                    maxWidth: Const.Size.exampleImageWidth)),
                 NumberedParagraphConfig(
@@ -108,7 +98,6 @@ private extension Color {
 }
 
 extension Image {
-    static let add = Image(.widgetEducationAddIcon)
     static let widgetExample = Image(.widgetEducationWidgetExample)
     static var homeScreen: Image {
         if #available(iOS 18, *) {

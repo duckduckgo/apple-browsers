@@ -44,4 +44,6 @@ OTHER_SWIFT_FLAGS[config=Experimental][arch=*][sdk=*] = $(inherited) -assert-con
 
 COMPILATION_CACHE_ENABLE_CACHING = YES
 
+SWIFT_EMIT_LOC_STRINGS = YES
+
 #include? "../LocalOverrides.xcconfig"

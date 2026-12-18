@@ -65,11 +65,6 @@ struct NumberedParagraphConfig {
         self.text = Text(LocalizedStringKey(text))
         self.detail = detail
     }
-
-    init(text: Text, detail: Detail? = nil) {
-        self.text = text
-        self.detail = detail
-    }
 }
 
 private struct NumberedParagraphView: View {

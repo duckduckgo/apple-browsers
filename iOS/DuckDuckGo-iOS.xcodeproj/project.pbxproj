@@ -578,7 +578,7 @@
 		966FDB233081097A009807C4 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				/Localized/InfoPlist.strings,
+				InfoPlist.xcstrings,
 				ShareViewController.swift,
 			);
 			target = 8390446B20BDCE10006461CD /* ShareExtension */;
@@ -1446,7 +1446,6 @@
 				CBCCF59B29940C3800C02DFE /* Assert Xcode version */,
 				DD60CACE2026051300011710 /* Common Build Checks */,
 				0A991F5B239418D100AA1F64 /* Prevent Version Override */,
-				98B0CE69251C937D003FB601 /* Update Localizable.strings */,
 				84E3418E1E2F7EFB00BDBA6F /* Sources */,
 				B6409DC62BC7D9BF00D66F9E /* SwiftLint */,
 				84E3418F1E2F7EFB00BDBA6F /* Frameworks */,
@@ -2381,25 +2380,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${SRCROOT}/strip_unused_content_scope_pages.sh\"\n";
-		};
-		98B0CE69251C937D003FB601 /* Update Localizable.strings */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Update Localizable.strings";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "if [ -n \"${SKIP_STRINGS:-}\" ]; then\n    echo \"Skipping Localizable.strings update because SKIP_STRINGS is set\"\n    exit 0\nfi\n\n\"$SOURCE_ROOT/scripts/loc_update.sh\"\n";
 		};
 		B6409DC62BC7D9BF00D66F9E /* SwiftLint */ = {
 			isa = PBXShellScriptBuildPhase;

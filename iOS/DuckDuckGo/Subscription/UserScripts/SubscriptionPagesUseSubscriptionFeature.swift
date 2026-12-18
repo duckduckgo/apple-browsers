@@ -448,8 +448,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             Logger.subscription.error("Unauthorised access to token")
             return nil
         }
-        let tokenContainer = try? await subscriptionManager.getTokenContainer(policy: .localValid)
-        return AccessTokenValue(accessToken: tokenContainer?.accessToken ?? "")
+        let accessToken = try? await subscriptionManager.accessToken()
+        return AccessTokenValue(accessToken: accessToken ?? "")
     }
 
     func getFeatureConfig(params: Any, original: WKScriptMessage) async throws -> Encodable? {
@@ -726,8 +726,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
             let accessToken: String
             do {
-                let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
-                accessToken = tokenContainer.accessToken
+                accessToken = try await subscriptionManager.accessToken()
                 Logger.subscription.log("[TierChange] Retrieved access token for Stripe tier change")
             } catch {
                 Logger.subscription.error("[TierChange] Failed to get token for Stripe tier change: \(error, privacy: .public)")
@@ -801,7 +800,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     func backToSettings(params: Any, original: WKScriptMessage) async -> Encodable? {
         Logger.subscription.log("Back to settings")
-        _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
+        await subscriptionManager.refreshEntitlements()
         onBackToSettings?()
         return nil
     }
@@ -836,7 +835,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         setTransactionStatus(isPlanChange ? .planChangePolling : .polling)
 
         subscriptionManager.clearSubscriptionCache()
-        _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
+        await subscriptionManager.refreshEntitlements()
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
         if completion?.change == nil {
             await stripePurchaseInstrumentation.purchaseCompleted()
@@ -862,7 +861,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             return nil
         }
         do {
-            let accessToken = try await subscriptionManager.getTokenContainer(policy: .localValid).accessToken
+            let accessToken = try await subscriptionManager.accessToken()
             return [SubscriptionPagesUseSubscriptionFeatureConstants.token: accessToken]
         } catch {
             Logger.subscription.debug("No access token available: \(error)")

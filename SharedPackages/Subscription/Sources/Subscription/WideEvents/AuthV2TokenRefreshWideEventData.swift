@@ -165,7 +165,7 @@ public enum BackupRecoveryOutcome: String, Codable, CaseIterable {
     case notApplicable = "not_applicable"
 
     /// - Parameter result: The result of the backup strategy, or nil when it didn't run.
-    public init(_ result: TokenRecoveryResult?) {
+    init(_ result: TokenRecoveryResult?) {
         switch result {
         case .recovered:
             self = .succeeded

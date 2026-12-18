@@ -392,7 +392,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private var keyStore: NetworkProtectionKeyStore
 
-    public let tokenHandlerProvider: any SubscriptionTokenHandling
+    public let tokenHandlerProvider: any VPNSubscriptionTokenHandling
     private let tokenSource: StartupTokenSource
 
     private var keyRotator: KeyRotator!
@@ -495,7 +495,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 wireGuardInterface: WireGuardGoInterface,
                 keychainType: KeychainType,
                 keyStore: NetworkProtectionKeyStore? = nil,
-                tokenHandlerProvider: any SubscriptionTokenHandling,
+                tokenHandlerProvider: any VPNSubscriptionTokenHandling,
                 tokenSource: StartupTokenSource,
                 debugEvents: EventMapping<NetworkProtectionError>,
                 providerEvents: EventMapping<Event>,
@@ -964,10 +964,10 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     @MainActor
     private func loadToken(from source: StartupTokenSource, startupOptions: StartupOptions) async throws {
-        let tokenOption: StartupOptions.StoredOption<TokenContainer>
+        let tokenOption: StartupOptions.StoredOption<SubscriptionSessionHandoff>
         switch source {
         case .fromOptions:
-            tokenOption = startupOptions.tokenContainer
+            tokenOption = startupOptions.sessionHandoff
         case .fromKeychain:
             tokenOption = .useExisting
         }
@@ -977,11 +977,11 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
             Logger.networkProtection.log("Reset token")
             try await tokenHandlerProvider.removeToken()
             throw TunnelError.tokenReset
-        case .set(let tokenContainer):
-            Logger.networkProtection.log("Set new token container")
-            try await tokenHandlerProvider.adoptToken(tokenContainer)
+        case .set(let sessionHandoff):
+            Logger.networkProtection.log("Adopt the session handed off by the app")
+            try await tokenHandlerProvider.adoptSession(sessionHandoff)
         case .useExisting:
-            Logger.networkProtection.log("Use existing token container")
+            Logger.networkProtection.log("Use the existing session")
             try await tokenHandlerProvider.getToken()
         }
     }

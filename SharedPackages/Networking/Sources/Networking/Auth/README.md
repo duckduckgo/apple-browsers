@@ -326,9 +326,9 @@ The client never signs anyone out on its own. Deciding what a rejection means fo
 
 ## How the apps use it
 
-`SubscriptionManager` (in the `Subscription` package) wraps the client and decides what a failure means for the session. `getTokenContainer` throws `SubscriptionTokenError`: `noTokenAvailable` when the user is signed out, `tokenTemporarilyUnavailable(underlying:)` when the session is kept.
+`SubscriptionManager` (in the `Subscription` package) wraps the client and decides what a failure means for the session. The apps never see a `TokenContainer`: they call `accessToken()` and `account()`, and the debug menus call `getTokenContainer(policy:)` through `@_spi(SubscriptionDebug)`. Every token read throws `SubscriptionTokenError`: `noTokenAvailable` when the user is signed out, `tokenTemporarilyUnavailable(underlying:)` when the session is kept.
 
-| `getTokens` failure | What `SubscriptionManager.getTokenContainer` does |
+| `getTokens` failure | What a `SubscriptionManager` token read does |
 |---|---|
 | `missingTokenContainer` | Restores from the backup when a recovery coordinator is set; otherwise throws `SubscriptionTokenError.noTokenAvailable`. |
 | `invalidTokenRequest` | Uses a newer token another process stored meanwhile, if there is one. Otherwise runs the recovery: backup restore first, then, for App Store subscriptions, the App Store restore. If the session changed during the recovery, keeps the new session, or throws `noTokenAvailable` when the user is now signed out and `tokenTemporarilyUnavailable` otherwise. If the recovery fails, signs out locally, keeps the backup and throws `noTokenAvailable`. |
@@ -367,9 +367,9 @@ Sign-out (`.accountDidSignOut`) cancels the scheduled task.
 
 1. Returns `.disabled` when the flag is off, without reading anything.
 2. Returns `.noToken` when no token is stored. When the token store can't be read, returns `.failed` with a retry date 6 hours later, so a passing keychain error doesn't cancel the background task.
-3. Reads the stored container with `.local`: `.noToken` if it was removed meanwhile, `.failed` with a retry date for any other read error. The refresh is due when the refresh token's `issuedAtDate` plus the maximum age (15 days) has passed.
+3. Reads the stored session with `storedRefreshTokenDates()`, which uses `.local`: `.noToken` if it was removed meanwhile, `.failed` with a retry date for any other read error. The refresh is due when the refresh token's `issuedAt` plus the maximum age (15 days) has passed.
 4. Not due: returns `.notDue` with the due date.
-5. Due: refreshes with `.localForceRefresh` through `SubscriptionManager.getTokenContainer`, so a rejected refresh goes through the usual recovery and sign-out handling. It returns:
+5. Due: refreshes with `SubscriptionManager.refreshSession()`, which uses `.localForceRefresh`, so a rejected refresh goes through the usual recovery and sign-out handling. It returns:
    - `.refreshed` with the new refresh token's due date;
    - `.noToken` when the session ended during the refresh (`noTokenAvailable`);
    - `.failed` with a retry date 6 hours later, for any other error.

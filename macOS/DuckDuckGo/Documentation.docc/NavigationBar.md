@@ -38,7 +38,7 @@ NavigationBarViewController
 
 ## URL vs. Search Detection
 
-The field models its content as a three-state ``AddressBarTextField/Value`` (`.text`, `.url`, `.suggestion`) rather than a plain string because downstream behavior depends on *which* it is: the navigation target, whether inline autocomplete is offered, and what the privacy icon reflects all differ between a half-typed query and a resolved URL. Parsing runs through `URL(trimmedAddressBarString:)`, which carries the URL-vs-search heuristics.
+The field uses ``AddressBarTextField/Value`` to distinguish text, URLs, and suggestions. This determines where the browser navigates, when it offers inline autocomplete, and what the privacy icon shows. Both macOS and iOS use `URL.addressBarURL(from:makeSearchURL:)` in Common to classify input. The field omits the search builder when it only needs to recognize a URL. On submission, `URL.makeURL(from:)` supplies the macOS search builder.
 
 ## Privacy Indicators
 
@@ -48,7 +48,7 @@ The privacy icon is driven by ``PrivacyIconViewModel``, which derives its state 
 
 ### URL Validation
 
-URL validation uses `URL(trimmedAddressBarString:useUnifiedLogic:)`. The unified-logic path is feature-flagged so the newer prediction behavior can be rolled out independently. IDN domains are punycode-encoded when the URL is constructed for validation, while a decoded Unicode form is kept for display when the field is being edited — so the host is validated in its ASCII-compatible form but still shown readably.
+The predictor encodes internationalized domain names as Punycode. When the user edits the address, the field decodes the host for display.
 
 ### Autocomplete Behavior
 

@@ -1,7 +1,6 @@
 #!/bin/bash
 
-# Script to parse App Thinning Size Report and extract app sizes
-# Usage: ./parse_app_size.sh "App Thinning Size Report.txt"
+# Usage: ./parse_app_size.sh <universal.ipa | "App Thinning Size Report.txt">
 
 # =============================================================================
 # CONSTANTS AND REGEX PATTERNS
@@ -18,7 +17,7 @@ UNCOMPRESSED_SIZE_REGEX="^.*compressed, \([0-9.]* [A-Z]*\) uncompressed.*"
 # =============================================================================
 validate_inputs() {
     if [ $# -eq 0 ]; then
-        echo "Usage: $0 <path_to_app_thinning_size_report.txt>"
+        echo "Usage: $0 <universal.ipa | app_thinning_size_report.txt>"
         exit 1
     fi
 
@@ -121,6 +120,18 @@ save_to_github_output() {
 
 # Step 1: Validate inputs
 validate_inputs "$@"
+
+if [[ "$REPORT_FILE" == *.ipa ]]; then
+    set -eo pipefail
+    sizes=$(LC_ALL=C zipinfo -t "$REPORT_FILE" 'Payload/*' | tail -n 1 | jq -Rer '
+        capture("(?<install>[0-9]+) bytes uncompressed, (?<download>[0-9]+) bytes compressed:") |
+        map_values(tonumber) |
+        select(.download > 0 and .install > 0) |
+        [.download, .install] | map("\((. / 100000 | round) / 10)MB") | @tsv')
+    read -r DOWNLOAD_SIZE INSTALLATION_SIZE <<< "$sizes"
+    save_to_github_output
+    exit 0
+fi
 
 # Step 2: Find the universal variant App size line (parsing from bottom)
 echo "Parsing App Thinning Size Report: $REPORT_FILE"

@@ -23,6 +23,7 @@ name: test_contextual_immediate_uti_manual_context_clears_after_navigation
         ff.contextualDuckAIMode: "true"
         ff.aiChatContextualUnifiedToggleInput: "true"
         ff.aiChatAutoAttachContextByDefault: "false"
+        ff.unifiedToggleInputSimplifiedPromptBox: "true"
 - runFlow: ../shared/dismiss_launch_keyboard.yaml
 
 - runFlow:
@@ -52,7 +53,7 @@ name: test_contextual_immediate_uti_manual_context_clears_after_navigation
 - assertNotVisible:
     id: "AIChat.ContextChip.Placeholder"
 
-- tapOn: "Attach"
+- tapOn: "^Add$"
 - assertVisible: "Ask About Page"
 - tapOn: "Ask About Page"
 - extendedWaitUntil:

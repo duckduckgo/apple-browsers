@@ -73,6 +73,7 @@ final class MainCoordinator {
     private let featureFlagger: FeatureFlagger
     private let promoCoordinationService: PromoCoordinationService
     private let declaredAgePrompt: DeclaredAgePrompt
+    private let crashReportPrompt: CrashReportPrompt
     let promptExposureReporter: PromptExposureReporting
     private let homePageConfiguration: HomePageConfiguration
     private let launchSourceManager: LaunchSourceManaging
@@ -148,6 +149,7 @@ final class MainCoordinator {
          freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
          profileStateManager: DBPProfileStateManaging,
          promoCoordinationService: PromoCoordinationService,
+         crashReportPrompt: CrashReportPrompt,
          mobileCustomization: MobileCustomization,
          productSurfaceTelemetry: ProductSurfaceTelemetry,
          whatsNewRepository: WhatsNewMessageRepository,
@@ -172,6 +174,7 @@ final class MainCoordinator {
         self.darkReaderFeatureSettings = AppDarkReaderFeatureSettings(featureFlagger: featureFlagger,
                                                                       privacyConfigurationManager: privacyConfigurationManager)
         self.promoCoordinationService = promoCoordinationService
+        self.crashReportPrompt = crashReportPrompt
         self.declaredAgePrompt = DeclaredAgePrompt(
             requester: DeclaredAgeRequester(service: DefaultDeclaredAgeService(), storage: keyValueStore.throwingKeyedStoring()),
             featureFlagger: featureFlagger
@@ -418,6 +421,9 @@ final class MainCoordinator {
 
         declaredAgePrompt.anchorProvider = { [weak self] in
             self?.declaredAgeAnchor()
+        }
+        crashReportPrompt.anchorProvider = { [weak self] in
+            self?.crashReportAnchor()
         }
     }
 
@@ -774,6 +780,11 @@ final class MainCoordinator {
     func presentLaunchPromptsIfNeeded(in foreground: ForegroundID) {
         isReadyForLaunchPrompts = true
 
+        // A crash report waiting since launch goes first; the other launch prompts retry on the next foreground.
+        if crashReportPrompt.presentIfNeeded() {
+            return
+        }
+
         // The age request takes the whole foreground, so a modal prompt never shares the screen with it.
         if declaredAgePrompt.presentIfNeeded() {
             return
@@ -797,6 +808,20 @@ final class MainCoordinator {
         return anchor
     }
 
+    private func crashReportAnchor() -> UIViewController? {
+        // After launch handling, so the sheet opens over wherever an idle return lands, and never over another launch prompt.
+        guard isReadyForLaunchPrompts,
+              !promoCoordinationService.isModalPromptPending,
+              !declaredAgePrompt.isPresenting else { return nil }
+
+        let anchor = controller.topPresentedViewController
+        let isInBackground = controller.view.window?.windowScene?.activationState == .background
+
+        guard !isInBackground, !anchor.isBeingDismissed else { return nil }
+
+        return anchor
+    }
+
     private func presentModalPromptIfNeeded(in foreground: ForegroundID) {
         promoCoordinationService.presentModalPromptIfNeeded(from: controller, in: foreground)
         _ = runOnceModalPromptCloses {}
@@ -805,6 +830,10 @@ final class MainCoordinator {
     /// Runs `handler` once the launch prompt on screen, or on its way, has closed. Returns `false` when there is none.
     func runOnceLaunchPromptCloses(while shouldWait: @escaping @MainActor () -> Bool, _ handler: @escaping @MainActor () -> Void) -> Bool {
         let runHandler: @MainActor () -> Void = { if shouldWait() { handler() } }
+
+        if crashReportPrompt.runOnceClosed(runHandler) {
+            return true
+        }
 
         if runOnceModalPromptCloses(runHandler) {
             return true

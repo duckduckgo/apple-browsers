@@ -9452,6 +9452,9 @@ extension MainViewController: TabDelegate {
             }
             guard canPresent() else { return }
             if await tab.presentContextualAIChat(withLongPressImage: load, from: self, canPresent: canPresent) {
+                if canPresent() {
+                    self.fireAIChatEntryPointPixel(source: .imageLongPress, opensNewTab: false, hasPrompt: false)
+                }
                 return
             }
             guard canPresent() else { return }
@@ -9464,7 +9467,9 @@ extension MainViewController: TabDelegate {
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let mode = tab.tabModel.mode
         let sourceID = tab.tabModel.uid
+        let source = fireAIChatEntryPointPixel(source: .imageLongPress, opensNewTab: true, hasPrompt: false)
         loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input] recipient in
+            recipient.duckAIEntrySource = source
             // Opening a tab clears animations in the shared input before revealing the new page.
             self?.newTabTransitions.afterNewTabOpens { [weak self, weak input] in
                 guard let self, let input, !self.clearInProgress,
@@ -10102,7 +10107,7 @@ extension MainViewController: TabSwitcherDelegate {
         unifiedToggleInputFeature.isFullTabChatInputAvailable && aiChatSettings.isAIChatEnabled
     }
 
-    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
+    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab], source: AIChatEntryPointSource) {
         let mode = tabSwitcher.selectedBrowsingMode
         if tabSwitcher.isEditing {
             let tabIDs = tabSwitcher.selectedTabs.compactMap { tabSwitcher.tabsModel.get(tabAt: $0.row)?.uid }
@@ -10127,10 +10132,10 @@ extension MainViewController: TabSwitcherDelegate {
             guard !attachments.isEmpty else { return nil }
 
             let chatURL = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
-            let source = self.fireAIChatEntryPointPixel(source: .tabSwitcher, opensNewTab: true, hasPrompt: false)
+            let reportedSource = self.fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
             let recipient = self.tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
                                                 in: tabsModel) {
-                $0.tabModel.duckAIEntrySource = source
+                $0.tabModel.duckAIEntrySource = reportedSource
                 $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
                 $0.tabModel.pendingPageAttachmentDraft = attachments
                 $0.tabModel.startedWithBrowserMenuAttachments = true

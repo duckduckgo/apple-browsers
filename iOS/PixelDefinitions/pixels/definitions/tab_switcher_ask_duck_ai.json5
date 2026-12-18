@@ -1,0 +1,32 @@
+{
+    "tab_switcher_ask_duck_ai_shown": {
+        "description": "Fires when a tab switcher menu opens with an available Ask Duck.ai action. Use with the matching click pixel to measure uptake by menu.",
+        "owners": ["pikorddg"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "surface",
+                "type": "string",
+                "description": "The menu containing Ask Duck.ai: single-tab long press outside editing mode, the More button in multi-select, or a tab context menu in editing mode.",
+                "enum": ["tab_long_press", "more", "context_menu"]
+            }
+        ]
+    },
+    "tab_switcher_ask_duck_ai_clicked": {
+        "description": "Fires when the user chooses Ask Duck.ai in a tab switcher menu, regardless of whether a draft subsequently opens.",
+        "owners": ["pikorddg"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "surface",
+                "type": "string",
+                "description": "The menu containing Ask Duck.ai: single-tab long press outside editing mode, the More button in multi-select, or a tab context menu in editing mode.",
+                "enum": ["tab_long_press", "more", "context_menu"]
+            }
+        ]
+    }
+}

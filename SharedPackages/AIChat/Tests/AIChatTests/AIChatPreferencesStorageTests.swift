@@ -17,6 +17,7 @@
 //
 
 #if os(macOS)
+import Combine
 import XCTest
 @testable import AIChat
 
@@ -177,6 +178,34 @@ final class AIChatPreferencesStorageTests: XCTestCase {
 
         // Then: new toggle should still be false
         XCTAssertFalse(storage.showSearchAndDuckAIToggle, "New toggle should not be affected by old setting changes")
+    }
+
+    // MARK: - Selection tools
+
+    func testSelectionToolsSettings_StartOn_PublishChanges_AndResetToOn() {
+        XCTAssertTrue(storage.showSelectionTools)
+        XCTAssertTrue(storage.showSelectionToolsExpanded)
+
+        var shown: [Bool] = []
+        var expanded: [Bool] = []
+        let cancellables = [
+            storage.showSelectionToolsPublisher.sink { shown.append($0) },
+            storage.showSelectionToolsExpandedPublisher.sink { expanded.append($0) }
+        ]
+
+        storage.showSelectionTools = false
+        storage.showSelectionToolsExpanded = false
+
+        XCTAssertEqual(shown, [true, false])
+        XCTAssertEqual(expanded, [true, false])
+        XCTAssertFalse(DefaultAIChatPreferencesStorage(userDefaults: userDefaults).showSelectionTools)
+        XCTAssertFalse(DefaultAIChatPreferencesStorage(userDefaults: userDefaults).showSelectionToolsExpanded)
+
+        storage.reset()
+
+        XCTAssertTrue(storage.showSelectionTools)
+        XCTAssertTrue(storage.showSelectionToolsExpanded)
+        cancellables.forEach { $0.cancel() }
     }
 }
 #endif

@@ -988,14 +988,8 @@ class BookmarksViewController: UIViewController, UITableViewDelegate {
     }
 
     private func makeSyncSetupPromoHostingController() -> UIViewController {
-        let design = syncPromoManager.designFor(.bookmarks)
-        let promoView = SyncPromoView(viewModel: SyncPromoViewModel(touchpointType: .bookmarks, design: design, primaryButtonAction: { [weak self] in
-            switch design {
-            case .standard:
-                self?.segueToSync(source: SyncSettingsViewController.SourceConstants.bookmarksPromotion)
-            case .redesigned:
-                self?.pushSyncSettings(source: SyncSettingsViewController.SourceConstants.bookmarksPromotion)
-            }
+        let promoView = SyncPromoView(viewModel: SyncPromoViewModel(touchpointType: .bookmarks, primaryButtonAction: { [weak self] in
+            self?.pushSyncSettings(source: SyncSettingsViewController.SourceConstants.bookmarksPromotion)
             self?.syncPromoManager.recordPromoConfirmedFor(.bookmarks)
         }, dismissButtonAction: { [weak self] in
             self?.syncPromoManager.dismissPromoFor(.bookmarks, reason: .userTapped)

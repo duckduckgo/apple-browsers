@@ -65,7 +65,7 @@ struct DownloadableLlamaModel {
         let engine = AIChatLlamaEngine(model: spec.info, runtime: BundledLlamaRuntime(minimumPhysicalMemory: Self.minimumPhysicalMemory)) {
             AIChatLocalModelDownloader.installedFileURL(in: directory, spec: spec)
         }
-        let installer = AIChatLocalModelDownloader(spec: spec, directory: directory)
+        let installer = AIChatLocalModelDownloader(spec: spec, directory: directory, instrumentation: LocalModelPixelInstrumentation())
         model = AIChatDownloadableLocalModel(engine: engine, installer: installer)
         lifecycle = DownloadableLocalModelLifecycle(installer: installer,
                                                     unloadModel: engine.unloadModel,

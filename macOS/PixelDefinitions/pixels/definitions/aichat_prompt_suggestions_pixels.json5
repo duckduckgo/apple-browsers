@@ -1,0 +1,109 @@
+// Prompt suggestion chips under the Duck.ai input (address-bar omnibar, Prompt Bar and New Tab Page),
+// gated by the `aiChatPromptSuggestions` feature flag. One name per step of the funnel across every
+// surface; `surface` says which one reported it.
+{
+    "aichat_prompt_suggestions_shown_macos": {
+        "description": "Fires each time the chip row appears under the Duck.ai input. A row that hides and comes back (input cleared, window refocused) reports again.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["impression"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "set",
+                "description": "Which chip set the row shows.",
+                "type": "string",
+                "enum": ["image", "file", "create"]
+            },
+            {
+                "key": "surface",
+                "description": "Which input showed the row.",
+                "type": "string",
+                "enum": ["address_bar", "prompt_bar", "new_tab_page"]
+            }
+        ]
+    },
+    "aichat_prompt_suggestion_clicked_macos": {
+        "description": "Fires when the user clicks a chip. The click fills the input and never sends.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "set",
+                "description": "Which chip set the chip belongs to.",
+                "type": "string",
+                "enum": ["image", "file", "create"]
+            },
+            {
+                "key": "chip_id",
+                "description": "The chip's fixed id within its set.",
+                "type": "string",
+                "enum": [
+                    "remove-background",
+                    "clean-up",
+                    "describe",
+                    "sketch",
+                    "summarize",
+                    "key-points",
+                    "translate",
+                    "action-items",
+                    "birthday-card",
+                    "sticker",
+                    "comic",
+                    "space"
+                ]
+            },
+            {
+                "key": "surface",
+                "description": "Which input showed the chip.",
+                "type": "string",
+                "enum": ["address_bar", "prompt_bar", "new_tab_page"]
+            }
+        ]
+    },
+    "aichat_prompt_suggestion_prompt_sent_macos": {
+        "description": "Fires when a prompt is sent after a chip filled the input, including when the user edited the text first.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "set",
+                "description": "Which chip set the chip belongs to.",
+                "type": "string",
+                "enum": ["image", "file", "create"]
+            },
+            {
+                "key": "chip_id",
+                "description": "The chip that filled the input.",
+                "type": "string",
+                "enum": [
+                    "remove-background",
+                    "clean-up",
+                    "describe",
+                    "sketch",
+                    "summarize",
+                    "key-points",
+                    "translate",
+                    "action-items",
+                    "birthday-card",
+                    "sticker",
+                    "comic",
+                    "space"
+                ]
+            },
+            {
+                "key": "surface",
+                "description": "Which input the prompt was sent from.",
+                "type": "string",
+                "enum": ["address_bar", "prompt_bar", "new_tab_page"]
+            }
+        ]
+    }
+}

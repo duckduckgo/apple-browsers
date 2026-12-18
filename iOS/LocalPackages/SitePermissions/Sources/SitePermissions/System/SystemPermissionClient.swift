@@ -56,10 +56,15 @@ public final class SystemPermissionClient: NSObject {
     /// Whether Core Location has reported location authorization yet. Until it has, the location state is a placeholder.
     public private(set) var isLocationAuthorizationReported = false
     private var locationAuthorizationContinuations = [CheckedContinuation<SystemPermissionAuthorizationState, Never>]()
+    private var activeAVAuthorizationRequestCount = 0
     private var locationUpdateSubscribers = [UUID: LocationUpdateSubscriber]()
 
     var pendingLocationAuthorizationRequestCount: Int {
         locationAuthorizationContinuations.count
+    }
+
+    public var isAuthorizationRequestInProgress: Bool {
+        !locationAuthorizationContinuations.isEmpty || activeAVAuthorizationRequestCount > 0
     }
 
     /// Emits on the main thread when Core Location first reports location authorization and whenever it changes.
@@ -175,6 +180,8 @@ public final class SystemPermissionClient: NSObject {
         let currentState = Self.state(from: avAuthorizationStatus(mediaType))
         guard currentState == .notDetermined else { return currentState }
 
+        activeAVAuthorizationRequestCount += 1
+        defer { activeAVAuthorizationRequestCount -= 1 }
         return await withCheckedContinuation { continuation in
             avRequestAccess(mediaType) { [weak self] _ in
                 Task { @MainActor [weak self] in

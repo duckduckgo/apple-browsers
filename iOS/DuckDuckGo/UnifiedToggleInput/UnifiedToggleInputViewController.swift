@@ -133,7 +133,10 @@ final class UnifiedToggleInputViewController: UIViewController {
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        inputBarView.setFooterPresentationActive(false)
+        // Moving to another parent isn't leaving the screen; leaving the window already hides the footer.
+        if !isMovingFromParent {
+            inputBarView.setFooterPresentationActive(false)
+        }
         super.viewWillDisappear(animated)
     }
 
@@ -270,6 +273,10 @@ final class UnifiedToggleInputViewController: UIViewController {
     var isPreparingInitialPrompt: Bool {
         get { inputBarView.isPreparingInitialPrompt }
         set { inputBarView.isPreparingInitialPrompt = newValue }
+    }
+
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        inputBarView.setLongPressImageLoading(isLoading)
     }
 
     var isInputFrozenForInitialPromptPreparation: Bool {
@@ -501,6 +508,10 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.prepareForOmnibarMaterialTransition(duration: duration)
     }
 
+    func stageToolbar(for mode: TextEntryMode) {
+        inputBarView.stageToolbar(for: mode)
+    }
+
     func applyOmnibarEditingShowPose() {
         inputBarView.applyOmnibarEditingShowPose()
     }
@@ -532,6 +543,10 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     func setInputMode(_ mode: TextEntryMode, animated: Bool) {
         inputBarView.setInputMode(mode, animated: animated)
+    }
+
+    func switchKeyboardAhead(to mode: TextEntryMode) -> Bool {
+        inputBarView.switchKeyboardAhead(to: mode)
     }
 
     func performInputModeChanges(_ changes: () -> Void) {

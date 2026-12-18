@@ -494,6 +494,7 @@ final class DuckAiUsageWarningViewModelTests: XCTestCase {
             snapshotProvider: isFeatureActive ? snapshotProvider : nil,
             dismissalStore: dismissalStore,
             modelSuggester: StubModelSuggester(outcome: suggestion),
+            selectedModelId: { nil },
             isTrialEligible: { isTrialEligible },
             isFireMode: isFireMode,
             dateProvider: { self.now }

@@ -18,12 +18,14 @@
 //
 
 import SwiftUI
+import DesignResourcesKit
+import DuckUI
 
 struct SubscriptionSettingsHeaderView: View {
 
     enum HeaderState: Equatable {
         case subscribed
-        case expiring
+        case expiring(_ details: String?)
         case expired(_ details: String)
         case activating
         case trial
@@ -32,10 +34,17 @@ struct SubscriptionSettingsHeaderView: View {
 
     let state: HeaderState
     let tierBadge: TierBadgeView.Variant?
+    let keepSubscription: (() -> Void)?
+    let isKeepingSubscription: Bool
 
-    init(state: HeaderState, tierBadge: TierBadgeView.Variant? = nil) {
+    init(state: HeaderState,
+         tierBadge: TierBadgeView.Variant? = nil,
+         keepSubscription: (() -> Void)? = nil,
+         isKeepingSubscription: Bool = false) {
         self.state = state
         self.tierBadge = tierBadge
+        self.keepSubscription = keepSubscription
+        self.isKeepingSubscription = isKeepingSubscription
     }
 
     var body: some View {
@@ -55,7 +64,7 @@ struct SubscriptionSettingsHeaderView: View {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     HStack(alignment: .center, spacing: 4) {
                         Circle()
-                            .fill(Color(designSystemColor: state == .expiring ? .alertYellow : .alertGreen))
+                            .fill(Color(designSystemColor: statusColor))
                             .frame(width: 8, height: 8)
                         Text(statusText)
                             .daxBodyRegular()
@@ -67,6 +76,28 @@ struct SubscriptionSettingsHeaderView: View {
                             .frame(width: 1, height: 12)
                         TierBadgeView(variant: variant)
                     }
+                }
+                if case .expiring(let details?) = state {
+                    Text(details)
+                        .daxBodyRegular()
+                        .foregroundColor(Color(designSystemColor: .textSecondary))
+                        .multilineTextAlignment(.center)
+                }
+                if let keepSubscription {
+                    Button(action: keepSubscription) {
+                        Text(UserText.subscriptionKeepSubscription)
+                            .opacity(isKeepingSubscription ? 0 : 1)
+                            .accessibilityHidden(isKeepingSubscription)
+                            .overlay {
+                                if isKeepingSubscription {
+                                    SwiftUI.ProgressView()
+                                        .accessibilityLabel(UserText.subscriptionKeepSubscriptionLoading)
+                                }
+                            }
+                    }
+                    .buttonStyle(SecondaryFillButtonStyle(compact: true, fullWidth: false))
+                    .disabled(isKeepingSubscription)
+                    .padding(.top, 16)
                 }
             case .expired(let details):
                 Text(details)
@@ -99,6 +130,15 @@ struct SubscriptionSettingsHeaderView: View {
         }
     }
 
+    private var statusColor: DesignSystemColor {
+        switch state {
+        case .expiring:
+            return .alertYellow
+        default:
+            return .alertGreen
+        }
+    }
+
     private var statusText: String {
         switch state {
         case .expiring:
@@ -115,7 +155,9 @@ struct SubscriptionSettingsHeaderView: View {
     VStack(spacing: 8) {
         SubscriptionSettingsHeaderView(state: .subscribed, tierBadge: .plus)
         SubscriptionSettingsHeaderView(state: .subscribed, tierBadge: .pro)
-        SubscriptionSettingsHeaderView(state: .expiring, tierBadge: .plus)
+        SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on\nOctober 22, 2026."), tierBadge: .plus)
+        SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on\nOctober 22, 2026."), tierBadge: .plus, keepSubscription: {})
+        SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on\nOctober 22, 2026."), tierBadge: .plus, keepSubscription: {}, isKeepingSubscription: true)
         SubscriptionSettingsHeaderView(state: .expired("Your subscription expired on April 20, 2027"))
         SubscriptionSettingsHeaderView(state: .activating)
     }

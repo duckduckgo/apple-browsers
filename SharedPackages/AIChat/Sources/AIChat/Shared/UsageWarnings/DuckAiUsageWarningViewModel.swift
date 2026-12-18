@@ -34,6 +34,7 @@ public final class DuckAiUsageWarningViewModel: ObservableObject {
     private let snapshotProvider: DuckAiUsageSnapshotProviding?
     private let dismissalStore: DuckAiUsageWarningDismissalStoring
     private let resolver: DuckAiUsageWarningResolver
+    private let selectedModelId: () -> String?
     private let isTrialEligible: () -> Bool
     private let allowsSubscriptionUpsell: () -> Bool
     /// Re-read on every refresh, so a surface whose fire state changes at runtime can't go stale.
@@ -46,6 +47,7 @@ public final class DuckAiUsageWarningViewModel: ObservableObject {
     public init(snapshotProvider: DuckAiUsageSnapshotProviding?,
                 dismissalStore: DuckAiUsageWarningDismissalStoring,
                 modelSuggester: DuckAiModelSuggesting = NullDuckAiModelSuggester(),
+                selectedModelId: @escaping () -> String?,
                 isTrialEligible: @escaping () -> Bool = { false },
                 allowsSubscriptionUpsell: @escaping () -> Bool = { true },
                 isFireMode: @escaping () -> Bool = { false },
@@ -54,6 +56,7 @@ public final class DuckAiUsageWarningViewModel: ObservableObject {
         self.dismissalStore = dismissalStore
         self.resolver = DuckAiUsageWarningResolver(dismissalStore: dismissalStore,
                                                    modelSuggester: modelSuggester)
+        self.selectedModelId = selectedModelId
         self.isTrialEligible = isTrialEligible
         self.allowsSubscriptionUpsell = allowsSubscriptionUpsell
         self.isFireMode = isFireMode
@@ -167,6 +170,7 @@ public final class DuckAiUsageWarningViewModel: ObservableObject {
 
     private func resolveAndPublish() {
         let outcome = resolver.resolve(snapshot: lastReadSnapshot,
+                                       selectedModelId: selectedModelId(),
                                        isTrialEligible: isTrialEligible(),
                                        allowsSubscriptionUpsell: allowsSubscriptionUpsell(),
                                        now: dateProvider())

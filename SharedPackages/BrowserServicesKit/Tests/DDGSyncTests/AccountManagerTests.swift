@@ -18,12 +18,14 @@
 
 import Foundation
 import XCTest
+import Networking
 
 @testable import DDGSync
 
 final class AccountManagerTests: XCTestCase {
 
     private static let baseURL = URL(string: "https://dev.null")!
+    private let auditLogAPI = RemoteAPIRequestCreatingMock()
 
     func testWhenDecodingSignupResultWithoutScopedFieldsThenDecodingSucceeds() throws {
         let json = """
@@ -756,7 +758,7 @@ final class AccountManagerTests: XCTestCase {
         XCTAssertTrue(deviceInfoCodec.encryptUsingProtectedKeyCalls.isEmpty)
     }
 
-    func testWhenRefreshingTokenWithoutAccessCredentialsThenResultAccessCredentialsIsNil() async throws {
+    func testWhenLoginWithoutAccessCredentialsThenResultAccessCredentialsIsNil() async throws {
         let api = RemoteAPIRequestCreatingMock()
         let endpoints = Endpoints(baseURL: Self.baseURL)
         let accountManager = AccountManager(endpoints: endpoints,
@@ -771,7 +773,7 @@ final class AccountManagerTests: XCTestCase {
         }
         """)
 
-        let result = try await accountManager.refreshToken(makeAccount(primaryKey: Data()), deviceName: "Updated iPhone")
+        let result = try await accountManager.login(.init(userId: "user-1", primaryKey: Data()), deviceName: "iPhone", deviceType: "iOS")
 
         XCTAssertNil(result.accessCredentials)
     }
@@ -1189,6 +1191,402 @@ final class AccountManagerTests: XCTestCase {
         XCTAssertTrue(api.createRequestCallArgs.contains { $0.url == endpoints.logoutDevice })
     }
 
+    func testAuditLogInvalidCursorResponseMapsToTypedError() async {
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let manager = AccountManager(endpoints: endpoints, api: auditLogAPI,
+                                     crypter: CryptingMock(), isScopedAccessCredentialsEnabled: { true })
+        let response = HTTPURLResponse(url: endpoints.auditLog, statusCode: 400, httpVersion: nil, headerFields: nil)!
+        stubAuditLogResponse(HTTPResult(data: Data(#"{"error":"invalid_cursor"}"#.utf8), response: response))
+
+        await assertThrowsError(AuditLogError.invalidCursor) {
+            _ = try await manager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: .after("bad"))
+        }
+    }
+
+    func testAuditLogOtherHTTPFailuresDoNotBecomeInvalidCursorErrors() async {
+        for (status, body) in [(400, #"{"error":"bad_request"}"#), (400, ""), (400, "Bad request"),
+                               (401, #"{"error":"unauthorized"}"#), (418, ""), (418, "{}"),
+                               (418, #"{"error":"rate_limited"}"#), (429, #"{"error":"rate_limited"}"#),
+                               (500, #"{"error":"invalid_cursor"}"#)] {
+            let endpoints = Endpoints(baseURL: Self.baseURL)
+            let manager = AccountManager(endpoints: endpoints, api: auditLogAPI,
+                                         crypter: CryptingMock(), isScopedAccessCredentialsEnabled: { true })
+            let response = HTTPURLResponse(url: endpoints.auditLog, statusCode: status, httpVersion: nil, headerFields: nil)!
+            stubAuditLogResponse(HTTPResult(data: Data(body.utf8), response: response))
+
+            await assertThrowsError(SyncError.unexpectedStatusCode(status)) {
+                _ = try await manager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: .after("saved"))
+            }
+        }
+    }
+
+    func testWhenFetchingAuditLogWithoutCursorThenSendsAuthenticatedRequestAndDecodesStringVersions() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        let validJWE = try fixture.entry(payload: Data("{}".utf8)).payload
+        let api = auditLogAPI
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let accountManager = AccountManager(endpoints: endpoints, api: api, crypter: CryptingMock(),
+                                            accountInfoKeys: fixture.keyManager,
+                                            isScopedAccessCredentialsEnabled: { true })
+        let response = try makeAuditLogResponse(entries: [
+            AuditLogEntry(id: "historical-event", version: "1", payload: validJWE),
+            AuditLogEntry(id: "current-event", version: "2", payload: "current-jwe")
+        ], after: "after-cursor")
+        stubAuditLogResponse(response)
+
+        let page = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+
+        let request = try XCTUnwrap(api.createRequestCallArgs.last)
+        XCTAssertEqual(request.url, endpoints.auditLog)
+        XCTAssertEqual(request.method, .get)
+        XCTAssertEqual(request.headers["Authorization"], "Bearer token-1")
+        XCTAssertTrue(request.parameters.isEmpty)
+        XCTAssertNil(request.body)
+        XCTAssertTrue(request.requirements.contains(.allowHTTPErrorResponse))
+        XCTAssertEqual(page.entries.count, 2)
+        guard case .unreadable(id: "historical-event", reason: .invalidPayload) = page.entries[0],
+              case .unsupportedVersion(id: "current-event", version: "2") = page.entries[1] else {
+            return XCTFail("Expected decoded entry outcomes, including unsupported versions")
+        }
+        XCTAssertEqual(page.after, "after-cursor")
+        XCTAssertNil(page.before)
+    }
+
+    func testWhenFetchingAuditLogWithCursorThenSendsCursorAndLimitParameters() async throws {
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let accountManager = AccountManager(endpoints: endpoints, api: auditLogAPI,
+                                            crypter: CryptingMock(), isScopedAccessCredentialsEnabled: { true })
+        let response = makeAuditLogResponse(#"{"audit_log":{"entries":[],"after":"next-after","before":"next-before"}}"#)
+        stubAuditLogResponse(response)
+
+        _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: .after("opaque after"), limit: 25)
+        _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: .before("opaque before"), limit: 10)
+
+        XCTAssertEqual(auditLogAPI.createRequestCallArgs.map(\.parameters),
+                       [["after": "opaque after", "limit": "25"], ["before": "opaque before", "limit": "10"]])
+    }
+
+    func testWhenFetchingBackwardAuditLogPageWithoutAfterCursorThenSucceeds() async throws {
+        let api = auditLogAPI
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let accountManager = AccountManager(endpoints: endpoints, api: api, crypter: CryptingMock(),
+                                            isScopedAccessCredentialsEnabled: { true })
+        stubAuditLogResponse(try makeAuditLogResponse(entries: [], after: nil, before: "previous-page"))
+
+        let page = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: .before("current-page"))
+
+        XCTAssertNil(page.after)
+        XCTAssertEqual(page.before, "previous-page")
+    }
+
+    func testWhenFetchingInitialOrForwardAuditLogPageWithoutAfterCursorThenThrows() async throws {
+        for cursor in [AuditLogCursor?.none, .some(.after("forward-page"))] {
+            let api = auditLogAPI
+            let endpoints = Endpoints(baseURL: Self.baseURL)
+            let accountManager = AccountManager(endpoints: endpoints, api: api, crypter: CryptingMock(),
+                                                isScopedAccessCredentialsEnabled: { true })
+            stubAuditLogResponse(try makeAuditLogResponse(entries: [], after: nil))
+
+            await assertThrowsError(AuditLogError.missingRequiredAfterCursor) {
+                _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: cursor)
+            }
+        }
+    }
+
+    func testWhenAuditLogResponseHasWrongFieldTypeThenThrowsTypedError() async {
+        let api = auditLogAPI
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let accountManager = AccountManager(endpoints: endpoints, api: api, crypter: CryptingMock(),
+                                            isScopedAccessCredentialsEnabled: { true })
+        stubAuditLogResponse(makeAuditLogResponse("""
+        { "audit_log": { "entries": [{ "id": "entry", "version": 2, "payload": "sensitive-encrypted-value" }], "after": "cursor" } }
+        """))
+
+        await assertThrowsError(AuditLogError.responseDecodingFailed) {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+        }
+    }
+
+    func testAuditLogErrorsBridgeToNSErrorWithSafeStableMetadata() {
+        let decodingError = AuditLogError.responseDecodingFailed as NSError
+        XCTAssertEqual(decodingError.domain, "com.duckduckgo.sync.audit-log")
+        XCTAssertEqual(decodingError.code, 1)
+        XCTAssertEqual(decodingError.localizedDescription, "Failed to decode the audit log response.")
+        XCTAssertNil(decodingError.userInfo[NSUnderlyingErrorKey])
+
+        let missingCursorError = AuditLogError.missingRequiredAfterCursor as NSError
+        XCTAssertEqual(missingCursorError.domain, decodingError.domain)
+        XCTAssertEqual(missingCursorError.code, 2)
+        XCTAssertEqual(missingCursorError.localizedDescription, "Audit log response is missing the required after cursor.")
+        XCTAssertNil(missingCursorError.userInfo[NSUnderlyingErrorKey])
+
+        let missingKeyManagerError = AuditLogError.accountInfoKeyUnavailable as NSError
+        XCTAssertEqual(missingKeyManagerError.domain, decodingError.domain)
+        XCTAssertEqual(missingKeyManagerError.code, 3)
+        XCTAssertEqual(missingKeyManagerError.localizedDescription, "The account-info key manager is unavailable for reading the audit log.")
+        XCTAssertNil(missingKeyManagerError.userInfo[NSUnderlyingErrorKey])
+    }
+
+    func testWhenFetchingAuditLogThenDecryptsEntryWithConfiguredDeviceMapper() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        let deviceInfoCodec = DeviceInfoCodec()
+        let encryptedInfo = try deviceInfoCodec.encrypt(DeviceInfo(name: "Decoded Mac", type: "desktop"),
+                                                        using: fixture.protectedKey)
+        let payload = Data(#"{"type":"login","occurred_at":"2026-09-02T14:03:11Z","device":{"id":"logged-in","info":"\#(encryptedInfo)"}}"#.utf8)
+        let mapper = RegisteredDeviceMapper(crypter: CryptingMock(),
+                                            accountInfoKeys: fixture.keyManager,
+                                            deviceInfoCodec: deviceInfoCodec,
+                                            isScopedAccessCredentialsEnabled: { false },
+                                            canReadUnifiedDeviceList: { true })
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let api = auditLogAPI
+        let entry = try fixture.entry(payload: payload)
+        stubAuditLogResponse(try makeAuditLogResponse(entry: entry))
+        let accountManager = AccountManager(endpoints: endpoints,
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            registeredDeviceMapper: mapper,
+                                            accountInfoKeys: fixture.keyManager,
+                                            isScopedAccessCredentialsEnabled: { false })
+
+        let page = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+
+        guard case .decoded(let event) = try XCTUnwrap(page.entries.first) else {
+            return XCTFail("Expected audit-log fetch to decrypt the entry")
+        }
+        XCTAssertEqual(event.id, "audit-entry")
+        XCTAssertEqual(event.device.name, "Decoded Mac")
+    }
+
+    func testWhenFetchingAuditLogWithoutKeyManagerThenFailsPage() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let api = auditLogAPI
+        let entry = try fixture.entry(payload: Data("{}".utf8))
+        stubAuditLogResponse(try makeAuditLogResponse(entry: entry))
+        let accountManager = AccountManager(endpoints: endpoints,
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            isScopedAccessCredentialsEnabled: { false })
+
+        await assertThrowsError(AuditLogError.accountInfoKeyUnavailable) {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+        }
+    }
+
+    func testWhenAccountKeyIsMissingThenFailsPageAfterOneLoadAttempt() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        fixture.keyManager.loadKeyError = AccountInfoKeyManagerError.missingProtectedKey
+        let entries = try (0..<3).map { index in
+            try fixture.entry(payload: Data("{}".utf8), id: "entry-\(index)")
+        }
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let api = auditLogAPI
+        stubAuditLogResponse(try makeAuditLogResponse(entries: entries))
+        let accountManager = AccountManager(endpoints: endpoints,
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            accountInfoKeys: fixture.keyManager,
+                                            isScopedAccessCredentialsEnabled: { false })
+
+        await assertThrowsError(AccountInfoKeyManagerError.missingProtectedKey) {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+        }
+
+        XCTAssertEqual(fixture.keyManager.loadKeyCalls.count, 1)
+        XCTAssertTrue(fixture.keyManager.refreshKeyCalls.isEmpty)
+    }
+
+    func testWhenAuditLogKeyRequestFailsThenThrowsInsteadOfReturningUnreadableHistory() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        let entries = try (0..<3).map { try fixture.entry(payload: Data("{}".utf8), id: "entry-\($0)") }
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let api = auditLogAPI
+        stubAuditLogResponse(try makeAuditLogResponse(entries: entries, before: "older-history"))
+        let accountManager = AccountManager(endpoints: endpoints,
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            accountInfoKeys: fixture.keyManager,
+                                            isScopedAccessCredentialsEnabled: { false })
+        let failures: [Error] = [
+            URLError(.notConnectedToInternet),
+            APIRequest.Error.urlSession(URLError(.timedOut)),
+            SyncError.unexpectedStatusCode(401),
+            SyncError.unexpectedStatusCode(418),
+            SyncError.noResponseBody,
+            SyncError.failedToReadSecureStore(status: errSecInteractionNotAllowed),
+            DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid key response"))
+        ]
+
+        for (index, failure) in failures.enumerated() {
+            fixture.keyManager.loadKeyError = failure
+            do {
+                _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+                XCTFail("Expected the original key-request failure")
+            } catch {
+                XCTAssertEqual(error as NSError, failure as NSError)
+            }
+            XCTAssertEqual(fixture.keyManager.loadKeyCalls.count, index + 1)
+            XCTAssertTrue(fixture.keyManager.refreshKeyCalls.isEmpty)
+        }
+    }
+
+    func testWhenAuditLogKeyLoadingIsCancelledThenCancellationPropagates() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        fixture.keyManager.loadKeyError = CancellationError()
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let api = auditLogAPI
+        stubAuditLogResponse(try makeAuditLogResponse(entry: fixture.entry(payload: Data("{}".utf8))))
+        let accountManager = AccountManager(endpoints: endpoints,
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            accountInfoKeys: fixture.keyManager,
+                                            isScopedAccessCredentialsEnabled: { false })
+
+        do {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+            XCTFail("Expected key loading cancellation to propagate")
+        } catch is CancellationError {
+            // Expected.
+        }
+        XCTAssertEqual(fixture.keyManager.loadKeyCalls.count, 1)
+        XCTAssertTrue(fixture.keyManager.refreshKeyCalls.isEmpty)
+    }
+
+    func testWhenAuditLogEntriesHaveOtherKeyIDsThenSkipsThemWithoutRefreshing() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        let payload = Data(#"{"type":"login","occurred_at":"2026-09-02T14:03:11Z","device":{"id":"device"}}"#.utf8)
+        let mismatchedEntries = try (2...4).map { value in
+            let otherKey = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: UInt8(value), count: 32))
+            return try otherKey.entry(payload: payload, id: "other-key-\(value)")
+        }
+        let entries = mismatchedEntries + [try fixture.entry(payload: payload, id: "first"),
+                                          try fixture.entry(payload: payload, id: "last")]
+        fixture.keyManager.refreshKeyError = AccountInfoKeyManagerError.missingProtectedKey
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let api = auditLogAPI
+        let accountManager = AccountManager(endpoints: endpoints,
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            accountInfoKeys: fixture.keyManager,
+                                            isScopedAccessCredentialsEnabled: { false })
+
+        let scenarios: [(entries: [AuditLogEntry], decodedIDs: [String])] = [(entries, ["first", "last"]), (mismatchedEntries, [])]
+        for scenario in scenarios {
+            stubAuditLogResponse(try makeAuditLogResponse(entries: scenario.entries))
+
+            let page = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+
+            XCTAssertEqual(page.entries.count, scenario.entries.count)
+            let decodedIDs = page.entries.compactMap { result -> String? in
+                guard case .decoded(let event) = result else { return nil }
+                return event.id
+            }
+            XCTAssertEqual(decodedIDs, scenario.decodedIDs)
+            for entry in page.entries[0...2] {
+                guard case .unreadable(_, reason: .keyIDMismatch) = entry else {
+                    return XCTFail("Expected entries referencing other keys to remain individual mismatches")
+                }
+            }
+        }
+        XCTAssertEqual(fixture.keyManager.loadKeyCalls.count, scenarios.count)
+        XCTAssertTrue(fixture.keyManager.refreshKeyCalls.isEmpty)
+    }
+
+    func testWhenAuditLogPageIsEmptyOrOnlyUnsupportedThenDoesNotLoadKey() async throws {
+        let fixture = try AuditLogTestFixture.make(accountSecretKey: Data(repeating: 0x01, count: 32))
+        fixture.keyManager.loadKeyError = AccountInfoKeyManagerError.missingProtectedKey
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let api = auditLogAPI
+        let accountManager = AccountManager(endpoints: endpoints,
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            accountInfoKeys: fixture.keyManager,
+                                            isScopedAccessCredentialsEnabled: { false })
+        let pages: [[AuditLogEntry]] = [[], [AuditLogEntry(id: "future", version: "2", payload: "unreadable")]]
+
+        for entries in pages {
+            stubAuditLogResponse(try makeAuditLogResponse(entries: entries))
+            let page = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+            XCTAssertEqual(page.entries.count, entries.count)
+        }
+        XCTAssertTrue(fixture.keyManager.loadKeyCalls.isEmpty)
+        XCTAssertTrue(fixture.keyManager.refreshKeyCalls.isEmpty)
+    }
+
+    private func makeAuditLogResponse(entry: AuditLogEntry) throws -> HTTPResult {
+        try makeAuditLogResponse(entries: [entry])
+    }
+
+    private func makeAuditLogResponse(entries: [AuditLogEntry], after: String? = "cursor", before: String? = nil) throws -> HTTPResult {
+        var auditLog: [String: Any] = ["entries": entries.map { ["id": $0.id, "version": $0.version, "payload": $0.payload] }]
+        if let after { auditLog["after"] = after }
+        if let before { auditLog["before"] = before }
+        let data = try JSONSerialization.data(withJSONObject: ["audit_log": auditLog])
+        return HTTPResult(data: data, response: HTTPURLResponse(url: Self.baseURL, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+
+    func testWhenFetchingAuditLogWithoutTokenThenThrowsWithoutMakingRequest() async {
+        let api = auditLogAPI
+        let accountManager = AccountManager(endpoints: Endpoints(baseURL: Self.baseURL),
+                                            api: api,
+                                            crypter: CryptingMock(),
+                                            isScopedAccessCredentialsEnabled: { true })
+
+        await assertThrowsError(SyncError.noToken) {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data(), token: nil), cursor: nil)
+        }
+        XCTAssertTrue(api.createRequestCallArgs.isEmpty)
+    }
+
+    func testWhenFetchingAuditLogWithMissingOrMalformedBodyThenThrows() async {
+        let api = auditLogAPI
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+        let accountManager = AccountManager(endpoints: endpoints, api: api, crypter: CryptingMock(),
+                                            isScopedAccessCredentialsEnabled: { true })
+        stubAuditLogResponse(HTTPResult(data: nil, response: HTTPURLResponse(url: Self.baseURL, statusCode: 200, httpVersion: nil, headerFields: nil)!))
+
+        await assertThrowsError(SyncError.noResponseBody) {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+        }
+
+        stubAuditLogResponse(makeAuditLogResponse("{}"))
+        await assertThrowsError(AuditLogError.responseDecodingFailed) {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+        }
+    }
+
+    func testWhenFetchingAuditLogRequestFailsThenPropagatesError() async {
+        let accountManager = AccountManager(endpoints: Endpoints(baseURL: Self.baseURL),
+                                            api: auditLogAPI,
+                                            crypter: CryptingMock(),
+                                            isScopedAccessCredentialsEnabled: { true })
+        let error = URLError(.notConnectedToInternet)
+        let request = HTTPRequestingMock()
+        request.error = error
+        auditLogAPI.request = request
+
+        await assertThrowsError(error) {
+            _ = try await accountManager.fetchAuditLog(for: makeAccount(primaryKey: Data()), cursor: nil)
+        }
+    }
+
+    private func stubAuditLogResponse(_ response: HTTPResult) {
+        auditLogAPI.request = HTTPRequestingMock(result: response)
+    }
+
+    private func makeAuditLogResponse(_ json: String) -> HTTPResult {
+        HTTPResult(data: Data(json.utf8), response: HTTPURLResponse(url: Self.baseURL, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+
+    func testWhenUpdatingBaseURLThenAuditLogEndpointUsesNewBaseURL() {
+        let endpoints = Endpoints(baseURL: Self.baseURL)
+
+        endpoints.updateBaseURL(for: .development)
+
+        XCTAssertEqual(endpoints.auditLog, ServerEnvironment.development.baseURL.appendingPathComponent("sync/account/audit-log"))
+    }
+
     private func makeDeviceUpdate() -> UpdateDevices.Update {
         UpdateDevices.Update(id: "device-1",
                              name: "encrypted-name",
@@ -1237,6 +1635,34 @@ final class AccountManagerTests: XCTestCase {
 
 }
 
+struct AuditLogTestFixture {
+    let protectedKey: ProtectedKey
+    let key: AccountInfoKey
+    let keyManager: AccountInfoKeyManagingMock
+
+    static func make(accountSecretKey: Data) throws -> AuditLogTestFixture {
+        let crypter = CryptingMock()
+        let protectedKey = try XCTUnwrap(DefaultAccountInfoKeyFactory(crypter: crypter)
+            .makeProtectedKeys(accountSecretKey: accountSecretKey)
+            .first)
+        let encryptedPrivateKey = try XCTUnwrap(Base64URL.decode(protectedKey.encryptedPrivateKey))
+        let privateKeyData = try crypter.decryptData(encryptedPrivateKey, using: accountSecretKey)
+        let key = AccountInfoKey(kid: protectedKey.kid,
+                                 publicKey: try RSAKeyImporter.makePublicKey(from: protectedKey.publicKey),
+                                 privateKey: try RSAKeyImporter.makePrivateKey(fromPKCS8: privateKeyData))
+        let keyManager = AccountInfoKeyManagingMock()
+        keyManager.loadKeyStub = key
+        return AuditLogTestFixture(protectedKey: protectedKey, key: key, keyManager: keyManager)
+    }
+
+    func entry(payload: Data, id: String = "audit-entry") throws -> AuditLogEntry {
+        let token = try JWECompactCodec().encryptRSAOAEP256(payload: payload,
+                                                            recipientPublicKey: key.publicKey,
+                                                            kid: key.kid)
+        return AuditLogEntry(id: id, version: "1", payload: token)
+    }
+}
+
 private enum AccountManagerTestError: Error {
     case accountInfoKeyGenerationFailed
 }
@@ -1281,6 +1707,13 @@ private final class RegisteredDeviceMappingMock: RegisteredDeviceMapping {
         }
         return RegisteredDeviceMappingResult(devices: devices,
                                              needsCurrentDeviceInfoRepair: false)
+    }
+
+    func registeredAuditLogDevices(from entries: [RegisteredDeviceEntry],
+                                   account: SyncAccount,
+                                   accountInfoKey: AccountInfoKey?,
+                                   thirdPartyPasswordRecoveryCache: ThirdPartyPasswordRecoveryCache?) async throws -> RegisteredDeviceMappingResult {
+        await registeredDevicesWithRepairState(from: entries, account: account, isUnifiedReadEnabled: true)
     }
 
     func registeredDevice(fromLegacyEntry entry: RegisteredDeviceEntry, account: SyncAccount) -> RegisteredDevice? {

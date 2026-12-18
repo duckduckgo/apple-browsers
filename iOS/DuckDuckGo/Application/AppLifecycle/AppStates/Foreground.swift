@@ -18,6 +18,7 @@
 //
 
 import UIKit
+import BrowserServicesKit
 import Core
 import HangMetrics
 import Persistence
@@ -135,6 +136,16 @@ struct Foreground: ForegroundHandling {
 
         configureAppearance()
 
+        let launchSourceManager = appDependencies.launchSourceManager
+        launchSourceManager.beginForeground(at: Date())
+        switch launchAction {
+        case .openURL, .handleShortcutItem, .handleUserActivity:
+            launchSourceManager.markOpenedWithIntent()
+        case .standardLaunch:
+            break
+        }
+        let foreground = launchSourceManager.currentForeground
+
         interactionManager.start(
             launchAction: launchAction,
             /// Handle **WebView related logic** here that could be affected by `AutoClear` feature.
@@ -152,12 +163,15 @@ struct Foreground: ForegroundHandling {
                 // Mark that the app has successfully launched at least once
                 // This helps distinguish database corruption from fresh installs/restores
                 BoolFileMarker(name: .hasSuccessfullyLaunchedBefore)?.mark()
+                appDependencies.startupFailureInstrumentation.recordSuccessfulStartup()
 
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()
 
+                services.atRiskSegmentMonitor.evaluateIfNeeded()
+
                 // Present the age request, or failing that any eligible modal prompt
-                appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
+                appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded(in: foreground)
             }
         )
 
@@ -232,6 +246,8 @@ struct Foreground: ForegroundHandling {
     }
 
     func handle(_ action: AppAction) {
+        // Marked on receipt: a link that arrives while authentication is pending is later overwritten in `source` by the captured standard launch.
+        appDependencies.launchSourceManager.markOpenedWithIntent()
         switch action {
         case .openURL(let url):
             launchActionHandler.handleLaunchAction(.openURL(url))
@@ -246,7 +262,6 @@ struct Foreground: ForegroundHandling {
 
 // MARK: Handle application suspension (applicationWillResignActive(_:))
 
-/// No active use case currently, but could apply to scenarios like pausing/resuming a game or video during a system alert.
 extension Foreground {
 
     /// Called when the app is **briefly** paused due to user actions or system interruptions
@@ -259,9 +274,12 @@ extension Foreground {
     ///
     /// **Important note**
     /// By default, suspend any services in the `onTransition()` method of the `Background` state.
-    /// Use this method only to pause specific tasks, like video playback, when the app displays a system alert.
+    /// Show the App Lock cover here so the App Switcher can capture it before the app enters the background.
     func willLeave() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
+        let isSystemPromptInProgress = UserAuthenticator.isAuthenticationInProgress
+            || appDependencies.mainCoordinator.tabManager.isSitePermissionAuthorizationInProgress
+        sceneDependencies.authenticationService.showCoverBeforeBackgrounding(isSystemPromptInProgress: isSystemPromptInProgress)
         services.applicationShortcutItemsService.suspend()
     }
 
@@ -271,6 +289,7 @@ extension Foreground {
     /// Use this method to revert any actions performed in `willLeave()` (if applicable).
     func didReturn() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
+        sceneDependencies.authenticationService.removeCoverAfterInterruption()
         services.applicationShortcutItemsService.resume()
     }
 
@@ -300,6 +319,7 @@ extension Foreground {
     /// If confirmed this scenario never occurs, this code should be removed.
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling {
         keyboardPresenter.foregroundDidEnd()
+        appDependencies.launchSourceManager.endForeground()
         return Connected(stateContext: Launching.StateContext(appDependencies: appDependencies),
                          actionToHandle: actionToHandle,
                          window: window,

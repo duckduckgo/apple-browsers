@@ -20,6 +20,7 @@ import Foundation
 import Networking
 import os.log
 import Persistence
+import PixelKit
 
 struct PrefixListSettings: StoringKeys {
     let lastCheckAttemptDate = StorageKey<Date>(PrefixListStorageKey.lastCheckAttemptDate)
@@ -57,11 +58,15 @@ public actor SegmentSkipPrefixListManager {
     ///   - directory: where the list file lives; it is created on first download.
     ///   - keyValueStore: keeps the check dates.
     ///   - isEnabled: feature flag on and the user setting is not Off.
+    ///   - pixelFiring: fires the update check pixels.
     public init(directory: URL,
                 keyValueStore: ThrowingKeyValueStoring,
-                isEnabled: @escaping @Sendable () -> Bool) {
+                isEnabled: @escaping @Sendable () -> Bool,
+                pixelFiring: PixelFiring? = PixelKit.shared) {
         let store = PrefixListStore(directory: directory)
-        let updater = PrefixListUpdater(service: DefaultAPIService(urlSession: Self.makeURLSession()), store: store)
+        let updater = PrefixListUpdater(service: DefaultAPIService(urlSession: Self.makeURLSession()),
+                                        store: store,
+                                        pixelFiring: pixelFiring)
         self.init(store: store,
                   keyValueStore: keyValueStore,
                   isEnabled: isEnabled,

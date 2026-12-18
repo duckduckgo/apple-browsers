@@ -20,7 +20,6 @@ import Carbon
 import Combine
 import Common
 import ConcurrencyExtensions
-import FeatureFlags_macOS
 import Foundation
 import History
 import MaliciousSiteProtection
@@ -61,10 +60,6 @@ class AddressBarTests: XCTestCase {
         mainViewController.navigationBarViewController.addressBarViewController!.addressBarTextField
     }
 
-    var featureFlagger: MockFeatureFlagger {
-        NSApp.delegateTyped.featureFlagger as! MockFeatureFlagger
-    }
-
     var contentBlockingMock: ContentBlockingMock!
     var privacyFeaturesMock: AnyPrivacyFeatures!
     var privacyConfiguration: MockPrivacyConfiguration {
@@ -80,7 +75,8 @@ class AddressBarTests: XCTestCase {
     @MainActor
     private func navigationFinishedPromiseIfNeeded(for tab: Tab) -> Future<Void, Error>? {
         guard tab.webView.url == nil,
-              tab.content.urlForWebView?.isValid(usingUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor)) == true else {
+              let url = tab.content.urlForWebView,
+              URL.addressBarURL(from: url.absoluteString) != nil else {
             return nil
         }
 
@@ -182,7 +178,6 @@ class AddressBarTests: XCTestCase {
             savedPreferences = nil
             UserDefaults.standard.replaceArgumentDomain(with: savedArgumentDomain ?? [:])
             savedArgumentDomain = nil
-            (NSApp.delegateTyped.featureFlagger as? MockFeatureFlagger)?.featuresStub[FeatureFlag.addressBarIMEConfirmFix.rawValue] = nil
 
             HTTPStubs.removeAllStubs()
         }
@@ -430,9 +425,33 @@ class AddressBarTests: XCTestCase {
         XCTAssertEqual(window.firstResponder, tab.webView)
     }
 
+    /// WebKit clears a page's selection when its web view resigns first responder while still in the window.
+    @MainActor
+    func testWhenNewTabIsSelected_addressBarWaitsForTheOldWebViewToLeaveTheWindow() {
+        let tab = Tab(content: .url(.duckDuckGo, credential: nil, source: .loadedByStateRestoration), webViewConfiguration: schemeHandler.webViewConfiguration(), privacyFeatures: privacyFeaturesMock, maliciousSiteDetector: MockMaliciousSiteProtectionManager())
+        let viewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [tab]))
+        window = WindowsManager.openNewWindow(with: viewModel)!
+        XCTAssertEqual(window.firstResponder, tab.webView)
+
+        viewModel.append(tab: Tab(content: .newtab, privacyFeatures: privacyFeaturesMock, maliciousSiteDetector: MockMaliciousSiteProtectionManager()), selected: false)
+        let newTabViewModel = viewModel.tabViewModel(at: 1)!
+
+        // Combine may tell the main view controller about the switch before the tab view controller shows the tab.
+        mainViewController.adjustFirstResponder(selectedTabViewModel: newTabViewModel, tabContent: .newtab)
+        XCTAssertEqual(window.firstResponder, tab.webView)
+
+        viewModel.select(at: .unpinned(1))
+        let expectation = self.expectation(description: "Wait")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.01) {
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 0.5)
+        XCTAssertNil(tab.webView.window)
+        XCTAssertTrue(isAddressBarFirstResponder)
+    }
+
     @MainActor
     func testWhenReturnKeyPressedDuringIMEComposition_customKeyDownDoesNotHandleEvent() throws {
-        featureFlagger.featuresStub[FeatureFlag.addressBarIMEConfirmFix.rawValue] = true
         let viewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [
             Tab(content: .newtab, maliciousSiteDetector: MockMaliciousSiteProtectionManager())
         ]))
@@ -460,35 +479,7 @@ class AddressBarTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenReturnKeyPressedDuringIMECompositionAndFeatureFlagIsDisabled_customKeyDownHandlesEvent() throws {
-        featureFlagger.featuresStub[FeatureFlag.addressBarIMEConfirmFix.rawValue] = false
-        let viewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [
-            Tab(content: .newtab, maliciousSiteDetector: MockMaliciousSiteProtectionManager())
-        ]))
-        window = WindowsManager.openNewWindow(with: viewModel)!
-        addressBarTextField.makeMeFirstResponder()
-
-        let editor = try XCTUnwrap(addressBarTextField.editor)
-        editor.setMarkedText("tesuto", selectedRange: NSRange(location: 6, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
-        XCTAssertTrue(editor.hasMarkedText())
-
-        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown,
-                                                   location: .zero,
-                                                   modifierFlags: [],
-                                                   timestamp: ProcessInfo.processInfo.systemUptime,
-                                                   windowNumber: window.windowNumber,
-                                                   context: nil,
-                                                   characters: "\r",
-                                                   charactersIgnoringModifiers: "\r",
-                                                   isARepeat: false,
-                                                   keyCode: UInt16(kVK_Return)))
-
-        XCTAssertTrue(mainViewController.customKeyDown(with: event))
-    }
-
-    @MainActor
     func testWhenFieldEditorHasMarkedText_insertNewlineDelegatePathDoesNotSubmit() throws {
-        featureFlagger.featuresStub[FeatureFlag.addressBarIMEConfirmFix.rawValue] = true
         let viewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [
             Tab(content: .newtab, maliciousSiteDetector: MockMaliciousSiteProtectionManager())
         ]))
@@ -505,24 +496,6 @@ class AddressBarTests: XCTestCase {
         XCTAssertFalse(handled)
         XCTAssertTrue(editor.hasMarkedText())
         XCTAssertEqual(tabViewModel.tab.content, .newtab)
-    }
-
-    @MainActor
-    func testWhenFieldEditorHasMarkedTextAndFeatureFlagIsDisabled_insertNewlineDelegatePathHandlesEvent() throws {
-        featureFlagger.featuresStub[FeatureFlag.addressBarIMEConfirmFix.rawValue] = false
-        let viewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [
-            Tab(content: .newtab, maliciousSiteDetector: MockMaliciousSiteProtectionManager())
-        ]))
-        window = WindowsManager.openNewWindow(with: viewModel)!
-        addressBarTextField.makeMeFirstResponder()
-
-        let editor = try XCTUnwrap(addressBarTextField.editor)
-        editor.setMarkedText("tesuto", selectedRange: NSRange(location: 6, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
-        XCTAssertTrue(editor.hasMarkedText())
-
-        let handled = addressBarTextField.control(addressBarTextField, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:)))
-
-        XCTAssertTrue(handled)
     }
 
     @MainActor

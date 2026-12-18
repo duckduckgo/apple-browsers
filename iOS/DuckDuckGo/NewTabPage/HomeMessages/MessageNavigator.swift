@@ -37,6 +37,7 @@ protocol MessageNavigationDelegate: AnyObject {
     func segueToSettingsSync(with source: String?, pairingInfo: PairingInfo?, presentationStyle: PresentationContext.Style)
     func segueToImportPasswords(presentationStyle: PresentationContext.Style)
     func segueToPIR(presentationStyle: PresentationContext.Style)
+    func segueToSubscriptionSettings(presentationStyle: PresentationContext.Style)
 }
 
 class DefaultMessageNavigator: MessageNavigator {
@@ -71,6 +72,8 @@ class DefaultMessageNavigator: MessageNavigator {
             delegate?.segueToPIR(presentationStyle: presentationStyle)
         case .softwareUpdate:
             break // iOS has no public API to open Settings > Software Update
+        case .subscriptionSettings:
+            delegate?.segueToSubscriptionSettings(presentationStyle: presentationStyle)
         }
     }
 

@@ -188,6 +188,32 @@ final class PromoServiceFactoryTests: XCTestCase {
         XCTAssertEqual(dotPromo.promoType.timeoutInterval, .days(3))
     }
 
+    func testFactoryCreatesExtensionsAddressBarPromoWithCorrectConfiguration() async {
+        let promo = await PromoServiceFactory.extensionsAddressBar(dependencies: dependencies)
+
+        XCTAssertEqual(promo.id, "extensions-address-bar")
+        XCTAssertEqual(promo.triggers, [.appLaunched, .windowBecameKey, .extensionsPromoBecameEligible])
+        XCTAssertEqual(promo.initiated, .app)
+        XCTAssertEqual(promo.promoType.severity, .low)
+        XCTAssertEqual(promo.promoType.timeoutInterval, .days(5))
+        XCTAssertEqual(promo.promoType.timeoutResult, .ignored())
+        XCTAssertEqual(promo.context, .global)
+        XCTAssertTrue(promo.delegate === dependencies.extensionsAddressBarPromoDelegate)
+    }
+
+    func testFactoryCreatesExtensionsAutofillDropdownPromoWithCorrectConfiguration() async {
+        let promo = await PromoServiceFactory.extensionsAutofillDropdown(dependencies: dependencies)
+
+        XCTAssertEqual(promo.id, "extensions-autofill-dropdown")
+        XCTAssertEqual(promo.triggers, [.appLaunched, .windowBecameKey, .extensionsPromoBecameEligible])
+        XCTAssertEqual(promo.initiated, .app)
+        XCTAssertEqual(promo.promoType.severity, .low)
+        XCTAssertEqual(promo.promoType.timeoutInterval, .days(5))
+        XCTAssertEqual(promo.promoType.timeoutResult, .ignored())
+        XCTAssertEqual(promo.context, .global)
+        XCTAssertTrue(promo.delegate === dependencies.extensionsAutofillDropdownPromoDelegate)
+    }
+
     func testWhenVPNUpsellBecameEligibleNotificationPostedThenPromoTriggerFires() {
         let expectation = expectation(description: "trigger fired")
         let cancellable = PromoTrigger.triggerPublisher
@@ -306,6 +332,27 @@ extension PromoServiceFactoryTests {
                 dataImportCompletedPublisher: Empty().eraseToAnyPublisher(),
                 syncService: nil,
                 recordResult: { _, _ in }
+            ),
+            extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offersDiscovery: false,
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsPasswordsEmptyStatePromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsAddressBarPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
             )
         )
     }

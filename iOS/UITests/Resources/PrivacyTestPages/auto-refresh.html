@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!--
+  Adapted from DuckDuckGo Privacy Test Pages, licensed under Apache-2.0.
+  https://github.com/duckduckgo/privacy-test-pages/blob/89eb5235ae207c97b988a67fe7a9a2162aa2440f/features/auto-refresh.html
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Auto Refresh</title>
+</head>
+<body>
+<h1>Website that refreshes every 3 seconds.</h1>
+<p>You can use this to validate that the URL bar keeps focus between reloads.</p>
+
+<script>
+    window.__autoRefreshGeneration = "__AUTO_REFRESH_GENERATION__";
+
+    window.addEventListener('load', function () {
+        var run = new URLSearchParams(location.search).get('run');
+        if (run) {
+            var generation = window.__autoRefreshGeneration;
+
+            var loadedURL = new URL('/features/auto-refresh-loaded', location.origin);
+            loadedURL.searchParams.set('run', run);
+            if (generation) {
+                loadedURL.searchParams.set('generation', generation);
+            }
+            fetch(loadedURL.toString(), { cache: 'no-store' }).then(function () {
+                checkForRequestedReload();
+            });
+        }
+
+        setTimeout(function () {
+            location.reload();
+        }, 3000);
+
+        function checkForRequestedReload() {
+            fetch('/features/auto-refresh-reload?run=' + encodeURIComponent(run), { cache: 'no-store' })
+                .then(function (response) { return response.text(); })
+                .then(function (nextGeneration) {
+                    if (nextGeneration) {
+                        var nextURL = new URL(location.href);
+                        nextURL.searchParams.set('generation', nextGeneration);
+                        history.replaceState(null, '', nextURL.toString());
+                        location.reload();
+                    } else {
+                        setTimeout(checkForRequestedReload, 100);
+                    }
+                });
+        }
+    });
+</script>
+
+</body>
+</html>

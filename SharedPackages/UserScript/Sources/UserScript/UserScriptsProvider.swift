@@ -25,4 +25,16 @@ public protocol UserScriptsProvider: AnyObject {
     var userScripts: [UserScript] { get }
     func loadWKUserScripts() async -> [WKUserScript]
 
+    /// Scripts from `userScripts` that keep running in subframes when the user content controller's frame scope
+    /// is `essentialInSubframes`. The others then run in the main frame only.
+    /// `UserContentController` lives in BrowserServicesKit and sees only this protocol, not the app's script
+    /// properties, so the app names these scripts here.
+    var essentialProtections: [UserScript] { get }
+
+}
+
+public extension UserScriptsProvider {
+
+    var essentialProtections: [UserScript] { [] }
+
 }

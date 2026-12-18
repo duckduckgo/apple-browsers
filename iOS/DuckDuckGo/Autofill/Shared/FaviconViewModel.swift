@@ -19,6 +19,7 @@
 
 import SwiftUI
 import Core
+import FaviconCache
 
 final class FaviconViewModel: ObservableObject {
     @Published var image = UIImage(resource: .duckduckgoFavicon128X128)

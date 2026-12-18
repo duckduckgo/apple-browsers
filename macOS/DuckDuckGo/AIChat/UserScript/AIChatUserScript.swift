@@ -22,6 +22,7 @@ import Common
 import ConcurrencyExtensions
 import FoundationExtensions
 import Foundation
+import os.log
 import Persistence
 import PixelKit
 import UserScript
@@ -46,11 +47,17 @@ final class AIChatUserScript: NSObject, Subfeature {
     private var cancellables: Set<AnyCancellable> = []
     private let additionalClientToolPermissionSources = NSHashTable<AnyObject>.weakObjects()
 
-    /// When true, the next two messages received from the page act as a readiness
+    /// An open-settings push waiting on the page: `params` says where the modal opens, `nil` for its top level.
+    struct OpenSettingsRequest {
+        let params: AIChatOpenSettingsParams?
+    }
+
+    /// When set, the next two messages received from the page act as a readiness
     /// handshake: after the second message we push `submitOpenSettingsAction`. Mirrors
     /// the Windows two-phase TabId flag — by the second message the FE subscriptions
     /// are wired so the push won't be dropped.
-    private(set) var pendingOpenSettingsAction = false
+    private var pendingOpenSettingsRequest: OpenSettingsRequest?
+    var pendingOpenSettingsAction: Bool { pendingOpenSettingsRequest != nil }
     private var openSettingsMessageCount = 0
 
     public func with(broker: UserScriptMessageBroker) {
@@ -63,11 +70,22 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     /// Arms the two-phase open-settings handshake. Called when a Duck.ai tab is opened
-    /// from Settings → AI Features so the FE's settings modal opens automatically once
-    /// the page has wired up its subscriptions.
-    func requestOpenSettingsAction() {
-        pendingOpenSettingsAction = true
+    /// to show the FE's settings modal once the page has wired up its subscriptions,
+    /// at `params` when given.
+    func requestOpenSettingsAction(params: AIChatOpenSettingsParams? = nil) {
+        pendingOpenSettingsRequest = OpenSettingsRequest(params: params)
         openSettingsMessageCount = 0
+    }
+
+    /// Pushes the open-settings action straight away when the page is a loaded Duck.ai page, which has
+    /// wired its subscriptions long ago, and returns whether it did. A page still loading needs the handshake.
+    @discardableResult
+    func submitOpenSettingsActionIfPageIsLoaded(params: AIChatOpenSettingsParams) -> Bool {
+        guard let webView, !webView.isLoading, let host = webView.url?.host, messageDestinationPolicy.isAllowed(host) else {
+            return false
+        }
+        submitOpenSettingsAction(params: params)
+        return true
     }
 
     private let browserTools: AIChatBrowserToolsService?
@@ -180,13 +198,13 @@ final class AIChatUserScript: NSObject, Subfeature {
         broker?.push(method: AIChatUserScriptMessages.submitAIChatSelectionContext.rawValue, params: selection, for: self, into: webView)
     }
 
-    private func submitOpenSettingsAction() {
+    private func submitOpenSettingsAction(params: AIChatOpenSettingsParams?) {
         guard let webView,
               let host = webView.url?.host,
               messageDestinationPolicy.isAllowed(host) else {
             return
         }
-        broker?.push(method: AIChatUserScriptMessages.submitOpenSettingsAction.rawValue, params: nil, for: self, into: webView)
+        broker?.push(method: AIChatUserScriptMessages.submitOpenSettingsAction.rawValue, params: params, for: self, into: webView)
     }
 
     private func submitSyncStatusChanged(_ status: AIChatSyncHandler.SyncStatus) {
@@ -209,12 +227,12 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     private func advanceOpenSettingsHandshake() {
-        guard pendingOpenSettingsAction else { return }
+        guard let request = pendingOpenSettingsRequest else { return }
         openSettingsMessageCount += 1
         guard openSettingsMessageCount >= 2 else { return }
-        pendingOpenSettingsAction = false
+        pendingOpenSettingsRequest = nil
         openSettingsMessageCount = 0
-        submitOpenSettingsAction()
+        submitOpenSettingsAction(params: request.params)
     }
 
     /// Sync handlers expose sync secrets, so only Duck.ai's own main frame may call them,
@@ -277,6 +295,17 @@ final class AIChatUserScript: NSObject, Subfeature {
                 guard let self else { return nil }
                 let prompter = self.isClientToolsPage(message.messageWebView?.url) ? self : nil
                 return await self.handler.executeClientTool(params: params, message: message, permissionPrompter: prompter)
+            }
+
+        case .skillsList:
+            return { @MainActor [weak self] _, message in
+                guard let self else { return nil }
+                return self.browserTools?.skillsList(isFireWindow: !self.mayOfferSkills(to: message)) ?? AIChatSkillsListResponse.empty
+            }
+        case .userSkillsList:
+            return { @MainActor [weak self] _, message in
+                guard let self else { return nil }
+                return self.browserTools?.userSkillsList(isFireWindow: !self.mayOfferSkills(to: message)) ?? AIChatUserSkillsListResponse.empty
             }
 
         case .reportMetric:
@@ -462,8 +491,9 @@ extension AIChatUserScript: ClientToolPermissionPrompting {
         let response = await handler.getAIChatNativeConfigValues(params: params, message: message)
         guard var configValues = response as? AIChatNativeConfigValues else { return response }
         configValues.clientTools = clientToolsConfiguration(for: message)
-        // Only where tools are offered, so Fire windows never send the answer metrics.
-        configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil
+        // Only where browser actions are offered, so Fire windows and skills alone never send the answer metrics.
+        configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil && browserTools?.catalog.hasBrowserActions == true
+        configValues.supportsSkills = browserTools?.isSkillsEnabled == true && mayOfferSkills(to: message) ? true : nil
         // The model's state and text reach the page only through `pushToDuckAI`. A page it skips,
         // such as Duck.ai on duckduckgo.com, would wait for a summary that never arrives.
         if !isDuckAIPushDestination(message.messageWebView?.url) {
@@ -482,9 +512,18 @@ extension AIChatUserScript: ClientToolPermissionPrompting {
     fileprivate func clientToolsConfiguration(for message: UserScriptMessage) -> ClientToolsConfiguration? {
         guard isClientToolsPage(message.messageWebView?.url),
               handler.isFireWindowProvider?() != true,
-              let configuration = browserTools?.clientToolsConfiguration else { return nil }
-        pixelFiring?.fire(BrowserToolsPixel.enabled, frequency: .daily)
+              let browserTools,
+              let configuration = browserTools.clientToolsConfiguration else { return nil }
+        if browserTools.catalog.hasBrowserActions {
+            pixelFiring?.fire(BrowserToolsPixel.enabled, frequency: .daily)
+        }
         return configuration
+    }
+
+    /// Skills are user content, so only a Duck.ai chat outside Fire gets them.
+    @MainActor
+    fileprivate func mayOfferSkills(to message: UserScriptMessage) -> Bool {
+        isClientToolsPage(message.messageWebView?.url) && handler.isFireWindowProvider?() != true
     }
 
     @MainActor
@@ -505,10 +544,33 @@ extension AIChatUserScript: AIChatBrowserToolsPushing {
         guard handler.isFireWindowProvider?() != true,
               let webView, let broker,
               isClientToolsPage(webView.url) else { return }
-        if data.clientTools != nil {
+        if data.clientTools != nil, browserTools?.catalog.hasBrowserActions == true {
             pixelFiring?.fire(BrowserToolsPixel.enabled, frequency: .daily)
         }
         broker.push(method: AIChatUserScriptMessages.clientToolsChanged.rawValue, params: data, for: self, into: webView)
+    }
+
+    @MainActor
+    func pushSkillsListChanged() {
+        // Each skipped push is logged, so a chip missing after a skill change shows whether the notice left the app.
+        guard handler.isFireWindowProvider?() != true else {
+            Logger.aiChat.info("Skills list_changed not pushed: Fire window")
+            return
+        }
+        guard let webView else {
+            Logger.aiChat.info("Skills list_changed not pushed: no web view")
+            return
+        }
+        guard let broker else {
+            Logger.aiChat.info("Skills list_changed not pushed: no broker")
+            return
+        }
+        guard isClientToolsPage(webView.url) else {
+            Logger.aiChat.info("Skills list_changed not pushed: page host \(webView.url?.host ?? "nil", privacy: .private) is not Duck.ai")
+            return
+        }
+        broker.push(method: AIChatUserScriptMessages.skillsListChanged.rawValue, params: [String: String](), for: self, into: webView)
+        Logger.aiChat.info("Skills list_changed pushed to \(webView.url?.host ?? "nil", privacy: .private)")
     }
 
     @MainActor

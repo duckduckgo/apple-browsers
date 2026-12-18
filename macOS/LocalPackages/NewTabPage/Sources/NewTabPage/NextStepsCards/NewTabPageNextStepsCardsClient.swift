@@ -159,19 +159,21 @@ public final class NewTabPageNextStepsCardsClient: NewTabPageUserScriptClient {
     @MainActor
     private func getData(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         let cardIDs = model.cards
-        let cards = cardIDs.map(NewTabPageDataModel.Card.init(id:))
-
         getDataSubject.send(cardIDs)
-        return NewTabPageDataModel.NextStepsData(content: cards.isEmpty ? nil : cards)
+        return nextStepsData(for: cardIDs)
     }
 
     @MainActor
     private func notifyDataUpdated(_ cardIDs: [NewTabPageDataModel.CardID]) {
-        let cards = cardIDs.map(NewTabPageDataModel.Card.init(id:))
-        let params = NewTabPageDataModel.NextStepsData(content: cards.isEmpty ? nil : cards)
-
         notifyDataUpdatedSubject.send(cardIDs)
-        pushMessage(named: MessageName.onDataUpdate.rawValue, params: params)
+        pushMessage(named: MessageName.onDataUpdate.rawValue, params: nextStepsData(for: cardIDs))
+    }
+
+    private func nextStepsData(for cardIDs: [NewTabPageDataModel.CardID]) -> NewTabPageDataModel.NextStepsData {
+        let cards = cardIDs.map { id in
+            NewTabPageDataModel.Card(id: id, replacements: model.replacements(for: id), iconUri: model.iconUri(for: id))
+        }
+        return NewTabPageDataModel.NextStepsData(content: cards.isEmpty ? nil : cards)
     }
 
     @MainActor

@@ -32,11 +32,16 @@ public final class PageLanguageDetector: @unchecked Sendable {
             return try TranslateKit()
         } catch {
             Logger.webPageTranslation.error("TranslateKit setup failed: \(error.localizedDescription, privacy: .public)")
+            report(.setupFailed(.detector, error: error))
             return nil
         }
     }()
 
-    public init() {}
+    private let report: PageTranslationEventReporter
+
+    public init(report: @escaping PageTranslationEventReporter = { _ in }) {
+        self.report = report
+    }
 
     /// The page's language when CLD2 is reliable, else nil.
     public func detectLanguage(of text: String) async -> String? {
@@ -51,6 +56,7 @@ public final class PageLanguageDetector: @unchecked Sendable {
                     continuation.resume(returning: result.isReliable ? result.language : nil)
                 } catch {
                     Logger.webPageTranslation.error("Language detection failed: \(error.localizedDescription, privacy: .public)")
+                    self.report(.languageDetectionFailed(error: error))
                     continuation.resume(returning: nil)
                 }
             }

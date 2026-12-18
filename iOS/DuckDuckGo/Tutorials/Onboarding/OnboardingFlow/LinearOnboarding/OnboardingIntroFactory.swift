@@ -52,7 +52,8 @@ enum OnboardingIntroFactory {
                 keyValueStore: keyValueStore,
                 adBlockingAvailability: adBlockingAvailability
             ),
-            tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProvider(subscriptionManager: subscriptionManager)
+            tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProvider(subscriptionManager: subscriptionManager),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: keyValueStore)
         )
     }
 

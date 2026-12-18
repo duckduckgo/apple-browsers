@@ -19,8 +19,11 @@
 import AIChat
 import AppKit
 import Combine
+import Common
 import DDGNavigation
+import FeatureFlags_macOS
 @_spi(Testing) import PixelKit
+import PrivacyConfig
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -34,7 +37,9 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
     private var coordinator: SelectionActionAIChatCoordinatorMock!
     private var pageContext: PageContextMock!
     private var pixelFiring: PixelKitMock!
-    private var currentTab: Tab?
+    private var featureFlagger: MockFeatureFlagger!
+    /// Made on first use: making a tab reads the Autofill keychain, which can ask for the keychain password outside CI.
+    private lazy var currentTab: Tab? = Tab(content: .url(URL(string: "https://example.es/")!, credential: nil, source: .ui))
     private var onExtract: (() -> Void)?
 
     override func setUp() {
@@ -46,7 +51,7 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         coordinator = SelectionActionAIChatCoordinatorMock()
         pageContext = PageContextMock()
         pixelFiring = PixelKitMock()
-        currentTab = Tab(content: .url(URL(string: "https://example.es/")!, credential: nil, source: .ui))
+        featureFlagger = MockFeatureFlagger()
     }
 
     override func tearDown() {
@@ -54,13 +59,14 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         coordinator = nil
         pageContext = nil
         pixelFiring = nil
+        featureFlagger = nil
         currentTab = nil
         onExtract = nil
         super.tearDown()
     }
 
     func testSummarizeSuppressesAutoPageContext() {
-        makeSummarizer().summarize(.init(text: "selected", websiteURL: URL(string: "https://example.com"), websiteTitle: "Example", source: .contextMenu))
+        makeSummarizer().summarize(.init(text: "selected", websiteURL: URL(string: "https://example.com"), websiteTitle: "Example", source: .contextMenu, prompt: "Summarize the selected text."))
 
         XCTAssertEqual(pageContext.suppressCallCount, 1)
         XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 1)
@@ -77,14 +83,14 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
     /// including when the sidebar is already up.
     func testSummarizeStillDelegatesWhenChatAlreadyPresented() {
         coordinator.isChatPresented = true
-        makeSummarizer().summarize(.init(text: "selected", websiteURL: nil, websiteTitle: nil, source: .keyboardShortcut))
+        makeSummarizer().summarize(.init(text: "selected", websiteURL: nil, websiteTitle: nil, source: .keyboardShortcut, prompt: "Summarize the selected text."))
 
         XCTAssertEqual(pageContext.suppressCallCount, 1)
     }
 
     func testSummarizeDoesNothingWhenMenuItemDisabled() {
         config.shouldDisplaySummarizationMenuItem = false
-        makeSummarizer().summarize(.init(text: "selected", websiteURL: nil, websiteTitle: nil, source: .contextMenu))
+        makeSummarizer().summarize(.init(text: "selected", websiteURL: nil, websiteTitle: nil, source: .contextMenu, prompt: "Summarize the selected text."))
 
         XCTAssertEqual(pageContext.suppressCallCount, 0)
         XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
@@ -98,7 +104,7 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
             makeTranslator().translate(.init(text: "selected", websiteURL: nil, websiteTitle: nil, websiteTLD: nil, sourceLanguage: nil, source: source))
         }
 
-        XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "context-menu"], ["source": "keyboard-shortcut"]])
+        XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "context-menu"], ["source": "keyboard-shortcut"], ["source": "selection-toolbar"]])
     }
 
     func testAttachSelectionFiresPixelWithSource() {
@@ -106,8 +112,8 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
             makeAttacher().attach(text: "selected", url: nil, source: source)
         }
 
-        XCTAssertEqual(firedParameters(named: "aichat_attach_selection"), [["source": "context-menu"], ["source": "keyboard-shortcut"]])
-        XCTAssertEqual(pageContext.appendSelectionContextCallCount, 2)
+        XCTAssertEqual(firedParameters(named: "aichat_attach_selection"), [["source": "context-menu"], ["source": "keyboard-shortcut"], ["source": "selection-toolbar"]])
+        XCTAssertEqual(pageContext.appendSelectionContextCallCount, 3)
     }
 
     func testTranslateDoesNothingWhenMenuItemDisabled() {
@@ -132,6 +138,7 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(query.prompt, AIChatTranslator.pageTranslationQuery(targetLanguage: Locale.preferredLanguages.first ?? ""))
         XCTAssertEqual(prompt.pageContext, .single(page))
         XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "translate-offer"]])
+        XCTAssertEqual(firedParameters(named: "aichat_sidebar_opened").map { $0?["source"] }, ["translate-offer"])
         XCTAssertEqual(pageContext.suppressCallCount, 1)
     }
 
@@ -252,18 +259,242 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         pixelFiring.actualFireCalls.filter { $0.pixel.name == name }.map(\.pixel.parameters)
     }
 
+    // MARK: - Selection tools
+
+    /// The toolbar's request reaches the action that owns it, with what the user picked.
+    func testSelectionSkillExecutorRoutesEachRequest() throws {
+        config.shouldDisplayAnyAIChatFeature = true
+        let executor = SelectionSkillExecutor(summarizer: makeSummarizer(),
+                                              translator: makeTranslator(),
+                                              selectionContextAttacher: makeAttacher(),
+                                              skillRunner: makeSkillRunner(),
+                                              tld: TLD())
+        let page = URL(string: "https://example.com/article")
+
+        executor.perform(.translate(targetLanguage: "fr", sourceLanguage: "es"), text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.summarize(prompt: "Summarize the selected text."), text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.skill(name: "explain-selection", prompt: "Explain the selected text."), text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.ask, text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+
+        XCTAssertEqual(coordinator.revealedPrompts.count, 3)
+        guard case .translation(let translation) = coordinator.revealedPrompts[0].tool else { return XCTFail("Expected a translation") }
+        XCTAssertEqual(translation.targetLanguage, "fr")
+        XCTAssertEqual(translation.sourceLanguage, "es")
+        XCTAssertEqual(translation.sourceTLD, ".com")
+        guard case .summary(let summary) = coordinator.revealedPrompts[1].tool else { return XCTFail("Expected a summary") }
+        XCTAssertEqual(summary.text, "selected")
+        guard case .query(let query) = coordinator.revealedPrompts[2].tool else { return XCTFail("Expected a query") }
+        XCTAssertEqual(query.prompt, "Explain the selected text.")
+        XCTAssertTrue(query.autoSubmit)
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.content), ["selected"])
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.url), ["https://example.com/article"])
+        // Same favicon as Ask's chip.
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.first?.favicon.map(\.href), [PageContextMock.favicon.href])
+        XCTAssertEqual(pageContext.appendSelectionContextCallCount, 1)
+        XCTAssertEqual(pageContext.suppressCallCount, 3)
+    }
+
+    /// With the sidebar skills flag on, Summarize and Translate send their skill's prompt with the selection attached,
+    /// as Windows does, and keep their own pixels and sidebar source.
+    func testSummarizeAndTranslateSendTheirPromptsWithTheSidebarSkillsFlagOn() throws {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        let page = URL(string: "https://example.com/article")
+
+        makeSummarizer(pixelFiring: pixelFiring).summarize(.init(text: "selected", websiteURL: page, websiteTitle: "Example",
+                                                                 source: .contextMenu, prompt: "Give me the gist."))
+        makeTranslator().translate(.init(text: "selected", websiteURL: page, websiteTitle: "Example", websiteTLD: ".com",
+                                         sourceLanguage: "es", source: .keyboardShortcut), into: "fr")
+
+        XCTAssertEqual(coordinator.revealedPrompts.count, 2)
+        for (prompt, expected) in zip(coordinator.revealedPrompts, ["Give me the gist.", "Translate the selected text into fr."]) {
+            guard case .query(let query) = prompt.tool else { return XCTFail("Expected a query, got \(String(describing: prompt.tool))") }
+            XCTAssertEqual(query.prompt, expected)
+            XCTAssertTrue(query.autoSubmit)
+            XCTAssertEqual(prompt.selections?.map(\.content), ["selected"])
+            XCTAssertEqual(prompt.selections?.map(\.url), ["https://example.com/article"])
+        }
+        XCTAssertEqual(firedParameters(named: "aichat_summarize_text"), [["source": "context-menu"]])
+        XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "keyboard-shortcut"]])
+        XCTAssertEqual(firedParameters(named: "aichat_sidebar_opened").compactMap { $0?["source"] }, ["summarization", "translation"])
+        XCTAssertEqual(pageContext.suppressCallCount, 2)
+    }
+
+    /// The selection goes as selection context, cut at the page-context script's 9,500 characters like an attached
+    /// selection. Windows cuts it there too; the full length and word count still go along, so Duck.ai shows the real size.
+    func testSummarizeAndTranslateCutALongSelectionAsWindowsDoes_WithTheSidebarSkillsFlagOn() {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        let longText = String(repeating: "word ", count: 2_000)
+
+        makeSummarizer().summarize(.init(text: longText, websiteURL: nil, websiteTitle: nil, source: .contextMenu, prompt: nil))
+        makeTranslator().translate(.init(text: longText, websiteURL: nil, websiteTitle: nil, websiteTLD: nil,
+                                         sourceLanguage: nil, source: .contextMenu), into: "fr")
+
+        XCTAssertEqual(coordinator.revealedPrompts.count, 2)
+        for prompt in coordinator.revealedPrompts {
+            let selection = prompt.selections?.first
+            XCTAssertEqual(selection?.content, String(longText.prefix(9_500)))
+            XCTAssertEqual(selection?.truncated, true)
+            XCTAssertEqual(selection?.fullContentLength, 10_000)
+            XCTAssertEqual(selection?.wordCount, 2_000)
+        }
+    }
+
+    /// The flag is read on every request, so turning it off brings the structured tools back without a restart.
+    func testSummarizeAndTranslateFollowTheSidebarSkillsFlag() {
+        let summarizer = makeSummarizer()
+        let translator = makeTranslator()
+        let summarize = { summarizer.summarize(.init(text: "selected", websiteURL: nil, websiteTitle: nil, source: .contextMenu, prompt: "Gist.")) }
+        let translate = { translator.translate(.init(text: "selected", websiteURL: nil, websiteTitle: nil, websiteTLD: nil, sourceLanguage: nil,
+                                                     source: .contextMenu), into: "fr") }
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        summarize()
+        translate()
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = false
+        summarize()
+        translate()
+
+        let kinds = coordinator.revealedPrompts.map { prompt -> String in
+            switch prompt.tool {
+            case .query: return "query"
+            case .summary: return "summary"
+            case .translation: return "translation"
+            case nil: return "none"
+            }
+        }
+        XCTAssertEqual(kinds, ["query", "query", "summary", "translation"])
+    }
+
+    /// The Summarize and Translate context menu items, and the shortcuts, which send the same requests: with the flag on,
+    /// the skill store's prompts (a user's override here) without a reply language, as on Windows.
+    func testContextMenuItemsAndShortcutsSendTheStorePrompts_WithTheSidebarSkillsFlagOn() async throws {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+
+        try await runLegacyEntryPoints()
+
+        let queries = coordinator.revealedPrompts.map { prompt -> String? in
+            guard case .query(let query) = prompt.tool, prompt.selections?.map(\.content) == ["selected"] else { return nil }
+            return query.prompt
+        }
+        let translation = "Put this in \(AIChatSkillTemplate.applyingLanguage(AIChatTranslator.userLanguage(), to: "{language}"))."
+        XCTAssertEqual(queries, ["Give me the gist.", translation, "Give me the gist.", translation])
+        XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "context-menu"], ["source": "keyboard-shortcut"]])
+    }
+
+    func testContextMenuItemsAndShortcutsSendTheStructuredTools_WithTheSidebarSkillsFlagOff() async throws {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = false
+
+        try await runLegacyEntryPoints()
+
+        let kinds = coordinator.revealedPrompts.map { prompt -> String in
+            switch prompt.tool {
+            case .summary(let summary): return "summary: \(summary.text)"
+            case .translation(let translation): return "translation: \(translation.text)"
+            case .query, nil: return "other"
+            }
+        }
+        XCTAssertEqual(kinds, ["summary: selected", "translation: selected", "summary: selected", "translation: selected"])
+    }
+
+    /// Clicks the context menu items, then sends what the shortcut handlers send once they have the page's selection.
+    private func runLegacyEntryPoints() async throws {
+        let userSkills = [
+            AIChatSkill(name: AIChatBundledSkills.summarizeSelection, label: "Gist", order: 1, scope: .selection, prompt: "Give me the gist.", origin: .user),
+            AIChatSkill(name: AIChatBundledSkills.translateSelection, label: "Mine", order: 1, scope: .page, prompt: "Put this in {language}.", origin: .user),
+        ]
+        let skillActions = SelectionSkillActions(skills: [], userSkills: { userSkills }, aiChatMenuConfiguration: config)
+        let summarizer = makeSummarizer(summarizePrompt: skillActions.summarizePrompt)
+        let translator = makeTranslator(translatePrompt: skillActions.translatePrompt(into:))
+        let manager = ContextMenuManager(contextMenuSubfeaturePublisher: Empty<ContextMenuSubfeature?, Never>(),
+                                         contentPublisher: Just(.url(URL(string: "https://example.com/article")!, source: .link)),
+                                         tabsPreferences: TabsPreferences(persistor: MockTabsPreferencesPersistor(),
+                                                                          windowControllersManager: WindowControllersManagerMock()),
+                                         internalUserDecider: MockInternalUserDecider(),
+                                         aiChatMenuConfiguration: config,
+                                         aiChatSummarizer: summarizer,
+                                         aiChatTranslator: translator,
+                                         tld: TLD(),
+                                         selectionSkillActions: skillActions)
+        manager.willShowContextMenu(withSelectedText: "selected", linkURL: nil)
+
+        manager.summarize(NSMenuItem())
+        manager.translate(NSMenuItem())
+        try await waitUntil { self.coordinator.revealedPrompts.count == 2 }
+
+        // As in MainViewController.summarize(_:) and translateSelection(_:).
+        summarizer.summarize(AIChatTextSummarizationRequest(text: "selected", websiteURL: nil, websiteTitle: nil, source: .keyboardShortcut))
+        translator.translate(await AIChatTextTranslationRequest.make(text: "selected", in: nil, tld: TLD(), source: .keyboardShortcut))
+        XCTAssertEqual(coordinator.revealedPrompts.count, 4)
+    }
+
+    private func waitUntil(timeout: TimeInterval = 3, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { return XCTFail("Timed out") }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+    }
+
+    /// Duck.ai reports where a new chat came from; a skill run from a selection has its own source.
+    func testSelectionSkillExecutorAttributesASkillsChatToTheSelectionSkill() {
+        config.shouldDisplayAnyAIChatFeature = true
+        let sourceHandler = AIChatConversationSourceHandler()
+        let executor = SelectionSkillExecutor(summarizer: makeSummarizer(),
+                                              translator: makeTranslator(),
+                                              selectionContextAttacher: makeAttacher(),
+                                              skillRunner: makeSkillRunner(sourceHandler: sourceHandler),
+                                              tld: TLD())
+
+        executor.perform(.skill(name: "explain-selection", prompt: "Explain the selected text."), text: "selected",
+                         websiteURL: URL(string: "https://example.com/article"), websiteTitle: "Example", source: .contextMenu)
+
+        XCTAssertEqual(sourceHandler.consumeData(), .contextualSelectionSkill)
+    }
+
+    /// Skills open the sidebar under their own source, so they aren't counted as another surface's.
+    func testSelectionSkillRunnerReportsTheSidebarItOpens() {
+        config.shouldDisplayAnyAIChatFeature = true
+
+        makeSkillRunner().run(prompt: "Explain the selected text.", text: "selected", url: nil, source: .selectionToolbar)
+        coordinator.isChatPresented = true
+        makeSkillRunner().run(prompt: "Explain the selected text.", text: "selected", url: nil, source: .selectionToolbar)
+
+        XCTAssertEqual(firedParameters(named: "aichat_sidebar_opened").compactMap { $0?["source"] }, ["selection-skill"])
+    }
+
+    func testSummarizeFiresPixelWithSource() {
+        for source in AIChatSelectionActionSource.allCases {
+            makeSummarizer(pixelFiring: pixelFiring).summarize(.init(text: "selected", websiteURL: nil, websiteTitle: nil, source: source, prompt: "Summarize the selected text."))
+        }
+
+        XCTAssertEqual(firedParameters(named: "aichat_summarize_text"), [["source": "context-menu"], ["source": "keyboard-shortcut"], ["source": "selection-toolbar"]])
+    }
+
+    func testSelectionSkillRunnerDoesNothingWithDuckAIOff() {
+        config.shouldDisplayAnyAIChatFeature = false
+
+        makeSkillRunner().run(prompt: "Explain the selected text.", text: "selected", url: nil, source: .contextMenu)
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertEqual(pageContext.suppressCallCount, 0)
+    }
+
     // MARK: - Factories
 
-    private func makeSummarizer() -> AIChatSummarizer {
+    private func makeSummarizer(pixelFiring: PixelFiring? = nil,
+                                summarizePrompt: @escaping () -> String = { SelectionSkillActions.defaultSummarizePrompt }) -> AIChatSummarizer {
         AIChatSummarizer(aiChatMenuConfig: config,
                          aiChatCoordinator: coordinator,
                          aiChatTabOpener: SelectionActionAIChatTabOpenerMock(),
-                         pixelFiring: nil,
+                         pixelFiring: pixelFiring,
                          currentPageContextProvider: { [pageContext] in pageContext },
+                         featureFlagger: featureFlagger,
+                         summarizePrompt: summarizePrompt,
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
     }
 
-    private func makeTranslator(pageContent: AIChatPageContextData? = nil) -> AIChatTranslator {
+    private func makeTranslator(pageContent: AIChatPageContextData? = nil,
+                                translatePrompt: @escaping (String) -> String = { "Translate the selected text into \($0)." }) -> AIChatTranslator {
         AIChatTranslator(aiChatMenuConfig: config,
                          aiChatCoordinator: coordinator,
                          aiChatTabOpener: SelectionActionAIChatTabOpenerMock(),
@@ -274,7 +505,17 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
                              onExtract?()
                              return pageContent
                          },
+                         featureFlagger: featureFlagger,
+                         translatePrompt: translatePrompt,
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
+    }
+
+    private func makeSkillRunner(sourceHandler: AIChatConversationSourceHandler = AIChatConversationSourceHandler()) -> AIChatSelectionSkillRunner {
+        AIChatSelectionSkillRunner(aiChatMenuConfig: config,
+                                   aiChatCoordinator: coordinator,
+                                   pixelFiring: pixelFiring,
+                                   currentPageContextProvider: { [pageContext] in pageContext },
+                                   aiChatConversationSourceHandler: sourceHandler)
     }
 
     private func makeAttacher() -> AIChatSelectionContextAttacher {
@@ -302,6 +543,14 @@ private final class PageContextMock: PageContextProtocol {
 
     func appendSelectionContext(_ selection: AIChatSelectionContextData) {
         appendSelectionContextCallCount += 1
+    }
+
+    static let favicon = AIChatPageContextData.PageContextFavicon(href: "data:image/png;base64,ZmF2aWNvbg==", rel: "icon")
+
+    func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData {
+        AIChatSelectionContextData(id: selection.id, title: selection.title, favicon: [Self.favicon], url: selection.url,
+                                   content: selection.content, truncated: selection.truncated,
+                                   fullContentLength: selection.fullContentLength, wordCount: selection.wordCount)
     }
 
     func suppressAutoPageContextForSelectionAction() {

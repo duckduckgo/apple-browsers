@@ -772,6 +772,30 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(response?.show, true)
     }
 
+    @MainActor
+    func testBrowserMenuDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
+        MockDevicePlatform.isIphone = true
+        mockUnifiedToggleInputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: true)
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+
+        func config() throws -> AIChatNativeConfigValues {
+            try XCTUnwrap(aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [:], message: message) as? AIChatNativeConfigValues)
+        }
+
+        XCTAssertFalse(try config().supportsPageContext)
+
+        aiChatUserScriptHandler.isBrowserMenuAttachmentChat = { true }
+        XCTAssertTrue(try config().supportsPageContext)
+        XCTAssertTrue(try config().supportsMultipleContexts)
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        XCTAssertFalse(try config().supportsPageContext)
+        XCTAssertFalse(try config().supportsMultipleContexts)
+    }
+
     func testWhenReturningUserThenInstallTypeIsReturning() {
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(installTypeProvider: { .returning })
 
@@ -966,20 +990,6 @@ class AIChatUserScriptHandlerTests: XCTestCase {
 
         let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
 
-        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
-    }
-
-    /// The warning card is only designed for the iPhone input, so iPad keeps the FE banner.
-    func testWhenUsageWarningsFlagIsOnButDeviceIsIPadThenConfigDoesNotAdvertiseSupport() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
-        MockDevicePlatform.isIphone = false
-        mockAIChatContextualModeFeature.isAvailable = true
-        mockUnifiedToggleInputFeature.isAvailable = true
-        aiChatUserScriptHandler = makeAIChatUserScriptHandler(isNativeStorageBridgeAvailable: true)
-
-        let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
-
-        XCTAssertEqual(configValues?.supportsNativeChatInput, true)
         XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
     }
 
@@ -1256,8 +1266,8 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(configValues?.supportsNativeUsageWarnings, true)
     }
 
-    /// The iPad contextual sheet's input has no warning card, so its FE keeps the banner.
-    func testWhenContextualOnIPadWithFullTabNativeInputThenUsageWarningsStayOnTheWeb() {
+    /// The iPad sheet and sidebar show the native warning card, so the page must not draw its banner as well.
+    func testWhenContextualOnIPadWithNativeInputThenUsageWarningsMoveToTheNativeInput() {
         mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
         MockDevicePlatform.isIphone = false
         mockAIChatContextualModeFeature.isAvailable = true
@@ -1268,7 +1278,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
 
         XCTAssertEqual(configValues?.supportsNativeChatInput, true)
-        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
+        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, true)
     }
 
     func testSuggestionsSupportFollowsContextualModeAvailabilityWhileRunning() {
@@ -2062,6 +2072,23 @@ class AIChatUserScriptHandlerTests: XCTestCase {
             JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String]
         )
         XCTAssertEqual(json, ["modelId": "claude-haiku-4-5"])
+    }
+
+    // MARK: - Push Message: submitOpenSettingsAction
+
+    func testOpenSettingsActionWithoutParamsPushesNoParams() {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(nil)
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertNil(message.params)
+    }
+
+    func testOpenSettingsActionAtDefaultModelPickerPushesSectionAndAction() throws {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(.defaultModelPicker)
+
+        let params = try XCTUnwrap(message.params as? AIChatOpenSettingsParams)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String])
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertEqual(json, ["section": "chats", "action": "openDefaultModelPicker"])
     }
 
     // MARK: - Push Message: submitNativeInputFocused (native input focus → FE closes its dialogs)

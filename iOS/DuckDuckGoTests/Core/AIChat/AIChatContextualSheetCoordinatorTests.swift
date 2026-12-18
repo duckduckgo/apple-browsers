@@ -104,6 +104,15 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             documentReadInProgressSubject.send(inProgress)
         }
 
+        private let userReadFailureSubject = PassthroughSubject<PageContextExtractionOutcome, Never>()
+        var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> {
+            userReadFailureSubject.eraseToAnyPublisher()
+        }
+
+        func sendDocumentTooLarge() {
+            userReadFailureSubject.send(.prevented(PageContextExtractionOutcome.documentTooLargeCategory))
+        }
+
         var isCurrentPageAttachableReturnValue = true
         var reportAttachabilityMeasurementCallCount = 0
         var lastReportAttachabilityMeasurementTrigger: PageContextExtractionTrigger?
@@ -335,6 +344,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
     private var cancellables: Set<AnyCancellable>!
     private var firedPixelEvents: [Pixel.Event] = []
     private var firedPixelKitEventNames: [String] = []
+    private var pageReadExpiries: [DispatchWorkItem] = []
 
     // MARK: - Setup
 
@@ -353,6 +363,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         didFinishTabURLSubject = CurrentValueSubject<URL?, Never>(nil)
         firedPixelEvents = []
         firedPixelKitEventNames = []
+        pageReadExpiries = []
         pixelHandler = AIChatContextualModePixelHandler(
             firePixel: { [weak self] event in self?.firedPixelEvents.append(event) },
             firePixelWithParameters: { [weak self] event, _ in self?.firedPixelEvents.append(event) },
@@ -387,7 +398,8 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             onboardingActivationRecorder: NullSubscriptionOnboardingActivationRecorder(),
             onboardingExperimentMetricStore: MockSubscriptionOnboardingExperimentMetricStore(),
             pixelHandler: pixelHandler,
-            selectionJourneyInstrumentation: mockSelectionJourneyInstrumentation
+            selectionJourneyInstrumentation: mockSelectionJourneyInstrumentation,
+            schedulePageReadExpiry: { [unowned self] in pageReadExpiries.append($1) }
         )
     }
 
@@ -496,7 +508,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         let sheet = try XCTUnwrap(sut.sheetViewController)
         XCTAssertEqual(sut.sessionState.chipState, .placeholder)
 
-        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "What does this mean?", termsAccepted: false, localTask: nil)
+        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "What does this mean?", termsAccepted: false, suggestionId: nil)
 
         XCTAssertEqual(mockSelectionJourneyInstrumentation.promptSubmittedCount, 1)
         XCTAssertEqual(mockDelegate.submittedPromptOrigins, [.contextualChat])
@@ -512,7 +524,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             return
         }
 
-        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "Summarize this page", termsAccepted: false, localTask: nil)
+        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "Summarize this page", termsAccepted: false, suggestionId: nil)
 
         XCTAssertEqual(mockDelegate.submittedPromptOrigins, [.contextualChat])
     }
@@ -539,32 +551,32 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
     func testWhenTheSummarizePageChipIsTappedInTheBasicInputThenTheSubmitEffectIsMarkedAsASummary() async throws {
         await sut.presentSheet(from: mockPresentingVC)
         let sheet = try XCTUnwrap(sut.sheetViewController)
-        var localTasks: [AIChatLocalModelTask?] = []
+        var suggestionIds: [String?] = []
         let cancellable = sut.sessionState.effects.sink { effect in
-            if case .submitPrompt(_, _, _, let localTask) = effect { localTasks.append(localTask) }
+            if case .submitPrompt(_, _, _, let suggestionId) = effect { suggestionIds.append(suggestionId) }
         }
         defer { cancellable.cancel() }
 
         sheet.contextualInputViewController(AIChatContextualInputViewController(voiceSearchHelper: MockVoiceSearchHelper()),
                                             didSelectQuickAction: .summarizePage)
 
-        XCTAssertEqual(localTasks, [.summarize])
+        XCTAssertEqual(suggestionIds, ["summarize-page"])
     }
 
     @MainActor
     func testWhenAPromptIsTypedInTheBasicInputThenTheSubmitEffectIsNotMarked() async throws {
         await sut.presentSheet(from: mockPresentingVC)
         let sheet = try XCTUnwrap(sut.sheetViewController)
-        var localTasks: [AIChatLocalModelTask?] = []
+        var suggestionIds: [String?] = []
         let cancellable = sut.sessionState.effects.sink { effect in
-            if case .submitPrompt(_, _, _, let localTask) = effect { localTasks.append(localTask) }
+            if case .submitPrompt(_, _, _, let suggestionId) = effect { suggestionIds.append(suggestionId) }
         }
         defer { cancellable.cancel() }
 
         sheet.contextualInputViewController(AIChatContextualInputViewController(voiceSearchHelper: MockVoiceSearchHelper()),
                                             didSubmitPrompt: "Summarize this page.")
 
-        XCTAssertEqual(localTasks, [nil])
+        XCTAssertEqual(suggestionIds, [nil])
     }
 
     @MainActor
@@ -593,6 +605,101 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertTrue(sut.isFloatingInputPresented)
         XCTAssertNil(sut.sheetViewController)
         XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+    }
+
+    // MARK: - Page read errors
+
+    @MainActor
+    func testWhenAPageTheUserAttachedCannotBeReadThenTheFooterSaysSoBriefly() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+
+        XCTAssertEqual(host.attachmentErrorMessage, UserText.aiChatAttachPageUnreadable)
+    }
+
+    @MainActor
+    func testWhenAutomaticCollectionReturnsNothingThenTheFooterStaysQuiet() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+
+        mockPageContextHandler.sendContext(makeTestContext())
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenTheAttachedDocumentIsTooLargeThenTheSizeErrorStaysUntilAPageIsRead() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        let tooLarge = UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: 30)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendDocumentTooLarge()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+        XCTAssertEqual(host.attachmentErrorMessage, tooLarge)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(makeTestContext())
+        await yieldUntil { host.attachmentErrorMessage == nil }
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenAutomaticCollectionAttachesAPageThenTheSizeErrorClears() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        host.onAttachRequested?()
+        mockPageContextHandler.sendDocumentTooLarge()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+
+        mockPageContextHandler.sendContext(makeTestContext())
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenAUserReadOutlivesTheCollectionDeadlineThenALaterEmptyUpdateShowsNoError() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        host.onAttachRequested?()
+
+        pageReadExpiries.last?.perform()
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenTheFlagIsOffThenAFailedAttachShowsNoFooterError() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: false)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    private func presentInputWithPageErrors(flagOn: Bool) async throws -> AIChatContextualUTIHost {
+        mockFloatingInputFeature.isAvailable = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput] + (flagOn ? [.aiChatPageContextErrors] : [])
+        await sut.presentFloatingInput(from: mockPresentingVC)
+        await waitForMainQueue()
+        return try XCTUnwrap(sut.persistentUTIHost)
+    }
+
+    @MainActor
+    private func waitForMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
     }
 
     @MainActor
@@ -1517,13 +1624,14 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         sheet.present(modal, animated: false) { modalPresented.fulfill() }
         await fulfillment(of: [modalPresented], timeout: 5)
         XCTAssertTrue(sheet.presentedViewController === modal)
+        XCTAssertNotNil(modal.viewIfLoaded?.window)
 
         let dismissed = expectation(description: "Contextual chat dismissed")
         sut.dismissSheet(animated: false) { dismissed.fulfill() }
         await fulfillment(of: [dismissed], timeout: 5)
 
+        // UIKit dismisses the entire presentation stack above the root presenter.
         XCTAssertNil(presenter.presentedViewController)
-        XCTAssertNil(modal.presentingViewController)
         XCTAssertFalse(sut.isSheetPresented)
     }
 

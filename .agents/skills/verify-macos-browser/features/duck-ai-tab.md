@@ -2,7 +2,8 @@
 
 The user opens Duck.ai at duck.ai in a tab of its own: from the Duck.ai menu, the tab bar's "Ask Duck.ai" menu, the
 More options menu, or by switching the address bar to Duck.ai mode and typing a prompt. They send a prompt, read the
-streamed answer, and reopen earlier chats from Recent Chats. Duck.ai beside a page is the
+streamed answer, reopen earlier chats from Recent Chats, and start Duck.ai's import of chats from other AI assistants.
+Duck.ai beside a page is the
 [sidebar](./duck-ai-sidebar.md).
 
 ## Sub-features
@@ -15,6 +16,8 @@ streamed answer, and reopen earlier chats from Recent Chats. Duck.ai beside a pa
 - `duckai-tab-voice-image`: New Voice Chat and New Image Chat open Duck.ai in that mode in a new tab.
 - `duckai-tab-history`: Recent Chats reopens an earlier chat in the current tab; chats persist across launches.
 - `duckai-tab-delete-all`: Delete All Chats removes every chat.
+- `duckai-tab-import-chats`: Import Chats… opens Duck.ai's import of chats from other AI assistants in a new selected
+  tab.
 
 ## How to get to it (user POV)
 
@@ -22,15 +25,14 @@ Ids and titles come from source (paths under `macOS/DuckDuckGo/`). Debug builds 
 it says otherwise.
 
 - `duckai-tab-new-chat`:
-  - Duck.ai menu (menu bar) → "New Chat", key equivalent opt+cmd+N (`Menus/AIChatMenu.swift`, shown while
-    `aiChatMainMenuShortcut` is on). With that flag off, File → "New Duck.ai Chat" instead (`Menus/MainMenu.swift`).
+  - Duck.ai menu (menu bar) → "New Chat", key equivalent opt+cmd+N (`Menus/AIChatMenu.swift`, shown while AI
+    features are on).
   - Tab bar "Ask Duck.ai" pill (`TabBarViewController.duckAIChromeTitleButton`) → "New Chat"
     (`duckAIMenuNewChatAction`). Cmd-click or middle-click on the pill skips the menu and opens a new chat tab. The
     pill needs `aiChatChromeSidebar` and `aiChatChromeMenuButton`; with the menu button off, the tab bar shows a
     "Duck.ai" title button that opens a tab directly, and a separate sidebar button.
   - Duck.ai menu → "Open Duck.ai" opens it in a new tab too.
-  - More options (⋯) → "Duck.ai" submenu → "New Chat" (`NavigationBar/View/MoreOptionsMenu.swift`,
-    `aiChatMoreOptionsMenuShortcut`; with it off, a flat "New Duck.ai Chat" item).
+  - More options (⋯) → "Duck.ai" submenu → "New Chat" (`NavigationBar/View/MoreOptionsMenu.swift`).
   - Not on the default layout: with `aiChatChromeSidebar` off, the address bar's own Duck.ai button
     (`AddressBarButtonsViewController.aiChatButton`) opens a tab when "Open Duck.ai in the sidebar" is off. The
     Prompt Bar (a floating launcher; its shortcut and menu-bar icon are off by default) opens a tab or a window.
@@ -45,9 +47,12 @@ it says otherwise.
 - `duckai-tab-address`: type `duck.ai` in the address bar in Search mode, Return.
 - `duckai-tab-voice-image`: Duck.ai menu → "New Voice Chat" (opt+cmd+V) or "New Image Chat" (opt+cmd+G).
 - `duckai-tab-history`: Duck.ai menu → "Recent Chats" (up to 8), and "View All Chats..." in a new tab once there are
-  more; the tab bar menu's "Chats" item (`duckAIMenuChatsAction`, flag `aiChatChromeMenuChats`, greyed out with no
-  chats).
+  more; the tab bar menu's "Chats" item (`duckAIMenuChatsAction`, greyed out with no chats).
 - `duckai-tab-delete-all`: Duck.ai menu → "Delete All Chats...".
+- `duckai-tab-import-chats`: Duck.ai menu (menu bar) → "Import Chats…", and More options (⋯) → "Duck.ai" →
+  "Import Chats…" (`importChatsTapped`), the last item under Recent Chats, after its own separator. Needs
+  `aiChatImport` (internal users only by default); the item and its separator follow the flag each time the menu
+  opens. Until the web team ships the import link, it opens a placeholder: the Duck.ai URL with `import=chats`.
 
 ## Driving it
 
@@ -57,7 +62,6 @@ Preconditions:
   Debug → AI Chat → Web Communication overrides it, and a VM run starts without one).
 - `AUTOMATION = True` for `url()`.
 - Pin the flags of the entry point you drive: they default on, but remote configuration can turn them off.
-  `t6_duckai_tab` pins `aiChatMainMenuShortcut`. A proof of a flag-off layout pins it off.
 
 Per sub-feature:
 
@@ -77,6 +81,14 @@ Per sub-feature:
 - `duckai-tab-history`: not driven. Chats exist only after a prompt was answered and titled, which needs a streamed
   answer from the live model; a wiped VM container starts with none.
 - `duckai-tab-delete-all`: not driven: needs earlier chats, as above.
+- `duckai-tab-import-chats`: `FLAGS = {"aiChatImport": True}`. Menu bar: `click` the Duck.ai `AXMenuBarItem`, then
+  `press("importChatsTapped")`. More options: `click("NavigationBarViewController.optionsButton")`,
+  `hover("newAiChat:")` to open the Duck.ai submenu, then press the `importChatsTapped` match with a real frame.
+  Proof: one more tab each time, and its `url()` contains `import=chats`. With `FLAGS = {"aiChatImport": False}`, each
+  open menu shows `deleteAllChatsTapped` but no `importChatsTapped` with a real frame. Proved by
+  `examples/t17_duckai_import_chats.py`. The flag turned off while the app runs is covered by `AIChatMenuTests` and
+  `AIChatImportActionTests`, not driven (Gotchas). Duck.ai ignores the placeholder parameter and opens a new chat, so
+  the import flow itself isn't checked until the web team ships it.
 - Paid models: blocked. Debug builds use the staging subscription backend, and this skill has no staging subscription
   account.
 
@@ -99,3 +111,10 @@ Per sub-feature:
 - "Ask anything privately", "Continue" and the chat's text are labels of Duck.ai's web app, which ships apart from the
   browser: a front-end change can break a check that reads them, and it fails loudly.
 - `find("Duck.ai")` matches the menu bar's Duck.ai menu, the tab bar pill and the tab title: use ids.
+- The menu bar's Duck.ai menu and More options → Duck.ai both hold an `importChatsTapped` item, and items of a closed
+  menu stay in the tree with a 0x0 frame. Read the frame to tell the open menu's item, and to tell hidden from shown.
+- `click("Duck.ai")` matches by exact title first: the New Tab Page's Search / Duck.ai switcher, the menu bar item and
+  More options' item. Pick the `AXMenuBarItem` among those.
+- More options → Duck.ai has its own action (a new chat): `click` runs it and opens a tab instead of the submenu.
+- Debug → Feature Flag Overrides → Duck.ai → `aiChatImport` pressed or clicked in a VM left the stored override
+  unchanged (two attempts), so a proof pins the flag in `FLAGS` instead of toggling it while the app runs.

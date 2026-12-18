@@ -141,7 +141,8 @@ class DownloadManager: DownloadManaging {
                       suggestedFilename: String? = nil,
                       downloadSession: DownloadSession? = nil,
                       cookieStore: WKHTTPCookieStore? = nil,
-                      temporary: Bool? = nil) throws -> Download? {
+                      temporary: Bool? = nil,
+                      origin: DownloadOrigin? = nil) throws -> Download? {
 
         guard let metaData = try downloadMetaData(for: response, suggestedFilename: suggestedFilename),
               let url = response.url
@@ -166,6 +167,7 @@ class DownloadManager: DownloadManaging {
                                 mimeType: metaData.mimeType,
                                 temporary: temporaryFile,
                                 downloadSession: session,
+                                origin: origin,
                                 delegate: self)
 
         downloadList.insert(download)
@@ -176,12 +178,14 @@ class DownloadManager: DownloadManaging {
                       suggestedFilename: String? = nil,
                       downloadSession: DownloadSession? = nil,
                       cookieStore: WKHTTPCookieStore? = nil,
-                      temporary: Bool? = nil) throws -> Download? {
+                      temporary: Bool? = nil,
+                      origin: DownloadOrigin? = nil) throws -> Download? {
         try makeDownload(response: navigationResponse.response,
                          suggestedFilename: suggestedFilename,
                          downloadSession: downloadSession,
                          cookieStore: cookieStore,
-                         temporary: temporary)
+                         temporary: temporary,
+                         origin: origin)
     }
 
     func downloadMetaData(for response: URLResponse, suggestedFilename: String? = nil) throws -> DownloadMetadata? {

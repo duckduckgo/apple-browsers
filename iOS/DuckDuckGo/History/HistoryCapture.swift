@@ -67,7 +67,7 @@ extension URL {
     var urlOrDuckDuckGoCleanQuery: URL {
         guard isDuckDuckGoSearch,
                 let searchQuery,
-                let url = URL.makeSearchURL(query: searchQuery)?.removingInternalSearchParameters() else { return self }
+                let url = URL.makeSearchURL(text: searchQuery)?.removingInternalSearchParameters() else { return self }
         return url
     }
 

@@ -271,6 +271,30 @@ final class OnboardingSharedPixelTests: XCTestCase {
         XCTAssertEqual(event.pixel.parameters?["value"], "dismiss")
     }
 
+    func testWhenTopSitesPickerSitesAddedThenValueIsTheCountAndNoSitesAreSent() throws {
+        let pixelFiring = PixelKitMock()
+        let pixelHandler = makeHandler(pixelFiring: pixelFiring)
+
+        pixelHandler.fire(.topSitesPicker(.clicked(siteCount: 3)))
+
+        let event = try XCTUnwrap(pixelFiring.actualFireCalls.first)
+        XCTAssertEqual(event.pixel.name, "onboarding_top-sites-picker")
+        XCTAssertEqual(event.pixel.parameters?["event"], "clicked")
+        XCTAssertEqual(event.pixel.parameters?["value"], "3")
+        XCTAssertNil(event.pixel.parameters?["sites"])
+    }
+
+    func testWhenTopSitesPickerDismissedThenEventIsClickedAndValueIsDismiss() throws {
+        let pixelFiring = PixelKitMock()
+        let pixelHandler = makeHandler(pixelFiring: pixelFiring)
+
+        pixelHandler.fire(.topSitesPicker(.dismissed))
+
+        let event = try XCTUnwrap(pixelFiring.actualFireCalls.first)
+        XCTAssertEqual(event.pixel.parameters?["event"], "clicked")
+        XCTAssertEqual(event.pixel.parameters?["value"], "dismiss")
+    }
+
     func testWhenInstallTypeIsProvidedThenInstallTypeParameterIsIncluded() throws {
         let pixelFiring = PixelKitMock()
         let pixelHandler = makeHandler(installTypeProvider: { .newInstall }, pixelFiring: pixelFiring)

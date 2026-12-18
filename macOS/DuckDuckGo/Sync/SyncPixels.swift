@@ -18,6 +18,7 @@
 
 import PixelKit
 import DDGSync
+import Foundation
 
 enum SyncFeatureUsagePixels: PixelKit.Event {
     private enum ParameterKeys {

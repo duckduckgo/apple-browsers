@@ -379,7 +379,8 @@ struct JsonToRemoteMessageModelMapperCardsListTests {
           arguments: [
             (("url_in_context", "https://example.com"), RemoteAction.urlInContext(value: "https://example.com")),
             (("navigation", "import.passwords"), RemoteAction.navigation(value: .importPasswords)),
-            (("navigation", "softwareUpdate"), RemoteAction.navigation(value: .softwareUpdate))
+            (("navigation", "softwareUpdate"), RemoteAction.navigation(value: .softwareUpdate)),
+            (("navigation", "subscription.settings"), RemoteAction.navigation(value: .subscriptionSettings))
           ]
     )
     func actionTypesMapCorrectly(jsonAction: (key: String, value: String), expectedAction: RemoteAction) {

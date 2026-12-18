@@ -90,6 +90,7 @@ protocol TabExtensionDependencies {
     var contentScopeExperimentsManager: ContentScopeExperimentsManaging { get }
     var aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable { get }
     var aiChatSessionStore: AIChatSessionStoring { get }
+    var selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never> { get }
     var tabCrashAggregator: TabCrashAggregator { get }
     var tabsPreferences: TabsPreferences { get }
     var autoplayPreferences: AutoplayPreferences { get }
@@ -98,6 +99,7 @@ protocol TabExtensionDependencies {
     var eventHub: EventHubManaging { get }
     var webExtensionManagerProvider: @MainActor () -> WebExtensionManaging? { get }
     var webExtensionInitialLoadWaiterProvider: @MainActor () -> WebExtensionInitialLoadWaiter? { get }
+    var extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate { get }
 }
 
 // swiftlint:disable:next large_tuple
@@ -236,7 +238,15 @@ extension TabExtensionsBuilder {
             AutofillTabExtension(autofillUserScriptPublisher: userScripts.map(\.?.autofillScript),
                                  privacyConfigurationManager: dependencies.privacyFeatures.contentBlocking.privacyConfigurationManager,
                                  webTrackingProtectionPreferences: dependencies.webTrackingProtectionPreferences,
-                                 isBurner: args.isTabBurner)
+                                 isBurner: args.isTabBurner,
+                                 extensionsPromo: dependencies.extensionsAutofillDropdownPromoDelegate,
+                                 webExtensionManager: dependencies.webExtensionManagerProvider)
+        }
+        let selectionTools = add {
+            SelectionToolsTabExtension(subfeaturePublisher: userScripts.map(\.?.selectionToolsSubfeature),
+                                       availabilityPublisher: dependencies.selectionToolsAvailability,
+                                       contentPublisher: args.contentPublisher,
+                                       webViewPublisher: args.webViewFuture)
         }
         add {
             ContextMenuManager(contextMenuSubfeaturePublisher: userScripts.map(\.?.contextMenuSubfeature),
@@ -245,7 +255,9 @@ extension TabExtensionsBuilder {
                                isLoadedInSidebar: args.isTabLoadedInSidebar,
                                internalUserDecider: dependencies.featureFlagger.internalUserDecider,
                                aiChatMenuConfiguration: dependencies.aiChatMenuConfiguration,
-                               tld: dependencies.privacyFeatures.contentBlocking.tld)
+                               tld: dependencies.privacyFeatures.contentBlocking.tld,
+                               selectionToolsAvailabilityPublisher: dependencies.selectionToolsAvailability,
+                               selectionToolsEventPublisher: selectionTools.eventPublisher)
         }
         add {
             PopupHandlingTabExtension(tabsPreferences: args.tabsPreferences,

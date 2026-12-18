@@ -25,9 +25,11 @@ import Subscription
 struct SubscriptionSettingsHeaderStateTests {
 
     @available(iOS 16, macOS 13, *)
-    @Test("A subscription that no longer auto-renews shows the expiring state", .timeLimit(.minutes(1)), arguments: [false, true])
+    @Test("A subscription that no longer auto-renews shows the expiring state with its details", .timeLimit(.minutes(1)), arguments: [false, true])
     func notAutoRenewableIsExpiring(isTrial: Bool) {
-        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: isTrial, status: .notAutoRenewable) == .expiring)
+        let details = "Your subscription will expire on\nOctober 22, 2026."
+        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: isTrial, status: .notAutoRenewable, expiringDetails: details) == .expiring(details))
+        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: isTrial, status: .notAutoRenewable, expiringDetails: nil) == .expiring(nil))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -38,7 +40,7 @@ struct SubscriptionSettingsHeaderStateTests {
         nil
     ])
     func otherStatusesKeepActiveState(status: DuckDuckGoSubscription.Status?) {
-        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: false, status: status) == .subscribed)
-        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: true, status: status) == .trial)
+        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: false, status: status, expiringDetails: nil) == .subscribed)
+        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: true, status: status, expiringDetails: nil) == .trial)
     }
 }

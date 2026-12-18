@@ -50,8 +50,8 @@ extension StubbedNetworkTests {
             for try await _ in models.install("fr-en") {}
 
             let folder = try #require(models.installed().first { $0.id == "fr-en" }?.folder)
-            #expect(try String(contentsOf: folder.appendingPathComponent("hello.txt"), encoding: .utf8) == "hello")
-            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bundle.json", "hello.txt"])
+            #expect(try String(contentsOf: folder.appendingPathComponent("model.txt"), encoding: .utf8) == "hello")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bundle.json", "model.txt"])
         }
 
         @available(iOS 16, macOS 13, *)
@@ -60,7 +60,7 @@ extension StubbedNetworkTests {
             let models = try makeModels(manifest: manifest(decompressedHash: String(repeating: "0", count: 64)), file: zst)
             await models.refreshManifest()
 
-            await #expect(throws: TranslationModelsError.decompressedHashMismatch(file: "hello.txt")) {
+            await #expect(throws: TranslationModelsError.decompressedHashMismatch(file: "model.txt")) {
                 for try await _ in models.install("fr-en") {}
             }
             #expect(models.installed().isEmpty)
@@ -84,6 +84,15 @@ extension StubbedNetworkTests {
             await models.refreshManifest()
 
             await #expect(throws: TranslationModelsError.unknownPair("xx-en")) { for try await _ in models.install("xx-en") {} }
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a file role that would leave the pair's folder is rejected", .timeLimit(.minutes(1)))
+        func roleKeyThatLeavesFolderIsRejected() async throws {
+            let models = try makeModels(manifest: manifest(role: "../x"), file: zst)
+            await models.refreshManifest()
+
+            await #expect(throws: ModelStoreError.invalidName("../x.txt")) { for try await _ in models.install("fr-en") {} }
         }
 
         @available(iOS 16, macOS 13, *)
@@ -141,7 +150,54 @@ extension StubbedNetworkTests {
             #expect(offline.installed().map(\.id) == ["fr-en"])
         }
 
+        @available(iOS 16, macOS 13, *)
+        @Test("refreshing updates an installed pack the manifest lists another version of, off cellular and Low Data Mode",
+              .timeLimit(.minutes(1)), arguments: ["2.0", "0.9"])
+        func refreshUpdatesPackOfAnotherVersion(version: String) async throws {
+            let models = try makeModels(manifest: manifest(version: "1.0"), file: zst)
+            await models.refreshManifest()
+            for try await _ in models.install("fr-en") {}
+
+            serve(manifest: manifest(version: version), file: zst)
+            await models.refreshManifest()
+
+            try await wait { models.installed().first?.version == version }
+            #expect(fileRequests().first?.allowsExpensiveNetworkAccess == true)
+            #expect(fileRequests().last?.allowsExpensiveNetworkAccess == false)
+            #expect(fileRequests().last?.allowsConstrainedNetworkAccess == false)
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a failed update keeps the installed pack translatable", .timeLimit(.minutes(1)))
+        func failedUpdateKeepsInstalledPack() async throws {
+            let models = try makeModels(manifest: manifest(version: "1.0"), file: zst)
+            await models.refreshManifest()
+            for try await _ in models.install("fr-en") {}
+            let count = fileRequests().count
+
+            serve(manifest: manifest(version: "2.0"), file: zst, fileStatus: 500)
+            await models.refreshManifest()
+            try await wait { fileRequests().count > count }
+            try await wait { await !models.isDownloading("fr-en") }
+
+            #expect(models.installed().first?.version == "1.0")
+            #expect(models.installedPair("fr-en")?.version == "1.0")
+        }
+
         // MARK: - Helpers
+
+        /// Requests for model files, not the manifest.
+        private func fileRequests() -> [URLRequest] {
+            StubURLProtocol.requests.filter { $0.url?.lastPathComponent != "models.json" }
+        }
+
+        /// Polls `condition` for up to 2 seconds, and fails the test when it never holds.
+        private func wait(until condition: () async -> Bool) async throws {
+            for _ in 0..<200 where await !condition() {
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            try #require(await condition(), "Timed out waiting for a condition")
+        }
 
         private func makeModels(manifest: Data, file: Data) throws -> TranslationModels {
             StubURLProtocol.reset()
@@ -151,22 +207,23 @@ extension StubbedNetworkTests {
                                          session: .localModels(configuration: StubURLProtocol.configuration()))
         }
 
-        /// Serves `manifest` for models.json and `file` for every other URL.
-        private func serve(manifest: Data, file: Data) {
+        /// Serves `manifest` for models.json and `file`, with `fileStatus`, for every other URL.
+        private func serve(manifest: Data, file: Data, fileStatus: Int = 200) {
             StubURLProtocol.handler = { request in
-                let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (response, request.url!.lastPathComponent == "models.json" ? manifest : file)
+                let isManifest = request.url!.lastPathComponent == "models.json"
+                let response = HTTPURLResponse(url: request.url!, statusCode: isManifest ? 200 : fileStatus, httpVersion: nil, headerFields: nil)!
+                return (response, isManifest ? manifest : file)
             }
         }
 
         /// A manifest with one pair whose single file is `hello.txt.zst`.
-        private func manifest(pairID: String = "fr-en", compressed: Data? = nil, decompressedHash: String = helloSHA256) -> Data {
+        private func manifest(pairID: String = "fr-en", role: String = "model", version: String = "1", compressed: Data? = nil, decompressedHash: String = helloSHA256) -> Data {
             let compressed = compressed ?? zst
             let sha256 = SHA256.hash(data: compressed).map { String(format: "%02x", $0) }.joined()
             return Data("""
             {"schemaVersion": 1, "baseUrl": "https://models.test/", "models": {"\(pairID)": {
-              "sourceLanguage": "fr", "targetLanguage": "en", "version": "1", "totalBytes": \(compressed.count),
-              "files": {"model": {"path": "\(pairID)/hello.txt.zst", "bytes": \(compressed.count), "sha256": "\(sha256)",
+              "sourceLanguage": "fr", "targetLanguage": "en", "version": "\(version)", "totalBytes": \(compressed.count),
+              "files": {"\(role)": {"path": "\(pairID)/hello.txt.zst", "bytes": \(compressed.count), "sha256": "\(sha256)",
                                   "decompressedSize": 5, "decompressedHash": "\(decompressedHash)"}}}}}
             """.utf8)
         }

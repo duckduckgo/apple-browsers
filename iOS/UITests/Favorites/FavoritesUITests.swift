@@ -22,8 +22,11 @@ import UITestingSupport
 
 final class FavoritesUITests: UITestCase {
 
-    override var additionalLaunchEnvironment: [String: String] {
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+    override var additionalLaunchProfile: [String: Any] {
+        [
+            "debug.disableAnimations": true,
+            "settings.keyboard.onNewTab": false,
+        ]
     }
 
     override func setUpWithError() throws {
@@ -48,7 +51,7 @@ final class FavoritesUITests: UITestCase {
 
         XCTContext.runActivity(named: "Open the favorite from the new-tab page") { _ in
             app.openNewTab()
-            app.buttons["UnifiedToggleInput.Button.Dismiss"].tapWhenHittable(in: app)
+            app.dismissAddressBarEditing()
             XCTAssertTrue(
                 favorite.wait(
                     for: NSPredicate(format: "isHittable == true AND isEnabled == true"),
@@ -83,7 +86,7 @@ final class FavoritesUITests: UITestCase {
 
         XCTContext.runActivity(named: "Verify the favorite is absent from the new-tab page") { _ in
             app.openNewTab()
-            app.buttons["UnifiedToggleInput.Button.Dismiss"].tapWhenHittable(in: app)
+            app.dismissAddressBarEditing()
             XCTAssertTrue(
                 favorite.wait(
                     for: NSPredicate(format: "exists == false"),

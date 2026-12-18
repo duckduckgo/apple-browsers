@@ -26,6 +26,8 @@ import WebKit
 
 @MainActor
 protocol WebViewContextMenuDelegate: AnyObject {
+    /// A right-click or Control-click is about to reach the page, which may select the word or link under it.
+    func webViewWillReceiveContextClick(_ webView: WebView)
     func webView(_ webView: WebView, willOpenContextMenu menu: NSMenu, with event: NSEvent)
     func webView(_ webView: WebView, didCloseContextMenu menu: NSMenu, with event: NSEvent?)
 }
@@ -52,6 +54,12 @@ final class WebView: WKWebView {
     weak var zoomLevelDelegate: WebViewZoomLevelDelegate?
 
     let interactionEventsPublisher = PassthroughSubject<WebViewInteractionEvent, Never>()
+    /// Whether the page's context menu is open. `contextMenuDelegate` has only one place, which the tab's context menu
+    /// manager takes.
+    @Published private(set) var isContextMenuOpen = false
+    /// The pinch zoom may have changed: gestures and `setMagnification(_:centeredAt:)` change `magnification` without
+    /// key-value observing.
+    let magnificationChangePublisher = PassthroughSubject<Void, Never>()
     private let featureFlagger: FeatureFlagger
     private let privacyConfig: PrivacyConfiguration
     /// Whether the web view shares its user content controller, and so its user scripts, with other web
@@ -248,16 +256,42 @@ final class WebView: WKWebView {
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
         contextMenuDelegate?.webView(self, willOpenContextMenu: menu, with: event)
+        isContextMenuOpen = true
     }
 
     override func didCloseMenu(_ menu: NSMenu, with event: NSEvent?) {
         super.didCloseMenu(menu, with: event)
         contextMenuDelegate?.webView(self, didCloseContextMenu: menu, with: event)
+        isContextMenuOpen = false
+    }
+
+    // MARK: - Magnification
+
+    override var magnification: CGFloat {
+        didSet { magnificationChangePublisher.send() }
+    }
+
+    override func setMagnification(_ magnification: CGFloat, centeredAt point: CGPoint) {
+        super.setMagnification(magnification, centeredAt: point)
+        magnificationChangePublisher.send()
+    }
+
+    override func magnify(with event: NSEvent) {
+        super.magnify(with: event)
+        magnificationChangePublisher.send()
+    }
+
+    override func smartMagnify(with event: NSEvent) {
+        super.smartMagnify(with: event)
+        magnificationChangePublisher.send()
     }
 
     // MARK: - Events
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            contextMenuDelegate?.webViewWillReceiveContextClick(self)
+        }
         if shouldApplyControlClickFix(for: event),
             let modifierReleased  = NSEvent.keyEvent(with: .flagsChanged,
                                                 location: event.locationInWindow,
@@ -281,6 +315,11 @@ final class WebView: WKWebView {
 
         super.mouseDown(with: event)
         interactionEventsPublisher.send(.mouseDown(event))
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        contextMenuDelegate?.webViewWillReceiveContextClick(self)
+        super.rightMouseDown(with: event)
     }
 
     override func otherMouseDown(with event: NSEvent) {

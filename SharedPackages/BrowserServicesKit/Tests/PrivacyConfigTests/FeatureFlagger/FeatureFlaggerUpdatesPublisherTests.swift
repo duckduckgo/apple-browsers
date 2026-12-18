@@ -101,7 +101,8 @@ final class FeatureFlaggerUpdatesPublisherTests: XCTestCase {
             privacyConfigManager: privacyConfigManager,
             localOverrides: overrides,
             experimentManager: nil,
-            for: TestFeatureFlag.self
+            for: TestFeatureFlag.self,
+            clearOverridesForNonInternalUser: true
         )
 
         var updateCount = 0

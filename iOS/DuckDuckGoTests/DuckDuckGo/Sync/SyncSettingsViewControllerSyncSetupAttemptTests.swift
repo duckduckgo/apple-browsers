@@ -497,6 +497,23 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Device auth letting the user through within the grace period is sent as device_auth_grace_period true",
+          .timeLimit(.minutes(1)))
+    func deviceAuthPassedWithinGracePeriod() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+
+        vc.syncSetupDeviceAuthPassed(withinGracePeriod: true)
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.parameters["feature.data.ext.device_auth_grace_period"] == "true")
+        #expect(event.parameters["feature.data.ext.device_auth_shown"] == "false")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Scanning, showing and entering a code record code_entry and code_screen in order", .timeLimit(.minutes(1)))
     func codeScreens() throws {
         let vc = makeViewController(source: Constants.settingsPage)
@@ -791,6 +808,7 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         }
         #expect(connectionController.syncCodeEnteredCalls.first?.codeSource == .deepLink)
         #expect(attempt.steps == [.started, .deviceAuth])
+        #expect(attempt.deviceAuthGracePeriod == false)
         #expect(wideEvent.completions.isEmpty)
     }
 
@@ -807,6 +825,7 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.status == .cancelled)
         #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
         #expect(event.parameters["feature.data.ext.steps"] == "started,device_auth")
+        #expect(event.parameters["feature.data.ext.device_auth_grace_period"] == nil)
         #expect(try startedAttempt().contextData.name == "deep_link")
     }
 

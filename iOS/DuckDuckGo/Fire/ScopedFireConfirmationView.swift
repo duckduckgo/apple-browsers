@@ -76,7 +76,7 @@ struct ScopedFireConfirmationView: View {
         Button(action: viewModel.cancel) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(ToolbarButtonStyle(isClose: true))
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityIdentifier("Fire.Confirmation.Button.Close")
     }
     
@@ -99,42 +99,19 @@ struct ScopedFireConfirmationView: View {
         Button(action: action) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.options)
         }
-        .buttonStyle(ToolbarButtonStyle(isClose: false))
+        .buttonStyle(SettingsButtonStyle())
         .accessibilityLabel(UserText.scopedFireConfirmationSettingsButton)
         .accessibilityIdentifier("Fire.Confirmation.Button.Settings")
     }
 
-    /// 44pt circle like default iOS buttons. On iOS 26+ the close button adopts the native glass look;
-    /// earlier versions keep the filled circle. The settings button has no resting background so close stays first in the hierarchy.
-    private struct ToolbarButtonStyle: ButtonStyle {
-        let isClose: Bool
-        @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
+    /// The close button's 44pt circle, with no resting background so close stays first in the hierarchy.
+    private struct SettingsButtonStyle: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
-            background(for: configuration)
-                .contentShape(Circle())
-        }
-
-        @ViewBuilder
-        private func background(for configuration: Configuration) -> some View {
-            if #available(iOS 26.0, *), isClose, !reduceTransparency {
-                label(configuration, color: .icons)
-                    .glassEffect(.regular.interactive(), in: Circle())
-            } else {
-                label(configuration, color: .iconsSecondary)
-                    .background(backgroundColor(isPressed: configuration.isPressed), in: Circle())
-            }
-        }
-
-        private func label(_ configuration: Configuration, color: DesignSystemColor) -> some View {
             configuration.label
-                .foregroundColor(Color(designSystemColor: color))
+                .foregroundColor(Color(designSystemColor: .iconsSecondary))
                 .frame(width: Constants.toolbarButtonSize, height: Constants.toolbarButtonSize)
-        }
-
-        private func backgroundColor(isPressed: Bool) -> Color {
-            if isPressed { return Color(designSystemColor: .controlsFillTertiary) }
-            return isClose ? Color(designSystemColor: .controlsFillPrimary) : .clear
+                .background(configuration.isPressed ? Color(designSystemColor: .controlsFillTertiary) : .clear, in: Circle())
+                .contentShape(Circle())
         }
     }
 

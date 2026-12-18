@@ -210,6 +210,33 @@ final class ModalPromptCoordinationManagerPromoQueueTests {
         #expect(promoQueueLeaseArbiter.snapshot.modalOwnershipIdentity == lease.ownershipIdentity)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A prompt no longer wanted when its presentation runs releases the lease without presenting", .timeLimit(.minutes(1)))
+    func whenPromptIsNoLongerWantedAtPresentationThenNothingIsPresented() throws {
+        cooldownManagerMock.cooldownInfoToReturn = .notInCoolDown
+        let provider = MockModalPromptProvider()
+        sut = ModalPromptCoordinationManager(
+            providers: [provider],
+            cooldownManager: cooldownManagerMock,
+            onboardingStatusProvider: MockContextualOnboardingStatusProvider(hasSeenOnboarding: true),
+            modalPromptScheduling: schedulerMock,
+            promptExposureReporter: MockPromptExposureReporter()
+        )
+        var stillWanted = true
+        sut.presentModalPromptIfNeeded(from: presenterMock, with: try acquireModalLease()) { stillWanted }
+        #expect(sut.runOnceModalPromptCloses {})
+
+        stillWanted = false
+        schedulerMock.executeScheduledBlock()
+
+        #expect(!presenterMock.didCallPresent)
+        #expect(!provider.didCallDidPresentModal)
+        #expect(!cooldownManagerMock.didCallRecordLastPromptPresentationTimestamp)
+        #expect(sut.modalAttemptPhase == .idle)
+        #expect(!promoQueueLeaseArbiter.snapshot.hasModalLease)
+        #expect(!sut.isModalPromptPending)
+    }
+
     @available(iOS 16, *)
     @Test("Deallocated Presented Root Releases The Modal Lease", .timeLimit(.minutes(1)))
     func whenPresentedRootIsDeallocatedThenReconciliationReleasesLease() throws {

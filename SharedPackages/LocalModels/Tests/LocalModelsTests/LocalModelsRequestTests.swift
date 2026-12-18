@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import CryptoKit
 import Foundation
 import Testing
 @testable import LocalModels
@@ -44,6 +45,24 @@ extension StubbedNetworkTests {
         }
 
         @available(iOS 16, macOS 13, *)
+        @Test("a policy that disallows expensive networks keeps downloads off cellular and Low Data Mode", .timeLimit(.minutes(1)))
+        func restrictedPolicyBlocksExpensiveNetworks() async throws {
+            let request = try await installRequest(policy: DownloadPolicy(allowsExpensiveNetwork: false))
+
+            #expect(!request.allowsExpensiveNetworkAccess)
+            #expect(!request.allowsConstrainedNetworkAccess)
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("the default policy downloads on any network", .timeLimit(.minutes(1)))
+        func defaultPolicyAllowsExpensiveNetworks() async throws {
+            let request = try await installRequest(policy: DownloadPolicy())
+
+            #expect(request.allowsExpensiveNetworkAccess)
+            #expect(request.allowsConstrainedNetworkAccess)
+        }
+
+        @available(iOS 16, macOS 13, *)
         @Test("sha256Hex streams a file", .timeLimit(.minutes(1)))
         func sha256OfFile() throws {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -51,6 +70,25 @@ extension StubbedNetworkTests {
             defer { try? FileManager.default.removeItem(at: url) }
 
             #expect(try FileHash.sha256Hex(of: url) == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
+        }
+
+        /// The request of a one-file install made with `policy`.
+        private func installRequest(policy: DownloadPolicy) async throws -> URLRequest {
+            let data = Data("aaa".utf8)
+            StubURLProtocol.reset()
+            StubURLProtocol.handler = { request in
+                (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, data)
+            }
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let store = try ModelStore(root: root, session: .localModels(configuration: StubURLProtocol.configuration()))
+            let file = ModelFile(name: "a.bin",
+                                 url: URL(string: "https://models.test/a.bin")!,
+                                 size: Int64(data.count),
+                                 sha256: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined())
+
+            for try await _ in store.install(ModelBundle(id: "fr-en", version: "1", files: [file]), policy: policy) {}
+
+            return try #require(StubURLProtocol.requests.first)
         }
     }
 }

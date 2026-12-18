@@ -75,9 +75,11 @@ final class AddressBarSharedTextState: ObservableObject {
     /// per-type lists above are derived from this list for the image-side and submit-side code
     /// paths that already work with one type at a time.
     @Published private(set) var aiChatPanelAttachments: [AIChatPanelAttachment] = []
+    private(set) var resetCount = 0
 
     /// The Duck.ai model and effort picked on this tab, kept until a prompt is sent. In memory only.
     private(set) var aiChatModelPick: DuckAIModelPick = .empty
+    var filledPromptSuggestion: PromptSuggestionRef?
 
     /// Resets the shared state to initial values.
     /// - Parameter clearingDuckAIState: Pass `false` from tab-switch restore paths. Tab switches must not
@@ -88,6 +90,7 @@ final class AddressBarSharedTextState: ObservableObject {
     ///   navigation semantics for callers that do want a full reset.
     func reset(clearingDuckAIState: Bool = true) {
         guard clearingDuckAIState else { return }
+        resetCount += 1
         text = ""
         selectionRange = NSRange(location: 0, length: 0)
         hasUserInteractedWithText = false
@@ -198,6 +201,7 @@ final class AddressBarSharedTextState: ObservableObject {
             hasUserInteractedWithTextAfterSwitchingModes = true
         }
 
+        if newText.isEmpty { filledPromptSuggestion = nil }
         text = newText
         selectionRange = selectionRange.clamped(toTextLength: newText.count)
     }

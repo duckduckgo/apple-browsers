@@ -56,7 +56,11 @@ class MockTabPreviewsSource: TabPreviewsSource {
         return totalStoredPreviewsReturnValue
     }
 
+    /// Every tab switcher cell configuration asks for a preview, so this counts cell reconfigurations.
+    private(set) var previewRequestCount = 0
+
     func preview(for tab: DuckDuckGo.Tab) -> UIImage? {
+        previewRequestCount += 1
         return nil
     }
 

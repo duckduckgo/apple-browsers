@@ -11,11 +11,14 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import time
 import urllib.parse
 
 from . import env
+from .device import flat_profile
 from .env import Failed
+from .vt import note_gap, vtrace
 
 IDS = {
     "iphone": dict(dismiss="id=UnifiedToggleInput.Button.Dismiss", fire="id=Browser.Toolbar.Button.Fire",
@@ -27,6 +30,7 @@ IDS = {
 # The tab switcher ships in two layouts that alternate between runs.
 NEW_TAB = ['role=button label="New Tab"', 'label="Add 24"']
 DONE = ["id=TabSwitcher.Button.Done", 'role=button label="Done"']
+SETTINGS_DONE = "id=Settings.Button.Done"
 FIXTURE_TAB = 'label="Open \\"verify-ios fixture\\" at 127.0.0.1" nth=0'
 
 
@@ -43,12 +47,78 @@ def tap_first_present(ios, locators, timeout=1.5):
 
 
 # ---------------------------------------------------------------- session and pages
-def fresh_start(ios):
+# The launch profile keys each onboarding start sets. The restore prompt shows only to returning users.
+ONBOARDING = {
+    "newUser": {"debug.onboarding.userType": "newUser", "debug.onboarding.forceRestorePromptEligible": False},
+    "returningUser": {"debug.onboarding.userType": "returningUser", "debug.onboarding.forceRestorePromptEligible": False},
+    "returningUserRestore": {"debug.onboarding.userType": "returningUser",
+                             "debug.onboarding.forceRestorePromptEligible": True},
+}
+# Only fresh_start sets these: check rejects them in a proof's PROFILE.
+ONBOARDING_KEYS = frozenset(k for start in ONBOARDING.values() for k in start)
+# What each onboarding start shows first, once the intro's typing animation has finished: the button's key in the
+# app's Localizable table, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
+ONBOARDING_INTRO = {"newUser": "onboarding.intro.cta", "returningUser": "onboarding.intro.cta.skip",
+                    "returningUserRestore": "onboarding.restore.prompt.restore.cta"}
+CATALOG = "iOS/DuckDuckGo/UserInterfaceResources/Localizable.xcstrings"
+
+
+def app_string(key, language="en"):
+    """The app's text for a Localizable `key` in `language`: from the built app's compiled strings when there is one,
+    else from this checkout's String Catalog. Falls back to English when the language has no translation."""
+    catalog = None
+    for lang in dict.fromkeys([language, language.split("-")[0], "en"]):
+        path = f"{env.APP}/{lang}.lproj/Localizable.strings"
+        if os.path.exists(path):
+            p = env.run(["plutil", "-convert", "json", "-o", "-", path])
+            strings = json.loads(p.stdout) if p.returncode == 0 else {}
+            if key in strings:
+                return strings[key]
+        if catalog is None:
+            path = f"{env.ROOT}/{CATALOG}"
+            catalog = {}
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as f:
+                    catalog = json.load(f).get("strings", {})
+        unit = catalog.get(key, {}).get("localizations", {}).get(lang, {}).get("stringUnit", {})
+        if unit.get("value"):
+            return unit["value"]
+        if lang == "en" and key in catalog and "en" not in catalog[key].get("localizations", {}):
+            return key
+    raise Failed(f"no app string {key!r} for language {language!r}")
+
+
+def onboarding_intro(ios, start):
+    """Locator for the first button of an onboarding start's intro, in the proof's language. `role=button` because
+    each button also exposes a static text with the same label: a bare label can match both after a relaunch."""
+    return "role=button label=" + shlex.quote(app_string(ONBOARDING_INTRO[start], ios.language["language"]))
+
+
+def fresh_start(ios, onboarding=None):
     """Known state: reinstalled app, onboarding skipped, pinned flags, default capture conditions (light, default text
     size, portrait, live status bar), one blank tab (or the proof's PROFILE), address bar not focused.
-    (A fresh tab sometimes opens with the bar focused and sometimes not; this always leaves it unfocused.)"""
-    ios.reset()
+    (A fresh tab sometimes opens with the bar focused and sometimes not; this always leaves it unfocused.)
+
+    `onboarding` ("newUser", "returningUser", "returningUserRestore") starts on the onboarding intro instead, as that
+    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md."""
+    if onboarding is not None and onboarding not in ONBOARDING:
+        raise ValueError(f"fresh_start: onboarding must be one of {sorted(ONBOARDING)} or None, not {onboarding!r}")
+    for key in ONBOARDING_KEYS:   # an earlier fresh_start's choice; check rejects them in PROFILE
+        ios.profile.pop(key, None)
+    if onboarding:
+        flat = flat_profile(ios.profile)
+        if "onboardingCompleted" in flat:
+            raise ValueError(f"fresh_start(onboarding={onboarding!r}) shows onboarding: take onboardingCompleted out "
+                             "of PROFILE")
+        if onboarding == "returningUserRestore" and flat.get("debug.onboarding.flowType") == "duckAI":
+            raise ValueError("the Duck.ai onboarding flow never shows the restore prompt: use onboarding="
+                             "\"returningUser\" with debug.onboarding.flowType duckAI")
+    ios.profile.update(ONBOARDING.get(onboarding, {}))
+    ios.reset(onboarding=bool(onboarding))
     ios.default_capture_conditions()
+    if onboarding:
+        ios.wait(onboarding_intro(ios, onboarding), "visible", 30)
+        return
     dismiss_address_bar(ios)
     ios.expect_keyboard(shown=False)
 
@@ -94,7 +164,7 @@ def open_url(ios, url, wait_for=None):
 
 def open_fixture(ios, token):
     """Load the skill's fixture page with `token` through the address bar, and wait until its text is readable."""
-    open_url(ios, ios.fixture_url(token), wait_for=f'label="token: {token}"')
+    open_url(ios, ios.fixture_url(token), wait_for=f'contains="{token}"')
 
 
 def dismiss_address_bar(ios):
@@ -364,7 +434,7 @@ def duckai_storage(ios, needles):
 # chat docks beside the page, iPhone uses the floating native input with Fire beside it (`aiChatTabHandoffImprovements`,
 # which CONTEXTUAL_IDS["iphone"]["fire"] relies on), and page attachment is manual (the default).
 # Proofs copy it (`FLAGS = {**steps.CONTEXTUAL_FLAGS}`) so an override never leaks into another proof in the same run.
-CONTEXTUAL_FLAGS = {"contextualDuckAIMode": True, "aiChatChromeShortcutIPad": True, "aiChatChromeMenuButtonIPad": True,
+CONTEXTUAL_FLAGS = {"contextualDuckAIMode": True, "aiChatChromeMenuButtonIPad": True,
                     "ipadAIChatContextSidebar": True, "aiChatContextualUnifiedToggleInput": True,
                     "aiChatContextualFloatingInput": True, "aiChatTabHandoffImprovements": True,
                     "aiChatAutoAttachContextByDefault": False}
@@ -458,7 +528,7 @@ BROWSING_MENU = {"iphone": "id=Browser.Toolbar.Button.Menu", "ipad": "id=Browser
 PASSCODE_FIELD = 'app=springboard id="Passcode field"'
 CAMERA_PROMPT = 'app=springboard role=alert contains="access your camera"'
 SYNC_DEV_PROFILE = {"debug.syncEnvironment": "Development"}
-SYNC_FLAGS = {"syncImprovedPairingFlow": True, "syncCanUseV2ConnectFlow": True, "syncCanShowV2ConnectCode": True}
+SYNC_FLAGS = {"syncCanUseV2ConnectFlow": True, "syncCanShowV2ConnectCode": True}
 
 
 def open_settings(ios):
@@ -467,9 +537,9 @@ def open_settings(ios):
     dismiss_address_bar(ios)
     ios.tap(BROWSING_MENU[ios.device])
     ios.tap('role=button label="Settings"')
-    if not ios.exists('role=button label="Done"', 5):
+    if not ios.exists(SETTINGS_DONE, 5):
         ios.tap('role=button label="Settings"')
-    ios.wait('role=button label="Done"', "visible", 10)
+    ios.wait(SETTINGS_DONE, "visible", 10)
 
 
 def open_sync_settings(ios):
@@ -569,13 +639,13 @@ def close_settings(ios):
     """From Settings or a screen one level inside it (Sync & Backup): back, then Done, to the browser."""
     if ios.exists("id=BackButton", 1):
         ios.tap("id=BackButton")
-    ios.wait('role=button label="Done"', "visible", 10)
+    ios.wait(SETTINGS_DONE, "visible", 10)
     try:
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     except Failed as e:
         if runner_code(e) != "MATCHES_CHANGED":
             raise
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     ios.wait("id=searchEntry", "exists", 10)
 
 
@@ -601,3 +671,61 @@ def recover_with_code(ios, code):
             return False
     raise Failed("recovery showed neither the success screen nor \"Sync failed.\" within 60 s",
                  runner=dict(code="TIMEOUT"))
+
+
+# ---------------------------------------------------------------- tracing (no effect outside a traced device run)
+NOT_STEPS = {"ids"}   # helpers that take `ios` but aren't a user action
+
+
+def _feature_maps():
+    """{step name: feature map name} from ../../features/. A step belongs to the feature whose step bullets
+    ("- **Send.** `steps.send_duckai_prompt(ios, prompt)` …") name it, preferring a map that writes it as a call;
+    otherwise to shared-steps when shared-steps.md documents it. A step no map names has no entry."""
+    folder = os.path.join(env.SKILL, "features")
+    called, named, shared = {}, {}, set()
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not name.endswith(".md") or name == "README.md":
+            continue
+        with open(os.path.join(folder, name)) as f:
+            text = f.read()
+        if name == "shared-steps.md":
+            shared.update(re.findall(r"steps\.(\w+)", text))
+            for bullet in re.findall(r"^- `.*", text, re.M):   # "- `tab_count`, `expect_tab_count`: …"
+                shared.update(re.findall(r"`(\w+)`", bullet.split(":", 1)[0]))
+            continue
+        for bullet in re.findall(r"^- \*\*.*(?:\n  .*)*", text, re.M):
+            for step in re.findall(r"steps\.(\w+)\(", bullet):
+                called.setdefault(step, name[:-3])
+            for step in re.findall(r"steps\.(\w+)", bullet):
+                named.setdefault(step, name[:-3])
+    return {**{step: "shared-steps" for step in shared}, **named, **called}
+
+
+def _traced_step(fn, maps):
+    import functools
+
+    @functools.wraps(fn)
+    def step(*args, **kw):
+        if vtrace.current() is None:
+            return fn(*args, **kw)
+        if not vtrace.inside("step"):   # a step called by another step is part of that one
+            vtrace.count("step_call", step=fn.__name__)
+        with vtrace.span("step", fn.__name__, map=maps.get(fn.__name__)):
+            try:
+                return fn(*args, **kw)
+            except Exception as e:
+                note_gap(e)
+                raise
+    return step
+
+
+def _trace_steps():
+    import inspect
+    maps = _feature_maps()
+    for name, fn in list(globals().items()):
+        if (inspect.isfunction(fn) and fn.__module__ == __name__ and not name.startswith("_") and name not in NOT_STEPS
+                and list(inspect.signature(fn).parameters)[:1] == ["ios"]):
+            globals()[name] = _traced_step(fn, maps)
+
+
+_trace_steps()

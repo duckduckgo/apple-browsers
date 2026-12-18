@@ -1,0 +1,87 @@
+name: Measure the iOS app size
+description: Measure or restore the Universal IPA size for an iOS Release archive
+inputs:
+  archive-path:
+    description: Path to the Release archive on the Mac runner
+    required: true
+  cache-path:
+    description: Workspace-relative path to the size report cache file
+    required: true
+outputs:
+  report:
+    description: Validated Universal size report as JSON
+    value: ${{ steps.cached-main-size.outputs.report || steps.measure-app.outputs.report }}
+  sha:
+    description: Commit of the measured Release build
+    value: ${{ steps.size-build.outputs.sha }}
+  base-sha:
+    description: Tested base commit for a pull request
+    value: ${{ steps.size-build.outputs.base-sha }}
+  cache-identity:
+    description: Hash of the size report build settings
+    value: ${{ steps.size-build.outputs.cache-identity }}
+  cache-key:
+    description: Exact main baseline cache key
+    value: ${{ steps.size-build.outputs.cache-key }}
+runs:
+  using: composite
+  steps:
+    - name: Identify the Release build for size measurement
+      id: size-build
+      continue-on-error: true
+      shell: bash
+      working-directory: iOS
+      run: bash scripts/prepare_app_size_report.sh build
+
+    - name: Restore the main report from the Mac runner cache
+      id: main-size-cache
+      if: github.ref == 'refs/heads/main' && steps.size-build.outputs.cache-key != ''
+      uses: actions/cache/restore@v5
+      continue-on-error: true
+      with:
+        key: ${{ steps.size-build.outputs.cache-key }}
+        path: ${{ inputs.cache-path }}
+
+    - name: Report the cached main size
+      id: cached-main-size
+      if: steps.main-size-cache.outputs.cache-hit == 'true'
+      continue-on-error: true
+      shell: bash
+      working-directory: .
+      env:
+        IOS_SIZE_CACHE_PATH: ${{ inputs.cache-path }}
+        BUILD_IDENTITY: ${{ steps.size-build.outputs.cache-identity }}
+        IOS_SIZE_SHA: ${{ steps.size-build.outputs.sha }}
+      run: bash iOS/scripts/prepare_app_size_report.sh restore
+
+    - name: Measure the Release app size
+      id: measure-app
+      if: steps.size-build.outputs.cache-key != '' && steps.cached-main-size.outputs.cache-ready != 'true'
+      continue-on-error: true
+      env:
+        IOS_SIZE_BUILD_INFO: ${{ steps.size-build.outputs.build-info }}
+        IOS_SIZE_ARCHIVE_PATH: ${{ inputs.archive-path }}
+      shell: bash
+      working-directory: iOS
+      run: bash scripts/measure_app_size.sh "$IOS_SIZE_ARCHIVE_PATH"
+
+    - name: Prepare the main size report
+      id: main-report
+      if: github.ref == 'refs/heads/main' && steps.measure-app.outputs.report != ''
+      continue-on-error: true
+      shell: bash
+      working-directory: .
+      env:
+        IOS_SIZE_CACHE_PATH: ${{ inputs.cache-path }}
+        BUILD_IDENTITY: ${{ steps.size-build.outputs.cache-identity }}
+        IOS_SIZE_SHA: ${{ steps.size-build.outputs.sha }}
+        IOS_SIZE_REPORT: ${{ steps.measure-app.outputs.report }}
+      run: bash iOS/scripts/prepare_app_size_report.sh main
+
+    - name: Cache the main report on the Mac runners
+      if: steps.main-report.outputs.cache-ready == 'true'
+      uses: actions/cache/save@v5
+      continue-on-error: true
+      with:
+        key: ${{ steps.size-build.outputs.cache-key }}
+        path: ${{ inputs.cache-path }}

@@ -121,8 +121,7 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
             "optoutFailed": false,
             "consentReloadLoop": false,
             "consentHeuristicEnabled": true,
-            "cpmStage": "popup_found",
-            "cpmQueueSize": 0
+            "cpmStage": "popup_found"
         ]
         let message = createMessage(method: "refreshCpmDashboardState", params: [
             "tabId": NSNumber(value: 42),

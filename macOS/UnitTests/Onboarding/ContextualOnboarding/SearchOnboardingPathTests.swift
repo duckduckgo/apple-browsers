@@ -59,7 +59,7 @@ struct SearchOnboardingPathTests {
         progress.markSeen(.highFive)
         let tab = await Tab(content: .newtab)
 
-        #expect(sut.dialog(for: tab) == .next(.subscriptionUpsell))
+        #expect(sut.dialog(for: tab) == .next(.subscriptionUpsell(.standard)))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -82,7 +82,7 @@ struct SearchOnboardingPathTests {
         let newTab = await Tab(content: .newtab)
 
         #expect(sut.dialog(for: duckAITab) == .none)
-        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell))
+        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell(.standard)))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -191,8 +191,8 @@ struct SearchOnboardingPathTests {
     func gotItOnEndingDialogs() {
         subscriptionManager.hasAppStoreProductsAvailable = true
 
-        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell))
-        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell) == .completed)
+        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell(.standard)))
+        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell(.standard)) == .completed)
     }
 
     @available(iOS 16, macOS 13, *)

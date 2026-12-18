@@ -48,6 +48,9 @@ protocol TabSwitcherDelegate: AnyObject {
     /// Called when the tab switcher requests to open a new tab in AI Chat mode
     func tabSwitcherDidRequestAIChatTab(tabSwitcher: TabSwitcherViewController)
 
+    var tabSwitcherSupportsAIChatDrafts: Bool { get }
+    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab])
+
     func tabSwitcherDidRequestNewChatFromLongPressMenu(tabSwitcher: TabSwitcherViewController)
 
     /// Opens an existing chat in a new tab.

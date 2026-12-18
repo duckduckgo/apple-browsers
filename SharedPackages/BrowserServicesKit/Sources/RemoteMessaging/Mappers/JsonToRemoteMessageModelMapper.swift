@@ -70,6 +70,7 @@ private enum AttributesKey: String, CaseIterable {
     case isDuckAiEnabled
     case triedDuckAiDuringOnboarding
     case isDuckAiBoostActive
+    case isWebExtensionsInstalled
 
     func matchingAttribute(jsonMatchingAttribute: AnyDecodable) -> MatchingAttribute {
         switch self {
@@ -123,6 +124,7 @@ private enum AttributesKey: String, CaseIterable {
         case .isDuckAiEnabled: return IsDuckAIEnabledMatchingAttribute(jsonMatchingAttribute: jsonMatchingAttribute)
         case .triedDuckAiDuringOnboarding: return TriedDuckAIDuringOnboardingMatchingAttribute(jsonMatchingAttribute: jsonMatchingAttribute)
         case .isDuckAiBoostActive: return IsDuckAIBoostActiveMatchingAttribute(jsonMatchingAttribute: jsonMatchingAttribute)
+        case .isWebExtensionsInstalled: return IsWebExtensionsInstalledMatchingAttribute(jsonMatchingAttribute: jsonMatchingAttribute)
         }
     }
 }

@@ -67,15 +67,6 @@ class AIChatMenuConfigurationTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testShouldDisplayApplicationMenuShortcut() {
-        remoteSettings.isAIChatEnabled = true
-        mockStorage.isAIFeaturesEnabled = true
-        featureFlagger.featuresStub["aiChatMainMenuShortcut"] = true
-        let result = configuration.shouldDisplayApplicationMenuShortcut
-
-        XCTAssertTrue(result, "Application menu shortcut should be displayed when AI Chat is enabled.")
-    }
-
     func testShouldDisplayAddressBarShortcut() {
         mockStorage.showShortcutInAddressBar = true
         let result = configuration.shouldDisplayAddressBarShortcut
@@ -175,16 +166,6 @@ class AIChatMenuConfigurationTests: XCTestCase {
         let result = configuration.shouldDisplayAddressBarShortcut
 
         XCTAssertTrue(result, "Address bar shortcut should be displayed when both remote flag and storage are true.")
-    }
-
-    func testShouldDisplayApplicationMenuShortcutWhenRemoteFlagAndStorageAreTrue() {
-        remoteSettings.isAIChatEnabled = true
-        mockStorage.isAIFeaturesEnabled = true
-        featureFlagger.featuresStub["aiChatMainMenuShortcut"] = true
-
-        let result = configuration.shouldDisplayApplicationMenuShortcut
-
-        XCTAssertTrue(result, "Application menu shortcut should be displayed when AI Chat is enabled remotely and locally.")
     }
 
     func testShouldDisplayNewTabPageShortcutWhenStorageIsTrue() {
@@ -323,6 +304,18 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         }
     }
 
+    var showSelectionTools: Bool = true {
+        didSet {
+            showSelectionToolsSubject.send(showSelectionTools)
+        }
+    }
+
+    var showSelectionToolsExpanded: Bool = true {
+        didSet {
+            showSelectionToolsExpandedSubject.send(showSelectionToolsExpanded)
+        }
+    }
+
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
@@ -342,6 +335,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     private var openAIChatInSidebarSubject = PassthroughSubject<Bool, Never>()
     private var shouldAutomaticallySendPageContextSubject = PassthroughSubject<Bool, Never>()
     private var showSearchAndDuckAIToggleSubject = PassthroughSubject<Bool, Never>()
+    private var showSelectionToolsSubject = PassthroughSubject<Bool, Never>()
+    private var showSelectionToolsExpandedSubject = PassthroughSubject<Bool, Never>()
 
     var isAIFeaturesEnabledPublisher: AnyPublisher<Bool, Never> {
         isAIFeaturesEnabledSubject.eraseToAnyPublisher()
@@ -375,6 +370,14 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         showSearchAndDuckAIToggleSubject.eraseToAnyPublisher()
     }
 
+    var showSelectionToolsPublisher: AnyPublisher<Bool, Never> {
+        showSelectionToolsSubject.eraseToAnyPublisher()
+    }
+
+    var showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> {
+        showSelectionToolsExpandedSubject.eraseToAnyPublisher()
+    }
+
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         pageSummariesModelSubject.eraseToAnyPublisher()
     }
@@ -389,6 +392,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = false
         shouldAutomaticallySendPageContext = false
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false

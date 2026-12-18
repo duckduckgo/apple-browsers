@@ -220,6 +220,7 @@ public enum SubscriptionPurchaseFlowPath: String, CaseIterable {
 extension SubscriptionURL {
     public enum FeaturePage {
         public static let winback = "winback"
+        public static let duckai = "duckai"
     }
 
     public enum PlanChangeParameter {

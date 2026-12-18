@@ -259,6 +259,13 @@ class VMResetRecordTests(unittest.TestCase):
         self.assertEqual(json.loads(read(os.path.join(d, "reset.json"))),
                          dict(where="vm-1", checks={"app stopped": True}, kept=[]))
 
+    def test_kept_lines_say_what_the_reset_left_on_purpose(self):
+        d = tempfile.mkdtemp()
+        out = "check\tapp stopped\tok\nkept\tthe VPN's group containers\n27.2.1\tX\n"
+        subprocess.run([sys.executable, "-I", os.path.join(SKILL, "scripts", "vhelp.py"), "reset-record", d, "vm-1"],
+                       input=out, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(read(os.path.join(d, "reset.json")))["kept"], ["the VPN's group containers"])
+
     def test_auto_tries_the_preferred_vm_first(self):
         home = tempfile.mkdtemp()
         p = subprocess.run([os.path.join(SKILL, "scripts", "verify.sh"), "vm", "pref-test", "auto", "nohost-c.invalid"],

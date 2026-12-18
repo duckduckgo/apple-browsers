@@ -27,6 +27,14 @@ struct TranslationOfferTests {
     private let manifest = TranslationOfferTests.manifest(pairs: [("en", "de"), ("en", "es"), ("fr", "en"), ("de", "en")])
 
     @available(iOS 16, macOS 13, *)
+    @Test("text in the source language's regional or legacy code still counts as the source", .timeLimit(.minutes(1)))
+    func sourceLanguageMatchesAnyFormOfItsCode() {
+        #expect(TranslationOffer(source: "pt", target: "en", pairID: "pt-en", downloadBytes: 0).isSourceLanguage("pt-BR"))
+        #expect(TranslationOffer(source: "he", target: "en", pairID: "he-en", downloadBytes: 0).isSourceLanguage("iw"))
+        #expect(!TranslationOffer(source: "fr", target: "en", pairID: "fr-en", downloadBytes: 0).isSourceLanguage("en"))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("an English page shows a banner for the first device language that has a pair", .timeLimit(.minutes(1)))
     func englishPageBannerTargetsFirstDeviceLanguageWithPair() {
         #expect(manifest.offerDecision(detectedLanguage: "en", deviceLanguages: ["it-IT", "de-DE", "es"])

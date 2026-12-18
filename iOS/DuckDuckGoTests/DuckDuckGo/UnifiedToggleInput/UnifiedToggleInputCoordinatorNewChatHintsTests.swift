@@ -145,6 +145,43 @@ final class UnifiedToggleInputCoordinatorNewChatHintsTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The hints sit just above the input card after the input is parked on the New Tab Page and comes back", .timeLimit(.minutes(1)))
+    func hintsStayAboveCardAfterParking() throws {
+        let sut = try makeSUT()
+        let parent = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let input = try #require(sut.viewController.view)
+        func placeInput() {
+            input.translatesAutoresizingMaskIntoConstraints = false
+            parent.addSubview(input)
+            NSLayoutConstraint.activate([
+                input.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+                input.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+                input.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+            ])
+        }
+        placeInput()
+        let presenter = NewChatHintsPresenter(coordinator: sut, parentView: parent, swipeOverlay: nil)
+
+        // Parking on the New Tab Page removes the input's view; returning puts it back in the chrome.
+        input.removeFromSuperview()
+        placeInput()
+        presenter.pinToInputCard()
+
+        let cardTop = UIView()
+        cardTop.translatesAutoresizingMaskIntoConstraints = false
+        parent.addSubview(cardTop)
+        NSLayoutConstraint.activate([
+            cardTop.topAnchor.constraint(equalTo: sut.viewController.inputCardTopAnchor),
+            cardTop.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            cardTop.widthAnchor.constraint(equalToConstant: 1),
+            cardTop.heightAnchor.constraint(equalToConstant: 1),
+        ])
+        parent.layoutIfNeeded()
+
+        #expect(presenter.row.frame.maxY == cardTop.frame.minY - NewChatHintsPresenter.Metrics.cardSpacing)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A returning user's blank chat shows every hint in the tab's order, counted once on screen", .timeLimit(.minutes(1)))
     func showsHints() async throws {
         let sut = try makeSUT()

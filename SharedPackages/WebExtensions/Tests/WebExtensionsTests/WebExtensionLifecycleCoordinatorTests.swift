@@ -763,7 +763,8 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     @MainActor func syncEmbeddedExtensions(enabledTypes: Set<DuckDuckGoWebExtensionType>) async {
         begin(.sync(enabledTypes)); try? await Task.sleep(for: opDelay); end(.sync(enabledTypes))
     }
-    func unloadAllExtensions() {
+    func unloadAllExtensions() {}
+    func unloadEmbeddedExtensions() {
         begin(.unload); end(.unload)
     }
 
@@ -815,7 +816,6 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { [:] }
     func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? { nil }
     func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
-    func claimUpdatePermissionsPrompt(for identifier: String) -> Bool { false }
     func isRemotelyDisabled(identifier: String) -> Bool { false }
     func extensionName(for identifier: String) -> String? { nil }
     func extensionVersion(for identifier: String) -> String? { nil }
@@ -839,7 +839,6 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
 
 @available(macOS 15.4, iOS 18.4, *)
 private final class RecordingEventsListener: WebExtensionEventsListening {
-    var droppedCallbacksCount = 0
     var onBrowsingActivity: (() -> Void)?
     func didOpenWindow(_ window: WKWebExtensionWindow) {}
     func didCloseWindow(_ window: WKWebExtensionWindow) {}

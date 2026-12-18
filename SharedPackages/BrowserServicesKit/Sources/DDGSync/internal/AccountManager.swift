@@ -18,6 +18,7 @@
 
 import Foundation
 import Common
+import DDGError
 import DDGSyncCrypto
 import Networking
 import os.log
@@ -29,6 +30,7 @@ struct AccountManager: AccountManaging {
     let endpoints: Endpoints
     let api: RemoteAPIRequestCreating
     let crypter: CryptingInternal
+    private let auditLogEvents: EventMapping<SyncAuditLogReadEvent>?
     let registeredDeviceMapper: any RegisteredDeviceMapping
     let accountInfoKeys: (any AccountInfoKeyManaging)?
     let accountInfoKeyFactory: AccountInfoKeyFactory
@@ -46,6 +48,7 @@ struct AccountManager: AccountManaging {
          accountInfoKeyFactory: AccountInfoKeyFactory? = nil,
          deviceInfoCodec: DeviceInfoCoding = DeviceInfoCodec(),
          unifiedDeviceListEvents: EventMapping<UnifiedDeviceListEvent>? = nil,
+         auditLogEvents: EventMapping<SyncAuditLogReadEvent>? = nil,
          isScopedAccessCredentialsEnabled: @escaping () -> Bool,
          canWriteUnifiedDeviceList: @escaping () -> Bool = { false },
          canReadUnifiedDeviceList: @escaping () -> Bool = { false }) {
@@ -56,6 +59,7 @@ struct AccountManager: AccountManaging {
             crypter: crypter,
             isScopedAccessCredentialsEnabled: isScopedAccessCredentialsEnabled,
             canReadUnifiedDeviceList: canReadUnifiedDeviceList)
+        self.auditLogEvents = auditLogEvents
         self.accountInfoKeys = accountInfoKeys
         self.accountInfoKeyFactory = accountInfoKeyFactory ?? DefaultAccountInfoKeyFactory(crypter: crypter)
         self.deviceInfoCodec = deviceInfoCodec
@@ -217,6 +221,141 @@ struct AccountManager: AccountManaging {
             debugDevices: devices.map { RegisteredDeviceDebugInfo(device: $0, source: .legacy, deviceInfoIssue: nil) })
     }
 
+    func fetchAuditLog(for account: SyncAccount, cursor: AuditLogCursor?, limit: Int? = nil) async throws -> AuditLogPage {
+        guard let token = account.token else {
+            throw SyncError.noToken
+        }
+
+        var parameters: [String: String] = [:]
+        switch cursor {
+        case .after(let value): parameters["after"] = value
+        case .before(let value): parameters["before"] = value
+        case nil: break
+        }
+        if let limit {
+            parameters["limit"] = String(limit)
+        }
+
+        let request = api.createAuthenticatedGetRequest(url: endpoints.auditLog,
+                                                        authToken: token,
+                                                        parameters: parameters,
+                                                        requirements: [.allowHTTPNotModified, .allowHTTPErrorResponse])
+        let result: HTTPResult
+        do {
+            result = try await request.execute()
+        } catch {
+            recordAuditLogRequestFailure(error, isDependencyRequest: false)
+            throw error
+        }
+        if result.response.httpStatus.isFailure {
+            auditLogEvents?.fire(.fetchError(statusCode: result.response.statusCode))
+            throw auditLogError(from: result)
+        }
+
+        guard let body = result.data else {
+            throw SyncError.noResponseBody
+        }
+
+        let response: FetchAuditLogResult
+        do {
+            response = try JSONDecoder.snakeCaseKeys.decode(FetchAuditLogResult.self, from: body)
+        } catch let error as DecodingError {
+            Logger.sync.debug("Failed to decode audit log response: \(String(reflecting: error), privacy: .private)")
+            throw AuditLogError.responseDecodingFailed
+        }
+        switch cursor {
+        case .before?:
+            // Backward pages may omit `after`; the next `before` cursor is also optional at the start of history.
+            break
+        case .after?, nil:
+            guard response.auditLog.after != nil else {
+                throw AuditLogError.missingRequiredAfterCursor
+            }
+        }
+        try Task.checkCancellation()
+        let entries = try await decodeAuditLogEntries(response.auditLog.entries, for: account)
+        return AuditLogPage(entries: entries, after: response.auditLog.after, before: response.auditLog.before)
+    }
+
+    private func decodeAuditLogEntries(_ auditEntries: [AuditLogEntry], for account: SyncAccount) async throws -> [AuditLogEntryDecodingResult] {
+        if auditEntries.contains(where: { $0.version != AuditLogEntry.supportedVersion }) {
+            auditLogEvents?.fire(.unknownVersion)
+        }
+        let keyMaterial: AuditLogKeyMaterial?
+        if auditEntries.contains(where: { $0.version == AuditLogEntry.supportedVersion }) {
+            guard let accountInfoKeys else {
+                auditLogEvents?.fire(.undecryptable(.keyNotFound))
+                throw AuditLogError.accountInfoKeyUnavailable
+            }
+            // Load once for the page; key-ID mismatches remain per-entry unreadable outcomes.
+            do {
+                keyMaterial = try await accountInfoKeys.loadKeyForAuditLog(for: account)
+            } catch let error as AccountInfoKeyManagerError {
+                if !Task.isCancelled {
+                    auditLogEvents?.fire(.undecryptable(.keyNotFound))
+                }
+                throw error
+            } catch {
+                recordAuditLogRequestFailure(error, isDependencyRequest: true)
+                throw error
+            }
+        } else {
+            keyMaterial = nil
+        }
+        let pagePasswordRecoveryCache = ThirdPartyPasswordRecoveryCache(recovery: keyMaterial?.passwordRecovery ?? .notAttempted)
+        let decoder = AuditLogEntryDecoder(accountInfoKey: keyMaterial?.key,
+                                           deviceMapper: registeredDeviceMapper,
+                                           thirdPartyPasswordRecoveryCache: pagePasswordRecoveryCache)
+        var entries = [AuditLogEntryDecodingResult]()
+        entries.reserveCapacity(auditEntries.count)
+        // Validate third-party passwords against each event's snapshots separately.
+        // Process events sequentially because they share mutable page caches.
+        for entry in auditEntries {
+            try Task.checkCancellation()
+            let result: AuditLogEntryDecodingResult
+            do {
+                result = try await decoder.decode(entry, for: account)
+            } catch {
+                recordAuditLogRequestFailure(error, isDependencyRequest: true)
+                throw error
+            }
+            if let failure = result.decryptionFailure {
+                auditLogEvents?.fire(.undecryptable(failure))
+            }
+            entries.append(result)
+        }
+        return entries
+    }
+
+    private func auditLogHTTPStatusCode(for error: Error) -> Int? {
+        guard case SyncError.unexpectedStatusCode(let statusCode) = error else { return nil }
+        return statusCode
+    }
+
+    private func recordAuditLogRequestFailure(_ error: Error, isDependencyRequest: Bool) {
+        let requestError: Error
+        if case APIRequest.Error.urlSession(let underlyingError) = error {
+            requestError = underlyingError
+        } else {
+            requestError = error
+        }
+
+        let urlError = requestError as? URLError
+        guard !Task.isCancelled, !(requestError is CancellationError), urlError?.code != .cancelled else { return }
+        let status = auditLogHTTPStatusCode(for: requestError)
+        // Dependency calls can also throw local errors while loading keys or mapping devices.
+        guard !isDependencyRequest || status != nil || urlError != nil else { return }
+        auditLogEvents?.fire(.fetchError(statusCode: status))
+    }
+
+    private func auditLogError(from response: HTTPResult) -> Error {
+        if response.response.statusCode == 400, let data = response.data,
+           let body = try? JSONDecoder().decode(AuditLogErrorResponse.self, from: data), body.error == "invalid_cursor" {
+            return AuditLogError.invalidCursor
+        }
+        return SyncError.unexpectedStatusCode(response.response.statusCode)
+    }
+
     func updateDevice(_ update: UpdateDevices.Update, for account: SyncAccount) async throws -> [RegisteredDevice] {
         guard let token = account.token else {
             throw SyncError.noToken
@@ -249,15 +388,6 @@ struct AccountManager: AccountManaging {
         return await registeredDeviceMapper.registeredDevices(from: entries,
                                                               account: account,
                                                               isUnifiedReadEnabled: isUnifiedReadEnabled)
-    }
-
-    func refreshToken(_ account: SyncAccount, deviceName: String) async throws -> LoginResult {
-        let info = try crypter.extractLoginInfo(recoveryKey: SyncCode.RecoveryKey(userId: account.userId,
-                                                                                  primaryKey: account.primaryKey))
-        return try await login(info,
-                               deviceId: account.deviceId,
-                               deviceName: deviceName,
-                               deviceType: account.deviceType)
     }
 
     func deleteAccount(_ account: SyncAccount) async throws {
@@ -472,6 +602,69 @@ struct AccountManager: AccountManaging {
 
         var devices: DeviceWrapper?
     }
+
+    private struct FetchAuditLogResult: Decodable {
+        let auditLog: AuditLogResponsePage
+    }
+}
+
+enum AuditLogCursor {
+    case after(String)
+    case before(String)
+}
+
+enum AuditLogError: DDGError {
+    case responseDecodingFailed
+    case missingRequiredAfterCursor
+    case accountInfoKeyUnavailable
+    case invalidCursor
+    case nonAdvancingAfterCursor
+
+    static var errorDomain: String { "com.duckduckgo.sync.audit-log" }
+
+    var errorCode: Int {
+        switch self {
+        case .responseDecodingFailed: 1
+        case .missingRequiredAfterCursor: 2
+        case .accountInfoKeyUnavailable: 3
+        case .invalidCursor: 4
+        case .nonAdvancingAfterCursor: 5
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .responseDecodingFailed: "Failed to decode the audit log response."
+        case .missingRequiredAfterCursor: "Audit log response is missing the required after cursor."
+        case .accountInfoKeyUnavailable: "The account-info key manager is unavailable for reading the audit log."
+        case .invalidCursor: "The audit log cursor is invalid."
+        case .nonAdvancingAfterCursor: "The audit log cursor did not advance after a non-empty page."
+        }
+    }
+}
+
+private struct AuditLogErrorResponse: Decodable {
+    let error: String
+}
+
+private struct AuditLogResponsePage: Decodable {
+    let entries: [AuditLogEntry]
+    let after: String?
+    let before: String?
+}
+
+struct AuditLogPage {
+    let entries: [AuditLogEntryDecodingResult]
+    let after: String?
+    let before: String?
+}
+
+struct AuditLogEntry: Decodable {
+    static let supportedVersion = "1"
+
+    let id: String
+    let version: String
+    let payload: String
 }
 
 struct UpdateDevices {

@@ -1,4 +1,12 @@
 {
+    "browsing_menu_hide_toolbar": {
+        "description": "Fires when selecting Hide Toolbar in the browsing menu successfully hides the browser toolbar",
+        "owners": ["brindy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"],
+        "expires": "2027-02-28"
+    },
     "m_menu_refresh_page": {
         "description": "Fires when the user taps the refresh page option from the browsing menu",
         "owners": ["pikorddg"],

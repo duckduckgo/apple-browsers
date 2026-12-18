@@ -20,6 +20,7 @@ import Common
 import FoundationExtensions
 import WebKit
 import GRDB
+import OfflineGames
 import Subscription
 import os.log
 
@@ -41,10 +42,17 @@ internal class WebCacheManager {
 
     private let fireproofDomains: FireproofDomains
     private let websiteDataStore: WebsiteDataStore
+    private let isOfflineGamesEnabled: () -> Bool
+    private let eraseOfflineGamesData: @MainActor () -> Void
 
-    init(fireproofDomains: FireproofDomains, websiteDataStore: WebsiteDataStore = WKWebsiteDataStore.default()) {
+    init(fireproofDomains: FireproofDomains,
+         websiteDataStore: WebsiteDataStore = WKWebsiteDataStore.default(),
+         isOfflineGamesEnabled: @escaping () -> Bool = { false },
+         eraseOfflineGamesData: @escaping @MainActor () -> Void = { OfflineGamesSavedData().erase() }) {
         self.fireproofDomains = fireproofDomains
         self.websiteDataStore = websiteDataStore
+        self.isOfflineGamesEnabled = isOfflineGamesEnabled
+        self.eraseOfflineGamesData = eraseOfflineGamesData
     }
 
     func clear(baseDomains: Set<String>? = nil, dataClearingWideEventService: DataClearingWideEventService? = nil) async {
@@ -113,7 +121,9 @@ internal class WebCacheManager {
             firstError = firstError ?? error
         }
 
-        Process("/bin/rm", "-rf", tmpDir.path).launch()
+        if let error = Self.removeAsMuchAsPossible(at: tmpDir) {
+            firstError = firstError ?? error
+        }
 
         if let error = firstError {
             return .failure(error)
@@ -155,12 +165,28 @@ internal class WebCacheManager {
             firstError = firstError ?? error
         }
 
-        Process("/bin/rm", "-rf", tmpDir.path).launch()
+        if let error = Self.removeAsMuchAsPossible(at: tmpDir) {
+            firstError = firstError ?? error
+        }
 
         if let error = firstError {
             return .failure(error)
         }
         return .success(())
+    }
+
+    /// Spawning /bin/rm here aborted the app when posix_spawn failed under memory or process pressure.
+    /// Like `rm -rf`, this keeps deleting past entries it can't remove, so one stuck file doesn't keep the rest.
+    private static func removeAsMuchAsPossible(at url: URL) -> Error? {
+        let delegate = ProceedAfterRemovalErrorDelegate()
+        let fm = FileManager()
+        fm.delegate = delegate
+        do {
+            try fm.removeItem(at: url)
+        } catch {
+            return delegate.firstError ?? error
+        }
+        return delegate.firstError
     }
 
     @MainActor
@@ -182,6 +208,10 @@ internal class WebCacheManager {
             !URL.duckduckgoDomain.contains(record.displayName) && !URL.duckAiDomain.contains(record.displayName) && !fireproofDomains.fireproofDomains.contains(record.displayName)
         }
         await websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypesExceptCookies, for: removableRecords)
+        // The games keep what they save in the app, not in WebKit, so no data record covers it.
+        if isOfflineGamesEnabled() {
+            eraseOfflineGamesData()
+        }
         return .success(())
     }
 
@@ -297,4 +327,14 @@ extension WKWebsiteDataStore: WebsiteDataStore {
         httpCookieStore
     }
 
+}
+
+private final class ProceedAfterRemovalErrorDelegate: NSObject, FileManagerDelegate {
+
+    private(set) var firstError: Error?
+
+    func fileManager(_ fileManager: FileManager, shouldProceedAfterError error: Error, removingItemAt URL: URL) -> Bool {
+        firstError = firstError ?? error
+        return true
+    }
 }

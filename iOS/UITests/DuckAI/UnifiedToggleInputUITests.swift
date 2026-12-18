@@ -818,7 +818,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         XCTAssertTrue(tabs.waitForExistence(timeout: UITestTimeouts.navigation))
         let cell = tabs.cells[identifier]
         let openTab = cell.buttons["TabSwitcher.Tab.Open"]
-        if !openTab.waitForHittableInAppWindow(in: app, timeout: 2), !cell.exists || !tabs.frame.intersects(cell.frame) {
+        if !openTab.waitForHittableInAppWindow(in: app, timeout: 2) {
             tabs.swipeDown()
         }
         openTab.tapWhenHittable(in: app)

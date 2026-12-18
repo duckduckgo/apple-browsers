@@ -277,7 +277,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
     private(set) var committedInputMode: TextEntryMode = .search
-    private(set) var cardPosition: UnifiedToggleInputCardPosition = .bottom
+    /// The content takes it only while it shows a session, so a dismiss never lays the fading content out again.
+    private(set) var placement: FocusedInputPlacement = .bottom {
+        didSet {
+            syncInputBehaviorToHandler()
+            updateFloatingReturnKeyState()
+        }
+    }
+    var cardPosition: UnifiedToggleInputCardPosition { placement.cardPosition }
     private(set) var isInputVisibleForKeyboard: Bool = true
     /// Window-space X of the resting omnibar placeholder text, captured at focus time (before the
     /// bottom floating omnibar is detached from the toolbar). Reused on dismiss to slide the UTI
@@ -398,6 +405,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var onNewTabPageRestingModePicked: (() -> Void)?
 
+    /// The lowest a bottom card's bottom rests in window space, above the keyboard or whatever holds it up instead.
+    var bottomCardFloor: (() -> CGFloat)?
+
     private var isOmnibarNewAIChatPrompt: Bool {
         isOmnibarSession && inputMode == .aiChat && !hasSubmittedPrompt
     }
@@ -415,7 +425,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     private var submitsAIChatPromptOnKeyboardReturn: Bool {
-        (isOmnibarNewAIChatPrompt || isContextualChatState) && !isTermsOfServiceInEffect
+        (isOmnibarNewAIChatPrompt || isContextualChatState) && !isTermsOfServiceInEffect && !returnInsertsNewlineAboveKeyboard
+    }
+
+    /// Under the sub-flag, a card above the keyboard keeps Return as a new line and sends with the card's button.
+    private var returnInsertsNewlineAboveKeyboard: Bool {
+        placement.showsTopBar && featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline)
     }
 
     private var usesReturnKeySubmitButtonStyle: Bool {
@@ -424,6 +439,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     private var usesFloatingReturnKey: Bool {
         isOmnibarEditing && isInputVisibleForKeyboard && isOmnibarNewAIChatPrompt && !isTermsOfServiceInEffect
+            && !returnInsertsNewlineAboveKeyboard
     }
 
     private var cancellables = Set<AnyCancellable>()
@@ -1829,18 +1845,20 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - Omnibar State
 
+
     func activateFromOmnibar(prefilledText: String? = nil,
                              inputMode: TextEntryMode = .search,
-                             cardPosition: UnifiedToggleInputCardPosition = .top,
+                             placement: FocusedInputPlacement = .top,
                              allowsInactiveFocus: Bool = false,
                              isFocusRequestValid: @escaping () -> Bool = { true },
                              onFocus: ((Bool) -> Void)? = nil) {
-        // Tools picked on the resting card carry into the session.
-        let keepsToolsSelection = isParkedOnNewTabPage
+        // The resting card is already expanded, and its tools carry into the session.
+        let startsFromRestingCard = isParkedOnNewTabPage
+        let restingCardMode = viewController.inputMode
         onWillActivateFromOmnibar?()
         restoreAttachmentsRetainedForDismiss()
         let tabAttachmentDraftText = browserTabAttachmentDraftText()
-        keyboardMonitor.arm(awaiting: cardPosition == .top)
+        keyboardMonitor.arm(awaiting: placement.cardPosition == .top)
         displayState = .omnibar(.active)
         beginMultiTabPromotionOpening()
         if host == .omnibar {
@@ -1848,12 +1866,13 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         // Omnibar without a toggle UI locks to .search; inlined to avoid an ordering coupling with `effectiveInputMode`.
         setInitialInputMode(isToggleEnabled ? inputMode : .search)
-        self.cardPosition = cardPosition
+        self.placement = placement
+        syncContentPlacement()
         viewController.handler.hidesVoiceButton = false
         isInputVisibleForKeyboard = true
         hasSubmittedPrompt = false
         viewController.handler.resetInteractionState()
-        if keepsToolsSelection {
+        if startsFromRestingCard {
             refreshToolsPresentation()
         } else {
             resetToolsSelection()
@@ -1865,7 +1884,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         footerController?.refresh()
         syncInputOutcomeMeasurement()
 
-        viewController.applyCardLayout(.collapsed, animated: false)
+        if !startsFromRestingCard {
+            viewController.applyCardLayout(.collapsed, animated: false)
+        }
         let renderState = computeRenderState()
 
         // Set text before apply so clearDismissSnapshot sees the correct handler state when
@@ -1882,22 +1903,80 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         updateFloatingReturnKeyState()
 
-        viewController.apply(renderState.viewConfig, animated: false)
+        // A mode picked on the resting card changes the card's height here; the show, not the host, sizes it.
+        viewController.performInputModeChanges {
+            viewController.apply(renderState.viewConfig, animated: false)
+        }
         applyToolbarPresentation()
         fetchModels()
 
         let expandedHeight = editingHeight()
 
-        // Pre-stage to the start pose so the intent handler animates from initial to final height.
-        viewController.prepareForOmnibarEditingShow()
+        // Pre-stage to the pose the input leaves from (the address bar, or the resting card a mode may have been
+        // picked on) so the intent handler animates from initial to final height.
+        if startsFromRestingCard {
+            viewController.stageToolbar(for: restingCardMode)
+        } else {
+            viewController.prepareForOmnibarEditingShow()
+        }
         let initialHeight = editingHeight()
         intentSubject.send(.showOmnibarEditing(expandedHeight: initialHeight, pendingExpandedHeight: expandedHeight))
 
-        if cardPosition == .top {
+        if placement.cardPosition == .top {
             keyboardMonitor.scheduleFallback()
         }
 
         requestOmnibarInputFocus(isRequestValid: isFocusRequestValid, completion: onFocus, allowsInactive: allowsInactiveFocus)
+    }
+
+    /// Leaves the input as its back control does, wherever that control sits.
+    func goBack() {
+        if host == .omnibar {
+            pixelReporter.reportBackButtonPressed()
+        }
+        // Visual-only snap to the omnibar destination; then route through the shared dismiss handler.
+        applyDismissSnapshotIfLandingOnOmnibar()
+        contentViewController.onDismissRequested?()
+    }
+
+    /// Fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
+    var onModeChangeStarted: ((TextEntryMode) -> Void)?
+
+    /// Runs a mode change that swaps the keyboard's keys, so its motion can wait for the new keys.
+    var performKeyboardSwappingChange: ((_ mode: TextEntryMode, _ change: () -> Void) -> Void)?
+
+    /// Places a focused omnibar card for `mode`, before anything moves it there. The content takes the mode
+    /// first, so it never shows the old mode's empty state at the new placement.
+    func placeOmnibarCard(at newPlacement: FocusedInputPlacement, for mode: TextEntryMode) {
+        guard isOmnibarSession, placement != newPlacement else { return }
+        syncContentInputMode(mode, animated: false)
+        notifyingFloatingReturnKeyAvailability { placement = newPlacement }
+        syncContentPlacement()
+    }
+
+    /// Beside a bottom address bar the card stays where it is, so its chrome takes the new placement at once.
+    func placeOmnibarCardInPlace(at newPlacement: FocusedInputPlacement, for mode: TextEntryMode) {
+        guard isOmnibarSession, placement != newPlacement else { return }
+        placeOmnibarCard(at: newPlacement, for: mode)
+        viewController.apply(computeRenderState().viewConfig, animated: true)
+    }
+
+    /// Commits the mode the user just picked inside the card's motion, so the card resizes, and the toggle slides,
+    /// on the same timing as it moves; returns the card's new editing height.
+    func commitModeForCardMove(_ inputMode: TextEntryMode) -> CGFloat {
+        guard isOmnibarSession else { return editingHeight() }
+        notifyingFloatingReturnKeyAvailability { updateInputMode(inputMode, animated: true) }
+        viewController.apply(computeRenderState().viewConfig, animated: false)
+        viewController.view.layoutIfNeeded()
+        return editingHeight()
+    }
+
+    private func notifyingFloatingReturnKeyAvailability(_ change: () -> Void) {
+        let usedFloatingReturnKey = usesFloatingReturnKey
+        change()
+        if usesFloatingReturnKey != usedFloatingReturnKey {
+            onFloatingReturnKeyAvailabilityChanged?()
+        }
     }
 
     /// Resumes the existing editor without resetting its draft, mode, tools, or entrance presentation.
@@ -1981,7 +2060,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         keyboardMonitor.disarm()
         displayState = .hidden
         endMultiTabPromotionOpening()
-        cardPosition = .bottom
+        placement = .bottom
         isInputVisibleForKeyboard = true
         syncInputBehaviorToHandler()
         // Text clear is deferred to dismiss completion — avoids placeholder flash mid-collapse.
@@ -2336,6 +2415,27 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - Toggle State Persistence
 
+    /// A pick on the resting card is the user's mode switch. Its state commits now; the card keeps its resting layout
+    /// until the session that starts from it grows the card into the mode as it travels.
+    private func switchRestingCardMode(to mode: TextEntryMode) {
+        let effectiveMode = effectiveInputMode(for: mode)
+        guard effectiveMode != inputMode else { return }
+        if host == .omnibar {
+            pixelReporter.reportModeSwitched(to: effectiveMode, currentText: currentText, defaultOmnibarMode: aiChatSettings.defaultOmnibarMode)
+        }
+        inputMode = effectiveMode
+        committedInputMode = effectiveMode
+        updateInitialPromptPreparationState()
+        syncInputBehaviorToHandler()
+        updateFloatingReturnKeyState()
+        promptLengthGate.refresh()
+        attachmentController.syncValidationErrorForCurrentMode()
+        recordUserChoiceToStore()
+        syncInputOutcomeMeasurement()
+        modeChangeSubject.send(effectiveMode)
+        userModeChangeSubject.send(effectiveMode)
+    }
+
     private func setInitialInputMode(_ mode: TextEntryMode) {
         inputMode = mode
         committedInputMode = mode
@@ -2361,12 +2461,17 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if cardPosition == .top {
             contentViewController.setContentInset(top: utiHeight, bottom: 0)
         } else {
+            contentViewController.setBottomCardFloor(bottomCardFloor?())
             contentViewController.setContentInset(top: 0, bottom: utiHeight)
         }
     }
 
     func syncContentInputMode(_ mode: TextEntryMode, animated: Bool = true) {
         contentViewController.setInputMode(mode, animated: animated)
+    }
+
+    func syncContentPlacement() {
+        contentViewController.setInputPlacement(placement)
     }
 
     func setContentOverlaySuppressed(_ suppressed: Bool) {
@@ -2383,7 +2488,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             isInputVisibleForKeyboard: isInputVisibleForKeyboard,
             isContentOverlaySuppressed: isContentOverlaySuppressed,
             isToggleEnabled: isToggleEnabled,
-            floatingReturnKeyState: makeFloatingReturnKeyState()
+            floatingReturnKeyState: makeFloatingReturnKeyState(),
+            isBackInHostTopBar: placement.movesBackToTopBar
         )
     }
 
@@ -2393,12 +2499,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             setText("")
         }
         setInitialInputMode(effectiveInputMode(for: isToggleEnabled ? requestedMode : .search))
-        cardPosition = .top
+        placement = .top
         refreshNewTabPageRestingCard()
         fetchModels()
     }
 
-    func refreshNewTabPageRestingCard() {
+    private func refreshNewTabPageRestingCard() {
         guard isParkedOnNewTabPage else { return }
         viewController.apply(computeRenderState().viewConfig, animated: false)
         applyToolbarPresentation()
@@ -2425,14 +2531,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func unparkFromNewTabPage() {
-        let previousSurface = restingSurface
-        stateMachine.moveToChrome()
-        // The resting card's top pose must not reach the Duck.ai tab, which anchors only a bottom card above the
-        // safe area. Entering the Duck.ai tab can already have moved the surface to the chrome, and an omnibar
-        // session sets its own position.
-        if !isOmnibarSession {
-            cardPosition = .bottom
-        }
+        let previousSurface = moveSurfaceToChrome()
         switch previousSurface {
         case .chrome:
             return
@@ -2443,6 +2542,20 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         viewController.apply(computeRenderState().viewConfig, animated: false)
         applyToolbarPresentation()
+    }
+
+    /// Moves the surface to the chrome without rendering, for a session that applies its own pose next.
+    @discardableResult
+    func moveSurfaceToChrome() -> UTIRestingSurface {
+        let previousSurface = restingSurface
+        stateMachine.moveToChrome()
+        // The resting card's top pose must not reach the Duck.ai tab, which anchors only a bottom card above the
+        // safe area. Entering the Duck.ai tab can already have moved the surface to the chrome, and an omnibar
+        // session sets its own position.
+        if !isOmnibarSession {
+            placement = .bottom
+        }
+        return previousSurface
     }
 
     /// Whether the toggle row appears in the UTI and the swipe-between-modes gesture is active.
@@ -3435,12 +3548,20 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeMode mode: TextEntryMode) {
         if isParkedOnNewTabPage {
-            // No suggestions show at rest, and the host starts editing right away,
-            // so an animated switch in the page would only play before the card leaves.
-            updateInputMode(mode, animated: false)
+            switchRestingCardMode(to: mode)
             onNewTabPageRestingModePicked?()
             return
         }
+        let swapsKeys = vc.switchKeyboardAhead(to: mode)
+        if swapsKeys, let performKeyboardSwappingChange {
+            performKeyboardSwappingChange(mode) { changeInputMode(to: mode, in: vc) }
+        } else {
+            changeInputMode(to: mode, in: vc)
+        }
+    }
+
+    private func changeInputMode(to mode: TextEntryMode, in vc: UnifiedToggleInputViewController) {
+        onModeChangeStarted?(mode)
         contentViewController.performInputModeChange(to: mode, onResizeStarted: { [weak vc] in
             guard let vc else { return }
             if vc.isInputExpanded {
@@ -3529,12 +3650,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVCDidTapInlineDismiss(_ vc: UnifiedToggleInputViewController) {
-        if host == .omnibar {
-            pixelReporter.reportBackButtonPressed()
-        }
-        // Visual-only snap to the omnibar destination; then route through the shared dismiss handler.
-        applyDismissSnapshotIfLandingOnOmnibar(vc)
-        contentViewController.onDismissRequested?()
+        goBack()
     }
 
     func unifiedToggleInputVCDidTapAIChatShortcut(_ vc: UnifiedToggleInputViewController) {
@@ -3547,16 +3663,16 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         let isUnmodifiedPrefill = omnibarPrefilledText.map { !$0.isEmpty && currentText == $0 } ?? false
         let prefilledText = isUnmodifiedPrefill ? "" : currentText
         // Defer to the dismiss completion — its side-effects clobber the in-flight UTI mid-collapse otherwise.
-        applyDismissSnapshotIfLandingOnOmnibar(vc)
+        applyDismissSnapshotIfLandingOnOmnibar()
         onAnimatedDismissToOmnibar?({ [weak self] in
             self?.delegate?.unifiedToggleInputDidRequestAIChat(prefilledText: prefilledText)
         })
     }
 
-    private func applyDismissSnapshotIfLandingOnOmnibar(_ vc: UnifiedToggleInputViewController) {
+    func applyDismissSnapshotIfLandingOnOmnibar() {
         switch delegate?.unifiedToggleInputDismissDestination() ?? .omnibar(.empty) {
         case .omnibar(let snapshot):
-            vc.applyDismissSnapshot(snapshot)
+            viewController.applyDismissSnapshot(snapshot)
         case .newTabPageRestingCard:
             break
         }

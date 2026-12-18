@@ -130,7 +130,10 @@ extension MainViewController {
         }
         coordinator.onWillActivateFromOmnibar = { [weak self] in
             // Reparents before the session state the placement resolver reads exists, since focus follows at once.
-            self?.placeUnifiedToggleInputInChrome()
+            self?.placeUnifiedToggleInputInChromeForSession()
+        }
+        coordinator.bottomCardFloor = { [weak self] in
+            self?.viewCoordinator.bottomCardFloorInWindow ?? .greatestFiniteMagnitude
         }
         coordinator.onNewTabPageRestingModePicked = { [weak self] in
             self?.scheduleRestingNewTabPageActivation()
@@ -141,6 +144,7 @@ extension MainViewController {
         }
 
         setUpAIChatTabChatHeader()
+        setUpFocusedInputTopBar()
 
         // If the Duck.ai fire onboarding flow armed its lock before the coordinator existed
         // (coordinator creation is deferred until after linear onboarding completes), sync
@@ -592,9 +596,10 @@ extension MainViewController {
 extension MainViewController {
 
     func installUnifiedToggleInputViewController(_ inputVC: UnifiedToggleInputViewController) {
-        addChild(inputVC)
         inputVC.view.translatesAutoresizingMaskIntoConstraints = false
+        // The view moves in before addChild, so a view coming from another parent never leaves the window.
         viewCoordinator.unifiedToggleInputContainer.addSubview(inputVC.view)
+        addChild(inputVC)
         NSLayoutConstraint.activate([
             inputVC.view.topAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.topAnchor),
             inputVC.view.leadingAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.leadingAnchor),
@@ -640,6 +645,15 @@ extension MainViewController {
     }
 
     func subscribeToModeChanges(_ coordinator: UnifiedToggleInputCoordinator) {
+        coordinator.onModeChangeStarted = { [weak self, weak coordinator] mode in
+            guard let self, let coordinator else { return }
+            self.moveTopBarCardIfNeeded(for: mode, coordinator: coordinator)
+        }
+        // Only a switch that moves the card waits for the new keys; any other keeps today's timing.
+        coordinator.performKeyboardSwappingChange = { [weak self, weak coordinator] mode, change in
+            guard let self, let coordinator, self.topBarCardDestination(for: mode, coordinator: coordinator) != nil else { return change() }
+            self.keyboardSwapMotionHold.hold(during: change)
+        }
         coordinator.modeChangePublisher
             .sink { [weak self] mode in
                 self?.handleModeChange(mode)
@@ -705,6 +719,132 @@ extension MainViewController {
             .store(in: &unifiedToggleInputCancellables)
     }
 
+    private func focusedCardBackdrop(coordinator: UnifiedToggleInputCoordinator) -> FocusedCardBackdrop {
+        .resolve(transition: viewCoordinator.newTabPageInputPresentation.transition,
+                 isFocusedContentVisible: coordinator.computeRenderState().isContentVisible)
+    }
+
+    private func view(for backdrop: FocusedCardBackdrop, coordinator: UnifiedToggleInputCoordinator) -> UIView? {
+        switch backdrop {
+        case .newTabPage: redesignedNewTabPage?.view
+        case .focusedContent: coordinator.contentViewController.view
+        }
+    }
+
+    /// The page's modules stay in place and fade in as the card glides over them, as the backdrop does.
+    /// The escape hatch sits in the card's path, so it waits for the card to land.
+    private func revealNewTabPageModulesUnderGlidingCard(arrivingAfter cardArrival: TimeInterval) {
+        guard let page = newTabPageViewController as? NewTabPageInputTransitionSource,
+              page.focusedPose?.showsModules == true else { return }
+        let escapeHatch = page.focusedEscapeHatchView
+        page.focusedModuleViews.filter { $0 !== escapeHatch }.forEach { InPlaceCrossfade.reveal($0) }
+        escapeHatch.map { CardLandingReveal.reveal($0, after: cardArrival) }
+    }
+
+    /// The inline page shows its new look at once; the suggestions show theirs once they answer the new mode's query
+    /// and the card has landed, since they lie in its path.
+    private func revealNewLook(of backdropView: UIView, _ backdrop: FocusedCardBackdrop, mode: TextEntryMode,
+                               cardArrival: TimeInterval, coordinator: UnifiedToggleInputCoordinator) {
+        switch backdrop {
+        case .newTabPage:
+            InPlaceCrossfade.reveal(backdropView)
+        case .focusedContent:
+            let cardLanding = CACurrentMediaTime() + cardArrival
+            coordinator.contentViewController.whenContentResolves(for: mode) { [weak backdropView] in
+                guard let backdropView else { return }
+                InPlaceCrossfade.reveal(backdropView, holdingFor: cardLanding - CACurrentMediaTime())
+            }
+        }
+    }
+
+    private func focusedCardPlacement(for mode: TextEntryMode) -> FocusedInputPlacement {
+        DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
+            .placement(for: mode, addressBarPosition: appSettings.currentAddressBarPosition, isPhoneLandscape: isPhoneLandscape)
+    }
+
+    /// The page behind a card resting on the keyboard keeps its full height, so its clearance follows the keyboard.
+    func refreshKeyboardCardContentClearance() {
+        guard let coordinator = unifiedToggleInputCoordinator, coordinator.placement == .aboveKeyboardUnderTopBar,
+              coordinator.isInputEditing else { return }
+        coordinator.pushContentInsets()
+    }
+
+    /// Orientation is an input to the card's placement, so a rotation places it again, moving with the rotation.
+    func placeFocusedCardForNewOrientation(alongside transition: UIViewControllerTransitionCoordinatorContext) {
+        guard let coordinator = unifiedToggleInputCoordinator else { return }
+        placeFocusedCard(for: coordinator.inputMode, coordinator: coordinator,
+                         motion: .withRunningAnimation(duration: transition.transitionDuration))
+    }
+
+    private func placeFocusedCard(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator, motion: FocusedCardMotion = .glide) {
+        if appSettings.currentAddressBarPosition.isBottom {
+            placeCardBesideBottomBar(for: mode, coordinator: coordinator)
+        } else {
+            moveTopBarCardIfNeeded(for: mode, coordinator: coordinator, motion: motion)
+        }
+    }
+
+    /// Beside a bottom address bar the card stays put while the top bar comes or goes and the content crossfades.
+    private func placeCardBesideBottomBar(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
+        guard coordinator.isOmnibarSession else { return }
+        let placement = focusedCardPlacement(for: mode)
+        guard placement != coordinator.placement else { return }
+        let backdrop = focusedCardBackdrop(coordinator: coordinator)
+        let backdropView = view(for: backdrop, coordinator: coordinator)
+        backdropView.map { InPlaceCrossfade.fadeOutCurrentLook(of: $0) }
+        coordinator.placeOmnibarCardInPlace(at: placement, for: mode)
+        viewCoordinator.focusedCardSlot.placeBesideBottomBar(placement)
+        if let backdropView {
+            revealNewLook(of: backdropView, backdrop, mode: mode, cardArrival: 0, coordinator: coordinator)
+        }
+    }
+
+    /// The card moves between the top bar and the keyboard while the content behind it crossfades in place.
+    /// Only an omnibar session places its card; the Duck.ai tab's input keeps its own layout.
+    private func moveTopBarCardIfNeeded(for mode: TextEntryMode,
+                                        coordinator: UnifiedToggleInputCoordinator,
+                                        motion: FocusedCardMotion = .glide) {
+        guard let placement = topBarCardDestination(for: mode, coordinator: coordinator) else { return }
+        let backdrop = focusedCardBackdrop(coordinator: coordinator)
+        let backdropView = view(for: backdrop, coordinator: coordinator)
+        // The hatch rests on the card, so it moves with it instead of crossfading in place.
+        let heldShownHatch = coordinator.contentViewController.holdEscapeHatch()
+        backdropView.map {
+            // Only a hatch in the pictured content is a pending change the picture must leave out.
+            InPlaceCrossfade.fadeOutCurrentLook(of: $0, includesPendingChanges: heldShownHatch && backdrop == .focusedContent)
+        }
+        // The content crossfades in place, so its insets for the new card position apply at once.
+        let glide = coordinator.contentViewController.placeContentWithoutAnimation {
+            coordinator.placeOmnibarCard(at: placement, for: mode)
+            return viewCoordinator.focusedCardSlot.move(to: placement, motion: motion) { [weak self] in
+                self?.resizeCard(committing: mode, coordinator: coordinator)
+                // The page's modules sit against the card, so they move to their new pose with it.
+                self?.refreshFocusedNewTabPagePose(animated: false)
+            }
+        }
+        revealNewTabPageModulesUnderGlidingCard(arrivingAfter: glide.arrivalTime)
+        // The return key sits in the card's path, so it waits for the card to land.
+        CardLandingReveal.reveal(coordinator.floatingReturnKeyViewController.view, after: glide.arrivalTime)
+        coordinator.contentViewController.rideWithCard(glide)
+        // The glide commits the mode, so the new look is the new mode's.
+        if let backdropView {
+            revealNewLook(of: backdropView, backdrop, mode: mode, cardArrival: glide.arrivalTime, coordinator: coordinator)
+        }
+    }
+
+    /// Where the omnibar card moves for `mode`, or nil when it stays put.
+    private func topBarCardDestination(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> FocusedInputPlacement? {
+        guard coordinator.isOmnibarSession, appSettings.currentAddressBarPosition == .top else { return nil }
+        let placement = focusedCardPlacement(for: mode)
+        return placement != coordinator.placement ? placement : nil
+    }
+
+    /// Runs on the card's motion, so the card resizes for the picked mode on the same timing as it moves.
+    private func resizeCard(committing mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
+        viewCoordinator.constraints.navigationBarContainerHeight.constant = coordinator.commitModeForCardMove(mode)
+        view.layoutIfNeeded()
+    }
+
     func handleModeChange(_ mode: TextEntryMode) {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         updateDuckAIKeyboardEdgeSweep()
@@ -715,7 +855,6 @@ extension MainViewController {
 
         if coordinator.isParkedOnNewTabPage {
             redesignedNewTabPage?.selectedInputMode = mode
-            coordinator.refreshNewTabPageRestingCard()
         } else if coordinator.isOmnibarSession {
             handleOmnibarModeChange(mode, coordinator: coordinator)
         } else if coordinator.isAITabExpanded {
@@ -742,6 +881,7 @@ extension MainViewController {
         adjustUI(withKeyboardFrame: latestKeyboardFrame, in: 0.2, animationCurve: .curveEaseInOut)
         unifiedToggleInputCoordinator?.syncContentInputMode(mode)
         updateFloatingReturnKeyVisibility()
+        placeFocusedCard(for: mode, coordinator: coordinator)
         guard viewCoordinator.newTabPageInputPresentation.transition == .inlineInput else { return }
         // The card can report its new height before the toolbar change has laid out; measure again once it has.
         DispatchQueue.main.async { [weak self] in
@@ -1175,6 +1315,30 @@ private extension MainViewController {
         self.aiChatEditHeaderView = editHeaderView
     }
 
+    func setUpFocusedInputTopBar() {
+        viewCoordinator.focusedCardSlot.makeTopBar = { [unowned self] in
+            let bar = FocusedInputTopBarView(usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled)
+            bar.onAction = { [weak self] action in self?.handleFocusedInputTopBarAction(action) }
+            bar.setTabIconState(count: tabManager.currentTabsModel.count,
+                                hasUnread: tabManager.currentTabsModel.hasUnread,
+                                isFireMode: tabManager.currentBrowsingMode == .fire)
+            focusedInputTopBar = bar
+            return bar
+        }
+    }
+
+    private func handleFocusedInputTopBarAction(_ action: FocusedInputTopBarAction) {
+        switch action {
+        case .back:
+            unifiedToggleInputCoordinator?.goBack()
+        case .chats:
+            PixelKit.fire(FocusedInputTopBarPixel.chatsButtonTapped, frequency: .dailyAndCount)
+            openAIChatHistory(source: .addressBar)
+        case .tabs:
+            requestTabSwitcher()
+        }
+    }
+
     internal func refreshAIChatTabChatHeaderSubscriptionState() {
         Task { @MainActor [weak self] in
             let isActive = (try? await AppDependencyProvider.shared.subscriptionManager.isFeatureEnabled(.paidAIChat)) ?? false
@@ -1227,6 +1391,7 @@ extension MainViewController {
         if renderState.isContentVisible {
             coordinator.contentViewController.setActive(true)
             coordinator.syncContentInputMode(renderState.contentInputMode, animated: false)
+            coordinator.syncContentPlacement()
             coordinator.pushContentInsets()
             viewCoordinator.showUnifiedInputContent()
             coordinator.contentViewController.refreshVisibleContentIfNeeded()
@@ -1540,6 +1705,15 @@ extension MainViewController {
         completion?()
     }
 
+    /// Back's animated dismiss without Back's own pixels, for a control that leaves the input before acting.
+    /// `action` runs once the dismiss finishes; a refocus that interrupts it drops `action`.
+    func leaveUnifiedToggleInputAsBackDoes(_ coordinator: UnifiedToggleInputCoordinator, then action: @escaping () -> Void) {
+        cancelPendingAppOpenKeyboard()
+        coordinator.applyDismissSnapshotIfLandingOnOmnibar()
+        dismissUnifiedToggleInputOmnibarSession(coordinator: coordinator)
+        viewCoordinator.whenOmnibarDismissFinishes(action)
+    }
+
     /// Routes a UTI omnibar-session dismiss to the matching chrome — Duck.ai header restore for
     /// AI tabs, standard omnibar morph for everything else.
     func dismissUnifiedToggleInputOmnibarSession(coordinator: UnifiedToggleInputCoordinator,
@@ -1648,14 +1822,14 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
                                           onFocus: @escaping (Bool) -> Void) {
         revealAddressBarForEditing()
         defer { finishNewTabPageInputHandoff() }
-        let position: UnifiedToggleInputCardPosition = appSettings.currentAddressBarPosition == .bottom ? .bottom : .top
         let inputMode = tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) } ?? .search
         // activateFromOmnibar sets the initial mode without publishing a user toggle interaction.
         coordinator.updateToggleEnabled(isAIChatSearchInputToggleEnabledForCurrentOnboardingState())
+        let placement = focusedCardPlacement(for: coordinator.isToggleEnabled ? inputMode : .search)
         resetSERPFlowForQuery(currentText)
         coordinator.activateFromOmnibar(prefilledText: currentText,
                                         inputMode: inputMode,
-                                        cardPosition: position,
+                                        placement: placement,
                                         allowsInactiveFocus: true,
                                         isFocusRequestValid: isFocusRequestValid,
                                         onFocus: onFocus)
@@ -1681,16 +1855,15 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
         if tapped {
             onExperimentalAddressBarTapped()
         }
-        let position: UnifiedToggleInputCardPosition = appSettings.currentAddressBarPosition == .bottom ? .bottom : .top
         let inputMode = textEntryMode
             ?? tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) }
             ?? .search
-        let isToggleEnabled = isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
-        coordinator.updateToggleEnabled(isToggleEnabled)
+        coordinator.updateToggleEnabled(isAIChatSearchInputToggleEnabledForCurrentOnboardingState())
+        let placement = focusedCardPlacement(for: coordinator.isToggleEnabled ? inputMode : .search)
         resetSERPFlowForQuery(currentText)
         coordinator.activateFromOmnibar(prefilledText: currentText,
                                         inputMode: inputMode,
-                                        cardPosition: position,
+                                        placement: placement,
                                         isFocusRequestValid: isRequestValid,
                                         onFocus: onFocus)
         return .intercept
@@ -2056,7 +2229,8 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
         recordUserOpenedTab()
         recordDuckAISessionPendingExit(.searchStarted)
         newTabTransitions.open {
-            newTab(reuseExisting: false, allowingKeyboard: true)
+            newTab(reuseExisting: false, allowingKeyboard: true, inputMode: .search)
+            // The legacy page has no picked mode, so its session started in the remembered one.
             unifiedToggleInputCoordinator?.syncInputModeFromExternalSource(.search)
         }
     }

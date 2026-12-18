@@ -1362,13 +1362,22 @@ final class UnifiedToggleInputView: UIView {
         }
     }
 
+    /// The keys show `mode` at once; `setInputMode` follows with the rest of the input. Returns whether the keyboard changes.
+    func switchKeyboardAhead(to mode: TextEntryMode) -> Bool {
+        textEntryView.switchKeyboardAhead(to: mode, style: textEntryStyle(for: mode))
+    }
+
+    private func textEntryStyle(for mode: TextEntryMode) -> SwitchBarTextEntryView.Style {
+        mode == .aiChat ? .multiLine : .singleLine
+    }
+
     func setInputMode(_ mode: TextEntryMode, animated: Bool) {
         if handler.currentToggleState != mode {
             handler.setToggleState(mode)
         }
         setSelectedInputMode(mode, animated: animated)
         textEntryView.refreshPlaceholderForCurrentMode()
-        textEntryView.style = mode == .aiChat ? .multiLine : .singleLine
+        textEntryView.style = textEntryStyle(for: mode)
         // Drive textView pose synchronously inside the caller's UIView.animate so the
         // placeholder constraint switch animates rather than snapping when the publisher
         // subscriber fires after the animation transaction has already committed.
@@ -1922,12 +1931,26 @@ final class UnifiedToggleInputView: UIView {
         cardTrailingConstraint.constant = -restingCardHorizontalMargin
     }
 
+    /// Lays the toolbar out as `mode` shows it, leaving the selected mode for a later show pose to reveal.
+    func stageToolbar(for mode: TextEntryMode) {
+        guard isExpanded else { return }
+        let showToolbar = mode == .aiChat
+        toolbarHeightConstraint.constant = showToolbar ? Constants.toolbarHeight : 0
+        if isToggleEnabled {
+            toolbarBottomConstraint.constant = showToolbar ? 0 : -Constants.inputBottomPadding
+        }
+        if case .expanded(let showsToggle, _) = currentLayout {
+            currentLayout = .expanded(showsToggle: showsToggle, showsToolbar: showToolbar)
+        }
+        toolsToolbar.alpha = showToolbar ? 1 : 0
+        updateAttachmentsStripLayout()
+    }
+
     private func updateToolbarVisibility(for mode: TextEntryMode, animated: Bool) {
         guard isExpanded else { return }
 
         let showToolbar = mode == .aiChat
-        // The handler's "Ask" label reaches the toolbar a run loop late; read it now, so the revealed
-        // submit button doesn't shrink to the arrow and grow back.
+        // Sync the submit style before the reveal, so the revealed button starts at its final width.
         updateSubmitButtonStyle()
         toolsToolbar.prepareForToolbarVisibilityChange(showToolbar: showToolbar)
         toolbarHeightConstraint.constant = showToolbar ? Constants.toolbarHeight : 0
@@ -2456,17 +2479,16 @@ private extension UnifiedToggleInputView {
             }
             .store(in: &cancellables)
 
+        // Applied in the same pass, so the voice button never shows for a frame before "Ask".
         handler.termsOfServiceSendButtonPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateSubmitButtonStyle()
+            .sink { [weak self] sendButton in
+                self?.toolsToolbar.termsOfServiceSendButton = sendButton
             }
             .store(in: &cancellables)
 
         handler.reservesTermsOfServiceSendButtonPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateSubmitButtonStyle()
+            .sink { [weak self] reserves in
+                self?.toolsToolbar.reservesTermsOfServiceSendButton = reserves
             }
             .store(in: &cancellables)
 

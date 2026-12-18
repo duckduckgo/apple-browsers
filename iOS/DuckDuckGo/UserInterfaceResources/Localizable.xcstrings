@@ -149851,6 +149851,30 @@
         }
       }
     },
+    "duckai.focused-welcome.message" : {
+      "comment" : "Welcome above the Duck.ai input while it waits for a prompt. %@ is the underlined word from duckai.focused-welcome.private.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All chats are %@"
+          }
+        }
+      }
+    },
+    "duckai.focused-welcome.private" : {
+      "comment" : "Underlined word completing duckai.focused-welcome.message: All chats are private.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "private"
+          }
+        }
+      }
+    },
     "duckai.local-model-access.no-thanks" : {
       "comment" : "Button that declines using the on-device model. Duck.ai uses its cloud model instead.",
       "extractionState" : "extracted_with_value",

@@ -63,9 +63,9 @@ launches it, noted in the report, and deleted at cleanup. On this Mac that is th
 had set for the key is gone after the run.
 
 `prove` reserves the VM, pins `FLAGS`, builds (incremental; uncommitted edits included), launches as an internal user
-(en-US by default), skips onboarding in a VM, runs `doctor`, runs the proof, takes `final.png`, writes the logs and
-`report.md`, and always cleans up: on pass, fail and Ctrl-C. A proof is throwaway: it stays with its evidence,
-never in the repo (only `examples/` are kept).
+(en-US by default), skips onboarding (on this Mac only when its Debug app hasn't finished it, as on a fresh profile),
+runs `doctor`, runs the proof, takes `final.png`, writes the logs and `report.md`, and always cleans up: on pass, fail
+and Ctrl-C. A proof is throwaway: it stays with its evidence, never in the repo (only `examples/` are kept).
 
 What `mac` gives you (`scripts/harness.py`):
 - **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`
@@ -82,7 +82,9 @@ What `mac` gives you (`scripts/harness.py`):
   data; returns the pid. Pixels (not launch ones) and `app.log` follow it; `mark()` after. Onboarding isn't skipped.
   VM only: on `mac` the recording stops at quit.
 - **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
-  (bring the app back to the front after another app took it, such as a page it opened in the default browser).
+  (bring the app back to the front after another app took it, such as a page it opened in the default browser),
+  `end_recording(why)` (end the video here, noted in the report: on `mac`, before a step that puts another app in
+  front, which would otherwise cut it as a Problem).
 
 Proof rules:
 - Act through the user's path: menus, clicks, shortcuts. `url()` reads back; `navigate` sets up; neither

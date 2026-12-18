@@ -498,7 +498,18 @@ build)
         fi
     fi
     launch_app
-    if [[ -n "$VM" ]] && (( skip_onboarding )); then
+    if [[ -z "$VM" ]] && (( skip_onboarding )); then
+        welcome=0
+        if [[ "$(defaults read "$BUNDLE_ID" onboarding.finished 2>/dev/null)" != 1 ]]; then
+            for _ in 1 2 3 4 5; do
+                ax activate >/dev/null 2>&1 || true
+                if [[ "$(ax dump 8 2>/dev/null || true)" == *'id=TabBarViewItem title="Welcome"'* ]]; then welcome=1; break; fi
+                sleep 2
+            done
+        fi
+        (( welcome )) || skip_onboarding=0
+    fi
+    if (( skip_onboarding )); then
         # A press right after launch can land too early, and a background app gets no key events: bring the app
         # to the front, press, and confirm a regular tab replaced the onboarding one before going on.
         skipped=0

@@ -19,6 +19,7 @@
 import AIChat
 import FeatureFlags_macOS
 import Foundation
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
@@ -30,6 +31,7 @@ struct AIChatImportActionTests {
     private let windowControllersManager = WindowControllersManagerMock()
     private let featureFlagger = MockFeatureFlagger()
     private let aiChatConfig = MockAIChatConfig()
+    private let pixels = PixelKitMock()
 
     private func makeAction() -> AIChatImportAction {
         let tabOpener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared,
@@ -38,7 +40,8 @@ struct AIChatImportActionTests {
         return AIChatImportAction(featureFlagger: featureFlagger,
                                   aiChatMenuConfiguration: aiChatConfig,
                                   remoteSettings: MockRemoteAISettings(aiChatURL: URL(string: "https://duck.ai/?origin=test")!),
-                                  tabOpener: tabOpener)
+                                  tabOpener: tabOpener,
+                                  pixelFiring: pixels)
     }
 
     @available(macOS 13, *)
@@ -49,7 +52,7 @@ struct AIChatImportActionTests {
         let action = makeAction()
 
         #expect(action.isAvailable)
-        action.open()
+        action.open(from: .mainMenu)
 
         #expect(windowControllersManager.openAIChatCalls == [
             .init(url: URL(string: "https://duck.ai/?origin=test&import=chats")!, behavior: .newTab(selected: true), hasPrompt: false)
@@ -64,9 +67,10 @@ struct AIChatImportActionTests {
         let action = makeAction()
 
         #expect(!action.isAvailable)
-        action.open()
+        action.open(from: .mainMenu)
 
         #expect(windowControllersManager.openAIChatCalls.isEmpty)
+        #expect(pixels.actualFireCalls.isEmpty)
     }
 
     @available(macOS 13, *)
@@ -81,7 +85,27 @@ struct AIChatImportActionTests {
 
         featureFlagger.featuresStub = [FeatureFlag.aiChatImport.rawValue: false]
         #expect(!action.isAvailable)
-        action.open()
+        action.open(from: .moreOptionsMenu)
         #expect(windowControllersManager.openAIChatCalls.isEmpty)
+        #expect(pixels.actualFireCalls.isEmpty)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        (AIChatImportEntryPoint.mainMenu, "main_menu"),
+        (AIChatImportEntryPoint.moreOptionsMenu, "more_options_menu"),
+        (AIChatImportEntryPoint.settings, "settings")
+    ])
+    func eachOpenReportsOneStartForItsEntryPoint(entryPoint: AIChatImportEntryPoint, expectedValue: String) {
+        featureFlagger.featuresStub = [FeatureFlag.aiChatImport.rawValue: true]
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
+        let action = makeAction()
+
+        action.open(from: entryPoint)
+        action.open(from: entryPoint)
+
+        #expect(pixels.actualFireCalls.map(\.pixel.name) == ["aichat_import_started_macos", "aichat_import_started_macos"])
+        #expect(pixels.actualFireCalls.map { $0.pixel.parameters?["entry_point"] } == [expectedValue, expectedValue])
+        #expect(pixels.actualFireCalls.map(\.frequency) == [.dailyAndCount, .dailyAndCount])
     }
 }

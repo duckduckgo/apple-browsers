@@ -214,6 +214,8 @@ def analyze_translation_changes():
 
         # Find problematic replacements
         for key in set(original.keys()) & set(current.keys()):
+            if current[key] == original[key]:
+                continue
             old_val = str(original[key]).strip()
             new_val = str(current[key]).strip()
 

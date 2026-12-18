@@ -162,6 +162,8 @@ final class WebViewLayoutParametersOverrideAvailabilityTests: XCTestCase {
     func testWebKitStillProvidesTheLayoutParametersOverride() {
         XCTAssertTrue(WKWebView.instancesRespond(to: WebView.LayoutParametersSelector.override))
         XCTAssertTrue(WKWebView.instancesRespond(to: WebView.LayoutParametersSelector.clear))
+        XCTAssertTrue(WKWebView.instancesRespond(to: WebView.ViewportResizeSelector.begin))
+        XCTAssertTrue(WKWebView.instancesRespond(to: WebView.ViewportResizeSelector.end))
         let typeEncoding = class_getInstanceMethod(WKWebView.self, WebView.LayoutParametersSelector.override)
             .flatMap(method_getTypeEncoding)
             .map { String(cString: $0).filter { !$0.isNumber } }

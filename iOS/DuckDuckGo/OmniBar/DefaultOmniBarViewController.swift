@@ -833,8 +833,12 @@ extension DefaultOmniBarViewController {
         // model. The strip view owns the pending attachments; the controller reads and mutates it.
         let attachmentControllerInstance = IPadOmnibarAttachmentController(
             store: controller.modelStore,
-            keepsUnavailableAttachmentButtonVisible: isUpdatedCreateImageEnabled
+            keepsUnavailableAttachmentButtonVisible: isUpdatedCreateImageEnabled,
+            isErrorFooterEnabled: { [weak self] in self?.isAttachmentErrorFooterEnabled ?? false }
         )
+        attachmentControllerInstance.attachmentErrors.onChange = { [weak self] in
+            self?.refreshFooterMessage(animated: true)
+        }
         attachmentController = attachmentControllerInstance
         attachmentControllerInstance.attachmentsStripView = omniBarView.attachmentsStripView
         attachmentControllerInstance.bindDraft(iPadDraft)
@@ -1007,9 +1011,16 @@ extension DefaultOmniBarViewController {
         if let promptOverLimit {
             messages.append(.init(id: .promptTooLong, message: UTIFooterMessageMapper().promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
+        if isAttachmentErrorFooterEnabled, let attachmentError = attachmentController?.attachmentErrors.footerItem(stackingWith: messages) {
+            messages.append(attachmentError)
+        }
         omniBarView.setFooterMessages(UTIFooterItem.visible(from: messages, isEditing: false), animated: animated)
         omniBarView.termsOfServiceSendButton = isTermsOfServiceInEffect ? sendButton : nil
         omniBarView.updateAIChatSendButton(hasText: hasSubmittableAIChatText)
+    }
+
+    private var isAttachmentErrorFooterEnabled: Bool {
+        dependencies.featureFlagger.isFeatureOn(.aiChatPageContextErrors)
     }
 
     private var hasSubmittableAIChatText: Bool {
@@ -1067,9 +1078,11 @@ extension DefaultOmniBarViewController {
         if let shortName = controller.currentModelLabel {
             omniBarView.aiChatModelName = shortName
         }
-        let menu = controller.makeMenu { [weak self] modelId in
+        let menu = controller.makeMenu(unsupportedAttachmentsNotice: { [weak attachmentController] model in
+            attachmentController?.unsupportedAttachmentsNotice(for: model)
+        }, onSelect: { [weak self] modelId in
             self?.selectModel(modelId)
-        }
+        })
         let isReadOnly = isUpdatedCreateImageEnabled && toolPickerController?.selectedTool == .imageGeneration
         omniBarView.isAIChatModelPickerReadOnly = isReadOnly
         let menuWithShownPixel = menuFiringShownPixel(menu) {
@@ -1204,6 +1217,7 @@ extension DefaultOmniBarViewController {
     /// any anchored suggestions popover to follow the new height.
     private func handleAttachmentsChanged() {
         attachmentController?.handleAttachmentsChanged()
+        refreshModelPicker()
         refreshAttachButton()
         omniBarView.updateAttachmentsLayout(animated: true)
         promptLengthGate?.refresh()

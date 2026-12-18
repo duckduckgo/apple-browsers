@@ -946,8 +946,8 @@ private extension UnifiedToggleInputToolbarView {
             || isSubmitBlockedByPromptLength || (labelTitle != nil && !isActive) {
             submitButton.applySubmitStyle(isActive: false, isFireTab: isFireTab, activeForeground: .white)
         } else if labelTitle != nil {
-            // An enabled "Ask" is the disclaimer's call to action, so it keeps the primary fill in every style.
-            submitButton.applyPrimaryButtonStyle()
+            // An enabled "Ask" is the disclaimer's call to action, so it keeps the accent fill in every style.
+            submitButton.applyAccentButtonStyle()
         } else if case .unavailable = voiceButton, showVoice {
             applyAIVoiceChatUnavailableStyle()
         } else if showVoice {

@@ -1387,7 +1387,8 @@ final class AIChatOmnibarController {
             Task { @MainActor in
                 continuation.yield(await AIChatUserScriptHandler.readPageContext(forTabId: attachment.id,
                                                                                  origin: originTabCollection,
-                                                                                 in: windowControllersManager))
+                                                                                 in: windowControllersManager,
+                                                                                 failsOnNavigationError: true))
             }
             Task {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)

@@ -50,18 +50,24 @@ enum OnboardingBubbleAnimationMetrics {
     static let daxEntranceDuration: TimeInterval = 0.5
     static let daxExitDuration: TimeInterval = 0.5
 
-    /// iPhone 16 baseline. Containers smaller than this in both orientations hide Dax and bubble tails,
-    /// so rotating a device doesn't change whether they show.
+    /// iPhone 16 baseline. Containers smaller than this hide Dax and bubble tails.
     static let referenceScreenSize = CGSize(width: 390, height: 844)
 
     /// Shorter side of the smallest iPad (iPad mini). Containers with a shorter side than this,
     /// such as iPhone Duo's inner screen, position the dialog as on iPhone.
     static let tabletMinimumShortSide: CGFloat = 744
 
+    /// Used by in-browsing dialogs, which hide Dax and bubble tails in landscape.
     static var isCompactDevice: Bool {
+        let size = windowSize
+        return size.width < referenceScreenSize.width || size.height < referenceScreenSize.height
+    }
+
+    static var isCompactInAnyOrientationDevice: Bool {
         isCompact(containerSize: windowSize)
     }
 
+    /// Linear onboarding compares both sides in either orientation, so rotating doesn't change whether Dax shows.
     static func isCompact(containerSize size: CGSize) -> Bool {
         let shortSide = min(size.width, size.height)
         let longSide = max(size.width, size.height)
@@ -215,7 +221,7 @@ extension OnboardingView {
         @State private var currentDaxAnimation: DaxAnimation?
         @State private var isDuckAIQueryExitTransitionActive = false
         /// Folding or unfolding iPhone Duo can change this mid-step; Dax and the tails follow it.
-        @State private var isCompactLayout = OnboardingBubbleAnimationMetrics.isCompactDevice
+        @State private var isCompactLayout = OnboardingBubbleAnimationMetrics.isCompactInAnyOrientationDevice
         @State private var isTooShortForTallDialogDax = OnboardingBubbleAnimationMetrics.isTooShortForTallDialogDaxDevice
 
         init(model: OnboardingIntroViewModel) {
@@ -275,8 +281,11 @@ extension OnboardingView {
                 let isCompact = OnboardingBubbleAnimationMetrics.isCompact(containerSize: size)
                 let isTooShort = OnboardingBubbleAnimationMetrics.isTooShortForTallDialogDax(containerSize: size)
                 guard isCompact != isCompactLayout || isTooShort != isTooShortForTallDialogDax else { return }
+                // A step that removed its own Dax, such as the Add to Dock tutorial, or a step mid-transition keeps it as is.
+                let isDaxFollowingLayout = activeDaxAnimation == currentDaxAnimation
                 isCompactLayout = isCompact
                 isTooShortForTallDialogDax = isTooShort
+                guard isDaxFollowingLayout else { return }
                 // Rotating can flip these without changing this step's Dax; don't replay it then.
                 let newDaxAnimation = activeDaxAnimation
                 guard newDaxAnimation != currentDaxAnimation else { return }

@@ -55,11 +55,6 @@ public enum ContextualOnboardingBackgroundType {
         self == .tryVisitingASiteChatPath
     }
 
-    /// The new tab page hides its bars for this dialog but keeps their space, so the illustration sits at the screen bottom instead.
-    var extendsToScreenBottom: Bool {
-        self == .tryVisitingASiteChatPath
-    }
-
     var image: Image {
         switch self {
         case .tryASearch:
@@ -164,10 +159,7 @@ extension OnboardingRebranding.OnboardingStyles {
                     .onPreferenceChange(OnboardingBubbleWidthPreferenceKey.self) { bubbleWidth = $0 }
                     .background {
                         backgroundLayer
-                            .ignoresSafeArea(.container, edges: backgroundType.extendsToScreenBottom ? ignoredBackgroundEdges.union(.bottom) : ignoredBackgroundEdges)
-                    }
-                    .background {
-                        bottomFill
+                            .ignoresSafeArea(.container, edges: ignoredBackgroundEdges)
                     }
                     .ignoresSafeArea(.keyboard)
             } else {
@@ -178,17 +170,6 @@ extension OnboardingRebranding.OnboardingStyles {
                 .ignoresSafeArea(.keyboard)
                 .ignoresSafeArea(.container, edges: ignoredBackgroundEdges)
             }
-        }
-
-        /// Covers the area behind the bottom bars, which would otherwise show whatever the page draws there.
-        private var bottomFill: some View {
-            GeometryReader { proxy in
-                theme.colorPalette.background
-                    .frame(height: proxy.safeAreaInsets.bottom)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .offset(y: proxy.safeAreaInsets.bottom)
-            }
-            .ignoresSafeArea(.container, edges: .horizontal)
         }
 
         private var backgroundLayer: some View {

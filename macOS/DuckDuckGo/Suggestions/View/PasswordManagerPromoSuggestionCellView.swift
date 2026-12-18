@@ -26,9 +26,11 @@ import WebExtensions
 final class PasswordManagerPromoSuggestionCellView: NSTableCellView {
 
     static let identifier = NSUserInterfaceItemIdentifier("PasswordManagerPromoSuggestionCellView")
+    static let rowHeight = Constants.cardHeight + Constants.bottomPadding
 
     private enum Constants {
         static let cardHeight: CGFloat = 57
+        static let bottomPadding: CGFloat = 7
         static let padding: CGFloat = 12
         static let spacing: CGFloat = 8
         static let textSpacing: CGFloat = 2

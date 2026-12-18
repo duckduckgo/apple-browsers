@@ -117,13 +117,15 @@ Permanently" (`bookmarksReorderByName`, on by default).
 
 Preconditions:
 
-- `FLAGS = {}`: nothing to pin, unless you drive Sort by Name Permanently or the manager's Bookmarks root menu
-  (`bookmarksReorderByName`).
+- `FLAGS = {"newSyncEntryPoints": False}`: that flag adds the Sync nudge to the popover, through the same promo queue
+  as the bar prompt. Pin `bookmarksReorderByName` too if you drive Sort by Name Permanently or the manager's Bookmarks
+  root menu.
 - `AUTOMATION = True` and a fixture page (`LIVE = []`): bookmark a loaded web page; the bookmark is named after the
   page title (`fixture <token>`). History, Settings, the bookmark manager, the New Tab Page and error pages can't be
   bookmarked: Bookmark This Page… and Cmd+D are disabled there.
 - A VM run starts with no bookmarks, the bar hidden and the bar prompt not yet shown. On this Mac the Debug app keeps
-  the engineer's bookmarks: never assume an empty list, and give every bookmark a fresh `token()`.
+  the engineer's bookmarks: never assume an empty list, and give every bookmark a fresh `token()`. `t18_bookmarks`
+  runs only in a VM: it needs the bar prompt, which a profile shows once, and a manager holding one bookmark.
 - To skip the bar prompt, `DEFAULTS = {"bookmarks.bar.prompt.shown": True}`.
 
 Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof is named):
@@ -163,8 +165,9 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
   the panel's new-folder button adds a folder after typing its name and pressing "Add Folder". Driven. Search and sort:
   not driven (covered by `BookmarkSearchTests`, `BookmarkSortTests`).
 - `bookmarks-manager`: `press("MainMenu.manageBookmarksMenuItem")` opens a new tab at `duck://bookmarks` listing the
-  bookmark. Proved by `examples/t18_bookmarks.py`. Row context menus driven by `click(name, nth=, button="right")` on
-  the row's text (the widest match).
+  bookmark: its title's `AXStaticText` level with a row's `BookmarkTableCellView.favIconImageView`. Proved by
+  `examples/t18_bookmarks.py`. Row context menus driven by `click(name, nth=, button="right")` on the row's text (the
+  widest match).
 - `bookmarks-folders`: driven: add from the panel, Edit… from the manager's folder row (`editFolder:`, Save/Cancel),
   move a bookmark into it from the popover. Delete folder: not driven.
 - `bookmarks-delete`: driven: the popover's Delete (the star returns to hover-only, the menu loses the item), a tab's

@@ -18,6 +18,7 @@
 //
 
 
+import Testing
 import XCTest
 import DesignResourcesKit
 @testable import DuckDuckGo
@@ -234,5 +235,45 @@ final class FloatingToolbarRevealMetricsTests: XCTestCase {
             TabSwitcherTransition.Constants.floatingDuration)
         XCTAssertGreaterThan(TabSwitcherTransition.Constants.floatingToolbarRevealScale, 0)
         XCTAssertLessThan(TabSwitcherTransition.Constants.floatingToolbarRevealScale, 1)
+    }
+}
+
+@Suite("Vertical bar column layout")
+struct VerticalBarColumnLayoutTests {
+
+    // Back and Chats as two 48pt buttons give 124pt as two capsules and 108pt as one; More is 56pt.
+    private func layout(available: CGFloat, topGroupHeights: [[CGFloat]] = [[48], [48]]) -> VerticalBarControlsView.ColumnLayout {
+        VerticalBarControlsView.columnLayout(topGroupHeights: topGroupHeights, bottomHeight: 160, overflowHeight: 56, available: available)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Everything fits: separate capsules and the bottom controls", .timeLimit(.minutes(1)))
+    func whenEverythingFitsThenNothingChanges() {
+        #expect(layout(available: 400) == .init(topArrangement: .separate, bottomFits: true))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("More fits below separate capsules: keep them separate", .timeLimit(.minutes(1)))
+    func whenMoreFitsBelowSeparateCapsulesThenTheyStaySeparate() {
+        #expect(layout(available: 192) == .init(topArrangement: .separate, bottomFits: false))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("More only fits below one capsule: combine the top groups", .timeLimit(.minutes(1)))
+    func whenMoreOnlyFitsBelowOneCapsuleThenTopGroupsCombine() {
+        #expect(layout(available: 176) == .init(topArrangement: .combined, bottomFits: false))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Not even one capsule leaves room for More: keep only the first group", .timeLimit(.minutes(1)))
+    func whenCombinedCapsuleLeavesNoRoomThenOnlyFirstGroupStays() {
+        #expect(layout(available: 175) == .init(topArrangement: .firstOnly, bottomFits: false))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A single top group is never rearranged", .timeLimit(.minutes(1)))
+    func whenThereIsOneTopGroupThenItStaysSeparate() {
+        #expect(layout(available: 50, topGroupHeights: [[48]]) == .init(topArrangement: .separate, bottomFits: false))
+        #expect(layout(available: 50, topGroupHeights: [[48, 48]]) == .init(topArrangement: .separate, bottomFits: false))
     }
 }

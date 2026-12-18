@@ -3,28 +3,28 @@
     "m_mac_quit-survey-shown": {
         "description": "Fired when the quit survey is shown to the user (first-time quit for new users within 14 days)",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_quit-survey-thumbs-up": {
         "description": "Fired when the user selects thumbs up (positive response) in the quit survey",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_quit-survey-thumbs-down": {
         "description": "Fired when the user selects thumbs down (negative response) in the quit survey",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_quit-survey-reasons-submission": {
         "description": "Fired when the user submits their reasons after selecting thumbs down. Format: 'reason-id=1' (selected), 'reason-id=0' (shown but not selected), 'reason-id=-1' (not shown)",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_submitted"],
         "suffixes": ["count"],
         "parameters": [
             "appVersion",
@@ -45,7 +45,7 @@
     "m_mac_quit-survey-reasons-return": {
         "description": "Fired once when the user returns to the app after completing the quit survey with thumbs down",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["count"],
         "parameters": [
             "appVersion",
@@ -61,7 +61,7 @@
     "m_mac_quit-survey-thumbs-up-return": {
         "description": "Fired once when the user returns to the app after completing the quit survey with thumbs up",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     }

@@ -95,6 +95,14 @@ public enum ExperimentDebugAction: Hashable {
 
     static let enrollmentDateOffsets = [1, 3, 5, 7]
 
+    /// Leads to a new enrollment, so the experiment's fired-once pixel history should be cleared.
+    public var startsNewEnrollment: Bool {
+        switch self {
+        case .enrollOnNextTrigger, .reenrollOnNextTrigger, .removeEnrollment: return true
+        case .removeForcedCohort, .changeCohort, .moveEnrollmentDate: return false
+        }
+    }
+
     public var title: String {
         switch self {
         case .enrollOnNextTrigger(let cohort): return "Enroll on Next Trigger → \(cohort)"

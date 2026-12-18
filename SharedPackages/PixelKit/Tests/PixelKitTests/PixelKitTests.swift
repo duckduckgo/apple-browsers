@@ -1460,6 +1460,41 @@ final class PixelKitTests: XCTestCase {
         }
     }
 
+    func testClearFrequencyHistoryForOneExperimentLetsOnlyItsPixelsFireAgain() {
+        let pixelKit = PixelKit(dryRun: true,
+                                appVersion: "1.0.0",
+                                source: nil,
+                                session: nil,
+                                channel: nil,
+                                defaultHeaders: [:],
+                                pixelCalendar: nil,
+                                dateGenerator: Date.init,
+                                defaults: userDefaults(),
+                                retryQueueStore: MockPixelRetryQueueStore()) { _, _, _, _, _, completion in completion(true, nil) }
+        let enrollment = NamedEvent(name: "experiment_enroll_testExperiment_treatment")
+        let metric = NamedEvent(name: "experiment_metrics_testExperiment_treatment")
+        let otherExperiment = NamedEvent(name: "experiment_enroll_otherExperiment_treatment")
+
+        func fire(_ event: NamedEvent) -> Bool {
+            let fired = expectation(description: "fired")
+            var result = false
+            pixelKit.fire(event: event, frequency: .uniqueByNameAndParameters, options: .default) { success, _ in
+                result = success
+                fired.fulfill()
+            }
+            wait(for: [fired], timeout: 1.0)
+            return result
+        }
+
+        [enrollment, metric, otherExperiment].forEach { XCTAssertTrue(fire($0), $0.name) }
+
+        pixelKit.clearFrequencyHistoryForExperimentPixels(subfeatureID: "testExperiment")
+
+        XCTAssertTrue(fire(enrollment))
+        XCTAssertTrue(fire(metric))
+        XCTAssertFalse(fire(otherExperiment))
+    }
+
     // MARK: - Retry opt-in
 
     /// `PixelKit` instance whose retry queue is backed by an in-memory store, so the opt-in wiring can be

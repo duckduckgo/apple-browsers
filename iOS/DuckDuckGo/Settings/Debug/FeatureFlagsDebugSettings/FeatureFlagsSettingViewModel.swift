@@ -101,6 +101,9 @@ class FeatureFlagsSettingViewModel: ObservableObject {
 
     func perform(_ action: ExperimentDebugAction, for experiment: any FeatureFlagDescribing) {
         debugOverrides?.performExperimentDebugAction(action, for: experiment)
+        if action.startsNewEnrollment, case .remoteReleasable(let subfeature) = experiment.source {
+            PixelKit.shared?.clearFrequencyHistoryForExperimentPixels(subfeatureID: subfeature.rawValue)
+        }
         objectWillChange.send()
     }
 

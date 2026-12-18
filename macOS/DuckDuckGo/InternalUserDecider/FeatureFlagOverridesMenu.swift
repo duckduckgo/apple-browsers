@@ -220,6 +220,9 @@ final class FeatureFlagOverridesMenu: NSMenu {
     @objc func performExperimentDebugAction(_ sender: NSMenuItem) {
         guard case let (experiment, action)? = sender.representedObject as? (FeatureFlag, ExperimentDebugAction) else { return }
         debugOverrides?.performExperimentDebugAction(action, for: experiment)
+        if action.startsNewEnrollment, case .remoteReleasable(let subfeature) = experiment.source {
+            PixelKit.shared?.clearFrequencyHistoryForExperimentPixels(subfeatureID: subfeature.rawValue)
+        }
     }
 
     @objc func resetExperimentPixelHistory(_ sender: NSMenuItem) {

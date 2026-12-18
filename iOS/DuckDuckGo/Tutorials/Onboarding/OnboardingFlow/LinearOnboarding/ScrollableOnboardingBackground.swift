@@ -136,7 +136,7 @@ struct ScrollableOnboardingBackground: View {
                     .frame(maxHeight: state.type.backgroundMaxHeight)
 
                 if case .chooseAddressBarPositionDialog = state.type,
-                   !OnboardingBubbleAnimationMetrics.isCompactDevice {
+                   !OnboardingBubbleAnimationMetrics.isCompactInAnyOrientationDevice {
                     embeddedDaxAnimation
                 }
             }

@@ -30,9 +30,11 @@ class AsanaTaskTests(unittest.TestCase):
     def test_owner_labels_in_older_task_descriptions(self):
         first = '<a data-asana-gid="42" data-asana-type="user">@First</a>'
         second = '<a data-asana-type="user" data-asana-gid="43">@Second</a>'
+        profile = '<a href="https://app.asana.com/1/1/profile/44" data-asana-dynamic="true">Third</a>'
         for notes, owner in [(f"<strong>Owner:</strong> {first}; {second}", "42"),
                              (f"Author: {first}", "42"),
                              (f"Owner: {second}", "43"),
+                             (f"<strong>Author:</strong> {profile}", "44"),
                              (f"<strong>Product Owner:</strong> {second}\n<strong>Author:</strong> {first}", "42")]:
             with self.subTest(notes=notes):
                 raw = {"gid": "1", "created_at": "2026-01-01", "html_notes": f"<body>{notes}</body>"}

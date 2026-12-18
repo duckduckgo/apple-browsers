@@ -48,38 +48,27 @@ class Since:
     at_least: bool
 
     def __str__(self) -> str:
-        return f"{'at least ' if self.at_least else ''}{self.date}"
+        return at_least(self.date, self.at_least)
+
+
+def at_least(value: object, is_lower_bound: bool) -> str:
+    return f"{'at least ' if is_lower_bound else ''}{value}"
 
 
 def state_since(case: FlagCase, states: Set[str], today: datetime.date, cutoff: datetime.date,
                 facts: FlagFacts) -> Optional[Since]:
     """The first day of the unbroken run of `states` that reaches `today`, or None if it starts after `cutoff`.
 
-    Every day back to `cutoff` is checked; before that the walk goes a week at a time.
     `at_least` when the run reaches past the readable history, or past a year.
     """
-    day = today
-    while day > cutoff:
-        day -= datetime.timedelta(days=1)
-        if facts.state_at(case, day) not in states:
-            return None
-    start = cutoff
-    for _ in range(WEEKS_OF_STATE_HISTORY):
-        earlier = facts.state_at(case, start - weeks(1))
-        if earlier is None:
-            return Since(start, at_least=True)
+    start = today
+    for _ in range(WEEKS_OF_STATE_HISTORY * 7):
+        earlier = facts.state_at(case, start - datetime.timedelta(days=1))
         if earlier not in states:
-            # Walk back from the known run to its most recent break within this week.
-            run_start = start
-            for offset in range(1, 7):
-                state = facts.state_at(case, start - datetime.timedelta(days=offset))
-                if state is None:
-                    return Since(run_start, at_least=True)
-                if state not in states:
-                    break
-                run_start = start - datetime.timedelta(days=offset)
-            return Since(run_start, at_least=False)
-        start -= weeks(1)
+            if start > cutoff:
+                return None
+            return Since(start, at_least=earlier is None)
+        start -= datetime.timedelta(days=1)
     return Since(start, at_least=True)
 
 
@@ -188,8 +177,7 @@ def matched_notice(task: RegistryTask, case: FlagCase, state: str, facts: FlagFa
         since = facts.public_since(case.platform, case.name)
         if not since or today - since.date <= weeks(PUBLIC_WEEKS_BEFORE_NOTICE):
             return None
-        when = (f"{'at least ' if since.at_least else ''}{since.version} "
-                f"({since.date}, {weeks_since(since.date, today)})")
+        when = f"{at_least(since.version, since.at_least)} ({since.date}, {weeks_since(since.date, today)})"
         how = f", turned on by default in {since.change_url}" if since.change_url else ""
         safety = "It's marked as a safety switch, so check it's no longer needed. " if task.is_safety_switch else ""
         return notice(task, case.name, case.platform, [

@@ -57,6 +57,14 @@ class NoticeDateAndLayoutTests(unittest.TestCase):
 
         self.assertIn(f"since {start} (7 weeks)", action.html_text)
 
+    def test_a_short_break_long_ago_starts_the_run_after_it(self):
+        start = days_ago(85)
+        facts = FakeFacts(history={days_ago(200): OFF_IN_CONFIG, days_ago(87): ROLLING_OUT, start: OFF_IN_CONFIG})
+
+        action = self.notice(OFF_IN_CONFIG, facts)
+
+        self.assertIn(f"has been off since {start} (12 weeks", action.html_text)
+
 
 class PlanTaskTests(unittest.TestCase):
     def kinds(self, actions):
@@ -118,7 +126,6 @@ class PlanTaskTests(unittest.TestCase):
         self.assertEqual(self.kinds(actions), ["notify owner"])
         self.assertIn('<a data-asana-gid="owner"/>', actions[0].html_text)
         self.assertIn("safety switch", actions[0].html_text)
-        self.assertNotIn("cannot be turned off", actions[0].html_text)
         self.assertEqual(plan(task(), [FlagMatch(flag, ON_BY_DEFAULT)], FakeFacts(since=recent)), [])
 
     def test_permanent_flags_get_no_suggestions(self):

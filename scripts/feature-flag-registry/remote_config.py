@@ -108,6 +108,7 @@ class PrivacyConfigHistory:
         self.repo_path = repo_path
         self._files: Dict[Tuple[str, str], Dict[str, str]] = {}
         self._json: Dict[Tuple[str, str], Optional[dict]] = {}
+        self._blobs: Dict[str, Optional[dict]] = {}
         self._commit_before: Dict[datetime.date, str] = {}
 
     def git(self, *args: str) -> str:
@@ -125,8 +126,8 @@ class PrivacyConfigHistory:
         feature_key = key[0]
         try:
             readable, override = self._platform_override(sha, OVERRIDE_NAMES[platform], feature_key)
-            base_path = self._files_by_key(sha, "features/").get(feature_key)
-            base = self._read_json(sha, base_path) if base_path else None
+            base_blob = self._files_by_key(sha, "features/").get(feature_key)
+            base = self._read_blob(base_blob) if base_blob else None
         except ValueError:
             return None
         if not readable:
@@ -142,8 +143,8 @@ class PrivacyConfigHistory:
         """
         per_feature = self._files_by_key(sha, f"overrides/{name}/")
         if per_feature:
-            path = per_feature.get(feature_key)
-            return True, self._read_json(sha, path) if path else None
+            blob = per_feature.get(feature_key)
+            return True, self._read_blob(blob) if blob else None
         for extension in CONFIG_EXTENSIONS:
             single_file = self._read_json(sha, f"overrides/{name}-override{extension}")
             if single_file is not None:
@@ -151,12 +152,21 @@ class PrivacyConfigHistory:
         return False, None
 
     def _files_by_key(self, sha: str, directory: str) -> Dict[str, str]:
-        """Feature key to file path, for the config files in `directory`."""
+        """Feature key to blob ID, for the config files in `directory`.
+
+        Most files don't change between commits, so reading by blob parses each version of a file once.
+        """
         if (sha, directory) not in self._files:
-            paths = self.git("ls-tree", "--name-only", sha, directory).split()
-            self._files[(sha, directory)] = {camel_case(PurePosixPath(path).stem): path
-                                             for path in paths if path.endswith(CONFIG_EXTENSIONS)}
+            entries = (line.split(None, 3) for line in self.git("ls-tree", sha, directory).splitlines())
+            self._files[(sha, directory)] = {camel_case(PurePosixPath(path).stem): blob
+                                             for _, _, blob, path in entries if path.endswith(CONFIG_EXTENSIONS)}
         return self._files[(sha, directory)]
+
+    def _read_blob(self, blob: str) -> Optional[dict]:
+        if blob not in self._blobs:
+            text = self.git("cat-file", "blob", blob)
+            self._blobs[blob] = json.loads(strip_json_comments(text)) if text else None
+        return self._blobs[blob]
 
     def _read_json(self, sha: str, path: str) -> Optional[dict]:
         if (sha, path) not in self._json:

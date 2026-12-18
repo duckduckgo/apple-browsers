@@ -193,6 +193,7 @@ class MainRunTests(unittest.TestCase):
         first, _ = self.run_main(api, WRITE, facts)
         self.assertEqual(first, 0)
         self.assertIn(("PUT", "/tasks/1", {"completed": True}), api.writes)
+        self.assertEqual(api.reads.count("/tasks/1/stories"), 1)
 
         api.responses["/tasks/1/stories"].append(reopened)
         api.writes.clear()

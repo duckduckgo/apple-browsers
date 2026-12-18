@@ -10556,6 +10556,7 @@ extension MainViewController {
 
         let overlay = UIView(frame: window.bounds)
         overlay.backgroundColor = .clear
+        overlay.accessibilityIdentifier = "Browser.Fire.BurningOverlay"
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(burningOverlayTapped))
         tap.cancelsTouchesInView = false

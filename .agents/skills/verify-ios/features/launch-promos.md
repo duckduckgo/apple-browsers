@@ -25,7 +25,7 @@ shows for 24 hours. Each prompt remembers the user's answer, so most show once o
 
 Every prompt comes up by itself, about a tenth of a second after a launch or a return to the app. The app tries the
 prompts from top to bottom and shows the first that qualifies. Any shown prompt starts a 24-hour gap in which no
-other launch prompt shows (the remote `promptCooldownInterval`, in hours). A remote message on the new-tab page also
+other launch prompt shows (`promptCooldownInterval`, in hours, in the remote `iOSBrowserConfig` settings). A remote message on the new-tab page also
 blocks launch prompts for 24 hours. A launch from a link, widget, shortcut or notification shows none. A return
 within 30 minutes of leaving shows none either (`skipPromosOnQuickReturn`).
 
@@ -39,7 +39,7 @@ within 30 minutes of leaving shows none either (`skipPromosOnQuickReturn`).
 | Default browser | No flag. Not the default browser (iOS 18.3+ can tell; older iOS never shows it), installed 1+ day ago. Again after 4 more active days, then every 14. | Close: back after 4 more active days. Don't Ask Again: never again, either version. Set As Default Browser opens the app's page in the Settings app, and the prompt can come back. | Sheet, 541 pt high | Sheet, 514 pt high |
 | Default browser, inactive user | No flag. Installed 28+ days ago and back after 7+ days without opening the app. Once per install. | Open Links With DuckDuckGo opens the Settings app. Maybe Later and close dismiss it. | Full screen | Full screen, card 542 pt wide |
 | What's New | A remote message of type `cards_list` for the `modal` surface, matched by its rules and fetched on an earlier launch. | Close, a swipe down, the main button or a card dismiss it for good. The main button and cards run their action: a URL opens in a tab. It stays available under Settings > What's New. | Page sheet | Form sheet |
-| Cookie pop-up opt-in | Flag `cookiePopupOptInDialog`. Installed 2+ days ago, "Accept cookies that can't be rejected" not already on. | With protection on: "Accept cookies that can't be rejected" (selected) turns that on, "I'll keep accepting them myself" changes nothing. With protection off: "Reject when possible or accept for me" (selected) turns both on, "I'll keep handling them myself" changes nothing. Confirm is the only way out and either answer ends it. | Sheet | Form sheet, 480 × 744 |
+| Cookie pop-up opt-in | Flag `cookiePopupOptInDialog`. Installed 2+ days ago, "Accept cookies that can't be rejected" not already on. | With protection on: "Accept cookies that can't be rejected" (selected) turns that on, "I'll keep accepting them myself" changes nothing. With protection off: "Reject when possible or accept for me" (selected) turns both on, "I'll keep handling them myself" changes nothing. Confirm is the only way out and either answer ends it. Left unanswered (the app quit with it up), it comes back at a later launch, three showings at most. | Sheet | Form sheet, 480 × 744 |
 
 Every prompt but the rating request and the subscription prompts needs onboarding finished. The existing-user
 subscription prompt also shows during onboarding while no onboarding tip is on screen. A prompt shows over the
@@ -63,7 +63,11 @@ Preconditions:
   statistics request reset the install date, relaunches once more. The prompt's pixels then count.
 - **Past the 24-hour gap.** `steps.reset_modal_cooldown(ios)` presses Debug > Prompt Coordination > Reset Modal
   Cooldown (Debug Only) and checks Last Modal Appearance reads "Never". A reinstall resets it too. A proof that
-  chains prompts resets it before each relaunch.
+  chains prompts resets it before each relaunch. To drop the gap for a whole proof, serve a privacy configuration
+  with it set to 0 hours instead (see "A served privacy configuration" in [shared steps](./shared-steps.md)):
+  `CONFIG = steps.embedded_privacy_config()`, `CONFIG["features"]["iOSBrowserConfig"]["settings"]["promptCooldownInterval"]
+  = 0`, and `"internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)` in `PROFILE`. This
+  also works while a prompt covers the Debug menu.
 - **Debug screens.** `steps.open_debug_screen(ios, title)` holds the browsing menu, filters the Debug list and opens
   the row; `steps.close_debug(ios)` returns to the browser; `steps.debug_action(ios, title, button)` does both around
   one button.
@@ -106,7 +110,9 @@ Preconditions:
   reset the cooldown, relaunch for `contains="Tired of cookie pop-ups"`. Options are text rows: tap
   `contains="Accept cookies that"` etc., then Confirm. Check Settings > `contains="Cookie Pop-Up Protection"`: the
   switches `role=switch label="Reject optional cookies"` and `label="Accept cookies that can’t be rejected"`. For the
-  "protection off" version, switch off Reject optional cookies there before the prompt.
+  "protection off" version, switch off Reject optional cookies there before the prompt. For a repeat showing, serve
+  the 0-hour gap, leave the opt-in unanswered and `ios.launch()`: the next launch shows it again
+  (`cookie_popup_opt_in_shown_repeat`), the third too, and the fourth shows nothing.
 
 Pixels (all `_ios_phone` / `_ios_tablet`; every shown prompt also fires `m_prompt_exposure`, `m_prompt_gap` and
 `m_prompt_shown` with its `prompt_id`):
@@ -136,7 +142,8 @@ Pixels (all `_ios_phone` / `_ios_tablet`; every shown prompt also fires `m_promp
   - What's New: close, the main button and a card each closed it and opened their fixture URL; the iPhone swipe down
     and the iPad tap outside the popover both report `dismiss_type` `pull_down`. After close, no prompt next launch.
   - Cookie opt-in: both choices in both versions, each checked in Settings > Cookie Pop-Up Protection, and no
-    prompt on the next launch.
+    prompt on the next launch. Left unanswered with a 0-hour gap, it showed again on the next two launches
+    (`shown_repeat`) and not on the fourth.
   - App rating: on a new install a search fired neither `app-rating-prompt_requested` nor `m_prompt_shown`.
   - The 24-hour gap: Reset Modal Cooldown set Last Modal Appearance to "Never", and the next launch showed the next
     prompt in line (the cookie opt-in after the default browser prompt). Launching without the reset wasn't tested.
@@ -152,11 +159,9 @@ Pixels (all `_ios_phone` / `_ios_tablet`; every shown prompt also fires `m_promp
   hittable, under the sheet's background illustration. Selecting both options was driven; Confirm wasn't.
 - **The App Store review sheet.** It needs searches on 3 separate days and no Debug option or launch key sets usage
   days. Whether iOS shows its sheet is the system's call, not the app's.
-- **`cookie_popup_opt_in_shown_repeat`.** Confirm is the only way out of the opt-in and either answer ends it, so a
-  second showing needs the app quit with the prompt up and the 24-hour gap reset while the prompt covers the Debug
-  menu.
-- **Try it free! on the subscription prompt.** The simulator's App Store products never made the prompt offer a
-  trial: both segments read Learn More.
+- **Try it free! on the subscription prompt.** Both segments read Learn More on the simulator, though their
+  impression pixel reported `free_trial=true`: the button text is read when the sheet is built, before the trial
+  check settles. No setting makes the check settle first.
 - **The win-back offer from a real lapse.** It needs a subscription that ended; the Debug menu's Simulate Churn
   stands in for it. See Offer's subscription page is in the subscription map.
 

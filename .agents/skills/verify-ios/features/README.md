@@ -72,6 +72,8 @@ before a proof uses a step, and update it when you change one.
 
 - [Address bar](./address-bar.md) covers focus, editing, navigation, suggestions, page controls, and placement
   on iPhone and iPad (example t17).
+- [Browser menu and iPad menu bar](./browser-menu-and-ipad-menu-bar.md) covers opening the menu on blank,
+  web and Duck.ai tabs, page actions and iPad keyboard shortcuts (example t23).
 - Duck.ai
   - [Full-tab chat](./duck-ai-tab.md): open Duck.ai, send a prompt, read the answer, chat history, attachments,
     deleting a chat; native input on iPhone, web input on iPad (examples t8, t12).
@@ -93,3 +95,6 @@ reads history and storage before and after. t13 backs up and manages Sync on the
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
+t23 saves a bookmark and favorite, switches site modes, finds a unique match and opens the landscape
+[browser menu](browser-menu-and-ipad-menu-bar.md) on both devices. On iPad it also uses keyboard
+shortcuts and selects Find in Page from the system Edit menu.

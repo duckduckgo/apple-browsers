@@ -165,7 +165,7 @@
     "m_mac_web_extension_installed": {
         "description": "Fires when a web extension is successfully installed. Updates of an installed extension don't fire it.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "channel", "web_extension"]
     },
@@ -188,7 +188,7 @@
     "m_mac_web_extension_uninstalled": {
         "description": "Fires when a web extension is successfully uninstalled.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "channel", "web_extension"]
     },
@@ -202,7 +202,7 @@
     "m_mac_web_extension_uninstalled_all": {
         "description": "Fires when all web extensions are successfully uninstalled.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -216,7 +216,7 @@
     "m_mac_web_extension_loaded": {
         "description": "Fires during app startup when installed web extensions are successfully loaded.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -230,14 +230,14 @@
     "m_mac_web_extension_embedded_installed": {
         "description": "Fires when the embedded (bundled) web extension is successfully installed for the first time.",
         "owners": ["tomasstrba", "miasma13"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_web_extension_embedded_upgraded": {
         "description": "Fires when the embedded (bundled) web extension is upgraded to a newer version.",
         "owners": ["tomasstrba", "miasma13"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",

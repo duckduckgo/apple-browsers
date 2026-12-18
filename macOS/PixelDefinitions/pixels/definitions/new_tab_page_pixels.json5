@@ -30,28 +30,28 @@
     "m_mac_new-tab-page_aichat_recent_chat_selected_pinned_mouse": {
         "description": "Fires when the user opens a pinned recent AI chat from the New Tab Page omnibar by clicking with the mouse.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_mac_new-tab-page_aichat_recent_chat_selected_pinned_keyboard": {
         "description": "Fires when the user opens a pinned recent AI chat from the New Tab Page omnibar by pressing enter on the keyboard.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_mac_new-tab-page_aichat_recent_chat_selected_mouse": {
         "description": "Fires when the user opens a non-pinned recent AI chat from the New Tab Page omnibar by clicking with the mouse.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_new-tab-page_aichat_recent_chat_selected_keyboard": {
         "description": "Fires when the user opens a non-pinned recent AI chat from the New Tab Page omnibar by pressing enter on the keyboard.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource"]
     },
@@ -62,28 +62,28 @@
     "m_mac_ntp_aichat_recent_chat_delete_button_clicked": {
         "description": "Fires when the user clicks the delete button on a recent chat suggestion in the New Tab Page omnibar.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_ntp_aichat_recent_chat_delete_confirmed": {
         "description": "Fires when the user confirms deletion of a recent chat suggestion in the New Tab Page omnibar.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_ntp_aichat_recent_chat_delete_cancelled": {
         "description": "Fires when the user cancels deletion of a recent chat suggestion in the New Tab Page omnibar.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_ntp_autocomplete_result_deleted": {
         "description": "Fires when the user clicks the delete button on a history-entry suggestion in the New Tab Page omnibar.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -97,7 +97,7 @@
     "m_mac_new-tab-page_prompt_submitted": {
         "description": "Fires when a user submits a chat prompt via the New Tab Page AI chat box. Helps track interaction with DuckAI.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",
@@ -130,7 +130,7 @@
     "m_mac_new-tab-page_omnibar_mode_changed": {
         "description": "Fires when a user switches between search and DuckAI mode in the omnibar. Used to understand mode preference.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             {
@@ -147,14 +147,14 @@
     "m_mac_new-tab-page_omnibar_hidden": {
         "description": "Fires when the user hides the omnibar from New Tab Page. Indicates visibility preference.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_new-tab-page_omnibar_shown": {
         "description": "Fires when the user reveals the omnibar on New Tab Page. Indicates visibility preference.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },

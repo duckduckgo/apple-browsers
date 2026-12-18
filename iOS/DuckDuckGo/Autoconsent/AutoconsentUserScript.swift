@@ -377,7 +377,9 @@ extension AutoconsentUserScript {
                 "heuristicMode": consentHeuristicMode ?? "off",
                 "enableHeuristicHitTest": featureFlagger?.isFeatureOn(.heuristicHitTest) ?? false,
                 "enablePopupMutationObserver": featureFlagger?.isFeatureOn(.popupMutationObserver) ?? false,
-                "heuristicPopupSearchTimeout": Self.heuristicPopupSearchTimeout(from: remoteConfig)
+                "heuristicPopupSearchTimeout": Self.heuristicPopupSearchTimeout(from: remoteConfig),
+                // compactRuleList is already sent as rules.compact
+                "remoteSettings": remoteConfig.filter { $0.key != "compactRuleList" }
             ] as [String: Any?]
         ] as [String: Any?], nil)
     }

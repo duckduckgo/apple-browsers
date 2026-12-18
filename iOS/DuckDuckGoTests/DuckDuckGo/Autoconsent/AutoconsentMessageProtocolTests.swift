@@ -213,6 +213,26 @@ final class AutoconsentMessageProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemWithoutCompactRuleList() {
+        let preferences = MockAutoconsentPreferences()
+        preferences.cookiePopupPreference = .default
+        let config = MockPrivacyConfiguration()
+        userScript = AutoconsentUserScript(
+            config: config,
+            preferences: preferences,
+            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [])
+        )
+        userScript.management = MockAutoconsentManagement()
+
+        config.featureSettings = ["detectMultipleCmps": true, "someFutureKey": 1, "compactRuleList": ["v": 1]]
+        let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
+        let remoteSettings = initConfig?["remoteSettings"] as? [String: Any]
+        XCTAssertEqual(remoteSettings?["detectMultipleCmps"] as? Bool, true)
+        XCTAssertEqual(remoteSettings?["someFutureKey"] as? Int, 1)
+        XCTAssertNil(remoteSettings?["compactRuleList"])
+    }
+
+    @MainActor
     func testWhenNativeAutoconsentPixelFiresThenTheSiteRankOfTheTopUrlIsPassed() {
         let management = MockAutoconsentManagement()
         userScript.management = management

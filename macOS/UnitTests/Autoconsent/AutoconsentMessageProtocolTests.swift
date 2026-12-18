@@ -178,6 +178,17 @@ class AutoconsentMessageProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemWithoutCompactRuleList() {
+        config.featureSettings = ["detectMultipleCmps": true, "someFutureKey": 1, "compactRuleList": ["v": 1]]
+
+        let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
+        let remoteSettings = initConfig?["remoteSettings"] as? [String: Any]
+        XCTAssertEqual(remoteSettings?["detectMultipleCmps"] as? Bool, true)
+        XCTAssertEqual(remoteSettings?["someFutureKey"] as? Int, 1)
+        XCTAssertNil(remoteSettings?["compactRuleList"])
+    }
+
+    @MainActor
     func testWhenHeuristicPopupSearchTimeoutIsMissingOrInvalidThenInitConfigurationUsesTheDefault() {
         let invalidSettings: [[String: Any]] = [[:], ["heuristicPopupSearchTimeout": 0], ["heuristicPopupSearchTimeout": "fast"]]
         for settings in invalidSettings {

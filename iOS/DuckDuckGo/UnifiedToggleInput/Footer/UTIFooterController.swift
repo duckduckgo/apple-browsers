@@ -63,7 +63,7 @@ final class UTIFooterController {
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
     private var voiceUnavailableReason: String?
-    private var hasLongPressImageFailure = false
+    private var longPressAttachmentFailure: String?
     static let voiceUnavailableDisplayDuration: TimeInterval = 4
     private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
     private var voiceUnavailableHide: DispatchWorkItem?
@@ -156,7 +156,7 @@ final class UTIFooterController {
         sharedFilesNotAttached = nil
         sharedFilesNotAttachedHide?.cancel()
         sharedFilesNotAttachedHide = nil
-        hasLongPressImageFailure = false
+        longPressAttachmentFailure = nil
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -287,14 +287,14 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
-    func showLongPressImageFailure() {
-        hasLongPressImageFailure = true
+    func showLongPressAttachmentFailure(_ message: String) {
+        longPressAttachmentFailure = message
         applyCurrentState()
     }
 
-    func clearLongPressImageFailure() {
-        guard hasLongPressImageFailure else { return }
-        hasLongPressImageFailure = false
+    func clearLongPressAttachmentFailure() {
+        guard longPressAttachmentFailure != nil else { return }
+        longPressAttachmentFailure = nil
         applyCurrentState()
     }
 
@@ -304,8 +304,8 @@ final class UTIFooterController {
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .longPressImageFailure:
-            hasLongPressImageFailure = false
+        case .longPressAttachmentFailure:
+            longPressAttachmentFailure = nil
         case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached: return
         case .modelSwitch:
             if modelSwitchNotice?.reason == .imageCreation {
@@ -510,10 +510,10 @@ final class UTIFooterController {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
-        if hasLongPressImageFailure {
-            let message = UTIFooterMessage(icon: .alert, title: UserText.imageMenuAttachFailed, subtitle: nil,
+        if let longPressAttachmentFailure {
+            let message = UTIFooterMessage(icon: .alert, title: longPressAttachmentFailure, subtitle: nil,
                                            primaryAction: nil, isDismissible: true, titleStyle: .error)
-            items.append(.init(id: .longPressImageFailure, message: message))
+            items.append(.init(id: .longPressAttachmentFailure, message: message))
         }
         items += temporaryErrors()
         if let modelSwitchNotice {

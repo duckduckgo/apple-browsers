@@ -427,6 +427,7 @@ class MainViewController: UIViewController {
     /// separately from container alpha because the floating capsule morph drives chrome alpha with a
     /// non-linear handoff ramp, so alpha is no longer a reliable source for the real percent.
     private var lastChromeVisibilityPercent: CGFloat = 1
+    private var isStatusBarHiddenWithCollapsedBars = false
     private(set) var isTabSwitcherTransitionOwningToolbar = false
 
     func beginTabSwitcherToolbarOwnership() {
@@ -4057,6 +4058,7 @@ class MainViewController: UIViewController {
         guard chromeMorphAnimator.isAnimating else { return }
         let percent = chromeMorphAnimator.currentValue.clamped(to: 0...1)
         lastChromeVisibilityPercent = percent
+        updateStatusBarHiddenWithCollapsedBars()
         chromeMorphAnimator.cancel()
         applyBarsVisibilityState(percent, postChromeVisibilityNotification: false)
     }
@@ -4330,6 +4332,32 @@ class MainViewController: UIViewController {
             setNeedsUpdateOfVerticalBarConfiguration()
         }
 #endif
+        updateStatusBarHiddenWithCollapsedBars()
+    }
+
+    override var prefersStatusBarHidden: Bool {
+        isStatusBarHiddenWithCollapsedBars
+    }
+
+    /// Like Safari, iPhone Duo's inner screen in portrait hides the status items along the top while the bars are collapsed.
+    private var hidesStatusBarWhenBarsCollapse: Bool {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            return BrowserToolbarView.isOnLargePhoneScreen(view)
+                && view.bounds.height > view.bounds.width
+                && !VerticalBarControlsView.hasVerticalBar(in: view, duoSupportSettings: duoSupportSettings)
+        }
+#endif
+        return false
+    }
+
+    private func updateStatusBarHiddenWithCollapsedBars() {
+        let isHidden = lastChromeVisibilityPercent == 0 && hidesStatusBarWhenBarsCollapse
+        guard isHidden != isStatusBarHiddenWithCollapsedBars else { return }
+        isStatusBarHiddenWithCollapsedBars = isHidden
+        UIView.animate(withDuration: ChromeAnimationConstants.duration) {
+            self.setNeedsStatusBarAppearanceUpdate()
+        }
     }
 
     /// Folding, unfolding and rotating iPhone Duo can move or remove the vertical bar without changing the window width.
@@ -6195,6 +6223,7 @@ extension MainViewController: BrowserChromeDelegate {
         guard !animated || viewIfLoaded?.window != nil else { return }
 
         lastChromeVisibilityPercent = percent
+        updateStatusBarHiddenWithCollapsedBars()
 
         if percent < 1 {
             if isAddressBarFocused {

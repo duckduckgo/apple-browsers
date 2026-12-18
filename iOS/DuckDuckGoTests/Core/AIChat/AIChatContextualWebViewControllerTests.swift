@@ -260,7 +260,8 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
                                                initialAttachedContext: nil, hasActiveChat: { true },
                                                isAutoAttachEnabled: { false }, isFireTab: false,
                                                unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(isAvailable: true),
-                                               floatingInputFeature: floatingInputFeature)
+                                               floatingInputFeature: floatingInputFeature,
+                                               featureFlagger: AppDependencyProvider.shared.featureFlagger)
             let state = AIChatContextualChatSessionState(aiChatSettings: settings, pixelHandler: pixels, featureFlagger: flagger,
                                                         floatingInputFeature: floatingInputFeature)
             state.restoreChat(with: settings.aiChatURL)
@@ -315,7 +316,8 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
                                              initialAttachedContext: nil, hasActiveChat: { false },
                                              isAutoAttachEnabled: { false }, isFireTab: false,
                                              unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(isAvailable: true),
-                                             floatingInputFeature: floatingInputFeature)
+                                             floatingInputFeature: floatingInputFeature,
+                                             featureFlagger: AppDependencyProvider.shared.featureFlagger)
             let state = AIChatContextualChatSessionState(aiChatSettings: settings, pixelHandler: pixels, featureFlagger: flagger,
                                                         floatingInputFeature: floatingInputFeature)
             state.updateUnifiedToggleInputActive(true, isImmediateContextual: true)
@@ -571,7 +573,8 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let host = AIChatContextualUTIHost(originatingURLPublisher: Empty<URL?, Never>().eraseToAnyPublisher(),
                                            initialAttachedContext: nil, hasActiveChat: { true },
                                            isAutoAttachEnabled: { false }, isFireTab: false,
-                                           duckAIWideEventInstrumentation: instrumentation)
+                                           duckAIWideEventInstrumentation: instrumentation,
+                                           featureFlagger: AppDependencyProvider.shared.featureFlagger)
         let sut = makeAttachmentSubmissionController(utiHost: host)
         sut.loadViewIfNeeded()
         let script = makeTestUserScript()

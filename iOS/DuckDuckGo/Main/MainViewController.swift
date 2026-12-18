@@ -9386,14 +9386,13 @@ extension MainViewController: TabDelegate {
         tab.openNewChatInNewTab(source: source)
     }
 
-    /// The new chat continues the visit to Duck.ai, so its tab keeps this page's entry source;
-    /// `source` names only the control, on the entry pixel.
+    /// The new tab reports the control that opened it, so its prompts carry `source` as their origin, as on Android.
     func openNewChatFromDuckAIPage(_ tab: TabViewController,
                                    source: AIChatEntryPointSource,
                                    inputRequest: DuckAINewChatInputRequest = DuckAINewChatInputRequest()) {
-        fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
+        let entrySource = fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? inputRequest : nil
-        tab.openNewChatInNewTab(source: tab.tabModel.duckAIEntrySource, inputRequest: focusRequest)
+        tab.openNewChatInNewTab(source: entrySource, inputRequest: focusRequest)
     }
 
     func duckAISwipeNewChatChromeState(for tab: TabViewController) -> DuckAISwipeNewChatChromeState? {
@@ -9413,7 +9412,6 @@ extension MainViewController: TabDelegate {
                                                additionalPixelParameters: wasUsedBefore)
         featureDiscovery.setWasUsedBefore(.duckAISwipeNewChat)
         DuckAISwipeNewChatUsage().recordSwipe()
-        // Unlike the other in-chat New Chat buttons, the new tab reports the swipe, so its prompts carry it as their origin.
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? DuckAINewChatInputRequest() : nil
         tab.openNewChatInNewTab(source: source, inputRequest: focusRequest)
     }

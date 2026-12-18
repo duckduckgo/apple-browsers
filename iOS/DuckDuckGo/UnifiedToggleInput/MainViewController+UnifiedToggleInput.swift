@@ -2013,12 +2013,13 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
     func aiChatTabChatHeaderDidTapNewImage() {
         fireHeaderPlusMenuPixel(.newImage)
         PixelKit.fire(Pixel.Event.aiChatNewImageTapped, frequency: .dailyAndCount)
-        fireAIChatEntryPointPixel(source: .duckAINewChat, opensNewTab: false, hasPrompt: false, chatState: .new)
+        let entrySource = fireAIChatEntryPointPixel(source: .duckAINewChat, opensNewTab: false, hasPrompt: false, chatState: .new)
         reportDuckAISessionCurrentTab()
         recordDuckAISessionNewChatCreatedOnCurrentTab()
         if featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) {
             openNewImageChatInNewTab()
         } else {
+            stampDuckAIEntrySourceOnCurrentTab(entrySource)
             startNewImageChatInPlace()
         }
     }

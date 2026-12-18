@@ -21,6 +21,7 @@ import AIChat
 import Combine
 import AppStatistics
 import BrowserPrivacy
+import FeatureFlags_iOS
 import UIKit
 import XCTest
 import WebKit
@@ -299,6 +300,124 @@ final class MultiTabAttachmentPreparationTests: XCTestCase {
         coordinator.removeAttachment(id: attachment.id)
         await fulfillment(of: [cancelled], timeout: 1)
         XCTAssertNil(coordinator.takeTabAttachmentRequest())
+    }
+
+    func testWhenAnAttachTimeReadFinishesThenThePreparationReportsItsResult() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .failed }
+        let preparation = try XCTUnwrap(fixture.prepare())
+        let reported = expectation(description: "Read result reported")
+        var results: [MultiTabAttachmentCollectionResult] = []
+
+        preparation.onPreparationFinished = {
+            results.append($0)
+            reported.fulfill()
+        }
+        await fulfillment(of: [reported], timeout: 1)
+
+        XCTAssertEqual(results, [.failed])
+    }
+
+    func testWhenTheTabProcessTerminatesBeforeSendThenTheAttachTimeReadIsNotFinal() async throws {
+        let fixture = AttachmentPreparationFixture()
+        let preparation = try XCTUnwrap(fixture.prepare())
+        defer { preparation.cancel() }
+        fixture.terminateProcess()
+        preparation.refresh()
+        let reported = expectation(description: "Read result reported")
+        var results: [MultiTabAttachmentCollectionResult] = []
+
+        preparation.onPreparationFinished = {
+            results.append($0)
+            reported.fulfill()
+        }
+        await fulfillment(of: [reported], timeout: 1)
+
+        XCTAssertEqual(results, [.cancelled])
+    }
+
+    func testWhenFooterErrorsAreOnAndAnAttachedTabReadsNothingThenItsChipLeavesWithAReason() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .failed }
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors])
+
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await yieldUntil { coordinator.viewController.currentAttachments.isEmpty }
+
+        XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(coordinator.attachmentErrorMessage, UserText.aiChatAttachPageUnreadable)
+    }
+
+    func testWhenFooterErrorsAreOnAndAnAttachedTabDocumentIsTooLargeThenTheSizeErrorStays() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .tooLarge }
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors])
+
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await yieldUntil { coordinator.viewController.currentAttachments.isEmpty }
+
+        XCTAssertEqual(coordinator.attachmentErrorMessage, UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: 30))
+    }
+
+    func testWhenSendTakesTheTabWhileItsVerdictIsPendingThenTheVerdictIsCancelled() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .failed }
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors])
+        let evaluating = expectation(description: "Verdict evaluating")
+        let finished = expectation(description: "Verdict finished")
+        var release: CheckedContinuation<Void, Never>?
+        var wasCancelled: Bool?
+        coordinator.evaluateTabRead = { _, _ in
+            await withCheckedContinuation {
+                release = $0
+                evaluating.fulfill()
+            }
+            wasCancelled = Task.isCancelled
+            finished.fulfill()
+            return .reject(message: UserText.aiChatAttachPageUnreadable)
+        }
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await fulfillment(of: [evaluating], timeout: 1)
+
+        let request = try XCTUnwrap(coordinator.takeTabAttachmentRequest())
+        defer { request.cancel() }
+        release?.resume()
+        await fulfillment(of: [finished], timeout: 1)
+
+        XCTAssertEqual(wasCancelled, true)
+        XCTAssertEqual(coordinator.viewController.currentAttachments.count, 1)
+    }
+
+    func testWhenFooterErrorsAreOffAndAnAttachedTabReadsNothingThenItsChipStaysUntilSend() async throws {
+        let fixture = AttachmentPreparationFixture()
+        let collected = expectation(description: "Read finished")
+        fixture.collect = { _ in
+            collected.fulfill()
+            return .failed
+        }
+        let coordinator = makeCoordinator(fixture: fixture, flags: [])
+
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await fulfillment(of: [collected], timeout: 1)
+        await Task.yield()
+
+        XCTAssertEqual(coordinator.viewController.currentAttachments.count, 1)
+        XCTAssertNil(coordinator.attachmentErrorMessage)
+    }
+
+    private func makeCoordinator(fixture: AttachmentPreparationFixture, flags: [FeatureFlag]) -> UnifiedToggleInputCoordinator {
+        let coordinator = UnifiedToggleInputCoordinator(host: .contextualChat, isToggleEnabled: false,
+                                                        preferences: AttachedTabPreferences(), contextualStart: .expandedPreSubmit,
+                                                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: flags))
+        coordinator.configureTabAttachments(source: fixture.source, feature: fixture.feature)
+        return coordinator
+    }
+
+    private func yieldUntil(_ condition: () -> Bool, timeout: TimeInterval = 2) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() && Date() < deadline {
+            await Task.yield()
+        }
     }
 
     func testPreparedResultIsReusedAtSend() async throws {

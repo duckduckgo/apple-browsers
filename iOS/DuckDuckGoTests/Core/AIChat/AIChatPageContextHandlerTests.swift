@@ -694,12 +694,16 @@ final class AIChatPageContextHandlerTests: XCTestCase {
                 .tooLarge(DocumentPageContextProvider.metadataContext(url: url, title: title, attachable: false))
             }
         )
+        var tooLargeCount = 0
+        let tooLarge = handler.documentTooLargePublisher.sink { tooLargeCount += 1 }
 
         let received = await waitForNextPublishedContext(from: handler) {
             XCTAssertTrue(handler.triggerContextCollection(trigger: .userRequest))
         }
 
         XCTAssertNil(received)
+        XCTAssertEqual(tooLargeCount, 1)
+        tooLarge.cancel()
         XCTAssertEqual(extractionPixels.calls.first?.outcome, .prevented(PageContextExtractionOutcome.documentTooLargeCategory))
     }
 
@@ -714,12 +718,16 @@ final class AIChatPageContextHandlerTests: XCTestCase {
             extractionPixelHandler: extractionPixels,
             makeDocumentContext: { _, _, _ in .unavailable }
         )
+        var tooLargeCount = 0
+        let tooLarge = handler.documentTooLargePublisher.sink { tooLargeCount += 1 }
 
         let received = await waitForNextPublishedContext(from: handler) {
             XCTAssertTrue(handler.triggerContextCollection(trigger: .userRequest))
         }
 
         XCTAssertNil(received)
+        XCTAssertEqual(tooLargeCount, 0)
+        tooLarge.cancel()
         XCTAssertEqual(extractionPixels.calls.first?.outcome, .failure(.documentUnavailable))
         XCTAssertEqual(extractionPixels.calls.first?.contextType, .pdf)
     }

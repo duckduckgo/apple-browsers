@@ -105,6 +105,8 @@ final class AIChatMenu: NSMenu {
         return item
     }()
 
+    private let importChatsSeparator = NSMenuItem.separator()
+
     private lazy var importChatsItem: NSMenuItem = {
         let item = NSMenuItem(title: UserText.aiChatMenuImportChats, action: #selector(importChatsTapped), keyEquivalent: "")
         item.target = self
@@ -193,6 +195,7 @@ final class AIChatMenu: NSMenu {
         addItem(.separator())
         addItem(recentChatsLabel)
         // Dynamic chat items are inserted after recentChatsLabel by insertChatItems(_:), so Import Chats stays last in the section.
+        addItem(importChatsSeparator)
         addItem(importChatsItem)
         refreshImportChatsItem()
         addItem(.separator())
@@ -314,6 +317,7 @@ final class AIChatMenu: NSMenu {
     /// The flag can change while the app runs, so availability is read each time the menu opens.
     private func refreshImportChatsItem() {
         importChatsItem.isHidden = !chatImport.isAvailable
+        importChatsSeparator.isHidden = importChatsItem.isHidden
     }
 
     @objc private func importChatsTapped() {

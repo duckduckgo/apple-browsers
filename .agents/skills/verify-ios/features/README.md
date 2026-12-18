@@ -77,6 +77,8 @@ before a proof uses a step, and update it when you change one.
     deleting a chat; native input on iPhone, web input on iPad (examples t8, t12).
   - [Contextual chat](./duck-ai-contextual.md): Duck.ai over a web page with the page attached; floating
     input then sheet on iPhone, sheet on iPad (example t11).
+- [New Tab Page](./new-tab-page.md) covers opening and returning to blank tabs, favorites, iPhone customization
+  and the last-tab shortcut (example t24).
 - [Onboarding](./onboarding.md): the intro as a new or returning user, the sync restore prompt, and skipping to the
   "Got it! I’ll skip the other tips." dialog (example t14).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
@@ -93,3 +95,4 @@ reads history and storage before and after. t13 backs up and manages Sync on the
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
+t24 saves a local page and reopens it from Favorites on the [New Tab Page](new-tab-page.md).

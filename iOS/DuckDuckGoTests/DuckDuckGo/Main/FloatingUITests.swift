@@ -3677,3 +3677,98 @@ final class SwipeTabsNewTabDestinationTests: XCTestCase {
         return (sut, collection)
     }
 }
+
+@MainActor
+final class SwipeTabsFullScreenSnapshotTests: XCTestCase {
+
+    // The coordinator holds these weakly.
+    private var mainViewCoordinator: MainViewCoordinator!
+    private var previewsSource: MockTabPreviewsSource!
+    private var tabsModel: TabsModel!
+    private var window: UIWindow?
+
+    override func tearDown() {
+        window?.isHidden = true
+        window = nil
+        mainViewCoordinator = nil
+        previewsSource = nil
+        tabsModel = nil
+        super.tearDown()
+    }
+
+    func testWhenViewHasNoWindowThenSnapshotIsNotStored() {
+        let parent = UIViewController()
+        parent.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let sut = makeSUT(parent: parent)
+        let tab = tabsModel.tabs[0]
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+
+        XCTAssertTrue(previewsSource.updatedFullScreenSnapshotTabUIDs.isEmpty)
+    }
+
+    func testWhenAppIsNotActiveThenSnapshotIsNotStored() {
+        let sut = makeSUT(parent: makeParentInWindow(), applicationState: .inactive)
+        let tab = tabsModel.tabs[0]
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+
+        XCTAssertTrue(previewsSource.updatedFullScreenSnapshotTabUIDs.isEmpty)
+    }
+
+    func testWhenViewIsInWindowAndAppIsActiveThenSnapshotIsStoredForTab() {
+        let sut = makeSUT(parent: makeParentInWindow(), applicationState: .active)
+        let tab = tabsModel.tabs[0]
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+
+        XCTAssertEqual(previewsSource.updatedFullScreenSnapshotTabUIDs, [tab.uid])
+    }
+
+    private func makeParentInWindow() -> UIViewController {
+        let parent = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = parent
+        window.isHidden = false
+        self.window = window
+        return parent
+    }
+
+    private func makeSUT(parent: UIViewController, applicationState: UIApplication.State = .active) -> SwipeTabsCoordinator {
+        let coordinator = MainViewCoordinator(parentController: parent)
+        mainViewCoordinator = coordinator
+        let collection = MainViewFactory.NavigationBarCollectionView(
+            frame: CGRect(x: 0, y: 0, width: 390, height: DefaultOmniBarView.expectedHeight),
+            collectionViewLayout: UICollectionViewFlowLayout()
+        )
+        coordinator.navigationBarCollectionView = collection
+        coordinator.omniBar = MockOmniBar()
+        coordinator.toolbar = BrowserToolbarView(frame: .zero)
+        previewsSource = MockTabPreviewsSource()
+        let sut = SwipeTabsCoordinator(
+            coordinator: coordinator,
+            tabPreviewsSource: previewsSource,
+            appSettings: AppSettingsMock(),
+            omnibarDependencies: MockOmnibarDependency(),
+            floatingUIManager: FloatingUIManager(
+                isFloatingUIFeatureEnabled: false,
+                isPadProvider: { false },
+                isSupportedOSProvider: { true },
+                unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(isAvailable: true)
+            ),
+            liveTabControllerProvider: { _ in nil },
+            inputStateProvider: { _ in TabInputState() },
+            placeholderStateProvider: { _ in .newChat },
+            isPaidAIChatEnabledProvider: { false },
+            allowsSubscriptionUpsellProvider: { false },
+            applicationStateProvider: { applicationState },
+            pixelFiring: nil,
+            selectTab: { _ in },
+            newTab: {},
+            onSwipeStarted: {}
+        )
+        tabsModel = TabsModel(tabs: [Tab(link: Link(title: "Example", url: URL(string: "https://example.com")!))], desktop: false)
+        sut.tabsModel = tabsModel
+        return sut
+    }
+}

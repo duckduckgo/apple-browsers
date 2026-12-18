@@ -68,7 +68,10 @@ class MockTabPreviewsSource: TabPreviewsSource {
         return nil
     }
 
+    private(set) var updatedFullScreenSnapshotTabUIDs = [String]()
+
     func updateFullScreenSnapshot(_ snapshot: UIImage, forTab tab: DuckDuckGo.Tab) {
+        updatedFullScreenSnapshotTabUIDs.append(tab.uid)
     }
 
 }

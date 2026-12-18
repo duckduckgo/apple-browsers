@@ -556,7 +556,14 @@ class MainViewController: UIViewController {
     }()
 
     var pendingTabSwitcherMultiSelection: (mode: BrowsingMode, tabIDs: Set<TabUID>)?
-    private(set) var isTabSwitcherPresentationPending = false
+    private var isTabSwitcherPresentationPending = false
+
+    var canStartTabSwitcherSwipePresentation: Bool {
+        guard !isTabSwitcherPresentationPending, tabSwitcherController == nil else { return false }
+        guard let presentedViewController else { return true }
+        // The menu tip passes touches through and is dismissed when the swipe commits.
+        return toolbarRevealTipPresenter.isMenuButtonTip(presentedViewController)
+    }
 
     weak var tabSwitcherController: TabSwitcherViewController? {
         didSet {

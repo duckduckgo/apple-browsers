@@ -182,9 +182,7 @@ final class TabSwitcherSwipeUpTransition: NSObject {
         guard !isActive,
               let mainViewController,
               TabSwitcherTransition.usesCardTransition(for: mainViewController),
-              !mainViewController.isTabSwitcherPresentationPending,
-              mainViewController.tabSwitcherController == nil,
-              mainViewController.presentedViewController == nil,
+              mainViewController.canStartTabSwitcherSwipePresentation,
               let tab = mainViewController.tabManager.currentTabsModel.currentTab else { return false }
         return !tab.isAITab && (tab.link == nil || mainViewController.currentTab?.webView != nil)
     }

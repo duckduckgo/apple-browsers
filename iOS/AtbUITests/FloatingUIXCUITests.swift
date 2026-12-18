@@ -1250,20 +1250,37 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
     }
 
-    func verifyChromeActionOpensWhileMenuTipIsVisible(buttonID: String, destination: XCUIElement) {
+    private func openPageWithMenuTip(additionalArguments: [String] = []) -> XCUIElement {
         app.terminate()
         launchApp(additionalArguments: [
             "-ff.hideToolbarsMenuItem", "true",
             "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
-        ])
+        ] + additionalArguments)
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
         let menuTip = app.staticTexts["Hide the toolbars"]
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+        return menuTip
+    }
 
+    func verifyChromeActionOpensWhileMenuTipIsVisible(buttonID: String, destination: XCUIElement) {
+        let menuTip = openPageWithMenuTip()
         element(withIdentifier: buttonID).tap()
         XCTAssertTrue(destination.waitForHittable(timeout: timeout))
         XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+    }
+
+    func verifyTabSwitcherSwipeUpWhileMenuTipIsVisible() {
+        let menuTip = openPageWithMenuTip(additionalArguments: ["-ff.tabSwitcherSwipeUpGesture", "true"])
+        // The tip covers the address bar, leaving the bottom toolbar exposed.
+        let start = tabSwitcherButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -app.frame.height * 0.6)))
+
+        let done = element(withIdentifier: AccessibilityID.tabSwitcherDone)
+        XCTAssertTrue(done.waitForHittable(timeout: timeout))
+        XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+        done.tap()
+        XCTAssertTrue(app.staticTexts[Page.viewportHeightHeading].waitForHittable(timeout: timeout))
     }
 
     func verifyPendingToolbarTipIsCancelledWhenLeavingPage() {
@@ -2720,6 +2737,7 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testCustomAIChatPageScrolling() { verifyCustomAIChatPageScrolling() }
     func testTabSwitcherTransitions() { verifyTabSwitcherTransitions() }
     func testTabSwitcherSwipeUpGestureEnabled() { verifyTabSwitcherSwipeUpGesture(isEnabled: true) }
+    func testTabSwitcherSwipeUpWhileMenuTipIsVisible() { verifyTabSwitcherSwipeUpWhileMenuTipIsVisible() }
     func testTabSwitcherSwipeUpGestureDisabled() { verifyTabSwitcherSwipeUpGesture(isEnabled: false) }
     func testTabSwitcherSwipeUpCancellationAndAdjacentTabs() { verifyTabSwitcherSwipeUpCancellationAndAdjacentTabs() }
     func testBrowserChromeLongPressMenus() { verifyBrowserChromeLongPressMenus() }

@@ -3151,6 +3151,9 @@ class MainViewController: UIViewController {
 
     /// Opens a New Tab Page visit for the Starting Experience Success Rate wide event.
     func startNewTabPageSessionInstrumentation(trigger: NewTabPageSessionWideEventData.Trigger) {
+        // The page can appear before startup onboarding covers it. Dismissal schedules a fresh visit.
+        guard !isStartupOnboardingPending else { return }
+
         // A sample belongs to the visit the user left, so a fresh visit never inherits one: the
         // trip to the VPN screen it was taken for ended without coming back here.
         vpnConnectedWhenLeavingNewTabPage = nil
@@ -10859,8 +10862,15 @@ extension MainViewController: OnboardingDelegate {
         (newTabPageViewController as? RedesignedNewTabPageViewController)?.prepareForLinearOnboardingDismissal()
         controller.modalTransitionStyle = .crossDissolve
         controller.dismiss(animated: true) { [weak self] in
-            self?.newTabPageViewController?.onboardingCompleted()
+            self?.completeNewTabPageOnboarding()
         }
+    }
+
+    func completeNewTabPageOnboarding() {
+        guard let page = newTabPageViewController else { return }
+        // Backgrounding during onboarding can drop the original visit request.
+        scheduleNewTabPageForegroundVisit(for: page)
+        page.onboardingCompleted()
     }
 
     func markOnboardingSeen() {

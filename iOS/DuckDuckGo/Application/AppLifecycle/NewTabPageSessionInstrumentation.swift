@@ -188,8 +188,9 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
 
     func keyboardRaisedOnArrival() {
         lockTerminalIfTimedOut()
-        guard let visit = activeVisit, visit.actionCount == 0 else { return }
+        guard let visit = activeVisit, visit.actionCount == 0, visit.launchKeyboardMode == .down else { return }
         visit.launchKeyboardMode = .up
+        wideEvent.updateFlow(visit)
     }
 
     // MARK: - Actions

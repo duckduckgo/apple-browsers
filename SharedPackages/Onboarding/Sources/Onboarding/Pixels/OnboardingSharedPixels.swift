@@ -228,6 +228,7 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
     case customization(CustomizeEvent) // macOS only
     case topSitesPicker(TopSitesPickerEvent) // macOS only
     case searchExperience(SearchExperienceEvent)
+    case quickSetup(QuickSetupEvent) // iOS only
 
     // Contextual onboarding events
     case search(SuggestedOrCustomEvent)
@@ -316,6 +317,52 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
 
         case shown
         case clicked(Value)
+    }
+
+    /// The returning-user setup screen. Start Browsing reports each row's setting.
+    public enum QuickSetupEvent: Equatable {
+        public struct Selection: Equatable {
+            public enum SetAsDefault: String {
+                case on
+                case off
+                /// Never checked, or the check couldn't answer.
+                case unknown
+            }
+
+            public enum AddToDock: String {
+                case tapped
+                case notTapped = "not_tapped"
+            }
+
+            public enum InputType: String {
+                case search
+                case searchAndDuckAI = "search_and_duckai"
+            }
+
+            public let setAsDefault: SetAsDefault
+            public let addToDock: AddToDock
+            public let addressBar: AddressBarPositionEvent.Value
+            public let inputType: InputType
+
+            public init(setAsDefault: SetAsDefault, addToDock: AddToDock, addressBar: AddressBarPositionEvent.Value, inputType: InputType) {
+                self.setAsDefault = setAsDefault
+                self.addToDock = addToDock
+                self.addressBar = addressBar
+                self.inputType = inputType
+            }
+
+            var pixelValue: String {
+                [
+                    "set_as_default:\(setAsDefault.rawValue)",
+                    "add_to_dock:\(addToDock.rawValue)",
+                    "address_bar:\(addressBar.rawValue)",
+                    "input_type:\(inputType.rawValue)"
+                ].joined(separator: ",")
+            }
+        }
+
+        case shown
+        case clicked(Selection)
     }
 
     public enum SuggestedOrCustomEvent: Equatable {
@@ -473,6 +520,7 @@ private extension OnboardingSharedPixelEvent {
         case .customization: return "customization"
         case .topSitesPicker: return "top-sites-picker"
         case .searchExperience: return "search-experience"
+        case .quickSetup: return "quick-setup"
         case .search: return "search"
         case .searchChatToggle: return "search-chat-toggle"
         case .searchResults: return "search-results"
@@ -563,6 +611,13 @@ private extension OnboardingSharedPixelEvent {
                 return ParameterValues.clicked
             }
         case .searchExperience(let event):
+            switch event {
+            case .shown:
+                return ParameterValues.shown
+            case .clicked:
+                return ParameterValues.clicked
+            }
+        case .quickSetup(let event):
             switch event {
             case .shown:
                 return ParameterValues.shown
@@ -704,6 +759,13 @@ private extension OnboardingSharedPixelEvent {
                 return nil
             case .clicked(let value):
                 return value.rawValue
+            }
+        case .quickSetup(let event):
+            switch event {
+            case .shown:
+                return nil
+            case .clicked(let selection):
+                return selection.pixelValue
             }
         case .search(let event),
                 .visitSite(let event):

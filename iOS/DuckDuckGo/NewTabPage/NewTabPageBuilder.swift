@@ -54,11 +54,18 @@ struct NewTabPageBuilder {
     /// `daxDialogFactory` is supplied per page rather than stored.
     func makeNewTabPage(tab: Tab,
                         daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
+        let onboardingCoordinator = NewTabPageOnboardingCoordinator(
+            newTabDialogFactory: daxDialogFactory,
+            daxDialogsManager: daxDialogsManager,
+            onboardingFlowProvider: onboardingFlowProvider,
+            floatingUIManager: floatingUIManager
+        )
+
         if usesRedesignedPage(for: tab) {
-            return makeRedesignedNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
+            return makeRedesignedNewTabPage(tab: tab, onboardingCoordinator: onboardingCoordinator)
         }
 
-        return makeCurrentNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
+        return makeCurrentNewTabPage(tab: tab, onboardingCoordinator: onboardingCoordinator)
     }
 
     func usesRedesignedPage(for tab: Tab) -> Bool {
@@ -67,7 +74,7 @@ struct NewTabPageBuilder {
     }
 
     private func makeRedesignedNewTabPage(tab: Tab,
-                                          daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
+                                          onboardingCoordinator: NewTabPageOnboardingCoordinator) -> any NewTabPage {
         // The callbacks are created before their owning page; keep the back-reference weak.
         weak var newTabPage: RedesignedNewTabPageViewController?
         let pageModel = NewTabPageViewModel(fireTab: false)
@@ -125,24 +132,19 @@ struct NewTabPageBuilder {
                                   rootView: RedesignedNewTabPageMessagesView(messagesModel: messagesModel))
         ], favoritesModel: favoritesModel, pageModel: pageModel, messagesModel: messagesModel,
            returnSettings: returnSettings,
-           onboardingCoordinator: NewTabPageOnboardingCoordinator(newTabDialogFactory: daxDialogFactory,
-                                                                  daxDialogsManager: daxDialogsManager,
-                                                                  onboardingFlowProvider: onboardingFlowProvider,
-                                                                  floatingUIManager: floatingUIManager))
+           onboardingCoordinator: onboardingCoordinator)
         newTabPage = page
         return page
     }
 
     private func makeCurrentNewTabPage(tab: Tab,
-                                       daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
+                                       onboardingCoordinator: NewTabPageOnboardingCoordinator) -> any NewTabPage {
         NewTabPageViewController(isFocussedState: false,
                                  tab: tab,
                                  interactionModel: favoritesInteractionModel,
                                  homePageMessagesConfiguration: homePageMessagesConfiguration,
                                  subscriptionDataReporting: subscriptionDataReporting,
-                                 newTabDialogFactory: daxDialogFactory,
-                                 daxDialogsManager: daxDialogsManager,
-                                 onboardingFlowProvider: onboardingFlowProvider,
+                                 onboardingCoordinator: onboardingCoordinator,
                                  faviconLoader: faviconLoader,
                                  remoteMessagingActionHandler: remoteMessagingActionHandler,
                                  remoteMessagingImageLoader: remoteMessagingImageLoader,

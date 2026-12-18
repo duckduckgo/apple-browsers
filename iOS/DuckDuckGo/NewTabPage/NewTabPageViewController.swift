@@ -61,8 +61,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
         newTabPageViewModel.isFavoritesHidden = hidden
     }
 
-    private let onboardingCoordinator: NewTabPageOnboardingCoordinator
-    private let isFocussedState: Bool
+    private let onboardingCoordinator: NewTabPageOnboardingCoordinator?
 
     private lazy var borderView = StyledTopBottomBorderView()
 
@@ -90,9 +89,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
          interactionModel: FavoritesListInteracting,
          homePageMessagesConfiguration: HomePageMessagesConfiguration,
          subscriptionDataReporting: SubscriptionDataReporting? = nil,
-         newTabDialogFactory: any NewTabDaxDialogProviding,
-         daxDialogsManager: DaxDialogsManaging,
-         onboardingFlowProvider: OnboardingFlowProviding,
+         onboardingCoordinator: NewTabPageOnboardingCoordinator?,
          faviconLoader: FavoritesFaviconLoading,
          remoteMessagingActionHandler: RemoteMessagingActionHandling,
          remoteMessagingImageLoader: RemoteMessagingImageLoading,
@@ -107,18 +104,9 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
             isFloatingUIFeatureEnabled: false
          ),
          appWidthObserver: AppWidthObserver = .shared,
-         notificationCenter: NotificationCenter = .default,
-         tutorialSettings: TutorialSettings = DefaultTutorialSettings(),
-         contextualContentProvider: ContextualOnboardingContentProviding = ContextualOnboardingContentProvider()) {
+         notificationCenter: NotificationCenter = .default) {
 
-        onboardingCoordinator = NewTabPageOnboardingCoordinator(newTabDialogFactory: newTabDialogFactory,
-                                                               daxDialogsManager: daxDialogsManager,
-                                                               onboardingFlowProvider: onboardingFlowProvider,
-                                                               floatingUIManager: floatingUIManager,
-                                                               tutorialSettings: tutorialSettings,
-                                                               contextualContentProvider: contextualContentProvider,
-                                                               unifiedToggleInputFeature: unifiedToggleInputFeature)
-        self.isFocussedState = isFocussedState
+        self.onboardingCoordinator = onboardingCoordinator
         self.associatedTab = tab
         self.appSettings = appSettings
         self.appWidthObserver = appWidthObserver
@@ -147,7 +135,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
 
         super.init(nibName: nil, bundle: nil)
 
-        onboardingCoordinator.page = self
+        onboardingCoordinator?.page = self
         assignFavoriteModelActions()
         assignSessionInstrumentationActions()
         messagesModel.onMessageVisibilityChanged = { [weak self] in
@@ -223,12 +211,12 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        onboardingCoordinator.refreshContextualOnboardingDialogLayout()
+        onboardingCoordinator?.refreshContextualOnboardingDialogLayout()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        onboardingCoordinator.pageWillDisappear()
+        onboardingCoordinator?.pageWillDisappear()
         isRemoteMessageSurfacePresented = false
         notifyRemoteMessageSurfaceChanged()
     }
@@ -249,11 +237,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
         isRemoteMessageSurfacePresented = true
         notifyRemoteMessageSurfaceChanged()
 
-        // The focused favorites panel appears whenever the address bar's content view enters the window, even while
-        // hidden, so a dialog mounted there fires its impression and is marked seen without the user seeing it.
-        if !isFocussedState {
-            onboardingCoordinator.pageDidAppear()
-        }
+        onboardingCoordinator?.pageDidAppear()
 
         if !favoritesModel.isEmpty {
             borderView.insertSelf(into: view)
@@ -363,7 +347,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
     weak var delegate: NewTabPageControllerDelegate?
 
     func dismiss() {
-        onboardingCoordinator.detach()
+        onboardingCoordinator?.detach()
         delegate = nil
         chromeDelegate = nil
         removeFromParent()
@@ -404,7 +388,7 @@ extension NewTabPageViewController: HomeScreenTransitionSource {
 
 extension NewTabPageViewController: NewTabPageOnboardingHosting {
     var hidesOnboardingContentBeforeInputActivation: Bool { false }
-    var isPresentingOnboardingDialog: Bool { onboardingCoordinator.isPresentingDialog }
+    var isPresentingOnboardingDialog: Bool { onboardingCoordinator?.isPresentingDialog == true }
     func setOnboardingContentHidden(_ hidden: Bool, for dialog: NewTabPageOnboardingDialogKind) {
         // The transparent Duck.ai completion dialog needs the existing NTP background beneath it.
         if hidden && dialog == .contextual {
@@ -415,22 +399,22 @@ extension NewTabPageViewController: NewTabPageOnboardingHosting {
     }
 
     func showNextDaxDialog() {
-        onboardingCoordinator.showNextDaxDialog()
+        onboardingCoordinator?.showNextDaxDialog()
     }
 
     func onboardingCompleted() {
-        onboardingCoordinator.onboardingCompleted()
+        onboardingCoordinator?.onboardingCompleted()
     }
 
     func showDuckAIOnboardingCompletionWithActiveAddressBar(message: String, textEntryMode: TextEntryMode? = nil) {
-        onboardingCoordinator.showDuckAIOnboardingCompletionWithActiveAddressBar(message: message, textEntryMode: textEntryMode)
+        onboardingCoordinator?.showDuckAIOnboardingCompletionWithActiveAddressBar(message: message, textEntryMode: textEntryMode)
     }
 
     func refreshContextualOnboardingDialogLayout() {
-        onboardingCoordinator.refreshContextualOnboardingDialogLayout()
+        onboardingCoordinator?.refreshContextualOnboardingDialogLayout()
     }
 
     func dismissDuckAICompletionDialogIfNeededOnEditingEnd() {
-        onboardingCoordinator.dismissDuckAICompletionDialogIfNeededOnEditingEnd()
+        onboardingCoordinator?.dismissDuckAICompletionDialogIfNeededOnEditingEnd()
     }
 }

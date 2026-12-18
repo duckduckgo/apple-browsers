@@ -71,17 +71,18 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
             tab: Tab(),
             interactionModel: MockFavoritesListInteracting(),
             homePageMessagesConfiguration: homePageConfiguration,
-            newTabDialogFactory: dialogFactory,
-            daxDialogsManager: specProvider,
-            onboardingFlowProvider: flowProvider,
+            onboardingCoordinator: NewTabPageOnboardingCoordinator(newTabDialogFactory: dialogFactory,
+                                                                   daxDialogsManager: specProvider,
+                                                                   onboardingFlowProvider: flowProvider,
+                                                                   floatingUIManager: FloatingUIManager(isFloatingUIFeatureEnabled: false),
+                                                                   tutorialSettings: tutorialSettings),
             faviconLoader: EmptyFaviconLoading(),
             remoteMessagingActionHandler: MockRemoteMessagingActionHandler(),
             remoteMessagingImageLoader: MockRemoteMessagingImageLoader(),
             appSettings: AppSettingsMock(),
             faviconsCache: Favicons(),
             subscriptionManager: SubscriptionManagerMock(),
-            internalUserCommands: MockURLBasedDebugCommands(),
-            tutorialSettings: tutorialSettings,
+            internalUserCommands: MockURLBasedDebugCommands()
         )
 
         let window = UIWindow(frame: UIScreen.main.bounds)
@@ -570,17 +571,14 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
             tab: Tab(),
             interactionModel: MockFavoritesListInteracting(),
             homePageMessagesConfiguration: homePageMessagesConfiguration,
-            newTabDialogFactory: dialogFactory,
-            daxDialogsManager: specProvider,
-            onboardingFlowProvider: flowProvider,
+            onboardingCoordinator: nil,
             faviconLoader: EmptyFaviconLoading(),
             remoteMessagingActionHandler: MockRemoteMessagingActionHandler(),
             remoteMessagingImageLoader: MockRemoteMessagingImageLoader(),
             appSettings: AppSettingsMock(),
             faviconsCache: Favicons(),
             subscriptionManager: SubscriptionManagerMock(),
-            internalUserCommands: MockURLBasedDebugCommands(),
-            tutorialSettings: tutorialSettings)
+            internalUserCommands: MockURLBasedDebugCommands())
     }
 
     private func makeConfiguration() -> HomePageConfiguration {
@@ -607,19 +605,16 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         XCTAssertNil(self.dialogFactory.endOfJourneyContent)
     }
 
-    func testWhenFocusedFavoritesPageAppearsWithSubscriptionPromoPendingThenNoDaxDialogIsCreated() throws {
+    func testWhenFocusedFavoritesPageAppearsThenNoOnboardingDialogIsPresented() {
         // GIVEN
         let focusedPage = makeNewTabPage(homePageMessagesConfiguration: makeConfiguration())
-        specProvider.specToReturn = .subscriptionPromotion
-        specProvider.subscriptionPromotionPending = true
 
         // WHEN
-        focusedPage.viewDidAppear(false)
+        focusedPage.beginAppearanceTransition(true, animated: false)
+        focusedPage.endAppearanceTransition()
 
         // THEN
-        XCTAssertFalse(specProvider.nextHomeScreenMessageNewCalled)
-        XCTAssertNil(dialogFactory.homeDialog)
-        XCTAssertTrue(focusedPage.children.allSatisfy { $0 is UIHostingController<NewTabPageView> })
+        XCTAssertFalse(focusedPage.isPresentingOnboardingDialog)
     }
 
     func testWhenOnboardingCompletesWithInitialSpecThenDaxDialogIsCreated() throws {

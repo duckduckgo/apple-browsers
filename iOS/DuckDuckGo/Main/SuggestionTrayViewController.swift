@@ -203,9 +203,6 @@ class SuggestionTrayViewController: UIViewController {
         let favoritesModel: FavoritesListInteracting
         let homePageMessagesConfiguration: HomePageMessagesConfiguration
         let subscriptionDataReporting: SubscriptionDataReporting?
-        let newTabDialogFactory: any NewTabDaxDialogProviding
-        let newTabDaxDialogManager: DaxDialogsManaging
-        let onboardingFlowProvider: OnboardingFlowProviding
         let faviconLoader: FavoritesFaviconLoading
         let faviconsCache: FavoritesFaviconCaching
         let remoteMessagingActionHandler: RemoteMessagingActionHandling
@@ -491,9 +488,7 @@ class SuggestionTrayViewController: UIViewController {
             interactionModel: dependencies.favoritesModel,
             homePageMessagesConfiguration: dependencies.homePageMessagesConfiguration,
             subscriptionDataReporting: dependencies.subscriptionDataReporting,
-            newTabDialogFactory: dependencies.newTabDialogFactory,
-            daxDialogsManager: dependencies.newTabDaxDialogManager,
-            onboardingFlowProvider: dependencies.onboardingFlowProvider,
+            onboardingCoordinator: nil,
             faviconLoader: dependencies.faviconLoader,
             remoteMessagingActionHandler: dependencies.remoteMessagingActionHandler,
             remoteMessagingImageLoader: dependencies.remoteMessagingImageLoader,

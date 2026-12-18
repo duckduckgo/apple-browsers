@@ -877,9 +877,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             interactionModel: ntpDeps.favoritesModel,
             homePageMessagesConfiguration: ntpDeps.homePageMessagesConfiguration,
             subscriptionDataReporting: ntpDeps.subscriptionDataReporting,
-            newTabDialogFactory: ntpDeps.newTabDialogFactory,
-            daxDialogsManager: ntpDeps.newTabDaxDialogManager,
-            onboardingFlowProvider: ntpDeps.onboardingFlowProvider,
+            // This panel enters the window while hidden, so it must never present onboarding dialogs.
+            onboardingCoordinator: nil,
             faviconLoader: ntpDeps.faviconLoader,
             remoteMessagingActionHandler: ntpDeps.remoteMessagingActionHandler,
             remoteMessagingImageLoader: ntpDeps.remoteMessagingImageLoader,

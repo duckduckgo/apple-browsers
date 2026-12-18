@@ -49,7 +49,8 @@ struct AIChatImportActionTests {
         ("https://duck.ai/chat?duckai=2", "https://duck.ai/import"),
         ("https://duck.ai", "https://duck.ai/import"),
         ("https://dev.duck.ai:8443/chat?duckai=2#new", "https://dev.duck.ai:8443/import"),
-        ("http://localhost:3000/", "http://localhost:3000/import")
+        ("http://localhost:3000/", "http://localhost:3000/import"),
+        ("https://duckduckgo.com/?q=DuckDuckGo+AI+Chat&ia=chat&duckai=2", "https://duck.ai/import")
     ])
     func importURLIsImportOnTheConfiguredDuckAIHost(aiChatURL: String, expected: String) throws {
         #expect(AIChatImportAction.importURL(from: try #require(URL(string: aiChatURL))) == URL(string: expected))

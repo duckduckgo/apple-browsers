@@ -36,9 +36,13 @@ protocol AIChatImportOpening {
 
 struct AIChatImportAction: AIChatImportOpening {
 
+    static let duckAIImportURL = URL(string: "https://duck.ai/import")!
+
     /// `/import` on the configured Duck.ai host, so debug and custom Duck.ai URLs keep their host.
     /// The configured URL's own path and query (`/chat?duckai=2`) belong to a new chat, not the import.
+    /// A duckduckgo.com chat URL (`?ia=chat`) is Duck.ai only through its query, and duckduckgo.com has no `/import`.
     static func importURL(from aiChatURL: URL) -> URL {
+        if aiChatURL.isDuckAIURL && !aiChatURL.isStandaloneDuckAIURL { return duckAIImportURL }
         guard var components = URLComponents(url: aiChatURL, resolvingAgainstBaseURL: false) else { return aiChatURL }
         components.path = "/import"
         components.query = nil

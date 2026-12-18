@@ -828,7 +828,7 @@ class OmniBarViewController: UIViewController, OmniBar {
 
         let largeIcon = dependencies.mobileCustomization.largeIconForButton(state.currentAddressBarButton)
         barView.customizableButton.setImage(largeIcon, for: .normal)
-        barView.customizableButton.accessibilityLabel = state.currentAddressBarButton.title
+        barView.customizableButton.accessibilityLabel = dependencies.mobileCustomization.accessibilityLabelForButton(state.currentAddressBarButton)
         barView.customizableButton.isEnabled = !state.currentAddressBarButton.requiresWebPage || self.state.isBrowsing
 
         if self.state.showCustomizableButton {

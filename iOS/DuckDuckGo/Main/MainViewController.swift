@@ -11280,7 +11280,7 @@ extension MainViewController {
         if state.isEnabled && shouldApplyToolbarCustomization {
             button.setImage(mobileCustomization.largeIconForButton(state.currentToolbarButton))
             // The default Fire slot keeps its toolbar label rather than the Settings picker's wording.
-            button.accessibilityLabel = state.currentToolbarButton == .fire ? UserText.actionForgetAll : state.currentToolbarButton.title
+            button.accessibilityLabel = state.currentToolbarButton == .fire ? UserText.actionForgetAll : mobileCustomization.accessibilityLabelForButton(state.currentToolbarButton)
             button.isEnabled = !state.currentToolbarButton.requiresWebPage || hasWebPageContext
             button.menu = UIMenu(children: [
                 UIAction(title: "Customize", image: DesignSystemImages.Glyphs.Size16.options) { [weak self] _ in

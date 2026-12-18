@@ -366,4 +366,15 @@ class MobileCustomization {
 
     }
 
+    func accessibilityLabelForButton(_ button: Button) -> String {
+        switch button {
+        case .addEditBookmark where delegate?.canEditBookmark() == true:
+            return UserText.editBookmarkScreenTitle
+        case .addEditFavorite where delegate?.canEditFavorite() == true:
+            return UserText.editFavoriteScreenTitle
+        default:
+            return button.title
+        }
+    }
+
 }

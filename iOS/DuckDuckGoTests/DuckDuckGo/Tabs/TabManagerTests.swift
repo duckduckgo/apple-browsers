@@ -318,23 +318,6 @@ final class TabManagerTests: XCTestCase {
         XCTAssertTrue(manager.firstHomeTab() === emptyTab)
     }
 
-    func testWhenFireModeResolvedAtLaunchThenMidSessionFlagChangeDoesNotAffectBrowsingMode() throws {
-        let tabsModel = TabsModel(desktop: false)
-        let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.fireMode]
-        let manager = try makeManager(tabsModel, featureFlagger: flagger)
-
-        manager.setBrowsingMode(.fire, source: .tabSelection)
-        XCTAssertEqual(manager.currentBrowsingMode, .fire)
-
-        // Simulate the feature flag source changing mid-session;
-        // the resolved value in UserDefaults should remain unchanged.
-        flagger.enabledFeatureFlags = []
-
-        XCTAssertEqual(manager.currentBrowsingMode, .fire,
-                       "Browsing mode should remain .fire because the capability was resolved at launch")
-    }
-
     // MARK: - Fire Mode Zero Tabs
 
     func testWhenFireModeRemoveAllThenTabsIsEmpty() throws {
@@ -344,7 +327,6 @@ final class TabManagerTests: XCTestCase {
         ], desktop: false, mode: .fire)
         let normalModel = TabsModel(desktop: false)
         let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.fireMode]
         let manager = try makeManager(normalModel, fireModel: fireModel, featureFlagger: flagger)
         manager.setBrowsingMode(.fire, source: .tabSelection)
 
@@ -360,7 +342,6 @@ final class TabManagerTests: XCTestCase {
         let fireModel = TabsModel(desktop: false, mode: .fire)
         let normalModel = TabsModel(desktop: false)
         let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.fireMode]
         let manager = try makeManager(normalModel, fireModel: fireModel, featureFlagger: flagger)
         manager.setBrowsingMode(.fire, source: .tabSelection)
 
@@ -373,7 +354,6 @@ final class TabManagerTests: XCTestCase {
         let fireModel = TabsModel(tabs: [tab], desktop: false, mode: .fire)
         let normalModel = TabsModel(desktop: false)
         let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.fireMode]
         let manager = try makeManager(normalModel, fireModel: fireModel, featureFlagger: flagger)
         manager.setBrowsingMode(.fire, source: .tabSelection)
 
@@ -390,7 +370,6 @@ final class TabManagerTests: XCTestCase {
         let fireModel = TabsModel(tabs: [oldTab], desktop: false, mode: .fire)
         let normalModel = TabsModel(desktop: false)
         let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.fireMode]
         let manager = try makeManager(normalModel, fireModel: fireModel, featureFlagger: flagger)
         manager.setBrowsingMode(.fire, source: .tabSelection)
 
@@ -410,7 +389,6 @@ final class TabManagerTests: XCTestCase {
         let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
         let normalModel = TabsModel(tabs: [normalTab], desktop: false)
         let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.fireMode]
         let manager = try makeManager(normalModel, fireModel: fireModel, featureFlagger: flagger)
         manager.setBrowsingMode(.normal, source: .tabSelection)
 
@@ -1153,7 +1131,6 @@ final class TabManagerTests: XCTestCase {
     func testDuplicateInsertsAfterSourceAndKeepsBrowsingMode() throws {
         let fireModel = TabsModel(tabs: [], desktop: false, mode: .fire)
         let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.fireMode]
         let manager = try makeManager(TabsModel(desktop: false), fireModel: fireModel, featureFlagger: flagger)
         manager.setBrowsingMode(.fire, source: .tabSelection)
         let source = manager.add(url: try XCTUnwrap(URL(string: "https://example.com/source")), inheritedAttribution: nil)
@@ -1182,7 +1159,7 @@ final class TabManagerTests: XCTestCase {
         let fireTab = Tab(link: Link(title: "fire", url: URL(string: "https://example.com/fire")!), fireTab: true)
         let normalModel = TabsModel(tabs: normalTabs, desktop: false)
         let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.fireMode, .tabLRUEviction])
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabLRUEviction])
         let privacyConfigurationManager = makePrivacyConfigurationManager(settings: "{\"maxCapacityPhone\": 2}")
         let manager = try makeManager(normalModel,
                                       fireModel: fireModel,
@@ -1307,7 +1284,7 @@ final class TabManagerTests: XCTestCase {
         let origin = Tab(link: normal.link, fireTab: true)
         let manager = try makeManager(TabsModel(tabs: [normal], desktop: false),
                                       fireModel: TabsModel(tabs: [origin, fire], desktop: false, mode: .fire),
-                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+                                      featureFlagger: MockFeatureFlagger())
         let source = try XCTUnwrap(manager.controller(for: origin, createIfNeeded: true)?.tabAttachmentSource)
         XCTAssertNil(manager.controller(for: fire))
         let reservation = try XCTUnwrap(source.acquirePage(fire))
@@ -1333,7 +1310,7 @@ final class TabManagerTests: XCTestCase {
         let model = TabsModel(tabs: [owner, selected], currentIndex: 1, desktop: false)
         let manager = try makeManager(model,
                                       fireModel: TabsModel(tabs: [fire], desktop: false, mode: .fire),
-                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+                                      featureFlagger: MockFeatureFlagger())
         let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
         XCTAssertTrue(scope.isValid)
         XCTAssertEqual(scope.selectedTabID(), selected.uid)
@@ -1369,7 +1346,7 @@ final class TabManagerTests: XCTestCase {
         let normalModel = TabsModel(tabs: [owner, selected], currentIndex: 1, desktop: false)
         let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
         let manager = try makeManager(normalModel, fireModel: fireModel,
-                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+                                      featureFlagger: MockFeatureFlagger())
         let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
         let tool = OpenTabBrowserTool(scopeProvider: { _ in scope })
         let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: scope.token, isBurner: false)
@@ -1408,7 +1385,7 @@ final class TabManagerTests: XCTestCase {
         let normalModel = TabsModel(tabs: [owner], desktop: false)
         let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
         let manager = try makeManager(normalModel, fireModel: fireModel,
-                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+                                      featureFlagger: MockFeatureFlagger())
         let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
         let tool = OpenTabBrowserTool(scopeProvider: { _ in scope })
         let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: scope.token, isBurner: false)
@@ -1430,7 +1407,7 @@ final class TabManagerTests: XCTestCase {
         let normalModel = TabsModel(tabs: [owner, target], desktop: false)
         let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
         let manager = try makeManager(normalModel, fireModel: fireModel,
-                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+                                      featureFlagger: MockFeatureFlagger())
         let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
         let tool = CloseTabsBrowserTool(scopeProvider: { _ in scope })
         let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: scope.token, isBurner: false)
@@ -2185,7 +2162,7 @@ final class TabManagerTests: XCTestCase {
         LastActiveTabStore(store: store).recordActiveTab(uid: fireTab.uid)
         let manager = try makeManager(TabsModel(tabs: [restored[0], restored[1]], currentIndex: 1, desktop: false),
                                       fireModel: TabsModel(tabs: [restored[2]], desktop: false, mode: .fire),
-                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+                                      featureFlagger: MockFeatureFlagger())
         let eligibility = MockIdleReturnEligibilityManager()
         eligibility.isFeatureAvailableResult = true
         eligibility.isEligibleForNTPAfterIdleResult = true
@@ -2264,7 +2241,7 @@ final class TabManagerTests: XCTestCase {
                      applicationState: (@MainActor () -> UIApplication.State)? = nil,
                      isPad: Bool = false,
                      clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {}) throws -> TabManager {
-        FireModeCapability.resolve(using: featureFlagger)
+        FireModeCapability.resolve()
         let normalStore = try normalStore ?? MockKeyValueFileStore(throwOnInit: nil)
         let tabsPersistence = TabsModelPersistence(normalStore: normalStore,
                                                    fireStore: MockKeyValueFileStore(),

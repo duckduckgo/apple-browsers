@@ -100,7 +100,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          downloadManager: DownloadManaging = AppDependencyProvider.shared.downloadManager,
          keyValueStore: KeyValueStoring = UserDefaults.standard,
          appSettings: AppSettings = AppDependencyProvider.shared.appSettings,
-         dataClearingCapability: DataClearingCapable = DataClearingCapability.create(using: AppDependencyProvider.shared.featureFlagger),
+         dataClearingCapability: DataClearingCapable = DataClearingCapability.create(),
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          pixelFiring: PixelFiring? = PixelKit.shared,
          browsingMode: BrowsingMode,

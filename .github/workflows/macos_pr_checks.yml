@@ -307,6 +307,8 @@ jobs:
       id: run-unit-tests
       env:
         TEST_RUNNER_REQUIRE_SNAPSHOT_REFERENCES: "1"
+        # Slow tests (e.g. waiting on WebKit timers) skip on pull requests and run on main pushes and scheduled runs.
+        TEST_RUNNER_RUN_SLOW_TESTS: ${{ github.event_name != 'pull_request' && '1' || '' }}
         TEST_RUNNER_SNAPSHOT_EXPORT_DIR: ${{ matrix.flavor == 'Non-Sandbox' && format('{0}/macOS/DerivedData/RenderedSnapshots', github.workspace) || '' }}
       run: |
         export OS_ACTIVITY_MODE=debug

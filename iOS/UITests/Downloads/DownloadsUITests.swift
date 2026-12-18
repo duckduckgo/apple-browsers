@@ -110,7 +110,7 @@ final class DownloadsUITests: UITestCase {
     func testWhenMultipleEventCalendarFileIsOpenedThenQuickLookAppears() throws {
         try openPreviewFixture(.calendarMultiple)
 
-        XCTAssertTrue(quickLookDoneButton.waitForExistence(timeout: 10), "Quick Look did not open for multiple events.")
+        assertCalendarQuickLookFallback()
     }
 
     func testWhenMalformedCalendarFileIsOpenedThenParseFailureAppearsWithoutQuickLook() throws {
@@ -124,7 +124,7 @@ final class DownloadsUITests: UITestCase {
     func testWhenCalendarFileHasUnrecognizedTimezoneThenQuickLookAppears() throws {
         try openPreviewFixture(.calendarUnrecognizedTimezone)
 
-        XCTAssertTrue(quickLookDoneButton.waitForExistence(timeout: 10), "Quick Look did not open for an unrecognized time zone.")
+        assertCalendarQuickLookFallback()
     }
 
     func testWhenSingleContactVCardIsOpenedThenAddToContactsCardAppears() {
@@ -153,6 +153,17 @@ final class DownloadsUITests: UITestCase {
 
     private var quickLookDoneButton: XCUIElement {
         app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"]
+    }
+
+    private func assertCalendarQuickLookFallback(file: StaticString = #filePath, line: UInt = #line) {
+        // The local request starts before the browser finishes loading and presents the preview.
+        let preview = app.otherElements["QLPreviewControllerView"]
+        guard preview.waitForExistence(timeout: timeout) else {
+            XCTFail("The calendar preview did not appear.", file: file, line: line)
+            return
+        }
+        XCTAssertTrue(quickLookDoneButton.waitForExistence(timeout: 10),
+                      "Quick Look did not show its Done button.", file: file, line: line)
     }
 
     private func openPreviewFixture(_ filename: String, file: StaticString = #filePath, line: UInt = #line) {

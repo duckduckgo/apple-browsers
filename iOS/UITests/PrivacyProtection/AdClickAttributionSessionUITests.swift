@@ -301,10 +301,20 @@ final class AdClickAttributionSessionUITests: UITestCase {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    private func assertAttributedTrackerDetails(file: StaticString = #filePath, line: UInt = #line) {
+    private func openTrackerCompanies(file: StaticString, line: UInt) {
         privacyShield.tapWhenHittable(in: app, file: file, line: line)
 
-        webContent["View Tracker Companies"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        let dashboard = app.webViews.containing(.button, identifier: "Done").firstMatch
+        let trackers = dashboard.buttons["View Tracker Companies"].firstMatch
+        guard trackers.waitForExistence(timeout: UITestTimeouts.navigation) else {
+            XCTFail("The Privacy Dashboard did not load the tracker companies button.", file: file, line: line)
+            return
+        }
+        trackers.tapWhenHittable(in: app, file: file, line: line)
+    }
+
+    private func assertAttributedTrackerDetails(file: StaticString = #filePath, line: UInt = #line) {
+        openTrackerCompanies(file: file, line: line)
         let blockedExplanation = "The following third-party domains’ requests were blocked from loading because they were identified as tracking requests. "
             + "If a company's requests are loaded, it can allow them to profile you."
         assertDashboardContent(blockedExplanation, file: file, line: line)
@@ -327,9 +337,7 @@ final class AdClickAttributionSessionUITests: UITestCase {
     }
 
     private func assertUnattributedTrackerDetails(file: StaticString = #filePath, line: UInt = #line) {
-        privacyShield.tapWhenHittable(in: app, file: file, line: line)
-
-        webContent["View Tracker Companies"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        openTrackerCompanies(file: file, line: line)
         let blockedExplanation = "The following third-party domains’ requests were blocked from loading because they were identified as tracking requests. "
             + "If a company's requests are loaded, it can allow them to profile you."
         assertDashboardContent(blockedExplanation, file: file, line: line)

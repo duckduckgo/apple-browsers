@@ -91,10 +91,6 @@ class OmniBarViewController: UIViewController, OmniBar {
 
     // MARK: - Animation
 
-    var isUsingUnifiedPredictor: Bool {
-        dependencies.featureFlagger.isFeatureOn(.unifiedURLPredictor)
-    }
-
     var dismissButtonAnimator: UIViewPropertyAnimator?
     private var notificationAnimator = OmniBarNotificationAnimator()
     private let privacyIconContextualOnboardingAnimator = PrivacyIconContextualOnboardingAnimator()
@@ -859,7 +855,7 @@ class OmniBarViewController: UIViewController, OmniBar {
                 return
             }
 
-            if let url = URL(trimmedAddressBarString: query, useUnifiedLogic: isUsingUnifiedPredictor), url.isValid(usingUnifiedLogic: isUsingUnifiedPredictor) {
+            if let url = URL.addressBarURL(from: query) {
                 omniDelegate?.onOmniQuerySubmitted(url.absoluteString)
             } else {
                 omniDelegate?.onOmniQuerySubmitted(query)
@@ -1166,7 +1162,7 @@ extension OmniBarViewController: UITextFieldDelegate {
 extension OmniBarViewController {
 
     private func decorate() {
-        if let url = textField.text.flatMap({ URL(trimmedAddressBarString: $0.trimmingWhitespace(), useUnifiedLogic: isUsingUnifiedPredictor) }) {
+        if let url = textField.text.flatMap({ URL.addressBarURL(from: $0.trimmingWhitespace()) }) {
             textField.attributedText = AddressDisplayHelper.addressForDisplay(url: url, showsFullURL: textField.isEditing)
         }
     }

@@ -26,14 +26,14 @@ extension MainViewController {
 
     /// Takes over from the input panel before it hides, so the previous page never shows after a typed submit.
     func prepareFirstPaintCover(forQuery query: String) {
-        guard let url = URL.makeSearchURL(query: query, useUnifiedLogic: isUnifiedURLPredictionEnabled, queryContext: currentTab?.url) else { return }
+        guard let url = URL.makeSearchURL(query: query, queryContext: currentTab?.url) else { return }
         prepareFirstPaintCover(forSubmitting: url)
     }
 
     func prepareFirstPaintCover(forSuggestion suggestion: Suggestion) {
         switch suggestion {
         case .phrase(let phrase):
-            guard let url = URL.makeSearchURL(query: phrase, useUnifiedLogic: isUnifiedURLPredictionEnabled, forceSearchQuery: true) else { return }
+            guard let url = URL.makeSearchURL(query: phrase, forceSearchQuery: true) else { return }
             prepareFirstPaintCover(forSubmitting: url)
         case .website(let url) where !url.isBookmarklet():
             prepareFirstPaintCover(forSubmitting: url)

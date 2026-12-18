@@ -59,6 +59,7 @@ struct AIChatDebugView: View {
                 NavigationLink(destination: AIChatUsageWarningsDebugView(duckAiNativeStorageHandler: duckAiNativeStorageHandler)) {
                     Text(verbatim: "Duck.ai Usage Warnings")
                 }
+                .accessibilityIdentifier("Debug.AIChat.UsageWarnings")
             }
 
             Section(header: Text(verbatim: "Boost Offer")) {
@@ -486,7 +487,8 @@ private struct AIChatUsageWarningsSection: View {
 
     var body: some View {
         Section(header: Text(verbatim: "Duck.ai Usage Warnings — Free"),
-                footer: Text(verbatim: status ?? defaultFooter)) {
+                footer: Text(verbatim: status ?? defaultFooter)
+                    .accessibilityIdentifier("Debug.DuckAI.UsageWarnings.Status")) {
             seedButtons(DuckAiUsageSnapshotSeed.freeSeeds)
         }
 
@@ -535,6 +537,7 @@ private struct AIChatUsageWarningsSection: View {
                 }
             }
             .foregroundColor(.primary)
+            .accessibilityIdentifier("Debug.DuckAI.UsageWarnings.Seed.\(seed.rawValue)")
         }
     }
 

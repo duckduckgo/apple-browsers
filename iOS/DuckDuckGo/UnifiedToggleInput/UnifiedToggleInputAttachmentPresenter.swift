@@ -120,51 +120,52 @@ final class UnifiedToggleInputAttachmentPresenter: NSObject {
         let hasEnabledTool = tools?.menu.hasEnabledItem ?? false
         guard canTakePhoto || canAttachPhoto || canAttachAllowedFile || showsPageContextAction || showsTabAction || hasEnabledTool else { return nil }
 
-        var actions: [UIMenuElement] = [
-            UIAction(
-                title: UserText.aiChatAttachmentOptionTakePhoto,
-                image: DesignSystemImages.Glyphs.Size16.camera,
-                attributes: canTakePhoto ? [] : .disabled
-            ) { [weak self] _ in
-                guard canTakePhoto else { return }
-                onItemSelected(.camera)
-                guard let presenter = presenterProvider() else { return }
-                self?.presentCamera(from: presenter)
-            },
-            UIAction(
-                title: isSimplified ? UserText.aiChatAttachmentOptionAddImages : UserText.aiChatAttachmentOptionAttachPhoto,
-                image: DesignSystemImages.Glyphs.Size16.image,
-                attributes: canAttachPhoto ? [] : .disabled
-            ) { [weak self] _ in
-                guard canAttachPhoto else { return }
-                onItemSelected(.photoLibrary)
-                guard let presenter = presenterProvider() else { return }
-                self?.presentPhotoPicker(from: presenter, selectionLimit: photoSelectionLimit)
-            },
-            UIAction(
-                title: isSimplified ? UserText.aiChatAttachmentOptionAddFiles : UserText.aiChatAttachmentOptionAttachFile,
-                image: DesignSystemImages.Glyphs.Size16.folder,
-                attributes: canAttachAllowedFile ? [] : .disabled
-            ) { [weak self] _ in
-                guard canAttachAllowedFile else { return }
-                onItemSelected(.filePicker)
-                guard let presenter = presenterProvider() else { return }
-                self?.presentDocumentPicker(from: presenter, allowedFileTypes: allowedFileTypes)
-            }
-        ]
+        let camera = UIAction(
+            title: UserText.aiChatAttachmentOptionTakePhoto,
+            image: DesignSystemImages.Glyphs.Size16.camera,
+            attributes: canTakePhoto ? [] : .disabled
+        ) { [weak self] _ in
+            guard canTakePhoto else { return }
+            onItemSelected(.camera)
+            guard let presenter = presenterProvider() else { return }
+            self?.presentCamera(from: presenter)
+        }
+        let photo = UIAction(
+            title: isSimplified ? UserText.aiChatAttachmentOptionAddImages : UserText.aiChatAttachmentOptionAttachPhoto,
+            image: DesignSystemImages.Glyphs.Size16.image,
+            attributes: canAttachPhoto ? [] : .disabled
+        ) { [weak self] _ in
+            guard canAttachPhoto else { return }
+            onItemSelected(.photoLibrary)
+            guard let presenter = presenterProvider() else { return }
+            self?.presentPhotoPicker(from: presenter, selectionLimit: photoSelectionLimit)
+        }
+        let file = UIAction(
+            title: isSimplified ? UserText.aiChatAttachmentOptionAddFiles : UserText.aiChatAttachmentOptionAttachFile,
+            image: DesignSystemImages.Glyphs.Size16.folder,
+            attributes: canAttachAllowedFile ? [] : .disabled
+        ) { [weak self] _ in
+            guard canAttachAllowedFile else { return }
+            onItemSelected(.filePicker)
+            guard let presenter = presenterProvider() else { return }
+            self?.presentDocumentPicker(from: presenter, allowedFileTypes: allowedFileTypes)
+        }
+        photo.accessibilityIdentifier = "AIChat.AttachMenu.Image"
+        file.accessibilityIdentifier = "AIChat.AttachMenu.File"
+        var actions: [UIMenuElement] = [camera, photo, file]
 
         if showsPageContextAction {
-            actions.append(
-                UIAction(
-                    title: UserText.aiChatAttachmentOptionAskAboutPage,
-                    image: DesignSystemImages.Glyphs.Size16.tabContent,
-                    attributes: canAttachPageContext ? [] : .disabled
-                ) { _ in
-                    guard canAttachPageContext else { return }
-                    onItemSelected(.page)
-                    pageContextActionHandler?()
-                }
-            )
+            let page = UIAction(
+                title: UserText.aiChatAttachmentOptionAskAboutPage,
+                image: DesignSystemImages.Glyphs.Size16.tabContent,
+                attributes: canAttachPageContext ? [] : .disabled
+            ) { _ in
+                guard canAttachPageContext else { return }
+                onItemSelected(.page)
+                pageContextActionHandler?()
+            }
+            page.accessibilityIdentifier = "AIChat.AttachMenu.Page"
+            actions.append(page)
         }
 
         if showsTabAction, let tabActionHandler {

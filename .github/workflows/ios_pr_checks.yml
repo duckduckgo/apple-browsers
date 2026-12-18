@@ -239,6 +239,8 @@ jobs:
       id: run-unit-tests
       env:
         TEST_RUNNER_REQUIRE_SNAPSHOT_REFERENCES: "1"
+        # Slow tests (e.g. waiting on WebKit timers) skip on pull requests and run on main pushes and scheduled runs.
+        TEST_RUNNER_RUN_SLOW_TESTS: ${{ github.event_name != 'pull_request' && '1' || '' }}
       run: |
         # Avoid Xcode's verbose simulator collection for runtime warnings in passing tests.
         # Keep the console log, result bundle, and crash reports for failed runs.

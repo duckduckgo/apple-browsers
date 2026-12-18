@@ -104,6 +104,8 @@ class ActionMessageView: UIView, ActionMessagePresenting {
         labelToLeading.constant = 16
         buttonToTrailing.constant = 16
         applySystemFonts()
+
+        accessibilityIdentifier = "Browser.ActionMessage"
     }
 
     private func applySystemFonts() {

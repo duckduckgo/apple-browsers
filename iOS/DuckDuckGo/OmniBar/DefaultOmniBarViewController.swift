@@ -21,6 +21,7 @@ import AppExtensionTelemetry
 import UIKit
 import BrowserServicesKit
 import Combine
+import Common
 import PrivacyDashboard
 import AIChat
 import AppTelemetry
@@ -336,7 +337,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
 
     private func extractCurrentTextForEditing(_ textField: UITextField) -> String? {
         guard let text = textField.text?.trimmingWhitespace(), !text.isEmpty else { return nil }
-        if URL(trimmedAddressBarString: text, useUnifiedLogic: isUsingUnifiedPredictor) != nil,
+        if URL.addressBarURL(from: text) != nil,
            let url = omniDelegate?.didRequestCurrentURL() {
             return AddressDisplayHelper.addressForDisplay(url: url, showsFullURL: true).string
         }
@@ -762,7 +763,7 @@ extension DefaultOmniBarViewController {
 
         // Preserve non-URL user input when switching to duck.ai.
         guard let text = textField.text,
-              URL(trimmedAddressBarString: text.trimmingWhitespace(), useUnifiedLogic: isUsingUnifiedPredictor) != nil else {
+              URL.addressBarURL(from: text.trimmingWhitespace()) != nil else {
             return false
         }
 

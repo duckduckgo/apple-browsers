@@ -966,7 +966,10 @@ extension TabViewController {
             image = isProtected ? DesignSystemImages.Glyphs.Size24.shieldBlocked : DesignSystemImages.Glyphs.Size24.shield
         }
 
-        return BrowsingMenuEntry.regular(name: title, image: image, action: { [weak self] in
+        return BrowsingMenuEntry.regular(name: title,
+                                         image: image,
+                                         accessibilityIdentifier: "Browser.Menu.PrivacyProtection.Toggle",
+                                         action: { [weak self] in
             self?.onToggleProtectionAction(forDomain: domain, isProtected: isProtected)
         })
     }
@@ -1011,11 +1014,13 @@ extension TabViewController {
         
         ContentBlocking.shared.contentBlockingManager.scheduleCompilation()
         
-        ActionMessageView.present(message: message, actionTitle: UserText.actionGenericUndo,
-                                  presentationLocation: .withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom),
-                                  onAction: { [weak self] in
-            self?.togglePrivacyProtection(domain: domain)
-        })
+        let messageView = ActionMessageView.presentTracked(
+            message: message, actionTitle: UserText.actionGenericUndo,
+            presentationLocation: .withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom),
+            onAction: { [weak self] in
+                self?.togglePrivacyProtection(domain: domain)
+            })
+        messageView?.actionButton.accessibilityIdentifier = "Browser.Menu.PrivacyProtection.Undo"
     }
 
     /// Only the sheet menu can render badges; the legacy popover cell falls back to the notification dot.

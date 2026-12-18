@@ -217,7 +217,8 @@ private extension AIFeaturesSettingsRowProviding {
         if viewModel.experimentalAIChatManager.isContextualDuckAIModeEnabled {
             SettingsCellView(label: UserText.settingsAutomaticPageContextTitle,
                              subtitle: UserText.settingsAutomaticPageContextSubtitle,
-                             accessory: .toggle(isOn: viewModel.isAutomaticContextAttachmentEnabled))
+                             accessory: .toggle(isOn: viewModel.isAutomaticContextAttachmentEnabled),
+                             accessoryAccessibilityIdentifier: "Settings.AIFeatures.AutomaticPageContextToggle")
         }
     }
 

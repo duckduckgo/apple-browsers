@@ -176,10 +176,6 @@ class MainViewController: UIViewController {
         suggestionTrayController?.isShowingAutocompleteSuggestions == true
     }
 
-    var isUnifiedURLPredictionEnabled: Bool {
-        featureFlagger.isFeatureOn(.unifiedURLPredictor)
-    }
-
     lazy var emailManager: EmailManager = {
         let emailManager = EmailManager()
         emailManager.aliasPermissionDelegate = self
@@ -2667,7 +2663,7 @@ class MainViewController: UIViewController {
         launchTabObserver = LaunchTabNotification.addObserver(handler: { [weak self] urlString in
             guard let self = self else { return }
             viewCoordinator.omniBar.endEditing()
-            if let url = URL(trimmedAddressBarString: urlString, useUnifiedLogic: isUnifiedURLPredictionEnabled), url.isValid(usingUnifiedLogic: isUnifiedURLPredictionEnabled) {
+            if let url = URL.addressBarURL(from: urlString) {
                 // Autofill posts this from its own screen, which closes on its own as the tab opens.
                 self.loadUrlInNewTab(url, inheritedAttribution: nil,
                                      entrance: self.presentedViewController == nil ? .grows : .underPresentedScreen)
@@ -3461,7 +3457,7 @@ class MainViewController: UIViewController {
                            forceSearchQuery: Bool = false,
                            entrance: NewTabEntrance = .grows) {
         dismissOmniBar()
-        guard let url = URL.makeSearchURL(query: query, useUnifiedLogic: isUnifiedURLPredictionEnabled, forceSearchQuery: forceSearchQuery) else {
+        guard let url = URL.makeSearchURL(query: query, forceSearchQuery: forceSearchQuery) else {
             Logger.lifecycle.error("Couldn't form URL for query: \(query, privacy: .public)")
             return
         }
@@ -3721,7 +3717,7 @@ class MainViewController: UIViewController {
     }
 
     func loadQuery(_ query: String, via: DuckAINavigationVia? = nil, completion: ((Tab) -> Void)? = nil) {
-        guard let url = URL.makeSearchURL(query: query, useUnifiedLogic: isUnifiedURLPredictionEnabled, queryContext: currentTab?.url) else {
+        guard let url = URL.makeSearchURL(query: query, queryContext: currentTab?.url) else {
             Logger.general.error("Couldn't form URL for query \"\(query, privacy: .public)\" with context \"\(self.currentTab?.url?.shortDescription ?? "<nil>", privacy: .public)\"")
             return
         }
@@ -3732,7 +3728,7 @@ class MainViewController: UIViewController {
     }
 
     func postIdleSubmissionReason(for query: String) -> ReturnSessionWideEventData.StatusReason {
-        guard let url = URL.makeSearchURL(query: query, useUnifiedLogic: isUnifiedURLPredictionEnabled, queryContext: currentTab?.url) else {
+        guard let url = URL.makeSearchURL(query: query, queryContext: currentTab?.url) else {
             return .searchSubmitted
         }
         return url.isDuckDuckGoSearch ? .searchSubmitted : .urlSubmitted
@@ -6077,7 +6073,7 @@ class MainViewController: UIViewController {
 
     /// Classified by what the address bar loads for the text, so it matches the navigation.
     private func addressBarQueryType(for query: String) -> UnifiedToggleInputQueryType {
-        URL.makeSearchURL(query: query, useUnifiedLogic: isUnifiedURLPredictionEnabled, queryContext: currentTab?.url)
+        URL.makeSearchURL(query: query, queryContext: currentTab?.url)
             .map(UnifiedToggleInputQueryType.init(loading:)) ?? .search
     }
 
@@ -7024,7 +7020,7 @@ extension MainViewController: BrowserChromeDelegate {
         viewCoordinator.omniBar.cancel()
         switch suggestion {
         case .phrase(phrase: let phrase):
-            if let url = URL.makeSearchURL(query: phrase, useUnifiedLogic: isUnifiedURLPredictionEnabled, forceSearchQuery: true) {
+            if let url = URL.makeSearchURL(query: phrase, forceSearchQuery: true) {
                 recordDuckAISessionPendingExit(.searchStarted)
                 loadUrlRespectingAIBoundary(url)
             } else {

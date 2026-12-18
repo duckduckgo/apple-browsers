@@ -78,10 +78,6 @@ class AutocompleteViewController: UIHostingController<AutocompleteView> {
 
     private var task: URLSessionDataTask?
 
-    private var isUsingUnifiedPrediction: Bool {
-        featureFlagger.isFeatureOn(.unifiedURLPredictor)
-    }
-
     lazy var dataSource: AutocompleteSuggestionsDataSource = {
         return AutocompleteSuggestionsDataSource(
             historyManager: historyManager,
@@ -252,26 +248,8 @@ class AutocompleteViewController: UIHostingController<AutocompleteView> {
         let fetchID = UUID()
         self.fetchID = fetchID
 
-        loader = SuggestionLoader(shouldLoadSuggestionsForUserInput: { [weak self] phrase in
-            guard includeRemoteSuggestions else { return false }
-            // We want to always load suggestions, except for when the user has typed a URL that looks "complete".
-            // We define this as a URL with a path equal to a single slash (root URL).
-            // Skip suggestions when all of the following are true:
-            // * input can be converted to a URL
-            // * input starts with http[s]
-            // * converted URL is root (no path)
-            // * the user typed the trailing "/"
-            guard let self,
-                  let url = URL(trimmedAddressBarString: phrase, useUnifiedLogic: isUsingUnifiedPrediction),
-                  url.isValid(usingUnifiedLogic: self.isUsingUnifiedPrediction)
-            else {
-                return true
-            }
-
-            if let scheme = url.scheme, scheme.description.hasPrefix("http"), url.isRoot, phrase.last == "/" {
-                return false
-            }
-            return true
+        loader = SuggestionLoader(shouldLoadSuggestionsForUserInput: { phrase in
+            includeRemoteSuggestions && SearchSuggestionsLoader.shouldLoadSuggestions(for: phrase)
         }, isUrlIgnored: { _ in false })
 
         loader?.getSuggestions(query: query, usingDataSource: dataSource) { [weak self] result, error in

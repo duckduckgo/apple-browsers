@@ -11,10 +11,11 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Dict, Iterable, Iterator, List, Optional, Set, Tuple, Union
 
+from owner_notices import POSTPONE_MARKERS
 from registry_models import (Action, CloseTask, NotifyOwner, RegistryTask, ReportItem, RunPlan,
                              SetPermanence, SetPlatform)
 from registry_output import log_action, plain_text
-from rules import POSTPONE_MARKERS, WEEKS_BETWEEN_NOTICES, weeks
+from rules import WEEKS_BETWEEN_NOTICES, weeks
 
 ASANA_BASE = "https://app.asana.com/api/1.0"
 

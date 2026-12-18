@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from flag_code import FlagCase
 from flag_evidence import FlagFacts, OFF_STATES, ON_BY_DEFAULT, ON_FOR_EVERYONE
+from owner_notices import cleanup_notice, unmatched_notice
 from registry_models import (Action, CloseTask, NotifyOwner, RegistryTask, ReportItem,
                              SetPermanence, SetPlatform)
 
@@ -29,17 +30,6 @@ def weeks(count: int) -> datetime.timedelta:
 
 def flag_code(name: str) -> str:
     return f"<code>{html.escape(name)}</code>"
-
-
-def mention(owner_gid: str) -> str:
-    return f'<a data-asana-gid="{owner_gid}"/>'
-
-
-def notice(task: RegistryTask, flag: str, platform: Optional[str], paragraphs: List[str],
-           order: datetime.date) -> NotifyOwner:
-    greeting = f"{mention(task.owner_gid)}, " if task.owner_gid else ""
-    text = "\n\n".join(paragraphs)
-    return NotifyOwner(task.gid, flag, platform, f"<body>{greeting}{text}</body>", task.owner_gid, order)
 
 
 @dataclass(frozen=True)
@@ -156,60 +146,28 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
                        f"and this task was created {task.created}. Complete it if that was this flag")]
     if not old_enough:
         return []
-    where = f" on {platform}" if platform in ("iOS", "macOS") else ""
-    return [notice(task, logged_name, platform, [
-        f"No flag named {flag_code(name)}{where} links to this task, and its removal couldn't be found. "
-        "If the flag was removed or never added, complete this task. If it was renamed, update the task title, "
-        "or add this task's link to the flag's doc comment.",
-        f"{POSTPONE}."], task.created)]
-
-
-POSTPONE = "Not ready yet? Set a later due date"
-# The earlier wording stays until notices posted with it are older than WEEKS_BETWEEN_NOTICES.
-POSTPONE_MARKERS = (POSTPONE, "Not now? Move the due date later")
-POSTPONE_OR_KEEP = f"{POSTPONE}, or mark the flag as permanent (Is permanent: True) if it's here to stay."
+    return [unmatched_notice(task, logged_name)]
 
 
 def matched_notice(task: RegistryTask, case: FlagCase, state: str, facts: FlagFacts,
                    today: datetime.date) -> Optional[NotifyOwner]:
-    name = f"{flag_code(case.name)} on {case.platform}"
     if state == ON_BY_DEFAULT:
         since = facts.public_since(case.platform, case.name)
         if not since or today - since.date <= weeks(PUBLIC_WEEKS_BEFORE_NOTICE):
             return None
-        when = f"{at_least(since.version, since.at_least)} ({since.date}, {weeks_since(since.date, today)})"
-        how = f", turned on by default in {since.change_url}" if since.change_url else ""
-        safety = "It's marked as a safety switch, so check it's no longer needed. " if task.is_safety_switch else ""
-        return notice(task, case.name, case.platform, [
-            f"{name} has been on by default in every public release since {when}{how}, "
-            f"and today's remote config doesn't switch it off. "
-            f"Looks like it's ready to clean up. {safety}Remove the flag yourself, or pick an Auto Removal "
-            "option to get a PR opened for you.",
-            POSTPONE_OR_KEEP], since.date)
+        return cleanup_notice(task, case, "On by default", since.date, today,
+                              version=at_least(since.version, since.at_least), change_url=since.change_url)
     if state == ON_FOR_EVERYONE:
         since = state_since(case, {ON_FOR_EVERYONE}, today, today - weeks(ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE), facts)
         if since is None:
             return None
-        return notice(task, case.name, case.platform, [
-            f"{name} has been on for everyone in the remote config since {since} "
-            f"({weeks_since(since.date, today)}). "
-            "Looks like the rollout is done. Remove the flag yourself, or pick an Auto Removal "
-            "option to get a PR opened for you.",
-            POSTPONE_OR_KEEP], since.date)
+        return cleanup_notice(task, case, "On for everyone", since.date, today, since=str(since))
     if state in OFF_STATES:
         since = state_since(case, set(OFF_STATES), today, today - weeks(OFF_WEEKS_BEFORE_NOTICE), facts)
         if since is None:
             return None
-        return notice(task, case.name, case.platform, [
-            f"{name} has been off since {since} ({weeks_since(since.date, today)}, today: {state}). "
-            "Looks like it isn't going to ship. Remove the flag yourself, or pick an Auto Removal "
-            "option to get a PR opened for you.",
-            POSTPONE_OR_KEEP], since.date)
+        return cleanup_notice(task, case, "Off", since.date, today, since=str(since), state=state)
     return None
-
-
-def weeks_since(day: datetime.date, today: datetime.date) -> str:
-    return f"{(today - day).days // 7} weeks"
 
 
 def select_notices(notices: List[NotifyOwner], tasks: Dict[str, RegistryTask],

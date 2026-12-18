@@ -125,6 +125,8 @@ class PlanTaskTests(unittest.TestCase):
 
         self.assertEqual(self.kinds(actions), ["notify owner"])
         self.assertIn('<a data-asana-gid="owner"/>', actions[0].html_text)
+        self.assertIn("<code>someFlag</code> on iOS", actions[0].html_text)
+        self.assertIn(since.change_url, actions[0].html_text)
         self.assertIn("safety switch", actions[0].html_text)
         self.assertEqual(plan(task(), [FlagMatch(flag, ON_BY_DEFAULT)], FakeFacts(since=recent)), [])
 
@@ -173,6 +175,8 @@ class PlanTaskTests(unittest.TestCase):
                 [action] = plan(task(), [FlagMatch(flag, state)], facts)
 
                 request, postpone = action.html_text.split("\n\n")
+                self.assertNotIn("safety switch", request)
+                self.assertNotIn("turned on by default in", request)
                 self.assertIn("pick an Auto Removal option", request)
                 self.assertIn("Set a later due date", postpone)
                 self.assertIn("Is permanent: True", postpone)

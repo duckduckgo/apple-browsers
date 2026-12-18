@@ -114,14 +114,14 @@
     "m_aichat_contextual_fire_button_tapped": {
         "description": "Fired when the user taps the fire button in the AI Chat contextual sheet",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_fire_button_confirmed": {
         "description": "Fired when the user confirms chat deletion from the fire button confirmation in the AI Chat contextual sheet",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
@@ -149,7 +149,7 @@
     "m_aichat_contextual_quick_action_ask_about_page_shown": {
         "description": "Fired when the Ask about page quick action chip is shown to the user in the contextual sheet",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },

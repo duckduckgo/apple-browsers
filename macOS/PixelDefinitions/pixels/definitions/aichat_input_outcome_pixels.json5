@@ -5,7 +5,7 @@
     "aichat_input_outcome_macos": {
         "description": "Fires once per opening of the Duck.ai omnibar or Prompt Bar: on its first prompt, when it starts a voice chat, or when the input closes or switches to search without either.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",

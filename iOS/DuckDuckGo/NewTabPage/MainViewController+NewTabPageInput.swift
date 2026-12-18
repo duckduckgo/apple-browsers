@@ -87,6 +87,10 @@ extension MainViewController {
 
     func revealAddressBarForEditing() {
         guard viewCoordinator.newTabPageInputPresentation.hidesNavigationContainer else { return }
+        // Apply the resting page's top anchor before autofocus measures the input in window coordinates.
+        if isLoadingInitialView {
+            view.layoutIfNeeded()
+        }
         isAddressBarHandOffInProgress = true
         updateAddressBarSuppressionForNewTabPage()
         view.layoutIfNeeded()

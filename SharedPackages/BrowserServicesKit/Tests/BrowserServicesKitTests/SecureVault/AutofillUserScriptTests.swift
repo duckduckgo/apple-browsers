@@ -194,6 +194,36 @@ class AutofillUserScriptTests: XCTestCase {
 
     // MARK: Password manager promo
 
+    func testWhenPromoEndsBeforeFirstPoll_ThenPageRefreshesOnce() throws {
+        let userScript = WebsiteAutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
+        userScript.passwordManagerPromoDelegate = promoDelegate
+        let credentials = createListOfCredentials(withPassword: nil)
+        let initial = try XCTUnwrap(getAvailableInputTypesResponse(userScript: userScript, credentialsList: credentials))
+        XCTAssertEqual(initial.success.passwordManagerPromo, promoDelegate.promo)
+
+        promoDelegate.promo = nil
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "state")
+
+        let refreshed = try XCTUnwrap(getAvailableInputTypesResponse(userScript: userScript, credentialsList: credentials))
+        XCTAssertNil(refreshed.success.passwordManagerPromo)
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "none")
+    }
+
+    func testWhenPromoIsUnchanged_ThenOnlyDismissalTriggersRefresh() throws {
+        let userScript = WebsiteAutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
+        userScript.passwordManagerPromoDelegate = promoDelegate
+        let credentials = createListOfCredentials(withPassword: nil)
+        _ = try XCTUnwrap(getAvailableInputTypesResponse(userScript: userScript, credentialsList: credentials))
+
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "none")
+        promoDelegate.promo = nil
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "state")
+    }
+
     func testWhenSiteHasSavedCredentials_ThenAvailableInputTypesContainsThePasswordManagerPromo() {
         let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
         let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
@@ -237,7 +267,7 @@ class AutofillUserScriptTests: XCTestCase {
     }
 
     func testWhenThereAreNoSavedCredentialsAndNoCredentialsImport_ThenAvailableInputTypesPasswordManagerPromoIsNull() {
-        let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let userScript = WebsiteAutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
         let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
         promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
         userScript.passwordManagerPromoDelegate = promoDelegate
@@ -245,6 +275,7 @@ class AutofillUserScriptTests: XCTestCase {
         let success = getAvailableInputTypesSuccessJSON(userScript: userScript)
 
         XCTAssertTrue(success?["passwordManagerPromo"] is NSNull)
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "none")
     }
 
     func testWhenOpenPasswordManagerPromoIsReceived_ThenDelegateIsCalledAndReplyIsNil() {
@@ -272,6 +303,17 @@ class AutofillUserScriptTests: XCTestCase {
     }
 
     // MARK: Private
+
+    private func selectedCredentialsResponseType(_ userScript: WebsiteAutofillUserScript) -> String? {
+        let message = WKScriptMessage.mock()
+        userScript.lastOpenHost = userScript.hostForMessage(message)
+        var type: String?
+        userScript.getSelectedCredentials(message) { response in
+            guard let response else { return }
+            type = try? JSONDecoder().decode([String: String].self, from: Data(response.utf8))["type"]
+        }
+        return type
+    }
 
     /// The `success` object of the reply, as the JS receives it.
     private func getAvailableInputTypesSuccessJSON(userScript: AutofillUserScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider()),

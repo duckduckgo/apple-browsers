@@ -39,7 +39,6 @@ public class WebsiteAutofillUserScript: AutofillUserScript {
     public var clickPoint: CGPoint?
     /// Last user selected details in the top autofill overlay stored in the child.
     var selectedDetailsData: SelectedDetailsData?
-    private var previousPasswordManagerPromo: PasswordManagerPromo?
 
     private enum CredentialsResponse {
         static let none = "none"

@@ -562,15 +562,17 @@ extension AutofillUserScript {
                 return
             }
             let credentialsImport = self.passwordImportDelegate?.autofillUserScriptShouldShowPasswordImportDialog(domain: domain, credentials: credentials, credentialsProvider: credentialsProvider, totalCredentialsCount: totalCredentialsCount) ?? false
-            let passwordManagerPromo = (credentialsImport || !credentials.isEmpty) ? self.passwordManagerPromoDelegate?.autofillUserScriptPasswordManagerPromo(self) : nil
+            let offer = self.passwordManagerPromoDelegate?.autofillUserScriptPasswordManagerPromo(self)
             let response = RequestAvailableInputTypesResponse(credentials: credentials,
                                                               identities: identities,
                                                               cards: cards,
                                                               email: email,
                                                               credentialsProvider: credentialsProvider,
                                                               credentialsImport: credentialsImport,
-                                                              passwordManagerPromo: passwordManagerPromo)
+                                                              passwordManagerPromo: (credentialsImport || !credentials.isEmpty) ? offer : nil)
             if let json = try? JSONEncoder().encode(response), let jsonString = String(data: json, encoding: .utf8) {
+                // Polling starts when the dropdown opens. Compare the same unfiltered offer even on pages that hide it.
+                self.previousPasswordManagerPromo = offer
                 replyHandler(jsonString)
             }
         }

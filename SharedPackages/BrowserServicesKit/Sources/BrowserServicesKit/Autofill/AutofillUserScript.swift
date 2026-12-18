@@ -86,6 +86,7 @@ public class AutofillUserScript: NSObject, UserScript, UserScriptMessageEncrypti
     public weak var vaultDelegate: AutofillSecureVaultDelegate?
     public weak var passwordImportDelegate: AutofillPasswordImportDelegate?
     public weak var passwordManagerPromoDelegate: AutofillPasswordManagerPromoDelegate?
+    var previousPasswordManagerPromo: PasswordManagerPromo?
 
     internal var scriptSourceProvider: AutofillUserScriptSourceProvider
 

@@ -816,8 +816,12 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("AIChat.Header.Button.TabSwitcher")
         let tabs = app.collectionViews["TabSwitcher.Collection.Tabs"]
         XCTAssertTrue(tabs.waitForExistence(timeout: UITestTimeouts.navigation))
-        tabs.swipeDown()
-        tabs.cells[identifier].buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
+        let cell = tabs.cells[identifier]
+        let openTab = cell.buttons["TabSwitcher.Tab.Open"]
+        if !openTab.waitForHittableInAppWindow(in: app, timeout: 2) {
+            tabs.swipeDown()
+        }
+        openTab.tapWhenHittable(in: app)
     }
 
     private func clearExistingChatsIfNeeded() {

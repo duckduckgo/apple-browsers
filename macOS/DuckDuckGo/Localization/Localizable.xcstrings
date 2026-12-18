@@ -98,7 +98,7 @@
       }
     },
     "tab.sidebar.show.tabs.horizontally" : {
-      "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
+      "comment" : "Menu item in the vertical tab sidebar's options and context menus that switches back to the horizontal tab bar",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {

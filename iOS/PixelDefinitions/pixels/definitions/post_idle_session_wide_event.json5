@@ -3,7 +3,7 @@
     "m_ios_wide_post_idle_session": {
         "description": "Wide pixel sent at the end of a post-idle session on iOS (NTP-after-idle or LUT-after-idle).",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["daily"],
         "parameters": [
             // Standard wide event parameters

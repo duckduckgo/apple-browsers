@@ -198,7 +198,7 @@ struct SubscriptionTokenRefreshTaskTests {
     func backgroundFailure() async {
         let now = issuedAt.addingTimeInterval(.days(16))
         let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
-        fixture.provider.refreshError = URLError(.notConnectedToInternet)
+        fixture.provider.refreshError = .tokenTemporarilyUnavailable(underlying: URLError(.notConnectedToInternet))
         let task = FakeBGTask(identifier: identifier)
 
         await fixture.refreshTask.handle(task).value
@@ -511,7 +511,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("A failed foreground refresh fires the pixel", .timeLimit(.minutes(1)))
     func pixelForegroundFailure() async {
         let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(16)))
-        fixture.provider.refreshError = URLError(.notConnectedToInternet)
+        fixture.provider.refreshError = .tokenTemporarilyUnavailable(underlying: URLError(.notConnectedToInternet))
 
         await fixture.refreshTask.refreshAndSchedule(trigger: .foreground).value
 
@@ -606,7 +606,7 @@ private actor Gate {
 private final class FakeTokenProvider: SubscriptionTokenRefreshing, @unchecked Sendable {
     var token: TokenContainer?
     var refreshedToken: TokenContainer?
-    var refreshError: Error?
+    var refreshError: SubscriptionTokenError?
     var beforeForceRefresh: (() async -> Void)?
     var backupRenewal: (() async -> Void)?
     var stateOverride: LocalSubscriptionTokenState?
@@ -623,7 +623,7 @@ private final class FakeTokenProvider: SubscriptionTokenRefreshing, @unchecked S
         return token == nil ? .missing : .present
     }
 
-    func getTokenContainer(policy: AuthTokensCachePolicy) async throws -> TokenContainer {
+    func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
         requestedPolicies.append(policy)
         if policy == .localForceRefresh {
             forceRefreshStarted = true
@@ -631,7 +631,7 @@ private final class FakeTokenProvider: SubscriptionTokenRefreshing, @unchecked S
             if let refreshError { throw refreshError }
             token = refreshedToken ?? token
         }
-        guard let token else { throw SubscriptionManagerError.noTokenAvailable }
+        guard let token else { throw .noTokenAvailable }
         return token
     }
 

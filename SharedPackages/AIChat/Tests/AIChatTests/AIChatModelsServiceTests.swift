@@ -919,7 +919,7 @@ final class AIChatModelsServiceTests: XCTestCase {
             session: session,
             cookieProvider: MockCookieProvider(),
             accessTokenProvider: MockSubscriptionTokenProvider(
-                result: .failure(MockSubscriptionTokenProvider.ProviderError.tokenUnavailable)
+                result: .failure(.noTokenAvailable)
             )
         )
 
@@ -991,13 +991,9 @@ private final class MockCookieProvider: AIChatCookieProviding {
 }
 
 private struct MockSubscriptionTokenProvider: SubscriptionTokenProvider {
-    enum ProviderError: Error {
-        case tokenUnavailable
-    }
+    let result: Result<String, SubscriptionTokenError>
 
-    let result: Result<String, Error>
-
-    func getAccessToken() async throws -> String {
+    func getAccessToken() async throws(SubscriptionTokenError) -> String {
         try result.get()
     }
 }

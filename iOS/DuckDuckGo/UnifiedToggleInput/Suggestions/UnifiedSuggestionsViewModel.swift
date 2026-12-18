@@ -84,6 +84,8 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     /// moves in the same pass, and only when the chrome is actually close (never in Search).
     @Published var chromeInsetTop: CGFloat = 0 { didSet { updateLogoModeChange() } }
     @Published var contentTopInset: CGFloat = 0 { didSet { updateLogoModeChange() } }
+    /// Space a list below the screen top needs to clear its rounded corners, where the safe area does not.
+    @Published var listTopClearance: CGFloat = 0
     /// Floating chrome clearance comes from UIKit's keyboard-bounded host, independently of
     /// SwiftUI's transient coordinate origins during the omnibar handoff.
     @Published var logoViewportFrame: CGRect? { didSet { updateLogoModeChange() } }

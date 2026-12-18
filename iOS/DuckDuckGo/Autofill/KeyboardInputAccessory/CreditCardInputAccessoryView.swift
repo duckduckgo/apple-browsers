@@ -21,7 +21,7 @@ import Foundation
 import UIKit
 import SwiftUI
 import BrowserServicesKit
-import Core
+import AppTelemetry
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import PixelKit

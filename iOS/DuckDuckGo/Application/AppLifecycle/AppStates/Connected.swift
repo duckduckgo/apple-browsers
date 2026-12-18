@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 import Persistence
 import FeatureFlags_iOS
 

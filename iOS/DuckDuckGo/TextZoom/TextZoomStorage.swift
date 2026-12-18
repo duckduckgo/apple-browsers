@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
 import Common
 import FoundationExtensions
 import Persistence

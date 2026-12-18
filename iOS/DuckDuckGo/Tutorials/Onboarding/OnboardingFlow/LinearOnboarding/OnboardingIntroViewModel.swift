@@ -22,7 +22,10 @@ import AIChat
 import class UIKit.UIDevice
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import Foundation
 import Onboarding
 import Persistence

@@ -24,7 +24,7 @@ import Common
 import ConcurrencyExtensions
 import DesignResourcesKitIcons
 import FoundationExtensions
-import Core
+import BrowserPrivacy
 import os.log
 import PrivacyConfig
 import UIKit

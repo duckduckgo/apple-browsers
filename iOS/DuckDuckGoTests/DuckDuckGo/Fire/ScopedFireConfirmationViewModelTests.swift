@@ -19,7 +19,7 @@
 
 import XCTest
 import UIKit
-import Core
+import AppStatistics
 import Persistence
 import FeatureFlags_iOS
 @_spi(Testing) import PixelKit

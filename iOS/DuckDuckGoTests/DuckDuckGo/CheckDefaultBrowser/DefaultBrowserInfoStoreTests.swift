@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
 import Testing
 import SetDefaultBrowserCore
 @testable import DuckDuckGo

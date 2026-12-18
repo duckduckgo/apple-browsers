@@ -19,7 +19,6 @@
 
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
 
 final class OnboardingSearchExperienceSettingsResolverTests: XCTestCase {
     private var sut: OnboardingSearchExperienceSettingsResolver!

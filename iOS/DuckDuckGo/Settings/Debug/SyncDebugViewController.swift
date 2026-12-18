@@ -19,7 +19,9 @@
 
 import UIKit
 import BackgroundTasks
-import Core
+import AppEnvironment
+import BrowserDataMigration
+import BrowserUtilities
 import Persistence
 import Bookmarks
 import DDGSync

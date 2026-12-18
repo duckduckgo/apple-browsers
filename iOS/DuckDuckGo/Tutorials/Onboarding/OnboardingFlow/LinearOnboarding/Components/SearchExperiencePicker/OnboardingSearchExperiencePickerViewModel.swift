@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 import SwiftUI
 
 final class OnboardingSearchExperiencePickerViewModel: ObservableObject {

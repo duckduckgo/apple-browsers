@@ -22,7 +22,9 @@ import Subscription
 import UIKit
 import NotificationCenter
 import Combine
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import PixelKit
 
 final class VPNService: NSObject {

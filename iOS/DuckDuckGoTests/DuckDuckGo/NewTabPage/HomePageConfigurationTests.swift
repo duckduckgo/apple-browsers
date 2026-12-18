@@ -20,7 +20,6 @@
 import Combine
 import Foundation
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 import Testing
 @testable import DuckDuckGo
 

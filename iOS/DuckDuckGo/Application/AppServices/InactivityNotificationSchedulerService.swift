@@ -20,7 +20,7 @@
 import UIKit
 import UserNotifications
 import FoundationExtensions
-import Core
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import FeatureFlags_iOS
 

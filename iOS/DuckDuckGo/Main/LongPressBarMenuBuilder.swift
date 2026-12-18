@@ -18,7 +18,9 @@
 //
 
 
-import Core
+import UIKit
+import Foundation
+import AppTelemetry
 import DesignResourcesKitIcons
 import PixelKit
 

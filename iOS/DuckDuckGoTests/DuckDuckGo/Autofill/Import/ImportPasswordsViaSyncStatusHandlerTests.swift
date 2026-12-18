@@ -20,7 +20,7 @@
 import XCTest
 @testable import DDGSync
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppTelemetry
 @testable import BrowserServicesKit
 @testable import Common
 

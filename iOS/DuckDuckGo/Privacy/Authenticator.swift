@@ -19,7 +19,7 @@
 
 import Foundation
 import LocalAuthentication
-import Core
+import AppTelemetry
 import PixelKit
 
 protocol Authenticating {

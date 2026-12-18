@@ -17,9 +17,16 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import OfflineGames
 import WebKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserPrivacy
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
 import Combine
 import ConcurrencyExtensions
 import CombineExtensions
@@ -620,7 +627,7 @@ class TabViewController: UIViewController {
         return errorMessage.text
     }
     
-    public var link: Core.Link? {
+    public var link: AppStatistics.Link? {
         if isError {
             if let url = url ?? webView.url ?? URL(string: "") {
                 return Link(title: errorText, url: url)

@@ -21,7 +21,10 @@ import UIKit
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import Bookmarks
 import BrowserServicesKit
 import SwiftUI

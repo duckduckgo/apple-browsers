@@ -22,7 +22,9 @@ import AIChatTestingUtilities
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import JavaScriptCore
 @_spi(Testing) import PixelKit
 @_spi(Testing) import Subscription

@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UserScript
 import Foundation
 import Combine
@@ -28,7 +29,11 @@ import WebKit
 import Common
 import FoundationExtensions
 import DDGSync
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
+import InstallStatistics
 import Persistence
 import FeatureFlags_iOS
 import PixelKit

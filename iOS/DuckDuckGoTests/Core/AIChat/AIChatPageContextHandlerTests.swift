@@ -19,7 +19,8 @@
 
 import AIChat
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
 import DesignResourcesKitIcons
 import UserScript
 import WebKit

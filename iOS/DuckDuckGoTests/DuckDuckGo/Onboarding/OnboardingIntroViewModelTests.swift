@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import Core
 import Onboarding
 @_spi(Testing) import Persistence
 import PrivacyConfig

@@ -24,8 +24,10 @@ import BrowserServicesKitTestsUtils
 import Combine
 import Common
 import ConcurrencyExtensions
+import AppEnvironment
+import AppStatistics
+import EmbeddedPrivacyConfiguration
 import FeatureFlags_iOS
-import Core
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 @testable import PrivacyDashboard

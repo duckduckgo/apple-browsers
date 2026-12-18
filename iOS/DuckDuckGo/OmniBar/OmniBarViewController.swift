@@ -17,11 +17,15 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import PrivacyDashboard
 import AIChat
 import Common
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import Kingfisher
 import DesignResourcesKitIcons
 import FeatureFlags_iOS

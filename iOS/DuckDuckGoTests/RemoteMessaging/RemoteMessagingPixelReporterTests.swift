@@ -17,10 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import Testing
 import RemoteMessaging
-import Core
+import AppTelemetry
+import BrowserUtilities
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 

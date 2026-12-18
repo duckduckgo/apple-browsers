@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppTelemetry
 import PixelKit
 
 /// Daily tab-count snapshot on app foreground, segmented by NTP-after-idle setting.

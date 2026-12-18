@@ -95,8 +95,8 @@ protocol AIChatPageContextHandling: AnyObject {
     /// True while a document tab's bytes are being read;
     var documentReadInProgressPublisher: AnyPublisher<Bool, Never> { get }
 
-    /// Fires just before the nil result of a document read that was over `DocumentPageContextProvider.maxDocumentBytes`.
-    var documentTooLargePublisher: AnyPublisher<Void, Never> { get }
+    /// Each failed or prevented `.userRequest` read, sent before the context update it explains.
+    var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> { get }
 
     /// Triggers context collection from JS. Does not return the result directly.
     /// Callers should subscribe to `contextPublisher` for results.
@@ -122,7 +122,7 @@ protocol AIChatPageContextHandling: AnyObject {
 }
 
 extension AIChatPageContextHandling {
-    var documentTooLargePublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
+    var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> { Empty().eraseToAnyPublisher() }
 }
 
 // MARK: - Implementation
@@ -160,7 +160,7 @@ final class AIChatPageContextHandler: AIChatPageContextHandling {
 
     private let contextSubject = CurrentValueSubject<AIChatPageContext?, Never>(nil)
     private let documentReadInProgressSubject = CurrentValueSubject<Bool, Never>(false)
-    private let documentTooLargeSubject = PassthroughSubject<Void, Never>()
+    private let userReadFailureSubject = PassthroughSubject<PageContextExtractionOutcome, Never>()
     private var updatesCancellable: AnyCancellable?
     private var updatesSubscriptionID: UUID?
     private var shouldObserveUpdates = false
@@ -174,8 +174,8 @@ final class AIChatPageContextHandler: AIChatPageContextHandling {
         contextSubject.eraseToAnyPublisher()
     }
 
-    var documentTooLargePublisher: AnyPublisher<Void, Never> {
-        documentTooLargeSubject.eraseToAnyPublisher()
+    var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> {
+        userReadFailureSubject.eraseToAnyPublisher()
     }
 
     var documentReadInProgressPublisher: AnyPublisher<Bool, Never> {
@@ -520,13 +520,12 @@ private extension AIChatPageContextHandler {
                 self.fireExtractionPixel(.success, trigger: trigger, latency: latency, contextType: .pdf)
             case .tooLarge:
                 Logger.aiChat.debug("[PageContext] Document over size ceiling - not attaching")
-                self.documentTooLargeSubject.send()
-                self.contextSubject.send(nil)
                 self.fireExtractionPixel(.prevented(PageContextExtractionOutcome.documentTooLargeCategory), trigger: trigger, latency: latency)
+                self.contextSubject.send(nil)
             case .unavailable:
                 Logger.aiChat.debug("[PageContext] Document bytes unavailable")
-                self.contextSubject.send(nil)
                 self.fireExtractionPixel(.failure(.documentUnavailable), trigger: trigger, latency: latency, contextType: .pdf)
+                self.contextSubject.send(nil)
             }
         }
     }
@@ -567,6 +566,9 @@ private extension AIChatPageContextHandler {
                              trigger: PageContextExtractionTrigger,
                              latency: PageContextExtractionLatencyBucket?,
                              contextType: PageContextType = .markdown) {
+        if trigger == .userRequest, outcome != .success {
+            userReadFailureSubject.send(outcome)
+        }
         guard isExtractionMeasurementEnabled else { return }
         // Report only the first of a navigation's overlapping collects; .userRequest / .auto always report.
         if trigger == .navigation || trigger == .tabContent {

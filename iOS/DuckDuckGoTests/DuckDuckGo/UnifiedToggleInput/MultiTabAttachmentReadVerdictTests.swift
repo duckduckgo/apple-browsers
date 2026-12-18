@@ -25,10 +25,13 @@ import XCTest
 @MainActor
 final class MultiTabAttachmentReadVerdictTests: XCTestCase {
 
-    func testWhenTabReadsNothingThenChipIsRejectedAsUnreadable() async {
-        for result in [MultiTabAttachmentCollectionResult.empty, .failed, .unavailable] {
+    func testWhenTabReadsNothingThenChipIsRejectedAsUnreadableWithTheReadsReason() async {
+        let expected: [(MultiTabAttachmentCollectionResult, PageContextExtractionOutcome.FailureReason)] = [
+            (.empty, .emptyContent), (.failed, .deserializeFailed), (.unavailable, .noWebView)
+        ]
+        for (result, reason) in expected {
             let verdict = await MultiTabAttachmentReadVerdict.evaluate(result, policy: makePolicy())
-            XCTAssertEqual(verdict, .reject(message: UserText.aiChatAttachPageUnreadable), "\(result)")
+            XCTAssertEqual(verdict, .rejectUnreadable(reason), "\(result)")
         }
     }
 

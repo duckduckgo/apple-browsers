@@ -2542,8 +2542,25 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentController.clearRejectionBanner()
     }
 
-    func presentTemporaryAttachmentError(_ message: String) {
-        attachmentController.presentTemporaryAttachmentError(message)
+    /// A page the user asked to attach failed; it never became a chip, so it counts as one more tab.
+    func showPageReadError(_ failure: PageContextAttachFailure) {
+        showPageContextError(failure, tabCount: tabAttachmentCount + 1)
+    }
+
+    /// Tab chips plus the contextual sheet's attached page, as `aichat_unified_input_tabs_sent` counts them.
+    private var tabAttachmentCount: Int {
+        viewController.currentAttachments.filter { $0.tabAttachment != nil }.count
+            + (hasPendingPageContextProvider?() == true ? 1 : 0)
+    }
+
+    /// Measured once per failed attempt, and only while the footer shows it.
+    private func showPageContextError(_ failure: PageContextAttachFailure, tabCount: Int) {
+        guard enabledAttachmentErrors != nil else { return }
+        switch failure {
+        case .unreadable: attachmentController.presentTemporaryAttachmentError(UserText.aiChatAttachPageUnreadable)
+        case .tooLarge: attachmentController.setPageTooLargeErrorShown(true)
+        }
+        pixelReporter.reportPageContextErrorShown(failure, tabCount: tabCount)
     }
 
     func setPageTooLargeErrorShown(_ shown: Bool) {
@@ -2861,9 +2878,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             case .reject(let message):
                 removeAttachment(id: id)
                 attachmentController.presentTemporaryAttachmentError(message)
-            case .rejectTooLarge:
+            case .rejectUnreadable(let reason):
+                let tabCount = tabAttachmentCount
                 removeAttachment(id: id)
-                attachmentController.setPageTooLargeErrorShown(true)
+                showPageContextError(.unreadable(reason), tabCount: tabCount)
+            case .rejectTooLarge:
+                let tabCount = tabAttachmentCount
+                removeAttachment(id: id)
+                showPageContextError(.tooLarge, tabCount: tabCount)
             }
         }
     }

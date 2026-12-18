@@ -223,6 +223,10 @@ final class UTIPixelReporter {
         firing.fire(MultiTabAttachmentPixel(action: action, source: source, attribution: attribution), frequency: .dailyAndCount)
     }
 
+    func reportPageContextErrorShown(_ failure: PageContextAttachFailure, tabCount: Int) {
+        withContext { firing.fire(PageContextErrorShownPixel(failure: failure, tabCount: tabCount, surface: $0.surface), frequency: .dailyAndCount) }
+    }
+
     func currentTabPixelAttribution() -> MultiTabPixelAttribution? {
         guard let context = context() else { return nil }
         return MultiTabPixelAttribution(surface: context.surface, pageType: context.pageType)

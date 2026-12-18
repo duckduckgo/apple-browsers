@@ -24,6 +24,7 @@ import Foundation
 enum MultiTabAttachmentReadVerdict: Equatable {
     case keep(document: AIChatAttachmentValidator.FileDescriptor?)
     case reject(message: String)
+    case rejectUnreadable(PageContextExtractionOutcome.FailureReason)
     case rejectTooLarge
     /// A newer read or Send's retry decides.
     case pending
@@ -35,8 +36,13 @@ enum MultiTabAttachmentReadVerdict: Equatable {
             return .pending
         case .tooLarge:
             return .rejectTooLarge
-        case .empty, .failed, .unavailable:
-            return .reject(message: UserText.aiChatAttachPageUnreadable)
+        case .empty:
+            return .rejectUnreadable(.emptyContent)
+        case .failed:
+            return .rejectUnreadable(.deserializeFailed)
+        case .unavailable:
+            // The tab or its web view went away, or it never loaded.
+            return .rejectUnreadable(.noWebView)
         case .collected(let context):
             let pdf = AIChatPageContextData.pdfMIMEType
             guard context.mimeType == pdf, policy.attachmentLimits != nil,

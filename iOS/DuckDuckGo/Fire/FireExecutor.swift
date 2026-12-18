@@ -454,7 +454,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChat(chatID: chatID, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
-        if case .success = result { AIChatsDeletedByUser.post(chatIDs: [chatID], isFireMode: isFireMode) }
+        if case .success = result { AIChatsDeletedByUser.post(.ids([chatID]), isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 
@@ -467,7 +467,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChats(chatIDs: chatIDs, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
-        if case .success = result { AIChatsDeletedByUser.post(chatIDs: Set(chatIDs), isFireMode: isFireMode) }
+        if case .success = result { AIChatsDeletedByUser.post(.ids(Set(chatIDs)), isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 
@@ -480,6 +480,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteAllChats(isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(.all, isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 
@@ -759,6 +760,7 @@ class FireExecutor: FireExecuting {
             if case .success = result, let browserToolsToken {
                 tabManager.browserToolsService.didClear(browserToolsToken, target: .chats(ids: [chatID]))
             }
+            if case .success = result { AIChatsDeletedByUser.post(.ids([chatID]), isFireMode: tabViewModel.tab.fireTab) }
             if let report = aiChatDeleter.lastClearingReport {
                 dataClearingWideEventService?.recordAIChatClearing(report)
             }

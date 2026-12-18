@@ -5374,10 +5374,10 @@ class MainViewController: UIViewController {
         NotificationCenter.default.publisher(for: .aiChatsDeletedByUser)
             .sink { [weak self] notification in
                 guard let self,
-                      let chatIDs = notification.userInfo?[AIChatsDeletedByUser.chatIDsKey] as? Set<String>,
+                      let chats = notification.userInfo?[AIChatsDeletedByUser.chatsKey] as? DeletedAIChats,
                       let isFireMode = notification.userInfo?[AIChatsDeletedByUser.isFireModeKey] as? Bool else { return }
                 let mode: BrowsingMode = isFireMode ? .fire : .normal
-                let tabs = self.tabManager.backgroundTabs(showingChatIDs: chatIDs, in: mode)
+                let tabs = self.tabManager.backgroundTabs(showing: chats, in: mode)
                 guard !tabs.isEmpty else { return }
                 self.closeTabs(tabs, in: self.tabManager.tabsModel(for: mode)) { _ in true }
             }
@@ -9664,8 +9664,10 @@ extension MainViewController: TabDelegate {
                                      privacyConfig: privacyConfigurationManager,
                                      nativeStorageHandler: duckAiNativeStorageHandler,
                                      featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger))
+        let isFireMode = tab.tabModel.fireTab
         Task { @MainActor in
-            await cleaner.deleteAIChat(chatID: chatID)
+            guard case .success = await cleaner.deleteAIChat(chatID: chatID) else { return }
+            AIChatsDeletedByUser.post(.ids([chatID]), isFireMode: isFireMode)
         }
     }
     

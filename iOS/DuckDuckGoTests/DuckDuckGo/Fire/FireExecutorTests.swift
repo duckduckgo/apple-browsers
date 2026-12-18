@@ -1711,6 +1711,32 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(mockAIChatSyncCleaner.recordChatDeletionCalls, [chatID])
     }
     
+    func testWhenFireTabChatIsBurnedThenOtherTabsShowingItAreToldToClose() async {
+        let executor = makeFireExecutor()
+        let tabViewModel = makeTabViewModel(chatID: "burned-chat", fireTab: true)
+        let posted = expectation(forNotification: .aiChatsDeletedByUser, object: nil) { notification in
+            notification.userInfo?[AIChatsDeletedByUser.chatsKey] as? DeletedAIChats == .ids(["burned-chat"])
+                && notification.userInfo?[AIChatsDeletedByUser.isFireModeKey] as? Bool == true
+        }
+
+        await executor.burn(request: makeFireRequest(options: .aiChats, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
+
+        await fulfillment(of: [posted], timeout: 1)
+    }
+
+    func testWhenBurningDataForTabWithContextualChatThenOtherTabsShowingItAreToldToClose() async {
+        mockAppSettings.autoClearAIChatHistory = true
+        let executor = makeFireExecutor()
+        let tabViewModel = makeTabViewModelWithContextualChat(contextualChatID: "contextual-chat")
+        let posted = expectation(forNotification: .aiChatsDeletedByUser, object: nil) { notification in
+            notification.userInfo?[AIChatsDeletedByUser.chatsKey] as? DeletedAIChats == .ids(["contextual-chat"])
+        }
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
+
+        await fulfillment(of: [posted], timeout: 1)
+    }
+
     func testWhenScopeIsTabWithoutChatIDThenDeleteAIChatIsNotCalled() async {
         // Given
         let executor = makeFireExecutor()

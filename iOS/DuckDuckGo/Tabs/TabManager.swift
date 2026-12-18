@@ -858,15 +858,15 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         notifyIfLastFireTabClosed(removedTabs: tabs)
     }
 
-    /// The tabs in `mode`, other than the selected one, that show one of `chatIDs`.
+    /// The tabs in `mode`, other than the selected one, that show one of the deleted `chats`.
     /// The selected tab starts a new chat instead, through the code that deleted the chats.
     @MainActor
-    func backgroundTabs(showingChatIDs chatIDs: Set<String>, in mode: BrowsingMode) -> [Tab] {
+    func backgroundTabs(showing chats: DeletedAIChats, in mode: BrowsingMode) -> [Tab] {
         let model = tabsModel(for: mode)
         return model.tabs.filter { tab in
             guard tab !== model.currentTab, tab.isAITab,
                   let chatID = (controller(for: tab)?.url ?? tab.link?.url)?.duckAIChatID else { return false }
-            return chatIDs.contains(chatID)
+            return chats.contains(chatID)
         }
     }
 

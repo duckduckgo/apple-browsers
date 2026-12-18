@@ -7,7 +7,7 @@ import html
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set, Tuple
 
-from flag_code import FlagCase
+from flag_code import FlagCase, Removal
 from flag_evidence import FlagFacts, OFF_STATES, ON_BY_DEFAULT, ON_FOR_EVERYONE
 from registry_models import (Action, CloseTask, NotifyOwner, RegistryTask, ReportItem,
                              SetPermanence, SetPlatform)
@@ -142,6 +142,13 @@ def field_hygiene(task: RegistryTask, flag: str, platform: Optional[str]) -> Lis
     return []
 
 
+def removal_close(task_gid: str, name: str, platform: Optional[str], removal: Removal) -> CloseTask:
+    """The completion for a flag removed from the code, shared with the close-on-merge job."""
+    return CloseTask(task_gid, name, platform,
+                     f"<body>{flag_code(name)} was removed from the code in {removal.url} "
+                     f"(commit {removal.sha}, merged {removal.date}).</body>")
+
+
 def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -> List[Action]:
     name, platform, logged_name = task.flag_name, task.platform_hint, public_flag_name(task, facts)
     old_enough = task.age(today) > weeks(UNMATCHED_WEEKS_BEFORE_NOTICE)
@@ -156,9 +163,7 @@ def plan_unmatched(task: RegistryTask, facts: FlagFacts, today: datetime.date) -
                        f"removed in {removal.url} ({removal.date}), which also added {added}. If it was renamed, "
                        "update the task title; otherwise complete it")]
     if removal and removal.in_flag_definition and removal.date >= task.created:
-        return [CloseTask(task.gid, name, platform,
-                          f"<body>{flag_code(name)} was removed from the code in {removal.url} "
-                          f"(commit {removal.sha}, merged {removal.date}).</body>")]
+        return [removal_close(task.gid, name, platform, removal)]
     if removal:
         # The name may belong to an older flag, or the removal may be a leftover reference: a person decides.
         where = "the flag definitions" if removal.in_flag_definition else "other code"

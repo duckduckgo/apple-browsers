@@ -167,6 +167,11 @@ class AsanaRegistry:
         raw = [self._task(only_task_gid)] if only_task_gid else list(self._registry_tasks())
         return [registry_task(task, owner) for task in raw if not task.get("completed")]
 
+    def open_task(self, gid: str) -> Optional[RegistryTask]:
+        """The task without a fallback owner, or None when it's completed."""
+        raw = self._task(gid)
+        return None if raw.get("completed") else registry_task(raw, None)
+
     def protect_reopened(self, actions: List[Action]) -> List[Action]:
         return [reopened_report(action)
                 if isinstance(action, CloseTask) and reopened_after_close(action, self._stories(action.task_gid))

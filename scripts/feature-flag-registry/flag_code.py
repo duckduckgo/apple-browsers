@@ -105,6 +105,15 @@ def enum_cases(body: str) -> Dict[str, str]:
     return cases
 
 
+def feature_flag_names(text: str) -> set:
+    """Case names of the `FeatureFlag` enum in `text`."""
+    names = set()
+    for _, body in enum_bodies(text, "FeatureFlag"):
+        # Cohort enums can be nested inside `FeatureFlag`; their cases aren't flags.
+        names.update(enum_cases(top_level(body)))
+    return names
+
+
 def parse_flag_configs(text: str) -> Dict[str, dict]:
     """Case name to `{default, source, switched_off_in_code}`, read from the `var config` switch."""
     match = re.search(r"\bvar\s+config\s*:\s*Config\s*\{", text)
@@ -304,9 +313,7 @@ class FlagCode:
         """Case names of the `FeatureFlag` enum in any of `paths` at `ref`."""
         names = set()
         for path in paths:
-            for _, body in enum_bodies(self.show(path, ref), "FeatureFlag"):
-                # Cohort enums can be nested inside `FeatureFlag`; their cases aren't flags.
-                names.update(enum_cases(top_level(body)))
+            names |= feature_flag_names(self.show(path, ref))
         return names
 
     def _mentions_word(self, name: str, ref: str) -> bool:

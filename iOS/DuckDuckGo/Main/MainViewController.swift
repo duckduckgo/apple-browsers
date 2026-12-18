@@ -711,10 +711,12 @@ class MainViewController: UIViewController {
     var unifiedInputStateStore: UnifiedInputStateStore?
     var isPaidAIChatEnabledForSwipe = false
     var unifiedToggleInputCancellables = Set<AnyCancellable>()
+    lazy var keyboardSwapMotionHold = KeyboardSwapMotionHold(layer: view.layer)
     var unifiedToggleInputFloatingReturnKeyKeyboardBottomConstraint: NSLayoutConstraint?
     var unifiedToggleInputFloatingReturnKeyInputTopConstraint: NSLayoutConstraint?
     var duckAIKeyboardEdgeSweepView: DuckAIKeyboardEdgeSweepView?
     var aiChatTabChatHeaderView: AIChatTabChatHeaderView?
+    var focusedInputTopBar: FocusedInputTopBarView?
     /// Minimal header shown in place of `aiChatTabChatHeaderView` while editing a message.
     var aiChatEditHeaderView: AIChatEditHeaderView?
     /// The web view whitened for the current edit, so it can be restored even if the tab changes.
@@ -2381,6 +2383,7 @@ class MainViewController: UIViewController {
                  in: animateAccessoryChange ? 0.25 : keyboard.duration,
                  animationCurve: animateAccessoryChange ? .curveEaseInOut : keyboard.animationCurve,
                  keyboardTargetFrame: keyboard.frame)
+        viewCoordinator.focusedCardSlot.keyboardDidChangeFrame()
         findResultVisibilityWorkItem?.cancel()
         if newOverlap > previousOverlap {
             scheduleCurrentFindResultVisibility(after: keyboard.duration + 0.15)
@@ -2471,9 +2474,10 @@ class MainViewController: UIViewController {
         }
 
         if !isNavigationBarEffectivelyAtBottom {
-            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession {
+            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession, coordinator.placement != .aboveKeyboardUnderTopBar {
                 self.viewCoordinator.constraints.navigationBarContainerHeight.constant = baseInputHeight
             }
+            refreshKeyboardCardContentClearance()
             return
         }
 
@@ -2958,7 +2962,8 @@ class MainViewController: UIViewController {
                                       previousTab: TabViewController? = nil,
                                       openedAfterIdle: Bool = false,
                                       startsNewTabPageSessionVisit: Bool = true,
-                                      sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen) {
+                                      sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen,
+                                      inputMode: TextEntryMode? = nil) {
         reportDuckAISessionCurrentTab()
         guard !autoClearInProgress else { return }
         interruptToolbarRevealAttempt()
@@ -3038,6 +3043,10 @@ class MainViewController: UIViewController {
         controller.chromeDelegate = self
 
         newTabPageViewController = controller
+        if let inputMode {
+            // The page's input starts in the requested mode, before anything renders the input.
+            redesignedNewTabPage?.selectedInputMode = inputMode
+        }
         updateCompactToolbarForNewTabPage()
 
         controller.setEscapeHatch(hatch)
@@ -4014,6 +4023,7 @@ class MainViewController: UIViewController {
         tabSwitcherButton?.hasUnread = hasUnread
         tabSwitcherButton?.isFireMode = isFireMode
         aiChatTabChatHeaderView?.setTabIconState(count: count, hasUnread: hasUnread, isFireMode: isFireMode)
+        focusedInputTopBar?.setTabIconState(count: count, hasUnread: hasUnread, isFireMode: isFireMode)
         omniBarTabSwitcherButton?.tabCount = count
         omniBarTabSwitcherButton?.hasUnread = hasUnread
         omniBarTabSwitcherButton?.isFireMode = isFireMode
@@ -4290,7 +4300,7 @@ class MainViewController: UIViewController {
         self.showMenuHighlighterIfNeeded()
         updateChromeForDuckPlayer()
 
-        coordinator.animate { _ in
+        coordinator.animate { context in
             toolbarSnapshot?.alpha = 0
             if isShowingToolbar {
                 self.viewCoordinator.toolbar.alpha = 1
@@ -4303,6 +4313,7 @@ class MainViewController: UIViewController {
             self.swipeTabsCoordinator?.invalidateLayout()
             self.deferredFireOrientationPixel()
             self.refreshFocusedNewTabPagePose()
+            self.placeFocusedCardForNewOrientation(alongside: context)
         } completion: { [weak self] _ in
             guard let self else {
                 assertionFailure()
@@ -4902,13 +4913,15 @@ class MainViewController: UIViewController {
                 openedAfterIdle: Bool = false,
                 startsNewTabPageSessionVisit: Bool = true,
                 placement: TabsModel.TabPlacement = .atEnd,
-                entrance: NewTabEntrance = .grows) -> Bool {
+                entrance: NewTabEntrance = .grows,
+                inputMode: TextEntryMode? = nil) -> Bool {
         newTabTransitions.open(entrance: entrance, raisesKeyboard: allowingKeyboard) {
             buildNewTab(reuseExisting: reuseExisting,
                         allowingKeyboard: allowingKeyboard,
                         openedAfterIdle: openedAfterIdle,
                         startsNewTabPageSessionVisit: startsNewTabPageSessionVisit,
-                        placement: placement)
+                        placement: placement,
+                        inputMode: inputMode)
         }
     }
 
@@ -4916,7 +4929,8 @@ class MainViewController: UIViewController {
                              allowingKeyboard: Bool,
                              openedAfterIdle: Bool,
                              startsNewTabPageSessionVisit: Bool,
-                             placement: TabsModel.TabPlacement) {
+                             placement: TabsModel.TabPlacement,
+                             inputMode: TextEntryMode?) {
         if daxDialogsManager.shouldShowFireButtonPulse {
             ViewHighlighter.hideAll()
         }
@@ -4937,7 +4951,8 @@ class MainViewController: UIViewController {
                          previousTab: previousTab,
                          openedAfterIdle: openedAfterIdle,
                          startsNewTabPageSessionVisit: startsNewTabPageSessionVisit,
-                         sessionTrigger: openedAfterIdle ? .appOpen : .newTabOpened)
+                         sessionTrigger: openedAfterIdle ? .appOpen : .newTabOpened,
+                         inputMode: inputMode)
         tabsBarController?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         swipeTabsCoordinator?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         themeColorManager.updateThemeColor()
@@ -9379,14 +9394,13 @@ extension MainViewController: TabDelegate {
         tab.openNewChatInNewTab(source: source)
     }
 
-    /// The new chat continues the visit to Duck.ai, so its tab keeps this page's entry source;
-    /// `source` names only the control, on the entry pixel.
+    /// The new tab reports the control that opened it, so its prompts carry `source` as their origin, as on Android.
     func openNewChatFromDuckAIPage(_ tab: TabViewController,
                                    source: AIChatEntryPointSource,
                                    inputRequest: DuckAINewChatInputRequest = DuckAINewChatInputRequest()) {
-        fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
+        let entrySource = fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? inputRequest : nil
-        tab.openNewChatInNewTab(source: tab.tabModel.duckAIEntrySource, inputRequest: focusRequest)
+        tab.openNewChatInNewTab(source: entrySource, inputRequest: focusRequest)
     }
 
     func duckAISwipeNewChatChromeState(for tab: TabViewController) -> DuckAISwipeNewChatChromeState? {
@@ -9406,7 +9420,6 @@ extension MainViewController: TabDelegate {
                                                additionalPixelParameters: wasUsedBefore)
         featureDiscovery.setWasUsedBefore(.duckAISwipeNewChat)
         DuckAISwipeNewChatUsage().recordSwipe()
-        // Unlike the other in-chat New Chat buttons, the new tab reports the swipe, so its prompts carry it as their origin.
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? DuckAINewChatInputRequest() : nil
         tab.openNewChatInNewTab(source: source, inputRequest: focusRequest)
     }
@@ -9418,6 +9431,21 @@ extension MainViewController: TabDelegate {
         let card = input.inputCardFrame(in: view)
         guard !card.isEmpty else { return nil }
         return view.convert(card, to: nil).minY
+    }
+
+    func openChatWithLongPressLink(from tab: TabViewController, pageContext: AIChatPageContextData?) {
+        guard tab === currentTab, tab.isLongPressAskDuckAIAvailable, !clearInProgress,
+              unifiedToggleInputCoordinator != nil else { return }
+        let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+        let attachment = pageContext.flatMap(UnifiedToggleInputTabAttachment.init(linkPreview:))
+        let recipient = tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
+                                       in: tabManager.tabsModel(for: tab.tabModel.mode)) {
+            $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
+            $0.tabModel.pendingPageAttachmentDraft = attachment.map { [$0] } ?? []
+            $0.tabModel.startedWithBrowserMenuAttachments = attachment != nil
+            $0.tabModel.linkPreviewAttachmentFailed = attachment == nil
+        }
+        newTabTransitions.open { selectTab(recipient.tabModel) }
     }
 
     func openChatWithLongPressImage(from tab: TabViewController,
@@ -10094,12 +10122,14 @@ extension MainViewController: TabSwitcherDelegate {
             let tabIDs = tabSwitcher.selectedTabs.compactMap { tabSwitcher.tabsModel.get(tabAt: $0.row)?.uid }
             pendingTabSwitcherMultiSelection = (mode, Set(tabIDs))
         }
-        tabSwitcher.dismiss(animated: true) { [weak self] in
+        newTabTransitions.openClosingTabManager(dismiss: { animated, completion in
+            tabSwitcher.dismiss(animated: animated, completion: completion)
+        }) { [weak self] in
             guard let self, self.tabManager.currentBrowsingMode == mode,
                   !self.clearInProgress, self.tabSwitcherSupportsAIChatDrafts,
-                  let currentTab = self.currentTab else { return }
+                  let currentTab = self.currentTab else { return nil }
             self.setUpUnifiedToggleInputIfNeeded()
-            guard self.unifiedToggleInputCoordinator != nil else { return }
+            guard self.unifiedToggleInputCoordinator != nil else { return nil }
 
             let tabsModel = self.tabManager.tabsModel(for: mode)
             let eligibleTabs = TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs)
@@ -10108,7 +10138,7 @@ extension MainViewController: TabSwitcherDelegate {
                 return UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle, url: link.url,
                                                        source: .tabPicker, isFromTabSwitcher: true)
             }
-            guard !attachments.isEmpty else { return }
+            guard !attachments.isEmpty else { return nil }
 
             let chatURL = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
             let source = self.fireAIChatEntryPointPixel(source: .tabSwitcher, opensNewTab: true, hasPrompt: false)
@@ -10116,10 +10146,10 @@ extension MainViewController: TabSwitcherDelegate {
                                                 in: tabsModel) {
                 $0.tabModel.duckAIEntrySource = source
                 $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
-                $0.tabModel.pendingTabSwitcherDraft = attachments
-                $0.tabModel.startedWithTabSwitcherAttachments = true
+                $0.tabModel.pendingPageAttachmentDraft = attachments
+                $0.tabModel.startedWithBrowserMenuAttachments = true
             }
-            self.newTabTransitions.open { self.selectTab(recipient.tabModel) }
+            return { self.selectTab(recipient.tabModel) }
         }
     }
 
@@ -10230,14 +10260,17 @@ extension MainViewController: TabSwitcherButtonDelegate {
 
         // Opening the switcher hides input programmatically; preserve the focus it had before cancellation.
         rememberNewTabPageInputFocusForTabSwitch()
-        // Snap the UTI away so its collapse doesn't overlap the tab switcher segue (non-animated dismiss restores resting layout synchronously).
-        // Without animations: the input's own resize would otherwise ease the page back into place while the switcher snapshots it.
-        UIView.performWithoutAnimation {
-            performCancel(animated: false)
-        }
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
-        showTabSwitcher()
+        // A card resting above the keyboard under a top bar leaves as Back does; snapping it away would cross the screen.
+        if let coordinator = unifiedToggleInputCoordinator, coordinator.placement == .aboveKeyboardUnderTopBar {
+            leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in self?.showTabSwitcher() }
+        } else {
+            UIView.performWithoutAnimation {
+                performCancel(animated: false)
+            }
+            showTabSwitcher()
+        }
     }
 
     func showTabSwitcher() {
@@ -10570,6 +10603,7 @@ extension MainViewController: TabManagerFireModeDelegate {
 extension MainViewController: FireExecutorDelegate {
     
     func willStartBurning(fireRequest: FireRequest) {
+        tabManager.longPressLinkAttachmentManager.willStartBurning(fireRequest: fireRequest)
         searchPageHeaderMemory.clear()
         switch fireRequest.trigger {
         case .manualFire:
@@ -11401,6 +11435,8 @@ extension MainViewController {
     private func customizeFireButton(_ button: BrowserChromeButton, state: MobileCustomization.State) {
         if state.isEnabled && shouldApplyToolbarCustomization {
             button.setImage(mobileCustomization.largeIconForButton(state.currentToolbarButton))
+            // The default Fire slot keeps its toolbar label rather than the Settings picker's wording.
+            button.accessibilityLabel = state.currentToolbarButton == .fire ? UserText.actionForgetAll : mobileCustomization.accessibilityLabelForButton(state.currentToolbarButton)
             button.isEnabled = !state.currentToolbarButton.requiresWebPage || hasWebPageContext
             button.menu = UIMenu(children: [
                 UIAction(title: "Customize", image: DesignSystemImages.Glyphs.Size16.options) { [weak self] _ in
@@ -11409,6 +11445,7 @@ extension MainViewController {
             ])
         } else {
             button.setImage(DesignSystemImages.Glyphs.Size24.fireSolid)
+            button.accessibilityLabel = UserText.actionForgetAll
             button.isEnabled = true
             button.menu = nil
         }

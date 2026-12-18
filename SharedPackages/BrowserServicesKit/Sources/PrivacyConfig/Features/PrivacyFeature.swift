@@ -446,6 +446,14 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/0/0/1220262271015348/f
     case unifiedToggleInputSimplifiedPromptBox
 
+    /// With the address bar at the top, moves the focused input card above the keyboard in Duck.ai mode (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomForTopBar
+
+    /// With the Duck.ai card above the keyboard under a top address bar, Return adds a new line instead of a floating key (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomEnterInsertsNewline
+
     /// Controls the attachment privacy disclosure in Duck.ai on iPad.
     case iPadAttachmentPrivacy
 

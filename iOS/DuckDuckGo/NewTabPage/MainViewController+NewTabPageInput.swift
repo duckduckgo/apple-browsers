@@ -183,17 +183,36 @@ extension MainViewController {
 
     /// Moves the input back to the chrome. Runs strictly before focus, because moving a first responder resigns it.
     func placeUnifiedToggleInputInChrome() {
+        placeUnifiedToggleInputInChrome(deferLayoutIfInPlace: isLoadingInitialView) { $0.unparkFromNewTabPage() }
+    }
+
+    /// Reparents for a session that is about to start, which applies its own pose, so the resting pose never shows.
+    func placeUnifiedToggleInputInChromeForSession() {
+        let leavesNewTabPageSlot = unifiedToggleInputCoordinator?.viewController.parent !== self
+        placeUnifiedToggleInputInChrome { coordinator in
+            coordinator.moveSurfaceToChrome()
+            // Lay the card out at its own height: the bar's resting height would squeeze the footer for the session to regrow.
+            self.viewCoordinator.constraints.navigationBarContainerHeight.constant = coordinator.editingHeight()
+            if leavesNewTabPageSlot {
+                // Already full size in the slot, so it must not grow again under the travel; from the bar it grows with the show.
+                self.viewCoordinator.superview.layoutIfNeeded()
+            }
+        }
+    }
+
+    private func placeUnifiedToggleInputInChrome(deferLayoutIfInPlace: Bool = false,
+                                                 unpark: (UnifiedToggleInputCoordinator) -> Void) {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         let inputViewController = coordinator.viewController
         // The first layout after the reparent can land inside a running animation, which would crossfade the toggle labels.
         UIView.performWithoutAnimation {
             let needsReparenting = inputViewController.parent !== self
             if needsReparenting {
-                inputViewController.detachFromParent()
+                inputViewController.removeFromParentKeepingView()
                 installUnifiedToggleInputViewController(inputViewController)
             }
-            coordinator.unparkFromNewTabPage()
-            if needsReparenting || !isLoadingInitialView {
+            unpark(coordinator)
+            if needsReparenting || !deferLayoutIfInPlace {
                 viewCoordinator.unifiedToggleInputContainer.layoutIfNeeded()
             }
         }
@@ -295,6 +314,12 @@ extension UIViewController {
     func detachFromParent() {
         willMove(toParent: nil)
         view.removeFromSuperview()
+        removeFromParent()
+    }
+
+    /// The next parent's `addSubview` moves the view, so it never leaves the window and its running animations continue.
+    func removeFromParentKeepingView() {
+        willMove(toParent: nil)
         removeFromParent()
     }
 }

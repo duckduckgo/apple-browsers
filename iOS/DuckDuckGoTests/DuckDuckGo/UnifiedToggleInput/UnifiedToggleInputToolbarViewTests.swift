@@ -389,7 +389,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         XCTAssertEqual(submitButton.bounds.size, CGSize(width: 40, height: 40))
     }
 
-    func testWhenTheTermsLabelIsEnabledWithTheReturnKeyStyleThenItUsesThePrimaryButtonFill() throws {
+    func testWhenTheTermsLabelIsEnabledWithTheReturnKeyStyleThenItUsesTheAccentFill() throws {
         let sut = UnifiedToggleInputToolbarView()
         sut.usesNewPromptSubmitStyle = true
         sut.isSubmitEnabled = true
@@ -397,11 +397,11 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         sut.termsOfServiceSendButton = .ask
 
         let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
-        assertColor(submitButton.backgroundColor, matches: .buttonsPrimaryDefault)
-        assertColor(submitButton.titleColor(for: .normal), matches: .buttonsPrimaryText)
+        assertColor(submitButton.backgroundColor, matches: .accentPrimary)
+        XCTAssertEqual(submitButton.titleColor(for: .normal), .white)
     }
 
-    func testWhenTheTermsLabelIsEnabledOnAFireTabThenItUsesThePrimaryButtonFill() throws {
+    func testWhenTheTermsLabelIsEnabledOnAFireTabThenItUsesTheAccentFill() throws {
         let sut = UnifiedToggleInputToolbarView()
         sut.refreshFireMode(fireMode: true)
         sut.isSubmitEnabled = true
@@ -409,8 +409,8 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         sut.termsOfServiceSendButton = .create
 
         let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
-        assertColor(submitButton.backgroundColor, matches: .buttonsPrimaryDefault)
-        assertColor(submitButton.titleColor(for: .normal), matches: .buttonsPrimaryText)
+        assertColor(submitButton.backgroundColor, matches: .accentPrimary)
+        XCTAssertEqual(submitButton.titleColor(for: .normal), .white)
     }
 
     func testWhenTheTermsLabelIsDisabledThenItKeepsTheInactiveFill() throws {

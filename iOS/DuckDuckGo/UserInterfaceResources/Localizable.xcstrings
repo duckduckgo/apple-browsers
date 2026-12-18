@@ -34041,6 +34041,18 @@
         }
       }
     },
+    "aichat.attach-page.unreadable" : {
+      "comment" : "Error under the Duck.ai input when a page or tab the user attached couldn't be read, so nothing was attached.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This page can't be read. Try adding it again."
+          }
+        }
+      }
+    },
     "aichat.attachment.file.count.limit" : {
       "comment" : "Error message displayed when the user has attached more files than are allowed in a conversation. Parameter is the backend-provided maximum number of files.",
       "extractionState" : "extracted_with_value",
@@ -37767,6 +37779,18 @@
         }
       }
     },
+    "aichat.attachment.unsupported.file.type.model" : {
+      "comment" : "Error under the Duck.ai input when the newly selected model can't take an attached file or image. The attachment is kept and returns when a model that supports it is selected.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This file type is not supported for the selected model."
+          }
+        }
+      }
+    },
     "aichat.attachment.unsupported.file.type.multiple" : {
       "comment" : "Error message for unsupported file type when multiple types are accepted. First parameter is a comma-separated list of all accepted types except the last. Second parameter is the last accepted type. Full example: This file type is not supported, please attach a PNG, JPG, WebP, GIF or PDF.",
       "extractionState" : "extracted_with_value",
@@ -38087,6 +38111,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu dosya türü desteklenmiyor, lütfen bir %@ ekleyin."
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.attachments" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attachments not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.files" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Files not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.images" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Images not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.pdfs" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "PDFs not supported"
           }
         }
       }
@@ -149779,6 +149851,30 @@
         }
       }
     },
+    "duckai.focused-welcome.message" : {
+      "comment" : "Welcome above the Duck.ai input while it waits for a prompt. %@ is the underlined word from duckai.focused-welcome.private.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All chats are %@"
+          }
+        }
+      }
+    },
+    "duckai.focused-welcome.private" : {
+      "comment" : "Underlined word completing duckai.focused-welcome.message: All chats are private.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "private"
+          }
+        }
+      }
+    },
     "duckai.local-model-access.no-thanks" : {
       "comment" : "Button that declines using the on-device model. Duck.ai uses its cloud model instead.",
       "extractionState" : "extracted_with_value",
@@ -217333,6 +217429,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uzaklaştır"
+          }
+        }
+      }
+    },
+    "linkMenu.attachmentFailed" : {
+      "comment" : "Message shown when Ask Duck.ai cannot attach the page from a link preview",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t attach the page"
           }
         }
       }

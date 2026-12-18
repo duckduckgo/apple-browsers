@@ -263,8 +263,17 @@ class TabViewController: UIViewController {
     let tabInteractionStateSource: TabInteractionStateSource?
 
     var isLinkPreview = false
+    var isLinkAttachmentPreview = false
+    var isBackgroundLinkAttachment = false
+    private var isLinkAttachmentPageRetired = false
     var imageLongPressMenu: ImageLongPressMenu?
+    var longPressLinkPreview: LongPressLinkPreview?
     var linkPreviewNavigationCancellable: AnyCancellable?
+    private var failedLinkPreviewNavigationID: UUID?
+
+    var hasLinkAttachmentError: Bool {
+        failedLinkPreviewNavigationID == pageContextNavigationID || specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+    }
 
     // A workaround for an issue when in some cases webview reports `isLoading == true` when it was stoppped.
     var isLoading: Bool {
@@ -2033,8 +2042,9 @@ class TabViewController: UIViewController {
                 // the check is here to let an (about:blank) popup which has its loading
                 // initiated by its parent to keep its active request, otherwise we would
                 // break a js-initiated popup request such as printing from a popup
-                guard self?.url != cleanURLRequest.url || loadingStopped || !loadingInitiatedByParentTab else { return }
-                self?.load(urlRequest: cleanURLRequest)
+                guard let self, !self.isLinkAttachmentPageRetired,
+                      self.url != cleanURLRequest.url || loadingStopped || !loadingInitiatedByParentTab else { return }
+                self.load(urlRequest: cleanURLRequest)
 
             })
         }
@@ -2228,13 +2238,14 @@ class TabViewController: UIViewController {
                                    onStartExtracting: { showProgressIndicator() },
                                    onFinishExtracting: { },
                                    completion: { [weak self] url in
+            guard let self, !self.isLinkAttachmentPageRetired else { return }
             // Arm the report here, not in `upgradeToHttps`: link protection may have stripped tracking
             // parameters or resolved an AMP link, and the tracker has to hold the URL we actually
             // request or the navigation that follows won't match it.
             if didUpgradeURL {
-                self?.httpsUpgradeTracker.didUpgrade(to: url)
+                self.httpsUpgradeTracker.didUpgrade(to: url)
             }
-            self?.load(urlRequest: .userInitiated(url))
+            self.load(urlRequest: .userInitiated(url))
         })
     }
 
@@ -2265,6 +2276,14 @@ class TabViewController: UIViewController {
         webView.loadHTMLString("", baseURL: nil)
     }
     
+    func retireLinkAttachmentPage() {
+        guard !isLinkAttachmentPageRetired else { return }
+        isLinkAttachmentPageRetired = true
+        prepareForDataClearing()
+        // Cancelling extraction resolves its completion immediately.
+        linkProtection.cancelOngoingExtraction()
+    }
+
     private func load(urlRequest: URLRequest) {
         replaceWebExtensionNavigationWait()
         loadViewIfNeeded()
@@ -3310,6 +3329,10 @@ extension TabViewController: WKNavigationDelegate {
 
         switch challenge.protectionSpace.authenticationMethod {
         case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest:
+            guard !isBackgroundLinkAttachment else {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
             performHTTPAuthentication(protectionSpace: challenge.protectionSpace, completionHandler: completionHandler)
 
         case NSURLAuthenticationMethodServerTrust:
@@ -3404,7 +3427,9 @@ extension TabViewController: WKNavigationDelegate {
                 if let event { webExtensionManager.cpmMessagingHealthMonitor.handle(event) }
             }
             let finalURL = duckPlayerNavigationHandler.getDuckURLFor(url)
-            viewModel.captureWebviewDidCommit(finalURL)
+            if !isBackgroundLinkAttachment {
+                viewModel.captureWebviewDidCommit(finalURL)
+            }
             instrumentation.willLoad(url: url)
         }
 
@@ -3788,6 +3813,15 @@ extension TabViewController: WKNavigationDelegate {
 
         let isSuccessfulResponse = httpResponse?.isSuccessfulResponse ?? false
         lastHttpStatusCode = httpResponse?.statusCode
+        if isLinkAttachmentPreview, navigationResponse.isForMainFrame {
+            failedLinkPreviewNavigationID = isSuccessfulResponse ? nil : pageContextNavigationID
+        }
+
+        if isBackgroundLinkAttachment {
+            guard navigationResponse.canShowMIMEType, !shouldTriggerDownloadAction(for: navigationResponse),
+                  !navigationResponse.isForMainFrame || isSuccessfulResponse else { return .cancel }
+            return .allow
+        }
 
         let shape = NavigationResponseRouter.ResponseShape(
             url: navigationResponse.response.url,
@@ -4677,6 +4711,16 @@ extension TabViewController: WKNavigationDelegate {
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
 
+        if isBackgroundLinkAttachment {
+            let allowedSchemes: [URL.NavigationalScheme] = navigationAction.isTargetingMainFrame
+                ? [.http, .https] : [.http, .https, .about, .data, .blob]
+            guard let scheme = navigationAction.request.url?.navigationalScheme,
+                  allowedSchemes.contains(scheme), !navigationAction.shouldDownload else {
+                decisionHandler(.cancel)
+                return
+            }
+        }
+
         let isSetupWaitCandidate = webView === self.webView && navigationAction.isTargetingMainFrame
             && [.http, .https].contains(navigationAction.request.url?.navigationalScheme)
         let isMainFrameOfThisTab = webView === self.webView && navigationAction.isTargetingMainFrame
@@ -4726,6 +4770,10 @@ extension TabViewController: WKNavigationDelegate {
             }
             if case .allow = decision {
                 self?.navigationPixelResponder.willStart(navigationAction)
+                if self?.isBackgroundLinkAttachment == true {
+                    decisionHandler(TabNavigationDecision.allow(appLinks: .disabled).webKitPolicy)
+                    return
+                }
             }
             decisionHandler(decision.webKitPolicy)
         }
@@ -4811,7 +4859,7 @@ extension TabViewController: WKNavigationDelegate {
         
         if let url = navigationAction.request.url,
            true == shouldWaitUntilContentBlockingIsLoaded({ [weak self, webView /* decision handler must be called */] shouldContinue in
-               guard shouldContinue, let self = self else {
+               guard shouldContinue, let self, !self.isLinkAttachmentPageRetired else {
                    self?.rulesCompilationMonitor.finish(setupWaitID, outcome: .cancelled)
                    wrappedHandler(.cancel)
                    return
@@ -4915,11 +4963,12 @@ extension TabViewController: WKNavigationDelegate {
                                                                            onStartExtracting: { showProgressIndicator() },
                                                                            onFinishExtracting: { },
                                                                            onLinkRewrite: { [weak self] newRequest in
-                guard let self = self else { return }
+                guard let self, !self.isLinkAttachmentPageRetired else { return }
                 self.load(urlRequest: newRequest)
             },
-                                                                           policyDecisionHandler: { shouldAllow in
-                wrappedHandler(shouldAllow ? .allow(appLinks: .enabled) : .cancel)
+                                                                           policyDecisionHandler: { [weak self] shouldAllow in
+                let allowNavigation = shouldAllow && self?.isLinkAttachmentPageRetired != true
+                wrappedHandler(allowNavigation ? .allow(appLinks: .enabled) : .cancel)
             })
 
             if didRewriteLink {
@@ -5260,7 +5309,7 @@ extension TabViewController: WKNavigationDelegate {
                                 completion: @escaping (TabNavigationDecision) -> Void) {
         httpsUpgradeTask = Task {
             let result = await PrivacyFeatures.httpsUpgrade.upgrade(url: url)
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled, !isLinkAttachmentPageRetired else {
                 completion(.cancel)
                 return
             }
@@ -6233,8 +6282,8 @@ extension TabViewController: UserContentControllerDelegate {
                                                         presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
         }
         userScripts.aiChatUserScript.connectInitialPromptSession(initialAIChatPromptSession)
-        userScripts.aiChatUserScript.setTabSwitcherAttachmentChatProvider { [weak self] in
-            self?.tabModel.startedWithTabSwitcherAttachments == true
+        userScripts.aiChatUserScript.setBrowserMenuAttachmentChatProvider { [weak self] in
+            self?.tabModel.startedWithBrowserMenuAttachments == true
         }
         aiChatContextualSheetCoordinator.pageContextHandler.resubscribe()
 

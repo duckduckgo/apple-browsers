@@ -617,7 +617,11 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
             windowControllersManager: Application.appDelegate.windowControllersManager,
             aiChatSyncCleaner: { Application.appDelegate.aiChatSyncCleaner }
         )
-        return AIChatMenu(suggestionsReader: aiChatSuggestionsReader, actions: actions, maxChatItems: 8, origin: .moreOptionsMenu)
+        return AIChatMenu(suggestionsReader: aiChatSuggestionsReader,
+                          actions: actions,
+                          chatImport: Application.appDelegate.aiChatImportAction,
+                          maxChatItems: 8,
+                          origin: .moreOptionsMenu)
     }
 
     @MainActor

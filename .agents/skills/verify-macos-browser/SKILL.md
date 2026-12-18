@@ -68,8 +68,8 @@ had set for the key is gone after the run.
 never in the repo (only `examples/` are kept).
 
 What `mac` gives you (`scripts/harness.py`):
-- **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `drag(target, to=|by=)` (real pointer),
-  `type(text)`, `key("cmd+t")`. A target is an AX
+- **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`
+  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
 - **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.

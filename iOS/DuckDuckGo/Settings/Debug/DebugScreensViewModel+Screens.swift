@@ -115,7 +115,7 @@ extension DebugScreensViewModel {
             .view(title: "Segment Skip", { d in
                 SegmentSkipPrefixListDebugView(manager: d.segmentSkipPrefixList)
             }),
-            .view(title: "AI Chat", { dependencies in
+            .view(title: "AI Chat", accessibilityIdentifier: "Debug.Screen.AIChat", { dependencies in
                 AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
                                 aiChatBonusMessageLog: dependencies.aiChatBonusMessageLog,
                                 featureFlagger: AppDependencyProvider.shared.featureFlagger,
@@ -131,7 +131,7 @@ extension DebugScreensViewModel {
             .view(title: "Feature Flags", { _ in
                 FeatureFlagsMenuView()
             }),
-            .view(title: "UI Test Overrides", { _ in
+            .view(title: "UI Test Overrides", accessibilityIdentifier: "Debug.Screen.UITestOverrides", { _ in
                 UITestOverridesDebugView()
             }),
             .view(title: "ContentScope Experiments", { _ in

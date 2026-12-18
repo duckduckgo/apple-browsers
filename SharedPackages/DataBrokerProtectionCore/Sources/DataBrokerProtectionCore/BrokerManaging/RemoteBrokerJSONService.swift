@@ -31,7 +31,7 @@ public protocol ZipArchiveHandling: FileManager, Sendable {
 extension FileManager: @retroactive @unchecked Sendable {}
 extension FileManager: ZipArchiveHandling {
     @objc public func unzipArchive(at sourceURL: URL, to destinationURL: URL) throws {
-        try unzipItem(at: sourceURL, to: destinationURL, skipCRC32: false, allowUncontainedSymlinks: false, progress: nil, pathEncoding: nil)
+        try unzipItem(at: sourceURL, to: destinationURL, skipCRC32: false, symlinksValidWithin: destinationURL, progress: nil, pathEncoding: nil)
     }
 }
 

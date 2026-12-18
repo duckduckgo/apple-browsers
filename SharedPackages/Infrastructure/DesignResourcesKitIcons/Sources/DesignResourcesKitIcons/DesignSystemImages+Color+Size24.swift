@@ -95,6 +95,7 @@ extension DesignSystemImages.Color.Size24 {
     public static var microphone: DesignSystemImage { .init(resource: .microphoneColor24) }
     public static var microphoneAdd: DesignSystemImage { .init(resource: .microphoneAdd24) }
     public static var microphoneRemove: DesignSystemImage { .init(resource: .microphoneRemove24) }
+    public static var navBottom: DesignSystemImage { .init(resource: .navBottomColor24) }
     public static var navTop: DesignSystemImage { .init(resource: .navTopColor24) }
     public static var paidAiChat: DesignSystemImage { .init(resource: .paidAiChatColor24) }
     public static var platformApple: DesignSystemImage { .init(resource: .platformAppleColor24) }

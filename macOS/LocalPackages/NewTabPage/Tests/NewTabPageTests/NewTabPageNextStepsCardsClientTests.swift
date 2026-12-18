@@ -104,6 +104,33 @@ final class NewTabPageNextStepsCardsClientTests: XCTestCase {
         ]))
     }
 
+    func testThatGetDataAttachesEachCardsReplacementsAndIcon() async throws {
+        model.cards = [.passwordManagerInstall, .bringStuff]
+        model.replacements[.passwordManagerInstall] = ["extensionName": "1Password", "browserName": "Chrome"]
+        model.iconUris[.passwordManagerInstall] = "https://example.com/1p.png"
+
+        let data: NewTabPageDataModel.NextStepsData = try await messageHelper.handleMessage(named: .getData)
+
+        XCTAssertEqual(data, .init(content: [
+            .init(id: .passwordManagerInstall, replacements: ["extensionName": "1Password", "browserName": "Chrome"], iconUri: "https://example.com/1p.png"),
+            .init(id: .bringStuff)
+        ]))
+    }
+
+    func testThatCardsEncodeToThePageSchema() throws {
+        let cards: [NewTabPageDataModel.Card] = [
+            .init(id: .bringStuff),
+            .init(id: .passwordManagerInstall, replacements: ["extensionName": "1Password"], iconUri: "https://example.com/1p.png")
+        ]
+
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(cards)) as? NSArray
+
+        XCTAssertEqual(json, [
+            ["id": "bringStuff"],
+            ["id": "passwordManagerInstall", "replacements": ["extensionName": "1Password"], "iconUri": "https://example.com/1p.png"]
+        ] as NSArray)
+    }
+
     func testWhenCardsAreEmptyThenGetDataReturnsNilContent() async throws {
         model.cards = []
         let data: NewTabPageDataModel.NextStepsData = try await messageHelper.handleMessage(named: .getData)

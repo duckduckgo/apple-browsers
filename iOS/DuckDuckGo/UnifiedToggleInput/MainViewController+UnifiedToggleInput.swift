@@ -20,6 +20,7 @@
 import AIChat
 import Bookmarks
 import Combine
+import Common
 import Core
 import DesignResourcesKit
 import Subscription
@@ -1593,7 +1594,6 @@ extension MainViewController {
     private func fireUnifiedInputDuckAIDirectNavigationPixelIfNeeded(for query: String) {
         guard !aiChatSettings.isAIChatEnabled,
               let url = URL.makeSearchURL(query: query,
-                                          useUnifiedLogic: isUnifiedURLPredictionEnabled,
                                           queryContext: currentTab?.url),
               url.isDuckAIURL else { return }
         pixelFiring?.fire(Pixel.Event.unifiedToggleInputDuckAIDirectNavigation, frequency: .dailyAndCount)
@@ -1699,7 +1699,7 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
     private func resetSERPFlowForQuery(_ text: String?) {
         guard let text = text?.trimmingWhitespace(),
               !text.isEmpty,
-              URL(trimmedAddressBarString: text, useUnifiedLogic: isUnifiedURLPredictionEnabled) == nil else { return }
+              URL.addressBarURL(from: text) == nil else { return }
         resetSERPFlowAfterOmnibarFocus()
     }
 }
@@ -1733,8 +1733,7 @@ extension MainViewController: UnifiedToggleInputDelegate {
         if currentTab?.isAITab != true, tabAttachmentRequest == nil,
            attachments.isEmpty,
            URL.isValidAddressBarURLInput(prompt.trimmingCharacters(in: .whitespacesAndNewlines)),
-           let url = URL(trimmedAddressBarString: prompt, useUnifiedLogic: isUnifiedURLPredictionEnabled),
-           url.isValid(usingUnifiedLogic: isUnifiedURLPredictionEnabled) {
+           let url = URL.addressBarURL(from: prompt) {
             unifiedToggleInputCoordinator?.recordDuckAIPromptInterpretedAsURL()
             guard !openSyncPairingIfNeeded(for: prompt) else { return }
             // `loadUrlRespectingAIBoundary` carries no terminal of its own, so without this the visit

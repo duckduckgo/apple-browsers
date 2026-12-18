@@ -83,7 +83,8 @@ struct SettingsAIChatShortcutsView: View {
 
                 if shouldShowAddressBarShortcut {
                     SettingsCellView(label: UserText.aiChatSettingsEnableAddressBarToggle,
-                                     accessory: .toggle(isOn: viewModel.aiChatAddressBarEnabledBinding))
+                                     accessory: .toggle(isOn: viewModel.aiChatAddressBarEnabledBinding),
+                                     accessoryAccessibilityIdentifier: "Settings.AIChat.AddressBarToggle")
                 }
 
                 if shouldShowTabBarShortcut {
@@ -105,6 +106,7 @@ struct SettingsAIChatShortcutsView: View {
             shortcutsSection
         }
         .applySettingsListModifiers(title: UserText.settingsAiChatShortcuts, displayMode: .inline, viewModel: viewModel)
+        .accessibilityIdentifier("Settings.AIChat.Shortcuts.List")
     }
 
     @ViewBuilder
@@ -175,14 +177,6 @@ struct SettingsAIChatShortcutsView: View {
 
 private struct DuckAIWidgetEducationView: View {
 
-    var secondParagraphText: Text {
-        if #available(iOS 18, *) {
-            return Text(LocalizedStringKey(UserText.addWidgetSettingsSecondParagraph))
-        } else {
-            return Text("addWidget.settings.secondParagraph.\(Image(.widgetEducationAddIcon))")
-        }
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -193,7 +187,7 @@ private struct DuckAIWidgetEducationView: View {
                     paragraphConfig: [
                         NumberedParagraphConfig(text: UserText.addWidgetSettingsFirstParagraph),
                         NumberedParagraphConfig(
-                            text: secondParagraphText,
+                            text: UserText.addWidgetSettingsSecondParagraph,
                             detail: .image(Image.homeScreen,
                                            maxWidth: 270)),
                         NumberedParagraphConfig(text: UserText.addDuckAIWidgetSettingsThirdParagraph),

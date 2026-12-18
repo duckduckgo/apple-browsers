@@ -59,7 +59,6 @@ public protocol AutofillSecureVault: SecureVault {
     func accountsCountBucket() throws -> String
     func accountsFor(domain: String) throws -> [SecureVaultModels.WebsiteAccount]
     func accountsWithPartialMatchesFor(eTLDplus1: String) throws -> [SecureVaultModels.WebsiteAccount]
-    func hasAccountFor(username: String?, domain: String?) throws -> Bool
     func updateLastUsedFor(accountId: Int64) throws
 
     func websiteCredentialsFor(domain: String) throws -> [SecureVaultModels.WebsiteCredentials]
@@ -308,18 +307,6 @@ public class DefaultAutofillSecureVault<T: AutofillDatabaseProvider>: AutofillSe
         }
         do {
             return try self.providers.database.websiteAccountsForTopLevelDomain(eTLDplus1)
-        } catch {
-            throw SecureStorageError.databaseError(cause: error)
-        }
-    }
-
-    public func hasAccountFor(username: String?, domain: String?) throws -> Bool {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        do {
-            return try self.providers.database.hasAccountFor(username: username, domain: domain)
         } catch {
             throw SecureStorageError.databaseError(cause: error)
         }

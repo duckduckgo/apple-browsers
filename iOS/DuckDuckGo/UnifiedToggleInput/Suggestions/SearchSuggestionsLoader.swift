@@ -34,30 +34,21 @@ final class SearchSuggestionsLoader {
 
     private let featureFlagger: FeatureFlagger
     private let dataSource: SuggestionLoadingDataSource
-    private let useUnifiedURLPrediction: Bool
     private var loader: SuggestionLoader?
     private var latestQuery: String?
     private var fetchID = UUID()
     private var cachedRemoteResult: SuggestionResult = .appEmpty
     private var cancellables = Set<AnyCancellable>()
 
-    init(dataSource: SuggestionLoadingDataSource, useUnifiedURLPrediction: Bool, featureFlagger: FeatureFlagger) {
+    init(dataSource: SuggestionLoadingDataSource, featureFlagger: FeatureFlagger) {
         self.featureFlagger = featureFlagger
         self.dataSource = dataSource
-        self.useUnifiedURLPrediction = useUnifiedURLPrediction
     }
 
-    /// Mirrors legacy `AutocompleteViewController`: always load suggestions, except when the user has
-    /// typed a "complete" root URL (http[s], no path, trailing "/") — then keep the typed URL as-is.
-    private func shouldLoadSuggestions(for phrase: String) -> Bool {
-        guard let url = URL(trimmedAddressBarString: phrase, useUnifiedLogic: useUnifiedURLPrediction),
-              url.isValid(usingUnifiedLogic: useUnifiedURLPrediction) else {
-            return true
-        }
-        if let scheme = url.scheme, scheme.description.hasPrefix("http"), url.isRoot, phrase.last == "/" {
-            return false
-        }
-        return true
+    /// Keep a completed HTTP(S) root URL as typed when the user enters the trailing slash.
+    nonisolated static func shouldLoadSuggestions(for phrase: String) -> Bool {
+        guard phrase.last == "/", let url = URL.addressBarURL(from: phrase) else { return true }
+        return !(url.scheme?.hasPrefix("http") == true && url.isRoot)
     }
 
     func subscribeToTextChanges<P: Publisher, S: Scheduler>(_ textPublisher: P, scheduler: S = DispatchQueue.main)
@@ -91,8 +82,8 @@ final class SearchSuggestionsLoader {
             lastCompletedFetchQuery = query
             return
         }
-        loader = SuggestionLoader(shouldLoadSuggestionsForUserInput: { [weak self] phrase in
-            includeRemoteSuggestions && (self?.shouldLoadSuggestions(for: phrase) ?? true)
+        loader = SuggestionLoader(shouldLoadSuggestionsForUserInput: { phrase in
+            includeRemoteSuggestions && Self.shouldLoadSuggestions(for: phrase)
         }, isUrlIgnored: { _ in false })
         loader?.getSuggestions(query: query, usingDataSource: dataSource) { [weak self] result, error in
             guard let self else { return }

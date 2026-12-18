@@ -33,10 +33,12 @@ protocol ModalPromptCoordinationManaging {
     /// Drops a handler that `runOnceModalPromptCloses(while:_:)` is still holding.
     func cancelModalPromptCloseHandler()
 
-    func presentModalPromptIfNeeded(from presenter: ModalPromptPresenter)
+    /// `stillWanted` is checked again just before presenting, since the launch can turn out to be
+    /// unsuitable after admission, for example when a notification response arrives late.
     func presentModalPromptIfNeeded(
         from presenter: ModalPromptPresenter,
-        with lease: PromoQueueModalLease
+        with lease: PromoQueueModalLease,
+        while stillWanted: @escaping @MainActor () -> Bool
     )
     func reconcilePresentedModal()
 
@@ -46,6 +48,12 @@ protocol ModalPromptCoordinationManaging {
 
     /// Frees a held deferred slot without a cooldown, because nothing was shown.
     func releaseDeferredModal()
+}
+
+extension ModalPromptCoordinationManaging {
+    func presentModalPromptIfNeeded(from presenter: ModalPromptPresenter, with lease: PromoQueueModalLease) {
+        presentModalPromptIfNeeded(from: presenter, with: lease, while: { true })
+    }
 }
 
 enum ModalPromptAttemptPhase: Equatable {
@@ -80,6 +88,7 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
         let lease: PromoQueueModalLease
         let configuration: ModalPromptConfiguration
         let provider: any ModalPromptProvider
+        let stillWanted: @MainActor () -> Bool
     }
 
     /// Weak holder for a presented modal root, since an enum payload cannot itself be `weak`.
@@ -118,7 +127,6 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
     private let closeCheckScheduler: ModalPromptScheduling
 
     private var attemptState = AttemptState.idle
-    private var legacyActiveAttemptIDs = Set<UUID>()
 
     /// The prompt last handed to UIKit, and whether a newer one is still on its way. Only read while
     /// a close handler waits, so they change nothing else.
@@ -141,9 +149,9 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
     /// and, while a prompt is still on its way, tells `runOnceModalPromptCloses(while:_:)` whether it will come.
     var hasActiveOrPendingModalAttempt: Bool {
         if case .deferred = attemptState {
-            return !legacyActiveAttemptIDs.isEmpty
+            return false
         }
-        return !legacyActiveAttemptIDs.isEmpty || modalAttemptPhase != .idle
+        return modalAttemptPhase != .idle
     }
 
     var modalAttemptPhase: ModalPromptAttemptPhase {
@@ -188,29 +196,14 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
     /// 4. Present the first eligible modal.
     /// 5. Save the modal presentation date.
     ///
-    /// - Parameter presenter: The view controller to present from.
-    func presentModalPromptIfNeeded(from presenter: ModalPromptPresenter) {
-        // Deferred promos need the coordinated route, which owns the lease they hold. So they
-        // must report themselves ineligible here — see `AppRatingPromptCoordinationPolicy`.
-        guard case .modal(let configuration, let provider) = selectModalPrompt() else { return }
-
-        let scheduledAttemptID = UUID()
-        legacyActiveAttemptIDs.insert(scheduledAttemptID)
-        isPromptAwaitingHandOff = true
-        Logger.modalPrompt.debug("[Modal Prompt Coordination] - Presenting modal from \(type(of: provider))")
-        presentLegacyModalPrompt(
-            modalPromptConfiguration: configuration,
-            from: presenter,
-            scheduledAttemptID: scheduledAttemptID
-        ) { [weak self] in
-            self?.legacyActiveAttemptIDs.remove(scheduledAttemptID)
-            self?.didPresent(provider, exposureID: configuration.exposureID, coordinated: false)
-        }
-    }
-
+    /// - Parameters:
+    ///   - presenter: The view controller to present from.
+    ///   - lease: The Promo Queue modal lease the attempt holds until the modal leaves the screen.
+    ///   - stillWanted: Checked again when the scheduled presentation runs; `false` releases the lease without presenting.
     func presentModalPromptIfNeeded(
         from presenter: ModalPromptPresenter,
-        with lease: PromoQueueModalLease
+        with lease: PromoQueueModalLease,
+        while stillWanted: @escaping @MainActor () -> Bool
     ) {
         guard modalAttemptPhase == .idle else {
             assertionFailure("A coordinated modal lease cannot replace an active modal attempt.")
@@ -236,7 +229,8 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
             let committedAttempt = CommittedAttempt(
                 lease: lease,
                 configuration: configuration,
-                provider: provider
+                provider: provider,
+                stillWanted: stillWanted
             )
             attemptState = .committed(committedAttempt)
             isPromptAwaitingHandOff = true
@@ -265,7 +259,7 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
         guard case .deferred(let lease, let provider) = attemptState else { return false }
 
         attemptState = .idle
-        didPresent(provider, exposureID: nil, coordinated: true)
+        didPresent(provider, exposureID: nil)
         lease.release()
         Logger.modalPrompt.debug("[Modal Prompt Coordination] - Redeemed the slot held by \(type(of: provider)).")
         return true
@@ -285,8 +279,7 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
     }
 
     func runOnceModalPromptCloses(while shouldWait: @escaping @MainActor () -> Bool = { true }, _ handler: @escaping @MainActor () -> Void) -> Bool {
-        // Nothing to wait for when no prompt is on its way or on screen. That includes a held deferred
-        // slot, and an attempt UIKit refused, whose legacy ID never clears.
+        // Nothing to wait for when no prompt is on its way or on screen, including a held deferred slot.
         guard shouldWait(), !hasModalPromptLeftScreen else { return false }
 
         let isAlreadyChecking = promptCloseHandler != nil
@@ -355,6 +348,12 @@ private extension ModalPromptCoordinationManager {
                 return
             }
 
+            guard committedAttempt.stillWanted() else {
+                Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - No longer wanted at presentation.")
+                self.releaseCoordinationAttempt()
+                return
+            }
+
             self.attemptState = .presentationActive(
                 committedAttempt.lease,
                 exactRoot: PresentedModalRoot(committedAttempt.configuration.viewController)
@@ -363,28 +362,8 @@ private extension ModalPromptCoordinationManager {
                 modalPromptConfiguration: committedAttempt.configuration,
                 from: presenter
             ) { [weak self] in
-                self?.didPresent(committedAttempt.provider, exposureID: committedAttempt.configuration.exposureID, coordinated: true)
+                self?.didPresent(committedAttempt.provider, exposureID: committedAttempt.configuration.exposureID)
             }
-        }
-    }
-
-    func presentLegacyModalPrompt(
-        modalPromptConfiguration: ModalPromptConfiguration,
-        from presenter: ModalPromptPresenter,
-        scheduledAttemptID: UUID,
-        completion: @escaping (() -> Void)
-    ) {
-        scheduler.schedule(after: 0.1) { [weak self] in
-            guard let self,
-                  self.legacyActiveAttemptIDs.contains(scheduledAttemptID) else {
-                return
-            }
-
-            self.performPresentation(
-                modalPromptConfiguration: modalPromptConfiguration,
-                from: presenter,
-                completion: completion
-            )
         }
     }
 
@@ -443,16 +422,14 @@ private extension ModalPromptCoordinationManager {
         }
     }
 
-    func didPresent(_ provider: any ModalPromptProvider, exposureID: PromptExposureID?, coordinated: Bool) {
+    func didPresent(_ provider: any ModalPromptProvider, exposureID: PromptExposureID?) {
         didActuallyPresentModalPromptThisSession = true
         cooldownManager.recordLastPromptPresentationTimestamp()
         provider.didPresentModal()
         if let exposureID {
             promptExposureReporter.reportPromptShown(exposureID)
         }
-        if coordinated {
-            promptExposureReporter.recordCoordinatedPromptShown(.modal)
-        }
+        promptExposureReporter.recordCoordinatedPromptShown(.modal)
     }
 
 }

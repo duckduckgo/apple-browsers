@@ -10,14 +10,15 @@ An image that can't be drawn is an evidence problem, never a failed proof.
 """
 import json, os, subprocess, tempfile
 
-from .env import SKILL
+from .env import SKILL, TARGETS
 
 COMPOSE = os.path.join(SKILL, "lib", "compose.swift")
 KEY_FRAMES, POSTER, DEVICES = "key-frames.png", "poster.png", "devices.png"
 GENERATED = {KEY_FRAMES, POSTER}
 HEIGHT = 720   # every frame is scaled to this height: legible at full size, small enough to upload
 TIMEOUT = 180
-NAMES = dict(iphone="iPhone", ipad="iPad")
+NAMES = {name: f"{target.type_name} · iOS {target.ios_major}" if target.ios_major else target.type_name
+         for name, target in TARGETS.items()}
 
 
 def before_after(device):

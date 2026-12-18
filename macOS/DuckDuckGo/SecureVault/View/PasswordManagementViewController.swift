@@ -32,6 +32,7 @@ import SwiftUI
 import SwiftUIExtensions
 import PixelKit
 import PrivacyConfig
+import WebExtensions
 import os.log
 
 protocol PasswordManagementDelegate: AnyObject {
@@ -68,6 +69,7 @@ final class PasswordManagementViewController: NSViewController {
         static let emptyStateMessageHeight: CGFloat = 32
         static let emptyStateButtonWidth: CGFloat = 232
         static let emptyStateButtonHeight: CGFloat = 28
+        static let emptyStateExtensionsPromoSpacing: CGFloat = 24
         static let unlockButtonSize = CGSize(width: 170, height: 28)
         static let cornerRadius: CGFloat = 4
     }
@@ -99,6 +101,9 @@ final class PasswordManagementViewController: NSViewController {
     private var emptyStateMessageContainer: NSView!
     private var emptyStateImportButton: NSButton!
     private var emptyStateSyncButton: NSButton!
+    private var emptyStateButtonsStack: NSStackView!
+    private var emptyStateStack: NSStackView!
+    private var emptyStateExtensionsPromoView: NSHostingView<AnyView>!
     private var lockScreen: NSView!
     private var lockScreenIconImageView: NSImageView!
     private var lockScreenDurationLabel: NSTextField!
@@ -172,6 +177,8 @@ final class PasswordManagementViewController: NSViewController {
     private let passwordManagerCoordinator: PasswordManagerCoordinating = Application.appDelegate.passwordManagerCoordinator
     private let syncPromoManager: SyncPromoManaging = Application.appDelegate.syncSetupAutofillPromoManager
     private let emptyStatePromo: ImportSyncEmptyStatePromoPresenting = Application.appDelegate.autofillEmptyStatePromoDelegate
+    private let extensionsPromo: ExtensionsPromoDelegate = Application.appDelegate.extensionsPasswordsEmptyStatePromoDelegate
+    private var extensionsPromoOffer: PasswordManagerPromoOffer?
     private var pixelFiring: (any PixelKitFiring)?
 
     private let emailManager = EmailManager()
@@ -320,7 +327,7 @@ final class PasswordManagementViewController: NSViewController {
         emptyStateImportButton = makeEmptyStateButton(action: #selector(onImportClicked(_:)))
         emptyStateSyncButton = makeEmptyStateButton(action: #selector(onSyncClicked(_:)))
 
-        let emptyStateButtonsStack = NSStackView(views: [emptyStateImportButton, emptyStateSyncButton])
+        emptyStateButtonsStack = NSStackView(views: [emptyStateImportButton, emptyStateSyncButton])
         emptyStateButtonsStack.translatesAutoresizingMaskIntoConstraints = false
         emptyStateButtonsStack.orientation = .vertical
         emptyStateButtonsStack.distribution = .fill
@@ -328,8 +335,12 @@ final class PasswordManagementViewController: NSViewController {
         emptyStateButtonsStack.spacing = 10
         emptyStateButtonsStack.detachesHiddenViews = true
 
-        let emptyStateStack = NSStackView(views: [emptyStateImageView, emptyStateTitle,
-                                                  emptyStateMessageContainer, emptyStateButtonsStack])
+        emptyStateExtensionsPromoView = NSHostingView(rootView: AnyView(EmptyView()))
+        emptyStateExtensionsPromoView.translatesAutoresizingMaskIntoConstraints = false
+        emptyStateExtensionsPromoView.isHidden = true
+
+        emptyStateStack = NSStackView(views: [emptyStateImageView, emptyStateTitle, emptyStateMessageContainer,
+                                              emptyStateButtonsStack, emptyStateExtensionsPromoView])
         emptyStateStack.translatesAutoresizingMaskIntoConstraints = false
         emptyStateStack.orientation = .vertical
         emptyStateStack.distribution = .fill
@@ -488,6 +499,7 @@ final class PasswordManagementViewController: NSViewController {
             emptyStateSyncButton.widthAnchor.constraint(equalTo: emptyStateImportButton.widthAnchor),
             emptyStateImportButton.leadingAnchor.constraint(equalTo: emptyStateButtonsStack.leadingAnchor),
             emptyStateButtonsStack.trailingAnchor.constraint(equalTo: emptyStateImportButton.trailingAnchor),
+            emptyStateExtensionsPromoView.widthAnchor.constraint(equalToConstant: LayoutConstants.emptyStateButtonWidth),
 
             lockScreen.topAnchor.constraint(equalTo: headerSeparator.bottomAnchor),
             lockScreen.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
@@ -539,6 +551,14 @@ final class PasswordManagementViewController: NSViewController {
         emptyStatePromo.isPromoActivePublisher
             .dropFirst()
             .sink { [weak self] _ in
+                self?.updateEmptyState(state: self?.listModel?.emptyState)
+            }
+            .store(in: &cancellables)
+
+        extensionsPromo.visibleOfferPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] offer in
+                self?.extensionsPromoOffer = offer
                 self?.updateEmptyState(state: self?.listModel?.emptyState)
             }
             .store(in: &cancellables)
@@ -698,6 +718,8 @@ final class PasswordManagementViewController: NSViewController {
 
         moveFocusIntoPopover()
 
+        // Before the trigger, so the promo queue sees the current offer.
+        extensionsPromo.refreshOffer()
         NotificationCenter.default.post(name: .passwordsPanelOpened, object: nil)
 
         if !isDirty {
@@ -805,9 +827,21 @@ final class PasswordManagementViewController: NSViewController {
         pixelFiring?.fire(SyncPromoPixelKitEvent.syncPromoConfirmed, options: .parameters(["source": source.rawValue]))
         guard let deviceSyncCoordinator = DeviceSyncCoordinator() else { return }
         emptyStatePromo.syncSetupStarted()
-        deviceSyncCoordinator.startDeviceSyncFlow(source: source, completion: { [emptyStatePromo] in
+        deviceSyncCoordinator.startDeviceSyncFlow(source: source, entryPoint: SyncSetupEntryPoint(passwordManagerEmptyState: listModel?.sortDescriptor.category ?? .allItems), completion: { [emptyStatePromo] in
             emptyStatePromo.syncSetupFinished()
         })
+    }
+
+    private func onViewExtensionsClicked() {
+        self.dismiss()
+        ensureMainWindowExists()
+        Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
+    }
+
+    private func onAddExtensionClicked(_ listing: ChromeWebStoreListing) {
+        self.dismiss()
+        ensureMainWindowExists()
+        Application.appDelegate.windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 
     @objc func onDeleteAllPasswordsClicked(_ sender: Any) {
@@ -1084,21 +1118,7 @@ final class PasswordManagementViewController: NSViewController {
     private func doSaveCredentials(_ credentials: SecureVaultModels.WebsiteCredentials) {
         let isNew = credentials.account.id == nil
 
-        let isNoteWithoutDomain = (credentials.account.username?.isEmpty ?? true)
-            && (credentials.account.domain?.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
-
-        func showDuplicateAlert() {
-            if let window = view.window {
-                let alert = isNoteWithoutDomain ? NSAlert.passwordManagerNoteRequiresDomain() : NSAlert.passwordManagerDuplicateLogin()
-                alert.beginSheetModal(for: window)
-            }
-        }
-
         do {
-            if try secureVault?.hasAccountFor(username: credentials.account.username, domain: credentials.account.domain) == true && isNew {
-                showDuplicateAlert()
-                return
-            }
             guard let id = try secureVault?.storeWebsiteCredentials(credentials),
                   let savedCredentials = try secureVault?.websiteCredentialsFor(accountId: id) else {
                 return
@@ -1119,13 +1139,9 @@ final class PasswordManagementViewController: NSViewController {
             requestSync()
 
         } catch {
-            if case SecureStorageError.duplicateRecord = error {
-                showDuplicateAlert()
-            } else {
-                PixelKit.fire(DebugEvent(GeneralPixel.secureVaultError(error: error), error: error))
-                if let window = view.window {
-                    NSAlert.passwordManagerSaveError(errorType: error.localizedDescription).beginSheetModal(for: window)
-                }
+            PixelKit.fire(DebugEvent(GeneralPixel.secureVaultError(error: error), error: error))
+            if let window = view.window {
+                NSAlert.passwordManagerSaveError(errorType: error.localizedDescription).beginSheetModal(for: window)
             }
         }
     }
@@ -1635,6 +1651,27 @@ final class PasswordManagementViewController: NSViewController {
             let creditCardsAddImage: NSImage = NSImage(resource: .creditCardsAdd128)
             showEmptyState(image: creditCardsAddImage, title: UserText.pmEmptyStateCardsTitle, hideMessage: false, hideImportButton: true, hideSyncButton: !privacyConfigurationManager.privacyConfig.isSubfeatureEnabled(SyncSubfeature.syncCreditCards))
         }
+
+        updateEmptyStateExtensionsPromo(category: category)
+    }
+
+    private func updateEmptyStateExtensionsPromo(category: SecureVaultSorting.Category) {
+        guard let offer = extensionsPromoOffer, category == .allItems || category == .logins else {
+            emptyStateExtensionsPromoView.isHidden = true
+            return
+        }
+
+        emptyStateExtensionsPromoView.rootView = AnyView(ExtensionsPasswordsEmptyStatePromoView(
+            offer: offer,
+            onViewExtensions: { [weak self] in self?.onViewExtensionsClicked() },
+            onAddExtension: { [weak self] listing in self?.onAddExtensionClicked(listing) }
+        ).environmentObject(themeManagerModel))
+        emptyStateExtensionsPromoView.isHidden = false
+
+        // With its buttons hidden, the buttons stack is empty but still adds the stack's own spacing above the promo.
+        let areButtonsHidden = emptyStateImportButton.isHidden && emptyStateSyncButton.isHidden
+        let spacing = LayoutConstants.emptyStateExtensionsPromoSpacing - (areButtonsHidden ? emptyStateStack.spacing : 0)
+        emptyStateStack.setCustomSpacing(spacing, after: emptyStateButtonsStack)
     }
 
     private func hideEmptyState() {

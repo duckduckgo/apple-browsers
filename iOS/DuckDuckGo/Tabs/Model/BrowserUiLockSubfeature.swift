@@ -17,7 +17,11 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
+import Common
+import FeatureFlags_iOS
 import Foundation
+import PrivacyConfig
 import UserScript
 import WebKit
 
@@ -31,7 +35,7 @@ protocol BrowserUiLockSubfeatureDelegate: AnyObject {
 /// such as pull-to-refresh don't fight them.
 final class BrowserUiLockSubfeature: NSObject, Subfeature {
 
-    static let featureNameValue = "browserUiLock"
+    static let featureNameValue = PrivacyFeature.browserUiLock.rawValue
 
     let messageOriginPolicy: MessageOriginPolicy = .all
     let featureName: String = BrowserUiLockSubfeature.featureNameValue
@@ -59,5 +63,58 @@ final class BrowserUiLockSubfeature: NSObject, Subfeature {
               let isLocked = payload["locked"] as? Bool else { return nil }
         delegate?.browserUiLockSubfeature(self, didChangeLocked: isLocked)
         return nil
+    }
+}
+
+struct BrowserUiLockConfigPatch: CustomisedPrivacyConfigurationJSONGenerating {
+    let base: CustomisedPrivacyConfigurationJSONGenerating
+    private let isDetectionEnabled: () -> Bool
+
+    /// Whether pages are asked to report that they handle their own vertical gestures. Read this on the main thread.
+    static func isDetectionEnabled(featureFlagger: FeatureFlagger,
+                                   devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) -> Bool {
+        devicePlatform.isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
+    }
+
+    /// Reads the flag each time the configuration is generated, which must then happen on the main thread.
+    init(base: CustomisedPrivacyConfigurationJSONGenerating,
+         featureFlagger: FeatureFlagger,
+         devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) {
+        self.init(base: base, isDetectionEnabled: { Self.isDetectionEnabled(featureFlagger: featureFlagger, devicePlatform: devicePlatform) })
+    }
+
+    /// For a configuration generated off the main thread, from a value read beforehand.
+    init(base: CustomisedPrivacyConfigurationJSONGenerating, isDetectionEnabled: Bool) {
+        self.init(base: base, isDetectionEnabled: { isDetectionEnabled })
+    }
+
+    private init(base: CustomisedPrivacyConfigurationJSONGenerating, isDetectionEnabled: @escaping () -> Bool) {
+        self.base = base
+        self.isDetectionEnabled = isDetectionEnabled
+    }
+
+    private static let cache: NSCache<NSData, NSData> = {
+        let cache = NSCache<NSData, NSData>()
+        cache.countLimit = 1
+        return cache
+    }()
+
+    var privacyConfiguration: Data? {
+        guard let config = base.privacyConfiguration else { return nil }
+        guard isDetectionEnabled() else { return config }
+        if let cached = Self.cache.object(forKey: config as NSData) {
+            return cached as Data
+        }
+        let featuresKey = PrivacyConfigurationData.CodingKeys.features.rawValue
+        guard var json = (try? JSONSerialization.jsonObject(with: config)) as? [String: Any],
+              var features = json[featuresKey] as? [String: Any] else { return config }
+        let lockKey = BrowserUiLockSubfeature.featureNameValue
+        var lock = features[lockKey] as? [String: Any] ?? [:]
+        lock["state"] = PrivacyConfigurationData.State.enabled
+        features[lockKey] = lock
+        json[featuresKey] = features
+        guard let patched = try? JSONSerialization.data(withJSONObject: json) else { return config }
+        Self.cache.setObject(patched as NSData, forKey: config as NSData)
+        return patched
     }
 }

@@ -44,7 +44,7 @@ public protocol TunnelController {
 
 /// A tunnel controller that can attribute a manual connection attempt to the screen entry that initiated it.
 public protocol VPNConnectionContextProvidingTunnelController: TunnelController {
-    func start(entryContext: VPNConnectionWideEventData.EntryContext) async
+    func start(source: VPNConnectionWideEventData.ScreenSource) async
 }
 
 /// A convenience tunnel session provider protocol.
@@ -54,4 +54,30 @@ public protocol VPNConnectionContextProvidingTunnelController: TunnelController 
 ///
 public protocol TunnelSessionProvider {
     func activeSession() async -> NETunnelProviderSession?
+}
+
+public extension TunnelSessionProvider {
+    /// Ask the provider even when disconnected. Only the extension owns the registration key.
+    /// A missing reply must not block removal of the VPN configuration.
+    func prepareForVPNRemoval() async {
+        guard let session = await activeSession() else { return }
+
+        let command = VPNCommand.cleanupBeforeRemoval(status: session.status)
+        let _: ExtensionMessageString? = try? await session.sendProviderMessage(.request(.command(command)), timeout: 3)
+    }
+}
+
+extension VPNCommand {
+    static func cleanupBeforeRemoval(status: NEVPNStatus) -> VPNCommand {
+#if os(macOS)
+        // Preserve the full reset for a running macOS tunnel, including token removal.
+        switch status {
+        case .connected, .connecting, .reasserting:
+            return .removeVPNConfiguration
+        default:
+            break
+        }
+#endif
+        return .resetRegistrationKey
+    }
 }

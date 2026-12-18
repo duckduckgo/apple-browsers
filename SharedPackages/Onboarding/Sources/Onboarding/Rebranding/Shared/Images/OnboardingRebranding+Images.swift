@@ -68,6 +68,13 @@ public enum OnboardingRebrandingImages {
         public static let searchAIOn = Image("Rebranding/OnboardingSearchAIOn", bundle: .module)
     }
 
+    public enum AddressBarPosition {
+        public static let topSelected = Image("Rebranding/AddressBarPositionTopSelected", bundle: .module)
+        public static let topUnselected = Image("Rebranding/AddressBarPositionTopUnselected", bundle: .module)
+        public static let bottomSelected = Image("Rebranding/AddressBarPositionBottomSelected", bundle: .module)
+        public static let bottomUnselected = Image("Rebranding/AddressBarPositionBottomUnselected", bundle: .module)
+    }
+
     public enum Branding {
         public static let duckDuckGoLogo = Image("Rebranding/DuckDuckGoLogo", bundle: .module)
     }

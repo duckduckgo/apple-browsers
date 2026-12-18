@@ -981,7 +981,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
 
     func testGeolocationActivationRejectsEmptyOpaqueAndInsecureNativeOrigins() throws {
         let sut = makeSUT(committedURL: URL(string: "https://www.example.com/page")!)
-        let userScript = GeolocationUserScript(installImmediately: true)
+        let userScript = GeolocationUserScript()
         sut.configureSitePermissionsGeolocation(with: userScript)
         let activationHandler = try XCTUnwrap(userScript.activationHandler)
         let secureFrame = geolocationFrame(on: sut.webView,
@@ -1085,7 +1085,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
                 sut.webView(sut.webView, didCommit: nil)
             }
 
-            let userScript = GeolocationUserScript(installImmediately: true)
+            let userScript = GeolocationUserScript()
             sut.configureSitePermissionsGeolocation(with: userScript)
             let delegate = try XCTUnwrap(userScript.delegate)
             let frame = geolocationFrame(on: sut.webView, originURL: frameURL)
@@ -1154,7 +1154,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
             promptCount += 1
             completion(.denyOnce)
         }
-        let userScript = GeolocationUserScript(installImmediately: true)
+        let userScript = GeolocationUserScript()
         sut.configureSitePermissionsGeolocation(with: userScript)
         let delegate = try XCTUnwrap(userScript.delegate)
         let frame = geolocationFrame(on: sut.webView, originURL: committedURL, isMainFrame: true)
@@ -1207,7 +1207,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
                               eventHandler: { events.append($0) })
             let tabDelegate = MockTabDelegate()
             sut.delegate = tabDelegate
-            let userScript = GeolocationUserScript(installImmediately: true)
+            let userScript = GeolocationUserScript()
             sut.configureSitePermissionsGeolocation(with: userScript)
             let delegate = try XCTUnwrap(userScript.delegate)
             let frame = geolocationFrame(on: sut.webView,
@@ -1288,7 +1288,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         let sut = makeSUT(systemPermissionClient: systemPermissionClient,
                           store: store,
                           committedURL: committedURL)
-        let userScript = GeolocationUserScript(installImmediately: true)
+        let userScript = GeolocationUserScript()
         sut.configureSitePermissionsGeolocation(with: userScript)
         let provider = try XCTUnwrap(userScript.delegate as? GeolocationProvider)
         let frame = geolocationFrame(on: sut.webView,
@@ -1331,7 +1331,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         let sut = makeSUT(systemPermissionClient: systemPermissionClient,
                           committedURL: URL(string: "https://www.example.com/page")!)
         sut.sitePermissionsPromptHandlerOverride = { _, completion in completion(.allowOnce) }
-        let userScript = GeolocationUserScript(installImmediately: true)
+        let userScript = GeolocationUserScript()
         sut.configureSitePermissionsGeolocation(with: userScript)
         let delegate = try XCTUnwrap(userScript.delegate)
         let frame = geolocationFrame(on: sut.webView,
@@ -1374,7 +1374,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
             let sut = makeSUT(systemPermissionClient: systemPermissionClient,
                               committedURL: URL(string: "https://www.example.com/page")!)
             sut.sitePermissionsPromptHandlerOverride = { _, completion in completion(.allowOnce) }
-            let userScript = GeolocationUserScript(installImmediately: true)
+            let userScript = GeolocationUserScript()
             sut.configureSitePermissionsGeolocation(with: userScript)
             let delegate = try XCTUnwrap(userScript.delegate)
             let frame = geolocationFrame(on: sut.webView,
@@ -1436,7 +1436,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
                 promptCount += 1
                 completion(.allowOnce)
             }
-            let userScript = GeolocationUserScript(installImmediately: true)
+            let userScript = GeolocationUserScript()
             sut.configureSitePermissionsGeolocation(with: userScript, notificationCenter: notificationCenter)
             let delegate = try XCTUnwrap(userScript.delegate)
             let frame = geolocationFrame(on: sut.webView, originURL: URL(string: "https://top-level.example/frame")!)
@@ -1660,7 +1660,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
                                   if event == .permissionDialogImpression(type: .geolocation) { impression.fulfill() }
                               })
             sut.sitePermissionsUptimeProvider = { 100 }
-            let userScript = GeolocationUserScript(installImmediately: true)
+            let userScript = GeolocationUserScript()
             sut.configureSitePermissionsGeolocation(with: userScript)
             let delegate = try XCTUnwrap(userScript.delegate)
             let originURL = URL(string: "https://www.example.com/frame")!
@@ -1982,7 +1982,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         var settingsOpenCount = 0
         let sut = makeSUT(featureEnabled: true, eventHandler: { events.append($0) })
         defer { sut.closeSitePermissions() }
-        sut.configureSitePermissionsGeolocation(with: GeolocationUserScript(installImmediately: true))
+        sut.configureSitePermissionsGeolocation(with: GeolocationUserScript())
         sut.sitePermissionsSystemSettingsOpenerOverride = { settingsOpenCount += 1 }
 
         sut.openSitePermissionsSystemSettings(for: [.camera, .location])
@@ -1996,7 +1996,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         var settingsOpenCount = 0
         let sut = makeSUT(featureEnabled: true, eventHandler: { events.append($0) })
         defer { sut.closeSitePermissions() }
-        sut.configureSitePermissionsGeolocation(with: GeolocationUserScript(installImmediately: true))
+        sut.configureSitePermissionsGeolocation(with: GeolocationUserScript())
         sut.sitePermissionsSystemSettingsOpenerOverride = { settingsOpenCount += 1 }
 
         sut.openSitePermissionsSystemSettings(for: [.location])
@@ -2268,7 +2268,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         sut.sitePermissionsPromptHandlerOverride = { _, completion in completion(.neverAllow) }
         let url = URL(string: "https://top-level.example")!
         let site = try XCTUnwrap(SitePermissionKey(committedURL: url))
-        let userScript = GeolocationUserScript(installImmediately: true)
+        let userScript = GeolocationUserScript()
         sut.configureSitePermissionsGeolocation(with: userScript)
         let delegate = try XCTUnwrap(userScript.delegate)
         let frame = geolocationFrame(on: sut.webView, originURL: url)
@@ -2339,7 +2339,123 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         XCTAssertEqual(decisions, [.deny])
     }
 
+    // MARK: - WebKit geolocation permission
+
+    func testWhenTheTabIsNotReducedThenWebKitGeolocationKeepsItsPromptInEveryFrame() {
+        let sut = makeSUT()
+        defer { sut.closeSitePermissions() }
+
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .prompt])
+    }
+
+    func testWhenAReducedTerminationReloadRunsThenWebKitGeolocationIsDeniedInSubframesOnly() {
+        let sut = makeSUT()
+        defer { sut.closeSitePermissions() }
+
+        sut.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .prompt], "Not before the reload is allowed")
+        let scope = sut.userScriptScope
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .backForward, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: sut.url)
+
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .deny])
+        scope.navigationCommitted(item: sut.webView.backForwardList.currentItem)
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .linkActivated, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: URL(string: "https://other.example/"))
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .deny], "Frames of the displayed limited page stay denied")
+    }
+
+    func testWhenSitePermissionsAreOffThenAReducedTerminationReloadKeepsWebKitGeolocationPromptInEveryFrame() {
+        let sut = makeSUT(featureEnabled: false)
+        defer { sut.closeSitePermissions() }
+
+        sut.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        let scope = sut.userScriptScope
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .backForward, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: sut.url)
+
+        XCTAssertTrue(scope.limitsSubframes)
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .prompt])
+    }
+
+    func testTheGeolocationMethodsExistOnlyWhileTheTabLimitsSubframes() {
+        let sut = makeSUT()
+        defer { sut.closeSitePermissions() }
+        XCTAssertFalse(geolocationSelectors.contains(where: sut.responds(to:)), "WebKit keeps its own flow")
+
+        limitSubframes(of: sut)
+        XCTAssertTrue(geolocationSelectors.allSatisfy(sut.responds(to:)))
+
+        let scope = sut.userScriptScope
+        scope.navigationCommitted(item: sut.webView.backForwardList.currentItem)
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .reload, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: sut.url)
+        scope.navigationCommitted(item: sut.webView.backForwardList.currentItem)
+        XCTAssertFalse(geolocationSelectors.contains(where: sut.responds(to:)), "A reload brings all scripts back")
+    }
+
+    func testWhenSitePermissionsOrTheReducedReloadAreOffThenTheGeolocationMethodsDontExistOnALimitedPage() {
+        let disabled = makeSUT(featureEnabled: false)
+        let withoutReducedReload = makeSUT(reducedReloadEnabled: false)
+        defer {
+            disabled.closeSitePermissions()
+            withoutReducedReload.closeSitePermissions()
+        }
+
+        limitSubframes(of: disabled)
+        limitSubframes(of: withoutReducedReload)
+
+        XCTAssertFalse(geolocationSelectors.contains(where: disabled.responds(to:)))
+        XCTAssertFalse(geolocationSelectors.contains(where: withoutReducedReload.responds(to:)))
+        XCTAssertTrue(disabled.responds(to: #selector(WKUIDelegate.webView(_:requestMediaCapturePermissionFor:initiatedByFrame:type:decisionHandler:))))
+    }
+
+    private var geolocationSelectors: [Selector] {
+        var selectors = [NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")]
+        if #available(iOS 27.0, *) {
+            selectors.append(NSSelectorFromString("webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:"))
+        }
+        return selectors
+    }
+
+    /// Allows a reduced termination reload, so the page loading runs without some of our scripts in subframes.
+    private func limitSubframes(of sut: TabViewController) {
+        sut.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        let scope = sut.userScriptScope
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .backForward, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: sut.url)
+    }
+
+    /// Decisions for a main frame and a subframe asking through the SPI `TabViewController` implements on iOS 16–26.
+    private func geolocationDecisions(on sut: TabViewController) -> [WKPermissionDecision?] {
+        [true, false].map { isMainFrame in
+            let frame = WKFrameInfo.mock(isMainFrame: isMainFrame, securityOriginHost: "example.com")
+            var decision: WKPermissionDecision?
+            sut.webView(sut.webView, requestGeolocationPermissionForOriginSPI: frame.securityOrigin, initiatedByFrame: frame) {
+                decision = $0
+            }
+            return decision
+        }
+    }
+
+    func testMainFrameMediaAtSVGURLStillRequiresCustomPreapproval() {
+        for captureType in [WKMediaCaptureType.camera, .microphone, .cameraAndMicrophone] {
+            let sut = makeSUT(committedURL: URL(string: "https://top-level.example/permissions.svg")!)
+            defer { sut.closeSitePermissions() }
+            var decisions = [WKPermissionDecision]()
+
+            requestPermission(on: sut,
+                              originHost: "top-level.example",
+                              captureType: captureType,
+                              isMainFrame: true,
+                              decisionHandler: { decisions.append($0) })
+
+            XCTAssertEqual(decisions, [.deny])
+        }
+    }
+
     private func makeSUT(featureEnabled: Bool = true,
+                         reducedReloadEnabled: Bool = true,
                          fireTab: Bool = false,
                          hasCommittedMainFrame: Bool = true,
                          systemAuthorizationStatus: AVAuthorizationStatus = .authorized,
@@ -2351,7 +2467,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
                          eventHandler: @escaping (SitePermissionsEvent) -> Void = { _ in },
                          revokePermissionsInOtherTabs: @escaping (SitePermissionKey, Set<SitePermissionType>, String) -> Void = { _, _, _ in }
     ) -> TabViewController {
-        let featureFlagger = MockFeatureFlagger()
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: reducedReloadEnabled ? [.tabTerminationReducedReload] : [])
         let locationManager = MockLocationManager()
         locationManager.authorizationStatusValue = .denied
         let sut = TabViewController.fake(

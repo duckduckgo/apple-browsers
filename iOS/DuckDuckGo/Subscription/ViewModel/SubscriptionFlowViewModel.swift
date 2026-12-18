@@ -20,6 +20,7 @@
 import Foundation
 import UserScript
 import Combine
+import BrowserServicesKit
 import Core
 @preconcurrency import Subscription
 import PrivacyConfig
@@ -284,8 +285,12 @@ final class SubscriptionFlowViewModel: ObservableObject {
         self.onRequestDuckAIChatHandler = onRequestDuckAIChat
         self.onFlowEvent = onFlowEvent
         self.pixelFiring = pixelFiring
+        let additionalAllowedDomains = SubscriptionWebViewAllowedDomainsProvider(
+            privacyConfigurationManager: userScriptsDependencies.privacyConfigurationManager
+        ).additionalAllowedDomains
         let allowedDomains = AsyncHeadlessWebViewSettings.makeAllowedDomains(baseURL: subscriptionManager.url(for: .baseURL),
-                                                                             isInternalUser: isInternalUser)
+                                                                             isInternalUser: isInternalUser,
+                                                                             additionalDomains: additionalAllowedDomains)
 
         self.webViewSettings = AsyncHeadlessWebViewSettings(bounces: false,
                                                             allowedDomains: allowedDomains,
@@ -341,8 +346,9 @@ final class SubscriptionFlowViewModel: ObservableObject {
             Task { await strongSelf.requestOnboardingIfNeeded() }
         }
 
-         subFeature.onFeatureSelected = { feature in
+         subFeature.onFeatureSelected = { [weak self] feature in
              DispatchQueue.main.async {
+                 guard let self else { return }
                  switch feature {
                  case .networkProtection:
                      PixelKit.fire(Pixel.Event.subscriptionWelcomeVPN, frequency: .uniqueByName)
@@ -457,10 +463,13 @@ final class SubscriptionFlowViewModel: ObservableObject {
         
         urlCancellable = webViewModel.$url
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+            .sink { [weak self] url in
                 guard let strongSelf = self else { return }
                 strongSelf.state.canNavigateBack = false
                 Task { await strongSelf.setTransactionStatus(.idle) }
+                if let url, strongSelf.flowType == .firstPurchase {
+                    Task { await strongSelf.subFeature.webViewDidNavigate(to: url) }
+                }
 
                 if strongSelf.flowType == .firstPurchase && strongSelf.isCurrentURLMatchingPostPurchaseAddEmailFlow() {
                     strongSelf.state.viewTitle = UserText.subscriptionRestoreAddEmailTitle
@@ -514,6 +523,7 @@ final class SubscriptionFlowViewModel: ObservableObject {
     }
     
     deinit {
+        Task { [subFeature] in await subFeature.cancelUnpaidStripePurchaseWideEvent() }
         cleanUp()
         transactionStatusTimer = nil
         canGoBackCancellable = nil

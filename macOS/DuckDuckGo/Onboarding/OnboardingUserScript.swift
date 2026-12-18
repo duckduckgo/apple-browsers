@@ -19,6 +19,7 @@
 import Common
 import FoundationExtensions
 import Foundation
+import Onboarding
 import PixelKit
 import UserScript
 import WebKit
@@ -43,6 +44,19 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case setSessionRestore
         case setShowHomeButton
         case setDuckAiInAddressBar
+        case setSearchAssist
+        case setHideAIImages
+        case setDuckAiEnabled
+        case setNewTabOpensDuckAi
+        case setAdBlocking
+        case setCookiePopUpProtection
+        case setAcceptSomeCookies
+        case setDownloadReason
+        case requestAISearchSettings
+        case requestAdBlockingSettings
+        case requestSearchOrChatMode
+        case requestAIModels
+        case setAiModel
         case requestAddToDock
         case requestImport
         case requestChromeExtensionInstall
@@ -75,6 +89,19 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .setSessionRestore: setSessionRestore,
             .setShowHomeButton: setShowHome,
             .setDuckAiInAddressBar: setDuckAiInAddressBar,
+            .setSearchAssist: setPersonalization(.searchAssist),
+            .setHideAIImages: setPersonalization(.hideAIImages),
+            .setDuckAiEnabled: setPersonalization(.duckAI),
+            .setNewTabOpensDuckAi: setPersonalization(.newTabOpensDuckAI),
+            .setAdBlocking: setPersonalization(.youTubeAdBlocking),
+            .setCookiePopUpProtection: setPersonalization(.cookiePopUpProtection),
+            .setAcceptSomeCookies: setPersonalization(.acceptSomeCookies),
+            .setDownloadReason: setDownloadReason,
+            .requestAISearchSettings: requestAISearchSettings,
+            .requestAdBlockingSettings: requestAdBlockingSettings,
+            .requestSearchOrChatMode: requestSearchOrChatMode,
+            .requestAIModels: requestAIModels,
+            .setAiModel: setAiModel,
             .stepCompleted: stepCompleted,
             .reportInitException: reportException,
             .reportPageException: reportException,
@@ -113,6 +140,42 @@ final class OnboardingUserScript: NSObject, Subfeature {
         let mode: Mode
         let query: String
         let source: Source
+    }
+
+    // MARK: - Personalization requests
+
+    /// Starting values for the Search without AI step.
+    struct AISearchSettings: Encodable, Equatable {
+        let searchAssist: Bool
+        let hideAIImages: Bool
+    }
+
+    /// Starting values for the Internet without the noise step.
+    struct AdBlockingSettings: Encodable, Equatable {
+        let youTubeAdBlocking: Bool
+        let cookiePopUpProtection: Bool
+        let acceptSomeCookies: Bool
+    }
+
+    /// Which version of the Search or Duck.ai step to show.
+    struct SearchOrChatMode: Encodable, Equatable {
+        enum Mode: String, Encodable {
+            case search
+            case duckAi
+            case both
+        }
+
+        let mode: Mode
+    }
+
+    /// The models the AI model step offers, in display order.
+    struct AIModels: Encodable, Equatable {
+        let models: [AIModel]
+    }
+
+    struct AIModel: Encodable, Equatable {
+        let id: String
+        let name: String
     }
 
     // MARK: - AddFavorites
@@ -225,12 +288,25 @@ extension OnboardingUserScript {
         return nil
     }
 
+    /// One handler per setting message, all with `{ "enabled": Bool }`.
+    private func setPersonalization(_ setting: OnboardingPersonalizationSetting) -> Handler {
+        return { [weak self] params, _ in
+            guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
+            await self?.onboardingActionsManager.setPersonalization(setting, enabled: enabled)
+            return Result()
+        }
+    }
+
     private func stepCompleted(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         if let params = params as? [String: String], let stepString = params["id"], let step = OnboardingSteps(rawValue: stepString) {
             onboardingActionsManager.stepCompleted(step: step)
         }
         if let params = params as? [String: String], let stepString = params["next"], let step = OnboardingSteps(rawValue: stepString) {
             onboardingActionsManager.stepShown(step: step)
+        }
+        // `next` is null after the last step, and may be a step this app doesn't know.
+        if let params = params as? [String: Any], params.keys.contains("next") {
+            onboardingActionsManager.nextStep(params["next"] as? String)
         }
         return nil
     }
@@ -257,6 +333,35 @@ extension OnboardingUserScript {
     @MainActor
     private func shouldShowTopSitesPicker(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         onboardingActionsManager.topSitesPickerAnswer()
+    }
+
+    private func setDownloadReason(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let params = params as? [String: String],
+              let reason = params["reason"].flatMap(OnboardingDownloadReason.init(rawValue:)) else { return nil }
+        await onboardingActionsManager.setDownloadReason(reason)
+        return Result()
+    }
+
+    private func requestAISearchSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.aiSearchSettings()
+    }
+
+    private func requestAdBlockingSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.adBlockingSettings()
+    }
+
+    private func requestSearchOrChatMode(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.searchOrChatMode()
+    }
+
+    private func requestAIModels(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.aiModels()
+    }
+
+    private func setAiModel(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let params = params as? [String: String], let model = params["model"] else { return nil }
+        await onboardingActionsManager.setAIModel(model)
+        return Result()
     }
 
     @MainActor

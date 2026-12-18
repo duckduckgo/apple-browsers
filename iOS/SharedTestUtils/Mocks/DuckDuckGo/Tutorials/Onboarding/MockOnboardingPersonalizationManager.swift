@@ -35,6 +35,7 @@ final class MockOnboardingPersonalizationManager: OnboardingPersonalizationManag
     var selectedAIChatModelID: String?
 
     func setAIChatModel(_ model: OnboardingAIModel) { selectedAIChatModelID = model.id }
+    func clearAIChatModel() { selectedAIChatModelID = nil }
     func setNewTabOpensWithAIChat(_ opensWithAIChat: Bool) { doesNewTabOpenWithAIChat = opensWithAIChat }
     func setSearchAssist(_ enabled: Bool) { isSearchAssistEnabled = enabled }
     func setAIGeneratedImagesHidden(_ hidden: Bool) { areAIGeneratedImagesHidden = hidden }

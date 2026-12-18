@@ -548,10 +548,20 @@ final class PromoService: @unchecked Sendable, PromoHistoryProviding {
 
     private func checkRules(for promo: Promo, ignoring ignoredIds: Set<String> = []) -> Bool {
         dispatchPrecondition(condition: .onQueue(stateQueue))
+        guard !hasDeclaredConflictWithVisiblePromos(promo) else { return false }
         if promo.promoType.severity == .low { return true }
         return !externalActivationSuppression.isSet
             && !conflictsWithVisiblePromos(promo, ignoring: ignoredIds)
             && !isInGlobalCooldown(promo, ignoring: ignoredIds)
+    }
+
+    /// Declared conflicts apply at any severity, unlike the global rules.
+    private func hasDeclaredConflictWithVisiblePromos(_ promo: Promo) -> Bool {
+        let visibleIds = Set(activeSessions.keys).union(externalVisiblePromoIds)
+        return promos.contains { other in
+            visibleIds.contains(other.id)
+                && (promo.conflictingPromoIDs.contains(other.id) || other.conflictingPromoIDs.contains(promo.id))
+        }
     }
 
     private func conflictsWithVisiblePromos(_ promo: Promo, ignoring ignoredIds: Set<String>) -> Bool {

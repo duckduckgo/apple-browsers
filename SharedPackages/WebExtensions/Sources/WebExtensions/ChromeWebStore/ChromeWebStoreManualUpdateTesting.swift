@@ -267,6 +267,10 @@ extension ChromeWebStoreManualUpdateTesting {
     12. To test a permission increase, select Offer v3 (3.0) and repeat steps 8–11.
         v3 also requests the tabs permission and access to https://duckduckgo.com/*.
 
+    To check navigation, open the popup and click Open navigation test tab.
+    In that tab, Try data URL should leave the page and its address unchanged.
+    Open HTTPS should load example.com in the same tab.
+
     Console filter: s:WebExtensions m:update
     Stop Local Server, closing the app, or releasing the menu stops the server and removes its temporary files.
     The installed test extension and its data survive restarting the app. Start the server again to resume checks.
@@ -308,12 +312,23 @@ extension ChromeWebStoreManualUpdateTesting {
       body[data-version="2.0"]{--accent:#81d5a0}}
     </style></head><body><header><img src="icon.png" width="32" height="32" alt=""><h1>Extension Update Test</h1></header>
     <p>Version: <b id="version"></b></p><p>Saved counter: <b id="counter"></b></p><button id="increment">Add 1</button>
+    <p><button id="open-navigation-tab">Open navigation test tab</button></p>
     <p id="status" role="status"></p><script src="popup.js"></script></body></html>"""
+    NAVIGATION_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>Extension Navigation Test</title>
+    <style>body{font:16px system-ui;margin:32px;color-scheme:light dark}</style></head><body>
+    <h1>Extension Navigation Test</h1>
+    <p><a href="data:text/html,%3Ch1%3EUnexpected%20data%20navigation%3C%2Fh1%3E">Try data URL</a></p>
+    <p>The extension page and its address should stay unchanged.</p>
+    <p><a href="https://example.com/">Open HTTPS</a></p>
+    <p>example.com should open in this tab.</p></body></html>"""
     SCRIPT = """(async () => {
       const api = globalThis.browser || globalThis.chrome;
       const version = api.runtime.getManifest().version;
       document.body.dataset.version = version;
       document.getElementById('version').textContent = version;
+      document.getElementById('open-navigation-tab').addEventListener('click', () => {
+        api.tabs.create({url: api.runtime.getURL('navigation.html')});
+      });
       let {counter = 0} = await api.storage.local.get('counter');
       const output = document.getElementById('counter');
       output.textContent = counter;
@@ -370,6 +385,7 @@ extension ChromeWebStoreManualUpdateTesting {
                 archive.writestr("manifest.json", json.dumps(manifest))
                 archive.writestr("popup.html", HTML)
                 archive.writestr("popup.js", SCRIPT)
+                archive.writestr("navigation.html", NAVIGATION_HTML)
                 archive.writestr("icon.png", icon)
 
     def offer(version):

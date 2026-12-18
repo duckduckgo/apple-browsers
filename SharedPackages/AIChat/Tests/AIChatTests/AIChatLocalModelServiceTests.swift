@@ -228,6 +228,7 @@ final class AIChatLocalModelServiceTests {
 
         #expect(result == .allowed)
         #expect(asked == .connect(engine.model))
+        #expect(asked?.engineKind == .appleIntelligence)
         #expect(storage.pageSummariesModel == .appleIntelligence)
     }
 
@@ -279,7 +280,7 @@ final class AIChatLocalModelServiceTests {
         _ = service
         postDidBecomeActive()
 
-        let state = AIChatLocalModelPixel.state(selected: .duckAI, state: .notSetUp, availability: .available)
+        let state = AIChatLocalModelPixel.state(selected: .cloud, state: .notSetUp, availability: .available)
         #expect(pixels.fired == [state, state])
     }
 
@@ -291,7 +292,7 @@ final class AIChatLocalModelServiceTests {
 
         _ = service
 
-        #expect(pixels.fired == [.state(selected: .appleIntelligence, state: .unsupported, availability: .appleIntelligenceNotEnabled)])
+        #expect(pixels.fired == [.state(selected: .local(.appleIntelligence), state: .unsupported, availability: .appleIntelligenceNotEnabled)])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -306,11 +307,11 @@ final class AIChatLocalModelServiceTests {
         flag.updates.send()
         await waitUntil { !self.pixels.fired.isEmpty }
 
-        #expect(pixels.fired == [.state(selected: .duckAI, state: .notSetUp, availability: .available)])
+        #expect(pixels.fired == [.state(selected: .cloud, state: .notSetUp, availability: .available)])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("An accepted run sends run_started and a refused one doesn't", .timeLimit(.minutes(1)))
+    @Test("An accepted run sends run_started with Apple Intelligence's model, and a refused one doesn't", .timeLimit(.minutes(1)))
     func runStartedOnlyForAcceptedRuns() throws {
         _ = try? service.startRun(request(), for: page)
         storage.pageSummariesModel = .appleIntelligence
@@ -318,7 +319,34 @@ final class AIChatLocalModelServiceTests {
 
         _ = try service.startRun(request(), for: page)
 
-        #expect(pixels.fired.filter { $0.name == "aichat_local_model_run_started" } == [.runStarted(engine: .appleIntelligence, task: .summarize)])
+        let appleModel = AIChatLocalModelInfo(id: "apple-foundation-models", name: "Apple Intelligence")
+        #expect(pixels.fired.filter { $0.name == "aichat_local_model_run_started" } == [.runStarted(engine: .appleIntelligence, model: appleModel, task: .summarize)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Each config Duck.ai asks for sends availability, with none when Apple Intelligence can't run",
+          .timeLimit(.minutes(1)),
+          arguments: [(AIChatLocalModelAvailability.available, AIChatLocalModelEngineKind?.some(.appleIntelligence)),
+                      (.appleIntelligenceNotEnabled, nil),
+                      (.deviceNotEligible, nil)])
+    func configSendsAvailability(availability: AIChatLocalModelAvailability, expectedEngine: AIChatLocalModelEngineKind?) {
+        engine.availability = availability
+
+        _ = service.config()
+
+        #expect(pixels.fired.filter { $0.name == "aichat_local_model_availability" } == [
+            .availability(engine: expectedEngine, systemModel: availability, physicalMemory: ProcessInfo.processInfo.physicalMemory)
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No availability while the flag is off", .timeLimit(.minutes(1)))
+    func noAvailabilityWithTheFlagOff() {
+        flag.isOn = false
+
+        _ = service.config()
+
+        #expect(pixels.fired.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -328,7 +356,7 @@ final class AIChatLocalModelServiceTests {
         service.select(.appleIntelligence, source: .settings)
 
         #expect(storage.pageSummariesModel == .appleIntelligence)
-        #expect(selectedPixels == [.selected(.appleIntelligence, source: .duckAIPromo)])
+        #expect(selectedPixels == [.selected(.local(.appleIntelligence), source: .duckAIPromo)])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -337,6 +365,16 @@ final class AIChatLocalModelServiceTests {
         _ = try await service.requestAccess { _ in .declined }
 
         #expect(selectedPixels.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning it off sends selected cloud", .timeLimit(.minutes(1)))
+    func turningOffSendsCloud() {
+        storage.pageSummariesModel = .appleIntelligence
+
+        service.select(.duckAI, source: .settings)
+
+        #expect(selectedPixels == [.selected(.cloud, source: .settings)])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -350,7 +388,7 @@ final class AIChatLocalModelServiceTests {
         service.select(.appleIntelligence, source: .settings)
 
         #expect(writes == 1)
-        #expect(selectedPixels == [.selected(.appleIntelligence, source: .settings)])
+        #expect(selectedPixels == [.selected(.local(.appleIntelligence), source: .settings)])
         cancellable.cancel()
     }
 
@@ -388,7 +426,7 @@ private final class PageSummariesModelStore: AIChatPageSummariesModelStoring {
 /// Reports whatever availability the test sets and replies with `reply`, one event per string.
 private final class StubLocalModelEngine: AIChatLocalModelEngine {
 
-    let model = AIChatLocalModelInfo(id: "stub-model", name: "Stub Model")
+    let model = AIChatLocalModelInfo(id: "apple-foundation-models", name: "Apple Intelligence")
     private var storedAvailability: AIChatLocalModelAvailability = .available
     private(set) var availabilityReads = 0
     var availability: AIChatLocalModelAvailability {

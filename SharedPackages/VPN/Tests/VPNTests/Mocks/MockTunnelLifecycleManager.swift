@@ -36,9 +36,10 @@ final class MockTunnelLifecycleManager: TunnelLifecycleManaging {
 
     private(set) var removeTokenCalled = false
 
-    private(set) var handleAccessRevokedCalled = false
-    private(set) var handleAccessRevokedError: Error?
-    private(set) var handleAccessRevokedNotification: PacketTunnelProvider.AuthNotification?
+    private(set) var shutdownRunningTunnelCalled = false
+    private(set) var shutdownRunningTunnelError: Error?
+    private(set) var shutdownRunningTunnelNotification: PacketTunnelProvider.AuthNotification?
+    var onShutdownRunningTunnel: (@MainActor () async -> Void)?
 
     func cancelTunnel(with error: Error) async {
         cancelTunnelCalled = true
@@ -64,10 +65,10 @@ final class MockTunnelLifecycleManager: TunnelLifecycleManaging {
         removeTokenCalled = true
     }
 
-    func handleAccessRevoked(dueTo error: Error, notification: PacketTunnelProvider.AuthNotification) async -> Bool {
-        handleAccessRevokedCalled = true
-        handleAccessRevokedError = error
-        handleAccessRevokedNotification = notification
-        return true
+    func shutdownRunningTunnel(dueTo error: Error, notification: PacketTunnelProvider.AuthNotification) async {
+        shutdownRunningTunnelCalled = true
+        shutdownRunningTunnelError = error
+        shutdownRunningTunnelNotification = notification
+        await onShutdownRunningTunnel?()
     }
 }

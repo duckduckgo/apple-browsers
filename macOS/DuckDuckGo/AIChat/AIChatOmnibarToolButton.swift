@@ -586,6 +586,12 @@ final class AIChatOmnibarToolButton: NSView {
         }
     }
 
+    override func accessibilityPerformPress() -> Bool {
+        guard isEnabled, let action, let target else { return false }
+        NSApp.sendAction(action, to: target, from: self)
+        return true
+    }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         updateAppearance()

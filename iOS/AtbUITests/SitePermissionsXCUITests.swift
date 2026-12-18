@@ -41,6 +41,12 @@ final class SitePermissionsXCUITests: XCTestCase {
         app.resetAuthorizationStatus(for: .microphone)
         app.resetAuthorizationStatus(for: .location)
         server["/camera"] = { _ in .ok(.html(Self.permissionsHTML)) }
+        server["/permissions.svg"] = { _ in .ok(.data(Data(Self.permissionsSVG.utf8), contentType: "image/svg+xml")) }
+        server["/permissions-svg"] = { _ in .ok(.data(Data(Self.permissionsSVG.utf8), contentType: "image/svg+xml")) }
+        server["/iframe-svg"] = { _ in .ok(.html(Self.svgFrameHTML)) }
+        server["/permissions-html.svg"] = { _ in .ok(.html(Self.permissionsHTML)) }
+        server["/history"] = { _ in .ok(.html(Self.historyHTML)) }
+        server["/history-next"] = { _ in .ok(.html(Self.historyHTML)) }
         server["/atb.js"] = { _ in .ok(.json(["version": "v1-1", "majorVersion": 1, "minorVersion": 1])) }
         server["/exti/"] = { _ in .accepted }
         server["/t/:pixelName"] = { _ in .accepted }
@@ -947,6 +953,41 @@ final class SitePermissionsXCUITests: XCTestCase {
         XCTAssertFalse(element("SitePermissions.Sheet.Geolocation").exists)
     }
 
+    func testWhenSVGRequestsPermissionsThenSavedDenialsAreReusedWithoutPrompts() {
+        assertSVGSavedDenialsAreReused(path: "/permissions.svg")
+    }
+
+    func testWhenSameOriginSVGFrameRequestsPermissionsThenSavedDenialsAreReusedWithoutPrompts() {
+        assertSVGSavedDenialsAreReused(path: "/iframe-svg")
+    }
+
+    func testWhenExtensionlessSVGRequestsPermissionsThenCustomFlowGrantsLocationAndCamera() throws {
+        try assertSVGCustomPermissionFlows(path: "/permissions-svg")
+    }
+
+    func testWhenSameOriginSVGFrameRequestsPermissionsThenCustomFlowGrantsLocationAndCamera() throws {
+        try assertSVGCustomPermissionFlows(path: "/iframe-svg")
+    }
+
+    func testWhenHTMLHasSVGExtensionThenSavedDenialAndCustomPromptStillApply() {
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = deny; }; }")
+        openPermissionPage(path: "/permissions-html.svg")
+        request("camera")
+        assertResult("NotAllowedError 1")
+        assertResult("tracks video=0 audio=0")
+        assertNoPermissionPrompt()
+
+        app.terminate()
+        launchApp()
+        openPermissionPage(path: "/permissions-html.svg")
+        request("camera")
+        assertSiteDialog(permission: "camera")
+        tap(element("SitePermissions.Dialog.NeverAllow"))
+        assertResult("NotAllowedError 1")
+        assertResult("tracks video=0 audio=0")
+        assertNoPermissionPrompt()
+    }
+
     func testWhenFireClearsDataThenFireproofPermissionsAndGlobalDefaultsAreKept() {
         // These public DNS aliases resolve to loopback; all page content comes from our server.
         // For fully offline runs, map fireproof.lvh.me and clear.localtest.me to 127.0.0.1 in /etc/hosts.
@@ -1172,6 +1213,48 @@ final class SitePermissionsXCUITests: XCTestCase {
         assertResult("ready")
     }
 
+    private func openSVGPermissionPage(path: String) {
+        openPermissionPage(path: path)
+        assertResult("SVG ready")
+    }
+
+    private func assertSVGSavedDenialsAreReused(path: String) {
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = deny; geolocation = deny; }; }")
+        openSVGPermissionPage(path: path)
+
+        for requestNumber in 1...2 {
+            request("location")
+            assertResult("location error \(requestNumber) 1")
+            assertNoPermissionPrompt()
+            request("camera")
+            assertResult("NotAllowedError \(requestNumber)")
+            assertResult("tracks video=0 audio=0")
+            assertNoPermissionPrompt()
+        }
+    }
+
+    private func assertSVGCustomPermissionFlows(path: String) throws {
+        try simulateLocation(latitude: 37.3317, longitude: -122.0301)
+        launchApp()
+        openSVGPermissionPage(path: path)
+        request("location")
+        assertSiteDialog(permission: "location")
+        tap(element("SitePermissions.Dialog.AllowWhileUsingSite"))
+        answerSystemAlert(for: "location", allow: true)
+        try assertLocationResult("location success 1", latitude: 37.3317, longitude: -122.0301)
+        request("location")
+        try assertLocationResult("location success 2", latitude: 37.3317, longitude: -122.0301)
+        assertNoPermissionPrompt()
+
+        request("camera")
+        assertSiteDialog(permission: "camera")
+        tap(element("SitePermissions.Dialog.AllowOnce"))
+        answerSystemAlert(for: "camera", allow: true)
+        assertResult("success 1")
+        assertResult("tracks video=1 audio=0")
+        assertNoPermissionPrompt()
+    }
+
     private func openPermissionsSheetAfterSystemDenial(of permission: String, expectedError: String) {
         launchApp()
         openPermissionPage()
@@ -1188,12 +1271,12 @@ final class SitePermissionsXCUITests: XCTestCase {
         openPermissionsSheet()
     }
 
-    private func openNewPermissionTab(fireMode: Bool) {
+    private func openNewPermissionTab(fireMode: Bool, path: String = "/camera") {
         let tabSwitcher = element("Browser.Toolbar.Button.TabSwitcher")
         XCTAssertTrue(tabSwitcher.waitForHittable(timeout: timeout), app.debugDescription)
         tabSwitcher.press(forDuration: 0.8)
         tap(app.buttons[fireMode ? "New Fire Tab" : "New Tab"])
-        openPermissionPage()
+        openPermissionPage(path: path)
     }
 
     private func assertReloadCaptionAfterResettingPermission(_ permission: String, row: String) {
@@ -1282,9 +1365,9 @@ final class SitePermissionsXCUITests: XCTestCase {
         try simulateLocation(latitude: 37.3317, longitude: -122.0301)
         launchApp(additionalArguments: ["-ff.fireMode", String(fireMode)])
         if fireMode {
-            openNewPermissionTab(fireMode: true)
+            openNewPermissionTab(fireMode: true, path: "/history")
         } else {
-            openPermissionPage()
+            openPermissionPage(path: "/history")
         }
         request("location")
         assertSiteDialog(permission: "location", fireMode: fireMode)
@@ -1295,6 +1378,16 @@ final class SitePermissionsXCUITests: XCTestCase {
         // Each one-shot completes before the next request; no active capture keeps the grant alive.
         request("location")
         try assertLocationResult("location success 2", latitude: 37.3317, longitude: -122.0301)
+        assertNoPermissionPrompt()
+        tap(app.webViews.buttons["Change hash"])
+        assertResult("history hash")
+        request("location")
+        try assertLocationResult("location success 3", latitude: 37.3317, longitude: -122.0301)
+        assertNoPermissionPrompt()
+        tap(app.webViews.buttons["Push history state"])
+        assertResult("history pushState")
+        request("location")
+        try assertLocationResult("location success 4", latitude: 37.3317, longitude: -122.0301)
         assertNoPermissionPrompt()
         tap(app.webViews.buttons["Watch location"])
         try assertLocationResult("watch success", latitude: 37.3317, longitude: -122.0301)
@@ -1311,13 +1404,23 @@ final class SitePermissionsXCUITests: XCTestCase {
         tap(element("SitePermissions.Dialog.AllowOnce"))
         try assertLocationResult("location success 1", latitude: 37.3317, longitude: -122.0301)
 
-        // A different document on the same site must also need a new temporary grant.
-        openPermissionPage(path: "/camera?next")
+        tap(app.webViews.links["Leave document"])
+        assertResult("Next permissions document")
         assertResult("location ready")
         request("location")
         assertSiteDialog(permission: "location", fireMode: fireMode)
+        tap(element("SitePermissions.Dialog.AllowOnce"))
+        try assertLocationResult("location success 1", latitude: 37.3317, longitude: -122.0301)
+
+        tap(element("Browser.Toolbar.Button.Back"))
+        assertResult("Original permissions document")
+        request("location")
+        assertSiteDialog(permission: "location", fireMode: fireMode)
         tap(element("SitePermissions.Dialog.NeverAllow"))
-        assertResult("location error 1 1")
+        // Back may restore the old counter or load a fresh document; both must complete the denial.
+        let denied = app.webViews.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "location error [0-9]+ 1")).firstMatch
+        XCTAssertTrue(denied.waitForExistence(timeout: timeout), app.debugDescription)
+        assertNoPermissionPrompt()
     }
 
     private func assertIframeIsDeniedWithoutSiteOrSystemPrompt(path: String,
@@ -1534,7 +1637,7 @@ final class SitePermissionsXCUITests: XCTestCase {
 
     private func closeSettings() {
         tap(app.navigationBars.buttons["Settings"])
-        tap(app.buttons["Done"])
+        tap(app.buttons["Settings.Button.Done"])
         XCTAssertTrue(element("searchEntry").waitForHittable(timeout: timeout))
     }
 
@@ -1640,6 +1743,75 @@ final class SitePermissionsXCUITests: XCTestCase {
           permissionStatus.onchange = () => result.textContent = 'permission change ' + permissionStatus.state;
         }
       </script>
+    </body>
+    </html>
+    """
+
+    private static let historyHTML = permissionsHTML.replacingOccurrences(of: "<h1>Permissions fixture</h1>", with: """
+      <h1>Permissions fixture</h1>
+      <button onclick="location.hash = 'same-document';
+        document.getElementById('historyResult').textContent = 'history hash'">Change hash</button>
+      <button onclick="history.pushState({}, '', '?history=same-document#same-document');
+        document.getElementById('historyResult').textContent = 'history pushState'">Push history state</button>
+      <a href="/history-next">Leave document</a>
+      <p id="documentResult" role="status"></p>
+      <p id="historyResult" role="status">history ready</p>
+      <script>
+        document.getElementById('documentResult').textContent = location.pathname === '/history-next'
+          ? 'Next permissions document' : 'Original permissions document';
+      </script>
+    """)
+
+    private static let permissionsSVG = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 400 700" preserveAspectRatio="xMinYMin meet">
+      <foreignObject width="400" height="700">
+        <body xmlns="http://www.w3.org/1999/xhtml" style="font:18px sans-serif; margin:12px">
+          <h1>Permissions fixture</h1>
+          <p role="status">SVG ready</p>
+          <button style="font:inherit" onclick="requestMedia()">Request camera</button>
+          <button style="font:inherit" onclick="requestLocation()">Request location</button>
+          <p id="result" role="status">ready</p>
+          <p id="tracks" role="status">tracks video=0 audio=0</p>
+          <p id="locationResult" role="status">location ready</p>
+        </body>
+      </foreignObject>
+      <script><![CDATA[
+        let mediaRequestCount = 0;
+        let locationRequestCount = 0;
+        async function requestMedia() {
+          const requestNumber = ++mediaRequestCount;
+          const result = document.getElementById('result');
+          result.textContent = 'pending ' + requestNumber;
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({video: true});
+            document.getElementById('tracks').textContent = 'tracks video=' + stream.getVideoTracks().length + ' audio=0';
+            result.textContent = 'success ' + requestNumber;
+            stream.getTracks().forEach(track => track.stop());
+          } catch (error) {
+            result.textContent = error.name + ' ' + requestNumber;
+          }
+        }
+        function requestLocation() {
+          const requestNumber = ++locationRequestCount;
+          const result = document.getElementById('locationResult');
+          result.textContent = 'location pending ' + requestNumber;
+          navigator.geolocation.getCurrentPosition(
+            position => result.textContent = 'location success ' + requestNumber + ' '
+              + position.coords.latitude.toFixed(4) + ',' + position.coords.longitude.toFixed(4),
+            error => result.textContent = 'location error ' + requestNumber + ' ' + error.code,
+            {maximumAge: 0, enableHighAccuracy: true});
+        }
+      ]]></script>
+    </svg>
+    """
+
+    private static let svgFrameHTML = """
+    <!doctype html>
+    <html lang="en">
+    <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>SVG frame host</title></head>
+    <body style="margin:0">
+      <iframe src="/permissions.svg" allow="geolocation; camera" sandbox="allow-scripts allow-same-origin"
+        title="SVG permissions" style="border:0; width:100%; height:700px"></iframe>
     </body>
     </html>
     """

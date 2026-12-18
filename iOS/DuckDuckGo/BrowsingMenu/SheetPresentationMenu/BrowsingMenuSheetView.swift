@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import SwiftUI
 import UIKit
 import DesignResourcesKit
@@ -28,6 +29,8 @@ struct BrowsingMenuModel {
     var headerItems: [BrowsingMenuModel.Entry]
     var sections: [BrowsingMenuModel.Section]
     var preferredDetentItemCount: Int?
+    /// The floating UI uses the regular 44 pt glass close button; otherwise the button is sized to its icon.
+    var usesRegularCloseButton = false
 }
 
 struct BrowsingMenuSheetView: View {
@@ -75,22 +78,25 @@ struct BrowsingMenuSheetView: View {
         static let listTopPaddingAdjustment: CGFloat = 4
 
         static let websiteHeaderHeight: CGFloat = 56
-        /// Height of header when only close button is shown (compact mode without website info)
+        /// Height of header when only close button is shown (compact mode without website info):
+        /// the close button plus the header's 8 pt bottom padding.
         static let closeButtonHeaderHeight: CGFloat = 48
+        static let regularCloseButtonHeaderHeight: CGFloat = 52
     }
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.verticalSizeClass) var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let model: BrowsingMenuModel
+    private var model: BrowsingMenuModel
+    private let presentationCompleted: AnyPublisher<Void, Never>
+    private let initialScrollTarget: BrowsingMenuModel.Entry.Tag?
     private let onDismiss: (_ wasActionSelected: Bool) -> Void
     private let dismissInstantly: (() -> Void)?
 
     @State private var highlightTag: BrowsingMenuModel.Entry.Tag?
     @State private var actionToPerform: (() -> Void)?
     @State private var wasActionSelected = false
-    @State private var isScrolledBelowHeader: Bool = false
-    @State private var headerBottomY: CGFloat = 0
 
     private var isHeaderVisible: Bool {
         headerDataSource.isHeaderVisible || verticalSizeClass == .compact
@@ -101,16 +107,66 @@ struct BrowsingMenuSheetView: View {
     init(model: BrowsingMenuModel,
          headerDataSource: BrowsingMenuHeaderDataSource,
          highlightRowWithTag: BrowsingMenuModel.Entry.Tag? = nil,
+         presentationCompleted: AnyPublisher<Void, Never>,
+         initialScrollTarget: BrowsingMenuModel.Entry.Tag? = nil,
          dismissInstantly: (() -> Void)? = nil,
          onDismiss: @escaping (_ wasActionSelected: Bool) -> Void) {
         self.model = model
+        self.presentationCompleted = presentationCompleted
+        self.initialScrollTarget = initialScrollTarget
         self.headerDataSource = headerDataSource
         self.dismissInstantly = dismissInstantly
         self.onDismiss = onDismiss
         _highlightTag = State(initialValue: highlightRowWithTag)
     }
 
+    mutating func clearNotificationDot(for tag: BrowsingMenuModel.Entry.Tag) {
+        for sectionIndex in model.sections.indices {
+            if let rowIndex = model.sections[sectionIndex].items.firstIndex(where: { $0.tag == tag }) {
+                model.sections[sectionIndex].items[rowIndex].showNotificationDot = false
+                return
+            }
+        }
+    }
+
     var body: some View {
+        GeometryReader { geometry in
+            menuContent(bottomSafeArea: geometry.safeAreaInsets.bottom)
+        }
+        .background(.thickMaterial)
+        .background(Color(designSystemColor: .background).opacity(0.1))
+        .tint(Color(designSystemColor: .textPrimary))
+        .onDisappear {
+            actionToPerform?()
+            onDismiss(wasActionSelected)
+        }
+    }
+
+    private func menuContent(bottomSafeArea: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if isHeaderVisible {
+                websiteHeader
+                    .padding(.vertical, headerDataSource.isHeaderVisible ? 0 : -4)
+            }
+            ScrollViewReader { proxy in
+                menuList.onReceive(presentationCompleted) {
+                    if let target = initialScrollTarget, model.sections.contains(where: { section in
+                        section.items.contains { $0.tag == target && $0.showNotificationDot }
+                    }) {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+                            proxy.scrollTo(AnyHashable(target))
+                        }
+                    }
+                }
+            }
+            .mask {
+                Rectangle().padding(.bottom, -bottomSafeArea)
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
+    private var menuList: some View {
         List {
             headerSection
             menuSections
@@ -120,29 +176,8 @@ struct BrowsingMenuSheetView: View {
         .hideScrollContentBackground()
         .listStyle(.insetGrouped)
         .bounceBasedOnSizeIfAvailable()
-        .padding(.top, -Metrics.listTopPaddingAdjustment)
-        .background(.thickMaterial)
-        .background(Color(designSystemColor: .background).opacity(0.1))
-        .onDisappear(perform: {
-            actionToPerform?()
-            onDismiss(wasActionSelected)
-        })
-        .safeAreaInset(edge: .top, spacing: isHeaderVisible ? -Metrics.listTopPadding : 0, content: {
-            if isHeaderVisible {
-                websiteHeader
-                    .background(headerPositionTracker)
-                    .background {
-                        if isScrolledBelowHeader && headerDataSource.isHeaderVisible {
-                            Rectangle().fill(.thickMaterial)
-                                .ignoresSafeArea()
-                        }
-                    }
-                    .padding(.vertical, headerDataSource.isHeaderVisible ? 0 : -4)
-            }
-        })
-        .tint(Color(designSystemColor: .textPrimary))
+        .padding(.top, -(Metrics.listTopPaddingAdjustment + (isHeaderVisible ? Metrics.listTopPadding : 0)))
         .modifier(ScrollIndicatorsFlashOnAppearIfAvailable())
-
     }
 
     @ViewBuilder
@@ -152,36 +187,11 @@ struct BrowsingMenuSheetView: View {
             displayURL: headerDataSource.displayURL,
             iconType: headerDataSource.iconType,
             isWebsiteInfoVisible: headerDataSource.isHeaderVisible,
+            usesRegularCloseButton: model.usesRegularCloseButton,
             onDismiss: { dismiss() }
         )
         .padding(.horizontal, 20)
         .padding(.top, verticalSizeClass == .compact ? 8 : 16)
-    }
-
-    /// Tracks the header's bottom Y position in global coordinates
-    private var headerPositionTracker: some View {
-        GeometryReader { geo in
-            Color.clear
-                .onAppear {
-                    headerBottomY = geo.frame(in: .global).maxY
-                }
-                .onChangeUniversal(of: geo.frame(in: .global).maxY) { newValue in
-                    headerBottomY = newValue
-                }
-        }
-    }
-
-    /// Invisible tracker that detects when content scrolls under the header
-    private var scrollPositionTracker: some View {
-        Color.clear
-            .frame(height: 1)
-            .background(
-                GeometryReader { geo in
-                    Color.clear.onChangeUniversal(of: geo.frame(in: .global).minY) { newValue in
-                        isScrolledBelowHeader = newValue < headerBottomY
-                    }
-                }
-            )
     }
 
     /// The action runs once the menu has disappeared, or straight away when the menu hides instantly.
@@ -214,11 +224,6 @@ struct BrowsingMenuSheetView: View {
         .listRowInsets(.init(top: 0, leading: 0, bottom: 0, trailing: 0))
         .listRowSeparatorTint(Color(designSystemColor: .lines))
         .listRowBackground(Color.clear)
-        .overlay(alignment: .top) {
-            if isHeaderVisible {
-                scrollPositionTracker
-            }
-        }
     }
 
     @ViewBuilder
@@ -233,6 +238,7 @@ struct BrowsingMenuSheetView: View {
                     }
                     .disabled(!item.isEnabled)
                     .listRowBackground(Color.rowBackgroundColor)
+                    .id(item.tag == .hideToolbar ? AnyHashable(BrowsingMenuModel.Entry.Tag.hideToolbar) : AnyHashable(item.id))
                 }
             }
         }
@@ -243,7 +249,7 @@ struct BrowsingMenuSheetView: View {
 extension BrowsingMenuModel {
     struct Section: Identifiable {
         let id = UUID()
-        let items: [BrowsingMenuModel.Entry]
+        var items: [BrowsingMenuModel.Entry]
     }
 
     struct Entry: Identifiable, Equatable {
@@ -251,7 +257,7 @@ extension BrowsingMenuModel {
         let name: String
         let accessibilityLabel: String?
         let image: UIImage
-        let showNotificationDot: Bool
+        var showNotificationDot: Bool
         let customDotColor: UIColor?
         let detail: Detail?
         let action: () -> Void
@@ -264,7 +270,7 @@ extension BrowsingMenuModel {
         }
 
         static func == (lhs: BrowsingMenuModel.Entry, rhs: BrowsingMenuModel.Entry) -> Bool {
-            lhs.id == rhs.id
+            lhs.id == rhs.id && lhs.showNotificationDot == rhs.showNotificationDot
         }
 
         enum Tag {
@@ -273,6 +279,7 @@ extension BrowsingMenuModel {
             case openBookmarks
             case sitePermissions
             case newTab
+            case hideToolbar
         }
 
         enum Detail {
@@ -462,6 +469,7 @@ private struct BrowsingMenuHeaderView: View {
     let displayURL: String?
     let iconType: HeaderIconType
     let isWebsiteInfoVisible: Bool
+    let usesRegularCloseButton: Bool
     let onDismiss: () -> Void
 
     var body: some View {
@@ -487,7 +495,7 @@ private struct BrowsingMenuHeaderView: View {
         Button(action: onDismiss) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(MenuCloseButtonStyle())
+        .buttonStyle(usesRegularCloseButton ? GlassCloseButtonStyle.sheet : GlassCloseButtonStyle())
         .accessibilityLabel(UserText.keyCommandClose)
     }
 
@@ -543,26 +551,6 @@ private struct BrowsingMenuHeaderView: View {
     }
 }
 
-/// Matches the system close-sheet button: a Liquid Glass circle on iOS 26 and later.
-/// Earlier versions, and Reduce Transparency, keep the filled circle from `CloseButtonStyle`.
-private struct MenuCloseButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    @ViewBuilder
-    func makeBody(configuration: Configuration) -> some View {
-        if #available(iOS 26, *), !reduceTransparency {
-            configuration.label
-                .foregroundColor(Color(designSystemColor: .icons))
-                .padding(CloseButtonStyle.Constant.padding)
-                .glassEffect(.regular.interactive(), in: Circle())
-                .padding(CloseButtonStyle.Constant.padding)
-                .contentShape(Circle())
-        } else {
-            CloseButtonStyle().makeBody(configuration: configuration)
-        }
-    }
-}
-
 private enum MenuHeaderConstant {
     static let cornerRadius: CGFloat = 10
     static let iOS26CornerRadius: CGFloat = 24
@@ -606,19 +594,6 @@ private extension View {
             self.scrollBounceBehavior(.basedOnSize)
         } else {
             self
-        }
-    }
-
-    @ViewBuilder
-    func onChangeUniversal<V: Equatable>(of value: V, perform action: @escaping (V) -> Void) -> some View {
-        if #available(iOS 17.0, *) {
-            self.onChange(of: value) { _, newValue in
-                action(newValue)
-            }
-        } else {
-            self.onChange(of: value) { newValue in
-                action(newValue)
-            }
         }
     }
 }

@@ -34,8 +34,12 @@ def parse_name(name):
     """(worktree key, device) for a verify-ios simulator name, or None for any other simulator."""
     if not name.startswith(PREFIX):
         return None
-    key, _, device = name[len(PREFIX):].rpartition("-")
-    return (key, device) if key and device in env.PORT_OFFSET else None
+    suffix = name[len(PREFIX):]
+    for device in env.TARGETS:
+        key, sep, tail = suffix.rpartition(f"-{device}")
+        if key and sep and not tail:
+            return key, device
+    return None
 
 
 def owner(key, device, udid, base=None):
@@ -139,12 +143,15 @@ def _reap_one(c, now, limit):
         st = env.load_state(home)
         survivors = []
         for s in st.get("devices", {}).get(device, {}).get("started", []):   # the runner it left, by recorded identity
-            left = XCUITestRunner(sim["udid"], s["port"], st.get("token", "")).stop(s.get("processes", [])).get("left")
+            if s.get("udid", sim["udid"]) != sim["udid"]:
+                survivors.append(s)
+                continue
+            left = XCUITestRunner.from_record(s, st.get("token", "")).stop(s.get("processes", [])).get("left")
             if left:
-                survivors.append(dict(processes=left, port=s["port"]))
+                survivors.append(dict(s, processes=left))
                 problems.append(f"left running: {[p['pid'] for p in left]}")
         if os.path.isdir(home):
-            env.update_state(lambda st: st.setdefault("devices", {}).__setitem__(device, {"started": survivors}), home)
+            env.update_state(lambda st: st.setdefault("devices", {}).setdefault(device, {}).__setitem__("started", survivors), home)
         run(["xcrun", "simctl", "shutdown", sim["udid"]])
         p = run(["xcrun", "simctl", "delete", sim["udid"]])
         if p.returncode:

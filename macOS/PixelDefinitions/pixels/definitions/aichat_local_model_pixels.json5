@@ -1,6 +1,33 @@
 {
+    "aichat_local_model_availability_macos": {
+        "description": "Daily count of people who open Duck.ai while the aiChatLocalModels flag is on, and which on-device engine their Mac can run. Fired when a Duck.ai page, or a duckduckgo.com page that embeds Duck.ai, asks for the native config. Answers how many people could use on-device page summaries, and with which engine.",
+        "owners": ["tomasstrba"],
+        "triggers": ["page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "engine",
+                "description": "The engine Duck.ai is offered: system is Apple Intelligence, downloaded is the model the app downloads, none means neither can run.",
+                "type": "string",
+                "enum": ["system", "downloaded", "none"]
+            },
+            {
+                "key": "system_model",
+                "description": "Whether Apple Intelligence can run: available, not_enabled (turned off in System Settings), not_ready (still downloading), not_eligible (Mac can't run it) or unsupported_os (before macOS 26).",
+                "type": "string",
+                "enum": ["available", "not_enabled", "not_ready", "not_eligible", "unsupported_os"]
+            },
+            {
+                "key": "memory_16gb",
+                "description": "Whether the Mac has 16 GB of memory or more, rounded up to whole GB first. Shows whether a bigger downloaded model would fit. The downloaded model runs on every 8 GB Mac, so this is one size up.",
+                "type": "boolean"
+            }
+        ]
+    },
     "aichat_local_model_state_macos": {
-        "description": "Daily snapshot of on-device page summaries, sent only while the aiChatLocalModels flag is on. Fired at launch, when the app becomes active and when feature flags update, so someone whose flag turns on mid-session is counted the same day. Shows who has it on, who turned it on but still gets the cloud, and why Apple Intelligence is missing for the rest.",
+        "description": "Daily snapshot of on-device page summaries, sent only while the aiChatLocalModels flag is on. Fired at launch, when the app becomes active and when feature flags update, so someone whose flag turns on mid-session is counted the same day. Shows who uses each engine, who chose one but still gets the cloud, and why Apple Intelligence is missing for the rest.",
         "owners": ["tomasstrba"],
         "triggers": ["startup", "feature_lifecycle"],
         "suffixes": ["daily"],
@@ -9,15 +36,15 @@
             "channel",
             {
                 "key": "selected",
-                "description": "The model chosen for page summaries: system is Apple Intelligence, cloud is Duck.ai's own models.",
+                "description": "Who writes page summaries: system is Apple Intelligence, downloaded is the downloaded model (from the start of its download, and after a failed one until it's removed), cloud is Duck.ai's own models.",
                 "type": "string",
-                "enum": ["system", "cloud"]
+                "enum": ["system", "downloaded", "cloud"]
             },
             {
                 "key": "state",
-                "description": "What Duck.ai is told: ready (turned on and available), not_set_up (available, not turned on) or unsupported (Apple Intelligence isn't available).",
+                "description": "What Duck.ai is told: ready (set up and available), not_set_up (available, not set up), downloading (the downloaded model is on its way) or unsupported (the engine isn't available).",
                 "type": "string",
-                "enum": ["ready", "not_set_up", "unsupported"]
+                "enum": ["ready", "not_set_up", "downloading", "unsupported"]
             },
             {
                 "key": "system_model",
@@ -28,7 +55,7 @@
         ]
     },
     "aichat_local_model_promo_shown_macos": {
-        "description": "The pop-up that asks to turn on on-device page summaries is shown. Duck.ai asks for it when someone who hasn't turned it on asks for a summary. The count copy shows how often Duck.ai asks again after a No.",
+        "description": "The pop-up that offers on-device page summaries is shown: Turn On for Apple Intelligence, or Install for the downloaded model. Duck.ai asks for it when someone who hasn't set it up asks for a summary. The count copy shows how often Duck.ai asks again after a No.",
         "owners": ["tomasstrba"],
         "triggers": ["impression"],
         "suffixes": ["daily_count"],
@@ -40,11 +67,17 @@
                 "description": "Which offer: duckai is the pop-up Duck.ai asks the app to show.",
                 "type": "string",
                 "enum": ["duckai"]
+            },
+            {
+                "key": "engine",
+                "description": "The engine the pop-up offers: system is Apple Intelligence, downloaded is the model the app downloads.",
+                "type": "string",
+                "enum": ["system", "downloaded"]
             }
         ]
     },
     "aichat_local_model_promo_closed_macos": {
-        "description": "The pop-up to turn on on-device page summaries closed without Turn On: No Thanks, Escape or a click outside. Turn On sends aichat_local_model_selected_macos instead.",
+        "description": "The pop-up that offers on-device page summaries closed without Turn On or Install: No Thanks, Escape or a click outside. Turn On and Install send aichat_local_model_selected_macos instead.",
         "owners": ["tomasstrba"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
@@ -56,11 +89,17 @@
                 "description": "Which offer: duckai is the pop-up Duck.ai asks the app to show.",
                 "type": "string",
                 "enum": ["duckai"]
+            },
+            {
+                "key": "engine",
+                "description": "The engine the pop-up offered: system is Apple Intelligence, downloaded is the model the app downloads.",
+                "type": "string",
+                "enum": ["system", "downloaded"]
             }
         ]
     },
     "aichat_local_model_selected_macos": {
-        "description": "The user changed the model that writes page summaries: turned on-device summaries on, or went back to the cloud.",
+        "description": "The user changed who writes page summaries: turned Apple Intelligence on, installed the downloaded model, or went back to the cloud by turning it off, stopping the download or uninstalling. When Apple Intelligence was turned on before and writes summaries again, stopping the download or uninstalling sends engine system instead. Try Again after a failed download is not a change.",
         "owners": ["tomasstrba"],
         "triggers": ["user_interaction"],
         "parameters": [
@@ -68,13 +107,13 @@
             "channel",
             {
                 "key": "engine",
-                "description": "The new choice: system is Apple Intelligence, cloud is Duck.ai's own models.",
+                "description": "The new choice: system is Apple Intelligence, downloaded is the downloaded model, cloud is Duck.ai's own models.",
                 "type": "string",
-                "enum": ["system", "cloud"]
+                "enum": ["system", "downloaded", "cloud"]
             },
             {
                 "key": "source",
-                "description": "Where it was chosen: duckai_promo is Turn On in the pop-up Duck.ai asks for, settings is Settings > AI Features.",
+                "description": "Where it was chosen: duckai_promo is Turn On or Install in the pop-up Duck.ai asks for, settings is Settings > AI Features.",
                 "type": "string",
                 "enum": ["duckai_promo", "settings"]
             }
@@ -90,15 +129,118 @@
             "channel",
             {
                 "key": "engine",
-                "description": "The engine that runs it: system is Apple Intelligence.",
+                "description": "The engine that runs it: system is Apple Intelligence, downloaded is the downloaded model.",
                 "type": "string",
-                "enum": ["system"]
+                "enum": ["system", "downloaded"]
+            },
+            {
+                "key": "model",
+                "description": "The model: apple-foundation-models for Apple Intelligence, gemma-4-e2b for the downloaded model, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["apple-foundation-models", "gemma-4-e2b", "other"]
             },
             {
                 "key": "task",
                 "description": "The task of the day's first run: summarize or title.",
                 "type": "string",
                 "enum": ["summarize", "title"]
+            }
+        ]
+    },
+    "aichat_local_model_setup_started_macos": {
+        "description": "The user asked for the downloaded model, with Install in Settings or in the Duck.ai pop-up, or with Try Again after a failure. Continuing a paused download isn't a new start. Answers how many people start the setup.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "engine",
+                "description": "Always downloaded: only the downloaded model needs a setup.",
+                "type": "string",
+                "enum": ["downloaded"]
+            },
+            {
+                "key": "model",
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
+            }
+        ]
+    },
+    "aichat_local_model_setup_finished_macos": {
+        "description": "The downloaded model finished downloading and passed its checksum, so it's ready to use. Not sent for a download an older app version started. Answers how many setups succeed and how long they take.",
+        "owners": ["tomasstrba"],
+        "triggers": ["feature_lifecycle"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "engine",
+                "description": "Always downloaded: only the downloaded model needs a setup.",
+                "type": "string",
+                "enum": ["downloaded"]
+            },
+            {
+                "key": "model",
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
+            },
+            {
+                "key": "duration",
+                "description": "Seconds from setup_started until the model is ready, including time the app was closed, rounded down to the nearest of these buckets.",
+                "type": "integer",
+                "enum": [0, 15, 30, 60, 120, 300, 600, 1200]
+            }
+        ]
+    },
+    "aichat_local_model_setup_failed_macos": {
+        "description": "Setting up the downloaded model failed and stopped, including a download continued after a relaunch. The user can Try Again in Settings. Answers how often setup fails and why.",
+        "owners": ["tomasstrba"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "engine",
+                "description": "Always downloaded: only the downloaded model needs a setup.",
+                "type": "string",
+                "enum": ["downloaded"]
+            },
+            {
+                "key": "model",
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
+            },
+            {
+                "key": "error_code",
+                "description": "Why: network (no connection after every retry), disk_full (not enough free space) or unknown (any other error, such as a file that fails its checksum).",
+                "type": "string",
+                "enum": ["network", "disk_full", "unknown"]
+            }
+        ]
+    },
+    "aichat_local_model_removed_macos": {
+        "description": "The user uninstalled the downloaded model in Settings. Answers how many people remove it after setting it up.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "engine",
+                "description": "Always downloaded: only the downloaded model can be removed.",
+                "type": "string",
+                "enum": ["downloaded"]
+            },
+            {
+                "key": "model",
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
             }
         ]
     }

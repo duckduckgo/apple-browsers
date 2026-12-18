@@ -32,6 +32,7 @@ let package = Package(
         .library(name: "History", targets: ["History"]),
         .library(name: "Suggestions", targets: ["Suggestions"]),
         .library(name: "SpecialErrorPages", targets: ["SpecialErrorPages"]),
+        .library(name: "OfflineGames", targets: ["OfflineGames"]),
         .library(name: "DuckPlayer", targets: ["DuckPlayer"]),
         .library(name: "MaliciousSiteProtection", targets: ["MaliciousSiteProtection"]),
         .library(name: "PixelExperimentKit", targets: ["PixelExperimentKit"]),
@@ -44,14 +45,14 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../WideEvent"),
-        .package(url: "https://github.com/duckduckgo/duckduckgo-autofill.git", exact: "19.3.0"),
-        .package(url: "https://github.com/duckduckgo/TrackerRadarKit.git", exact: "4.0.0"),
+        .package(url: "https://github.com/duckduckgo/duckduckgo-autofill.git", exact: "19.4.0"),
+        .package(url: "https://github.com/duckduckgo/TrackerRadarKit.git", exact: "4.1.0"),
         .package(url: "https://github.com/duckduckgo/sync_crypto", exact: "0.7.0"),
-        .package(url: "https://github.com/duckduckgo/privacy-dashboard", exact: "9.12.0"),
+        .package(url: "https://github.com/duckduckgo/privacy-dashboard", exact: "9.13.0"),
         .package(url: "https://github.com/httpswift/swifter.git", exact: "1.5.0"),
         .package(url: "https://github.com/1024jp/GzipSwift.git", exact: "6.0.1"),
         .package(url: "https://github.com/pointfreeco/swift-clocks.git", exact: "1.1.1"),
-        .package(url: "https://github.com/duckduckgo/content-scope-scripts.git", exact: "23.16.0"),
+        .package(url: "https://github.com/duckduckgo/content-scope-scripts.git", exact: "26.3.0"),
         .package(path: "../DDGError"),
         .package(path: "../Common"),
         .package(path: "../Persistence"),
@@ -257,6 +258,7 @@ let package = Package(
                 .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "DDGSyncCrypto", package: "sync_crypto"),
+                .product(name: "DDGError", package: "DDGError"),
                 .product(name: "Gzip", package: "GzipSwift"),
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "WideEvent", package: "WideEvent"),
@@ -407,6 +409,13 @@ let package = Package(
             ],
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
+            ]
+        ),
+        .target(
+            name: "OfflineGames",
+            exclude: ["games-offline.json"],
+            resources: [
+                .copy("Resources/games")
             ]
         ),
         .target(
@@ -572,6 +581,7 @@ let package = Package(
         .testTarget(
             name: "BrowserServicesKitTests",
             dependencies: [
+                .product(name: "PixelKit", package: "PixelKit"),
                 .product(name: "WideEvent", package: "WideEvent"),
                 "SharedObjCTestsUtils",
                 "BrowserServicesKit",
@@ -776,6 +786,10 @@ let package = Package(
                 .product(name: "UserScript", package: "UserScript"),
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
+        .testTarget(
+            name: "OfflineGamesTests",
+            dependencies: ["OfflineGames"]
         ),
         .testTarget(
             name: "SpecialErrorPagesTests",

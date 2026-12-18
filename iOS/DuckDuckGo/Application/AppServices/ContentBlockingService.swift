@@ -40,6 +40,7 @@ final class ContentBlockingService {
 
     init(appSettings: AppSettings,
          contentBlocking: ContentBlocking,
+         featureFlagger: FeatureFlagger,
          sync: DDGSyncing,
          fireproofing: Fireproofing,
          contentScopeExperimentsManager: ContentScopeExperimentsManaging,
@@ -76,6 +77,7 @@ final class ContentBlockingService {
 
         segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
         updating = ContentBlockingUpdating(userScriptsDependencies: userScriptsDependencies,
+                                           featureFlagger: featureFlagger,
                                            duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                                            segmentSkipPreferences: segmentSkipPreferences)
     }

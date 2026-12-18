@@ -53,15 +53,12 @@ struct NewTabPageBuilder {
 
     /// `daxDialogFactory` is supplied per page rather than stored.
     func makeNewTabPage(tab: Tab,
-                        openedAfterIdle: Bool,
                         daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         if usesRedesignedPage(for: tab) {
-            return makeRedesignedNewTabPage(tab: tab, openedAfterIdle: openedAfterIdle, daxDialogFactory: daxDialogFactory)
+            return makeRedesignedNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
         }
 
-        return makeCurrentNewTabPage(tab: tab,
-                                     openedAfterIdle: openedAfterIdle,
-                                     daxDialogFactory: daxDialogFactory)
+        return makeCurrentNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
     }
 
     func usesRedesignedPage(for tab: Tab) -> Bool {
@@ -70,19 +67,16 @@ struct NewTabPageBuilder {
     }
 
     private func makeRedesignedNewTabPage(tab: Tab,
-                                          openedAfterIdle: Bool,
                                           daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         // The callbacks are created before their owning page; keep the back-reference weak.
         weak var newTabPage: RedesignedNewTabPageViewController?
         let pageModel = NewTabPageViewModel(fireTab: false)
-        pageModel.openedAfterIdle = openedAfterIdle
         let messagesModel = NewTabPageMessagesModel(
             homePageMessagesConfiguration: homePageMessagesConfiguration,
             subscriptionDataReporter: subscriptionDataReporting,
             messageActionHandler: remoteMessagingActionHandler,
             imageLoader: remoteMessagingImageLoader,
-            pixelReporter: remoteMessagingPixelReporter,
-            isOpenedAfterIdle: { [weak pageModel] in pageModel?.openedAfterIdle ?? false })
+            pixelReporter: remoteMessagingPixelReporter)
         messagesModel.onMessageInteraction = { interaction in
             guard let newTabPage else { return }
             newTabPage.delegate?.newTabPage(newTabPage, didInteractWithMessage: interaction)
@@ -109,20 +103,24 @@ struct NewTabPageBuilder {
             guard let newTabPage else { return }
             newTabPage.delegate?.newTabPageDidRequestFaviconsFetcherOnboarding(newTabPage)
         }
+        favoritesModel.onUserChangedExpansion = {
+            guard let newTabPage else { return }
+            newTabPage.delegate?.newTabPageDidChangeFavoritesExpansion(newTabPage)
+        }
 
         let page = RedesignedNewTabPageViewController(blocks: [
             NewTabPageSwiftUIBlock(id: .welcome, rootView: NewTabPageWelcomeView(
                 model: NewTabPageWelcomeModel(greetingProvider: daxGreetingProvider,
                                              contextChanges: daxGreetingChanges))),
             NewTabPageInputSlotBlock(),
+            NewTabPageSwiftUIBlock(id: .escapeHatch,
+                                  rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),
             NewTabPageSwiftUIBlock(id: .favorites, rootView: RedesignedNewTabPageModulesView(
                 favoritesModel: favoritesModel,
                 onAddFavorite: {
                     guard let newTabPage else { return }
                     newTabPage.delegate?.newTabPageDidRequestAddFavorite(newTabPage)
                 })),
-            NewTabPageSwiftUIBlock(id: .escapeHatch,
-                                  rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),
             NewTabPageSwiftUIBlock(id: .messages,
                                   rootView: RedesignedNewTabPageMessagesView(messagesModel: messagesModel))
         ], favoritesModel: favoritesModel, pageModel: pageModel, messagesModel: messagesModel,
@@ -136,10 +134,8 @@ struct NewTabPageBuilder {
     }
 
     private func makeCurrentNewTabPage(tab: Tab,
-                                       openedAfterIdle: Bool,
                                        daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         NewTabPageViewController(isFocussedState: false,
-                                 openedAfterIdle: openedAfterIdle,
                                  tab: tab,
                                  interactionModel: favoritesInteractionModel,
                                  homePageMessagesConfiguration: homePageMessagesConfiguration,

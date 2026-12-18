@@ -25,6 +25,9 @@ final class MockAppStoreCustomProductPagePresenter: UIViewController, AppStoreCu
 
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource) {}
 
+    func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {}
+    func openAIChatFromDeepLink(chatID: String, source: AIChatEntryPointSource) {}
+
     func openAIChat(
         source: AIChatEntryPointSource,
         _ query: String?,

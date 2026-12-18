@@ -92,6 +92,9 @@ extension Tab: NavigationResponder {
             // Hovered link: forget it when a new document is committed
             .weak(nullable: self.hoveredLinks),
 
+            // Selection tools: forget the selection when the page is left
+            .weak(nullable: self.selectionTools),
+
             // Tab Snapshots
             .weak(nullable: self.tabSnapshots),
 
@@ -99,6 +102,8 @@ extension Tab: NavigationResponder {
             .strong(nullable: makeReleaseNotesNavigationResponder(args: args)),
 
             .weak(nullable: self.networkProtection),
+
+            .weak(nullable: self.subscriptionProtocol),
 
             // Tab Suspension
             .weak(nullable: self.tabSuspension),

@@ -85,6 +85,7 @@ final class PairingV2Coordinator {
     private var hasRecoveryCodeWaitDeadlinePassed = false
     private var hasReportedJoinStatus = false
     private var lastReportedState: PairingV2State = .idle
+    private(set) var postPairingAuditLogPollTask: Task<Void, Never>?
     private(set) var completedRegisteredDevices: [RegisteredDevice]?
     private(set) var pendingRecoveryKey: SyncCode.RecoveryKey?
     private(set) var negotiatedVersion: PairingV2ProtocolVersion = .v2
@@ -385,6 +386,21 @@ final class PairingV2Coordinator {
 
         case .recoveryCodeDone(let message):
             commands = stateMachine.handle(.receivedRecoveryCodeDone(message.reason))
+            if message.reason == .success {
+                switch stateBeforeMessage {
+                case .hostWaitingForJoinStatus, .hostJoinOutcomeUnknown:
+                    // Check after pairing without blocking completion. If a poll is already running, normal Sync checks again.
+                    postPairingAuditLogPollTask = Task { [syncService] in
+                        do {
+                            _ = try await syncService.pollAuditLog()
+                        } catch {
+                            Logger.sync.error("Failed to poll the audit log after pairing: \(String(reflecting: error), privacy: .private)")
+                        }
+                    }
+                default:
+                    break
+                }
+            }
 
         case .bye(let message):
             commands = stateMachine.handle(.receivedBye(message.reason))

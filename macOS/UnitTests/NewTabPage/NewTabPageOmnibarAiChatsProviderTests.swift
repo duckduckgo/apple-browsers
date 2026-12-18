@@ -359,6 +359,9 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     func refreshUsageLimits(requestingWebView: WKWebView?) {}
     @MainActor func usageLimits() -> NewTabPageDataModel.OmnibarUsageLimits? { nil }
     @MainActor func dismissUsageLimits() {}
+    @MainActor func defaultModelNudgeInputShown(requestingWebView: WKWebView?) {}
+    @MainActor func defaultModelNudgeInputLeft() {}
+    @MainActor func defaultModelNudgeChatSubmitted(modelId: String?) {}
     @MainActor
     func selectUsageLimitsCta(modelId: String?) -> NewTabPageDataModel.OmnibarUsageLimitsCtaOutcome { .handled }
     var usageLimitsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
@@ -368,6 +371,9 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     func attachmentPrivacyDisclaimerShown(kind: NewTabPageDataModel.OmnibarAttachmentPrivacyKind) {}
     var attachmentPrivacyDisclaimerPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     @MainActor func launcherPromo() -> NewTabPageDataModel.OmnibarLauncherPromo? { nil }
+    @MainActor func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {}
+    @MainActor func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
+    @MainActor func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
     @MainActor func launcherPromoShown() {}
     @MainActor func selectLauncherPromoCta() {}
     @MainActor func dismissLauncherPromo() {}
@@ -381,8 +387,6 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var isReasoningEffortEnabled: Bool = false
     var selectedReasoningEffort: String?
     var selectedReasoningEffortPublisher: AnyPublisher<String?, Never> { Just(nil).eraseToAnyPublisher() }
-    var isVoiceChatAccessEnabled: Bool = false
-    var isVoiceChatAccessEnabledPublisher: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
     var showAskAiSuggestion: Bool = true
     var showAskAiSuggestionPublisher: AnyPublisher<Bool, Never> { Just(true).eraseToAnyPublisher() }
     var isAIChatDeletionEnabled: Bool = false
@@ -394,6 +398,9 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var showSuggestedPrompts: Bool = false
     var suggestedPromptsPromptCount: Int = 0
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var isPdfInspectionEnabled: Bool = false
     var isPastedTextEnabled: Bool = false
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
     var pastedTextConfigPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }

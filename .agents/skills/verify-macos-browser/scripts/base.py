@@ -255,7 +255,7 @@ def report(doc, base, change, base_m, change_m, m, evidence):
 
     shots = list(dict.fromkeys((change.shots if change else []) + base.shots)) + ["final.png"]
     sha, after_rev = m["base"]["sha"], m["change"]["revision"] or "?"
-    lines = [f"# Before and after: {doc.splitlines()[0]}", "", "## Verified", "", doc, "",
+    lines = [f"# Before and after: {doc.splitlines()[0]}", "", harness.claim_heading(m["verdict"]), "", doc, "",
              f"Before is the base revision `{sha[:12]}` (`{m['base']['ref']}`); after is this checkout "
              f"`{after_rev[:12]}`" + (" (uncommitted changes)" if m["change"]["dirty"] else "") + ".", "",
              "## Evidence", "", "Paths are relative to this report.", "", "| | Before | After |", "|---|---|---|",

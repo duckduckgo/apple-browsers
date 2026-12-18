@@ -118,6 +118,54 @@
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
+    "m_mac_aichat_ntp_attachment_error_shown": {
+        "description": "Fired when an attachment error becomes visible in the New Tab Page omnibar drawer (reported by the page; values the app does not know are sent as other)",
+        "owners": ["jotaemepereira"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Which error the drawer shows",
+                "enum": [
+                    "attachmentsUnavailable",
+                    "characterLimit",
+                    "fileLimit",
+                    "fileTooLarge",
+                    "fileTooManyPages",
+                    "fileUnreadable",
+                    "fileUnsupported",
+                    "imageLimit",
+                    "imageRead",
+                    "messageTooLong",
+                    "other",
+                    "pageRead",
+                    "promptLength",
+                    "screenshot",
+                    "tabLimit"
+                ]
+            },
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Why the error is shown",
+                "enum": [
+                    "capture_failed",
+                    "count_exceeded",
+                    "length_exceeded",
+                    "other",
+                    "size_exceeded",
+                    "unavailable",
+                    "unreadable",
+                    "unsupported_type"
+                ]
+            }
+        ]
+    },
     "m_mac_aichat_ntp_model_selected": {
         "description": "Fired when user selects a model from the New Tab Page model picker",
         "owners": ["tomasstrba"],

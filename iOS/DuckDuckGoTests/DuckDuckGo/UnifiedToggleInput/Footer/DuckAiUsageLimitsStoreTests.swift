@@ -39,6 +39,7 @@ final class DuckAiUsageLimitsStoreTests: XCTestCase {
         let sut = makeStore(storage: seededStorage(weeklyPercent: 80), isFeatureOn: false)
 
         XCTAssertNil(sut.makeWarningViewModel(modelSuggester: NullDuckAiModelSuggester(),
+                                              selectedModelId: { nil },
                                               isTrialEligible: { false },
                                               isFireMode: { false }))
     }
@@ -47,6 +48,7 @@ final class DuckAiUsageLimitsStoreTests: XCTestCase {
         let sut = makeStore(storage: nil)
 
         XCTAssertNil(sut.makeWarningViewModel(modelSuggester: NullDuckAiModelSuggester(),
+                                              selectedModelId: { nil },
                                               isTrialEligible: { false },
                                               isFireMode: { false }))
     }
@@ -140,6 +142,7 @@ final class DuckAiUsageLimitsStoreTests: XCTestCase {
     private func makeViewModel(storage: DuckAiNativeStorageHandling?,
                                isFireMode: Bool = false) -> DuckAiUsageWarningViewModel? {
         makeStore(storage: storage).makeWarningViewModel(modelSuggester: NullDuckAiModelSuggester(),
+                                                        selectedModelId: { nil },
                                                         isTrialEligible: { false },
                                                         isFireMode: { isFireMode })
     }

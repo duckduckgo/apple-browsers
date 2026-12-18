@@ -62,6 +62,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
     }
 
     private let onboardingCoordinator: NewTabPageOnboardingCoordinator
+    private let isFocussedState: Bool
 
     private lazy var borderView = StyledTopBottomBorderView()
 
@@ -85,7 +86,6 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
     var onViewDidAppear: (() -> Void)?
 
     init(isFocussedState: Bool,
-         openedAfterIdle: Bool = false,
          tab: Tab,
          interactionModel: FavoritesListInteracting,
          homePageMessagesConfiguration: HomePageMessagesConfiguration,
@@ -118,6 +118,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
                                                                tutorialSettings: tutorialSettings,
                                                                contextualContentProvider: contextualContentProvider,
                                                                unifiedToggleInputFeature: unifiedToggleInputFeature)
+        self.isFocussedState = isFocussedState
         self.associatedTab = tab
         self.appSettings = appSettings
         self.appWidthObserver = appWidthObserver
@@ -126,18 +127,15 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
         self.internalUserCommands = internalUserCommands
 
         newTabPageViewModel = NewTabPageViewModel(fireTab: tab.fireTab)
-        newTabPageViewModel.openedAfterIdle = openedAfterIdle
         favoritesModel = FavoritesViewModel(isFocussedState: isFocussedState,
                                             favoriteDataSource: FavoritesListInteractingAdapter(favoritesListInteracting: interactionModel),
                                             faviconLoader: faviconLoader,
                                             faviconsCache: faviconsCache)
-        let viewModel = newTabPageViewModel
         messagesModel = NewTabPageMessagesModel(homePageMessagesConfiguration: homePageMessagesConfiguration,
                                                 subscriptionDataReporter: subscriptionDataReporting,
                                                 messageActionHandler: remoteMessagingActionHandler,
                                                 imageLoader: remoteMessagingImageLoader,
-                                                pixelReporter: remoteMessagingPixelReporter,
-                                                isOpenedAfterIdle: { [weak viewModel] in viewModel?.openedAfterIdle ?? false })
+                                                pixelReporter: remoteMessagingPixelReporter)
 
         let pageView = NewTabPageView(isFocussedState: isFocussedState,
                                      narrowLayoutInLandscape: narrowLayoutInLandscape,
@@ -171,7 +169,6 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
 
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         newTabPageViewModel.escapeHatch = model
-        newTabPageViewModel.openedAfterIdle = (model != nil)
         messagesModel.refresh()
         updateBorderView()
     }
@@ -195,11 +192,6 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
     func setFocusedLogoFrame(_ frame: CGRect?) {
         guard newTabPageViewModel.focusedLogoFrame != frame else { return }
         newTabPageViewModel.focusedLogoFrame = frame
-    }
-
-    func setOpenedAfterIdle(_ openedAfterIdle: Bool) {
-        newTabPageViewModel.openedAfterIdle = openedAfterIdle
-        messagesModel.refresh()
     }
 
     func setChromeLayoutContext(isBorderSuppressed: Bool) {
@@ -257,7 +249,11 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
         isRemoteMessageSurfacePresented = true
         notifyRemoteMessageSurfaceChanged()
 
-        onboardingCoordinator.pageDidAppear()
+        // The focused favorites panel appears whenever the address bar's content view enters the window, even while
+        // hidden, so a dialog mounted there fires its impression and is marked seen without the user seeing it.
+        if !isFocussedState {
+            onboardingCoordinator.pageDidAppear()
+        }
 
         if !favoritesModel.isEmpty {
             borderView.insertSelf(into: view)

@@ -303,6 +303,16 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AIChatShareTests"
+               BuildableName = "AIChatShareTests"
+               BlueprintName = "AIChatShareTests"
+               ReferencedContainer = "container:LocalPackages/AIChatShare">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "InstallStatisticsTests"
                BuildableName = "InstallStatisticsTests"
                BlueprintName = "InstallStatisticsTests"

@@ -40,14 +40,12 @@ final class NewTabPageControllerStore {
 
     func page(for tab: Tab,
               isNewTab: Bool,
-              openedAfterIdle: Bool,
               daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         if !isNewTab, builder.usesRedesignedPage(for: tab), let page = pages.object(forKey: tab) {
             return page
         }
 
         let page = builder.makeNewTabPage(tab: tab,
-                                          openedAfterIdle: openedAfterIdle,
                                           daxDialogFactory: daxDialogFactory)
         pages.setObject(page as? RedesignedNewTabPageViewController, forKey: tab)
         return page

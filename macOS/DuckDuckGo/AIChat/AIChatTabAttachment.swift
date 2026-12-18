@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import AppKit
 import Foundation
 
@@ -33,13 +34,78 @@ struct AIChatTabAttachment: Identifiable {
     /// Resolved favicon for native rendering. `nil` when unavailable; the UI falls back to a
     /// generic page glyph in that case.
     let favicon: NSImage?
+    /// The read started when the user attached this tab; `nil` until one is started.
+    let pageRead: AIChatTabPageRead?
 
-    init(id: String, title: String, url: URL, favicon: NSImage?, instanceID: UUID = UUID()) {
+    init(id: String, title: String, url: URL, favicon: NSImage?, instanceID: UUID = UUID(), pageRead: AIChatTabPageRead? = nil) {
         self.id = id
         self.title = title
         self.url = url
         self.favicon = favicon
         self.instanceID = instanceID
+        self.pageRead = pageRead
+    }
+
+    func withPageRead(_ pageRead: AIChatTabPageRead) -> AIChatTabAttachment {
+        AIChatTabAttachment(id: id, title: title, url: url, favicon: favicon, instanceID: instanceID, pageRead: pageRead)
+    }
+}
+
+enum AIChatTabReadFailure: Error, Equatable {
+    case unreadable(PageContextExtractionOutcome.FailureReason)
+    case tooLarge
+    /// The tab is a PDF that a picked file with the same bytes would fail with this error.
+    case invalidFile(AIChatAttachmentValidator.FileValidationError)
+}
+
+extension AIChatTabReadFailure {
+    /// The `page_context_error_shown` values for the failure. Nil for a PDF that fails the picked-file checks: those report `fileValidationFailed`, and the pixel's `error` enum has no value for them.
+    /// Script and post failures are reported as `deserialize_failed`, the one value the Windows pixel has for a read that came back unusable.
+    var pageErrorPixel: (error: AIChatPageErrorPixelValue, reason: String)? {
+        switch self {
+        case .invalidFile: nil
+        case .tooLarge: (.fileTooLarge, "document_too_large")
+        case .unreadable(let reason):
+            switch reason {
+            case .timeout, .emptyContent, .noWebView, .tabEvicted, .documentUnavailable, .navigationFailed: (.cantReadPage, reason.rawValue)
+            default: (.cantReadPage, PageContextExtractionOutcome.FailureReason.deserializeFailed.rawValue)
+            }
+        }
+    }
+}
+
+/// A tab's page content, read once when it is attached so Send can reuse it.
+@MainActor
+final class AIChatTabPageRead {
+    typealias Outcome = Result<AIChatPageContextData, AIChatTabReadFailure>
+
+    /// Set before `value` returns, so a finished read can be checked without awaiting.
+    private(set) var outcome: Outcome?
+    /// Where the user picked this tab among other picks; `nil` for a read Send started.
+    let pickOrder: Int?
+    /// The user removed this tab, so Send ignores how its read ends.
+    var isCancelled = false
+    /// The PDF this read returned, which counts as a file; set before the read reports.
+    var file: AIChatAttachmentValidator.FileDescriptor?
+    private var task: Task<Outcome, Never>!
+
+    init(pickOrder: Int? = nil, _ read: @escaping @MainActor (AIChatTabPageRead) async -> Outcome) {
+        self.pickOrder = pickOrder
+        task = Task { [weak self] in
+            guard let self else { return .failure(.unreadable(.tabEvicted)) }
+            let outcome = await read(self)
+            self.outcome = outcome
+            return outcome
+        }
+    }
+
+    var value: Outcome {
+        get async { await task.value }
+    }
+
+    var succeeded: Bool {
+        if case .success = outcome { return true }
+        return false
     }
 }
 
@@ -53,6 +119,8 @@ extension AIChatTabAttachment: Equatable {
             && lhs.title == rhs.title
             && lhs.url == rhs.url
             && lhs.favicon === rhs.favicon
+            // A new read must reach the draft store, whose setter skips equal lists.
+            && lhs.pageRead === rhs.pageRead
     }
 }
 

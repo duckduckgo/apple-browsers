@@ -77,6 +77,10 @@ extension AddressBarUpdateButton {
         hostingView.translatesAutoresizingMaskIntoConstraints = false
         hostingView.setContentCompressionResistancePriority(.required, for: .horizontal)
         hostingView.setContentHuggingPriority(.required, for: .horizontal)
+        // With vertical tabs the bar sits in the transparent titlebar; its safe area would push the button below the bar.
+        if #available(macOS 13.3, *) {
+            hostingView.safeAreaRegions = []
+        }
         return hostingView
     }
 }

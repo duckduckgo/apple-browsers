@@ -137,7 +137,7 @@ extension AutofillLoginPromptViewController: AutofillLoginPromptViewModelDelegat
             dismiss(animated: true, completion: nil)
             let reason = reason
             PixelKit.fire(Pixel.Event.autofillLoginsFillLoginInlineAuthenticationDeviceDisplayed)
-            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason ) { success, error in
+            UserAuthenticator.evaluateDeviceOwnerAuthentication(using: context, localizedReason: reason) { success, error in
             
                 DispatchQueue.main.async {
                     if success {

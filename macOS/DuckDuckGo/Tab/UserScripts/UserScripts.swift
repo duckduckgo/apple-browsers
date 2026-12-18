@@ -59,6 +59,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
     let aiChatUserScript: AIChatUserScript?
     let pageContextUserScript: PageContextUserScript?
     let subscriptionUserScript: SubscriptionUserScript?
+    private(set) var stripeCheckoutNavigationHandler: StripeCheckoutNavigationHandling?
     let internalFeedbackUserScript: InternalFeedbackUserScript
     let historyViewUserScript: HistoryViewUserScript
     let serpSettingsUserScript: SERPSettingsUserScript?
@@ -69,27 +70,27 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
     let webTelemetryScript = WebTelemetryUserScript()
     let tabSuspensionScript = TabSuspensionUserScript()
     let segmentSkipSubfeature: SegmentSkipSubfeature
+    let selectionToolsSubfeature: SelectionToolsSubfeature
     /// `WebExtensionPageStubUserScript`, typed loosely because the class needs macOS 15.4.
     /// `nil` when web extensions are unavailable or the user is not an internal user.
     let webExtensionPageStubUserScript: UserScript?
 
-    private let contentScopePreferences: ContentScopePreferences
-
     // swiftlint:disable:next cyclomatic_complexity
     init(with sourceProvider: ScriptSourceProviding,
-         contentScopePreferences: ContentScopePreferences,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = NSApp.delegateTyped.duckAiNativeStorageHandler,
          segmentSkipPreferences: SegmentSkipPreferences = NSApp.delegateTyped.segmentSkipPreferences,
          segmentSkipSegmentsProvider: SegmentSkipSegmentsProvider = NSApp.delegateTyped.segmentSkipSegmentsProvider,
          segmentSkipPrefixList: SegmentSkipPrefixListManager = NSApp.delegateTyped.segmentSkipPrefixList,
+         selectionToolsConfigs: SelectionToolsConfigs = NSApp.delegateTyped.selectionToolsConfigs,
+         selectionSkillActions: SelectionSkillActions = NSApp.delegateTyped.selectionSkillActions,
          aiChatDebugURLSettings: (any KeyedStoring<AIChatDebugURLSettings>)? = nil) {
 
-        self.contentScopePreferences = contentScopePreferences
         let featureFlagger = sourceProvider.featureFlagger
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
                                                         isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
                                                         mayHaveSegments: segmentSkipPrefixList.mayHaveSegments(videoID:))
+        selectionToolsSubfeature = SelectionToolsSubfeature(configs: selectionToolsConfigs, skillActions: selectionSkillActions)
         if #available(macOS 15.4, *) {
             chromeWebStoreUserScript = ChromeWebStoreUserScript(serviceProvider: {
                 NSApp.delegateTyped.webExtensionManager?.chromeWebStore
@@ -169,41 +170,9 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         }
         homepageAiChatsProvider.storageUserScript = duckAiNativeStorageUserScript
 
-        let isGPCEnabled = sourceProvider.webTrackingProtectionPreferences.isGPCEnabled
-        let privacyConfig = sourceProvider.privacyConfigurationManager.privacyConfig
-        let sessionKey = sourceProvider.sessionKey ?? ""
-        let messageSecret = sourceProvider.messageSecret ?? ""
-        let currentCohorts = sourceProvider.currentCohorts ?? []
-        let themeVariant = Application.appDelegate.appearancePreferences.themeName.rawValue
-        let prefs = ContentScopeProperties(gpcEnabled: isGPCEnabled,
-                                           sessionKey: sessionKey,
-                                           messageSecret: messageSecret,
-                                           isInternalUser: sourceProvider.featureFlagger.internalUserDecider.isInternalUser,
-                                           debug: contentScopePreferences.isDebugStateEnabled,
-                                           featureToggles: ContentScopeFeatureToggles.supportedFeaturesOnMacOS(privacyConfig),
-                                           currentCohorts: currentCohorts,
-                                           themeVariant: themeVariant)
-        do {
-            // Native-only — Duck.ai gates on `supportsBrowserTools` and never reads this key.
-            // Windows found injecting it broke the aiChat message bridge, which is shared code.
-            let nativeOnlyFeatures = [PrivacyFeature.aiChatBrowserTools.rawValue]
-            let disableScriptSurrogateInjection = sourceProvider.webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
-            let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(
-                featureFlagger: sourceProvider.featureFlagger,
-                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue] + nativeOnlyFeatures)
-            let isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(
-                featureFlagger: sourceProvider.featureFlagger,
-                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures + nativeOnlyFeatures)
-            contentScopeUserScript = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: prefs, scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData, disableScriptSurrogateInjection: disableScriptSurrogateInjection), allowedNonisolatedFeatures: [PageContextUserScript.featureName, "webCompat", TrackerProtectionSubfeature.featureNameValue], privacyConfigurationJSONGenerator: configGenerator)
-            contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: prefs, scriptContext: .contentScopeIsolated, privacyConfigurationJSONGenerator: isolatedConfigGenerator)
-        } catch {
-            if let error = error as? UserScriptError {
-                error.fireLoadJSFailedPixelIfNeeded()
-            }
-            fatalError("Failed to initialize ContentScopeUserScript: \(error.localizedDescription)")
-        }
+        contentScopeUserScript = ContentScopeUserScript(source: sourceProvider.contentScopeSource,
+                                                        allowedNonisolatedFeatures: [PageContextUserScript.featureName, "webCompat", TrackerProtectionSubfeature.featureNameValue])
+        contentScopeUserScriptIsolated = ContentScopeUserScript(source: sourceProvider.contentScopeIsolatedSource)
 
         autofillScript = WebsiteAutofillUserScript(scriptSourceProvider: sourceProvider.autofillSourceProvider!)
 
@@ -284,6 +253,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         contentScopeUserScriptIsolated.registerSubfeature(delegate: pageObserverScript)
         contentScopeUserScriptIsolated.registerSubfeature(delegate: hoverUserScript)
         contentScopeUserScriptIsolated.registerSubfeature(delegate: segmentSkipSubfeature)
+        contentScopeUserScriptIsolated.registerSubfeature(delegate: selectionToolsSubfeature)
         if let chromeWebStoreUserScript {
             contentScopeUserScriptIsolated.registerSubfeature(delegate: chromeWebStoreUserScript)
         }
@@ -360,6 +330,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
                                                            wideEvent: Application.appDelegate.wideEvent,
                                                            pendingTransactionHandler: pendingTransactionHandler, flowPerformer: flowPerformer, requestValidator: DefaultScriptRequestValidator(subscriptionManager: subscriptionManager))
 
+        stripeCheckoutNavigationHandler = delegate as? StripeCheckoutNavigationHandling
         subscriptionPagesUserScript.registerSubfeature(delegate: delegate)
         userScripts.append(subscriptionPagesUserScript)
 
@@ -368,8 +339,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         userScripts.append(identityTheftRestorationPagesUserScript)
 
         let homepageSeedPersistor = HomepageSearchModeSeedUserDefaultsPersistor()
-        if sourceProvider.featureFlagger.isFeatureOn(.aiChatOnboardingToggleAffectsNtpAndDdg),
-           let pendingShowSearchModeToggle = homepageSeedPersistor.pendingShowSearchModeToggle {
+        if let pendingShowSearchModeToggle = homepageSeedPersistor.pendingShowSearchModeToggle {
             userScripts.append(HomepageSearchModeToggleSeedUserScript(showSearchModeToggle: pendingShowSearchModeToggle, onApplied: { applied in
                 if homepageSeedPersistor.pendingShowSearchModeToggle == applied {
                     homepageSeedPersistor.pendingShowSearchModeToggle = nil

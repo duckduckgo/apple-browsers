@@ -56,6 +56,7 @@ protocol BrowsingMenuEntryBuilding: AnyObject {
     func makeReloadEntry() -> BrowsingMenuEntry?
     func makeToggleProtectionEntry() -> BrowsingMenuEntry?
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry?
+    func makeHideToolbarEntry() -> BrowsingMenuEntry?
     func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry?
     func makeKeepSignInEntry() -> BrowsingMenuEntry?

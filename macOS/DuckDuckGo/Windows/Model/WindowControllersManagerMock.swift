@@ -119,6 +119,10 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
         showTabCalls.append(content)
     }
 
+    func showTab(with content: Tab.TabContent, in windowController: MainWindowController) {
+        targetedShowTabCalls.append((content, windowController))
+    }
+
     func openTab(_ tab: Tab, afterParentTab parentTab: Tab, selected: Bool) {
         openTabCalls.append(OpenTabCall(tab: tab, parentTab: parentTab, selected: selected))
     }
@@ -198,6 +202,14 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
         return aiChatEntryPointTargetToReturn
     }
 
+    var showAIChatSettingsInRegularWindowCalls: [AIChatOpenSettingsParams] = []
+
+    @MainActor
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget? {
+        showAIChatSettingsInRegularWindowCalls.append(params)
+        return aiChatEntryPointTargetToReturn
+    }
+
     /// Stubs `focusActiveVoiceSessionTab(inSourceCollection:)` for tests. When `true`, the tab
     /// opener short-circuits to "switch to existing tab" and skips opening a new one.
     var focusActiveVoiceSessionTabResult: Bool = false
@@ -212,6 +224,7 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
     }
 
     var showTabCalls: [Tab.TabContent] = []
+    private(set) var targetedShowTabCalls: [(content: Tab.TabContent, windowController: MainWindowController)] = []
     struct OpenTabCall: Equatable {
         let tab: Tab
         let parentTab: Tab

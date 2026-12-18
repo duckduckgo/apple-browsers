@@ -20,6 +20,20 @@ class TaskGidFromBodyTests(unittest.TestCase):
 
         self.assertEqual(gids, ["1220707808674818", "1220707808674818"])
 
+    def test_reads_the_task_gid_from_an_asana_line(self):
+        body = "Asana: https://app.asana.com/1/137249556945/project/1201037661562251/task/1220707808674818\n\n### Description"
+
+        gid = assign.task_gid_from_body(body)
+
+        self.assertEqual(gid, "1220707808674818")
+
+    def test_skips_an_empty_asana_line_for_a_linked_task_issue_url_line(self):
+        body = "Asana:\nTask/Issue URL: https://app.asana.com/0/0/1220707808674818/f\nTech Design URL:"
+
+        gid = assign.task_gid_from_body(body)
+
+        self.assertEqual(gid, "1220707808674818")
+
     def test_returns_none_without_a_task_line(self):
         body = "### Description\nSee https://app.asana.com/0/0/1220707808674818/f"
 

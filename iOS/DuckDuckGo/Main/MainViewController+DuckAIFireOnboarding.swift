@@ -180,6 +180,9 @@ extension MainViewController {
         viewCoordinator.toolbarTabSwitcherView.alpha = locked ? 0.5 : 1
         viewCoordinator.toolbarTabSwitcherView.isUserInteractionEnabled = !locked
         swipeTabsCoordinator?.isEnabled = !locked
+        // iPad: lock the tab bar (tabs, New Tab, tab switcher, Duck.ai) and the Duck.ai Chats list, if shown.
+        tabsBarController?.setOnboardingControlsLocked(locked)
+        setIPadChatListSidebarLocked(locked)
         viewCoordinator.omniBar.barView.isUserInteractionEnabled = !locked
         viewCoordinator.omniBar.barView.menuButton.isUserInteractionEnabled = !locked
         viewCoordinator.omniBar.barView.alpha = locked ? 0.5 : 1
@@ -327,10 +330,9 @@ extension MainViewController {
     /// Presents the "Delete This Chat" fire confirmation sheet during Duck.ai onboarding.
     func presentDuckAIFireConfirmation() {
         let presenter = FireConfirmationPresenter()
-        let source: UIView = findFireButton() ?? viewCoordinator.toolbar
         presenter.presentFireConfirmation(
             on: self,
-            attachPopoverTo: source,
+            attachPopoverTo: fireConfirmationSource(),
             tabViewModel: tabManager.viewModelForCurrentTab(),
             pixelSource: FireRequest.Source.browsing,
             fireContext: .duckAIOnboarding,
@@ -387,7 +389,7 @@ extension MainViewController {
             } else {
                 self.runLegacyOnboardingTransition(snapshot: snapshot)
             }
-            self.newTabPageViewController?.onboardingCompleted()
+            self.completeNewTabPageOnboarding()
         }
     }
 

@@ -30,6 +30,27 @@ public struct AssistedOptOut: Codable, Equatable, Sendable {
         }
     }
 
+    /// The broker's listing being removed, as the attempt window describes it.
+    public struct Record: Equatable, Sendable {
+        public let name: String
+        /// The listing's first city and state, such as "Phoenix, AZ".
+        public let location: String?
+        public let age: String?
+
+        public init(name: String, location: String?, age: String?) {
+            self.name = name
+            self.location = location
+            self.age = age
+        }
+
+        public init?(_ profile: ExtractedProfile) {
+            guard let name = profile.name ?? profile.fullName, !name.isEmpty else { return nil }
+            self.init(name: name,
+                      location: profile.addresses?.first.map { "\($0.city), \($0.state)" },
+                      age: profile.age)
+        }
+    }
+
     /// What the dashboard shows for an entry. A running attempt tracks its own `AssistedAttemptPhase`,
     /// and `init(phase:isWindowKey:)` turns that into the state shown here.
     public enum State: String, Codable, Sendable {
@@ -43,6 +64,7 @@ public struct AssistedOptOut: Codable, Equatable, Sendable {
         case userInControl
         /// The opt-out request was sent to the broker.
         case submitted
+        case failed
     }
 
     /// Progress through the broker's opt-out steps, shown while the attempt runs. `index` counts from zero.
@@ -72,10 +94,27 @@ public struct AssistedOptOut: Codable, Equatable, Sendable {
 }
 
 public struct AssistedOptOutList: Codable, Equatable, Sendable {
-    public let optOuts: [AssistedOptOut]
+    public struct BrokerRecordCount: Codable, Equatable, Sendable {
+        public let url: String
+        public let recordCount: Int
 
-    public init(optOuts: [AssistedOptOut]) {
+        public init(url: String, recordCount: Int) {
+            self.url = url
+            self.recordCount = recordCount
+        }
+    }
+
+    public let optOuts: [AssistedOptOut]
+    /// How many records the list can ever hold across all brokers. `nil` means no cap.
+    public let assistedLimit: Int?
+    /// Records on each assisted broker that may hold a slot, whether or not they got one. Records the user marked as not them,
+    /// and records the broker dropped before any opt-out started, aren't counted.
+    public let brokers: [BrokerRecordCount]
+
+    public init(optOuts: [AssistedOptOut], assistedLimit: Int? = nil, brokers: [BrokerRecordCount] = []) {
         self.optOuts = optOuts
+        self.assistedLimit = assistedLimit
+        self.brokers = brokers
     }
 }
 
@@ -92,17 +131,18 @@ public enum AssistedAttemptPhase: Equatable, Sendable {
     case userTurn
     /// The run finished and sent the opt-out request.
     case submitted
+    /// The run stopped on an error it can't recover from. The window stays open so the user can try again.
+    case failed
 }
 
 public extension AssistedOptOut.State {
-    /// `ready` and `userTurn` both wait on the user. If the window is in front they are already on it (`userInControl`),
-    /// otherwise the dashboard has to bring them back (`needsUser`).
     init(phase: AssistedAttemptPhase, isWindowKey: Bool) {
         switch phase {
         case .ready, .userTurn: self = isWindowKey ? .userInControl : .needsUser
         case .queued: self = .waiting
         case .agentInControl: self = .agentInControl
         case .submitted: self = .submitted
+        case .failed: self = .failed
         }
     }
 }

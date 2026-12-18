@@ -128,6 +128,16 @@ final class AIChatViewController: NSViewController {
         aiTab.aiChat?.submitAIChatPageContext(.unavailable)
     }
 
+    /// A collect the user asked for produced nothing to attach: Duck.ai shows the error for `error`.
+    func setPageContextCollectionFailed(_ error: AIChatPageContextError) {
+        aiTab.aiChat?.submitAIChatPageContext(.collectionFailed(error))
+    }
+
+    /// Tells the user's read that a linked page still loading answers it later.
+    func setLinkedPageLoadingProvider(_ provider: @escaping () -> Bool) {
+        aiTab.aiChat?.aiChatUserScript?.handler.isLinkedPageLoadingProvider = provider
+    }
+
     public func submitSelectionContext(_ selection: AIChatSelectionContextData) {
         aiTab.aiChat?.submitAIChatSelectionContext(selection)
     }

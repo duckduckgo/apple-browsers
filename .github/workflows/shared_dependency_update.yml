@@ -214,7 +214,7 @@ jobs:
           TASK_URL: ${{ steps.create-asana-task.outputs.task_url }}
         run: |
           {
-            echo "Task/Issue URL: ${TASK_URL}"
+            echo "Asana: ${TASK_URL}"
             echo
             gh pr view "$PR_NUMBER" --json body --jq '.body'
           } | gh pr edit "$PR_NUMBER" --body-file -

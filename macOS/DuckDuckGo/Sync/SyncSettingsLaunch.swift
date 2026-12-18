@@ -17,18 +17,25 @@
 //
 
 final class SyncSettingsLaunch: Equatable {
-    let source: SyncDeviceButtonTouchpoint
-    private var wasConsumed = false
+    enum Reason {
+        case touchpoint(SyncDeviceButtonTouchpoint)
+        case deviceActivity(accountID: String)
+    }
+
+    private var reason: Reason?
 
     init(source: SyncDeviceButtonTouchpoint) {
-        self.source = source
+        reason = .touchpoint(source)
+    }
+
+    init(deviceActivityAccountID: String) {
+        reason = .deviceActivity(accountID: deviceActivityAccountID)
     }
 
     @MainActor
-    func consumeSource() -> SyncDeviceButtonTouchpoint? {
-        guard !wasConsumed else { return nil }
-        wasConsumed = true
-        return source
+    func consume() -> Reason? {
+        defer { reason = nil }
+        return reason
     }
 
     static func == (lhs: SyncSettingsLaunch, rhs: SyncSettingsLaunch) -> Bool {

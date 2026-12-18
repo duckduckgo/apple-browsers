@@ -448,7 +448,6 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         _ = try await manager.applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: disabled, isEligible: { true })
         XCTAssertEqual(installationStore.installedExtensions.first?.isDisabled, true)
         XCTAssertEqual(installationStore.installedExtensions.first?.isDisabledByUpdate, false)
-        XCTAssertFalse(manager.claimUpdatePermissionsPrompt(for: identifier))
         XCTAssertEqual(pixels.events, [.applied(.catalog(.bitwarden))])
     }
 
@@ -463,7 +462,6 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         await reopened.loadInstalledExtensions()
         XCTAssertEqual(installationStore.installedExtensions.first?.isDisabled, true)
         XCTAssertEqual(installationStore.installedExtensions.first?.isDisabledByUpdate, true)
-        XCTAssertTrue(reopened.claimUpdatePermissionsPrompt(for: identifier))
         XCTAssertEqual(pixels.events, [.disabled(.onePassword, version: "2.0")])
     }
 
@@ -585,22 +583,12 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         XCTAssertEqual(manager.updatePermissionRequest(for: identifier)?.permissions, [.storage, .tabs])
     }
 
-    func testUpdateTurnedOffAtLaunchClaimsItsPromptOnlyOnce() async throws {
-        try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
-        let manager = makeManager(enforcePermissions: true)
-        _ = try await manager.applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: original, application: .startup, isEligible: { true })
-
-        XCTAssertTrue(manager.claimUpdatePermissionsPrompt(for: identifier))
-        XCTAssertFalse(manager.claimUpdatePermissionsPrompt(for: identifier))
-    }
-
-    func testUpdateTurnedOffWhileTheBrowserIsOpenDoesNotClaimItsPrompt() async throws {
+    func testUpdateTurnedOffWhileTheBrowserIsOpenIsMarkedDisabledByUpdate() async throws {
         try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
         let manager = makeManager(enforcePermissions: true)
         _ = try await manager.applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: original, application: .whileInactive, isEligible: { true })
 
         XCTAssertEqual(installationStore.installedExtensions.first?.isDisabledByUpdate, true)
-        XCTAssertFalse(manager.claimUpdatePermissionsPrompt(for: identifier))
     }
 
     func testConsentRemovedDuringParsingCannotPromptOrUninstallTheSelectedPackage() async throws {
@@ -955,6 +943,18 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         await manager.loadInstalledExtensions()
         XCTAssertEqual(manager.context(for: identifier)?.webExtension.version, "1.0")
         XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path))
+        manager.unloadAllExtensions()
+    }
+
+    func testWhenFullLoadFollowsTheFireUnload_ThenTheLoadedStoreExtensionKeepsItsContext() async throws {
+        let manager = makeManager()
+        await manager.loadInstalledExtensions()
+        let loaded = try XCTUnwrap(manager.context(for: identifier))
+        manager.unloadEmbeddedExtensions()
+
+        await manager.loadInstalledExtensions()
+
+        XCTAssertTrue(manager.context(for: identifier) === loaded)
         manager.unloadAllExtensions()
     }
 

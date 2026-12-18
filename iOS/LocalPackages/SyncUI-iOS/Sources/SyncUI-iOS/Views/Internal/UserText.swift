@@ -37,25 +37,59 @@ public struct UserText {
     static let credentialsLimitExceededAction = NSLocalizedString("prefrences.sync.credentials-limit-exceeded-action", value: "Manage passwords…", comment: "Button title for sync credentials limits exceeded warning to go to manage passwords")
     static let creditCardsLimitExceededAction = NSLocalizedString("prefrences.sync.credit-cards-limit-exceeded-action", value: "Manage Credit Cards…", comment: "Button title for sync credit cards limits exceeded warning to go to manage credit cards")
     static func invalidBookmarksPresentDescription(_ invalidItemTitle: String, numberOfOtherInvalidItems: Int) -> String {
-        let message = NSLocalizedString("bookmarks.invalid.objects.present.description", bundle: Bundle.module, comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("bookmarks.invalid.objects.present.description", bundle: Bundle.module, comment: "Sync warning that some bookmarks are too long to sync. The first argument is the number of other sites affected; the second is the title of one bookmark.")
         return String(format: message, numberOfOtherInvalidItems, invalidItemTitle)
     }
 
     static func invalidCredentialsPresentDescription(_ invalidItemTitle: String, numberOfOtherInvalidItems: Int) -> String {
-        let message = NSLocalizedString("credentials.invalid.objects.present.description", bundle: Bundle.module, comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("credentials.invalid.objects.present.description", bundle: Bundle.module, comment: "Sync warning that some passwords are too long to sync. The first argument is the number of other sites affected; the second is the site of one password.")
         return String(format: message, numberOfOtherInvalidItems, invalidItemTitle)
     }
 
     static func invalidCreditCardsPresentDescription(_ invalidItemTitle: String, numberOfOtherInvalidItems: Int) -> String {
-        let message = NSLocalizedString("creditcards.invalid.objects.present.description", bundle: Bundle.module, comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("creditcards.invalid.objects.present.description", bundle: Bundle.module, comment: "Sync warning that some credit cards are too long to sync. The first argument is the number of other cards affected; the second is the name of one card.")
         return String(format: message, numberOfOtherInvalidItems, invalidItemTitle)
     }
 
     // Synced Devices
     static let syncedDevicesThisDeviceLabel = NSLocalizedString("synced.devices.this.device.label", bundle: Bundle.module, value: "This Device", comment: "Synced Devices - This Device Label")
 
+    // New devices card
+    static let newDevicesCardTitle = NSLocalizedString("sync.new-devices-card.title", bundle: Bundle.module, value: "New synced device", comment: "Title of the Sync settings card for one new device")
+    static let newDevicesCardPluralTitle = NSLocalizedString("sync.new-devices-card.plural-title", bundle: Bundle.module, value: "New synced devices", comment: "Title of the Sync settings card for multiple new devices")
+    static let newDevicesCardMessage = NSLocalizedString("sync.new-devices-card.message", bundle: Bundle.module, value: "%@ has been added to Sync & Backup.", comment: "Card message; placeholder is the new device's name")
+    static let newDevicesCardPluralMessage = NSLocalizedString("sync.new-devices-card.plural-message", bundle: Bundle.module, value: "%@ have been added to Sync & Backup.", comment: "Card message; placeholder is a formatted list of new device names")
+    static let newDevicesCardReview = NSLocalizedString("sync.new-devices-card.review", bundle: Bundle.module, value: "Review Activity", comment: "Button to open Device Activity from the new-device card")
+
+    static let newDevicesCardMore = NSLocalizedString("sync.new-devices-card.more", bundle: Bundle.module, value: "%d more", comment: "Last item in the device names list; placeholder is the number of additional devices")
+
     // Recovery Section
     static let recoverySectionHeader = NSLocalizedString("sync.settings.recovery.section.header", bundle: Bundle.module, value: "Recovery", comment: "Sync Settings - Recovery section header")
+
+    // Sync notification settings
+    static let syncNotificationsTitle = NSLocalizedString("sync.notifications.title", bundle: Bundle.module, value: "Notify on New Connections", comment: "Sync notification permission card title")
+    static let syncNotificationsSettingLabel = NSLocalizedString("sync.notifications.setting.label", bundle: Bundle.module, value: "Notify on New Connections", comment: "Sync notification setting label")
+    static let syncNotificationsDescription = NSLocalizedString("sync.notifications.description", bundle: Bundle.module, value: "Get notified whenever a new device is added to Sync & Backup.", comment: "Explains Sync notifications")
+    static let syncNotificationsEnable = NSLocalizedString("sync.notifications.enable", bundle: Bundle.module, value: "Enable Notifications", comment: "Button requesting notification permission")
+    static let syncNotificationsSettingsTitle = NSLocalizedString("sync.notifications.settings.title", bundle: Bundle.module, value: "Requires notification permission for DuckDuckGo", comment: "Title shown when notification permission was denied")
+    static let syncNotificationsSettingsMessage = NSLocalizedString("sync.notifications.settings.message", bundle: Bundle.module, value: "Enable notifications for DuckDuckGo in system Settings to turn on New Device Notifications.", comment: "Explains how to enable Sync notifications after permission was denied")
+    static let syncNotificationsOpenSettings = NSLocalizedString("sync.notifications.settings.open", bundle: Bundle.module, value: "Go to Settings…", comment: "Opens app notification settings")
+
+    // Device Activity
+    static let deviceActivityNotYetReviewed = NSLocalizedString("sync.device.activity.not.yet.reviewed", bundle: Bundle.module, value: "Not yet reviewed", comment: "Accessibility value for an unreviewed device activity row")
+    static let deviceActivityTitle = NSLocalizedString("sync.device.activity.title", bundle: Bundle.module, value: "Device Activity", comment: "Sync device activity screen and settings row title")
+    static let deviceActivityIntro = NSLocalizedString("sync.device.activity.intro", bundle: Bundle.module, value: "Recently synced or removed devices:", comment: "Description shown above device activity history")
+    static let deviceActivityOnlyThisDevice = NSLocalizedString("sync.device.activity.only.this.device", bundle: Bundle.module, value: "Only this device is synced", comment: "Empty activity state when only the current device is synced")
+    static let deviceActivityEmpty = NSLocalizedString("sync.device.activity.empty", bundle: Bundle.module, value: "You have no recent activity", comment: "Empty state shown when there is no device activity")
+    static let deviceActivityJustNow = NSLocalizedString("sync.device.activity.just.now", bundle: Bundle.module, value: "Just now", comment: "Activity timestamp for events less than a minute old")
+    static let deviceActivitySynced = NSLocalizedString("sync.device.activity.synced", bundle: Bundle.module, value: "Synced", comment: "Activity label for a device that synced")
+    static let deviceActivityRemoved = NSLocalizedString("sync.device.activity.removed", bundle: Bundle.module, value: "Removed", comment: "Activity label for a removed device")
+    static func deviceActivityRowTitle(action: String, deviceName: String) -> String {
+        let format = NSLocalizedString("sync.device.activity.row.title", bundle: Bundle.module,
+                                       value: "%1$@ - %2$@", comment: "Device Activity row title. First placeholder is the action and second is the device name.")
+        return String.localizedStringWithFormat(format, action, deviceName)
+    }
+    static let deviceActivityLoadError = NSLocalizedString("sync.device.activity.load.error", bundle: Bundle.module, value: "Device activity is temporarily unavailable", comment: "Error shown when device activity could not be loaded")
 
     // Auto-Restore
     static let autoRestoreSettingsRowLabel = NSLocalizedString("auto.restore.settings.row.label", bundle: Bundle.module, value: "Restore on App Reinstall", comment: "Auto-Restore Settings Row - Label")
@@ -77,18 +111,10 @@ public struct UserText {
     static let recoveringDataStatus = NSLocalizedString("recovering.data.status", bundle: Bundle.module, value: "Connecting...", comment: "Recovering Data Sheet - Status")
 
     // Camera View
-    static let cameraPermissionRequired = NSLocalizedString("camera.permission.required", bundle: Bundle.module, value: "Camera Permission is Required", comment: "Camera View - Permission Required")
-    static let cameraPermissionInstructions = NSLocalizedString("camera.permission.instructions", bundle: Bundle.module, value: "Please go to your device's settings and grant permission for this app to access your camera.", comment: "Camera View - Permission Instructions")
     static let cameraIsUnavailableTitle = NSLocalizedString("camera.is.unavailable.title", bundle: Bundle.module, value: "Camera is Unavailable", comment: "Camera View - Unavailable Title")
-    static let cameraGoToSettingsButton = NSLocalizedString("camera.go.to.settings.button", bundle: Bundle.module, value: "Go to Settings", comment: "Camera View - Go to Settings Button")
 
     // Remove Device View
-    static let removeDeviceTitle = NSLocalizedString("remove.device.title", bundle: Bundle.module, value: "Remove Device?", comment: "Remove Device View - Title")
     static let removeDeviceButton = NSLocalizedString("remove.device.button", bundle: Bundle.module, value: "Remove Device", comment: "Remove Device View - Button")
-    static func removeDeviceMessage(_ name: String) -> String {
-        let localized = NSLocalizedString("remove.device.message", bundle: Bundle.module, value: "\"%@\" will no longer be able to access your synced data.", comment: "Remove Device View - Message")
-        return String(format: localized, name)
-    }
 
     // Standard Buttons
     static let cancelButton = NSLocalizedString("cancel.button", bundle: Bundle.module, value: "Cancel", comment: "Standard Buttons - Cancel Button")
@@ -119,8 +145,6 @@ public struct UserText {
     static let simplifiedSyncStatusOn = NSLocalizedString("sync.simplified.status.on", bundle: Bundle.module, value: "On", comment: "Status label shown next to the title when Sync & Backup is enabled")
     static let simplifiedSyncStatusOff = NSLocalizedString("sync.simplified.status.off", bundle: Bundle.module, value: "Off", comment: "Status label shown next to the title when Sync & Backup is disabled")
     static let simplifiedManageDeviceStatusSynced = NSLocalizedString("sync.simplified.manage.device.status.synced", bundle: Bundle.module, value: "Synced", comment: "Status label shown under a device name on the manage device screen when the device is synced")
-    static let simplifiedManageDeviceRemoveFooter = NSLocalizedString("sync.simplified.manage.device.remove.footer", bundle: Bundle.module, value: "This device will no longer be able to access your synced data if you remove it.", comment: "Footer caption shown under the Remove Device button on the manage device screen")
-    static let simplifiedManageDeviceTurnOffFooter = NSLocalizedString("sync.simplified.manage.device.turn.off.footer", bundle: Bundle.module, value: "This device will no longer be able to access your synced data if this is turned off.", comment: "Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen")
     static func simplifiedManageDeviceRemoveFooter(_ name: String) -> String {
         let localized = NSLocalizedString("sync.simplified.manage.device.remove.footer.named", bundle: Bundle.module, value: "\"%@\" will no longer be able to access your synced data on other devices.", comment: "Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name")
         return String(format: localized, name)
@@ -160,12 +184,9 @@ public struct UserText {
     static let simplifiedDownloadRecoveryCodeButton = NSLocalizedString("sync.simplified.download.recovery.code.button", bundle: Bundle.module, value: "Download Recovery Code", comment: "Sync settings 'Download Recovery Code' button")
     static let simplifiedCopyRecoveryCodeButton = NSLocalizedString("sync.simplified.copy.recovery.code.button", bundle: Bundle.module, value: "Copy Recovery Code", comment: "Sync settings 'Copy Recovery Code' button")
     static let simplifiedRecoverySectionFooterFormat = NSLocalizedString("sync.simplified.recovery.section.footer", bundle: Bundle.module, value: "Use this code to restore your data if you lose access to this device. Sync & Backup data can’t be recovered after 18 months of inactivity. [Learn More](%@)", comment: "Sync settings data recovery section footer. %@ is replaced with the URL.")
-    static let simplifiedDeleteSyncDataButton = NSLocalizedString("sync.simplified.delete.sync.data.button", bundle: Bundle.module, value: "Turn Off Sync and Delete Server Data", comment: "Sync settings action button title to turn off sync and delete server data")
 
     // Simplified Sync Another Device Prompt
     static let simplifiedSyncThisDeviceOnly = NSLocalizedString("sync.simplified.this.device.only", bundle: Bundle.module, value: "Sync This Device Only", comment: "Button on the sync-setup prompt to enable Sync & Backup on the current device only, without pairing another device")
-    static let simplifiedSyncAnotherDeviceTitle = NSLocalizedString("sync.simplified.another.device.v2.title", bundle: Bundle.module, value: "Sync this device with a nearby computer.", comment: "Title on the sync-setup prompt asking whether to sync with another device or just this device")
-    static let simplifiedSyncAnotherDeviceBody = NSLocalizedString("sync.simplified.another.device.v2.body", bundle: Bundle.module, value: "We’ll help you sync your devices.", comment: "Body on the sync-setup prompt explaining the sync-another-device option")
     static let simplifiedSyncAnotherDeviceImprovedTitle = NSLocalizedString("sync.simplified.another.device.v3.title", bundle: Bundle.module, value: "Do you have another device nearby? Sync your devices.", comment: "Title on the sync-setup prompt asking whether to sync with another device or just this device")
     static let simplifiedSyncAnotherDeviceImprovedBody = NSLocalizedString("sync.simplified.another.device.v3.body", bundle: Bundle.module, value: "Don’t have another device right now? Sync this device only and sync with another one later.", comment: "Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later")
     static let simplifiedRecoveryCodeLabel = NSLocalizedString("sync.simplified.recovery.code.label", bundle: Bundle.module, value: "Recovery Code", comment: "Label above the recovery code on the recover-your-data screen")
@@ -189,9 +210,8 @@ public struct UserText {
     static let simplifiedScanTabScanQR = NSLocalizedString("sync.simplified.scan.v2.tab.scan.qr", bundle: Bundle.module, value: "Scan QR", comment: "Segmented control tab title for scanning a QR code")
     static let simplifiedScanTabEnterCode = NSLocalizedString("sync.simplified.scan.v2.tab.enter.code", bundle: Bundle.module, value: "Enter Code", comment: "Segmented control tab title for entering a code")
     static let simplifiedScanQRHeading = NSLocalizedString("sync.simplified.scan.v2.qr.heading", bundle: Bundle.module, value: "Scan QR code to sync.", comment: "Heading overlaid on the camera on the scan-QR tab")
-    static let simplifiedScanQROpenInstruction = NSLocalizedString("sync.simplified.scan.v2.qr.open.app", bundle: Bundle.module, value: "Open %@", comment: "First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it.")
     static let simplifiedScanQRAppName = NSLocalizedString("sync.simplified.scan.v2.qr.app.name", bundle: Bundle.module, value: "DuckDuckGo for Desktop", comment: "Name of the DuckDuckGo desktop app, inserted into the first scan-QR instruction (Open %@)")
-    static let pairingURLScanInstruction = NSLocalizedString("sync.pairing-url.scan.instruction", bundle: Bundle.module, value: "go to %@", comment: "Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder.")
+    static let pairingURLScanInstruction = NSLocalizedString("sync.pairing-url.scan.instruction", bundle: Bundle.module, value: "go to %@ to get the QR Code.", comment: "Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder.")
     static let pairingURLEnterCodeInstruction = NSLocalizedString("sync.pairing-url.enter-code.instruction", bundle: Bundle.module, value: "go to %@ and Copy Text Code.", comment: "Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder.")
     static let pairingURLShowCodeInstruction = NSLocalizedString("sync.pairing-url.show-code.instruction", bundle: Bundle.module, value: "go to %@ and scan this code:", comment: "QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder.")
     static let pairingURLScanHeading = NSLocalizedString("sync.pairing-url.scan.heading", bundle: Bundle.module, value: "Scan QR Code to Sync", comment: "Heading on the scan-QR tab and intro when pairing URL instructions are enabled")
@@ -202,8 +222,6 @@ public struct UserText {
     static let pairingURLShowCodeHeading = NSLocalizedString("sync.pairing-url.show-code.heading", bundle: Bundle.module, value: "Scan from another device", comment: "Heading above this device's QR code when pairing URL instructions are enabled")
     static let pairingURLShowCodeAppName = NSLocalizedString("sync.pairing-url.show-code.app-name", bundle: Bundle.module, value: "DuckDuckGo", comment: "App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon")
 
-    static let simplifiedScanQRStepsInstruction = NSLocalizedString("sync.simplified.scan.v2.qr.steps", bundle: Bundle.module, value: "and go to **Sync & Backup** › **Sync With Another Device**", comment: "Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color.")
-    static let simplifiedScanQRReadyButton = NSLocalizedString("sync.simplified.scan.v2.qr.ready.button", bundle: Bundle.module, value: "I’m Ready to Scan", comment: "Button on the scan-QR intro animation that dismisses the animation and reveals the camera")
     static let simplifiedScanQRInstruction = NSLocalizedString("sync.simplified.scan.v2.qr.instruction", bundle: Bundle.module, value: "On %@,\ngo to **Sync & Backup** › **Sync With Another Device**", comment: "Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break.")
     static let simplifiedScanQRGotItButton = NSLocalizedString("sync.simplified.scan.v2.qr.got.it.button", bundle: Bundle.module, value: "Got It", comment: "Button on the scan-QR intro animation card that dismisses the card and reveals the camera scanner")
     static let simplifiedCameraDeniedTitle = NSLocalizedString("sync.simplified.scan.v2.camera.denied.title", bundle: Bundle.module, value: "DuckDuckGo needs to access your camera.", comment: "Title on the scan-QR tab when camera access is denied")

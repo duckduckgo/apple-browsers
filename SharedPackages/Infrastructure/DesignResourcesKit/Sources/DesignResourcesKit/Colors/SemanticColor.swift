@@ -69,10 +69,12 @@ public enum DesignSystemColor {
     case accentTertiary
 
     // Brand Alt
+    case accentAltPrimary
     case accentAltGlowPrimary
     case accentAltContentPrimary
 
     // Container
+    case containerFillTertiary
     case containerBorderPrimary
 
     // Accent Brand

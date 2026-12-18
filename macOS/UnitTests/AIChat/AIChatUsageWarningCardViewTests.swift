@@ -32,7 +32,7 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
     func testWhenTheDisclaimerShowsAloneThenTheCardIsOneRow() {
         let card = AIChatUsageWarningCardView()
 
-        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: false)
+        card.updateForTermsOfService(sendButton: .ask, stacking: nil)
 
         XCTAssertTrue(card.isShowingTermsOfService)
         XCTAssertEqual(card.bandHeight, rowHeight)
@@ -42,7 +42,7 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
     func testWhenTheAttachmentNoticeStacksUnderTheDisclaimerThenTheCardIsTwoRows() {
         let card = AIChatUsageWarningCardView()
 
-        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: true)
+        card.updateForTermsOfService(sendButton: .ask, stacking: .attachmentPrivacy)
 
         XCTAssertTrue(card.isShowingTermsOfService)
         XCTAssertEqual(card.bandHeight, rowHeight * 2)
@@ -53,7 +53,7 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
     /// Once the terms are accepted, the attachment notice moves up to the card's only row.
     func testWhenTheAttachmentNoticeShowsAloneThenTheStackedRowIsDropped() {
         let card = AIChatUsageWarningCardView()
-        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: true)
+        card.updateForTermsOfService(sendButton: .ask, stacking: .attachmentPrivacy)
 
         card.updateForAttachmentPrivacy()
 
@@ -64,7 +64,7 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
 
     func testWhenAnotherMessageReplacesTheStackThenTheStackedRowIsDropped() {
         let card = AIChatUsageWarningCardView()
-        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: true)
+        card.updateForTermsOfService(sendButton: .ask, stacking: .attachmentPrivacy)
 
         card.update(with: DuckAiHighUsageModelNotice(modelId: "claude-opus-4-8", modelShortName: "Opus 4.8"))
 
@@ -79,7 +79,7 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
         var openedAttachmentPrivacy = 0
         card.onTermsOfServiceLink = { openedTermsOfService += 1 }
         card.onLearnMore = { openedAttachmentPrivacy += 1 }
-        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: true)
+        card.updateForTermsOfService(sendButton: .ask, stacking: .attachmentPrivacy)
 
         _ = card.textView(disclosureTextView(in: card), clickedOnLink: URL.aiChatPrivacyTerms, at: 0)
         _ = card.textView(stackedDisclosureTextView(in: card), clickedOnLink: URL.aiChatUploadFilesAndImagesPrivacy, at: 0)
@@ -91,7 +91,7 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
     /// Over the limit replaces the disclaimer, so an Ask click can't accept terms the user no longer sees.
     func testWhenThePromptIsOverTheLimitThenTheCardShowsTheExcessInPlaceOfTheDisclaimer() {
         let card = AIChatUsageWarningCardView()
-        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: true)
+        card.updateForTermsOfService(sendButton: .ask, stacking: .attachmentPrivacy)
 
         card.updateForPromptOverLimit(excess: 800)
 

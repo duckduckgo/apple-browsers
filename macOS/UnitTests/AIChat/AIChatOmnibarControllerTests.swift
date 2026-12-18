@@ -50,8 +50,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         mockDelegate = MockAIChatOmnibarControllerDelegate()
         mockTabOpener = MockAIChatTabOpener()
         featureFlagger = MockFeatureFlagger()
-        // The tab-attachment limit defaults on in production; reflect that baseline in the tests.
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
         searchPreferencesPersistor = AIChatMockSearchPreferencesPersistor()
         mockPreferences = MockAIChatPreferencesPersisting()
         mockModelsService = MockAIChatModelsProviding()
@@ -162,6 +160,62 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(mockDelegate.didRequestNavigationToURLCalled)
         XCTAssertNotNil(mockDelegate.lastNavigationURL)
         XCTAssertEqual(mockDelegate.lastNavigationURL?.host, "github.com")
+    }
+
+    // MARK: - Prompt suggestion pixels
+
+    func testWhenPromptIsSentAfterChipFilledInput_ThenSuggestionIsReportedEvenIfTextWasEdited() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("Summarize this file in French")
+        controller.submit()
+
+        XCTAssertEqual(reported, [PromptSuggestionRef(set: .file, id: "summarize")])
+        XCTAssertNil(controller.filledPromptSuggestion)
+    }
+
+    func testWhenTabSwitchesAwayAndBackOrCleanupRuns_ThenChipAttributionStaysWithTheDraft() {
+        let ref = PromptSuggestionRef(set: .file, id: "summarize")
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: ref)
+
+        tabCollectionViewModel.appendNewTab()
+        XCTAssertNil(controller.filledPromptSuggestion, "Tab 2's draft was not filled by a chip")
+        tabCollectionViewModel.select(at: .unpinned(0))
+        controller.cleanup()
+        tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.updateText("Summarize this file")
+
+        XCTAssertEqual(controller.filledPromptSuggestion, ref)
+        controller.submit()
+        XCTAssertEqual(reported, [ref])
+    }
+
+    func testWhenInputIsClearedAfterChipFilledIt_ThenPromptIsNotReportedAsFromSuggestion() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("")
+        controller.updateText("something else")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    func testWhenPromptIsTyped_ThenNoSuggestionIsReported() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.updateText("what is privacy")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
     }
 
     // MARK: - Terms of Service
@@ -951,7 +1005,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenSubmitWithTabAttachmentsAtCap_ThenSubmitProceeds() async {
         // At exactly the cap (3, not over), submit must proceed even with the picker enabled.
-        featureFlagger.enabledFeatureFlags = [.aiChatPageContext, .aiChatOmnibarAttachMoreTabs, .aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContext, .aiChatOmnibarAttachMoreTabs]
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-1"))
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-2"))
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-3"))
@@ -1145,7 +1199,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     // MARK: - Pasted text
 
     private func enablePasteText() {
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatOmnibarTools, .aiChatPasteText]
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools, .aiChatPasteText]
     }
 
     private var activeSharedState: AddressBarSharedTextState? {
@@ -1413,6 +1467,30 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(mockDelegate.didSubmitCalled)
         XCTAssertEqual(submittingTabState?.aiChatPastedTexts, [])
         XCTAssertEqual(otherTabState?.aiChatPastedTexts.map(\.content), [unsent])
+    }
+
+    func testWhileASubmitWaitsForAttachments_ThenTheEmptyInputIsMarkedAsSubmitting() async {
+        controller.updateText("hello there")
+        let waiting = expectation(description: "Submit waits for attachments")
+        var release: CheckedContinuation<Void, Never>?
+        controller.waitForAttachmentsReady = {
+            await withCheckedContinuation { continuation in
+                release = continuation
+                waiting.fulfill()
+            }
+        }
+
+        controller.submit()
+        await fulfillment(of: [waiting], timeout: 1)
+
+        XCTAssertEqual(controller.currentText, "")
+        XCTAssertTrue(controller.isSubmitting)
+
+        release?.resume()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+        XCTAssertFalse(controller.isSubmitting)
     }
 
     // MARK: - Prompt length limit
@@ -2266,22 +2344,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     // MARK: - Reasoning Effort Tests
 
-    func testWhenReasoningEffortFeatureFlagEnabled_ThenIsReasoningEffortEnabledIsTrue() {
-        // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
-
-        // Then
-        XCTAssertTrue(controller.isReasoningEffortEnabled)
-    }
-
-    func testWhenReasoningEffortFeatureFlagDisabled_ThenIsReasoningEffortEnabledIsFalse() {
-        // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = false
-
-        // Then
-        XCTAssertFalse(controller.isReasoningEffortEnabled)
-    }
-
     func testWhenUpdateSelectedReasoningEffort_ThenValueIsPersistedToPreferences() {
         // When
         controller.updateSelectedReasoningEffort(.low)
@@ -2375,7 +2437,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenModelSupportsBothMediumAndHigh_ThenPickerDropsMediumButValidationKeepsIt() async {
         // Given — model advertises both medium and high
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "dual-model", entityHasAccess: true, supportedReasoningEffort: [.low, .medium, .high])
         ]
@@ -2410,7 +2471,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — user previously picked `.medium`; model now advertises both medium and high.
         // The picker no longer surfaces `.medium` (high preferred), but the user's actual choice
         // must continue to flow through to the backend unchanged.
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "dual-model", entityHasAccess: true, supportedReasoningEffort: [.low, .medium, .high])
         ]
@@ -2430,7 +2490,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — picker dedup hides `.medium` in favor of `.high`, but the user's stored choice
         // is still `.medium`. The chip should render the bucket-equivalent picker effort so its
         // label/icon stay consistent with what's actually submitted.
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "dual-model", entityHasAccess: true, supportedReasoningEffort: [.low, .medium, .high])
         ]
@@ -2449,7 +2508,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsMinimalAndPickerDedupsToNone_ThenDisplayedEffortIsNone() async {
         // Given — symmetric to the medium/high case for the Fast bucket
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "fast-dual-model", entityHasAccess: true, supportedReasoningEffort: [.none, .minimal, .low])
         ]
@@ -2467,7 +2525,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsInPickerList_ThenDisplayedEffortMatchesStored() async {
         // Given — no dedup applies (model has only `.high`, not `.medium`)
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "high-model", entityHasAccess: true, supportedReasoningEffort: [.low, .high])
         ]
@@ -2484,7 +2541,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsNotSupportedByModel_ThenDisplayedEffortIsNil() async {
         // Given — stored effort the current model doesn't list at all
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "limited-model", entityHasAccess: true, supportedReasoningEffort: [.low])
         ]
@@ -2501,7 +2557,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenStoredEffortIsHigh_ThenHighIsSubmitted() async {
         // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "high-model", entityHasAccess: true, supportedReasoningEffort: [.low, .high])
         ]
@@ -2533,7 +2588,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenFeatureFlagEnabledAndEffortSupportedByModel_ThenEffectiveReasoningEffortReturnsSelection() async {
         // Given
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "reasoning-model", entityHasAccess: true, supportedReasoningEffort: [.none, .low, .medium])
         ]
@@ -2552,7 +2606,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — a free user with a persisted `.medium` effort that the model still *supports* but
         // that is gated to plus/pro (e.g. selected while on Plus, then lapsed to free). It survives
         // stale-effort cleanup (still supported), so the submit path must be the one to drop it.
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         setUserTier(nil)
         mockModelsService.modelsToReturn = [
             makeRemoteModel(
@@ -2584,7 +2637,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         // Given — same downgrade scenario: a free user with a persisted `.medium` the model still
         // supports but the tier can't access. The chip must not present a gated effort as selected;
         // it falls back to the accessible default (mirrors effectiveReasoningEffort).
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         setUserTier(nil)
         mockModelsService.modelsToReturn = [
             makeRemoteModel(
@@ -2609,18 +2661,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertNil(controller.displayedReasoningEffort)
     }
 
-    func testWhenFeatureFlagDisabled_ThenEffectiveReasoningEffortIsNilEvenIfSelected() {
-        // Given — user previously selected an effort while flag was on
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = false
-        mockPreferences.selectedReasoningEffort = "medium"
-
-        // Then — nothing is sent when the flag is off, even if a value is persisted
-        XCTAssertNil(controller.effectiveReasoningEffort)
-    }
-
     func testWhenImageGenerationModeActive_ThenEffectiveReasoningEffortIsNil() async {
         // Given — a valid persisted effort on a model that supports reasoning
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "reasoning-model", entityHasAccess: true, supportedReasoningEffort: [.low])
         ]
@@ -2638,7 +2680,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenPersistedEffortNotSupportedByCurrentModel_ThenEffectiveReasoningEffortIsNil() async {
         // Given — persisted "medium" but current model only lists "low"
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "limited-model", entityHasAccess: true, supportedReasoningEffort: [.low])
         ]
@@ -3114,7 +3155,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_freeUserWithoutAppStoreProducts_hidesGatedEfforts() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockSubscriptionManager.hasAppStoreProductsAvailable = false
         mockPreferences.selectedModelId = "reasoning-model"
@@ -3244,7 +3284,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_freeUserTrialEligible_gatedEffortHeadsTheTrialSection() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockPreferences.selectedModelId = "reasoning-model"
         await loadModels([gatedEffortModel()], tier: nil, trialEligible: true)
@@ -3265,7 +3304,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     /// Trial spent: a non-subscriber's gated efforts read as subscriber-only, not Pro-only — Plus
     /// unlocks them too, so keying the heading off the effort's own tier was wrong.
     func testReasoningPickerItems_freeUserTrialIneligible_headingNamesThePaidPlans() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockPreferences.selectedModelId = "reasoning-model"
         await loadModels([gatedEffortModel()], tier: nil, trialEligible: false)
@@ -3276,7 +3314,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_upsellOff_gatedEffortHasNoHeadingAndNoUpsell() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         // Upsell flag left off.
         mockPreferences.selectedModelId = "reasoning-model"
         await loadModels([gatedEffortModel()], tier: nil, trialEligible: true)
@@ -3290,7 +3327,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     }
 
     func testReasoningPickerItems_marksCurrentAccessibleEffortSelected() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarSubscriptionUpsell.rawValue] = true
         mockPreferences.selectedModelId = "reasoning-model"
         mockPreferences.selectedReasoningEffort = "low"
@@ -3520,8 +3556,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(controller.isOmnibarTabPickerEnabled, "The address bar must be unaffected")
     }
 
-    func testWhenSurfaceIsPromptBarThenCustomizeResponsesStaysOffEvenWithTheFlagOn() {
-        featureFlagger.featuresStub[FeatureFlag.aiChatCustomizeResponses.rawValue] = true
+    func testWhenSurfaceIsPromptBarThenCustomizeResponsesStaysOff() {
         let promptBarController = makePromptBarController(draftStore: EphemeralPromptDraftStore())
 
         XCTAssertFalse(promptBarController.isCustomizeResponsesEnabled)
@@ -3574,7 +3609,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     func testIsOmnibarScreenshotEnabledFollowsTheFlag() {
         XCTAssertFalse(controller.isOmnibarScreenshotEnabled)
 
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatOmnibarScreenshot]
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarScreenshot]
         XCTAssertTrue(controller.isOmnibarScreenshotEnabled)
     }
 
@@ -3775,7 +3810,6 @@ extension AIChatOmnibarControllerTests {
                                               usageLimitsStore: DuckAiUsageLimitsStore? = nil,
                                               userDefaultStorage: DuckAiNativeStorageHandler? = nil) -> AIChatOmnibarController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.modelsToReturn = [
             makeRemoteModel(id: "luna", supportedReasoningEffort: [.none, .high]),
             makeRemoteModel(id: "terra", supportedReasoningEffort: [.none, .high])
@@ -4067,7 +4101,6 @@ extension AIChatOmnibarControllerTests {
     }
 
     func testWhenNewChatDefaultIsOffAndModelsHaveNotLoaded_ThenSubmitSendsNoModelOrEffort() async {
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarReasoningEffort.rawValue] = true
         mockModelsService.errorToThrow = NSError(domain: "test", code: -1)
         controller.onOmnibarActivated()
         await waitForModels()
@@ -4106,6 +4139,143 @@ extension AIChatOmnibarControllerTests {
 
         XCTAssertEqual(mockPreferences.selectedModelId, "terra")
         XCTAssertEqual(tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.aiChatModelPick, .empty)
+    }
+}
+
+// MARK: - Default Model Nudge
+
+extension AIChatOmnibarControllerTests {
+
+    private func makeNudgeController(isBurner: Bool = false,
+                                     userDefaultStorage: DuckAiNativeStorageHandling? = try! DuckAiNativeStorageHandler(.memory()),
+                                     nudgeKeyValueStore: MockKeyValueStore = MockKeyValueStore()) -> AIChatOmnibarController {
+        featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
+        featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+        mockModelsService.modelsToReturn = [makeRemoteModel(id: "luna"), makeRemoteModel(id: "terra"), makeRemoteModel(id: "sol")]
+        mockModelsService.newChatDefaultToReturn = .model(id: "terra", reasoningEffort: nil)
+        return AIChatOmnibarController(
+            aiChatTabOpener: mockTabOpener,
+            surface: .addressBar,
+            draftSource: TabPromptDraftSource(tabCollectionViewModel: tabCollectionViewModel),
+            origin: WindowPromptOrigin(tabCollectionViewModel: tabCollectionViewModel),
+            pixelHandler: pixelHandler,
+            featureFlagger: featureFlagger,
+            searchPreferencesPersistor: searchPreferencesPersistor,
+            isBurner: isBurner,
+            preferences: mockPreferences,
+            modelsService: mockModelsService,
+            subscriptionManager: mockSubscriptionManager,
+            subscriptionUpsellPresenter: mockSubscriptionUpsellPresenter,
+            userDefaultModelStorage: userDefaultStorage,
+            defaultModelNudgeStore: DuckAiDefaultModelNudgeStore(keyValueStore: nudgeKeyValueStore)
+        )
+    }
+
+    private func openInput(_ controller: AIChatOmnibarController) async {
+        controller.onOmnibarActivated()
+        await waitForModels()
+    }
+
+    /// Sends a prompt on `modelId` and closes the input, as the window does once a prompt is submitted.
+    private func sendChat(on modelId: String, from controller: AIChatOmnibarController) async {
+        controller.updateSelectedModel(modelId)
+        controller.updateText("hello")
+        controller.submit()
+        await waitForModels()
+        controller.cleanup()
+    }
+
+    /// The card puts the nudge on screen whenever it should show.
+    private func showNudgeIfDue(_ controller: AIChatOmnibarController) -> Bool {
+        let shouldShow = controller.defaultModelNudge.shouldShow
+        controller.defaultModelNudge.displayChanged(isDisplayed: shouldShow)
+        return shouldShow
+    }
+
+    func testTheNudgeWeighsTheSelectedModelAgainstTheNewChatDefault() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .newChatDefault(modelId: "terra"))
+    }
+
+    func testWhenTheUserSetTheirOwnDefaultThenTheNudgeStaysAway() async throws {
+        let controller = makeNudgeController(userDefaultStorage: try makeUserDefaultStorage("luna"))
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
+    }
+
+    func testWithoutNativeStorageThenTheNudgeStaysAwayAsTheUsersDefaultCannotBeRead() async {
+        let controller = makeNudgeController(userDefaultStorage: nil)
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
+    }
+
+    func testWhenAChatWasSentOnAModelOtherThanTheDefaultThenPickingItForTheNextChatShowsTheNudge() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+
+        await openInput(controller)
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow, "The next chat starts on the default")
+        controller.updateSelectedModel("sol")
+
+        XCTAssertTrue(showNudgeIfDue(controller))
+    }
+
+    func testWhenTheInputIsHiddenWithTheNudgeUpThenItIsGoneOnReopen() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        // Esc and a click into the page.
+        controller.inputHidden()
+        await openInput(controller)
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
+    func testWhenTheUserMovesToAnotherTabWithTheNudgeUpThenItDoesNotFollow() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        tabCollectionViewModel.appendNewTab()
+        controller.updateSelectedModel("sol")
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
+    func testWhenTheNudgeIsSentWithItsChatThenThatChatDoesNotCount() async {
+        let nudgeStore = MockKeyValueStore()
+        let controller = makeNudgeController(nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        await sendChat(on: "sol", from: controller)
+
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
+    }
+
+    func testInAFireWindowThenChatsAreNotCounted() async {
+        let nudgeStore = MockKeyValueStore()
+        let controller = makeNudgeController(isBurner: true, nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+
+        await sendChat(on: "sol", from: controller)
+
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
     }
 }
 

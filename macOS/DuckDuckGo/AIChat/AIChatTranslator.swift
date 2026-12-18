@@ -22,6 +22,7 @@ import AIChat
 import BrowserServicesKit
 import Common
 import PixelKit
+import PrivacyConfig
 import WebKit
 
 /// This struct represents an object that's consumed by `AIChatTranslating` protocol and used to perform text translation.
@@ -50,19 +51,18 @@ extension AIChatTextTranslationRequest {
     /// Builds a request for `text` selected in `webView`, reading the site's eTLD and the selection's language.
     @MainActor
     static func make(text: String, in webView: WKWebView?, tld: TLD, source: AIChatSelectionActionSource) async -> AIChatTextTranslationRequest {
-        let websiteTLD: String? = {
-            guard let sourceTLD = tld.eTLD(forStringURL: webView?.url?.absoluteString ?? "") else { return nil }
-            return "." + sourceTLD
-        }()
-
         let sourceLanguage: String? = await webView?.currentSelectionLanguage
 
         return AIChatTextTranslationRequest(text: text,
                                             websiteURL: webView?.url,
                                             websiteTitle: webView?.title,
-                                            websiteTLD: websiteTLD,
+                                            websiteTLD: websiteTLD(for: webView?.url, tld: tld),
                                             sourceLanguage: sourceLanguage,
                                             source: source)
+    }
+
+    static func websiteTLD(for url: URL?, tld: TLD) -> String? {
+        tld.eTLD(forStringURL: url?.absoluteString ?? "").map { "." + $0 }
     }
 }
 
@@ -70,8 +70,11 @@ extension AIChatTextTranslationRequest {
 @MainActor
 protocol AIChatTranslating {
 
-    /// Handle text translation.
+    /// Handle text translation into the user's language.
     func translate(_ request: AIChatTextTranslationRequest)
+
+    /// Handle text translation into `targetLanguage`, a BCP 47 tag the user picked.
+    func translate(_ request: AIChatTextTranslationRequest, into targetLanguage: String)
 
     /// Translate and summarize the current page into the user's language.
     func translateCurrentPage() async
@@ -86,6 +89,8 @@ final class AIChatTranslator: AIChatTranslating {
     private let currentPageContextProvider: () -> PageContextProtocol?
     private let currentTabProvider: @MainActor () -> Tab?
     private let pageContentExtractor: @MainActor (Tab) async -> AIChatPageContextData?
+    private let featureFlagger: FeatureFlagger
+    private let translatePrompt: (_ targetLanguage: String) -> String
     private let aiChatConversationSourceHandler: AIChatConversationSourceHandler
 
     init(
@@ -96,6 +101,8 @@ final class AIChatTranslator: AIChatTranslating {
         currentPageContextProvider: @escaping () -> PageContextProtocol?,
         currentTabProvider: @escaping @MainActor () -> Tab?,
         pageContentExtractor: @escaping @MainActor (Tab) async -> AIChatPageContextData?,
+        featureFlagger: FeatureFlagger,
+        translatePrompt: @escaping (_ targetLanguage: String) -> String,
         aiChatConversationSourceHandler: AIChatConversationSourceHandler = Application.appDelegate.aiChatConversationSourceHandler
     ) {
         self.aiChatMenuConfig = aiChatMenuConfig
@@ -105,6 +112,8 @@ final class AIChatTranslator: AIChatTranslating {
         self.currentPageContextProvider = currentPageContextProvider
         self.currentTabProvider = currentTabProvider
         self.pageContentExtractor = pageContentExtractor
+        self.featureFlagger = featureFlagger
+        self.translatePrompt = translatePrompt
         self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
     }
 
@@ -114,16 +123,25 @@ final class AIChatTranslator: AIChatTranslating {
     /// translation will happen either in a tab sidebar or in a new tab.
     @MainActor
     func translate(_ request: AIChatTextTranslationRequest) {
+        translate(request, into: Self.userLanguage())
+    }
+
+    @MainActor
+    func translate(_ request: AIChatTextTranslationRequest, into targetLanguage: String) {
         guard aiChatMenuConfig.shouldDisplayTranslationMenuItem else {
             return
         }
 
-        let prompt = AIChatNativePrompt.translationPrompt(request.text,
-                                                          url: request.websiteURL,
-                                                          title: request.websiteTitle,
-                                                          sourceTLD: request.websiteTLD,
-                                                          sourceLanguage: request.sourceLanguage,
-                                                          targetLanguage: targetTranslationLanguage())
+        // As on Windows, the flag decides the payload here, so every entry point switches together.
+        let prompt = featureFlagger.isFeatureOn(.aiChatSidebarSkills)
+            ? AIChatNativePrompt.selectionQueryPrompt(translatePrompt(targetLanguage), text: request.text, url: request.websiteURL,
+                                                      pageContext: currentPageContextProvider())
+            : AIChatNativePrompt.translationPrompt(request.text,
+                                                   url: request.websiteURL,
+                                                   title: request.websiteTitle,
+                                                   sourceTLD: request.websiteTLD,
+                                                   sourceLanguage: request.sourceLanguage,
+                                                   targetLanguage: targetLanguage)
         pixelFiring?.fire(AIChatPixel.aiChatTranslateText(source: .init(request.source)), frequency: .dailyAndStandard)
         revealTranslation(prompt)
     }
@@ -148,11 +166,11 @@ final class AIChatTranslator: AIChatTranslating {
             return
         }
 
-        let prompt = AIChatNativePrompt.queryPrompt(Self.pageTranslationQuery(targetLanguage: targetTranslationLanguage()),
+        let prompt = AIChatNativePrompt.queryPrompt(Self.pageTranslationQuery(targetLanguage: Self.userLanguage()),
                                                     autoSubmit: true,
                                                     pageContext: .single(page))
         pixelFiring?.fire(AIChatPixel.aiChatTranslateText(source: .translateOffer), frequency: .dailyAndStandard)
-        revealTranslation(prompt)
+        revealTranslation(prompt, source: .translateOffer)
     }
 
     /// Sent to the model rather than shown in the UI, so it stays in English.
@@ -167,11 +185,11 @@ final class AIChatTranslator: AIChatTranslating {
     }
 
     @MainActor
-    private func revealTranslation(_ prompt: AIChatNativePrompt) {
+    private func revealTranslation(_ prompt: AIChatNativePrompt, source: AIChatSidebarOpenSource = .translation) {
         if !aiChatCoordinator.isChatPresentedForCurrentTab() {
             pixelFiring?.fire(
                 AIChatPixel.aiChatSidebarOpened(
-                    source: .translation,
+                    source: source,
                     shouldAutomaticallySendPageContext: aiChatMenuConfig.shouldAutomaticallySendPageContextTelemetryValue,
                     minutesSinceSidebarHidden: aiChatCoordinator.sidebarHiddenAtForCurrentTab()?.minutesSinceNow()
                 ),
@@ -184,11 +202,8 @@ final class AIChatTranslator: AIChatTranslating {
         aiChatCoordinator.revealChat(for: prompt)
     }
 
-    /// Return target translation language as BCP 47 code
-    private func targetTranslationLanguage() -> String {
-        appPreferredLanguage() ?? systemLanguage()
+    /// The user's language as a BCP 47 tag: the one Duck.ai translates into unless the user picks another.
+    static func userLanguage() -> String {
+        Locale.preferredLanguages.first ?? Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
     }
-
-    private let appPreferredLanguage = { Locale.preferredLanguages.first }
-    private let systemLanguage = { Locale.current.identifier.replacingOccurrences(of: "_", with: "-") }
 }

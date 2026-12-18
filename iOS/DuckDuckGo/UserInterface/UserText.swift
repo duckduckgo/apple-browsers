@@ -112,6 +112,13 @@ public struct UserText {
     public static let actionCopy = NSLocalizedString("action.title.copy", value: "Copy", comment: "Copy action")
     public static let actionCopyMessage = NSLocalizedString("action.title.copy.message", value: "URL copied", comment: "Floating message indicating URL has been copied")
     public static let actionShare = NSLocalizedString("action.title.share", value: "Share", comment: "Share action")
+    static let actionSaveImageToPhotos = NSLocalizedString("action.title.saveImageToPhotos", value: "Save to Photos", comment: "Image menu action for saving to the photo library")
+    static let actionOpenImageInNewTab = NSLocalizedString("action.title.openImageInNewTab", value: "Open Image in New Tab", comment: "Image menu action for opening the image address in a new tab")
+    static let imageMenuLoading = NSLocalizedString("imageMenu.loading", value: "Loading image", comment: "Accessibility label for a loading image attachment from the image menu")
+    static let imageMenuAttachFailed = NSLocalizedString("imageMenu.attachFailed", value: "Couldn’t attach image", comment: "Message shown when Duck.ai cannot attach an image from the image menu")
+    static let imageMenuLoadFailed = NSLocalizedString("imageMenu.loadFailed", value: "Couldn’t load the image", comment: "Message shown when an image menu action cannot retrieve the image")
+    static let imageMenuSaveFailed = NSLocalizedString("imageMenu.saveFailed", value: "Couldn’t save the image to Photos", comment: "Message shown when saving an image to the photo library fails")
+    static let linkMenuAttachmentFailed = NSLocalizedString("linkMenu.attachmentFailed", value: "Couldn’t attach the page", comment: "Message shown when Ask Duck.ai cannot attach the page from a link preview")
     public static let actionPrint = NSLocalizedString("action.title.print", value: "Print", comment: "Print action in the menu header")
     public static let actionPrintSite = NSLocalizedString("action.title.print.site", value: "Print", comment: "Print action in the menu list")
     public static let actionOpenAIChat = NSLocalizedString("action.title.duckai", value: "Duck.ai", comment: "Open AI Chat action in the menu list")
@@ -155,6 +162,7 @@ public struct UserText {
     public static let aiChatHistoryMenuChatProtection = NSLocalizedString("aiChat.history.menu.chatProtection", value: "Chat Protection", comment: "Menu item opening Duck.ai Chat Protection settings from the Duck.ai chat history list.")
     public static let aiChatHistorySearchAccessibilityLabel = NSLocalizedString("aiChat.history.search.a11y", value: "Search", comment: "Accessibility label for the search button in the Duck.ai chat history navigation bar.")
     public static let aiChatHistoryMenuAccessibilityLabel = NSLocalizedString("aiChat.history.menu.a11y", value: "More", comment: "Accessibility label for the overflow (three dots) menu button in the Duck.ai chat history navigation bar.")
+    public static let aiChatHistorySidebarNewTitle = NSLocalizedString("aiChat.history.sidebar.new", value: "New", comment: "Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image.")
     public static let aiChatHistorySidebarShowAccessibilityLabel = NSLocalizedString("aiChat.history.sidebar.show.a11y", value: "Show Chats", comment: "Accessibility label for the iPad Duck.ai button that opens the chats sidebar.")
     public static let aiChatHistorySidebarHideAccessibilityLabel = NSLocalizedString("aiChat.history.sidebar.hide.a11y", value: "Hide Chats", comment: "Accessibility label for the close button of the iPad Duck.ai chats sidebar.")
     public static let aiChatHistoryFireAllAccessibilityLabel = NSLocalizedString("aiChat.history.fireAll.a11y", value: "Delete All Chats", comment: "Accessibility label for the fire button that deletes every Duck.ai chat from the chats list.")
@@ -190,6 +198,8 @@ public struct UserText {
     public static let actionSaveBookmark = NSLocalizedString("action.title.save.bookmark", value: "Add Bookmark", comment: "Add to Bookmarks action")
     public static let actionSaveFavorite = NSLocalizedString("action.title.save.favorite", value: "Add Favorite", comment: "Add to Favorites action")
     public static let actionReportBrokenSite = NSLocalizedString("action.title.reportBrokenSite", value: "Report Broken Site", comment: "Report broken site action")
+
+    public static let actionHideToolbar = NSLocalizedString("action.title.hideToolbar", value: "Hide Toolbars", comment: "Browsing menu action to hide the browser toolbars")
     public static let actionSendInternalFeedback = NotLocalizedString("action.title.sendInternalFeedback", value: "Send Internal Feedback", comment: "Internal only — not localized")
     public static let actionSettings = NSLocalizedString("action.title.settings", value: "Settings", comment: "Settings action")
     public static let actionGenericEdit = NSLocalizedString("action.generic.edit", value: "Edit", comment: "Buton label for Edit action")
@@ -258,6 +268,34 @@ public struct UserText {
         "prompt.tab-termination-error-page.message",
         value: "This page stopped loading multiple times. Try reloading or send us feedback.",
         comment: "Error page message shown after repeated tab terminations")
+    public static let tabTerminationErrorPageKeepsCrashingTitle = NSLocalizedString(
+        "prompt.tab-termination-error-page.title-keeps-crashing",
+        value: "This page keeps crashing.",
+        comment: "Error page title shown after repeated tab terminations, when it offers to reload the page with our protection scripts off in embedded content")
+    public static let tabTerminationErrorPageTryReloadingMessage = NSLocalizedString(
+        "prompt.tab-termination-error-page.message-try-reloading-with-features-off",
+        value: "Try reloading with some browser features turned off.",
+        comment: "Error page message shown after repeated tab terminations, above the button that reloads the page with our protection scripts off in embedded content")
+    public static let tabTerminationErrorPageTrackerBlockingWillStayOn = NSLocalizedString(
+        "prompt.tab-termination-error-page.tracker-blocking-will-stay-on",
+        value: "Tracker blocking will stay on.",
+        comment: "Sentence appended to the error page message about reloading with some browser features turned off, shown only on sites where our protections are on")
+    public static let tabTerminationErrorPageReloadPageButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.reload-page",
+        value: "Reload Page",
+        comment: "Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations")
+    public static let tabTerminationErrorPageShareFeedbackButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.share-feedback",
+        value: "Share Feedback",
+        comment: "Error page button that opens site feedback, below the button that reloads the page with some browser features turned off")
+    public static let tabTerminationReloadSucceededToastMessage = NSLocalizedString(
+        "prompt.tab-termination.reload-succeeded-toast.message",
+        value: "Page load successful!",
+        comment: "Toast shown after a page that kept crashing was reloaded with our protection scripts off in embedded content")
+    public static let tabTerminationReloadSucceededToastDetailsButton = NSLocalizedString(
+        "prompt.tab-termination.reload-succeeded-toast.details",
+        value: "Details",
+        comment: "Toast button that opens the Privacy Dashboard after a page was reloaded with our protection scripts off in embedded content")
     public static let tabTerminationErrorPageReloadButton = NSLocalizedString(
         "prompt.tab-termination-error-page.reload",
         value: "Reload",
@@ -266,6 +304,8 @@ public struct UserText {
         "prompt.tab-termination-error-page.send-feedback",
         value: "Send Feedback",
         comment: "Button that opens site feedback after repeated tab terminations")
+    public static let offlineGamesPlayButton = NSLocalizedString("offline-games.play", value: "Play a game?", comment: "Button on the no-connection error page that opens games that work offline")
+    public static let offlineGamesTitle = NSLocalizedString("offline-games.title", value: "Games", comment: "Title of the screen that lists games that work offline")
 
     public static let failedToOpenExternally = NSLocalizedString("open.externally.failed", value: "The app required to open that link can’t be found", comment: "’Link’ is link on a website")
 
@@ -292,7 +332,7 @@ public struct UserText {
     public static let deleteBookmarkFolderAlertTitle = NSLocalizedString("bookmark.deleteFolderAlert.title", value: "Delete %@?", comment: "Delete bookmark folder alert title")
 
     public static func deleteBookmarkFolderAlertMessage(numberOfChildren: Int) -> String {
-        let message = NSLocalizedString("bookmark.deleteFolderAlert.message", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("bookmark.deleteFolderAlert.message", comment: "Alert message when deleting a bookmark folder. The number is how many items the folder contains.")
         return message.format(arguments: numberOfChildren)
     }
 
@@ -355,6 +395,7 @@ public struct UserText {
     public static let menuLastTab = NSLocalizedString("menuLastTab", value: "Last Tab", comment: "iPad menu bar command")
     public static let menuBack = NSLocalizedString("menuBack", value: "Back", comment: "iPad menu bar command")
     public static let menuForward = NSLocalizedString("menuForward", value: "Forward", comment: "iPad menu bar command")
+    public static let menuHome = NSLocalizedString("menuHome", value: "Home", comment: "iPad keyboard shortcut that opens the New Tab Page in the current tab")
     public static let menuClearTabsAndData = NSLocalizedString("menuClearTabsAndData", value: "Clear Tabs and Data", comment: "iPad menu bar command")
     public static let menuDuckAI = NotLocalizedString("menuDuckAI", value: "Duck.ai", comment: "iPad menu bar title. Feature name. Not translated")
     public static let menuOpenDuckAI = NSLocalizedString("menuOpenDuckAI", value: "Open Duck.ai", comment: "iPad Duck.ai menu bar command")
@@ -666,8 +707,13 @@ public struct UserText {
     public static let addWidgetTitle = NSLocalizedString("addWidget.title", value: "One tap to your favorite sites.", comment: "")
     public static let addWidgetDescription = NSLocalizedString("addWidget.description", value: "Get quick access to private search and the sites you love.", comment: "")
     public static let addWidgetSettingsFirstParagraph = NSLocalizedString("addWidget.settings.firstParagraph", value: "Long-press anywhere on the Home Screen until the apps jiggle", comment: "")
-    public static let addWidgetSettingsSecondParagraphiOS17 = NSLocalizedString("addWidget.settings.secondParagraph.%@", value: "Tap the plus %@ button.", comment: "Replacement string is a plus button icon.")
-    public static let addWidgetSettingsSecondParagraph = NSLocalizedString("addWidget.settings.secondParagraph", value: "Tap the **Edit** button, then choose **Add Widget**", comment: "")
+    public static var addWidgetSettingsSecondParagraph: String {
+        if #available(iOS 18, *) {
+            return NSLocalizedString("addWidget.settings.secondParagraph", value: "Tap the **Edit** button, then choose **Add Widget**", comment: "")
+        }
+        let format = NSLocalizedString("addWidget.settings.secondParagraph.%@", value: "Tap the plus %@ button.", comment: "The placeholder is the plus sign (+) on the button.")
+        return format.format(arguments: "+")
+    }
     public static let addWidgetSettingsThirdParagraph = NSLocalizedString("addWidget.settings.title", value: "Find and select **DuckDuckGo**. Then choose a widget.", comment: "")
 
     public static let actionSaveToDownloads = NSLocalizedString("downloads.alert.action.save-to-downloads", value: "Save to Downloads", comment: "Alert action for starting a file dowload")
@@ -700,7 +746,7 @@ public struct UserText {
     public static let actionGenericShow = NSLocalizedString("action.generic.show", value: "Show", comment: "Button label for a generic show action")
     public static let actionDownloads = NSLocalizedString("action.title.downloads", value: "Downloads", comment: "Downloads menu item opening the downlods list")
     public static func browsingMenuItemWithNewCount(name: String, count: Int) -> String {
-        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Browsing menu item label with a count of new items, such as Downloads, 2 new. The first argument is the menu item name, the second the number of new items.")
         return message.format(arguments: name, count)
     }
     public static let downloadsScreenTitle = NSLocalizedString("downloads.downloads-list.title", value: "Downloads", comment: "Downloads list screen title")
@@ -1247,19 +1293,19 @@ public struct UserText {
 
     public static let autofillLoginListToolbarDeleteAllButton = NSLocalizedString("autofill.logins.list.delete.all", value: "Delete All", comment: "Title for button to delete all saved autofill passwords")
     public static func autofillLoginListToolbarPasswordsCount(_ count: Int) -> String {
-        let message = NSLocalizedString("autofill.number.of.passwords", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.number.of.passwords", comment: "Number of saved passwords, shown in the toolbar of the passwords list.")
         return message.format(arguments: count)
     }
     public static func autofillDeleteAllPasswordsActionTitle(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.title", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.title", comment: "Title of the confirmation to delete passwords. The number is how many passwords will be deleted.")
         return message.format(arguments: count)
     }
     public static func autofillDeleteAllPasswordsActionMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.body", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.body", comment: "Message of the confirmation to delete passwords. Both numbers are how many passwords will be deleted.")
         return message.format(arguments: count, count)
     }
     public static func autofillDeleteAllPasswordsSyncActionMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.sync.confirmation.body", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.sync.confirmation.body", comment: "Message of the confirmation to delete passwords while Sync is on. Both numbers are how many passwords will be deleted.")
         return message.format(arguments: count, count)
     }
 
@@ -1267,7 +1313,7 @@ public struct UserText {
     public static let autofillDeleteAllPasswordsAuthenticationPromptButton = NSLocalizedString("autofill.logins.delete.all.authentication.prompt.button", value: "Authenticate Now", comment: "Title of button in prompt requiring authentication before all passwords are deleted")
     public static let autofillDeleteAllPasswordsAuthenticationReason = NSLocalizedString("autofill.logins.delete.all.authentication.reason", value: "Authenticate to confirm you want to delete all passwords", comment: "Reason for authentication when deleting all logins")
     public static func autofillAllPasswordsDeletedToastMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.completion", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.completion", comment: "Message shown after passwords are deleted. The number is how many were deleted.")
         return message.format(arguments: count)
     }
 
@@ -1334,11 +1380,6 @@ public struct UserText {
     public static let autofillLoginDetailsEditPasswordPlaceholder = NSLocalizedString("autofill.logins.details.edit.password-placeholder", value: "Password", comment: "Placeholder for password field on autofill login details")
     public static let autofillLoginDetailsEditURLPlaceholder = NSLocalizedString("autofill.logins.details.edit.url-placeholder", value: "example.com", comment: "Placeholder for url field on autofill login details")
 
-    public static let autofillLoginDetailsSaveDuplicateLoginAlertTitle = NSLocalizedString("autofill.logins.details.save-duplicate-alert.title", value: "Duplicate Password", comment: "Title for alert when attempting to save a duplicate login")
-    public static let autofillLoginDetailsSaveDuplicateLoginAlertMessage = NSLocalizedString("autofill.logins.details.save-duplicate-alert.message", value: "You already have a password saved for this username and website.", comment: "Message for alert when attempting to save a duplicate login")
-    public static let autofillLoginDetailsSaveDuplicateLoginAlertAction = NSLocalizedString("autofill.logins.details.save-duplicate-alert.action", value: "OK", comment: "Action text for alert when attempting to save a duplicate login")
-    public static let autofillLoginDetailsNoteRequiresDomainAlertTitle = NSLocalizedString("autofill.logins.details.missing-website-or-username-alert.title", value: "Website or Username Required", comment: "Title for alert when attempting to save a password that has neither a website nor a username")
-    public static let autofillLoginDetailsNoteRequiresDomainAlertMessage = NSLocalizedString("autofill.logins.details.missing-website-or-username-alert.message", value: "To save this password, enter a website or username.", comment: "Message for alert when attempting to save a password that has neither a website nor a username")
 
     public static let autofillNavigationButtonItemTitleClose = NSLocalizedString("autofill.logins.list.close-title", value: "Close", comment: "Title for close navigation button")
 
@@ -1418,8 +1459,12 @@ public struct UserText {
 
     // MARK: Sync
 
+    // Sync login notifications
+    public static let syncLoginNotificationTitle = NSLocalizedString("sync.login-notification.title", value: "Sync & Backup Activity", comment: "Title of the local notification for new Sync logins")
+    public static let syncLoginNotificationBody = NSLocalizedString("sync.login-notification.body", value: "A new device has been added to Sync & Backup.", comment: "Notification for one new Sync login")
+    public static let syncLoginNotificationPluralBody = NSLocalizedString("sync.login-notification.plural-body", value: "New devices have been added to Sync & Backup.", comment: "Notification for multiple new Sync logins in one poll")
+
     public static let syncUserUserAuthenticationReason = NSLocalizedString("sync.user.auth.reason", value: "Unlock device to set up Sync & Backup", comment: "Reason for auth when setting up Sync")
-    public static let syncDeleteAllConfirmAction = NSLocalizedString("sync.delete.all.confirm.action", value: "Delete Server Data", comment: "Caption for a button to delete Sync server data")
     public static let syncRemoveDeviceTitle = NSLocalizedString("sync.remove-device.title", value: "Remove Device?", comment: "Title of the dialog to remove device from Sync")
     public static func syncRemoveDeviceMessage(_ deviceName: String) -> String {
         let message = NSLocalizedString("sync.remove-device.message", value: "\"%@\" will no longer be able to access your synced data.", comment: "")
@@ -1447,8 +1492,6 @@ public struct UserText {
     public static let simplifiedSyncTurnOffAction = NSLocalizedString("sync.simplified.turn.off.action", value: "Turn Off", comment: "Alert button to confirm turning off sync")
     public static let simplifiedRecoveryCodeCopiedToast = NSLocalizedString("sync.simplified.recovery.code.copied.toast", value: "Recovery code copied", comment: "Toast message shown after copying recovery code to clipboard from settings")
     public static let simplifiedSyncSetupFailedToast = NSLocalizedString("sync.simplified.setup.failed.toast", value: "Couldn't enable Sync & Backup", comment: "Toast message shown when sync setup fails")
-    public static let simplifiedSyncDeleteAllConfirmTitle = NSLocalizedString("sync.simplified.delete.all.confirm.title", value: "Turn Off Sync & Backup and Delete Server Data?", comment: "Title of the dialog to confirm turning off sync and deleting server data")
-    public static let simplifiedSyncDeleteAllConfirmMessage = NSLocalizedString("sync.simplified.delete.all.confirm.message", value: "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server.", comment: "Message for the dialog to confirm turning off sync and deleting server data")
     public static let simplifiedSyncDataDeletedToast = NSLocalizedString("sync.simplified.data-deleted.toast", value: "Server Data Deleted", comment: "Toast message shown after synced server data is deleted")
 
     // MARK: Sync Errors
@@ -1522,9 +1565,6 @@ public struct UserText {
     public static let syncPromoPasswordsTitle = NSLocalizedString("sync.promo.passwords.title", value: "Sync & Back Up Your Passwords", comment: "Title for the Sync Promotion banner")
     public static let syncPromoCreditCardsTitle = NSLocalizedString("sync.promo.credit-cards.title", value: "Sync & Back Up Your Credit Cards", comment: "Title for the Sync Promotion banner")
     public static let syncPromoDataImportTitle = NSLocalizedString("sync.promo.data.import.title", value: "Sync & Back Up Your Data", comment: "Title for the Sync Promotion banner")
-    public static let syncPromoBookmarksMessage = NSLocalizedString("sync.promo.bookmarks.message", value: "No account needed. End-to-end encryption means nobody but you can see your bookmarks, not even us.", comment: "Message for the Sync Promotion banner when user has bookmarks that can be synced")
-    public static let syncPromoPasswordsMessage = NSLocalizedString("sync.promo.passwords.message", value: "No account needed. End-to-end encryption means nobody but you can see your passwords, not even us.", comment: "Message for the Sync Promotion banner when user has passwords that can be synced")
-    public static let syncPromoConfirmAction = NSLocalizedString("sync.promo.confirm.action", value: "Set Up Sync", comment: "Title for a button in the Sync Promotion banner to set up Sync")
     public static let syncPromoDismissAction = NSLocalizedString("sync.promo.dismiss.action", value: "No Thanks", comment: "Title for a button in the Sync Promotion banner to dismiss Sync promotion banner")
     public static let syncPromoBookmarksRedesignMessage = NSLocalizedString("sync.promo.bookmarks.redesign.message", value: "End-to-end encrypted. Nobody can see your bookmarks, not even us.", comment: "Message for the redesigned Sync Promotion banner on the Bookmarks screen")
     public static let syncPromoCloseAccessibilityLabel = NSLocalizedString("sync.promo.close.accessibility.label", value: "Dismiss sync promotion", comment: "Accessibility label for the close button on the Sync Promotion banner")
@@ -1749,6 +1789,7 @@ public struct UserText {
     public static let settingsText = NSLocalizedString("settings.text.size", value: "Default Text Zoom", comment: "Settings screen cell text for text size")
     public static let settingsAddressBarPosition = NSLocalizedString("settings.appearance.address.bar", value: "Address Bar Position", comment: "Settings screen cell text for addess bar position")
     public static let settingsHideTabBarWhileScrolling = NSLocalizedString("settings.appearance.hide.tab.bar.while.scrolling", value: "Hide Tab Bar While Scrolling", comment: "Settings screen toggle (iPad only) that hides the tab bar and address bar while scrolling")
+    public static let settingsShowHomeButton = NSLocalizedString("settings.appearance.show.home.button", value: "Show Home Button", comment: "Settings screen toggle (iPad only) that shows a Home button in the address bar, which opens a New Tab Page in the current tab")
     public static let settingsHideTabBarWhileScrollingFooter = NSLocalizedString("settings.appearance.hide.tab.bar.while.scrolling.footer", value: "Available on most websites. Duck.ai, maps, and games may keep the tab bar visible.", comment: "Footer (iPad only) shown below the Hide Tab Bar While Scrolling toggle, explaining where the behavior applies")
     public static let settingsFullURL = NSLocalizedString("settings.address.full.url", value: "Show Full Site Address", comment: "Settings screen cell title for toggling full URL visibility in address bar")
     public static let tabSwitcherShowTrackerCount = NSLocalizedString("settings.tab.switcher.show.tracker.count", value: "Show in Tabs Manager", comment: "Settings screen cell title for toggling tracker blocking animation in tabs manager")
@@ -1767,7 +1808,7 @@ public struct UserText {
     }()
 
     public static func tabSwitcherTrackerCountTitle(_ count: Int64) -> String {
-        let message = NSLocalizedString("tab.switcher.tracker.count.title", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("tab.switcher.tracker.count.title", comment: "Tab switcher title with the number of trackers blocked. The first argument selects the plural form; the second is the formatted number shown to the user.")
         let formattedCount = tabSwitcherTrackerCountFormatter.string(from: NSNumber(value: count)) ?? "\(count)"
         return String.localizedStringWithFormat(message, count, formattedCount)
     }
@@ -1795,7 +1836,7 @@ public struct UserText {
     public static let settingsAutomaticDataClearing = NSLocalizedString("settings.automatic.data.clearing.title", value: "Automatic Data Clearing", comment: "Settings row title for automatic data clearing")
     // MARK: Translations settings
     public static let settingsTranslations = NSLocalizedString("settings.translations", value: "Translations", comment: "Settings row and page title for web page translation")
-    public static let settingsTranslationsDescription = NSLocalizedString("settings.translations.description", value: "DuckDuckGo privately translates pages on your device in a few languages.", comment: "Translations settings header description")
+    public static let settingsTranslationsDescription = NSLocalizedString("settings.translations.description.accuracy", value: "DuckDuckGo privately translates pages on your device in a few languages. Translations may not always be accurate.", comment: "Translations settings header description")
     public static let settingsTranslationsAskToTranslate = NSLocalizedString("settings.translations.ask.to.translate", value: "Ask to Translate Pages", comment: "Translations settings toggle that shows the offer to translate a page")
     public static let settingsTranslationsAskToTranslateFooter = NSLocalizedString("settings.translations.ask.to.translate.footer", value: "You can also translate pages from the browser menu.", comment: "Footer below the Ask to Translate Pages toggle")
     public static let settingsTranslationsLanguagePacks = NSLocalizedString("settings.translations.language.packs", value: "Language Packs", comment: "Translations settings section header listing downloaded language packs")
@@ -1856,6 +1897,7 @@ public struct UserText {
     // Escape Hatch (Return to Tab Card)
     public static let escapeHatchShowAllTabs = NSLocalizedString("escapeHatch.showAllTabs.label", value: "Show All Tabs", comment: "Button in the Return to module header that opens the tab switcher")
     public static let escapeHatchReturnToLabel = NSLocalizedString("escapeHatch.returnTo.label", value: "Return to…", comment: "Label shown on the escape hatch card above the tab title")
+    public static let escapeHatchRedesignedReturnToLabel = NSLocalizedString("escapeHatch.returnTo.redesigned.label", value: "Return to", comment: "Label shown on the redesigned New Tab Page escape hatch card above the tab title")
     public static let escapeHatchReturnToAccessibilityLabelFormat = NSLocalizedString("escapeHatch.returnTo.accessibility.label", value: "Return to %@", comment: "Accessibility label for escape hatch card; %@ is the tab title")
     public static let escapeHatchReturnToWithSubtitleAccessibilityLabelFormat = NSLocalizedString("escapeHatch.returnTo.withSubtitle.accessibility.label", value: "Return to %@, %@", comment: "Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain")
     public static let escapeHatchAccessibilityHint = NSLocalizedString("escapeHatch.accessibility.hint", value: "Switches to this tab", comment: "Accessibility hint for the escape hatch card")
@@ -2078,6 +2120,8 @@ public struct UserText {
     public static var subscriptionTitle = NSLocalizedString("subscription.settings.title", value: "DuckDuckGo Subscription", comment: "Navigation bar Title for subscriptions")
     public static let subscriptionSubscribed = NSLocalizedString("subscription.subscribed", value: "Subscribed", comment: "Subtitle in header when subscribed")
     public static let subscriptionExpiring = NSLocalizedString("subscription.expiring", value: "Expiring", comment: "Subtitle in header when the subscription has been cancelled but is still active until it expires")
+    public static let subscriptionKeepSubscription = NSLocalizedString("subscription.keep.subscription", value: "Keep Subscription", comment: "Button in the header of an expiring subscription that turns renewal back on")
+    public static let subscriptionKeepSubscriptionLoading = NSLocalizedString("subscription.keep.subscription.loading", value: "Loading", comment: "Accessibility label for the Keep Subscription button while turning renewal back on is in progress")
     public static let subscriptionCloseButton = NSLocalizedString("subscription.close", value: "Close", comment: "Navigation Button for closing subscription view")
     public static let trialSubscription = NSLocalizedString("subscription.trial", value: "Free Trial Active", comment: "Subtitle in header when on a free trial subscription")
     public static let aiChatSubscriptionTitle = NSLocalizedString("subscription.duck.ai.title", value: "Duck.ai", comment: "Title of the setting page of Duck.ai")
@@ -2134,6 +2178,13 @@ public struct UserText {
                                           value: "Your subscription expired on %@",
                                           comment: "Subscription Expired Data. This reads as 'Your subscription expired on (date)'")
         return String(format: localized, expiration)
+    }
+
+    static func expiringSubscriptionHeaderInfo(expiryDate: String) -> String {
+        let localized = NSLocalizedString("subscription.expiring.header.caption",
+                                          value: "Your subscription will expire on %@.",
+                                          comment: "Text in the Subscription Settings header when the subscription has been cancelled but is still active until it expires. Parameter is the expiration date. This reads as 'Your subscription will expire on (date).'")
+        return String(format: localized, "\n" + expiryDate).replacingOccurrences(of: " \n", with: "\n")
     }
 
     static func renewingTrialSubscriptionInfo(billingPeriod: DuckDuckGoSubscription.BillingPeriod, renewalDate: String) -> String {
@@ -2591,6 +2642,12 @@ public struct UserText {
     public static let aiChatAttachmentFileEncrypted = NSLocalizedString("aichat.attachment.file.encrypted", value: "We can't read the files attached because at least one of them is encrypted.", comment: "Error message displayed when one or more attached files are encrypted and cannot be read")
     public static let aiChatAttachmentFileUnreadable = NSLocalizedString("aichat.attachment.file.unreadable", value: "We can't read one of the files attached. Please check that it isn't corrupted and try again.", comment: "Error message displayed when one or more attached files cannot be read")
     public static let aiChatAttachmentUnavailable = NSLocalizedString("aichat.attachment.unavailable", value: "Attachments are temporarily unavailable. Please try again later.", comment: "Generic fallback error message displayed when attachments cannot be validated because the backend-provided attachment limits are unavailable")
+    public static let aiChatAttachmentUnsupportedForSelectedModel = NSLocalizedString("aichat.attachment.unsupported.file.type.model", value: "This file type is not supported for the selected model.", comment: "Error under the Duck.ai input when the newly selected model can't take an attached file or image. The attachment is kept and returns when a model that supports it is selected.")
+    public static let aiChatModelPDFsNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.pdfs", value: "PDFs not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt")
+    public static let aiChatModelImagesNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.images", value: "Images not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt")
+    public static let aiChatModelFilesNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.files", value: "Files not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt")
+    public static let aiChatModelAttachmentsNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.attachments", value: "Attachments not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images")
+    public static let aiChatAttachPageUnreadable = NSLocalizedString("aichat.attach-page.unreadable", value: "This page can't be read. Try adding it again.", comment: "Error under the Duck.ai input when a page or tab the user attached couldn't be read, so nothing was attached.")
     public static let aiChatTextSelectionTitle = NSLocalizedString("duckai.text-selection.context-title", value: "Text selection", comment: "Generic title sent to Duck.ai for an attached text selection rather than a full web page")
     public static func aiChatTextSelectionWordCount(_ count: Int) -> String {
         let format = Bundle.main.localizedString(forKey: "duckai.text-selection.word-count", value: nil, table: nil)
@@ -2657,6 +2714,8 @@ public struct UserText {
     public static let aiChatEditReplaceResponseDisclaimer = NSLocalizedString("aichat.edit.replaceResponseDisclaimer", value: "Editing will replace the response with a new one.", comment: "Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response")
     public static let aiChatMultiTabPromotion = NSLocalizedString("aichat.multiTab.promotion", value: "New · Type “@” or tap the {attachment} icon to add a tab.", comment: "Multi-tab feature promotion. Keep {attachment} unchanged; it is replaced by an inline attachment icon. Keep the · separator; the text before its first occurrence is emphasized.")
     public static let aiChatMultiTabPromotionAttachment = NSLocalizedString("aichat.multiTab.promotion.attachment", value: "attachment", comment: "Spoken name of the inline attachment icon in the multi-tab feature promotion, used in the VoiceOver accessibility label.")
+    public static let aiChatDefaultModelNudgeFormat = NSLocalizedString("aichat.defaultModelNudge.format", value: "You can change your default model for all new chats in %@.", comment: "Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder.")
+    public static let aiChatDefaultModelNudgeSettings = NSLocalizedString("aichat.defaultModelNudge.settings", value: "Settings", comment: "Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker.")
     public static let aiChatAttachmentPrivacyNoticeFormat = NSLocalizedString("aichat.attachment.privacy.notice.format", value: "Files are automatically scanned for illegal content. Flagged chats have limited data retention. %@", comment: "Attachment privacy disclosure. %@ is the localized Learn more link; keep the placeholder and position it naturally in the sentence.")
     public static let aiChatAttachmentPrivacyNoticeLearnMore = NSLocalizedString("aichat.attachment.privacy.notice.learnMore", value: "Learn more", comment: "Link label inserted into the %@ placeholder in aichat.attachment.privacy.notice.format.")
     public static let aiChatHeaderRecentChatsAccessibilityLabel = NSLocalizedString("aichat.header.recentChats.a11y", value: "Recent chats", comment: "Accessibility label for the chat-list / recent-chats button in the Duck.ai tab header")
@@ -2691,6 +2750,12 @@ public struct UserText {
     public static let utiCreateImageModelSwitchTitle = NSLocalizedString("aichat.createImage.modelSwitch.title", value: "Now using %@", comment: "Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna'")
     public static let utiCreateImageModelSwitchSubtitle = NSLocalizedString("aichat.createImage.modelSwitch.subtitle", value: "%@ doesn't support image creation.", comment: "Subtitle of the Duck.ai input footer card explaining why the model was switched. %@ is the short name of the model the user had selected before, such as 'Mistral'")
     public static let utiCreateImageModelSwitchPrivacyPreservingSubtitle = NSLocalizedString("aichat.createImage.modelSwitch.privacyPreserving.subtitle", value: "%@ can't create images. Zero Provider Visibility won't apply until you switch back.", comment: "Subtitle of the Duck.ai input footer card shown when the model that was switched away from supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma'")
+
+    // MARK: - Duck.ai share sheet
+
+    public static let aiChatShareModelSwitchPrivacyPreservingSubtitle = NSLocalizedString("aichat.shareSheet.modelSwitch.privacyPreserving.subtitle", value: "%@ can't read these files. Zero Provider Visibility won't apply until you switch back.", comment: "Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma'")
+    public static let aiChatShareFilesNotAttached = NSLocalizedString("aichat.shareSheet.filesNotAttached", value: "Couldn’t attach files", comment: "Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read")
+
     public static let aiChatHeaderNewVoiceChatTitle = NSLocalizedString("aichat.header.plusMenu.newVoiceChat", value: "New Voice Chat", comment: "Title for the New Voice Chat row in the Duck.ai tab header Plus (+) menu")
     public static let aiChatHeaderNewImageTitle = NSLocalizedString("aichat.header.plusMenu.newImage", value: "New Image", comment: "Title for the New Image row in the Duck.ai tab header Plus (+) menu — opens Duck.ai in image generation mode")
     public static let aiChatHeaderNewTabTitle = NSLocalizedString("aichat.header.plusMenu.newTab", value: "New Tab", comment: "Title for the New Tab row in the Duck.ai tab header Plus (+) menu")
@@ -2897,6 +2962,8 @@ public struct UserText {
 
     // MARK: - AI Chat Welcome Message
     public static let aiChatWelcomeMessage = NSLocalizedString("duckai.welcome.message", value: "All chats are %@ private", comment: "Welcome message in Duck.ai contextual sheet. %@ is replaced by a shield icon.")
+    public static let aiChatFocusedWelcomeMessage = NSLocalizedString("duckai.focused-welcome.message", value: "All chats are %@", comment: "Welcome above the Duck.ai input while it waits for a prompt. %@ is the underlined word from duckai.focused-welcome.private.")
+    public static let aiChatFocusedWelcomePrivate = NSLocalizedString("duckai.focused-welcome.private", value: "private", comment: "Underlined word completing duckai.focused-welcome.message: All chats are private.")
 
     // MARK: - AI Chat Quick Actions
     public static let aiChatQuickActionAskAboutPage = NSLocalizedString("duckai.quick.action.ask.about.page", value: "Ask about page", comment: "Title for the ask about page quick action chip in Duck.ai contextual sheet. Tapping attaches the current page content.")
@@ -3012,8 +3079,8 @@ public struct UserText {
 
             public enum AddressBarToggle {
                 public static let title = NSLocalizedString("onboarding.personalization.addressBarToggle.title", value: "Want new tabs to open with AI chat?", comment: "Title of the onboarding address bar toggle mode personalization screen.")
-                public static let footer = NSLocalizedString("onboarding.personalization.addressBarToggle.footer", value: "You can switch to Search with one tap", comment: "Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation.")
-                public static let primaryCTA = NSLocalizedString("onboarding.personalization.addressBarToggle.cta.primary", value: "Open tabs with AI chat", comment: "Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen.")
+                public static let footer = NSLocalizedString("onboarding.personalization.addressBarToggle.footer", value: "You can switch to Search with one tap.", comment: "Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation.")
+                public static let primaryCTA = NSLocalizedString("onboarding.personalization.addressBarToggle.cta.primary", value: "Open Tabs With AI Chat", comment: "Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen.")
                 public static let secondaryCTA = NSLocalizedString("onboarding.personalization.addressBarToggle.cta.secondary", value: "Not Now", comment: "Secondary button to dismiss the onboarding address bar toggle mode personalization screen.")
             }
 
@@ -3061,6 +3128,20 @@ public struct UserText {
             public static let message = NSLocalizedString("onboarding.skip.message", value: "Remember: you can delete all your tabs, history, and browsing data in two taps with the Fire Button 🔥", comment: "The message of the skip onboarding dialog popup.")
             public static let confirmSkipOnboardingCTA = NSLocalizedString("onboarding.skip.cta.confirmSkip", value: "Start Browsing", comment: "The title of the button to skip the onboarding and start browsing.")
             public static let resumeOnboardingCTA = NSLocalizedString("onboarding.skip.cta.resumeOnboarding", value: "Show Tutorial", comment: "The title of the button to resume the onboarding.")
+        }
+
+        public enum QuickSetup {
+            public static let title = NSLocalizedString("onboarding.quickSetup.title", value: "Welcome back!", comment: "Title of the onboarding screen for returning users that offers a few settings before they start browsing.")
+            public static let message = NSLocalizedString("onboarding.quickSetup.message", value: "Want to customize anything?", comment: "Message below the title of the onboarding screen for returning users that offers a few settings.")
+            public static let defaultBrowserRow = NSLocalizedString("onboarding.quickSetup.row.defaultBrowser", value: "Set DuckDuckGo as default", comment: "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.")
+            public static let addToDockRow = NSLocalizedString("onboarding.quickSetup.row.addToDock", value: "Add app to your Dock", comment: "Row on the returning-user onboarding screen that shows how to add the app to the dock.")
+            public static let addressBarPositionRow = NSLocalizedString("onboarding.quickSetup.row.addressBarPosition", value: "Address bar position", comment: "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.")
+            public static let addressBarModeRow = NSLocalizedString("onboarding.quickSetup.row.addressBarMode", value: "Address bar", comment: "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.")
+            public static let addressBarModeSearchAndAI = NSLocalizedString("onboarding.quickSetup.value.searchAndAI", value: "Search & AI", comment: "Value of the Address bar row when the address bar offers both search and Duck.ai.")
+            public static let addressBarModeSearchOnly = NSLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
+            public static let addressBarPositionSheetTitle = NSLocalizedString("onboarding.quickSetup.addressBarPosition.title", value: "Where do you want your address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user picks the address bar position, top or bottom.")
+            public static let addressBarPositionSheetFootnote = NSLocalizedString("onboarding.quickSetup.addressBarPosition.footnote", value: "You can make changes in Settings > Appearance.", comment: "Note below the address bar position choices on the returning-user onboarding screen. Settings > Appearance is where the position can be changed later.")
+            public static let addressBarModeSheetTitle = NSLocalizedString("onboarding.quickSetup.addressBarMode.title", value: "Want Search & AI chat in the address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user chooses between search only and a toggle between search and Duck.ai in the address bar.")
         }
 
         public enum BrowsersComparison {
@@ -3601,7 +3682,7 @@ public struct UserText {
     }
 
     public static let translationDownloadSheetTitle = NSLocalizedString("translation.download-sheet.title.language-pack", value: "Download Language Pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device")
-    public static let translationDownloadSheetMessage = NSLocalizedString("translation.download-sheet.message.this-language", value: "This one-time download lets you translate pages in this language privately on your device.", comment: "Explains the language pack download in the translation sheet; the language is named on the line below")
+    public static let translationDownloadSheetMessage = NSLocalizedString("translation.download-sheet.message.privately", value: "This one-time download lets you translate pages privately on your device.", comment: "Explains the language pack download in the translation sheet; the language is named on the line below")
 
     public static func translationDownloadSheetLanguage(_ languages: String) -> String {
         let message = NSLocalizedString("translation.download-sheet.language", value: "Language: %@", comment: "Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English")
@@ -3621,8 +3702,9 @@ public struct UserText {
     public static let translationErrorRetry = NSLocalizedString("translation.error.retry", value: "Retry", comment: "Button in the toast after a language pack download failed that tries the download again")
     public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Page couldn’t be translated", comment: "Toast when translating a web page failed before any of it was translated")
 
+    public static let translationMenuTranslatePage = NSLocalizedString("translation.menu.translate-page", value: "Translate Page", comment: "Browsing menu item that translates the current web page. The language it translates to is shown next to it")
     public static func translationMenuTranslate(language: String) -> String {
-        let message = NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change")
+        let message = NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change")
         return message.format(arguments: language)
     }
 

@@ -97,6 +97,18 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     @MainActor
     func dismissUsageLimits()
 
+    /// The page showed its Duck.ai input, which starts a prompt the default model nudge can show in.
+    @MainActor
+    func defaultModelNudgeInputShown(requestingWebView: WKWebView?)
+
+    /// The page loaded or left Duck.ai mode, which ends its prompt.
+    @MainActor
+    func defaultModelNudgeInputLeft()
+
+    /// A chat was sent on `modelId`, which counts toward the nudge's streak.
+    @MainActor
+    func defaultModelNudgeChatSubmitted(modelId: String?)
+
     /// `modelId` is set when the user picked a model, primary or from the chevron menu.
     @MainActor
     func selectUsageLimitsCta(modelId: String?) -> NewTabPageDataModel.OmnibarUsageLimitsCtaOutcome
@@ -122,6 +134,15 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     func launcherPromo() -> NewTabPageDataModel.OmnibarLauncherPromo?
 
     @MainActor
+    func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet)
+
+    @MainActor
+    func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String)
+
+    @MainActor
+    func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String)
+
+    @MainActor
     func launcherPromoShown()
 
     @MainActor
@@ -140,12 +161,6 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     /// `omnibar_onConfigUpdate` when the flag flips at runtime, keeping an open NTP in sync.
     var isAttachTabsEnabled: Bool { get }
     var isAttachTabsEnabledPublisher: AnyPublisher<Bool, Never> { get }
-
-    /// Whether the 1-click voice-chat affordance is currently enabled. Published so the client
-    /// can push an `omnibar_onConfigUpdate` when the underlying feature flag flips at runtime,
-    /// keeping an open NTP in sync without a reload.
-    var isVoiceChatAccessEnabled: Bool { get }
-    var isVoiceChatAccessEnabledPublisher: AnyPublisher<Bool, Never> { get }
 
     /// Whether the inline "Ask Duck.ai: <query>" entry should be shown in the NTP omnibar's
     /// suggestions dropdown. Mirrors the user's "Autocomplete suggestions" preference so the
@@ -194,6 +209,15 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
 
     /// Fires when the flag flips or the persisted count changes, so every open NTP re-reads the config.
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { get }
+
+    /// The prompt-suggestion chip sets, or nil when the chips may not show.
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? { get }
+
+    /// Fires when `promptSuggestions` may have changed, so every open NTP re-reads the config.
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> { get }
+
+    /// Whether the page may ask native to inspect picked PDFs (`enablePdfInspection`).
+    var isPdfInspectionEnabled: Bool { get }
 
     /// Whether the page turns long text pastes into pasted-text attachments (`enablePastedText`).
     var isPastedTextEnabled: Bool { get }

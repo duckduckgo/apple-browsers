@@ -52,7 +52,7 @@ public enum WebExtensionAPICompatibilityScript {
         // `window.chrome` are left alone. A bare `JSContext` in tests has no `location`.
         try {
             if (globalThis.location !== undefined && typeof globalThis.location.protocol === "string"
-                && globalThis.location.protocol !== "webkit-extension:") {
+                && globalThis.location.protocol !== "webkit-extension:" && globalThis.location.protocol !== "safari-web-extension:") {
                 return;
             }
         } catch (error) {

@@ -309,6 +309,48 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("new URL('webkit-extension://abc/').protocol === 'webkit-extension:'")
     }
 
+    // MARK: - RoboForm Navigation Transitions
+
+    func testWhenRoboFormGetsACommittedNavigation_ThenItReportsALinkTransitionUnlessWebKitGaveOne() throws {
+        try installFakeOnCommitted()
+        try declareManifest(Self.roboFormManifest)
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        fireCommits("{ tabId: 1, frameId: 0, url: 'https://example.com/' }",
+                    "{ tabId: 1, frameId: 0, url: 'https://example.com/', transitionType: 'typed', transitionQualifiers: ['from_address_bar'] }")
+
+        try assertTrue("committed[0].transitionType === 'link' && committed[0].transitionQualifiers.length === 0")
+        try assertTrue("committed[0].url === 'https://example.com/'")
+        try assertTrue("committed[1].transitionType === 'typed' && committed[1].transitionQualifiers[0] === 'from_address_bar'")
+        try assertTrue("chrome.webNavigation.onCommitted.hasListener(recordCommit) === true")
+        try assertTrue("commitFilters[0].url[0].hostEquals === 'example.com'")
+    }
+
+    func testWhenRoboFormRemovesItsCommitListener_ThenItNoLongerHearsNavigations() throws {
+        try installFakeOnCommitted()
+        try declareManifest(Self.roboFormManifest)
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        context.evaluateScript("chrome.webNavigation.onCommitted.removeListener(recordCommit);")
+
+        try assertTrue("chrome.webNavigation.onCommitted.hasListener(recordCommit) === false")
+        try assertTrue("commitListeners.length === 0")
+    }
+
+    func testWhenTheExtensionIsNotRoboForm_ThenCommittedNavigationsAreLeftAlone() throws {
+        try installFakeOnCommitted()
+        try declareManifest("{ homepage_url: 'https://example.com' }")
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        fireCommits("{ tabId: 1, frameId: 0, url: 'https://example.com/' }")
+
+        try assertTrue("committed[0].transitionType === undefined")
+        try assertTrue("commitListeners[0] === recordCommit")
+    }
+
     // MARK: - Proton Pass Feature Flags
 
     func testWhenProtonPassRequestsFeatureFlags_ThenTheRequestCarriesItsChromeIdentifier() throws {
@@ -591,6 +633,26 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try evaluateStubScript()
 
         try assertTrue("chrome.action.openPopup === originalOpenPopup")
+    }
+
+    func testWhenAFrameInAWebsiteHasAlarms_ThenBrowserHidesThemAndChromeKeepsThem() throws {
+        try installNamespaceWithAlarms(top: "{}")
+
+        try evaluateStubScript()
+
+        try assertTrue("browser.alarms === undefined")
+        try assertTrue("!('alarms' in browser)")
+        try assertTrue("browser.runtime === chrome.runtime")
+        try assertTrue("chrome.alarms === originalAlarms")
+    }
+
+    func testWhenThePageIsTheTopFrame_ThenBrowserAlarmsIsLeftAlone() throws {
+        try installNamespaceWithAlarms(top: "globalThis")
+
+        try evaluateStubScript()
+
+        try assertTrue("browser === chrome")
+        try assertTrue("browser.alarms === originalAlarms")
     }
 
     // MARK: - Background Page Relay
@@ -1877,6 +1939,75 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("createResult === 'resolved'")
     }
 
+    func testWhenAnOffscreenDocumentIsLoading_ThenGetContextsReportsItOnceItLoads() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+
+        try assertTrue("contexts === 'pending'")
+        context.evaluateScript("frame.listeners.load();")
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
+        try assertTrue("contexts[0].frameId === 0 && contexts[0].tabId === -1 && contexts[0].windowId === -1")
+    }
+
+    func testWhenTheLoadingOffscreenDocumentIsReplaced_ThenGetContextsReportsTheReplacementOnceItLoads() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+        try replaceOffscreenDocument()
+
+        context.evaluateScript("frame.listeners.load();")
+
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
+    }
+
+    func testWhenTheLoadedOffscreenDocumentIsReplacedRightAfter_ThenGetContextsReportsTheOneThatLoaded() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+
+        context.evaluateScript("""
+        frame.listeners.load();
+        Promise.resolve().then(function() {
+            chrome.offscreen.closeDocument();
+            chrome.offscreen.createDocument({ url: 'offscreen-document/index.html', reasons: ['CLIPBOARD'] });
+        });
+        """)
+
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].contextId === 'offscreen-1'")
+    }
+
+    func testWhenAnOffscreenDocumentIsReopened_ThenTheClosedDocumentsIdentifierFindsNothing() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        context.evaluateScript("chrome.offscreen.closeDocument();")
+        try createOffscreenDocument()
+        context.evaluateScript("frame.listeners.load();")
+
+        try getOffscreenContexts(filter: "{ contextIds: ['offscreen-1'] }")
+
+        try assertTrue("contexts.length === 0")
+    }
+
+    func testWhenGetContextsFiltersByTab_ThenTheOffscreenDocumentIsLeftOut() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        context.evaluateScript("frame.listeners.load();")
+
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'], tabIds: [17] }")
+
+        try assertTrue("contexts.length === 0")
+    }
+
     func testWhenAnOffscreenDocumentIsAlreadyOpen_ThenCreatingASecondOneIsRejected() throws {
         try installFakeDocument()
         try evaluateStubScript()
@@ -2491,10 +2622,25 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
+    private func getOffscreenContexts(filter: String) throws {
+        context.evaluateScript("""
+        var contexts = 'pending';
+        chrome.runtime.getContexts(\(filter)).then(function(result) { contexts = result; });
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Closes the offscreen document and opens another in the same task, the way an extension
+    /// replaces it, so nothing waiting on the first one runs in between.
+    private func replaceOffscreenDocument() throws {
+        try createOffscreenDocument(closingTheCurrentOne: true)
+    }
+
     /// Opens an offscreen document the way Bitwarden does, leaving the pending call in `createResult`
     /// and the appended iframe in `frame`.
-    private func createOffscreenDocument() throws {
+    private func createOffscreenDocument(closingTheCurrentOne: Bool = false) throws {
         context.evaluateScript("""
+        \(closingTheCurrentOne ? "chrome.offscreen.closeDocument();" : "")
         var createResult = 'pending';
         chrome.offscreen.createDocument({
             url: 'offscreen-document/index.html',
@@ -2623,6 +2769,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     private static let featureFlagsURL = "https://pass.proton.me/api/feature/v2/frontend"
 
+    private static let roboFormManifest = "{ externally_connectable: { matches: ['https://*.roboform.com/*', 'https://*.roboform.eu/*'] } }"
+
     /// The Chrome Web Store identifier of Proton Pass, derived from the key below.
     private static let protonPassIdentifier = "ghmbeldphafepmbegfdlkpapadhbakde"
 
@@ -2737,6 +2885,42 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
+    /// A `webNavigation.onCommitted` that keeps its listeners in `commitListeners`, like WebKit's.
+    private func installFakeOnCommitted() throws {
+        context.evaluateScript("""
+        var commitListeners = [];
+        var commitFilters = [];
+        chrome.webNavigation.onCommitted = {
+            addListener: function(listener, filter) {
+                commitListeners.push(listener);
+                commitFilters.push(filter);
+            },
+            removeListener: function(listener) {
+                commitListeners = commitListeners.filter(function(item) { return item !== listener; });
+            },
+            hasListener: function(listener) { return commitListeners.indexOf(listener) !== -1; }
+        };
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Registers `recordCommit` for `example.com`, which collects the details it gets in `committed`.
+    private func addRecordingCommitListener() throws {
+        context.evaluateScript("""
+        var committed = [];
+        function recordCommit(details) { committed.push(details); }
+        chrome.webNavigation.onCommitted.addListener(recordCommit, { url: [{ hostEquals: 'example.com' }] });
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Calls every `onCommitted` listener with each of `details`, JavaScript object literals, as WebKit does.
+    private func fireCommits(_ details: String...) {
+        for literal in details {
+            context.evaluateScript("commitListeners.forEach(function(listener) { listener(\(literal)); });")
+        }
+    }
+
     /// Gives the page the manifest `literal`, a JavaScript object literal.
     private func declareManifest(_ literal: String) throws {
         context.evaluateScript("chrome.runtime.getManifest = function() { return \(literal); };")
@@ -2839,6 +3023,18 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             }
             return Promise.resolve(nativeAnswer);
         };
+        """)
+        try assertNoExceptions()
+    }
+
+    /// WebKit's namespace with `alarms`, exposed as both `chrome` and `browser`, in a frame whose top
+    /// frame is `top`.
+    private func installNamespaceWithAlarms(top: String) throws {
+        context.evaluateScript("""
+        chrome.alarms = { create: function() {} };
+        var originalAlarms = chrome.alarms;
+        globalThis.browser = chrome;
+        var top = \(top);
         """)
         try assertNoExceptions()
     }

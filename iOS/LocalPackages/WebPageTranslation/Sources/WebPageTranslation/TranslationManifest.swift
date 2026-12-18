@@ -58,15 +58,16 @@ public struct TranslationManifest: Decodable, Equatable, Sendable {
         return manifest
     }
 
-    /// The pair's files as a ModelStore bundle. Each file is named after the last component of its path, without `.zst`.
+    /// The pair's files as a ModelStore bundle. Each file is named after its role, which stays the same across versions,
+    /// plus the extension of its path without `.zst`, since TranslateKit picks how to read a file by its extension.
     public func bundle(for pairID: String) -> ModelBundle? {
         guard let pair = models[pairID] else {
             return nil
         }
 
-        let files = pair.files.values
-            .map { file in
-                ModelFile(name: Self.name(of: file.path),
+        let files = pair.files
+            .map { role, file in
+                ModelFile(name: Self.name(of: role, path: file.path),
                           url: baseUrl.appendingPathComponent(file.path),
                           size: file.bytes,
                           sha256: file.sha256)
@@ -75,9 +76,10 @@ public struct TranslationManifest: Decodable, Equatable, Sendable {
         return ModelBundle(id: pairID, version: pair.version, files: files)
     }
 
-    static func name(of path: String) -> String {
-        let name = (path as NSString).lastPathComponent
-        return name.hasSuffix(".zst") ? String(name.dropLast(4)) : name
+    static func name(of role: String, path: String) -> String {
+        let decompressed = path.hasSuffix(".zst") ? String(path.dropLast(4)) : path
+        let pathExtension = (decompressed as NSString).pathExtension
+        return pathExtension.isEmpty ? role : "\(role).\(pathExtension)"
     }
 }
 
@@ -93,27 +95,23 @@ extension TranslationManifest.Pair {
         static let lexicalShortlist = "lexicalShortlist"
     }
 
-    /// The files of this pair installed in `folder`, as TranslateKit loads them.
-    public func modelSpec(in folder: URL) throws -> ModelSpec {
-        ModelSpec(sourceLang: sourceLanguage,
-                  targetLang: targetLanguage,
-                  modelPath: try installedPath(of: FileRole.model, in: folder),
-                  vocabPaths: try vocabPaths(in: folder),
-                  shortlistPath: try installedPath(of: FileRole.lexicalShortlist, in: folder))
-    }
-
-    /// The shared vocabulary, or the source's then the target's.
-    private func vocabPaths(in folder: URL) throws -> [String] {
-        if files[FileRole.vocab] != nil {
-            return [try installedPath(of: FileRole.vocab, in: folder)]
+    /// The files of this pair installed in `folder`, as TranslateKit loads them. Read from the folder, since the
+    /// installed version can differ from the one the manifest lists now.
+    public func modelSpec(in folder: URL) -> ModelSpec {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        func installedPath(of role: String) -> String {
+            let name = names.first { ($0 as NSString).deletingPathExtension == role } ?? role
+            return folder.appendingPathComponent(name).path
         }
-        return [try installedPath(of: FileRole.sourceVocab, in: folder),
-                try installedPath(of: FileRole.targetVocab, in: folder)]
-    }
 
-    private func installedPath(of role: String, in folder: URL) throws -> String {
-        guard let file = files[role] else { throw PageTranslatorError.missingFile(role) }
-        return folder.appendingPathComponent(TranslationManifest.name(of: file.path)).path
+        // The shared vocabulary, or the source's then the target's.
+        let hasSharedVocab = names.contains { ($0 as NSString).deletingPathExtension == FileRole.vocab }
+        return ModelSpec(sourceLang: sourceLanguage,
+                         targetLang: targetLanguage,
+                         modelPath: installedPath(of: FileRole.model),
+                         vocabPaths: hasSharedVocab ? [installedPath(of: FileRole.vocab)]
+                                                    : [installedPath(of: FileRole.sourceVocab), installedPath(of: FileRole.targetVocab)],
+                         shortlistPath: installedPath(of: FileRole.lexicalShortlist))
     }
 }
 

@@ -42,19 +42,23 @@ final class PageTranslationOfferProvider {
     private let settings: WebPageTranslationSettings
     private let deviceLanguages: () -> [String]
     private let asksToTranslate: () -> Bool
+    /// Shared with the tabs, which report what the user does with an offer.
+    let instrumentation: WebPageTranslationInstrumenting
 
     init(detector: PageLanguageDetector,
          manifest: @escaping () -> TranslationManifest?,
          capability: WebPageTranslationCapable,
          settings: WebPageTranslationSettings,
          deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
-         asksToTranslate: @escaping () -> Bool = { true }) {
+         asksToTranslate: @escaping () -> Bool = { true },
+         instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentation()) {
         self.detector = detector
         self.manifest = manifest
         self.capability = capability
         self.settings = settings
         self.deviceLanguages = deviceLanguages
         self.asksToTranslate = asksToTranslate
+        self.instrumentation = instrumentation
     }
 
     /// Read live, so turning the flag off remotely stops detection on the next page load.
@@ -76,10 +80,24 @@ final class PageTranslationOfferProvider {
             return nil
         }
 
+        guard let sample = await sample(in: webView) else {
+            return nil
+        }
+        return await decision(forSample: sample)
+    }
+
+    /// The language the page reads in now, without the offer rules or their pixels; nil when it's unclear.
+    func pageLanguage(in webView: WKWebView) async -> String? {
+        guard let sample = await sample(in: webView) else {
+            return nil
+        }
+        return await detector.detectLanguage(of: sample)
+    }
+
+    private func sample(in webView: WKWebView) async -> String? {
         let script = "(() => (document.body?.innerText ?? '').slice(0, \(settings.sampleLength)))()"
         do {
-            let sample = try await webView.evaluateJavaScript(script, contentWorld: .defaultClient) as? String
-            return await decision(forSample: sample ?? "")
+            return try await webView.evaluateJavaScript(script, contentWorld: .defaultClient) as? String ?? ""
         } catch {
             Logger.webPageTranslation.error("Reading the page sample failed: \(error.localizedDescription, privacy: .public)")
             return nil
@@ -111,6 +129,14 @@ final class PageTranslationOfferProvider {
         let language = await detector.detectLanguage(of: sample)
         let decision = manifest.offerDecision(detectedLanguage: language, deviceLanguages: deviceLanguages())
         Logger.webPageTranslation.info("Translation offer: \(String(describing: decision), privacy: .public)")
+        switch decision {
+        case .noOffer(.missingLanguage):
+            instrumentation.fire(.notOffered(reason: .missingLanguage, sourceLanguage: language))
+        case .noOffer(.unreliable):
+            instrumentation.fire(.notOffered(reason: .unreliable, sourceLanguage: nil))
+        case .banner, .menuOnly, .noOffer(.firstDeviceLanguage):
+            break
+        }
         return decision
     }
 }

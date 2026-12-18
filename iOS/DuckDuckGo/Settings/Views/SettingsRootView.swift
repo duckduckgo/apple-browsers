@@ -87,12 +87,18 @@ struct SettingsRootView: View {
                 .listRowBackground(Color(designSystemColor: .surfaceTertiary))
         }
         .navigationBarTitle(UserText.settingsTitle, displayMode: .inline)
-        .navigationBarItems(trailing: Button(UserText.navigationTitleDone) {
-            viewModel.onRequestDismissSettings?()
-        })
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                SettingsCloseButton {
+                    viewModel.onRequestDismissSettings?()
+                }
+                .accessibilityIdentifier("Settings.Button.Done")
+            }
+        }
         .accentColor(Color(designSystemColor: .textPrimary))
         .environmentObject(viewModel)
         .conditionalInsetGroupedListStyle()
+        .accessibilityIdentifier("Settings.List.Main")
         .onFirstAppear {
             viewModel.onFirstAppear()
         } subsequently: {
@@ -157,50 +163,31 @@ struct SettingsRootView: View {
             featureFlagger: featureFlagger
         )
         let subscriptionDebugSettings = SubscriptionDebugSettingsUserDefaultsPersistor(keyValueStore: viewModel.keyValueStore)
-        SubscriptionContainerViewFactory.makeSubscribeFlowV2(redirectURLComponents: redirectURLComponents,
-                                                             landingURL: landingURL,
-                                                             navigationCoordinator: subscriptionNavigationCoordinator,
-                                                             subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
-                                                             subscriptionFeatureAvailability: viewModel.subscriptionFeatureAvailability,
-                                                             subscriptionDataReporter: viewModel.subscriptionDataReporter,
-                                                             userScriptsDependencies: viewModel.userScriptsDependencies,
-                                                             tld: AppDependencyProvider.shared.storageCache.tld,
-                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
-                                                             dataBrokerProtectionViewControllerProvider: viewModel.dataBrokerProtectionViewControllerProvider,
-                                                             wideEvent: AppDependencyProvider.shared.wideEvent,
-                                                             featureFlagger: featureFlagger,
-                                                             isDebugOverlayEnabled: subscriptionDebugSettings.isDebugOverlayEnabled,
-                                                             performanceOptimizedPaywallsProvider: performanceOptimizedPaywallsProvider,
-                                                             onboardingKeyValueStore: viewModel.keyValueStore,
-                                                             meetsPIRLocaleRequirement: { viewModel.meetsLocaleRequirement },
-                                                             subscriptionExperimentAttributionProvider: DefaultSubscriptionExperimentAttributionProvider(featureFlagger: featureFlagger),
-                                                             onFlowEvent: nil,
-                                                             onRequestDuckAIChat: viewModel.onRequestOnboardingDuckAIChat)
+        let purchaseDependencies = SubscriptionPurchaseDependencies(
+            subscriptionDataReporter: viewModel.subscriptionDataReporter,
+            tld: AppDependencyProvider.shared.storageCache.tld,
+            isDebugOverlayEnabled: subscriptionDebugSettings.isDebugOverlayEnabled,
+            performanceOptimizedPaywallsProvider: performanceOptimizedPaywallsProvider,
+            onboardingKeyValueStore: viewModel.keyValueStore,
+            meetsPIRLocaleRequirement: { viewModel.meetsLocaleRequirement },
+            subscriptionExperimentAttributionProvider: DefaultSubscriptionExperimentAttributionProvider(featureFlagger: featureFlagger),
+            onFlowEvent: nil,
+            onRequestDuckAIChat: viewModel.onRequestOnboardingDuckAIChat)
+        SubscriptionContainerViewFactory.makeView(for: .subscribe(redirectURLComponents: redirectURLComponents, landingURL: landingURL, dependencies: purchaseDependencies),
+                                                  context: viewModel.subscriptionFlowContext,
+                                                  navigationCoordinator: subscriptionNavigationCoordinator)
     }
 
     @ViewBuilder func subscriptionPlanChangeFlowNavigationDestination(redirectURLComponents: URLComponents?) -> some View {
-        SubscriptionContainerViewFactory.makePlansFlowV2(redirectURLComponents: redirectURLComponents,
-                                                         navigationCoordinator: subscriptionNavigationCoordinator,
-                                                         subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
-                                                         subscriptionFeatureAvailability: viewModel.subscriptionFeatureAvailability,
-                                                         userScriptsDependencies: viewModel.userScriptsDependencies,
-                                                         internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
-                                                         dataBrokerProtectionViewControllerProvider: viewModel.dataBrokerProtectionViewControllerProvider,
-                                                         wideEvent: AppDependencyProvider.shared.wideEvent,
-                                                         featureFlagger: viewModel.featureFlagger)
+        SubscriptionContainerViewFactory.makeView(for: .plans(redirectURLComponents: redirectURLComponents),
+                                                  context: viewModel.subscriptionFlowContext,
+                                                  navigationCoordinator: subscriptionNavigationCoordinator)
     }
 
     @ViewBuilder func emailFlowNavigationDestination() -> some View {
-        SubscriptionContainerViewFactory.makeEmailFlowV2(navigationCoordinator: subscriptionNavigationCoordinator,
-                                                         subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
-                                                         subscriptionFeatureAvailability: viewModel.subscriptionFeatureAvailability,
-                                                         userScriptsDependencies: viewModel.userScriptsDependencies,
-                                                         internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
-                                                         emailFlow: .restoreFlow,
-                                                         dataBrokerProtectionViewControllerProvider: viewModel.dataBrokerProtectionViewControllerProvider,
-                                                         wideEvent: AppDependencyProvider.shared.wideEvent,
-                                                         featureFlagger: viewModel.featureFlagger,
-                                                         onDisappear: {})
+        SubscriptionContainerViewFactory.makeView(for: .email(.restoreFlow),
+                                                  context: viewModel.subscriptionFlowContext,
+                                                  navigationCoordinator: subscriptionNavigationCoordinator)
     }
 
     /// Determines the subscription settings view configuration based on current subscription state
@@ -294,6 +281,18 @@ struct SettingsRootView: View {
                 SubscriptionSettingsViewV2(configuration: configuration, viewModel: model, settingsViewModel: viewModel)
                     .environmentObject(subscriptionNavigationCoordinator)
             }
+        }
+    }
+}
+
+private struct SettingsCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            Button(role: .close, action: action)
+        } else {
+            Button(UserText.navigationTitleDone, action: action)
         }
     }
 }

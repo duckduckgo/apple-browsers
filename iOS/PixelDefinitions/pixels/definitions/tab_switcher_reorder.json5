@@ -1,0 +1,18 @@
+{
+    "tab-switcher_reorder_unchanged": {
+        "description": "A drag to reorder tabs in the tab switcher ended without changing the tab order. Diagnoses reports of reordered tabs snapping back to where they started.",
+        "owners": ["bkunat"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "Why the order did not change: the drag ended without a drop (cancelled), the tab was dropped in its original slot (same_position), or the drop could not be applied (failed)",
+                "enum": ["cancelled", "same_position", "failed"]
+            }
+        ],
+        "expires": "2027-06-01"
+    }
+}

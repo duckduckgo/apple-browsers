@@ -124,11 +124,22 @@ extension MainViewController {
         // Deferred so the shown pixel records an actual display rather than the menu being attached.
         UIMenu(title: UserText.duckAiFeatureName, children: [
             UIDeferredMenuElement.uncached { [weak self] completion in
-                self?.recordNewTabPageSessionAction { $0.tapDuckaiButton() }
-                self?.duckAIAddressBarPixelHandler.fireAddressBarMenuShown(source: DuckAIMenuSource(source))
-                completion(self?.duckAIAddressBarMenuChildren(source: source, type: type) ?? [])
+                guard let self else { return completion([]) }
+                self.recordNewTabPageSessionAction(.tapDuckaiButton)
+                let context = self.duckAIMenuContext(source: source)
+                self.duckAIAddressBarPixelHandler.fireAddressBarMenuShown(context: context)
+                completion(self.duckAIAddressBarMenuChildren(source: source, type: type, context: context))
             }
         ])
+    }
+
+    private func duckAIMenuContext(source: AIChatEntryPointSource) -> DuckAIMenuContext {
+        DuckAIMenuContext(
+            source: DuckAIMenuSource(source),
+            pageType: .resolve(isHomeTab: tabManager.currentTabsModel.currentTab?.isHomeTab ?? true,
+                               tabType: currentTab?.tabType),
+            addressBarPosition: appSettings.iPhoneAddressBarPosition
+        )
     }
 
     func askAboutCurrentPageFromAddressBar() {
@@ -161,29 +172,30 @@ extension MainViewController {
         }
     }
 
-    private func duckAIAddressBarMenuChildren(source: AIChatEntryPointSource, type: DuckAIAddressBarMenuType) -> [UIMenuElement] {
-        let menuSource = DuckAIMenuSource(source)
-        return DuckAIAddressBarMenuFactory.makeActions(
+    private func duckAIAddressBarMenuChildren(source: AIChatEntryPointSource,
+                                              type: DuckAIAddressBarMenuType,
+                                              context: DuckAIMenuContext) -> [UIMenuElement] {
+        DuckAIAddressBarMenuFactory.makeActions(
             featureFlagger: featureFlagger,
             userInterfaceIdiom: UIDevice.current.userInterfaceIdiom,
             isHomeTab: tabManager.currentTabsModel.currentTab?.isHomeTab ?? true,
             type: type,
             onNewChat: { [weak self] in
-                self?.duckAIAddressBarPixelHandler.fireAddressBarMenuNewChatSelected(source: menuSource)
+                self?.duckAIAddressBarPixelHandler.fireAddressBarMenuNewChatSelected(context: context)
                 self?.openFreshDuckAIChatFromAddressBarMenu(source: source)
             },
             onContextAction: { [weak self] in
                 switch type {
                 case .webPage, .document:
-                    self?.duckAIAddressBarPixelHandler.fireAddressBarMenuAskAboutPageSelected(source: menuSource)
+                    self?.duckAIAddressBarPixelHandler.fireAddressBarMenuAskAboutPageSelected(context: context)
                     self?.askAboutCurrentPageFromAddressBar()
                 case .search(let query):
-                    self?.duckAIAddressBarPixelHandler.fireAddressBarMenuAskAboutSearchSelected(source: menuSource)
+                    self?.duckAIAddressBarPixelHandler.fireAddressBarMenuAskAboutSearchSelected(context: context)
                     self?.askAboutCurrentSearchFromAddressBar(query: query, source: source)
                 }
             },
             onRecentChats: { [weak self] in
-                self?.duckAIAddressBarPixelHandler.fireAddressBarMenuRecentChatsSelected(source: menuSource)
+                self?.duckAIAddressBarPixelHandler.fireAddressBarMenuRecentChatsSelected(context: context)
                 self?.openRecentChatsFromAddressBarMenu()
             }
         )

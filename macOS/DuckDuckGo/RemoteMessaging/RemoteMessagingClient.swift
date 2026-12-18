@@ -119,7 +119,8 @@ final class RemoteMessagingClient: RemoteMessagingProcessing {
         themeManager: ThemeManaging,
         dbpDataManagerProvider: (() -> DataBrokerProtectionDataManaging?)? = nil,
         isReturningUser: @escaping () -> Bool?,
-        aiChatBonusStateProvider: AIChatBonusStateProviding
+        aiChatBonusStateProvider: AIChatBonusStateProviding,
+        isWebExtensionsInstalled: @escaping @MainActor () -> Bool = { false }
     ) {
         let provider = RemoteMessagingConfigMatcherProvider(
             database: database,
@@ -133,7 +134,8 @@ final class RemoteMessagingClient: RemoteMessagingProcessing {
             themeManager: themeManager,
             dbpDataManagerProvider: dbpDataManagerProvider,
             isReturningUser: isReturningUser,
-            aiChatBonusStateProvider: aiChatBonusStateProvider
+            aiChatBonusStateProvider: aiChatBonusStateProvider,
+            isWebExtensionsInstalled: isWebExtensionsInstalled
         )
         self.init(
             remoteMessagingDatabase: remoteMessagingDatabase,

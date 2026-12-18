@@ -28,6 +28,7 @@ class MockTutorialSettings: TutorialSettings {
     var onboardingFlowType: OnboardingFlowType?
     var onboardingSource: OnboardingSource?
     var onboardingDownloadReason: OnboardingDownloadReason?
+    var hasOpenedAddToDockFromQuickSetup = false
 
     init(hasSeenOnboarding: Bool, hasSkippedOnboarding: Bool = false) {
         self.hasSeenOnboarding = hasSeenOnboarding

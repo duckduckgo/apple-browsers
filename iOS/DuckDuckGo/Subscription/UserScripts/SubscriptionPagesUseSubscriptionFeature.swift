@@ -157,6 +157,8 @@ protocol SubscriptionPagesUseSubscriptionFeature: Subfeature, ObservableObject {
     func requestNotificationsPermission(params: Any, original: WKScriptMessage) async -> Encodable?
 
     func pushPurchaseUpdate(originalMessage: WKScriptMessage, purchaseUpdate: PurchaseUpdate) async
+    func webViewDidNavigate(to url: URL) async
+    func cancelUnpaidStripePurchaseWideEvent() async
     func pushNotificationsPermissionChanged(into webView: WKWebView?) async -> DefaultSubscriptionPagesUseSubscriptionFeature.NotificationsPermissionStatus?
     func restoreAccountFromAppStorePurchase(wideEventData: SubscriptionRestoreWideEventData?) async throws
     func cleanup()
@@ -180,6 +182,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     private var purchaseWideEventData: SubscriptionPurchaseWideEventData?
     private var subscriptionRestoreWideEventData: SubscriptionRestoreWideEventData?
     private var planChangeWideEventData: SubscriptionPlanChangeWideEventData?
+    private let stripePurchaseInstrumentation: StripePurchaseInstrumentation
     private var subscriptionPlatform: SubscriptionEnvironment.PurchasePlatform { subscriptionManager.currentEnvironment.purchasePlatform }
     private let requestValidator: any ScriptRequestValidator
     private let userNotificationCenter: UNUserNotificationCenterRepresentable
@@ -230,6 +233,10 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         self.isExpirationReminderFeatureEnabled = isExpirationReminderFeatureEnabled
         self.subscriptionExperimentAttributionProvider = subscriptionExperimentAttributionProvider
         self.pixelFiring = pixelFiring
+        self.stripePurchaseInstrumentation = StripePurchaseInstrumentation(
+            wideEvent: wideEvent,
+            pixelFiring: pixelFiring,
+            entryPoint: SubscriptionFunnelOrigin.purchaseWideEventEntryPoint(for: subscriptionAttributionOrigin ?? planChangeEntry))
     }
 
     // Transaction Status and errors are observed from ViewModels to handle errors in the UI
@@ -385,6 +392,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             Logger.subscription.fault("SubscriptionPagesUserScript: expected JSON representation of SubscriptionValues")
             assertionFailure("SubscriptionPagesUserScript: expected JSON representation of SubscriptionValues")
             setTransactionError(.generalError)
+            await stripePurchaseInstrumentation.failActivation(with: UseSubscriptionError.generalError)
             markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.generalError)
             return nil
         }
@@ -394,12 +402,24 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
         guard !subscriptionValues.accessToken.isEmpty, !subscriptionValues.refreshToken.isEmpty else {
             Logger.subscription.fault("Empty access token or refresh token provided")
+            await stripePurchaseInstrumentation.failActivation(with: UseSubscriptionError.generalError)
             markEmailAddressRestoreWideEventFlowAsFailed(with: nil)
             return nil
         }
 
+        await stripePurchaseInstrumentation.startActivation()
+
         do {
             try await subscriptionManager.adopt(accessToken: subscriptionValues.accessToken, refreshToken: subscriptionValues.refreshToken)
+        } catch {
+            Logger.subscription.error("Failed to adopt V2 tokens: \(error, privacy: .public)")
+            setTransactionError(.failedToSetSubscription)
+            await stripePurchaseInstrumentation.failActivation(with: error)
+            markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
+            return nil
+        }
+
+        do {
             guard let subscription = try await subscriptionManager.getSubscription(forceRefresh: true) else {
                 Logger.subscription.error("No subscription found after token adoption")
                 setTransactionError(.failedToSetSubscription)
@@ -407,9 +427,16 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
                 return nil
             }
             Logger.subscription.log("Subscription retrieved: \(subscription.isActive ? "active" : "inactive", privacy: .public)")
+            if subscription.platform == .stripe {
+                if subscription.isActive {
+                    await stripePurchaseInstrumentation.purchaseCompletedFromAuthTokens()
+                }
+            } else {
+                await stripePurchaseInstrumentation.cancelWideEvent()
+            }
             markEmailAddressRestoreWideEventFlowAsSuccess()
         } catch {
-            Logger.subscription.error("Failed to adopt V2 tokens: \(error, privacy: .public)")
+            Logger.subscription.error("Failed to fetch subscription after token adoption: \(error, privacy: .public)")
             setTransactionError(.failedToSetSubscription)
             markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
         }
@@ -742,6 +769,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     func activateSubscription(params: Any, original: WKScriptMessage) async -> Encodable? {
         Logger.subscription.log("Activating Subscription")
         PixelKit.fire(Pixel.Event.subscriptionRestorePurchaseOfferPageEntry, frequency: .debounce(seconds: 2))
+        await cancelUnpaidStripePurchaseWideEvent()
         onActivateSubscription?()
         return nil
     }
@@ -791,6 +819,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         return nil
     }
 
+    // On iOS, the subscription page currently sends this only for plan changes.
     func completeStripePayment(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         struct StripePaymentCompletion: Decodable {
             let change: String?
@@ -798,6 +827,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         let completion: StripePaymentCompletion? = CodableHelper.decode(from: params)
         if let changeType = completion?.change {
             Logger.subscription.log("[TierChange] Stripe \(changeType, privacy: .public) completed successfully")
+        } else {
+            await stripePurchaseInstrumentation.startActivation()
         }
 
         setTransactionError(nil)
@@ -807,8 +838,12 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         subscriptionManager.clearSubscriptionCache()
         _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
-        let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
-        pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
+        if completion?.change == nil {
+            await stripePurchaseInstrumentation.purchaseCompleted()
+        } else {
+            pixelFiring?.fire(SubscriptionPixel.subscriptionStripePlanChangeSuccess, frequency: .dailyAndCount)
+            await stripePurchaseInstrumentation.discardWideEvent()
+        }
 
         if let data = planChangeWideEventData {
             data.confirmationDuration?.complete()
@@ -1010,11 +1045,12 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         switch status {
         case .authorized, .ephemeral:
             return NotificationsPermissionResponse(granted: true)
-        case .denied, .provisional:
-            // OS won't show a prompt in either state — `.denied` is blocked, and `.provisional` has
-            // no programmatic upgrade path (only Settings can raise it to `.authorized`).
+        case .denied:
+            // The OS won't show a prompt once the user has denied; only Settings can change it.
             return NotificationsPermissionResponse(granted: false)
-        case .notDetermined:
+        case .notDetermined, .provisional:
+            // Requesting authorization without `.provisional` shows the system prompt in both states,
+            // which upgrades a provisional grant to `.authorized` if the user allows.
             let granted = (try? await userNotificationCenter.requestAuthorization(options: [.alert, .sound])) ?? false
             return NotificationsPermissionResponse(granted: granted)
         @unknown default:
@@ -1022,8 +1058,8 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         }
     }
 
-    /// Any status that requires a Settings change to become `.authorized` is reported as `.denied`,
-    /// except `.provisional`, which is reported separately even though it also needs a Settings change.
+    /// Any status that requires a Settings change to become `.authorized` is reported as `.denied`.
+    /// `.provisional` is reported separately; requesting authorization from it shows the system prompt.
     private static func permissionStatus(from status: UNAuthorizationStatus) -> NotificationsPermissionStatus {
         switch status {
         case .authorized, .ephemeral: return .granted
@@ -1058,6 +1094,24 @@ private extension DefaultSubscriptionPagesUseSubscriptionFeature {
         }
         wideEvent.completeFlow(restoreWideEventData, status: .failure, onComplete: { _, _ in })
         self.subscriptionRestoreEmailAddressWideEventData = nil
+    }
+}
+
+// MARK: - Stripe Checkout Instrumentation
+
+extension DefaultSubscriptionPagesUseSubscriptionFeature {
+
+    func webViewDidNavigate(to url: URL) async {
+        if SubscriptionRestoreWideEventData.EmailAddressRestoreURL.from(url) != nil {
+            await stripePurchaseInstrumentation.cancelUnpaidWideEvent()
+            return
+        }
+        guard url.host == AsyncHeadlessWebViewSettings.stripeCheckoutHost, planChangeWideEventData == nil else { return }
+        await stripePurchaseInstrumentation.checkoutOpened()
+    }
+
+    func cancelUnpaidStripePurchaseWideEvent() async {
+        await stripePurchaseInstrumentation.cancelUnpaidWideEvent()
     }
 }
 

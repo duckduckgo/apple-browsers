@@ -50,9 +50,10 @@ public final class ContentBlocking {
         let internalUserDecider = DefaultInternalUserDecider(store: InternalUserStore())
         Self.discardStoredPrivacyConfigurationFromEarlierOverride(isInternalUser: internalUserDecider.isInternalUser)
         let statisticsStore = StatisticsUserDefaults()
+        let ignoresStoredConfig = AppPrivacyConfigurationDataProvider.overridesFeatureStates
         let privacyConfigurationManager = privacyConfigurationManager
-            ?? PrivacyConfigurationManager(fetchedETag: UserDefaultsETagStorage().loadEtag(for: .privacyConfiguration),
-                                           fetchedData: FileStore().loadAsData(for: .privacyConfiguration),
+            ?? PrivacyConfigurationManager(fetchedETag: ignoresStoredConfig ? nil : UserDefaultsETagStorage().loadEtag(for: .privacyConfiguration),
+                                           fetchedData: ignoresStoredConfig ? nil : FileStore().loadAsData(for: .privacyConfiguration),
                                            embeddedDataProvider: AppPrivacyConfigurationDataProvider(),
                                            localProtection: DomainsProtectionUserDefaultsStore(),
                                            errorReporting: Self.debugEvents,
@@ -74,7 +75,8 @@ public final class ContentBlocking {
 
         contentBlockingManager = ContentBlockerRulesManager(rulesSource: contentBlockerRulesSource,
                                                             exceptionsSource: exceptionsSource,
-                                                            lastCompiledRulesStore: lastCompiledRulesStore,
+                                                            // Rules compiled from set feature states must not become a later launch's fallback.
+                                                            lastCompiledRulesStore: ignoresStoredConfig ? nil : lastCompiledRulesStore,
                                                             errorReporting: Self.debugEvents)
 
         adClickAttributionRulesProvider = AdClickAttributionRulesProvider(config: adClickAttribution,

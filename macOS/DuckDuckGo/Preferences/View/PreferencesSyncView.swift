@@ -20,35 +20,43 @@ import SwiftUI
 import Common
 import FoundationExtensions
 import SyncUI_macOS
-import SwiftUIExtensions
 import BrowserServicesKit
 import os.log
 
 struct SyncView: View {
 
-    var source: SyncSettingsLaunch?
+    private let source: SyncSettingsLaunch?
+    @StateObject private var model: SyncPreferences
+
+    init?(source: SyncSettingsLaunch?) {
+        let appDelegate = NSApp.delegateTyped
+        guard let syncService = appDelegate.syncService,
+              let syncDataProviders = appDelegate.syncDataProviders else { return nil }
+
+        self.source = source
+        _model = StateObject(wrappedValue: SyncPreferences(
+            syncService: syncService,
+            syncBookmarksAdapter: syncDataProviders.bookmarksAdapter,
+            syncCredentialsAdapter: syncDataProviders.credentialsAdapter,
+            syncCreditCardsAdapter: syncDataProviders.creditCardsAdapter,
+            syncIdentitiesAdapter: syncDataProviders.identitiesAdapter,
+            syncPausedStateManager: syncDataProviders.syncErrorHandler,
+            notificationSettings: SyncNotificationSettingsViewModel(provider: SyncNotificationSettings(
+                featureFlagger: appDelegate.featureFlagger,
+                authorizationService: appDelegate.notificationService
+            )),
+            source: source
+        ))
+    }
 
     var body: some View {
-        if let syncService = NSApp.delegateTyped.syncService, let syncDataProviders = NSApp.delegateTyped.syncDataProviders {
-            let syncPreferences = SyncPreferences(
-                syncService: syncService,
-                syncBookmarksAdapter: syncDataProviders.bookmarksAdapter,
-                syncCredentialsAdapter: syncDataProviders.credentialsAdapter,
-                syncCreditCardsAdapter: syncDataProviders.creditCardsAdapter,
-                syncIdentitiesAdapter: syncDataProviders.identitiesAdapter,
-                syncPausedStateManager: syncDataProviders.syncErrorHandler,
-                source: source
-            )
-            SyncUI_macOS.ManagementView(model: syncPreferences)
-                .onChange(of: source) { launch in
-                    syncPreferences.settingsLaunchDidChange(to: launch)
-                }
-                .onAppear {
-                    requestSync()
-                }
-        } else {
-            FailedAssertionView("Failed to initialize Sync Management View")
-        }
+        SyncUI_macOS.ManagementView(model: model)
+            .onChange(of: source) { launch in
+                model.settingsLaunchDidChange(to: launch)
+            }
+            .onAppear {
+                requestSync()
+            }
     }
 
     private func requestSync() {

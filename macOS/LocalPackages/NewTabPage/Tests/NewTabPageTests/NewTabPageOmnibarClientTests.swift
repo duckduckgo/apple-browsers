@@ -18,6 +18,7 @@
 
 import AIChat
 import Combine
+import CoreGraphics
 import WebKit
 import XCTest
 @testable import NewTabPage
@@ -79,6 +80,27 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     }
 
     @MainActor
+    func testGetConfigCarriesPromptSuggestionsWhenProviderHasThem() async throws {
+        let suggestions = NewTabPageDataModel.OmnibarPromptSuggestions(
+            image: [.init(id: "describe", label: "Describe", text: "Describe")],
+            file: [],
+            createImage: [.init(id: "sticker", label: "Sticker", text: "Draw a duck", selection: .init(start: 7, length: 4))]
+        )
+        configProvider.promptSuggestions = suggestions
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertEqual(config.promptSuggestions, suggestions)
+    }
+
+    @MainActor
+    func testGetConfigOmitsPromptSuggestionsWhenProviderHasNone() async throws {
+        configProvider.promptSuggestions = nil
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertNil(config.promptSuggestions)
+    }
+
+    @MainActor
     func testGetConfigIncludesCustomizeResponsesStateFromProvider() async throws {
         configProvider.customizeResponsesStateResult = .init(subLabel: "Professional", hasCustomization: true, active: true)
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
@@ -105,6 +127,35 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
 
         XCTAssertEqual(config.isEligibleForFreeTrial, true)
+    }
+
+    @MainActor
+    func testGetConfigFlagsFileAttachmentsUnavailableOnlyWithoutAttachmentLimits() async throws {
+        configProvider.isPdfInspectionEnabled = true
+        var config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(config.fileAttachmentsUnavailable, true)
+
+        modelsProvider.attachmentLimits = .init(files: nil, images: nil, tabs: nil)
+        config = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(config.fileAttachmentsUnavailable, false)
+    }
+
+    @MainActor
+    func testGetConfigOmitsFileAttachmentsUnavailableWhenTheFlagIsOff() async throws {
+        configProvider.isPdfInspectionEnabled = false
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertNil(config.fileAttachmentsUnavailable)
+    }
+
+    @MainActor
+    func testGetConfigSendsEnablePdfInspectionOnlyWhenTheFlagIsOn() async throws {
+        configProvider.isPdfInspectionEnabled = true
+        var config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(config.enablePdfInspection, true)
+
+        configProvider.isPdfInspectionEnabled = false
+        config = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertNil(config.enablePdfInspection)
     }
 
     /// The web omnibar sends no focus message, so entering Duck.ai mode is the read trigger.
@@ -1230,10 +1281,10 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
 
     @MainActor
     func testGetTabContentForwardsTabIdAndReturnsPageContext() async throws {
-        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarPageContext(
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: NewTabPageDataModel.OmnibarPageContext(
             tabId: "tab-1", title: "Apple", url: "https://apple.com", favicon: nil,
             content: "## Hello", truncated: false, fullContentLength: 8
-        )
+        ))
 
         let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "tab-1")
         let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
@@ -1244,13 +1295,105 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     }
 
     @MainActor
+    func testGetTabContentReturnsPDFTypeAndData() async throws {
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: NewTabPageDataModel.OmnibarPageContext(
+            tabId: "tab-1", title: "Report", url: "https://example.com/report.pdf", favicon: nil,
+            content: "", truncated: false, fullContentLength: 0,
+            mimeType: "application/pdf", data: "JVBERi0="
+        ))
+
+        let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "tab-1")
+        let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(response)) as? [String: Any]
+        let pageContext = json?["pageContext"] as? [String: Any]
+
+        XCTAssertEqual(pageContext?["mimeType"] as? String, "application/pdf")
+        XCTAssertEqual(pageContext?["data"] as? String, "JVBERi0=")
+    }
+
+    @MainActor
     func testGetTabContentReturnsNullWhenProviderReturnsNil() async throws {
-        tabsProvider.tabContentResult = nil
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
 
         let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "missing")
         let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
 
         XCTAssertNil(response.pageContext)
+        XCTAssertNil(response.error)
+    }
+
+    @MainActor
+    func testGetTabContentForwardsFileTooLargeError() async throws {
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil, error: .fileTooLarge)
+
+        let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "pdf")
+        let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
+
+        XCTAssertNil(response.pageContext)
+        XCTAssertEqual(response.error, .fileTooLarge)
+    }
+
+    @MainActor
+    func testAttachmentErrorShownForwardsParametersUnchanged() async throws {
+        let params = NewTabPageDataModel.OmnibarAttachmentErrorShown(error: "pageRead", reason: "unreadable")
+        try await messageHelper.handleMessageIgnoringResponse(named: .attachmentErrorShown, parameters: params)
+
+        let shown = (actionHandler as? MockNewTabPageOmnibarActionsHandler)?.attachmentErrorsShown
+        XCTAssertEqual(shown?.map(\.error), ["pageRead"])
+        XCTAssertEqual(shown?.map(\.reason), ["unreadable"])
+    }
+
+    // MARK: - inspectPdf
+
+    @MainActor
+    func testInspectPdfRepliesReadableWithThePageCount() async throws {
+        let response = try await inspectPdf(base64: Self.makePDF(pageCount: 3).base64EncodedString())
+
+        XCTAssertEqual(response, .readable(pageCount: 3))
+    }
+
+    @MainActor
+    func testInspectPdfRepliesEncryptedForAPasswordProtectedPdf() async throws {
+        let response = try await inspectPdf(base64: Self.makePDF(pageCount: 1, password: "secret").base64EncodedString())
+
+        XCTAssertEqual(response, .encrypted)
+    }
+
+    @MainActor
+    func testInspectPdfRepliesUnreadableForBadBase64ANonPdfAndAZeroPagePdf() async throws {
+        let notAPDF = Data("hello".utf8).base64EncodedString()
+        let badBase64Response = try await inspectPdf(base64: "%%%not base64%%%")
+        let notAPDFResponse = try await inspectPdf(base64: notAPDF)
+        // CoreGraphics always writes at least one page, so the zero-page PDF is hand-written.
+        let zeroPagePDF = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R/Size 3>>\n%%EOF\n"
+        let zeroPagesResponse = try await inspectPdf(base64: Data(zeroPagePDF.utf8).base64EncodedString())
+
+        XCTAssertEqual(badBase64Response, .unreadable)
+        XCTAssertEqual(notAPDFResponse, .unreadable)
+        XCTAssertEqual(zeroPagesResponse, .unreadable)
+    }
+
+    @MainActor
+    private func inspectPdf(base64: String) async throws -> NewTabPageDataModel.OmnibarInspectPdfResponse {
+        try await messageHelper.handleMessage(named: .inspectPdf, parameters: NewTabPageDataModel.OmnibarInspectPdfRequest(data: base64))
+    }
+
+    private static func makePDF(pageCount: Int, password: String? = nil) -> Data {
+        let data = NSMutableData()
+        var auxiliaryInfo: [CFString: Any] = [:]
+        if let password {
+            auxiliaryInfo[kCGPDFContextUserPassword] = password
+            auxiliaryInfo[kCGPDFContextOwnerPassword] = password
+        }
+        var mediaBox = CGRect(x: 0, y: 0, width: 200, height: 200)
+        let consumer = CGDataConsumer(data: data as CFMutableData)!
+        let context = CGContext(consumer: consumer, mediaBox: &mediaBox, auxiliaryInfo as CFDictionary)!
+        for _ in 0..<pageCount {
+            context.beginPDFPage(nil)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
     }
 
     // MARK: - submitChat (attachments)
@@ -1280,21 +1423,10 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     // MARK: - voice chat access
 
     @MainActor
-    func testWhenVoiceChatAccessEnabledThenGetConfigIncludesEnableVoiceChatAccessTrue() async throws {
-        configProvider.isVoiceChatAccessEnabled = true
-
+    func testGetConfigIncludesEnableVoiceChatAccessTrue() async throws {
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
 
         XCTAssertEqual(config.enableVoiceChatAccess, true)
-    }
-
-    @MainActor
-    func testWhenVoiceChatAccessDisabledThenGetConfigIncludesEnableVoiceChatAccessFalse() async throws {
-        configProvider.isVoiceChatAccessEnabled = false
-
-        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
-
-        XCTAssertEqual(config.enableVoiceChatAccess, false)
     }
 
     // MARK: - subscription dialogs
@@ -1531,6 +1663,64 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         XCTAssertNil(mock.lastSubmitChatTextPasted)
     }
 
+    @MainActor
+    func testPromptSuggestionsShownMessageIsReported() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionsShown, parameters: ["set": "createImage"])
+
+        XCTAssertEqual(configProvider.promptSuggestionsShownSets, [.createImage])
+    }
+
+    @MainActor
+    func testPromptSuggestionClickedMessageIsReported() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionClicked, parameters: ["set": "file", "id": "summarize"])
+
+        XCTAssertEqual(configProvider.promptSuggestionClickedRefs, [.init(set: "file", id: "summarize")])
+    }
+
+    @MainActor
+    func testPromptSuggestionMessageWithUnknownSetIsIgnored() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionsShown, parameters: ["set": "video"])
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionClicked, parameters: ["set": "video", "id": "x"])
+
+        XCTAssertTrue(configProvider.promptSuggestionsShownSets.isEmpty)
+        XCTAssertTrue(configProvider.promptSuggestionClickedRefs.isEmpty)
+    }
+
+    @MainActor
+    func testSubmitChatWithPromptSuggestionReportsIt() async throws {
+        let action: [String: Any] = ["chat": "Summarize this file", "target": "same-tab", "promptSuggestion": ["set": "file", "id": "summarize"]]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertEqual(configProvider.promptSuggestionSentRefs, [.init(set: "file", id: "summarize")])
+    }
+
+    @MainActor
+    func testSubmitChatWithMalformedPromptSuggestionStillSends() async throws {
+        let mock = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+        let sent = expectation(description: "chat sent")
+        sent.expectedFulfillmentCount = 4
+        mock.submitChatHandler = { chat, _, _, _, _, _, _, _, _ in
+            XCTAssertEqual(chat, "Hello")
+            sent.fulfill()
+        }
+
+        for suggestion: Any in [["set": "video", "id": "x"], ["set": "file"], ["set": 3, "id": 4], "file"] {
+            let action: [String: Any] = ["chat": "Hello", "target": "same-tab", "promptSuggestion": suggestion]
+            try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+        }
+
+        await fulfillment(of: [sent], timeout: 1)
+        XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)
+    }
+
+    @MainActor
+    func testSubmitChatWithoutPromptSuggestionReportsNothing() async throws {
+        let action: [String: Any] = ["chat": "Hello", "target": "same-tab"]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)
+    }
+
     func testSubmitChatDecodesWithAndWithoutPastedText() throws {
         let withPaste = Data(#"{"chat":"Hi","target":"same-tab","textPasted":[{"content":"a"},{"content":"b"}]}"#.utf8)
         let decoded = try JSONDecoder().decode(NewTabPageDataModel.SubmitChatAction.self, from: withPaste)
@@ -1588,6 +1778,7 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
 private final class StubNewTabPageOmnibarModelsProvider: NewTabPageOmnibarModelsProviding {
     var lastFetchedSections: [NewTabPageDataModel.AIModelSection]?
     var isEligibleForFreeTrial = false
+    var attachmentLimits: NewTabPageDataModel.AttachmentLimits?
     let modelsDidChangeSubject = PassthroughSubject<Void, Never>()
     var modelsDidChangePublisher: AnyPublisher<Void, Never> { modelsDidChangeSubject.eraseToAnyPublisher() }
     var onFetch: (() -> Void)?
@@ -1618,7 +1809,7 @@ private final class MockNewTabPageOmnibarSubscriptionDialogPresenter: NewTabPage
 
 private final class StubNewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
     var openTabsResult: [NewTabPageDataModel.OmnibarTabMetadata] = []
-    var tabContentResult: NewTabPageDataModel.OmnibarPageContext?
+    var tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
     var requestedTabId: String?
 
     @MainActor
@@ -1627,7 +1818,7 @@ private final class StubNewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProv
     }
 
     @MainActor
-    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarPageContext? {
+    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarGetTabContentResponse {
         requestedTabId = tabId
         return tabContentResult
     }

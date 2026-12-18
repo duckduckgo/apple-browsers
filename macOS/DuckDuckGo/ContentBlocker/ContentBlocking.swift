@@ -20,6 +20,7 @@ import AIChat
 import AppKitExtensions
 
 import Foundation
+import Onboarding
 import WebKit
 import Combine
 import ContentBlocking
@@ -79,6 +80,7 @@ final class AppContentBlocking {
         contentScopeExperimentsManager: @autoclosure @escaping () -> ContentScopeExperimentsManaging,
         onboardingNavigationDelegate: OnboardingNavigating,
         onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
+        onboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching,
         appearancePreferences: AppearancePreferences,
         themeManager: ThemeManaging,
         startupPreferences: StartupPreferences,
@@ -100,7 +102,8 @@ final class AppContentBlocking {
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         let buildType = StandardApplicationBuildType()
         // When TEST_PRIVACY_CONFIG_PATH is set, skip cached config to use embedded (test) config
@@ -126,6 +129,7 @@ final class AppContentBlocking {
             contentScopeExperimentsManager: contentScopeExperimentsManager(),
             onboardingNavigationDelegate: onboardingNavigationDelegate,
             onboardingPathStarter: onboardingPathStarter,
+            onboardingAIModelsPrefetcher: onboardingAIModelsPrefetcher,
             appearancePreferences: appearancePreferences,
             themeManager: themeManager,
             startupPreferences: startupPreferences,
@@ -147,7 +151,8 @@ final class AppContentBlocking {
             dockCustomization: dockCustomization,
             reinstallUserDetection: reinstallUserDetection,
             installDateProvider: installDateProvider,
-            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+            selectionToolsAvailability: selectionToolsAvailability
         )
     }
 
@@ -160,6 +165,7 @@ final class AppContentBlocking {
         contentScopeExperimentsManager: @autoclosure @escaping () -> ContentScopeExperimentsManaging,
         onboardingNavigationDelegate: OnboardingNavigating,
         onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
+        onboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching,
         appearancePreferences: AppearancePreferences,
         themeManager: ThemeManaging,
         startupPreferences: StartupPreferences,
@@ -181,7 +187,8 @@ final class AppContentBlocking {
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.tld = tld
@@ -218,6 +225,7 @@ final class AppContentBlocking {
                                                   featureFlagger: featureFlagger,
                                                   onboardingNavigationDelegate: onboardingNavigationDelegate,
                                                   onboardingPathStarter: onboardingPathStarter,
+                                                  onboardingAIModelsPrefetcher: onboardingAIModelsPrefetcher,
                                                   appearancePreferences: appearancePreferences,
                                                   themeManager: themeManager,
                                                   startupPreferences: startupPreferences,
@@ -235,7 +243,8 @@ final class AppContentBlocking {
                                                   dockCustomization: dockCustomization,
                                                   reinstallUserDetection: reinstallUserDetection,
                                                   installDateProvider: installDateProvider,
-                                                  topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder)
+                                                  topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+                                                  selectionToolsAvailability: selectionToolsAvailability)
 
         adClickAttributionRulesProvider = AdClickAttributionRulesProvider(config: adClickAttribution,
                                                                           compiledRulesSource: contentBlockingManager,

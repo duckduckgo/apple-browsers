@@ -32,7 +32,8 @@ let package = Package(
     dependencies: [
         .package(path: "../DDGError"),
         .package(path: "../Networking"),
-        .package(path: "../Persistence")
+        .package(path: "../Persistence"),
+        .package(path: "../PixelKit")
     ],
     targets: [
         .target(
@@ -40,14 +41,16 @@ let package = Package(
             dependencies: [
                 .product(name: "DDGError", package: "DDGError"),
                 .product(name: "Networking", package: "Networking"),
-                .product(name: "Persistence", package: "Persistence")
+                .product(name: "Persistence", package: "Persistence"),
+                .product(name: "PixelKit", package: "PixelKit")
             ]),
         .testTarget(
             name: "SegmentSkipPrefixListTests",
             dependencies: [
                 "SegmentSkipPrefixList",
                 .product(name: "Networking", package: "Networking"),
-                .product(name: "Persistence", package: "Persistence")
+                .product(name: "Persistence", package: "Persistence"),
+                .product(name: "PixelKit", package: "PixelKit")
             ])
     ]
 )

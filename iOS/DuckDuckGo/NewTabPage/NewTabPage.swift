@@ -140,6 +140,8 @@ protocol NewTabPageInputTransitionSource: AnyObject {
     func searchInputTransitionFrame(in view: UIView) -> CGRect?
     /// The resting card's frame at the scroll offset editing began from, so a refreshed pose ignores scrolling while focused.
     func focusedPoseSearchInputFrame(in view: UIView) -> CGRect?
+    /// How far the first module's block starts above the bottom of the resting input frame.
+    var modulesOverlapWithSearchInput: CGFloat { get }
     func setSearchInputEditing(_ isEditing: Bool)
     var focusedPose: NewTabPageFocusedPose? { get }
     /// Moves the live blocks to the pose, or back to rest with nil. Call inside an animation to animate.
@@ -148,6 +150,9 @@ protocol NewTabPageInputTransitionSource: AnyObject {
     /// Lets the modules scroll beneath the focused input once it has arrived. Call outside any animation.
     func settleFocusedPose()
     func focusedModulesContain(_ point: CGPoint, in view: UIView) -> Bool
+    var focusedModuleViews: [UIView] { get }
+    /// The escape hatch's block, which sits right against the input card.
+    var focusedEscapeHatchView: UIView? { get }
     /// Receives a horizontal flick that starts on the focused modules, which sit outside the focused layer's touch area.
     var onFocusedModeSwitchSwipe: ((TextEntryMode) -> Void)? { get set }
 }

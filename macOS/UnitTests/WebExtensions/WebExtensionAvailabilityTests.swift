@@ -102,7 +102,7 @@ final class WebExtensionAvailabilityTests: XCTestCase {
     }
 
     func testWhenOnlyAnotherExtensionIsLoadedThenDisabled() async throws {
-        try await loadExtension(withIdentifier: DuckDuckGoWebExtensionType.darkReader.rawValue)
+        try await loadExtension(withIdentifier: DuckDuckGoWebExtensionType.adBlockingExtension.rawValue)
         setFlags([.embeddedExtension, .appleSurrogateRedirection])
 
         XCTAssertFalse(makeSUT().isAppleSurrogateRedirectionEnabled)
@@ -180,6 +180,7 @@ private final class StubWebExtensionManager: WebExtensionManaging {
     func installedEmbeddedExtension(for type: DuckDuckGoWebExtensionType) -> InstalledWebExtension? { nil }
     func installedExtensionPath(for type: DuckDuckGoWebExtensionType) -> URL? { nil }
     func unloadAllExtensions() {}
+    func unloadEmbeddedExtensions() {}
     func reloadExtension(identifier: String) async throws {}
     func disableExtension(identifier: String) async throws {}
     func enableExtension(identifier: String) async throws {}
@@ -188,7 +189,6 @@ private final class StubWebExtensionManager: WebExtensionManaging {
     var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { [:] }
     func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? { nil }
     func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
-    func claimUpdatePermissionsPrompt(for identifier: String) -> Bool { false }
     func isRemotelyDisabled(identifier: String) -> Bool { false }
     func extensionName(for identifier: String) -> String? { nil }
     func extensionVersion(for identifier: String) -> String? { nil }

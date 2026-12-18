@@ -38,6 +38,7 @@ private struct CookiePopupProtectionKeys: StoringKeys {
 
 private enum AddressBarStorageKeys: String, StorageKeyDescribing {
     case keepAddressBarVisibleOnIPad = "com_duckduckgo_ios_keepAddressBarVisibleOnIPad"
+    case showHomeButtonOnIPad = "com_duckduckgo_ios_showHomeButtonOnIPad"
 }
 
 private struct AddressBarKeys: StoringKeys {
@@ -45,6 +46,7 @@ private struct AddressBarKeys: StoringKeys {
         AddressBarStorageKeys.keepAddressBarVisibleOnIPad,
         migrateLegacyKey: "com.duckduckgo.ios.keepaddressbarvisibleonipad"
     )
+    let showHomeButtonOnIPad = StorageKey<Bool>(AddressBarStorageKeys.showHomeButtonOnIPad)
 }
 
 public class AppUserDefaults: AppSettings {
@@ -62,6 +64,7 @@ public class AppUserDefaults: AppSettings {
         public static let inspectableWebViewsToggled = Notification.Name("com.duckduckgo.app.DidToggleInspectableWebViews")
         public static let addressBarPositionChanged = Notification.Name("com.duckduckgo.app.AddressBarPositionChanged")
         public static let keepAddressBarVisibleOnIPadChanged = Notification.Name("com.duckduckgo.app.KeepAddressBarVisibleOnIPadChanged")
+        public static let showHomeButtonOnIPadChanged = Notification.Name("com.duckduckgo.app.ShowHomeButtonOnIPadChanged")
         public static let refreshButtonSettingsChanged = Notification.Name("com.duckduckgo.refreshButton.settings.changed")
         public static let customizationSettingsChanged = Notification.Name("com.duckduckgo.customization.settings.changed")
         public static let showsFullURLAddressSettingChanged = Notification.Name("com.duckduckgo.app.ShowsFullURLAddressSettingChanged")
@@ -111,7 +114,6 @@ public class AppUserDefaults: AppSettings {
         static let refreshButtonPosition = "com.duckduckgo.ios.refreshbuttonposition"
 
         static let crashCollectionOptInStatus = "com.duckduckgo.ios.crashCollectionOptInStatus"
-        static let crashCollectionShouldRevertOptedInStatusTrigger = "com.duckduckgo.ios.crashCollectionShouldRevertOptedInStatusTrigger"
 
         static let duckPlayerMode = "com.duckduckgo.ios.duckPlayerMode"
         static let duckPlayerAskModeOverlayHidden = "com.duckduckgo.ios.duckPlayerAskModeOverlayHidden"
@@ -151,7 +153,7 @@ public class AppUserDefaults: AppSettings {
 
     lazy var featureFlagger = AppDependencyProvider.shared.featureFlagger
 
-    init(groupName: String = "group.com.duckduckgo.app") {
+    init(groupName: String = Global.appSettingsGroupName) {
         self.groupName = groupName
     }
 
@@ -307,6 +309,17 @@ public class AppUserDefaults: AppSettings {
         set {
             addressBarStorage.keepAddressBarVisibleOnIPad = newValue
             NotificationCenter.default.post(name: Notifications.keepAddressBarVisibleOnIPadChanged, object: newValue)
+        }
+    }
+
+    var showHomeButtonOnIPad: Bool {
+        get {
+            addressBarStorage.showHomeButtonOnIPad ?? false
+        }
+
+        set {
+            addressBarStorage.showHomeButtonOnIPad = newValue
+            NotificationCenter.default.post(name: Notifications.showHomeButtonOnIPadChanged, object: newValue)
         }
     }
     
@@ -586,19 +599,6 @@ public class AppUserDefaults: AppSettings {
         }
         set {
             userDefaults?.setValue(newValue.rawValue, forKey: Keys.crashCollectionOptInStatus)
-        }
-    }
-    
-    var crashCollectionShouldRevertOptedInStatusTrigger: Int {
-        get {
-            if let resetTrigger = userDefaults?.integer(forKey: Keys.crashCollectionShouldRevertOptedInStatusTrigger) {
-                return resetTrigger
-            } else {
-                return 0
-            }
-        }
-        set {
-            userDefaults?.setValue(newValue, forKey: Keys.crashCollectionShouldRevertOptedInStatusTrigger)
         }
     }
     

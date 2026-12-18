@@ -19,8 +19,8 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
 
 1. **Find every use** on the target platform. Search for the flag's case name ignoring case
    (`git grep -i`): it can appear as `.flag`, `FeatureFlag.flag.rawValue`, in test stubs, launch
-   arguments and doc comments. The other platform can have its own flag with the same name; leave it
-   alone.
+   arguments and doc comments. The other platform can have its own flag with the same name; leave
+   it alone.
 2. **Remove the flag case** from `FeatureFlag.swift` in
    `iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/` or
    `macOS/LocalPackages/FeatureFlags-macOS/Sources/FeatureFlags/`: the case, its `///` comment, its
@@ -37,6 +37,17 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    constant, and an experiment's `resolveCohort`/`assignedCohort` with the winning cohort, then simplify: collapse the `if`, inline the kept branch and delete code only the other
    path reached, such as views, view model properties, `UserText` strings and assets. Remove a
    `FeatureFlagger` parameter or property only when this flag was its last use.
+   **Strings:** for every localized key you delete from code, find where it is stored and remove it
+   there once nothing still uses it. Search the whole platform tree, not just the target (e.g.
+   `git grep -F '"<key>"' -- macOS`), because local packages can read the app's table through
+   `Bundle.main`. The other platform keeps its own copy, so its uses don't count, except for a
+   string in `SharedPackages`: both platforms read that catalog, so search `iOS`, `macOS` and
+   `SharedPackages`. A key that is the English text itself can also be reached through interpolation
+   (`"Select \(name) Folder…"` resolves `Select %@ Folder…`), so search for its fixed parts too.
+   - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`,
+     `iOS/DuckDuckGo/UserInterfaceResources/`, a package's `Resources/` or a `SharedPackages`
+     package): delete the key's entry, translations included. Builds never remove catalog entries
+     and CI doesn't flag the leftovers.
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both
    paths often fire the same pixel).
@@ -46,12 +57,32 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
 7. **Leave the remote configuration alone.** The embedded privacy configuration JSON files are
    generated copies, and the subfeature is removed from `duckduckgo/privacy-configuration`
    separately, once no supported app version reads it.
-8. **Verify:** build every platform the change touches (both when `SharedPackages` changed), run the
+8. **Update the snapshots.** Deleting a view, or changing a kept one, changes its reference images.
+   - Run `git submodule update --init SnapshotReferences` first: in a fresh worktree the tests would
+     otherwise record into an empty folder.
+   - Find the snapshot tests of every view you touched: search all test targets for the view and its
+     preview provider (`assertSnapshot`, `assertImageSnapshot`, `assertImageSnapshots`,
+     `assertSwiftUIImageSnapshot`). Package views can be snapshotted from `iOS/DuckDuckGoTests`.
+   - Run them (iOS: the iOS 27.0 runtime on an @3x simulator). Inspect each failing diff and
+     re-record only the changes the kept path is meant to make (`record: true` or
+     `GENERATE_SNAPSHOTS=1`), then run again without recording. A local macOS run off CI's exact
+     macOS version doesn't compare existing references, so on macOS the PR's checks are the proof.
+   - Delete the reference images of snapshot tests you deleted and of preview states you removed
+     from a test that still runs: no test reports those as stale.
+   - If any reference changed, run `./scripts/open-snapshot-submodule-pr.sh`, commit the
+     `SnapshotReferences` pointer it stages, and put the companion PR link it prints in the PR
+     description. If nothing changed, it does nothing and there's no link to add.
+   - On macOS, if your renderings don't match CI's, the `Record snapshots (macOS)` label commits CI's
+     images instead (`SharedPackages/SnapshotTestingSupport/README.md`). It only adds and updates
+     images, so publish deletions through the script, and copy the companion link it comments into
+     the PR description.
+9. **Verify:** build every platform the change touches (both when `SharedPackages` changed), run the
    tests you changed and the tests of the code you simplified, and lint the changed files.
 
 Title the PR `iOS: Remove <flag> feature flag` or `macOS: Remove <flag> feature flag`, and describe it
 in one line: the flag was approved (or rejected) and its conditional code is removed.
 
 Done when the flag no longer appears in the target platform's code and tests (the embedded
-configuration JSON and the other platform's own flags don't count), every touched platform builds, and
-the tests cover only the kept behaviour.
+configuration JSON and the other platform's own flags don't count), no string catalog keeps a key
+that nothing in its target uses any more, the snapshot references match the kept UI, every touched
+platform builds, and the tests cover only the kept behaviour.

@@ -29,7 +29,12 @@ protocol SearchCountStoring {
     func deleteAll()
 }
 
-final class SearchCountStore: DailySearchCountsProviding, SearchCountStoring {
+protocol SearchCountDebugWriting {
+    /// `counts` are daily counts, oldest first, ending on `date`.
+    func replaceCounts(_ counts: [Int], endingOn date: Date)
+}
+
+final class SearchCountStore: DailySearchCountsProviding, SearchCountStoring, SearchCountDebugWriting {
 
     static let numberOfDays = 30
 
@@ -81,6 +86,12 @@ final class SearchCountStore: DailySearchCountsProviding, SearchCountStoring {
 
     func deleteAll() {
         userDefaults.removeObject(forKey: Self.storageKey)
+    }
+
+    func replaceCounts(_ counts: [Int], endingOn date: Date) {
+        let rolling = RollingArray<Int>(capacity: Self.numberOfDays)
+        counts.suffix(Self.numberOfDays).forEach(rolling.append)
+        save(StoredCounts(counts: rolling, lastDay: calendar.startOfDay(for: date)))
     }
 
     func dailySearchCounts(endingOn date: Date) -> [Int] {

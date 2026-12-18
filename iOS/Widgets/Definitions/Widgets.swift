@@ -23,7 +23,7 @@ import WidgetKit
 import SwiftUI
 import Core
 import CoreData
-import Kingfisher
+import FaviconCache
 import Bookmarks
 import Persistence
 import NetworkExtension
@@ -141,14 +141,9 @@ class Provider: TimelineProvider {
     }
 
     private func loadImageFromCache(forDomain domain: String?) -> UIImage? {
-        guard let domain = domain else { return nil }
-
-        let key = FaviconHasher.createHash(ofDomain: domain)
-        guard let cacheUrl = FaviconsCacheType.fireproof.cacheLocation() else { return nil }
-
-        // Slight leap here to avoid loading Kingisher as a library for the widgets.
-        // Once dependency management is fixed, link it and use Favicons directly.
-        let imageUrl = cacheUrl.appendingPathComponent("com.onevcat.Kingfisher.ImageCache.fireproof").appendingPathComponent(key)
+        guard let domain = domain,
+              let imageUrl = FaviconsCacheType.fireproofFileURL(forDomain: domain,
+                                                               bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return nil }
 
         guard let data = (try? Data(contentsOf: imageUrl)) else { return nil }
 
@@ -244,6 +239,7 @@ struct Widgets: WidgetBundle {
                                                   PasswordsWidget(),
                                                   VPNBundle().body,
                                                   SearchWidget(),
+                                                  DuckAIRecentChatsHomeScreenWidget(),
                                                   lockScreenWidgets)
         }
         
@@ -296,6 +292,14 @@ extension UIImage {
 extension TimelineEntry {
 
     var isAIChatEnabled: Bool {
+        AIChatSetting.isEnabled
+    }
+
+}
+
+enum AIChatSetting {
+
+    static var isEnabled: Bool {
         let userDefaults = UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults()
         if let isEnabled = userDefaults.object(forKey: AppConfigurationKeyNames.isAIChatEnabled) as? Bool {
             return isEnabled
@@ -303,5 +307,4 @@ extension TimelineEntry {
         // Respect the user decision or default to true of not made yet.
         return true
     }
-
 }

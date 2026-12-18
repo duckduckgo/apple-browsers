@@ -561,6 +561,7 @@ class LargeOmniBarStateTests: XCTestCase {
                                                  appSettings: mockAppSettings)
         let testee = LargeOmniBarState.BrowsingNonEditingState(dependencies: dependencies, isLoading: false)
         XCTAssertFalse(testee.showRefresh)
+        XCTAssertFalse(testee.showRefreshOutsideAddressBar)
     }
 
     func testWhenEnteringBrowsingNonEditingStateThenTextIsMaintained() {
@@ -603,9 +604,11 @@ class LargeOmniBarStateTests: XCTestCase {
         defer { UIDevice.unswizzleCurrent() }
         MockUIDevice.mockUserInterfaceIdiom = .pad
 
+        mockAIChatSettingsEnabled.isAIChatTabBarUserSettingsEnabled = true
         let dependencies = MockOmnibarDependency(voiceSearchHelper: disabledVoiceSearchHelper,
                                                  featureFlagger: mockFeatureFlagger,
-                                                 aiChatSettings: mockAIChatSettingsEnabled)
+                                                 aiChatSettings: mockAIChatSettingsEnabled,
+                                                 aiChatAddressBarExperience: narrowIPadExperience(mockAIChatSettingsEnabled))
         let testee = LargeOmniBarState.BrowsingEmptyEditingState(dependencies: dependencies, isLoading: false)
         XCTAssertTrue(testee.showAIChatButton)
         XCTAssertTrue(testee.showAIChatModeToggle)
@@ -643,10 +646,12 @@ class LargeOmniBarStateTests: XCTestCase {
 
         let aiChatSettings = MockAIChatSettingsProvider(isAIChatEnabled: true,
                                                         isAIChatAddressBarUserSettingsEnabled: true,
+                                                        isAIChatTabBarUserSettingsEnabled: true,
                                                         isAIChatSearchInputUserSettingsEnabled: false)
         let dependencies = MockOmnibarDependency(voiceSearchHelper: disabledVoiceSearchHelper,
                                                  featureFlagger: mockFeatureFlagger,
-                                                 aiChatSettings: aiChatSettings)
+                                                 aiChatSettings: aiChatSettings,
+                                                 aiChatAddressBarExperience: narrowIPadExperience(aiChatSettings))
         let testee = LargeOmniBarState.BrowsingEmptyEditingState(dependencies: dependencies, isLoading: false)
         XCTAssertTrue(testee.showAIChatButton)
         XCTAssertFalse(testee.showAIChatModeToggle)
@@ -787,4 +792,13 @@ class LargeOmniBarStateTests: XCTestCase {
         let testee = LargeOmniBarState.AIChatModeState(dependencies: dependencies, isLoading: false)
         XCTAssertTrue(testee.isBrowsing)
     }
+
+    /// On iPad the address bar button shows only below large width with the Tab Bar shortcut on.
+    private func narrowIPadExperience(_ aiChatSettings: MockAIChatSettingsProvider) -> AIChatAddressBarExperience {
+        AIChatAddressBarExperience(aiChatSettings: aiChatSettings, largeWidthProvider: NarrowWidthProvider())
+    }
+}
+
+private struct NarrowWidthProvider: LargeWidthProviding {
+    var isLargeWidth: Bool { false }
 }

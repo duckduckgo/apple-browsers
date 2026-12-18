@@ -37,8 +37,14 @@ protocol DuckAIPromptDraftStoring: AnyObject {
     var aiChatFileAttachments: [AIChatFileAttachment] { get }
     var aiChatPastedTexts: [AIChatPastedText] { get }
 
+    /// The chip that filled this draft; kept with the draft across tab switches and mode toggles, cleared when the text empties.
+    var filledPromptSuggestion: PromptSuggestionRef? { get set }
+
     /// Insertion-ordered union of image, file, tab and pasted-text attachments — the carousel renders from this.
     var aiChatPanelAttachments: [AIChatPanelAttachment] { get }
+
+    /// Counts clears of the whole draft, so work started before one can tell it must be dropped.
+    var resetCount: Int { get }
     var panelAttachmentsPublisher: AnyPublisher<[AIChatPanelAttachment], Never> { get }
 
     /// Kept in memory only; survives dismissal and navigation, and is cleared only when a prompt is sent.

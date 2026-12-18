@@ -53,8 +53,17 @@ struct SettingsTranslationsView: View {
                 } else {
                     ForEach(viewModel.packs) { pack in
                         SettingsCellView(label: pack.name, accessory: .rightDetail(pack.size))
+                            // Icon only, like the Bookmarks list; replaces the labelled swipe action .onDelete adds.
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    viewModel.delete(pack)
+                                } label: {
+                                    Image(uiImage: DesignSystemImages.Glyphs.Size24.trash)
+                                }
+                                .accessibilityLabel(UserText.actionDelete)
+                            }
                     }
-                    // Swipe to delete, and the red delete controls in Edit mode.
+                    // The red delete controls in Edit mode.
                     .onDelete { offsets in
                         offsets.map { viewModel.packs[$0] }.forEach(viewModel.delete)
                     }

@@ -97,7 +97,8 @@ final class PreferencesViewController: NSViewController {
                                         youTubeAdBlockingPreferences: youTubeAdBlockingPreferences,
                                         winBackOfferVisibilityManager: winBackOfferVisibilityManager,
                                         adBlockingAvailability: adBlockingAvailability,
-                                        webExtensionAvailability: webExtensionAvailability)
+                                        webExtensionAvailability: webExtensionAvailability,
+                                        subscriptionStateSimulator: Application.appDelegate.subscriptionStateSimulator)
         super.init(nibName: nil, bundle: nil)
     }
 

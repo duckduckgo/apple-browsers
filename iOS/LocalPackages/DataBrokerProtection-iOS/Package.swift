@@ -20,6 +20,8 @@
 
 import PackageDescription
 
+let debugToolsSettings: [SwiftSetting] = [.define("DBP_DEBUG_TOOLS", .when(configuration: .debug))]
+
 let package = Package(
     name: "DataBrokerProtection-iOS",
     platforms: [
@@ -58,7 +60,7 @@ let package = Package(
             ],
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
-            ]
+            ] + debugToolsSettings
         ),
         .testTarget(
             name: "DataBrokerProtection-iOSTests",
@@ -69,7 +71,8 @@ let package = Package(
                 .product(name: "Subscription", package: "Subscription"),
                 .product(name: "DataBrokerProtectionCoreTestsUtils", package: "DataBrokerProtectionCore"),
                 .product(name: "Persistence", package: "Persistence"),
-            ]
+            ],
+            swiftSettings: debugToolsSettings
         )
     ]
 )

@@ -98,6 +98,12 @@ final class PageContextTabExtension {
     /// The flag is automatically cleared after receiving a `collectionResult` message.
     private var shouldForceContextCollection: Bool = false
 
+    /// The bridge handler answers Duck.ai's own read after its timeout, so only a native read needs the watchdog's report.
+    private var isPendingUserReadFromBridge = false
+
+    /// The sidebar keeps a pushed read failure until a context replaces it, and a failed automatic read pushes nothing.
+    private var isCollectionFailureInSidebar = false
+
     /// Set when we trigger a collection purely to harvest Content-Scope-Scripts page-type signals
     /// while auto-attach is OFF. The collectionResult is then delivered as a signals-only payload
     /// (content stripped, attached:false). Cleared when that result arrives.
@@ -243,7 +249,11 @@ final class PageContextTabExtension {
         // on the next page. A user's remove under `aiChatPageContextAutoAttach` outlasts this.
         // Also drop the previous page's cached context so a stale snapshot
         // can't be re-pushed to the sidebar before the new page is collected.
-        if case .url = tabContent {
+        if case .url(let newURL, _, _) = tabContent {
+            if isCollectionFailureInSidebar, previousContent.urlForWebView != newURL {
+                isCollectionFailureInSidebar = false
+                aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContext(nil)
+            }
             autoAttachSuppression.navigatedToNewURL()
             // A forced collect belongs to the page it was asked on. One that never returned
             // would otherwise override the user's remove on every page after it.
@@ -290,11 +300,18 @@ final class PageContextTabExtension {
                 if self.isContextCollectionEnabled {
                     self.pendingSignalsOnlyCollection = false
                     let wasForced = self.shouldForceContextCollection
+                    let resolution = self.fireExtractionOutcome(for: result)
+                    guard !Self.isFailedAutomaticCollect(pageContext, wasForced: wasForced, trigger: resolution?.trigger) else {
+                        return
+                    }
                     self.shouldForceContextCollection = false
-                    self.fireExtractionOutcome(for: result)
                     if Self.shouldDeliverCollectionResult(pageContext, wasForced: wasForced, cached: self.cachedPageContext) {
                         Task {
-                            await self.handle(pageContext)
+                            if Self.isFailedCollection(pageContext, wasForced: wasForced) {
+                                await self.handleCollectionFailure(.unavailable)
+                            } else {
+                                await self.handle(pageContext)
+                            }
                         }
                     }
                 } else if self.pendingSignalsOnlyCollection {
@@ -332,12 +349,17 @@ final class PageContextTabExtension {
                 if self.isLinkedPageInSlot {
                     if let cachedPageContext = self.cachedPageContext {
                         self.aiChatSessionStore.sessions[self.tabID]?.chatViewController?.setPageContext(cachedPageContext)
+                    } else {
+                        self.aiChatSessionStore.sessions[self.tabID]?.chatViewController?.setLinkedPageLoadingProvider { [weak self] in
+                            self?.isLinkedPageInSlot == true && self?.cachedPageContext == nil
+                        }
                     }
                     return
                 }
                 self.cancelLinkedPage()
                 self.resumeAutoAttachAfterUserAttach()
                 self.shouldForceContextCollection = true
+                self.isPendingUserReadFromBridge = true
                 self.collectPageContextIfNeeded(trigger: .userRequest)
             }
             .store(in: &sidebarCancellables)
@@ -389,6 +411,24 @@ final class PageContextTabExtension {
         return wasForced && cached?.hasAttachedPage != true
     }
 
+    /// A collect the user asked for that came back with no page to attach (the script threw, or the
+    /// page was empty). A non-attachable context isn't a failure: it says what the page is.
+    static func isFailedCollection(_ result: AIChatPageContextData?, wasForced: Bool) -> Bool {
+        wasForced && result?.hasAttachedPage != true && result?.attachable != false
+    }
+
+    /// A read the user asked for that never ran or timed out tells Duck.ai it failed, unless a
+    /// linked page holds the slot or the page is already attached.
+    static func shouldReportFailedRead(wasForced: Bool, isLinkedPageInSlot: Bool, cached: AIChatPageContextData?) -> Bool {
+        !isLinkedPageInSlot && shouldDeliverCollectionResult(nil, wasForced: wasForced, cached: cached)
+    }
+
+    /// An automatic collect that failed while the user's read is pending: it neither answers nor ends that read.
+    static func isFailedAutomaticCollect(_ result: AIChatPageContextData?, wasForced: Bool, trigger: PageContextExtractionTrigger?) -> Bool {
+        guard let trigger, trigger != .userRequest else { return false }
+        return isFailedCollection(result, wasForced: wasForced)
+    }
+
     /// Whether turning auto-attach on can re-push what's cached instead of collecting afresh. Only
     /// a cached context that actually carries the page qualifies: a metadata-only payload (the
     /// document chip shown while auto-attach was off) would otherwise be re-pushed forever and the
@@ -412,12 +452,35 @@ final class PageContextTabExtension {
         cachedPageContext = replaceFaviconURLWithEncodedData(gatedPageContext)
         if let chatViewController = aiChatSessionStore.sessions[tabID]?.chatViewController {
             chatViewController.setPageContext(cachedPageContext)
+            isCollectionFailureInSidebar = false
             if gatedPageContext != nil, gatedPageContext?.attachable != false {
                 // New attachable context pushed — reset the consumed flag so navigation
                 // won't clear it until the next prompt is submitted.
                 hasContextBeenConsumedByChat = false
             }
         }
+    }
+
+    /// Tells Duck.ai why a read the user asked for attached nothing, in place of a page context.
+    @MainActor
+    private func handleCollectionFailure(_ error: AIChatPageContextError) async {
+        guard featureFlagger.isFeatureOn(.aiChatPageContext) else {
+            return
+        }
+        shouldForceContextCollection = false
+        cachedPageContext = nil
+        if let chatViewController = aiChatSessionStore.sessions[tabID]?.chatViewController {
+            chatViewController.setPageContextCollectionFailed(error)
+            isCollectionFailureInSidebar = true
+        }
+    }
+
+    /// A read the user asked for produced nothing; call before clearing `shouldForceContextCollection`.
+    private func reportFailedForcedRead() {
+        guard Self.shouldReportFailedRead(wasForced: shouldForceContextCollection, isLinkedPageInSlot: isLinkedPageInSlot, cached: cachedPageContext) else {
+            return
+        }
+        Task { await handleCollectionFailure(.unavailable) }
     }
 
     private func forcingNonAttachableIfNeeded(_ pageContext: AIChatPageContextData?) -> AIChatPageContextData? {
@@ -536,12 +599,14 @@ final class PageContextTabExtension {
         fireExtractionPixel(.prevented(reason), trigger: trigger, latency: nil)
     }
 
-    private func fireExtractionOutcome(for result: PageContextCollectionResult) {
+    @discardableResult
+    private func fireExtractionOutcome(for result: PageContextCollectionResult) -> PageContextExtractionResolver.Resolution? {
         // No pending request → duplicate or a collect we didn't initiate; skip the pixel.
         guard let resolution = extractionResolver.resolve(result) else {
-            return
+            return nil
         }
         fire(resolution)
+        return resolution
     }
 
     private func fire(_ resolution: PageContextExtractionResolver.Resolution) {
@@ -573,7 +638,12 @@ final class PageContextTabExtension {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.collectionTimeout) { [weak self] in
             guard let self else { return }
             let expired = self.extractionResolver.expireCollections(olderThan: Self.collectionTimeout)
-            if expired.contains(where: { $0.trigger == .userRequest }) {
+            // A newer user read still pending owns the force flag; leave it to its own result or expiry.
+            if expired.contains(where: { $0.trigger == .userRequest }),
+               !self.extractionResolver.hasPendingCollection(trigger: .userRequest) {
+                if !self.isPendingUserReadFromBridge {
+                    self.reportFailedForcedRead()
+                }
                 self.shouldForceContextCollection = false
             }
             expired.forEach { self.fire($0) }
@@ -610,6 +680,7 @@ final class PageContextTabExtension {
         guard let pageContextUserScript, webView != nil else {
             Logger.aiChat.debug("⚠️ PageContext gate: no webview/user script, cannot collect host=\(url.host ?? "nil", privacy: .public)")
             fireExtractionPixel(.failure(.noWebView), trigger: trigger, latency: nil)
+            reportFailedForcedRead()
             shouldForceContextCollection = false
             return
         }
@@ -645,6 +716,7 @@ final class PageContextTabExtension {
         guard let webView else {
             Logger.aiChat.debug("⚠️ PageContext gate: no webview, cannot read document host=\(url.host ?? "nil", privacy: .public)")
             fireExtractionPixel(.failure(.noWebView), trigger: trigger, latency: nil, contextType: .pdf)
+            reportFailedForcedRead()
             shouldForceContextCollection = false
             return
         }
@@ -676,16 +748,24 @@ final class PageContextTabExtension {
                 self.fireExtractionPixel(.success, trigger: trigger, latency: latency, contextType: .pdf)
             case .tooLarge(let pageContext):
                 Logger.aiChat.debug("🚫 PageContext: document over size ceiling host=\(url.host ?? "nil", privacy: .public)")
-                await self.handle(pageContext)
+                // The user asked for this document, so Duck.ai says why it isn't attached (unless that
+                // would wipe a page that's already attached). An automatic collect only shows what the tab is.
+                if wasForced {
+                    if Self.shouldDeliverCollectionResult(nil, wasForced: wasForced, cached: self.cachedPageContext) {
+                        await self.handleCollectionFailure(.tooLarge)
+                    }
+                } else {
+                    await self.handle(pageContext)
+                }
                 self.fireExtractionPixel(.prevented(PageContextExtractionOutcome.documentTooLargeCategory), trigger: trigger, latency: latency)
             case .unavailable:
                 Logger.aiChat.debug("⚠️ PageContext: document bytes unavailable host=\(url.host ?? "nil", privacy: .public)")
                 // A forced collect has the FE awaiting the `getAIChatPageContext` response. Answer it
-                // with a non-attachable context rather than letting it sit out the timeout — but go
-                // through the same gate as markdown, so a failed read can't wipe a page that's
-                // already attached (a re-triggered "Ask About Page" on an attached PDF).
+                // with the failure rather than letting it sit out the timeout — but go through the same
+                // gate as markdown, so a failed read can't wipe a page that's already attached (a
+                // re-triggered "Ask About Page" on an attached PDF).
                 if Self.shouldDeliverCollectionResult(nil, wasForced: wasForced, cached: self.cachedPageContext) {
-                    await self.handle(DocumentPageContextProvider.metadataContext(url: url, title: title, attachable: false))
+                    await self.handleCollectionFailure(.unavailable)
                 }
                 self.fireExtractionPixel(.failure(.documentUnavailable), trigger: trigger, latency: latency, contextType: .pdf)
             }
@@ -734,6 +814,7 @@ final class PageContextTabExtension {
         cancelLinkedPage()
         resumeAutoAttachAfterUserAttach()
         shouldForceContextCollection = true
+        isPendingUserReadFromBridge = false
         collectPageContextIfNeeded(trigger: .userRequest)
     }
 
@@ -748,7 +829,7 @@ final class PageContextTabExtension {
     /// CSP-blocked in the sidebar). Mirrors `replaceFaviconURLWithEncodedData`; returns the item
     /// unchanged when no favicon is cached.
     @MainActor
-    private func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData {
+    func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData {
         guard let pageURL = URL(string: selection.url),
               let favicon = faviconManagement.getCachedFavicon(for: pageURL, sizeCategory: .small)?.image,
               let base64Favicon = favicon.base64PNGDataURL else {
@@ -981,7 +1062,6 @@ final class PageContextTabExtension {
     private func requestSignalsOnlyCollectionIfNeeded() {
         guard !isLinkedPageInSlot,
               featureFlagger.isFeatureOn(.aiChatPageContext),
-              featureFlagger.isFeatureOn(.sidebarSuggestedPrompts),
               case .url(let url, _, _) = content,
               !isContextCollectionEnabled,
               aiChatSessionStore.sessions[tabID]?.chatViewController != nil,
@@ -1109,6 +1189,9 @@ protocol PageContextProtocol: AnyObject, NavigationResponder {
     /// Appends a user text selection to the sidebar's selection-context list. See the
     /// implementation in `PageContextTabExtension` for buffering/lifecycle semantics.
     @MainActor func appendSelectionContext(_ selection: AIChatSelectionContextData)
+
+    /// The selection with its page's favicon, so every selection chip in the sidebar looks alike.
+    @MainActor func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData
 
     /// Suppresses this page's auto page-context attachment when a selection-based action
     /// (attach selection, summarize, translate) is what opens the sidebar.

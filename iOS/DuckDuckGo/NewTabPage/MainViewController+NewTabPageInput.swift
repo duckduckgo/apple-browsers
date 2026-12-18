@@ -67,7 +67,8 @@ extension MainViewController {
         let presentation = newTabPageInputPresentation
         // Update even when chrome is unchanged: the shared controller may now belong to another tab.
         updateUnifiedInputContentPresentation(presentation: presentation, isOnAITab: currentTab?.isAITab == true)
-        guard viewCoordinator.newTabPageInputPresentation != presentation else { return }
+        let previousPresentation = viewCoordinator.newTabPageInputPresentation
+        guard previousPresentation != presentation else { return }
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
         if !presentation.hidesNavigationContainer {
             // Capture the scrolled resting layout before chrome changes the page's viewport.
@@ -76,14 +77,20 @@ extension MainViewController {
         viewCoordinator.setNewTabPageInputPresentation(presentation)
         adjustNewTabPageSafeAreaInsets(for: appSettings.currentAddressBarPosition)
         if presentation.hidesNavigationContainer {
-            // Restore scrolling only after the resting chrome and safe area have settled.
-            view.layoutIfNeeded()
+            // The first page has no editing scroll position to restore. Let UIKit lay it out with the window.
+            if !isLoadingInitialView || previousPresentation != .browser {
+                view.layoutIfNeeded()
+            }
             transitionSource?.setSearchInputEditing(false)
         }
     }
 
     func revealAddressBarForEditing() {
         guard viewCoordinator.newTabPageInputPresentation.hidesNavigationContainer else { return }
+        // Apply the resting page's top anchor before autofocus measures the input in window coordinates.
+        if isLoadingInitialView {
+            view.layoutIfNeeded()
+        }
         isAddressBarHandOffInProgress = true
         updateAddressBarSuppressionForNewTabPage()
         view.layoutIfNeeded()
@@ -131,7 +138,7 @@ extension MainViewController {
     func newTabPageDidRequestSearch(_ controller: any NewTabPage, textEntryMode: TextEntryMode) {
         if textEntryMode == .aiChat, !aiChatSettings.isAIChatSearchInputUserSettingsEnabled {
             // Unified input locks to search when the toggle is disabled.
-            recordNewTabPageSessionAction { $0.tapDuckaiButton() }
+            recordNewTabPageSessionAction(.tapDuckaiButton)
             openAIChatFromAddressBar(prefilledText: nil)
             return
         }
@@ -176,16 +183,38 @@ extension MainViewController {
 
     /// Moves the input back to the chrome. Runs strictly before focus, because moving a first responder resigns it.
     func placeUnifiedToggleInputInChrome() {
+        placeUnifiedToggleInputInChrome(deferLayoutIfInPlace: isLoadingInitialView) { $0.unparkFromNewTabPage() }
+    }
+
+    /// Reparents for a session that is about to start, which applies its own pose, so the resting pose never shows.
+    func placeUnifiedToggleInputInChromeForSession() {
+        let leavesNewTabPageSlot = unifiedToggleInputCoordinator?.viewController.parent !== self
+        placeUnifiedToggleInputInChrome { coordinator in
+            coordinator.moveSurfaceToChrome()
+            // Lay the card out at its own height: the bar's resting height would squeeze the footer for the session to regrow.
+            self.viewCoordinator.constraints.navigationBarContainerHeight.constant = coordinator.editingHeight()
+            if leavesNewTabPageSlot {
+                // Already full size in the slot, so it must not grow again under the travel; from the bar it grows with the show.
+                self.viewCoordinator.superview.layoutIfNeeded()
+            }
+        }
+    }
+
+    private func placeUnifiedToggleInputInChrome(deferLayoutIfInPlace: Bool = false,
+                                                 unpark: (UnifiedToggleInputCoordinator) -> Void) {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         let inputViewController = coordinator.viewController
         // The first layout after the reparent can land inside a running animation, which would crossfade the toggle labels.
         UIView.performWithoutAnimation {
-            if inputViewController.parent !== self {
-                inputViewController.detachFromParent()
+            let needsReparenting = inputViewController.parent !== self
+            if needsReparenting {
+                inputViewController.removeFromParentKeepingView()
                 installUnifiedToggleInputViewController(inputViewController)
             }
-            coordinator.unparkFromNewTabPage()
-            viewCoordinator.unifiedToggleInputContainer.layoutIfNeeded()
+            unpark(coordinator)
+            if needsReparenting || !deferLayoutIfInPlace {
+                viewCoordinator.unifiedToggleInputContainer.layoutIfNeeded()
+            }
         }
     }
 
@@ -201,7 +230,10 @@ extension MainViewController {
     /// Returns true when focus on the parked input is refused and an omnibar session is started instead.
     func refuseRestingFocusAndActivate() -> Bool {
         guard unifiedToggleInputCoordinator?.isParkedOnNewTabPage == true else { return false }
-        scheduleRestingNewTabPageActivation()
+        // Parking re-adds the text field to the window, and UIKit restores the focus it had there; only a tap starts a session.
+        if !isParkingUnifiedToggleInput {
+            scheduleRestingNewTabPageActivation()
+        }
         return true
     }
 
@@ -225,11 +257,16 @@ extension MainViewController {
         let inputViewController = coordinator.viewController
         guard !(coordinator.isParkedOnNewTabPage && slot.parkedViewController === inputViewController) else { return }
         let mode = tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) } ?? .search
+        isParkingUnifiedToggleInput = true
+        defer { isParkingUnifiedToggleInput = false }
         // The first layout after the reparent can land inside a running animation, which would slide the toggle labels in.
         UIView.performWithoutAnimation {
             coordinator.parkOnNewTabPage(inputMode: mode)
             slot.park(inputViewController)
-            resizeNewTabPageInputSlot()?.view.layoutIfNeeded()
+            let page = resizeNewTabPageInputSlot()
+            if !isLoadingInitialView {
+                page?.view.layoutIfNeeded()
+            }
         }
     }
 
@@ -277,6 +314,12 @@ extension UIViewController {
     func detachFromParent() {
         willMove(toParent: nil)
         view.removeFromSuperview()
+        removeFromParent()
+    }
+
+    /// The next parent's `addSubview` moves the view, so it never leaves the window and its running animations continue.
+    func removeFromParentKeepingView() {
+        willMove(toParent: nil)
         removeFromParent()
     }
 }

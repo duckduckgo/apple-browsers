@@ -21,7 +21,8 @@ import Foundation
 /// Downloads, checks and stores model bundles under `root`, one folder per bundle id.
 ///
 /// An install downloads into `root/.staging`, checks each file's size and sha256, runs the policy's `process`,
-/// then moves the whole folder to `root/<id>` in one rename. A bundle is either fully installed or absent.
+/// then moves the whole folder to `root/<id>` in one rename, or swaps it with an installed bundle of another version.
+/// A bundle is either fully installed or absent.
 ///
 /// Use one store per `root`: a new store clears `root/.staging`, and running installs are tracked per store.
 public final class ModelStore: @unchecked Sendable {
@@ -55,8 +56,19 @@ public final class ModelStore: @unchecked Sendable {
         try? FileManager.default.removeItem(at: staging)
     }
 
-    /// Installs `bundle`, reporting progress from 0 to 1. Finishes at once when it's already installed.
+    /// Installs `bundle`, reporting progress from 0 to 1. Finishes at once when the same version is installed, and
+    /// replaces an installed bundle of another version.
     public func install(_ bundle: ModelBundle, policy: DownloadPolicy = .init()) -> AsyncThrowingStream<Double, Error> {
+        install(bundle, policy: policy, onlyReplacing: false)
+    }
+
+    /// Replaces an installed bundle of another version, like `install`. Finishes at once when the bundle isn't
+    /// installed, so a bundle deleted before its update starts isn't installed again.
+    public func update(_ bundle: ModelBundle, policy: DownloadPolicy = .init()) -> AsyncThrowingStream<Double, Error> {
+        install(bundle, policy: policy, onlyReplacing: true)
+    }
+
+    private func install(_ bundle: ModelBundle, policy: DownloadPolicy, onlyReplacing: Bool) -> AsyncThrowingStream<Double, Error> {
         AsyncThrowingStream { continuation in
             do {
                 try Self.validateNames(of: bundle)
@@ -67,8 +79,13 @@ public final class ModelStore: @unchecked Sendable {
             lock.lock()
             defer { lock.unlock() }
             // Checked under the lock, so an install of the same id can't finish between this check and the next.
-            if isInstalled(bundle.id) {
+            let installedVersion = record(in: folderURL(bundle.id))?.version
+            if installedVersion == bundle.version {
                 continuation.yield(1)
+                continuation.finish()
+                return
+            }
+            if onlyReplacing && installedVersion == nil {
                 continuation.finish()
                 return
             }
@@ -79,7 +96,7 @@ public final class ModelStore: @unchecked Sendable {
             let task = Task {
                 var failure: Error?
                 do {
-                    try await self.performInstall(bundle, policy: policy) { continuation.yield($0) }
+                    try await self.performInstall(bundle, replacing: installedVersion != nil, policy: policy) { continuation.yield($0) }
                 } catch {
                     failure = Task.isCancelled ? CancellationError() : error
                 }
@@ -104,8 +121,7 @@ public final class ModelStore: @unchecked Sendable {
         return names
             .compactMap { name in
                 let folder = folderURL(name)
-                guard let data = try? Data(contentsOf: recordURL(in: folder)),
-                      let record = try? JSONDecoder().decode(Record.self, from: data) else {
+                guard let record = record(in: folder) else {
                     return nil
                 }
 
@@ -148,6 +164,14 @@ public final class ModelStore: @unchecked Sendable {
         folder.appendingPathComponent(Self.recordName)
     }
 
+    private func record(in folder: URL) -> Record? {
+        guard let data = try? Data(contentsOf: recordURL(in: folder)) else {
+            return nil
+        }
+
+        return try? JSONDecoder().decode(Record.self, from: data)
+    }
+
     /// Only the final rename creates a bundle folder with a record in it, so a record means a complete install.
     private func isInstalled(_ id: String) -> Bool {
         FileManager.default.fileExists(atPath: recordURL(in: folderURL(id)).path)
@@ -181,8 +205,12 @@ public final class ModelStore: @unchecked Sendable {
 
     // MARK: - Install
 
-    /// Installs every file into a staging folder, then moves the folder into place. On any failure the staging folder is deleted.
-    private func performInstall(_ bundle: ModelBundle, policy: DownloadPolicy, onProgress: @escaping @Sendable (Double) -> Void) async throws {
+    /// Installs every file into a staging folder, then moves the folder into place, or swaps it with the installed one when
+    /// `replacing`. On any failure the staging folder is deleted.
+    private func performInstall(_ bundle: ModelBundle,
+                                replacing: Bool,
+                                policy: DownloadPolicy,
+                                onProgress: @escaping @Sendable (Double) -> Void) async throws {
         let folder = try makeStagingFolder(for: bundle.id)
         do {
             let total = bundle.totalBytes
@@ -199,10 +227,24 @@ public final class ModelStore: @unchecked Sendable {
             }
             try Task.checkCancellation()
             try writeRecord(for: bundle, in: folder)
-            try FileManager.default.moveItem(at: folder, to: folderURL(bundle.id))
+            if replacing {
+                // After the swap, `folder` holds the old bundle.
+                try swap(folder, with: folderURL(bundle.id))
+                try? FileManager.default.removeItem(at: folder)
+            } else {
+                try FileManager.default.moveItem(at: folder, to: folderURL(bundle.id))
+            }
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
+        }
+    }
+
+    /// Exchanges two folders in one rename, so `destination` holds a complete bundle at every moment. Fails when
+    /// `destination` is gone, such as a bundle deleted while its update downloaded.
+    private func swap(_ source: URL, with destination: URL) throws {
+        guard renamex_np(source.path, destination.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
     }
 
@@ -212,7 +254,7 @@ public final class ModelStore: @unchecked Sendable {
                              policy: DownloadPolicy,
                              onProgress: @escaping @Sendable (Int64) -> Void) async throws {
         let downloadedFileURL = folder.appendingPathComponent(file.name + ".download")
-        try await download(file, to: downloadedFileURL, onProgress: onProgress)
+        try await download(file, to: downloadedFileURL, allowsExpensiveNetwork: policy.allowsExpensiveNetwork, onProgress: onProgress)
         try verify(downloadedFileURL, against: file)
 
         // `process` can turn the download into a new file (e.g. decompress it); only its result is kept.
@@ -233,12 +275,18 @@ public final class ModelStore: @unchecked Sendable {
         total > 0 ? Double(received) / Double(total) : 1
     }
 
-    private func download(_ file: ModelFile, to destination: URL, onProgress: @escaping @Sendable (Int64) -> Void) async throws {
+    private func download(_ file: ModelFile,
+                          to destination: URL,
+                          allowsExpensiveNetwork: Bool,
+                          onProgress: @escaping @Sendable (Int64) -> Void) async throws {
+        var request = URLRequest(url: file.url)
+        request.allowsExpensiveNetworkAccess = allowsExpensiveNetwork
+        request.allowsConstrainedNetworkAccess = allowsExpensiveNetwork
         let box = DownloadBox()
         defer { box.finish() }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                let task = session.downloadTask(with: file.url) { location, response, error in
+                let task = session.downloadTask(with: request) { location, response, error in
                     // The temporary file is deleted when this handler returns, so it's moved here.
                     continuation.resume(with: Result {
                         if let error {

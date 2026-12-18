@@ -253,8 +253,10 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
     let image: Image?
     let options: [T?]
     @Binding var selectedOption: T
+    let accessibilityIdentifier: String?
 
     let iconProvider: ((T) -> Image?)?
+    let onOpen: (() -> Void)?
 
     @Environment(\.isEnabled) private var isEnabled: Bool
 
@@ -268,14 +270,19 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
     ///   - image: Optional image displayed to the left of the label.
     ///   - options: An array of options of generic type `T` that conforms to CustomStringConvertible.
     ///   - selectedOption: A binding to a state variable that represents the selected option.
-    init(label: String, subtitle: String? = nil, renderSubtitleAsMarkdown: Bool = false, image: Image? = nil, options: [T?], selectedOption: Binding<T>, iconProvider: ((T) -> Image?)? = nil) {
+    ///   - onOpen: Called when the user first opens the picker on each visit to the screen.
+    init(label: String, subtitle: String? = nil, renderSubtitleAsMarkdown: Bool = false, image: Image? = nil, options: [T?], selectedOption: Binding<T>,
+         accessibilityIdentifier: String? = nil,
+         iconProvider: ((T) -> Image?)? = nil, onOpen: (() -> Void)? = nil) {
         self.label = label
         self.subtitle = subtitle
         self.renderSubtitleAsMarkdown = renderSubtitleAsMarkdown
         self.image = image
         self.options = options
         self._selectedOption = selectedOption
+        self.accessibilityIdentifier = accessibilityIdentifier
         self.iconProvider = iconProvider
+        self.onOpen = onOpen
     }
 
     var body: some View {
@@ -318,6 +325,9 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
                     }
 
                 }
+                // A Menu swallows taps on its label, so its content appearing is the open event.
+                // ponytail: SwiftUI shows the content only once per screen visit, so later opens in the same visit are not reported.
+                .onAppear { onOpen?() }
             } label: {
                 HStack {
                     pickerSelectionLabel
@@ -329,6 +339,7 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
                 }
             }
             .fixedSize()
+            .modifier(OptionalAccessibilityIdentifierModifier(identifier: accessibilityIdentifier))
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
     }
@@ -366,6 +377,19 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
                 }
             })
         })
+    }
+}
+
+private struct OptionalAccessibilityIdentifierModifier: ViewModifier {
+    let identifier: String?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let identifier {
+            content.accessibilityIdentifier(identifier)
+        } else {
+            content
+        }
     }
 }
 

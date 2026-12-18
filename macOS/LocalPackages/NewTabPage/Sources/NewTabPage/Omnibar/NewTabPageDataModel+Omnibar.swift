@@ -264,9 +264,7 @@ public extension NewTabPageDataModel {
         let hasCustomization: Bool?
         /// Whether the stored customization is currently applied; drives the toggle's checked state.
         let customizationActive: Bool?
-        /// When true, the omnibar shows a 1-click voice-chat button. Driven by the native
-        /// `aiChatOmnibarVoiceChatAccess` feature flag and reactive over `omnibar_onConfigUpdate`
-        /// so the affordance appears/disappears without a page reload when the flag flips.
+        /// When true, the omnibar shows a 1-click voice-chat button.
         let enableVoiceChatAccess: Bool?
         /// When false, the omnibar must not render the inline "Ask Duck.ai: <query>" entry in
         /// the suggestions dropdown. Native sets this to the value of the user's "Autocomplete
@@ -326,6 +324,86 @@ public extension NewTabPageDataModel {
         var enablePerTabModelPick: Bool?
         /// With per-tab picks, the model a tab uses for Create Image when its own model can't create images.
         var imageGenerationModelId: String?
+        /// Native-localized chip sets for the row shown under the Duck.ai input. Absent when chips may not show.
+        var promptSuggestions: OmnibarPromptSuggestions?
+        /// True when the models fetch left no attachment limits, so the page shows "Attachments unavailable" like the address bar.
+        var fileAttachmentsUnavailable: Bool?
+        /// Lets the page ask native to inspect a picked PDF (`omnibar_inspectPdf`); absent or `false` keeps its own checks.
+        var enablePdfInspection: Bool?
+    }
+
+    enum OmnibarPromptSuggestionSet: String, Codable, Equatable, CaseIterable {
+        case image, file, createImage
+    }
+
+    /// The chip the sent text came from, even when the user edited it afterwards. Decoding never throws, so a
+    /// malformed reference can't fail the chat that carries it; `chipSet` and `id` are nil then.
+    struct OmnibarPromptSuggestionRef: Codable, Equatable {
+        public let set: String?
+        public let id: String?
+
+        public init(set: String?, id: String?) {
+            self.set = set
+            self.id = id
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            set = try? container?.decode(String.self, forKey: .set)
+            id = try? container?.decode(String.self, forKey: .id)
+        }
+
+        var chipSet: OmnibarPromptSuggestionSet? { self.set.flatMap(OmnibarPromptSuggestionSet.init(rawValue:)) }
+    }
+
+    /// Params of `omnibar_promptSuggestionsShown`.
+    struct OmnibarPromptSuggestionsShownAction: Codable, Equatable {
+        let set: OmnibarPromptSuggestionSet
+    }
+
+    struct OmnibarPromptSuggestions: Codable, Equatable {
+        public let image: [OmnibarPromptSuggestion]
+        public let file: [OmnibarPromptSuggestion]
+        public let createImage: [OmnibarPromptSuggestion]
+
+        public func chips(for set: OmnibarPromptSuggestionSet) -> [OmnibarPromptSuggestion] {
+            switch set {
+            case .image: image
+            case .file: file
+            case .createImage: createImage
+            }
+        }
+
+        public init(image: [OmnibarPromptSuggestion], file: [OmnibarPromptSuggestion], createImage: [OmnibarPromptSuggestion]) {
+            self.image = image
+            self.file = file
+            self.createImage = createImage
+        }
+    }
+
+    struct OmnibarPromptSuggestion: Codable, Equatable {
+        public let id: String
+        public let label: String
+        public let text: String
+        public let selection: Selection?
+
+        public init(id: String, label: String, text: String, selection: Selection? = nil) {
+            self.id = id
+            self.label = label
+            self.text = text
+            self.selection = selection
+        }
+
+        /// A UTF-16 range in `text`.
+        public struct Selection: Codable, Equatable {
+            public let start: Int
+            public let length: Int
+
+            public init(start: Int, length: Int) {
+                self.start = start
+                self.length = length
+            }
+        }
     }
 
     /// Mirrors `AIChatPromptLimits`: lengths are UTF-16 units, and the cap covers typed text plus every paste.
@@ -635,6 +713,8 @@ public extension NewTabPageDataModel {
         var suggestedPromptId: String?
         /// Long pastes the page turned into attachments. Omitted when there are none.
         var textPasted: [OmnibarPromptPastedText]?
+        /// Set when the sent text came from a prompt suggestion chip.
+        var promptSuggestion: OmnibarPromptSuggestionRef?
     }
 
     // MARK: - omnibar_getOpenTabs / omnibar_getTabContent (attach tabs)
@@ -677,8 +757,11 @@ public extension NewTabPageDataModel {
         public let content: String?
         public let truncated: Bool?
         public let fullContentLength: Int?
+        /// Set with `data` for document pages (PDF), whose `content` is empty. Nil means HTML.
+        public let mimeType: String?
+        public let data: String?
 
-        public init(tabId: String?, title: String, url: String, favicon: OmnibarTabFavicon?, content: String?, truncated: Bool?, fullContentLength: Int?) {
+        public init(tabId: String?, title: String, url: String, favicon: OmnibarTabFavicon?, content: String?, truncated: Bool?, fullContentLength: Int?, mimeType: String? = nil, data: String? = nil) {
             self.tabId = tabId
             self.title = title
             self.url = url
@@ -686,6 +769,8 @@ public extension NewTabPageDataModel {
             self.content = content
             self.truncated = truncated
             self.fullContentLength = fullContentLength
+            self.mimeType = mimeType
+            self.data = data
         }
     }
 
@@ -719,15 +804,53 @@ public extension NewTabPageDataModel {
         }
     }
 
+    struct OmnibarInspectPdfRequest: Codable, Equatable {
+        /// Base64 PDF bytes without a data-URL prefix.
+        let data: String
+    }
+
+    struct OmnibarInspectPdfResponse: Codable, Equatable {
+        enum Status: String, Codable, Equatable {
+            case readable
+            case encrypted
+            case unreadable
+        }
+
+        let status: Status
+        /// Set only when `status` is `readable`.
+        let pageCount: Int?
+
+        static let encrypted = OmnibarInspectPdfResponse(status: .encrypted, pageCount: nil)
+        static let unreadable = OmnibarInspectPdfResponse(status: .unreadable, pageCount: nil)
+        static func readable(pageCount: Int) -> OmnibarInspectPdfResponse { .init(status: .readable, pageCount: pageCount) }
+    }
+
     struct OmnibarGetTabContentRequest: Codable, Equatable {
         let tabId: String
     }
 
     struct OmnibarGetTabContentResponse: Codable, Equatable {
-        let pageContext: OmnibarPageContext?
+        public enum Error: String, Codable, Equatable {
+            case fileTooLarge
+        }
 
-        public init(pageContext: OmnibarPageContext?) {
+        public let pageContext: OmnibarPageContext?
+        public let error: Error?
+
+        public init(pageContext: OmnibarPageContext?, error: Error? = nil) {
             self.pageContext = pageContext
+            self.error = error
+        }
+    }
+
+    /// Params of `omnibar_attachmentErrorShown`, passed through to the pixel as the page sent them.
+    struct OmnibarAttachmentErrorShown: Codable, Equatable {
+        public let error: String
+        public let reason: String
+
+        public init(error: String, reason: String) {
+            self.error = error
+            self.reason = reason
         }
     }
 

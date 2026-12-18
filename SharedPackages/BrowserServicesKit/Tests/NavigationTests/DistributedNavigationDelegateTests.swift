@@ -28,6 +28,31 @@ import XCTest
 @available(iOS 15.0, *)
 class DistributedNavigationDelegateTests: DistributedNavigationDelegateTestsBase {
 
+    // MARK: - Custom Delegate Method Handlers
+
+    @MainActor
+    func testWhenCustomDelegateMethodHandlerIsAlive_thenItReceivesTheMessage() {
+        let handler = CustomDelegateMethodHandler()
+        navigationDelegate.registerCustomDelegateMethodHandler(.weak(handler), forSelectorNamed: CustomDelegateMethodHandler.selectorName)
+
+        let argument = NSObject()
+        _ = navigationDelegate.perform(NSSelectorFromString(CustomDelegateMethodHandler.selectorName), with: WKWebView(), with: argument)
+
+        XCTAssertEqual(handler.receivedArguments, [argument])
+    }
+
+    @MainActor
+    func testWhenCustomDelegateMethodHandlerIsDeallocated_thenTheMessageIsIgnored() {
+        var handler: CustomDelegateMethodHandler? = CustomDelegateMethodHandler()
+        navigationDelegate.registerCustomDelegateMethodHandler(.weak(handler!), forSelectorNamed: CustomDelegateMethodHandler.selectorName)
+        weak var weakHandler = handler
+        handler = nil
+        XCTAssertNil(weakHandler)
+
+        // WebKit caches `responds(to:)` when the delegate is set and keeps sending the message after the handler is gone
+        _ = navigationDelegate.perform(NSSelectorFromString(CustomDelegateMethodHandler.selectorName), with: WKWebView(), with: NSObject())
+    }
+
     // MARK: - Basic Responder Chain
 
     @MainActor
@@ -1749,6 +1774,17 @@ class DistributedNavigationDelegateTests: DistributedNavigationDelegateTestsBase
         ])
     }
 
+}
+
+private final class CustomDelegateMethodHandler: NSObject, NavigationResponder {
+    static let selectorName = "_webView:customDelegateMethodWithArgument:"
+
+    private(set) var receivedArguments = [NSObject]()
+
+    @objc(_webView:customDelegateMethodWithArgument:)
+    func webView(_ webView: WKWebView, customDelegateMethodWithArgument argument: NSObject) {
+        receivedArguments.append(argument)
+    }
 }
 
 #endif

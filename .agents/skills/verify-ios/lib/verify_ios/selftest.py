@@ -29,7 +29,7 @@ def _cli(*args, timeout=3600):
 
 
 def run(devices, evidence_dir=None):
-    steps, reports, t0 = [], [], time.time()
+    steps, reports, warnings, t0 = [], [], [], time.time()
 
     def step(name, ok, detail=None):
         steps.append(dict(step=name, ok=ok, **({"why": detail} if detail and not ok else {})))
@@ -39,24 +39,32 @@ def run(devices, evidence_dir=None):
     def done():
         ok = all(s["ok"] for s in steps)
         return (0 if ok else 1), dict(ok=ok, devices=devices, minutes=round((time.time() - t0) / 60, 1), steps=steps,
-                                      reports=reports, worktree=env.ROOT, stateDir=env.HOME)
+                                      reports=reports, warnings=warnings, worktree=env.ROOT, stateDir=env.HOME)
 
     _say(f"verify-ios self-test for {env.ROOT} on {', '.join(devices)} (a first run takes about 10-25 minutes)")
     before = _running(devices)   # left running by earlier exploring: not this self-test's to report
+    ready = []
     for d in devices:
         code, out, err = _cli("--device", d, "setup", timeout=600)
+        if out.get("code") == "RUNTIME_UNAVAILABLE":
+            warnings.append(out["message"])
+            _say(f"SKIP {out['message']}")
+            continue
         if not step(f"{d} simulator ready", code == 0, out.get("message") or err):
             return done()
+        ready.append(d)
 
-    try:
-        Device.check_build_current()
-        built = True
-        step("app and runner builds are current (build skipped)", True)
-    except env.Failed:
-        built = False
-    if not built:
+    built = False
+    if ready:
+        try:
+            Device.check_build_current()
+            built = True
+            step("app and runner builds are current (build skipped)", True)
+        except env.Failed:
+            pass
+    if ready and not built:
         _say("building the app and the runner (a first build takes 3-20 minutes)...")
-        code, out, err = _cli("--device", devices[0], "build", timeout=3600)
+        code, out, err = _cli("--device", ready[0], "build", timeout=3600)
         if not step("app and runner built", code == 0, out.get("message") or err):
             return done()
 
@@ -76,6 +84,11 @@ def run(devices, evidence_dir=None):
         if p_.get("report"):
             reports.append(p_["report"])
         for r in p_.get("results", []):
+            if r.get("status") == "skipped" and not r.get("problems"):
+                if r["reason"] not in warnings:
+                    warnings.append(r["reason"])
+                    _say(f"SKIP {r['reason']}")
+                continue
             step(f"{r['device']} {name}", r.get("status") == "pass" and not r.get("problems"),
                  f"{r.get('status')}: {r.get('reason') or r.get('problems')} (report: {p_.get('report')})")
     if code != 0 and not out.get("proofs"):
@@ -85,7 +98,7 @@ def run(devices, evidence_dir=None):
 
     left = sorted(_running(devices) - before)
     step("nothing left running", not left, f"still running: {left}")
-    kept = {d: [s["udid"] for s in sims] for d in devices if (sims := Device(d)._all())}
+    kept = {d: [s["udid"] for s in sims] for d in ready if (sims := Device(d)._all())}
     step("each proof deleted its simulator", not kept, f"still there: {kept}")
     return done()
 

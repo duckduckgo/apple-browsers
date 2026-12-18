@@ -263,8 +263,8 @@ extension DataClearingTimeoutPixels: PixelKit.Event {
 
 
 enum SingleTabBurnPixels: PixelKit.Event {
-    case requested(optimized: Bool, dropped: Bool)
-    case finished(optimized: Bool, duration: DurationBucket, tabClosure: DurationBucket?)
+    case requested(dropped: Bool)
+    case finished(duration: DurationBucket, tabClosure: DurationBucket?)
 
     struct DurationBucket {
         let value: String
@@ -285,10 +285,10 @@ enum SingleTabBurnPixels: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .requested(let optimized, let dropped):
-            return ["optimization_enabled": String(optimized), "dropped": String(dropped)]
-        case .finished(let optimized, let duration, let tabClosure):
-            var parameters = ["optimization_enabled": String(optimized), "duration_ms": duration.value]
+        case .requested(let dropped):
+            return ["optimization_enabled": "true", "dropped": String(dropped)]
+        case .finished(let duration, let tabClosure):
+            var parameters = ["optimization_enabled": "true", "duration_ms": duration.value]
             parameters["tab_closure_ms"] = tabClosure?.value
             return parameters
         }

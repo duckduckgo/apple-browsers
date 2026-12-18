@@ -26,7 +26,7 @@ enum MainMenuCommand: CaseIterable {
     case settings, newTab, newFireTab, voiceSearch, location, closeTab, share, printPage
     case find, stop, reload, showTabs, showPasswords, showDownloads, zoomIn, zoomOut, actualSize
     case newTabOnRight, duplicateTab, previousTab, nextTab, about, feedback
-    case selectTab, back, forward, findNext, findPrevious, fire
+    case selectTab, back, forward, findNext, findPrevious, fire, home
     case importData, setDefaultBrowser, addToDock, addWidget, toggleDuckAIButton
 }
 
@@ -43,6 +43,7 @@ struct MainMenuSpec {
         var aiChatEnabled = false
         var favorites: [MainMenuBookmark] = []
         var isOnboarding = false
+        var homeShortcutEnabled = false
     }
 
     struct Shortcut: Equatable {
@@ -127,7 +128,9 @@ struct MainMenuSpec {
             removedMenus = []
             return
         }
-        keyCommandItems = Self.keyCommandOnlyItems
+        keyCommandItems = Self.keyCommandOnlyItems.filter { item in
+            item.requirement.map { context[keyPath: $0] } ?? true
+        }
         // Onboarding offers none of the browser's commands, so the menu bar shows only the system's own menus.
         guard shortcutRegistration != .menu || !context.isOnboarding else {
             entries = []
@@ -199,7 +202,8 @@ struct MainMenuSpec {
             item(.back, UserText.menuBack, "[", .command), item(.forward, UserText.menuForward, "]", .command),
             item(.findNext, UserText.keyCommandFindNext, "g", .command),
             item(.findPrevious, UserText.keyCommandFindPrevious, "g", [.shift, .command]),
-            item(.fire, UserText.menuClearTabsAndData, UIKeyCommand.inputBackspace, [.control, .alternate])
+            item(.fire, UserText.menuClearTabsAndData, UIKeyCommand.inputBackspace, [.control, .alternate]),
+            item(.home, UserText.menuHome, "h", [.shift, .command], requires: \.homeShortcutEnabled)
         ]
     }
 }
@@ -249,6 +253,7 @@ extension MainMenuCommand {
         case .findNext: return #selector(MainViewController.keyboardFindNext)
         case .findPrevious: return #selector(MainViewController.keyboardFindPrevious)
         case .fire: return #selector(MainViewController.keyboardFire)
+        case .home: return #selector(MainViewController.keyboardHome)
         case .importData: return #selector(MainViewController.menuImportData)
         case .setDefaultBrowser: return #selector(MainViewController.menuSetDefaultBrowser)
         case .addToDock: return #selector(MainViewController.menuAddToDock)

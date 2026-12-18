@@ -84,6 +84,42 @@ final class UTIPixelReporterTests: XCTestCase {
         XCTAssertEqual(pixelKitMock.actualFireCalls.count, 12)
     }
 
+    func testDefaultModelNudgeSettingsTapReportsSurfaceDailyAndCount() {
+        for surface in [UnifiedToggleInputPixelSurface.duckAI, .contextualChat] {
+            makeReporter { self.context(surface: surface) }.reportDefaultModelNudgeSettingsTapped()
+            let call = pixelKitMock.actualFireCalls.last
+            XCTAssertEqual(call?.pixel.name, "aichat_unified_input_default_model_nudge_settings_tapped")
+            XCTAssertEqual(call?.pixel.parameters, ["surface": surface.rawValue])
+            XCTAssertEqual(call?.frequency, .dailyAndCount)
+        }
+        XCTAssertEqual(pixelKitMock.actualFireCalls.count, 2)
+    }
+
+    func testWhenAPageContextErrorIsShownThenItIsReportedWithTheDesktopValues() {
+        let expected: [(PageContextAttachFailure, Int, UnifiedToggleInputPixelSurface, [String: String])] = [
+            (.unreadable(.timeout), 1, .contextualChat,
+             ["surface": "contextual_chat", "error": "cant_read_page", "reason": "timeout", "tab_count": "one"]),
+            (.unreadable(.scriptError), 3, .addressBar,
+             ["surface": "address_bar", "error": "cant_read_page", "reason": "deserialize_failed", "tab_count": "some"]),
+            (.tooLarge, 4, .duckAI,
+             ["surface": "duck_ai", "error": "file_too_large", "reason": "document_too_large", "tab_count": "many"])
+        ]
+        for (failure, tabCount, surface, parameters) in expected {
+            makeReporter { self.context(surface: surface) }.reportPageContextErrorShown(failure, tabCount: tabCount)
+            let call = pixelKitMock.actualFireCalls.last
+            XCTAssertEqual(call?.pixel.name, "aichat_unified_input_page_context_error_shown")
+            XCTAssertEqual(call?.pixel.parameters, parameters, "\(failure)")
+            XCTAssertEqual(call?.frequency, .dailyAndCount)
+        }
+    }
+
+    func testWhenAUserReadOutcomeIsMappedThenOnlyTheSizeCeilingIsTooLarge() {
+        XCTAssertEqual(PageContextAttachFailure(.prevented(PageContextExtractionOutcome.documentTooLargeCategory)), .tooLarge)
+        XCTAssertEqual(PageContextAttachFailure(.failure(.emptyContent)), .unreadable(.emptyContent))
+        XCTAssertEqual(PageContextAttachFailure(.prevented(PageContextExtractionOutcome.internalPageCategory)), .unreadable(.deserializeFailed))
+        XCTAssertEqual(PageContextAttachFailure(nil), .unreadable(.deserializeFailed))
+    }
+
     func testWhenTabsAreSentThenCountUsesPrivacyBuckets() {
         let reporter = makeReporter { self.context(surface: .contextualChat) }
         reporter.makeTabSubmissionReporter(requestedTabCount: 0)(.init(totalTabCount: 0, deliveredAttachmentCount: 0))

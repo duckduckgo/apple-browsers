@@ -147,7 +147,6 @@ final class TimeBoundContextualOnboardingUITests: XCTestCase {
             "-setDaxNotDismissed",
             "-isInternalUser", "true",
             "-currentAppVariant", returningUser ? "ru" : "mh",
-            "-ff.contextualOnboardingTimeLimit", "true",
             "-ff.onboardingDuckAIFlow", "false",
             "-ff.newTabPageRedesign", "true",
             "-ff.slideToDelete", "false",

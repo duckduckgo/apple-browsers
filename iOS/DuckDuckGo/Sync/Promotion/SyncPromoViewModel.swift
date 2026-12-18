@@ -23,7 +23,6 @@ import SwiftUI
 struct SyncPromoViewModel {
 
     var touchpointType: SyncPromoManager.Touchpoint = .bookmarks
-    var design: SyncPromoManager.Design = .standard
 
     var primaryButtonAction: (() -> Void)?
     var dismissButtonAction: (() -> Void)?
@@ -40,16 +39,12 @@ struct SyncPromoViewModel {
     }
 
     var subtitle: String {
-        switch (touchpointType, design) {
-        case (.bookmarks, .redesigned):
+        switch touchpointType {
+        case .bookmarks:
             UserText.syncPromoBookmarksRedesignMessage
-        case (.bookmarks, .standard):
-            UserText.syncPromoBookmarksMessage
-        case (.passwords, .redesigned):
+        case .passwords:
             UserText.syncPromoPasswordsRedesignMessage
-        case (.passwords, .standard):
-            UserText.syncPromoPasswordsMessage
-        case (.dataImport, _), (.aiChat, _), (.bookmarksAnotherDevice, _), (.passwordsAnotherDevice, _):
+        case .dataImport, .aiChat, .bookmarksAnotherDevice, .passwordsAnotherDevice:
             ""
         }
     }
@@ -59,20 +54,6 @@ struct SyncPromoViewModel {
     }
 
     var primaryButtonTitle: String {
-        switch design {
-        case .standard:
-            UserText.syncPromoConfirmAction
-        case .redesigned:
-            UserText.syncPromoRedesignConfirmAction
-        }
-    }
-
-    var secondaryButtonTitle: String? {
-        switch design {
-        case .standard:
-            UserText.syncPromoDismissAction
-        case .redesigned:
-            nil
-        }
+        UserText.syncPromoRedesignConfirmAction
     }
 }

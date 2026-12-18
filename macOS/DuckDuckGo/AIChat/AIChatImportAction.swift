@@ -19,6 +19,7 @@
 import AIChat
 import FeatureFlags_macOS
 import Foundation
+import PixelKit
 import PrivacyConfig
 
 /// Opens Duck.ai's import of chats from other AI assistants. The web team builds the import;
@@ -27,9 +28,10 @@ protocol AIChatImportOpening {
     /// Whether entry points show themselves.
     var isAvailable: Bool { get }
 
-    /// Opens the import flow in a new selected tab. Does nothing when `isAvailable` is `false`.
+    /// Opens the import flow in a new selected tab and reports the start from `entryPoint`.
+    /// Does nothing when `isAvailable` is `false`.
     @MainActor
-    func open()
+    func open(from entryPoint: AIChatImportEntryPoint)
 }
 
 struct AIChatImportAction: AIChatImportOpening {
@@ -48,15 +50,18 @@ struct AIChatImportAction: AIChatImportOpening {
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     private let remoteSettings: AIChatRemoteSettingsProvider
     private let tabOpener: AIChatTabOpening
+    private let pixelFiring: PixelFiring?
 
     init(featureFlagger: FeatureFlagger,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          remoteSettings: AIChatRemoteSettingsProvider = AIChatRemoteSettings(),
-         tabOpener: AIChatTabOpening) {
+         tabOpener: AIChatTabOpening,
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.featureFlagger = featureFlagger
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.remoteSettings = remoteSettings
         self.tabOpener = tabOpener
+        self.pixelFiring = pixelFiring
     }
 
     var isAvailable: Bool {
@@ -64,8 +69,9 @@ struct AIChatImportAction: AIChatImportOpening {
     }
 
     @MainActor
-    func open() {
+    func open(from entryPoint: AIChatImportEntryPoint) {
         guard isAvailable else { return }
         tabOpener.openAIChatTab(with: .url(Self.importURL(from: remoteSettings.aiChatURL)), behavior: .newTab(selected: true))
+        pixelFiring?.fire(AIChatImportPixel.importStarted(entryPoint: entryPoint), frequency: .dailyAndCount)
     }
 }

@@ -51,7 +51,7 @@ it says otherwise.
 - `duckai-tab-delete-all`: Duck.ai menu → "Delete All Chats...".
 - `duckai-tab-import-chats`: Duck.ai menu (menu bar) → "Import Chats…", and More options (⋯) → "Duck.ai" →
   "Import Chats…" (`importChatsTapped`), the last item under Recent Chats, after its own separator. Needs
-  `aiChatImport` (internal users only by default); the item and its separator follow the flag each time the menu
+  `aiChatImport` (off by default, internal users included); the item and its separator follow the flag each time the menu
   opens. It opens `/import` on the Duck.ai host (`https://duck.ai/import`).
 
 ## Driving it

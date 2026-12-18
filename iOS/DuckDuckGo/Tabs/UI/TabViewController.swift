@@ -598,6 +598,7 @@ class TabViewController: UIViewController {
             checkLoginDetectionAfterNavigation()
             updateTrackerAnimationDomainState(for: url)
             urlSubject.send(url)
+            updateHandoffActivity()
         }
     }
     
@@ -641,6 +642,10 @@ class TabViewController: UIViewController {
     }
     
     var duckAISwipeNewChat: DuckAISwipeNewChatHandler?
+
+    private var handoffActivity: NSUserActivity?
+    /// The tab is on screen and the app is active.
+    private var canAdvertiseHandoff = false
 
     /// Convenience property which passes back the value of `isAITab` from the underlying `TabModel`
     var isAITab: Bool {
@@ -1324,6 +1329,7 @@ class TabViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        setCanAdvertiseHandoff(false)
         if browserToolsPermissionPresenter?.isPresentingPermission != true { cancelPendingBrowserToolRequests() }
         closeDelegateSessionFindInPage()
         setSitePermissionsGeolocationActive(false)
@@ -1826,6 +1832,7 @@ class TabViewController: UIViewController {
         resetNavigationBar()
         delegate?.tabDidRequestShowingMenuHighlighter(tab: self)
         tabModel.viewed = true
+        setCanAdvertiseHandoff(true)
 
         // Update DuckPlayer when WebView appears
         duckPlayerNavigationHandler.updateDuckPlayerForWebViewAppearance(self)
@@ -1848,6 +1855,29 @@ class TabViewController: UIViewController {
         return activities
     }
     
+    // MARK: - Handoff
+
+    private func setCanAdvertiseHandoff(_ canAdvertise: Bool) {
+        canAdvertiseHandoff = canAdvertise
+        updateHandoffActivity()
+    }
+
+    /// Offers this tab's page to the user's other Apple devices while the tab is on screen and the app is active.
+    private func updateHandoffActivity() {
+        let webpageURL = featureFlagger.isFeatureOn(.browsingHandoff)
+            ? BrowsingHandoff.webpageURL(for: url, isFireTab: tabModel.fireTab, isAITab: isAITab)
+            : nil
+        guard canAdvertiseHandoff, let webpageURL else {
+            handoffActivity?.invalidate()
+            handoffActivity = nil
+            return
+        }
+        let activity = handoffActivity ?? NSUserActivity(activityType: BrowsingHandoff.activityType)
+        activity.webpageURL = webpageURL
+        activity.becomeCurrent()
+        handoffActivity = activity
+    }
+
     func initAttributionLogic() {
         adClickAttributionLogic.delegate = self
         adClickAttributionDetection.delegate = adClickAttributionLogic
@@ -1866,6 +1896,7 @@ class TabViewController: UIViewController {
         
     @objc func onApplicationWillResignActive() {
         shouldReloadOnError = true
+        setCanAdvertiseHandoff(false)
 
         tabInteractionStateSource?.saveState(webView.interactionState, for: tabModel)
     }
@@ -3210,6 +3241,7 @@ class TabViewController: UIViewController {
     }
 
     deinit {
+        handoffActivity?.invalidate()
         Task { @MainActor [pageTranslationSession] in pageTranslationSession?.cancel() }
         let browserToolsScript = userScripts?.aiChatUserScript
         Task { @MainActor in browserToolsScript?.detachBrowserTools() }
@@ -5405,12 +5437,27 @@ extension TabViewController: WKNavigationDelegate {
             name: UIApplication.willResignActiveNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(onApplicationDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
+    }
+
+    @objc private func onApplicationDidBecomeActive() {
+        setCanAdvertiseHandoff(true)
     }
 
     private func unregisterFromResignActive() {
         NotificationCenter.default.removeObserver(
             self,
             name: UIApplication.willResignActiveNotification,
+            object: nil
+        )
+        NotificationCenter.default.removeObserver(
+            self,
+            name: UIApplication.didBecomeActiveNotification,
             object: nil
         )
     }

@@ -1,0 +1,9 @@
+{
+    "browsing-handoff_page-opened_macos": {
+        "description": "Fires when a page continued from another of the user's Apple devices through Handoff opens in a tab.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": ["appVersion"]
+    }
+}

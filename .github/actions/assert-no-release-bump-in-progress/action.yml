@@ -1,0 +1,42 @@
+name: 'Assert No Internal Release Bump in Progress'
+description: >-
+  Fails when a run of the given internal release bump workflow is queued or in progress.
+  Freezing a release branch while a bump runs lets the bump upload a build after the freeze,
+  and that build's changes can miss the release.
+
+inputs:
+  workflow:
+    description: 'File name of the bump workflow (e.g. ios_bump_internal_release.yml)'
+    required: true
+  github-token:
+    description: 'GitHub token with actions:read permission'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Check for an internal release bump in progress
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPOSITORY: ${{ github.repository }}
+        WORKFLOW: ${{ inputs.workflow }}
+      run: |
+        # Every status except "completed" means that the run can still push to the release branch:
+        # queued, pending (waiting for the concurrency group), waiting (for an environment),
+        # requested or in_progress.
+        runs="$(gh run list \
+          --repo "$REPOSITORY" \
+          --workflow "$WORKFLOW" \
+          --limit 50 \
+          --json status,url,headBranch \
+          --jq '.[] | select(.status != "completed") | "\(.url) (\(.headBranch), \(.status))"')"
+
+        if [[ -n "$runs" ]]; then
+          echo "::error::An internal release bump is in progress. Wait for it to finish, then run this workflow again."
+          echo "Unfinished ${WORKFLOW} runs:"
+          echo "$runs"
+          exit 1
+        fi
+
+        echo "✅ No internal release bump in progress"

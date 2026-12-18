@@ -1143,8 +1143,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
     @MainActor
     private func shouldReload(_ url: URL, source: ReloadIfNeededSource) -> Bool {
-        /// Use unified logic if enabled to decide if URL is valid
-        guard url.isValid(usingUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor))
+        guard URL.addressBarURL(from: url.absoluteString) != nil
                 // treat debug:// URLs as valid hypertext URLs for reloading (used in UI tests to simulate connection errors)
                 || (featureFlagger.isFeatureOn(.debugURLScheme) && url.isDebugURLScheme) else { return false }
 

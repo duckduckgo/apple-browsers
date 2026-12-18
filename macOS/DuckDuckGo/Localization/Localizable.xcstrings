@@ -43485,6 +43485,18 @@
         }
       }
     },
+    "duckai.menu.import-chats" : {
+      "comment" : "Duck.ai menu item that opens Duck.ai's import of chats from other AI assistants",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import Chats…"
+          }
+        }
+      }
+    },
     "duckai.menu.new-chat" : {
       "comment" : "Duck.ai menu item to start a new chat",
       "extractionState" : "extracted_with_value",

@@ -172,6 +172,11 @@ final class SuggestionContainerViewModel {
         extensionsPromo?.dismiss()
     }
 
+    @MainActor
+    func reportPasswordManagerPromoClicked() {
+        extensionsPromo?.reportClicked()
+    }
+
     private func subscribeToExtensionsPromo() {
         extensionsPromoCancellable = extensionsPromo?.visibleOfferPublisher
             .sink { [weak self] offer in
@@ -198,10 +203,14 @@ final class SuggestionContainerViewModel {
         return .passwordManagerPromo(listing, detectedIn: nil)
     }
 
+    @MainActor
     private func showPasswordManagerPromo(_ row: SuggestionRowContent?) {
         guard row != passwordManagerPromoRow else { return }
 
         let selectedRowContent = selectedRowContent
+        if passwordManagerPromoRow == nil, row != nil {
+            extensionsPromo?.reportShown()
+        }
         passwordManagerPromoRow = row
         invalidateRowContentsCache()
         // The promo row shifts the rows below it, so the selection follows its content, and goes with the promo row.

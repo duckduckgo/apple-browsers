@@ -620,7 +620,7 @@ extension SuggestionContainerViewModelTests {
 
     func testWhenThePromoOffersTheMatchedPasswordManager_ThenThePromoRowCarriesTheBrowserItWasDetectedIn() async throws {
         let decider = MockPasswordManagerPromoOfferDecider()
-        let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher())
+        let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher(), source: .addressBarSuggestions)
         let onePassword = try makeViewModel(extensionsPromo: extensionsPromo)
         decider.offer = .install(onePassword, detectedIn: .chrome)
         extensionsPromo.refreshOffer()
@@ -662,7 +662,7 @@ extension SuggestionContainerViewModelTests {
 
     @discardableResult
     private func setUpPromo() throws -> (ExtensionsPromoDelegate, SuggestionRowContent) {
-        let promo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher())
+        let promo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher(), source: .addressBarSuggestions)
         let listing = try makeViewModel(extensionsPromo: promo)
         return (promo, .passwordManagerPromo(listing, detectedIn: nil))
     }

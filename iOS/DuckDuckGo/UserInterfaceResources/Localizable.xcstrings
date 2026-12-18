@@ -69384,6 +69384,18 @@
         }
       }
     },
+    "autocomplete.ask-duckai.title" : {
+      "comment" : "Title of the Ask Duck.ai row in address bar suggestions; the user's typed query is shown under it.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ask Duck.ai"
+          }
+        }
+      }
+    },
     "autocomplete.history.search.duckduckgo" : {
       "comment" : "Subtitle for search history items",
       "extractionState" : "extracted_with_value",

@@ -14,6 +14,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          # Include the merge commit's parents so Danger can read base and head files locally.
+          fetch-depth: 2
+      - name: Fetch the PR base if the merge used a newer commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git cat-file -e "$BASE_SHA"; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" ||
+              echo "::warning::Danger will read missing files from GitHub."
+          fi
       - uses: actions/setup-node@v5
         with:
           node-version: 24.22.1

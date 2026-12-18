@@ -25,7 +25,6 @@ import AppTelemetry
 import InstallStatistics
 import AppRouting
 import BrowserServicesKit
-import Common
 import Foundation
 
 public extension URL {

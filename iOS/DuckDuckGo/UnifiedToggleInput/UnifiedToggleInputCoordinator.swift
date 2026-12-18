@@ -1001,7 +1001,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         Logger.unifiedInputState.debug("applyState for tab [\(self.currentTabUID ?? "nil")]: \(state.summary)")
 
         attachmentPrivacyNoticeSource?.clear()
-        footerController?.clearLongPressImageFailure()
+        footerController?.clearLongPressAttachmentFailure()
         footerController?.defaultModelNudgeLeftChat()
         aiChatInputBoxVisibility = state.aiChatInputBoxVisibility
         isVoiceSessionActive = state.isVoiceSessionActive
@@ -1081,7 +1081,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             isVoiceSessionActive = false
             voiceInChatAvailability = nil
             if didChangeChat {
-                footerController?.clearLongPressImageFailure()
+                footerController?.clearLongPressAttachmentFailure()
                 if !currentText.isEmpty { setText("") }
                 clearAttachments()
                 pendingImageGeneration = nil
@@ -2447,7 +2447,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if let currentTabUID {
             newChatHintsUsage.leftNewChat(tab: currentTabUID)
         }
-        footerController?.clearLongPressImageFailure()
+        footerController?.clearLongPressAttachmentFailure()
         attachmentController.resetPasteConversation()
         if host == .contextualChat {
             longPressImagePreparations.removeValue(forKey: .contextualChat)
@@ -2711,7 +2711,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         tabMentionController?.accept(candidate)
     }
 
-    func stageTabSwitcherDraft(_ attachments: [UnifiedToggleInputTabAttachment], for tabID: TabUID) {
+    func stagePageAttachmentDraft(_ attachments: [UnifiedToggleInputTabAttachment], for tabID: TabUID) {
         guard tabSwitcherMenusFeature.isAvailable else { return }
         let draftAttachments = attachments.map(UnifiedToggleInputAttachment.tab)
         if currentTabUID == tabID {
@@ -2737,7 +2737,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         guard !isSynchronizingTabAttachments, !isApplyingState else { return }
         isSynchronizingTabAttachments = true
         defer { isSynchronizingTabAttachments = false }
-        let attachments = viewController.currentAttachments.compactMap(\.tabAttachment)
+        let tabAttachments = viewController.currentAttachments.compactMap(\.tabAttachment)
+        removeDisabledLinkPreviewAttachments(from: tabAttachments)
+        let attachments = tabAttachments.filter { $0.linkPreview == nil }
         let ids = Set(attachments.map(\.id))
         transferredTabAttachmentIDs.formIntersection(ids)
         for id in Array(tabAttachmentPreparations.keys) where !ids.contains(id) {
@@ -2768,6 +2770,13 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 }
                 prepareTabAttachment(attachment, using: browserContext)
             }
+        }
+    }
+
+    private func removeDisabledLinkPreviewAttachments(from attachments: [UnifiedToggleInputTabAttachment]) {
+        guard !tabSwitcherMenusFeature.isAvailable else { return }
+        for attachment in attachments where attachment.linkPreview != nil {
+            removeAttachment(id: attachment.id)
         }
     }
 
@@ -2803,14 +2812,35 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         let attachments = viewController.currentAttachments.compactMap(\.tabAttachment)
         let switcherContext = tabSwitcherAttachmentContext(for: attachments)
         synchronizeTabAttachmentPreparations()
-        guard isTabAttachmentFeatureAvailable || switcherContext != nil else { return nil }
+        let previews = tabSwitcherMenusFeature.isAvailable ? attachments.compactMap(\.linkPreview) : []
+        guard isTabAttachmentFeatureAvailable || switcherContext != nil || !previews.isEmpty else { return nil }
         let preparations = viewController.currentAttachments.compactMap { tabAttachmentPreparations[$0.id] }
         transferredTabAttachmentIDs.formUnion(preparations.map { $0.attachment.id })
         tabAttachmentPreparations.removeAll()
         let requestContext = isTabAttachmentFeatureAvailable ? tabAttachmentContext ?? switcherContext : switcherContext
-        return requestContext?.makeRequest(
+        let browserRequest = requestContext?.makeRequest(
             preparations: preparations,
             didDispatch: pixelReporter.makeTabSubmissionReporter(requestedTabCount: preparations.count))
+        guard !previews.isEmpty else { return browserRequest }
+        let previewIDs = Set(previews.compactMap(\.tabId))
+
+        return MultiTabAttachmentRequest(contexts: {
+            let browserContexts = await browserRequest?.contexts() ?? []
+            return previews + browserContexts
+        }, didConsume: {
+            browserRequest?.didConsume()
+        }, cancel: {
+            browserRequest?.cancel()
+        }, validate: { [tabSwitcherMenusFeature] contexts in
+            let isPreview: (AIChatPageContextData) -> Bool = { $0.tabId.map(previewIDs.contains) == true }
+            let validPreviews = tabSwitcherMenusFeature.isAvailable ? contexts.filter(isPreview) : []
+            let validBrowserContexts = browserRequest?.validate(contexts.filter { !isPreview($0) }) ?? []
+            return validPreviews + validBrowserContexts
+        }, didDispatch: { [tabSwitcherMenusFeature] result in
+            let previewCount = tabSwitcherMenusFeature.isAvailable ? previews.count : 0
+            browserRequest?.didDispatch(.init(totalTabCount: result.totalTabCount,
+                                             deliveredAttachmentCount: max(0, result.deliveredAttachmentCount - previewCount)))
+        })
     }
 
     var onPageContextAttachRequested: (() -> Void)?
@@ -2818,6 +2848,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     var isPageContextAttachable: (() -> Bool)?
     /// Reports whether page context is attached but not yet submitted, for the voice-tap pixel. Host-injected; nil off the contextual sheet.
     var hasPendingPageContextProvider: (() -> Bool)?
+
+    func showLongPressLinkAttachmentFailure() {
+        footerController?.showLongPressAttachmentFailure(UserText.linkMenuAttachmentFailed)
+    }
 
     var activeConversationSupportsImageUpload: Bool {
         guard let model = selectedModel, model.id == currentModelId else { return false }
@@ -2854,7 +2888,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             let image = await load(self?.modelStore.attachmentLimits?.files)
             guard let self, currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
             guard let image else {
-                footerController?.showLongPressImageFailure()
+                footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
                 return
             }
             attachLoadedLongPressImage(image, preservingModel: input == .contextualChat && contextualChatHasActiveConversation())
@@ -2864,12 +2898,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private func attachLoadedLongPressImage(_ image: UIImage, preservingModel: Bool) {
         if preservingModel {
             guard activeConversationSupportsImageUpload else {
-                footerController?.showLongPressImageFailure()
+                footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
                 return
             }
         } else {
             guard let model = capableModel(for: .photo) else {
-                footerController?.showLongPressImageFailure()
+                footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
                 return
             }
             switchModel(to: model)
@@ -2879,7 +2913,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             return
         }
         guard attachmentPolicy.canAttachImages else {
-            footerController?.showLongPressImageFailure()
+            footerController?.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
             return
         }
         addImageAttachment(image: image, fileName: "Image")
@@ -3097,10 +3131,10 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     private func handleAIChatSubmission(text: String, trigger: TextSubmissionTrigger) {
-        if viewController.tabAttachmentsRequirePromptText,
+        let currentAttachments = viewController.currentAttachments
+        if viewController.tabAttachmentsRequirePromptText || currentAttachments.hasLinkPreview,
            text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           !viewController.currentAttachments.isEmpty,
-           viewController.currentAttachments.allSatisfy(\.isTab) {
+           !currentAttachments.isEmpty, currentAttachments.allSatisfy(\.isTab) {
             return
         }
         guard !promptLengthGate.blocksSubmission(of: text) else { return }

@@ -21,6 +21,7 @@ import UIKit
 import XCTest
 @testable import DuckDuckGo
 @testable import AppTelemetry
+import DesignResourcesKitIcons
 @_spi(Testing) import PixelKit
 
 final class LongPressBarMenuBuilderTests: XCTestCase {
@@ -116,6 +117,51 @@ final class LongPressBarMenuBuilderTests: XCTestCase {
         XCTAssertFalse(actions.contains(where: { $0.title == UserText.omnibarLongPressMoveToBottom }))
     }
 
+    @MainActor
+    @available(iOS 16, *)
+    func testHideToolbarFollowsFlagChangesAndDoesNotFireBrowsingMenuPixel() throws {
+        let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
+        UIDevice.swizzleCurrent()
+        defer {
+            MockUIDevice.mockUserInterfaceIdiom = originalIdiom
+            UIDevice.unswizzleCurrent()
+        }
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
+        let url = URL(string: "https://example.com")!
+        let tab = TabViewController.fake(featureFlagger: flags, link: Link(title: nil, url: url), pixelFiring: pixelKitMock)
+        let delegate = MockTabDelegate()
+        delegate.acceptsHideToolbarRequest = true
+        tab.delegate = delegate
+        tab.url = url
+
+        func hideToolbarAction() -> UIAction? {
+            let menu = builder.makeOmniBarMenu(context: makeOmniBarContext(
+                state: SmallOmniBarState.BrowsingNonEditingState(dependencies: MockOmnibarDependency(), isLoading: false),
+                currentURL: url,
+                onHideToolbar: tab.makeHideToolbarAction()
+            ))
+            return flatActions(from: menu).first { $0.title == UserText.actionHideToolbar }
+        }
+
+        XCTAssertNil(hideToolbarAction())
+        flags.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        flags.triggerUpdate()
+        let action = try XCTUnwrap(hideToolbarAction())
+        XCTAssertEqual(action.image, DesignSystemImages.Glyphs.Size16.expand)
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 0)
+
+        action.performWithSender(nil, target: nil)
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 1)
+        XCTAssertFalse(pixelKitMock.actualFireCalls.contains { $0.pixel.name == BrowsingMenuPixel.hideToolbar.name })
+
+        flags.enabledFeatureFlags = []
+        flags.triggerUpdate()
+        action.performWithSender(nil, target: nil)
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 1)
+        XCTAssertNil(hideToolbarAction())
+    }
+
     func testWhenShareActionIsPresentThenNoActionSideEffectsOccurOnMenuBuild() {
         var didShare = false
         let menu = builder.makeOmniBarMenu(context: makeOmniBarContext(onShare: {
@@ -138,6 +184,7 @@ final class LongPressBarMenuBuilderTests: XCTestCase {
         isPrivacyProtectionEnabled: Bool = false,
         onShare: @escaping () -> Void = {},
         onCopy: @escaping (URL) -> Void = { _ in },
+        onHideToolbar: (() -> Void)? = nil,
         onMoveAddressBar: @escaping () -> Void = {},
         onCloseTab: @escaping () -> Void = {}
     ) -> LongPressBarMenuBuilder.OmniBarContext {
@@ -151,6 +198,7 @@ final class LongPressBarMenuBuilderTests: XCTestCase {
             isPrivacyProtectionEnabled: isPrivacyProtectionEnabled,
             onShare: onShare,
             onCopy: onCopy,
+            onHideToolbar: onHideToolbar,
             onMoveAddressBar: onMoveAddressBar,
             onCloseTab: onCloseTab
         )

@@ -61,6 +61,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
     }
 
     private let onboardingCoordinator: NewTabPageOnboardingCoordinator
+    private let isFocussedState: Bool
 
     private lazy var borderView = StyledTopBottomBorderView()
 
@@ -116,6 +117,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
                                                                tutorialSettings: tutorialSettings,
                                                                contextualContentProvider: contextualContentProvider,
                                                                unifiedToggleInputFeature: unifiedToggleInputFeature)
+        self.isFocussedState = isFocussedState
         self.associatedTab = tab
         self.appSettings = appSettings
         self.appWidthObserver = appWidthObserver
@@ -246,7 +248,11 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
         isRemoteMessageSurfacePresented = true
         notifyRemoteMessageSurfaceChanged()
 
-        onboardingCoordinator.pageDidAppear()
+        // The focused favorites panel appears whenever the address bar's content view enters the window, even while
+        // hidden, so a dialog mounted there fires its impression and is marked seen without the user seeing it.
+        if !isFocussedState {
+            onboardingCoordinator.pageDidAppear()
+        }
 
         if !favoritesModel.isEmpty {
             borderView.insertSelf(into: view)

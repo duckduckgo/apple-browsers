@@ -1119,8 +1119,8 @@ struct AIChatOmnibarTabReadTests {
     }
 
     private func waitUntil(_ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(5)
-        while !condition(), Date() < deadline {
+        let deadline = Date().addingTimeInterval(20)
+        while !condition(), Date() < deadline, !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
     }

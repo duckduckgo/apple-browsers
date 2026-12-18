@@ -690,8 +690,8 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     @MainActor
-    func setTabSwitcherAttachmentChatProvider(_ provider: @escaping () -> Bool) {
-        handler.isTabSwitcherAttachmentChat = provider
+    func setBrowserMenuAttachmentChatProvider(_ provider: @escaping () -> Bool) {
+        handler.isBrowserMenuAttachmentChat = provider
     }
 
     @MainActor

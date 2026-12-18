@@ -98,6 +98,8 @@ protocol TabDelegate: AnyObject {
 
     func tabLoadingStateDidChange(tab: TabViewController)
     func tabDidChangeBrowserUiLock(_ tab: TabViewController)
+    func tabDidPresentToolbarMenuTip(_ tab: TabViewController)
+    func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool)
 
     /// Called once per settled navigation: WKNavigationDelegate didFinish or didFail.
     /// Fired regardless of whether the tab is current. Use this to persist tab state
@@ -261,11 +263,14 @@ protocol TabDelegate: AnyObject {
 
     /// The page became translated, or stopped being translated.
     func tabDidChangePageTranslationState(_ tab: TabViewController)
+    func tabDidChangeTranslationBannerVisibility(_ tab: TabViewController)
 }
 
 extension TabDelegate {
 
     func tabDidChangeBrowserUiLock(_ tab: TabViewController) {}
+    func tabDidPresentToolbarMenuTip(_ tab: TabViewController) {}
+    func tabDidInvalidateToolbarMenuTip(_ tab: TabViewController, hadDot: Bool) {}
 
     func tab(_ tab: TabViewController, didGrantSitePermissions permissionTypes: Set<SitePermissionType>) {}
 
@@ -300,5 +305,6 @@ extension TabDelegate {
     func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool { false }
 
     func tabDidChangePageTranslationState(_ tab: TabViewController) {}
+    func tabDidChangeTranslationBannerVisibility(_ tab: TabViewController) {}
 
 }

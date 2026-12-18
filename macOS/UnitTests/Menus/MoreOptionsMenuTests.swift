@@ -95,6 +95,7 @@ final class MoreOptionsMenuTests: XCTestCase {
         dockCustomizer = nil
         videoPresenter = nil
         addToDockPixelFiring = nil
+        pixelFiring = nil
         fireproofDomains = nil
         internalUserDecider = nil
         mockFeatureFlagger = nil

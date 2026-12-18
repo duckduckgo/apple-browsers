@@ -195,6 +195,18 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
     }
 
+    func testWhenTheSurfaceShowsAnotherOffer_ThenThatOfferIsReported() async throws {
+        decider.offer = try PasswordManagerPromoOffer.install(listing(), detectedIn: .chrome)
+        let sut = makeSUT()
+        let task = await startShowing(sut)
+
+        sut.reportShown(.discover)
+
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.parameters), [["source": "settings", "offer": "discover"]])
+        sut.hide()
+        _ = await task.value
+    }
+
     private func listing() throws -> ChromeWebStoreListing {
         let settings = ["id": "id", "name": "1Password", "cwsUri": "https://chromewebstore.google.com/detail/1password"]
         let configuration = MockPrivacyConfiguration()

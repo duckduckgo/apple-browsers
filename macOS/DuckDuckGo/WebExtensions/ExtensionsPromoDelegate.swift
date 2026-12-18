@@ -109,9 +109,10 @@ final class ExtensionsPromoDelegate: InternalPromoDelegate {
             .eraseToAnyPublisher()
     }
 
+    /// - Parameter offer: What the surface shows, when it differs from the promo's offer.
     @MainActor
-    func dismiss() {
-        if let offer = visibleOffer {
+    func dismiss(_ offer: PasswordManagerPromoOffer? = nil) {
+        if let offer = offer ?? visibleOffer {
             pixelFiring?.fire(WebExtensionPixel.promoDismissed(source: source, offer: offer), frequency: .dailyAndCount)
         }
         finishShowing(with: .ignored())
@@ -121,15 +122,15 @@ final class ExtensionsPromoDelegate: InternalPromoDelegate {
 
     /// Call each time the surface puts the promo on screen.
     @MainActor
-    func reportShown() {
-        guard let offer = visibleOffer else { return }
+    func reportShown(_ offer: PasswordManagerPromoOffer? = nil) {
+        guard let offer = offer ?? visibleOffer else { return }
         pixelFiring?.fire(WebExtensionPixel.promoShown(source: source, offer: offer), frequency: .dailyAndCount)
     }
 
     /// Call when the user follows the promo.
     @MainActor
-    func reportClicked() {
-        guard let offer = visibleOffer else { return }
+    func reportClicked(_ offer: PasswordManagerPromoOffer? = nil) {
+        guard let offer = offer ?? visibleOffer else { return }
         pixelFiring?.fire(WebExtensionPixel.promoClicked(source: source, offer: offer), frequency: .dailyAndCount)
     }
 

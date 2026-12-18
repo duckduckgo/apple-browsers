@@ -182,12 +182,13 @@ extension NewTabPageActionsManager {
             featureFlagger: featureFlagger
         )
         let dataImportProvider = BookmarksAndPasswordsImportStatusProvider(bookmarkManager: bookmarkManager, pinningManager: pinningManager)
+        let passwordManagerPromoOfferDecider = NSApp.delegateTyped.makePasswordManagerPromoOfferDecider()
         let nextStepsPixelHandler = NewTabPageNextStepsCardsPixelHandler(
             persistor: nextStepsCardsPersistor,
             appearancePreferences: appearancePreferences,
-            installDateProvider: { LocalStatisticsStore().installDate }
+            installDateProvider: { LocalStatisticsStore().installDate },
+            passwordManagerOfferProvider: { MainActor.assumeMainThread(passwordManagerPromoOfferDecider.decideOffer) }
         )
-        let passwordManagerPromoOfferDecider = NSApp.delegateTyped.makePasswordManagerPromoOfferDecider()
         let nextStepsCardsProvider = NewTabPageNextStepsSingleCardProvider(
             cardActionHandler: NewTabPageNextStepsCardsActionHandler(
                 defaultBrowserProvider: SystemDefaultBrowserProvider(),

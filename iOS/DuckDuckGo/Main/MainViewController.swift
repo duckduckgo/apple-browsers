@@ -5800,18 +5800,15 @@ class MainViewController: UIViewController {
 
     /// `opensNewTabOverContent` keeps voice from replacing the current page when Unified Input would load it in place.
     /// `staysInCurrentTab` loads voice in the current tab even over content, for an empty Duck.ai chat that voice replaces.
-    /// `keepsTabEntrySource` gives the voice tab the current tab's entry source, as `openNewChatFromDuckAIPage` does,
-    /// so `entrySource` names only the control, on the entry pixel.
     func startDuckAIVoiceMode(from source: VoiceEntryPointSource, entrySource: AIChatEntryPointSource,
-                              opensNewTabOverContent: Bool = false, staysInCurrentTab: Bool = false,
-                              keepsTabEntrySource: Bool = false) {
+                              opensNewTabOverContent: Bool = false, staysInCurrentTab: Bool = false) {
         pixelFiring?.fire(Pixel.Event.voiceEntryPointTapped, options: .parameters([PixelParameters.source: source.rawValue]))
         if let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
             ntpAfterIdleInstrumentation.barUsedFromNTP(afterIdle: tab.openedAfterIdle)
         }
         postIdleSessionInstrumentation.duckAIOpenedWithoutPrompt()
         openAIChatInVoiceMode(source: entrySource, fromDeepLink: false, opensNewTabOverContent: opensNewTabOverContent,
-                              staysInCurrentTab: staysInCurrentTab, keepsTabEntrySource: keepsTabEntrySource)
+                              staysInCurrentTab: staysInCurrentTab)
     }
 
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource) {
@@ -5819,12 +5816,12 @@ class MainViewController: UIViewController {
     }
 
     private func openAIChatInVoiceMode(source: AIChatEntryPointSource, fromDeepLink: Bool, opensNewTabOverContent: Bool = false,
-                                       staysInCurrentTab: Bool = false, keepsTabEntrySource: Bool = false) {
+                                       staysInCurrentTab: Bool = false) {
         guard !presentNoMicPermissionReminderIfNeeded() else { return }
 
         // Voice mode bypasses `openAIChat`, so fire the entry pixel directly.
         openAIChatVoiceModeInTab(source: source, fromDeepLink: fromDeepLink, opensNewTabOverContent: opensNewTabOverContent,
-                                 staysInCurrentTab: staysInCurrentTab, keepsTabEntrySource: keepsTabEntrySource)
+                                 staysInCurrentTab: staysInCurrentTab)
     }
 
     /// The microphone check every voice start makes first.
@@ -5847,7 +5844,7 @@ class MainViewController: UIViewController {
     }
 
     private func openAIChatVoiceModeInTab(source: AIChatEntryPointSource, fromDeepLink: Bool = false, opensNewTabOverContent: Bool = false,
-                                          staysInCurrentTab: Bool = false, keepsTabEntrySource: Bool = false) {
+                                          staysInCurrentTab: Bool = false) {
         guard tabManager.current(createIfNeeded: true) != nil else {
             assertionFailure("openAIChatVoiceModeInTab: no current tab available")
             return
@@ -5861,8 +5858,7 @@ class MainViewController: UIViewController {
         // Voice always opens a new tab over existing content (chat included) — voice over a chat would replace the prior conversation. NTP stays in-place via `link != nil`.
         let hasContent = currentTab.tabModel.link != nil
         let openInNewTab = hasContent && !staysInCurrentTab && (unifiedToggleInputFeature.isAvailable || fromDeepLink || opensNewTabOverContent)
-        let pixelSource = fireAIChatEntryPointPixel(source: source, opensNewTab: openInNewTab, hasPrompt: false, voice: true)
-        let source = keepsTabEntrySource ? currentTab.tabModel.duckAIEntrySource : pixelSource
+        let source = fireAIChatEntryPointPixel(source: source, opensNewTab: openInNewTab, hasPrompt: false, voice: true)
 
         if openInNewTab {
             let voiceURL = currentTab.aiChatContentHandler.buildVoiceModeURL()
@@ -5878,9 +5874,7 @@ class MainViewController: UIViewController {
             return
         }
 
-        if let source {
-            stampDuckAIEntrySourceOnCurrentTab(source)
-        }
+        stampDuckAIEntrySourceOnCurrentTab(source)
         prepareTabForRequest {
             currentTab.loadVoiceMode()
         }
@@ -9275,14 +9269,13 @@ extension MainViewController: TabDelegate {
         tab.openNewChatInNewTab(source: source)
     }
 
-    /// The new chat continues the visit to Duck.ai, so its tab keeps this page's entry source;
-    /// `source` names only the control, on the entry pixel.
+    /// The new tab reports the control that opened it, so its prompts carry `source` as their origin, as on Android.
     func openNewChatFromDuckAIPage(_ tab: TabViewController,
                                    source: AIChatEntryPointSource,
                                    inputRequest: DuckAINewChatInputRequest = DuckAINewChatInputRequest()) {
-        fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
+        let entrySource = fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? inputRequest : nil
-        tab.openNewChatInNewTab(source: tab.tabModel.duckAIEntrySource, inputRequest: focusRequest)
+        tab.openNewChatInNewTab(source: entrySource, inputRequest: focusRequest)
     }
 
     func duckAISwipeNewChatChromeState(for tab: TabViewController) -> DuckAISwipeNewChatChromeState? {
@@ -9302,7 +9295,6 @@ extension MainViewController: TabDelegate {
                                                additionalPixelParameters: wasUsedBefore)
         featureDiscovery.setWasUsedBefore(.duckAISwipeNewChat)
         DuckAISwipeNewChatUsage().recordSwipe()
-        // Unlike the other in-chat New Chat buttons, the new tab reports the swipe, so its prompts carry it as their origin.
         let focusRequest = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? DuckAINewChatInputRequest() : nil
         tab.openNewChatInNewTab(source: source, inputRequest: focusRequest)
     }

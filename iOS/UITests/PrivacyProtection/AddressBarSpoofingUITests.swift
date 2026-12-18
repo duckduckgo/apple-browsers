@@ -53,6 +53,41 @@ final class AddressBarSpoofingUITests: UITestCase {
         assertSampledAddressRemains("about:blank")
     }
 
+    func testCancellingExternalNavigationKeepsLoadedChildTab() throws {
+        let site = try localWebsite()
+        site.open(.first, in: app)
+        let link = app.webViews.links[LocalUITestWebsite.childLinkTitle]
+        link.press(forDuration: 1)
+        app.buttons["Browser.LinkMenu.OpenInNewTab"].tapWhenHittable(in: app)
+        app.assertPageContains(LocalUITestWebsite.Page.child.title)
+
+        app.webViews.links[LocalUITestWebsite.externalLinkTitle].tapWhenHittable(in: app)
+        cancelExternalNavigation()
+
+        app.assertPageContains(LocalUITestWebsite.Page.child.title)
+        assertAddress("127.0.0.1")
+        app.openTabSwitcher()
+        app.assertTabCount(2)
+        app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
+        app.buttons["Browser.Toolbar.Button.Back"].tapWhenHittable(in: app)
+        app.assertPageContains(LocalUITestWebsite.Page.first.title)
+        app.openTabSwitcher()
+        app.assertTabCount(1)
+    }
+
+    func testCancellingExternalNavigationInNormalTabPreservesPage() throws {
+        let site = try localWebsite()
+        site.open(.child, in: app)
+
+        app.webViews.links[LocalUITestWebsite.externalLinkTitle].tapWhenHittable(in: app)
+        cancelExternalNavigation()
+
+        app.assertPageContains(LocalUITestWebsite.Page.child.title)
+        assertAddress("127.0.0.1")
+        app.openTabSwitcher()
+        app.assertTabCount(1)
+    }
+
     func testCancelledApplicationSchemeDoesNotSpoofContentOrAddress() {
         openFixture("spoof-application-scheme")
         app.webViews.links["Start"].firstMatch.tapWhenHittable(in: app)

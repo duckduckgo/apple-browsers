@@ -390,6 +390,7 @@ final class UnifiedToggleInputToolbarView: UIView {
             button.preferredMenuElementOrder = .fixed
         }
         button.addTarget(self, action: #selector(attachMenuShown), for: .touchDown)
+        button.accessibilityIdentifier = "AIChat.Toolbar.Button.Attach"
         return button
     }()
 
@@ -595,6 +596,7 @@ final class UnifiedToggleInputToolbarView: UIView {
         stack.spacing = Constants.leftGroupSpacing
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
+        toolsButton.accessibilityIdentifier = "AIChat.Toolbar.Button.Tools"
         return stack
     }()
 

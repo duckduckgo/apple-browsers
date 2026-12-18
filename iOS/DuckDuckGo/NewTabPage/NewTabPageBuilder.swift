@@ -111,7 +111,8 @@ struct NewTabPageBuilder {
         let page = RedesignedNewTabPageViewController(blocks: [
             NewTabPageSwiftUIBlock(id: .welcome, rootView: NewTabPageWelcomeView(
                 model: NewTabPageWelcomeModel(greetingProvider: daxGreetingProvider,
-                                             contextChanges: daxGreetingChanges))),
+                                             contextChanges: daxGreetingChanges),
+                daxAnchor: pageModel.daxAnchor)),
             NewTabPageInputSlotBlock(),
             NewTabPageSwiftUIBlock(id: .escapeHatch,
                                   rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),

@@ -27,6 +27,26 @@ struct TabSwitcherSwipeUpGeometryTests {
     private let screen = CGRect(x: 0, y: 0, width: 402, height: 874)
 
     @available(iOS 16, macOS 13, *)
+    @Test("Only an upward pan begins, even before the first velocity sample", .timeLimit(.minutes(1)))
+    func initialDirection() {
+        let up = CGPoint(x: 0, y: -9)
+        let sideways = CGPoint(x: 10, y: -2)
+        #expect(TabSwitcherSwipeUpGeometry.shouldBegin(velocity: .zero, translation: up))
+        #expect(!TabSwitcherSwipeUpGeometry.shouldBegin(velocity: .zero, translation: sideways))
+        #expect(!TabSwitcherSwipeUpGeometry.shouldBegin(velocity: .zero, translation: .zero))
+        #expect(!TabSwitcherSwipeUpGeometry.shouldBegin(velocity: sideways, translation: up))
+        #expect(!TabSwitcherSwipeUpGeometry.shouldBegin(velocity: CGPoint(x: 0, y: 20), translation: up))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A flick can be recognized by its speed or its first movement", .timeLimit(.minutes(1)))
+    func fastSwipe() {
+        #expect(TabSwitcherSwipeUpGeometry.isFastSwipe(travel: 12, velocity: -1_500))
+        #expect(TabSwitcherSwipeUpGeometry.isFastSwipe(travel: 47, velocity: 0))
+        #expect(!TabSwitcherSwipeUpGeometry.isFastSwipe(travel: 12, velocity: -200))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("The card fills the screen before the finger moves", .timeLimit(.minutes(1)))
     func cardFillsScreenAtRest() {
         #expect(TabSwitcherSwipeUpGeometry.cardFrame(forTravel: 0, in: screen) == screen)

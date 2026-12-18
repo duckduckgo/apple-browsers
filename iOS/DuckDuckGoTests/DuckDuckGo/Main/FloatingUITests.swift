@@ -2528,6 +2528,30 @@ final class WebViewPreviewSnapshotCapturerTests: XCTestCase {
     private var snapshots: [(afterScreenUpdates: Bool, completion: (UIImage?) -> Void)] { webView.snapshots }
     private var results: [(UIImage?, WebContentHealthPixel.SnapshotResult)] = []
 
+    func testWhenRenderCompletesThenLosingCallbackDoesNotRetainOwnerOrCompleteAgain() {
+        for responds in [true, false] {
+            var owner: NSObject? = NSObject()
+            weak let releasedOwner = owner
+            var calls = 0
+            TabSwitcherTransition.whenRendered(webView, timeout: responds ? 60 : 0.01) { [owner] in
+                XCTAssertNotNil(owner)
+                calls += 1
+            }
+            owner = nil
+            XCTAssertNotNil(releasedOwner)
+            if responds {
+                snapshots.last?.completion(UIImage())
+            }
+            waitUntil { calls == 1 }
+            XCTAssertNil(releasedOwner)
+            if !responds {
+                snapshots.last?.completion(nil)
+                waitPastTimeouts()
+                XCTAssertEqual(calls, 1)
+            }
+        }
+    }
+
     func testWhenFirstSnapshotAnswersThenItIsUsedWithoutSecondSnapshot() {
         let image = UIImage()
         capture(waitForScreenUpdates: true)

@@ -33,7 +33,6 @@ final class CapturingFeatureFlagOverriding: FeatureFlagLocalOverriding {
 
     var actionHandler: any FeatureFlagLocalOverridesHandling = CapturingFeatureFlagLocalOverridesHandler()
     weak var featureFlagger: FeatureFlagger?
-    var experimentManager: ExperimentCohortsManaging?
 
     func override<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> Bool? {
         overrideCalls.append(featureFlag)
@@ -58,10 +57,6 @@ final class CapturingFeatureFlagOverriding: FeatureFlagLocalOverriding {
     }
 
     func setExperimentCohortOverride<Flag>(for featureFlag: Flag, cohort: CohortID) where Flag: FeatureFlagDescribing {
-        return
-    }
-
-    func resetExperimentCohortOverride<Flag>(for featureFlag: Flag, cohort: CohortID) where Flag: FeatureFlagDescribing {
         return
     }
 
@@ -289,14 +284,6 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
         let flag = FakeExperimentFlags.disabledFlag
         let cohort = featureFlagger.resolveCohort(for: flag, allowOverride: true)
         XCTAssertNil(cohort)
-    }
-
-    func testWhenResolveCohort_andSourceDisabled_andForcedCohort_returnsForcedCohort() {
-        internalUserDeciderStore.isInternalUser = true
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides(enrollForcedCohorts: true, clearOverridesForNonInternalUser: false)
-        overrides.experimentOverride = { _ in FakeExperimentFlagsCohort.blue.rawValue }
-
-        XCTAssertEqual(featureFlagger.resolveCohort(for: FakeExperimentFlags.disabledFlag)?.rawValue, FakeExperimentFlagsCohort.blue.rawValue)
     }
 
     func testWhenResolveCohort_andDefaultInternalOnly_andIsInternalUser_returnsFallbackCohort() {
@@ -532,7 +519,6 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
 
     private func createFeatureFlaggerWithLocalOverrides(withMockedConfigData data: Data = DefaultFeatureFlaggerTests.embeddedConfig(),
                                                         allowOverrides: (() -> Bool)? = nil,
-                                                        enrollForcedCohorts: Bool = false,
                                                         clearOverridesForNonInternalUser: Bool) -> DefaultFeatureFlagger {
         let mockEmbeddedData = MockEmbeddedDataProvider(data: data, etag: "embeddedConfigETag")
         let manager = PrivacyConfigurationManager(fetchedETag: nil,
@@ -548,7 +534,6 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
                                      localOverrides: overrides,
                                      allowOverrides: allowOverrides,
                                      experimentManager: nil,
-                                     enrollForcedCohorts: enrollForcedCohorts,
                                      for: TestFeatureFlag.self,
                                      clearOverridesForNonInternalUser: clearOverridesForNonInternalUser)
     }
@@ -611,9 +596,6 @@ class MockExperimentManager: ExperimentCohortsManaging {
     func resolveCohort(for experiment: ExperimentSubfeature, allowCohortAssignment: Bool) -> CohortID? {
         return cohortToReturn
     }
-
-    func switchCohort(_ cohort: CohortID, for subfeatureID: SubfeatureID) {}
-    func removeCohort(for subfeatureID: SubfeatureID) {}
 }
 private enum FakeExperimentFlags: String, CaseIterable {
     case disabledFlag

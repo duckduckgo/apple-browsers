@@ -81,11 +81,6 @@ class FeatureFlagsSettingViewModel: ObservableObject {
         return experiment.cohortType?.cohorts.map { $0.rawValue } ?? []
     }
 
-    /// Debug builds enroll a forced cohort for real; other builds only return it.
-    var enrollsForcedCohorts: Bool {
-        (featureFlagger as? DefaultFeatureFlagger)?.enrollForcedCohorts == true
-    }
-
     func setExperimentCohort(for experiment: any FeatureFlagDescribing, cohort: String) {
         featureFlagger.localOverrides?.setExperimentCohortOverride(for: experiment, cohort: cohort)
         objectWillChange.send()
@@ -95,8 +90,18 @@ class FeatureFlagsSettingViewModel: ObservableObject {
         return featureFlagger.localOverrides?.experimentOverride(for: experiment) ?? defaultExperimentCohort(for: experiment)
     }
 
-    func resetAndEnrollOnNextTrigger(for experiment: any FeatureFlagDescribing, cohort: String) {
-        featureFlagger.localOverrides?.resetExperimentCohortOverride(for: experiment, cohort: cohort)
+#if DEBUG
+    private var debugOverrides: FeatureFlagLocalOverrides? {
+        featureFlagger.localOverrides as? FeatureFlagLocalOverrides
+    }
+
+    func switchCohort(for experiment: any FeatureFlagDescribing, cohort: CohortID) {
+        debugOverrides?.switchExperimentCohortOverride(for: experiment, cohort: cohort)
+        objectWillChange.send()
+    }
+
+    func resetAndEnrollOnNextTrigger(for experiment: any FeatureFlagDescribing, cohort: CohortID) {
+        debugOverrides?.resetExperimentCohortOverride(for: experiment, cohort: cohort)
         objectWillChange.send()
     }
 
@@ -105,12 +110,13 @@ class FeatureFlagsSettingViewModel: ObservableObject {
     }
 
     func enrolledCohort(for experiment: any FeatureFlagDescribing) -> CohortID? {
-        featureFlagger.assignedCohort(for: experiment)?.rawValue
+        debugOverrides?.enrolledExperimentCohort(for: experiment)
     }
 
     func resetExperimentPixelHistory() {
         PixelKit.shared?.clearFrequencyHistoryForExperimentPixels()
     }
+#endif
 
     func resetOverride(for flag: any FeatureFlagDescribing) {
         featureFlagger.localOverrides?.clearOverride(for: flag)

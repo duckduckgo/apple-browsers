@@ -32,7 +32,7 @@ public struct ExperimentsDataStore: ExperimentsDataStoring {
     private enum Constants {
         static let experimentsDataKey = "ExperimentsData"
     }
-    private let localDataStoring: LocalDataStoring
+    let localDataStoring: LocalDataStoring
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
 

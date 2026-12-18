@@ -28,42 +28,43 @@ struct ExperimentCohortView: View {
 
     var body: some View {
         List {
-            if viewModel.enrollsForcedCohorts {
-                enrollmentSections
-            } else {
-                cohortPickerSections
-            }
-        }
-        .navigationTitle(Text(verbatim: "Cohort Selection"))
-    }
-
-    @ViewBuilder
-    private var cohortPickerSections: some View {
-        Section(header: Text(verbatim: "Default cohort: \(viewModel.defaultExperimentCohort(for: experiment) ?? "None")")) {
-            ForEach(viewModel.getCohorts(for: experiment), id: \.self) { cohort in
-                Button {
-                    viewModel.setExperimentCohort(for: experiment, cohort: cohort)
-                } label: {
-                    HStack {
-                        Text(verbatim: cohort)
-                        if viewModel.getCurrentCohort(for: experiment) == cohort {
-                            Spacer()
-                            Image(systemName: "checkmark")
+#if DEBUG
+            enrollmentSections
+#else
+            Section(header: Text(verbatim: "Default cohort: \(viewModel.defaultExperimentCohort(for: experiment) ?? "None")")) {
+                ForEach(viewModel.getCohorts(for: experiment), id: \.self) { cohort in
+                    Button {
+                        viewModel.setExperimentCohort(for: experiment, cohort: cohort)
+                    } label: {
+                        HStack {
+                            Text(verbatim: cohort)
+                            if viewModel.getCurrentCohort(for: experiment) == cohort {
+                                Spacer()
+                                Image(systemName: "checkmark")
+                            }
                         }
                     }
                 }
             }
-        }
 
-        Section {
-            Button(role: .destructive, action: {
-                viewModel.resetOverride(for: experiment)
-            }, label: {
-                Text(verbatim: "Reset to Default Cohort")
-            })
-            .disabled(viewModel.getCurrentCohort(for: experiment) == viewModel.defaultExperimentCohort(for: experiment))
+            Section {
+                Button(role: .destructive, action: {
+                    viewModel.resetOverride(for: experiment)
+                }, label: {
+                    Text(verbatim: "Reset to Default Cohort")
+                })
+                .disabled(viewModel.getCurrentCohort(for: experiment) == viewModel.defaultExperimentCohort(for: experiment))
+
+
+            }
+#endif
         }
+        .navigationTitle(Text(verbatim: "Cohort Selection"))
     }
+}
+
+#if DEBUG
+extension ExperimentCohortView {
 
     @ViewBuilder
     private var enrollmentSections: some View {
@@ -75,7 +76,7 @@ struct ExperimentCohortView: View {
         Section(header: Text(verbatim: "Switch Cohort (keep enrollment)")) {
             ForEach(viewModel.getCohorts(for: experiment), id: \.self) { cohort in
                 Button {
-                    viewModel.setExperimentCohort(for: experiment, cohort: cohort)
+                    viewModel.switchCohort(for: experiment, cohort: cohort)
                 } label: {
                     HStack {
                         Text(verbatim: cohort)
@@ -108,3 +109,4 @@ struct ExperimentCohortView: View {
         }
     }
 }
+#endif

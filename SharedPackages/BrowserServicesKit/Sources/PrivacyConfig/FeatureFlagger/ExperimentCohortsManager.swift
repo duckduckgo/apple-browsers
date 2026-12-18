@@ -27,8 +27,6 @@ public struct ExperimentSubfeature {
     let parentID: ParentFeatureID
     let subfeatureID: SubfeatureID
     let cohorts: [PrivacyConfigurationData.Cohort]
-    /// Set by an internal user. Assigned instead of a weighted pick, and kept even when `cohorts` lacks it.
-    var forcedCohort: CohortID? = nil
 }
 
 public struct ExperimentData: Codable, Equatable {
@@ -73,20 +71,14 @@ public protocol ExperimentCohortsManaging {
     ///      - Cohort assignment is probabilistic, determined by the cohort weights.
     ///
     func resolveCohort(for experiment: ExperimentSubfeature, allowCohortAssignment: Bool) -> CohortID?
-
-    /// Changes the cohort of an existing enrollment, keeping its enrollment date. Does nothing if not enrolled.
-    func switchCohort(_ cohort: CohortID, for subfeatureID: SubfeatureID)
-
-    /// Removes the enrollment, so the next resolve enrolls again.
-    func removeCohort(for subfeatureID: SubfeatureID)
 }
 
 public class ExperimentCohortsManager: ExperimentCohortsManaging {
 
-    private var store: ExperimentsDataStoring
+    var store: ExperimentsDataStoring
     private let randomizer: (Range<Double>) -> Double
-    private let queue = DispatchQueue(label: "com.ExperimentCohortsManager.queue")
-    private let fireCohortAssigned: (_ subfeatureID: SubfeatureID, _ experiment: ExperimentData) -> Void
+    let queue = DispatchQueue(label: "com.ExperimentCohortsManager.queue")
+    let fireCohortAssigned: (_ subfeatureID: SubfeatureID, _ experiment: ExperimentData) -> Void
 
     public var experiments: Experiments? {
         get {
@@ -105,32 +97,12 @@ public class ExperimentCohortsManager: ExperimentCohortsManaging {
 
     public func resolveCohort(for experiment: ExperimentSubfeature, allowCohortAssignment: Bool) -> CohortID? {
         queue.sync {
-            if let forcedCohort = experiment.forcedCohort, let stored = store.experiments?[experiment.subfeatureID] {
-                // An override written without a switch (launch options, older builds) still wins, keeping the date.
-                if stored.cohortID != forcedCohort {
-                    switchCohort(forcedCohort, keeping: stored, for: experiment.subfeatureID)
-                }
-                return forcedCohort
-            }
-            if let assignedCohort = cohort(for: experiment.subfeatureID),
-               experiment.cohorts.contains(where: { $0.name == assignedCohort }) {
+            let assignedCohort = cohort(for: experiment.subfeatureID)
+            if experiment.cohorts.contains(where: { $0.name == assignedCohort }) {
                 return assignedCohort
             }
             removeCohort(from: experiment.subfeatureID)
             return allowCohortAssignment ? assignCohort(to: experiment) : nil
-        }
-    }
-
-    public func switchCohort(_ cohort: CohortID, for subfeatureID: SubfeatureID) {
-        queue.sync {
-            guard let current = store.experiments?[subfeatureID] else { return }
-            switchCohort(cohort, keeping: current, for: subfeatureID)
-        }
-    }
-
-    public func removeCohort(for subfeatureID: SubfeatureID) {
-        queue.sync {
-            removeCohort(from: subfeatureID)
         }
     }
 }
@@ -139,11 +111,6 @@ public class ExperimentCohortsManager: ExperimentCohortsManaging {
 extension ExperimentCohortsManager {
 
     private func assignCohort(to subfeature: ExperimentSubfeature) -> CohortID? {
-        if let forcedCohort = subfeature.forcedCohort {
-            saveCohort(forcedCohort, in: subfeature.subfeatureID, parentID: subfeature.parentID)
-            fireCohortAssigned(subfeature.subfeatureID, ExperimentData(parentID: subfeature.parentID, cohortID: forcedCohort, enrollmentDate: Date()))
-            return forcedCohort
-        }
         let cohorts = subfeature.cohorts
         let totalWeight = cohorts.map(\.weight).reduce(0, +)
         guard totalWeight > 0 else { return nil }
@@ -160,12 +127,6 @@ extension ExperimentCohortsManager {
             }
         }
         return nil
-    }
-
-    private func switchCohort(_ cohort: CohortID, keeping current: ExperimentData, for subfeatureID: SubfeatureID) {
-        var experiments = store.experiments ?? Experiments()
-        experiments[subfeatureID] = ExperimentData(parentID: current.parentID, cohortID: cohort, enrollmentDate: current.enrollmentDate)
-        store.experiments = experiments
     }
 
     func cohort(for subfeatureID: SubfeatureID) -> CohortID? {

@@ -68,9 +68,9 @@ final class FeatureFlagOverridesMenu: NSMenu {
 
                 sectionHeader(title: "Experiments")
                 experimentFeatureMenuItems()
-                if enrollsForcedCohorts {
-                    NSMenuItem(title: "Reset Experiment Pixel History", action: #selector(resetExperimentPixelHistory(_:)), target: self)
-                }
+#if DEBUG
+                NSMenuItem(title: "Reset Experiment Pixel History", action: #selector(resetExperimentPixelHistory(_:)), target: self)
+#endif
                 NSMenuItem.separator()
                 resetAllOverridesMenuItem()
             }
@@ -213,17 +213,27 @@ final class FeatureFlagOverridesMenu: NSMenu {
     @objc func toggleExperimentFeatureFlag(_ sender: NSMenuItem) {
         guard let representedObject = sender.representedObject as? (FeatureFlag, String) else { return }
         let (experimentFeature, cohort) = representedObject
+#if DEBUG
+        debugOverrides?.switchExperimentCohortOverride(for: experimentFeature, cohort: cohort)
+#else
         featureFlagger.localOverrides?.setExperimentCohortOverride(for: experimentFeature, cohort: cohort)
+#endif
     }
 
+#if DEBUG
     @objc func resetAndEnrollOnNextTrigger(_ sender: NSMenuItem) {
         guard case let (experiment, cohort)? = sender.representedObject as? (FeatureFlag, String) else { return }
-        featureFlagger.localOverrides?.resetExperimentCohortOverride(for: experiment, cohort: cohort)
+        debugOverrides?.resetExperimentCohortOverride(for: experiment, cohort: cohort)
     }
 
     @objc func resetExperimentPixelHistory(_ sender: NSMenuItem) {
         PixelKit.shared?.clearFrequencyHistoryForExperimentPixels()
     }
+
+    private var debugOverrides: FeatureFlagLocalOverrides? {
+        featureFlagger.localOverrides as? FeatureFlagLocalOverrides
+    }
+#endif
 
     @objc func resetOverride(_ sender: NSMenuItem) {
         guard let featureFlag = sender.representedObject as? FeatureFlag else { return }
@@ -240,17 +250,13 @@ final class FeatureFlagOverridesMenu: NSMenu {
         return "\(flag.rawValue)"
     }
 
-    /// Debug builds enroll a forced cohort for real; other builds only return it.
-    private var enrollsForcedCohorts: Bool {
-        (featureFlagger as? DefaultFeatureFlagger)?.enrollForcedCohorts == true
-    }
-
     private func experimentMenuItemTitle(for flag: FeatureFlag) -> String {
-        if enrollsForcedCohorts {
-            let enrolled = featureFlagger.assignedCohort(for: flag)?.rawValue ?? "none"
-            return "\(flag.rawValue) (forced: \(experimentOverrideValue(for: flag)), enrolled: \(enrolled))"
-        }
+#if DEBUG
+        let enrolled = debugOverrides?.enrolledExperimentCohort(for: flag) ?? "none"
+        return "\(flag.rawValue) (forced: \(experimentOverrideValue(for: flag)), enrolled: \(enrolled))"
+#else
         return "\(flag.rawValue) (default: \(defaultExperimentValue(for: flag)), override: \(experimentOverrideValue(for: flag)))"
+#endif
     }
 
     // MARK: - Menu Icons
@@ -316,8 +322,13 @@ final class FeatureFlagOverridesMenu: NSMenu {
 
         // Add cohort options
         for cohort in cohorts {
+#if DEBUG
+            let title = "Switch Cohort → \(cohort.rawValue)"
+#else
+            let title = "Cohort: \(cohort.rawValue)"
+#endif
             let cohortItem = NSMenuItem(
-                title: enrollsForcedCohorts ? "Switch Cohort → \(cohort.rawValue)" : "Cohort: \(cohort.rawValue)",
+                title: title,
                 action: #selector(toggleExperimentFeatureFlag(_:)),
                 target: self
             )
@@ -331,23 +342,23 @@ final class FeatureFlagOverridesMenu: NSMenu {
 
         submenu.addItem(NSMenuItem.separator())
 
-        if enrollsForcedCohorts {
-            for cohort in cohorts {
-                let item = NSMenuItem(title: "Reset and Enroll on Next Trigger → \(cohort.rawValue)",
-                                      action: #selector(resetAndEnrollOnNextTrigger(_:)),
-                                      target: self)
-                item.representedObject = (flag, cohort.rawValue)
-                submenu.addItem(item)
-            }
-            submenu.addItem(NSMenuItem.separator())
+#if DEBUG
+        for cohort in cohorts {
+            let item = NSMenuItem(title: "Reset and Enroll on Next Trigger → \(cohort.rawValue)",
+                                  action: #selector(resetAndEnrollOnNextTrigger(_:)),
+                                  target: self)
+            item.representedObject = (flag, cohort.rawValue)
+            submenu.addItem(item)
         }
+        submenu.addItem(NSMenuItem.separator())
+#endif
 
         // "Remove Override" only if an override exists
         let removeOverrideItem = removeExperimentOverrideSubmenuItem(for: flag)
         removeOverrideItem.isHidden = currentOverride == nil
-        if enrollsForcedCohorts {
-            removeOverrideItem.title = "Clear"
-        }
+#if DEBUG
+        removeOverrideItem.title = "Clear"
+#endif
 
         submenu.addItem(removeOverrideItem)
 

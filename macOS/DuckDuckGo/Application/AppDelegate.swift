@@ -910,6 +910,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 keyValueStore: UserDefaults.appConfiguration,
                 actionHandler: featureFlagOverridesPublishingHandler
             )
+            let experimentManager = ExperimentCohortsManager(
+                store: ExperimentsDataStore(),
+                fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
+            )
+#if DEBUG
+            featureFlagOverrides.experimentCohortsDebugger = experimentManager
+#endif
             let defaultFeatureFlagger = DefaultFeatureFlagger(
                 internalUserDecider: internalUserDecider,
                 privacyConfigManager: privacyConfigurationManager,
@@ -917,11 +924,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 allowOverrides: { [internalUserDecider, isRunningUITests=[.uiTests, .uiTestsOnboarding].contains(AppVersion.runType)] in
                     internalUserDecider.isInternalUser || isRunningUITests
                 },
-                experimentManager: ExperimentCohortsManager(
-                    store: ExperimentsDataStore(),
-                    fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
-                ),
-                enrollForcedCohorts: StandardApplicationBuildType().isDebugBuild,
+                experimentManager: experimentManager,
                 for: FeatureFlag.self,
                 clearOverridesForNonInternalUser: true
             )

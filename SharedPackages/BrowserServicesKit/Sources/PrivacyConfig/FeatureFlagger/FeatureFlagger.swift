@@ -232,8 +232,7 @@ public protocol FeatureFlagger: AnyObject {
     /// Otherwise, it attempts to resolve and assign the appropriate cohort from the available options.
     ///
     /// If local overrides are enabled (`allowOverride = true`) and the user is internal, the overridden
-    /// cohort is returned before any other logic is applied. With `enrollForcedCohorts`, the overridden
-    /// cohort is enrolled for real instead, whatever `allowOverride` is.
+    /// cohort is returned before any other logic is applied.
     ///
     /// ## Behavior:
     /// - **For `.disabled` flags**: Returns `nil`.
@@ -271,8 +270,7 @@ public protocol FeatureFlagger: AnyObject {
     /// for read-only checks of the current cohort (e.g. driving behaviour for an already-enrolled user).
     ///
     /// If local overrides are enabled (`allowOverride = true`) and the user is internal, the overridden
-    /// cohort is returned before any other logic is applied. With `enrollForcedCohorts`, the overridden
-    /// cohort is enrolled for real instead, whatever `allowOverride` is.
+    /// cohort is returned before any other logic is applied.
     ///
     /// > **Note**: If `allowOverride` is `false`, local overrides are ignored.
     ///
@@ -340,9 +338,6 @@ public class DefaultFeatureFlagger: FeatureFlagger {
     public let privacyConfigManager: PrivacyConfigurationManaging
     private let experimentManager: ExperimentCohortsManaging?
     public let localOverrides: FeatureFlagLocalOverriding?
-    /// Whether a forced cohort enrolls for real at the app's trigger, firing enrollment and metric pixels.
-    public let enrollForcedCohorts: Bool
-    private let forcedCohortSubfeatureIDs: () -> Set<SubfeatureID>
 
     private let updatesSubject = PassthroughSubject<Void, Never>()
     private var cancellables = Set<AnyCancellable>()
@@ -368,8 +363,6 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         self.experimentManager = experimentManager
         self.localOverrides = nil
         self.allowOverrides = { false }
-        self.enrollForcedCohorts = false
-        self.forcedCohortSubfeatureIDs = { [] }
 
         setupPublishers()
     }
@@ -384,8 +377,6 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         /// here to allow feature flag overriding in other situations (e.g. for UI testing).
         allowOverrides: (() -> Bool)? = nil,
         experimentManager: ExperimentCohortsManaging?,
-        /// Debug builds only, where pixels are dry run. Otherwise a forced cohort is returned without enrolling.
-        enrollForcedCohorts: Bool = false,
         for: Flag.Type,
         clearOverridesForNonInternalUser: Bool
     ) {
@@ -399,20 +390,9 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         self.internalUserDecider = internalUserDecider
         self.privacyConfigManager = privacyConfigManager
         self.localOverrides = localOverrides
-        let allowOverrides = allowOverrides ?? { internalUserDecider.isInternalUser }
-        self.allowOverrides = allowOverrides
+        self.allowOverrides = allowOverrides ?? { internalUserDecider.isInternalUser }
         self.experimentManager = experimentManager
-        self.enrollForcedCohorts = enrollForcedCohorts
-        self.forcedCohortSubfeatureIDs = {
-            guard enrollForcedCohorts, allowOverrides() else { return [] }
-            return Set(Flag.allCases.compactMap { flag in
-                guard flag.cohortType != nil, case .remoteReleasable(let subfeature) = flag.source,
-                      localOverrides.experimentOverride(for: flag) != nil else { return nil }
-                return subfeature.rawValue
-            })
-        }
         localOverrides.featureFlagger = self
-        localOverrides.experimentManager = enrollForcedCohorts ? experimentManager : nil
 
         // Clear all overrides if not an internal user
         if clearOverridesForNonInternalUser && !internalUserDecider.isInternalUser {
@@ -458,10 +438,9 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         guard let enrolledExperiments = experimentManager?.experiments else { return [:] }
         var activeExperiments = [String: ExperimentData]()
         let config = privacyConfigManager.privacyConfig
-        let forcedSubfeatureIDs = forcedCohortSubfeatureIDs()
+        let forcedSubfeatureIDs = allowOverrides() ? localOverrides?.forcedExperimentSubfeatureIDs ?? [] : []
 
         for (subfeatureID, experimentData) in enrolledExperiments {
-            // Forced enrollments stay active whatever the remote state.
             if forcedSubfeatureIDs.contains(subfeatureID) {
                 activeExperiments[subfeatureID] = experimentData
                 continue
@@ -480,7 +459,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
 
     public func resolveCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
         // Check for local overrides
-        if !enrollForcedCohorts, allowOverride, allowOverrides(), let localOverride = localOverrides?.experimentOverride(for: featureFlag) {
+        if allowOverride, allowOverrides(), let localOverride = localOverrides?.enrollExperimentOverride(for: featureFlag) {
             return featureFlag.cohortType?.cohorts.first { $0.rawValue == localOverride }
         }
 
@@ -491,7 +470,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
     public func assignedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag,
                                                             allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
         // Check for local overrides
-        if !enrollForcedCohorts, allowOverride, allowOverrides(), let localOverride = localOverrides?.experimentOverride(for: featureFlag) {
+        if allowOverride, allowOverrides(), let localOverride = localOverrides?.assignedExperimentOverride(for: featureFlag) {
             return featureFlag.cohortType?.cohorts.first { $0.rawValue == localOverride }
         }
         return handleCohortResolutionBasedOnSources(for: featureFlag, allowCohortAssignment: false)
@@ -500,17 +479,8 @@ public class DefaultFeatureFlagger: FeatureFlagger {
     private func handleCohortResolutionBasedOnSources<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowCohortAssignment: Bool) -> (any FeatureFlagCohortDescribing)? {
         switch featureFlag.source {
         case .disabled:
-            // No subfeature to enroll under, so a forced cohort is returned as is.
-            guard let forcedCohort = forcedCohort(for: featureFlag) else { return nil }
-            return featureFlag.cohortType?.cohort(for: forcedCohort)
+            return nil
         case .remoteReleasable(let subfeature):
-            if let forcedCohort = forcedCohort(for: featureFlag) {
-                let cohorts = privacyConfigManager.privacyConfig.cohorts(subfeatureID: subfeature.rawValue, parentFeatureID: subfeature.parent.rawValue)
-                let experiment = ExperimentSubfeature(parentID: subfeature.parent.rawValue, subfeatureID: subfeature.rawValue,
-                                                      cohorts: cohorts ?? [], forcedCohort: forcedCohort)
-                return experimentManager?.resolveCohort(for: experiment, allowCohortAssignment: allowCohortAssignment)
-                    .flatMap { featureFlag.cohortType?.cohort(for: $0) }
-            }
             if let resolvedCohortID = resolveCohort(subfeature.rawValue, parentID: subfeature.parent.rawValue, allowCohortAssignment: allowCohortAssignment) {
                 return featureFlag.cohortType?.cohort(for: resolvedCohortID)
             }
@@ -522,11 +492,6 @@ public class DefaultFeatureFlagger: FeatureFlagger {
             }
             return nil
         }
-    }
-
-    private func forcedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> CohortID? {
-        guard enrollForcedCohorts, allowOverrides() else { return nil }
-        return localOverrides?.experimentOverride(for: featureFlag)
     }
 
     private func isFeatureMissingFromRemoteConfig(_ subfeature: any PrivacySubfeature) -> Bool {

@@ -28,7 +28,7 @@ struct SnapshotEnvironmentTests {
     func macOSCIVersionIsCompared() {
         let mode = SnapshotEnvironment.comparisonMode(
             platform: .macOS,
-            operatingSystemVersion: OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0),
+            operatingSystemVersion: OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0),
             environment: [:]
         )
 
@@ -40,7 +40,7 @@ struct SnapshotEnvironmentTests {
     func macOSCIVersionWithDifferentPatchIsCompared() {
         let mode = SnapshotEnvironment.comparisonMode(
             platform: .macOS,
-            operatingSystemVersion: OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 1),
+            operatingSystemVersion: OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 1),
             environment: ["REQUIRE_SNAPSHOT_REFERENCES": "1"]
         )
 
@@ -81,7 +81,7 @@ struct SnapshotEnvironmentTests {
         )
 
         #expect(mode == .skipComparison(
-            reason: "macOS 27.2.0 isn't the CI version (27.0), so existing references aren't compared and CI verifies them instead. Missing references are still recorded. Set COMPARE_SNAPSHOTS=1 to compare anyway."
+            reason: "macOS 27.2.0 isn't the CI version (27.3), so existing references aren't compared and CI verifies them instead. Missing references are still recorded. Set COMPARE_SNAPSHOTS=1 to compare anyway."
         ))
     }
 
@@ -107,7 +107,7 @@ struct SnapshotEnvironmentTests {
         )
 
         #expect(mode == .compareWithWarning(
-            reason: "macOS 27.2.0 isn't the CI version (27.0), so references are compared anyway. Bump SnapshotEnvironment.ciMacOSVersion, and re-record the references that no longer match."
+            reason: "macOS 27.2.0 isn't the CI version (27.3), so references are compared anyway. Bump SnapshotEnvironment.ciMacOSVersion, and re-record the references that no longer match."
         ))
     }
 

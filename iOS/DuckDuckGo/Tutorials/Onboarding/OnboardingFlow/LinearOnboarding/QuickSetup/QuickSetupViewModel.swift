@@ -78,6 +78,23 @@ enum DefaultBrowserStatus: String {
     }
 }
 
+enum QuickSetupRowIcon: Equatable {
+    case defaultBrowser
+    case addToDock
+    case addressBarTop
+    case addressBarBottom
+    case addressBarMode
+}
+
+/// The default browser row opens iOS Settings, not a sheet.
+enum QuickSetupSheet: Identifiable {
+    case addToDock
+    case addressBarPosition
+    case addressBarMode
+
+    var id: Self { self }
+}
+
 enum QuickSetupRowStatus: Equatable {
     case on
     case off
@@ -85,6 +102,7 @@ enum QuickSetupRowStatus: Equatable {
 
 struct QuickSetupRow: Equatable, Identifiable {
     let item: QuickSetupItem
+    let icon: QuickSetupRowIcon
     let value: String?
     var status: QuickSetupRowStatus?
     let isTappable: Bool
@@ -96,13 +114,23 @@ struct QuickSetupRow: Equatable, Identifiable {
 final class QuickSetupViewModel: ObservableObject {
 
     @Published private(set) var rows: [QuickSetupRow] = []
+    /// Sheets write their setting as the user picks, so closing one any way (Done, close button, swipe) refreshes the rows.
+    @Published var presentedSheet: QuickSetupSheet? {
+        didSet {
+            if presentedSheet == nil { rows = makeRows() }
+        }
+    }
+
+    private(set) lazy var addressBarPositionPickerViewModel = OnboardingAddressBarPositionPickerViewModel(addressBarPositionManager: addressBarPositionStore)
+    private(set) lazy var searchExperiencePickerViewModel = OnboardingSearchExperiencePickerViewModel(searchExperienceProvider: searchExperienceProvider)
 
     private let visibleItems: [QuickSetupItem]
-    private let addressBarPositionProvider: () -> AddressBarPosition
+    private let addressBarPositionStore: AddressBarPositionManaging
     private let searchExperienceProvider: OnboardingSearchExperienceProvider
     private let defaultBrowserManager: DefaultBrowserManaging
     private let store: any KeyedStoring<OnboardingStoringKeys>
     private let nextStepsItems: NextStepsItemsVisibility
+    private let tutorialSettings: TutorialSettings
     private let openDefaultBrowserSettings: () -> Void
     private var foregroundCancellable: AnyCancellable?
 
@@ -113,21 +141,23 @@ final class QuickSetupViewModel: ObservableObject {
 
     init(
         context: QuickSetupContext,
-        addressBarPositionProvider: @escaping () -> AddressBarPosition,
+        addressBarPositionStore: AddressBarPositionManaging,
         searchExperienceProvider: OnboardingSearchExperienceProvider,
         defaultBrowserManager: DefaultBrowserManaging,
         store: any KeyedStoring<OnboardingStoringKeys>,
         nextStepsItems: NextStepsItemsVisibility,
+        tutorialSettings: TutorialSettings,
         openDefaultBrowserSettings: @escaping () -> Void,
         isDefaultBrowserCheckSupported: Bool = SystemCheckDefaultBrowserService.isSupported,
         notificationCenter: NotificationCenter = .default
     ) {
         self.visibleItems = context.visibleItems
-        self.addressBarPositionProvider = addressBarPositionProvider
+        self.addressBarPositionStore = addressBarPositionStore
         self.searchExperienceProvider = searchExperienceProvider
         self.defaultBrowserManager = defaultBrowserManager
         self.store = store
         self.nextStepsItems = nextStepsItems
+        self.tutorialSettings = tutorialSettings
         self.openDefaultBrowserSettings = openDefaultBrowserSettings
         self.defaultBrowserStatus = store.quickSetupDefaultBrowserStatus ?? (isDefaultBrowserCheckSupported ? .assumedOff : .unknown)
         rows = makeRows()
@@ -148,10 +178,20 @@ final class QuickSetupViewModel: ObservableObject {
             guard defaultBrowserStatus != .on else { return }
             store.quickSetupDefaultBrowserStatus = .checkPending
             openDefaultBrowserSettings()
-        case .addToDock, .addressBarPosition, .addressBarMode:
-            // Each opens its sheet in a follow-up change.
-            break
+        case .addToDock:
+            // Stops the iPad home row reminder. Unlike Settings' Next Steps item, it doesn't hide Add to Dock in Settings or the iPad menu.
+            tutorialSettings.hasOpenedAddToDockFromQuickSetup = true
+            presentedSheet = .addToDock
+        case .addressBarPosition:
+            presentedSheet = .addressBarPosition
+        case .addressBarMode:
+            presentedSheet = .addressBarMode
         }
+    }
+
+    /// What "Start Browsing" saves for the Duck.ai toggle: the sheet's choice when the Address bar row shows, else Search & AI.
+    var enablesAIChatSearchInput: Bool {
+        visibleItems.contains(.addressBarMode) ? searchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding : true
     }
 
     /// iOS rate-limits the default browser check, so check once per tap on the row.
@@ -171,22 +211,25 @@ final class QuickSetupViewModel: ObservableObject {
         visibleItems.map { item in
             switch item {
             case .defaultBrowser:
-                QuickSetupRow(item: item, value: defaultBrowserStatus.value, status: defaultBrowserStatus.status, isTappable: defaultBrowserStatus != .on)
+                QuickSetupRow(
+                    item: item,
+                    icon: .defaultBrowser,
+                    value: defaultBrowserStatus.value,
+                    status: defaultBrowserStatus.status,
+                    isTappable: defaultBrowserStatus != .on
+                )
             case .addToDock:
-                QuickSetupRow(item: item, value: nil, isTappable: true)
+                QuickSetupRow(item: item, icon: .addToDock, value: nil, isTappable: true)
             case .addressBarPosition:
-                QuickSetupRow(item: item, value: addressBarPositionValue, isTappable: true)
+                QuickSetupRow(item: item, icon: addressBarPosition.rowIcon, value: addressBarPosition.rowValue, isTappable: true)
             case .addressBarMode:
-                QuickSetupRow(item: item, value: addressBarModeValue, isTappable: true)
+                QuickSetupRow(item: item, icon: .addressBarMode, value: addressBarModeValue, isTappable: true)
             }
         }
     }
 
-    private var addressBarPositionValue: String {
-        switch addressBarPositionProvider() {
-        case .top: UserText.Onboarding.AddressBarPosition.topTitle
-        case .bottom: UserText.Onboarding.AddressBarPosition.bottomTitle
-        }
+    private var addressBarPosition: AddressBarPosition {
+        addressBarPositionStore.currentAddressBarPosition
     }
 
     private var addressBarModeValue: String {
@@ -194,6 +237,24 @@ final class QuickSetupViewModel: ObservableObject {
             ? UserText.Onboarding.QuickSetup.addressBarModeSearchAndAI
             : UserText.Onboarding.QuickSetup.addressBarModeSearchOnly
     }
+}
+
+private extension AddressBarPosition {
+
+    var rowIcon: QuickSetupRowIcon {
+        switch self {
+        case .top: .addressBarTop
+        case .bottom: .addressBarBottom
+        }
+    }
+
+    var rowValue: String {
+        switch self {
+        case .top: UserText.Onboarding.AddressBarPosition.topTitle
+        case .bottom: UserText.Onboarding.AddressBarPosition.bottomTitle
+        }
+    }
+
 }
 
 private extension DefaultBrowserStatus {

@@ -141,7 +141,8 @@ final class AIChatTabChatHeaderView: UIView {
     case .standard:
         makeIconButton(image: DesignSystemImages.Glyphs.Size24.close,
                        accessibilityLabel: UserText.aiChatHeaderCloseTabAccessibilityLabel,
-                       action: #selector(closeTapped))
+                       action: #selector(closeTapped),
+                       accessibilityIdentifier: "AIChat.Header.Button.CloseTab")
     case .newTabActionsWithHomeButton:
         {
             let button = makeIconButton(image: DesignSystemImages.Glyphs.Size24.chevronLeft,
@@ -158,7 +159,8 @@ final class AIChatTabChatHeaderView: UIView {
     private lazy var chatListButton: UIButton = makeIconButton(
         image: DesignSystemImages.Glyphs.Size24.chats,
         accessibilityLabel: UserText.aiChatHeaderRecentChatsAccessibilityLabel,
-        action: #selector(chatListTapped)
+        action: #selector(chatListTapped),
+        accessibilityIdentifier: "AIChat.Header.Button.RecentChats"
     )
 
     lazy var leadingButtonPill = AIChatHeaderGlassPill(cornerRadius: Constants.buttonSize / 2, usesFloatingAIChrome: usesFloatingAIChrome)
@@ -188,6 +190,7 @@ final class AIChatTabChatHeaderView: UIView {
         // Capsule-clip the button so the adjacent Plus menu dismissal can't flash a rectangle highlight.
         button.layer.cornerRadius = Constants.buttonSize / 2
         button.clipsToBounds = true
+        button.accessibilityIdentifier = "AIChat.Header.Button.TabSwitcher"
         return button
     }()
 
@@ -231,6 +234,7 @@ final class AIChatTabChatHeaderView: UIView {
         // highlight on menu dismiss renders as a rectangle against the surrounding pill.
         button.layer.cornerRadius = Constants.buttonSize / 2
         button.clipsToBounds = true
+        button.accessibilityIdentifier = "AIChat.Header.Button.New"
         return button
     }()
 
@@ -656,11 +660,22 @@ final class AIChatTabChatHeaderView: UIView {
 
         applyState()
         updateButtonShadows()
+
+        if case .standard = layout {
+            leadingButton?.accessibilityIdentifier = "AIChat.Header.Button.CloseTab"
+        }
+        freePlanLabel.accessibilityIdentifier = "AIChat.Header.Plan"
+        upgradeLabel.accessibilityIdentifier = "AIChat.Header.Upgrade"
+        chatListButton.accessibilityIdentifier = "AIChat.Header.Button.RecentChats"
+        newChatButton.accessibilityIdentifier = "AIChat.Header.Button.New"
+        tabSwitcherButton.accessibilityIdentifier = "AIChat.Header.Button.TabSwitcher"
     }
 
-    private func makeIconButton(image: DesignSystemImage, accessibilityLabel: String, action: Selector) -> UIButton {
+    private func makeIconButton(image: DesignSystemImage, accessibilityLabel: String, action: Selector,
+                                accessibilityIdentifier: String? = nil) -> UIButton {
         let button = UIButton(type: .system)
         configureIconButton(button, image: image, accessibilityLabel: accessibilityLabel, action: action)
+        button.accessibilityIdentifier = accessibilityIdentifier
         return button
     }
 

@@ -46,3 +46,13 @@ extension APIRequest {
     }
 
 }
+
+/// Bridges the wrapped URL session error as `NSUnderlyingErrorKey`, so pixels report its domain and code as `ud` and `ue`.
+/// The domain and codes stay the default bridged values.
+extension APIRequest.Error: CustomNSError {
+
+    public var errorUserInfo: [String: Any] {
+        guard case .urlSession(let error) = self else { return [:] }
+        return [NSUnderlyingErrorKey: error as NSError]
+    }
+}

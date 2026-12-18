@@ -12,79 +12,34 @@
         "owners": ["ayoy"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "channel",
-            {
-                "key": "api",
-                "type": "string",
-                "description": "The API the page used for the payment: `paymentRequest` for the Payment Request API, `applePaySession` for ApplePaySession.",
-                "enum": ["paymentRequest", "applePaySession"]
-            }
-        ]
+        "parameters": ["appVersion", "channel"]
     },
     "apple_pay_payment_success_macos": {
         "description": "The page completed an Apple Pay payment from Apple's Scan Code with iPhone flow with a success status, after the user authorized it on the iPhone.",
         "owners": ["ayoy"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "channel",
-            {
-                "key": "api",
-                "type": "string",
-                "description": "The API the page used for the payment: `paymentRequest` for the Payment Request API, `applePaySession` for ApplePaySession.",
-                "enum": ["paymentRequest", "applePaySession"]
-            }
-        ]
+        "parameters": ["appVersion", "channel"]
     },
     "apple_pay_payment_failure_macos": {
         "description": "The page completed an Apple Pay payment from Apple's Scan Code with iPhone flow with a failure status, for example because the merchant declined it. A payment that the user retries can fire this and later the success pixel.",
         "owners": ["ayoy"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "channel",
-            {
-                "key": "api",
-                "type": "string",
-                "description": "The API the page used for the payment: `paymentRequest` for the Payment Request API, `applePaySession` for ApplePaySession.",
-                "enum": ["paymentRequest", "applePaySession"]
-            }
-        ]
+        "parameters": ["appVersion", "channel"]
     },
     "apple_pay_payment_cancel_macos": {
         "description": "The user closed the Apple Pay code of Apple's Scan Code with iPhone flow before the payment completed. A page that aborts the payment also fires this.",
         "owners": ["ayoy"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "channel",
-            {
-                "key": "api",
-                "type": "string",
-                "description": "The API the page used for the payment: `paymentRequest` for the Payment Request API, `applePaySession` for ApplePaySession.",
-                "enum": ["paymentRequest", "applePaySession"]
-            }
-        ]
+        "parameters": ["appVersion", "channel"]
     },
     "apple_pay_payment_error_macos": {
         "description": "An Apple Pay payment from Apple's Scan Code with iPhone flow couldn't start, for example because another payment was still active on the page.",
         "owners": ["ayoy"],
         "triggers": ["exception"],
         "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "channel",
-            {
-                "key": "api",
-                "type": "string",
-                "description": "The API the page used for the payment: `paymentRequest` for the Payment Request API, `applePaySession` for ApplePaySession.",
-                "enum": ["paymentRequest", "applePaySession"]
-            }
-        ]
+        "parameters": ["appVersion", "channel"]
     }
 }

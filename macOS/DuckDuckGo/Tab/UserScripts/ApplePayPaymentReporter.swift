@@ -151,14 +151,8 @@ enum ApplePayPaymentPixel: PixelKit.Event, Equatable {
         }
     }
 
-    var parameters: [String: String]? {
-        switch self {
-        case .sdkLoaded:
-            return nil
-        case .started(let api), .success(let api), .failure(let api), .cancel(let api), .error(let api):
-            return ["api": api.rawValue]
-        }
-    }
+    /// The API only matches a payment's start to its end, so no pixel sends it.
+    var parameters: [String: String]? { nil }
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
 }

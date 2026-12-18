@@ -100,6 +100,7 @@ final class FireButtonUITests: UITestCase {
             dataClearing.tapWhenHittable(in: app)
             app.buttons["Settings.DataClearing.Button.ForgetAll"].tapWhenHittable(in: app)
             app.buttons["alert.forget-data.confirm"].tapWhenHittable(in: app)
+            app.waitForFireOverlayToDisappear()
             app.navigationBars["Data Clearing"].buttons["Settings"].tapWhenHittable(in: app)
             app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
             assertBlankAddressBar(excluding: fixtureURL)

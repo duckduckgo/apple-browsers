@@ -45,7 +45,6 @@ extension IOSLaunchSettings {
          idleReturnThreshold(appDefaults.keyedStoring()),
          duoSupportVerticalBarControls(appDefaults.keyedStoring()),
          duoSupportInnerScreenVerticalBar(appDefaults.keyedStoring()),
-         duoSupportHorizontalBrowsingStatusBar(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics)]
         + customConfigurationURLs(urlStore)
@@ -115,13 +114,6 @@ extension IOSLaunchSettings {
         LaunchSetting("debug.duoSupport.innerScreenVerticalBar",
                       summary: "Whether iPhone Duo keeps the vertical status bar on the inner screen, as Debug > Duo Support sets it.") { (isOn: Bool) in
             storage.innerScreenVerticalBar = isOn
-        }
-    }
-
-    static func duoSupportHorizontalBrowsingStatusBar(_ storage: any KeyedStoring<DuoSupportDebugKeys>) -> LaunchSetting {
-        LaunchSetting("debug.duoSupport.horizontalBrowsingStatusBar",
-                      summary: "Whether iPhone Duo shows the status bar along the top of the front screen, as Debug > Duo Support sets it.") { (isOn: Bool) in
-            storage.horizontalBrowsingStatusBar = isOn
         }
     }
 

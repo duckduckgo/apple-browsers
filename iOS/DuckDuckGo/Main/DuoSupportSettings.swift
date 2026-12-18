@@ -23,14 +23,12 @@ import Persistence
 enum DuoSupportStorageKeys: String, StorageKeyDescribing {
     case verticalBarControls = "duo-support-vertical-bar-controls"
     case innerScreenVerticalBar = "duo-support-inner-screen-vertical-bar"
-    case horizontalBrowsingStatusBar = "duo-support-horizontal-browsing-status-bar"
 }
 
 /// Debug choices for iPhone Duo layouts, so both layouts can be compared on a device.
 struct DuoSupportDebugKeys: StoringKeys {
     let verticalBarControls = StorageKey<Bool>(DuoSupportStorageKeys.verticalBarControls)
     let innerScreenVerticalBar = StorageKey<Bool>(DuoSupportStorageKeys.innerScreenVerticalBar)
-    let horizontalBrowsingStatusBar = StorageKey<Bool>(DuoSupportStorageKeys.horizontalBrowsingStatusBar)
 }
 
 extension Notification.Name {
@@ -47,10 +45,5 @@ extension KeyedStoring where Keys == DuoSupportDebugKeys {
     /// The inner screen keeps the vertical bar unless the Debug menu moves the status bar along the top, as in Safari.
     var keepsVerticalBarOnInnerScreen: Bool {
         self.innerScreenVerticalBar ?? true
-    }
-
-    /// Shows the status bar along the top of iPhone Duo's front screen rather than in a vertical bar.
-    var showsHorizontalStatusBarWhenBrowsing: Bool {
-        self.horizontalBrowsingStatusBar ?? false
     }
 }

@@ -32,7 +32,7 @@
         "parameters": ["appVersion", "pixelSource", "web_extension", "web_extension_version", "channel"]
     },
     "web_extension_promo_shown_macos": {
-        "description": "Fires each time a password manager extensions promo is put on screen. The address bar suggestions row counts once per appearance, not per keystroke. The autofill dropdown doesn't fire it, because the app isn't told when the dropdown draws the promo.",
+        "description": "Fires each time a password manager extensions promo is put on screen. The address bar suggestions row counts once per appearance, not per keystroke. The autofill dropdown fires it each time it opens on a login form with the promo row.",
         "owners": ["jleandroperez"],
         "triggers": ["impression"],
         "suffixes": ["daily_count"],

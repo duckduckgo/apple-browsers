@@ -258,7 +258,8 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
                                                initialAttachedContext: nil, hasActiveChat: { true },
                                                isAutoAttachEnabled: { false }, isFireTab: false,
                                                unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(isAvailable: true),
-                                               floatingInputFeature: floatingInputFeature)
+                                               floatingInputFeature: floatingInputFeature,
+                                               featureFlagger: AppDependencyProvider.shared.featureFlagger)
             let state = AIChatContextualChatSessionState(aiChatSettings: settings, pixelHandler: pixels, featureFlagger: flagger,
                                                         floatingInputFeature: floatingInputFeature)
             state.restoreChat(with: settings.aiChatURL)
@@ -313,7 +314,8 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
                                              initialAttachedContext: nil, hasActiveChat: { false },
                                              isAutoAttachEnabled: { false }, isFireTab: false,
                                              unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(isAvailable: true),
-                                             floatingInputFeature: floatingInputFeature)
+                                             floatingInputFeature: floatingInputFeature,
+                                             featureFlagger: AppDependencyProvider.shared.featureFlagger)
             let state = AIChatContextualChatSessionState(aiChatSettings: settings, pixelHandler: pixels, featureFlagger: flagger,
                                                         floatingInputFeature: floatingInputFeature)
             state.updateUnifiedToggleInputActive(true, isImmediateContextual: true)
@@ -569,7 +571,8 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let host = AIChatContextualUTIHost(originatingURLPublisher: Empty<URL?, Never>().eraseToAnyPublisher(),
                                            initialAttachedContext: nil, hasActiveChat: { true },
                                            isAutoAttachEnabled: { false }, isFireTab: false,
-                                           duckAIWideEventInstrumentation: instrumentation)
+                                           duckAIWideEventInstrumentation: instrumentation,
+                                           featureFlagger: AppDependencyProvider.shared.featureFlagger)
         let sut = makeAttachmentSubmissionController(utiHost: host)
         sut.loadViewIfNeeded()
         let script = makeTestUserScript()
@@ -946,11 +949,11 @@ private final class StubContextualModePixelHandler: AIChatContextualModePixelFir
     func fireViewAllChatsTapped() {}
     func fireFireButtonTapped() {}
     func fireFireButtonConfirmed() {}
-    func fireAddressBarMenuShown(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource) {}
+    func fireAddressBarMenuShown(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext) {}
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool) {}
     func fireFloatingInputPromotedToSheet() {}
     func firePageContextAutoAttached() {}

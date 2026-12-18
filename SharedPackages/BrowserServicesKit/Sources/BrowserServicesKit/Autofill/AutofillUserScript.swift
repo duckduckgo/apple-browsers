@@ -66,6 +66,8 @@ public class AutofillUserScript: NSObject, UserScript, UserScriptMessageEncrypti
 
         case startCredentialsImportFlow
         case credentialsImportFlowPermanentlyDismissed
+        case openPasswordManagerPromo
+        case passwordManagerPromoDismissed
     }
 
     /// Represents if the autofill is loaded into the top autofill context.
@@ -83,6 +85,8 @@ public class AutofillUserScript: NSObject, UserScript, UserScriptMessageEncrypti
     public weak var emailDelegate: AutofillEmailDelegate?
     public weak var vaultDelegate: AutofillSecureVaultDelegate?
     public weak var passwordImportDelegate: AutofillPasswordImportDelegate?
+    public weak var passwordManagerPromoDelegate: AutofillPasswordManagerPromoDelegate?
+    var previousPasswordManagerPromo: PasswordManagerPromo?
 
     internal var scriptSourceProvider: AutofillUserScriptSourceProvider
 
@@ -172,6 +176,8 @@ public class AutofillUserScript: NSObject, UserScript, UserScriptMessageEncrypti
         case .closeEmailProtectionTab: return closeEmailProtectionTab
         case .startCredentialsImportFlow: return startCredentialsImportFlow
         case .credentialsImportFlowPermanentlyDismissed: return credentialsImportFlowPermanentlyDismissed
+        case .openPasswordManagerPromo: return openPasswordManagerPromo
+        case .passwordManagerPromoDismissed: return passwordManagerPromoDismissed
         }
     }
 

@@ -127,9 +127,13 @@ public class WebsiteAutofillUserScript: AutofillUserScript {
         let inContextEmailSignupPromptDismissedPermanentlyAt: Double? = emailDelegate?.autofillUserScriptDidRequestInContextPromptValue(self)
         let hasIncontextSignupStateChanged = previousIncontextSignupPermanentlyDismissedAt != inContextEmailSignupPromptDismissedPermanentlyAt
 
-        if hasEmailSignedInStateChanged || hasIncontextSignupStateChanged {
+        let passwordManagerPromo = passwordManagerPromoDelegate?.autofillUserScriptPasswordManagerPromo(self)
+        let hasPasswordManagerPromoChanged = previousPasswordManagerPromo != passwordManagerPromo
+
+        if hasEmailSignedInStateChanged || hasIncontextSignupStateChanged || hasPasswordManagerPromoChanged {
             previousIncontextSignupPermanentlyDismissedAt = inContextEmailSignupPromptDismissedPermanentlyAt
             previousEmailSignedIn = emailSignedIn
+            previousPasswordManagerPromo = passwordManagerPromo
             response = GetSelectedCredentialsResponse(type: CredentialsResponse.state)
 
         } else if lastOpenHost == nil || message.messageHost != lastOpenHost {

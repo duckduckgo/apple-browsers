@@ -1059,6 +1059,18 @@ class HarnessTests(unittest.TestCase):
             return harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={},
                                        device_obj=self.fake, profile=profile or {}, language=language)
 
+    def test_app_string_reads_an_entry_without_english_as_its_key(self):
+        with mock.patch.object(env, "APP", tempfile.mkdtemp(dir=TMP)):
+            self.assertEqual(steps.app_string("Account", "en"), "Account")
+
+    def test_app_string_reads_the_built_app_when_the_checkout_has_no_catalog(self):
+        app = tempfile.mkdtemp(dir=TMP)
+        os.makedirs(f"{app}/fr.lproj")
+        with open(f"{app}/fr.lproj/Localizable.strings", "w", encoding="utf-8") as f:
+            f.write('"onboarding.intro.cta" = "Allons-y";\n')
+        with mock.patch.object(env, "APP", app), mock.patch.object(env, "ROOT", tempfile.mkdtemp(dir=TMP)):
+            self.assertEqual(steps.app_string("onboarding.intro.cta", "fr-CA"), "Allons-y")
+
     def test_onboarding_intro_is_a_button_in_the_proof_language(self):
         english = type("Ios", (), {"language": {"language": "en", "locale": "en_US"}})
         french = type("Ios", (), {"language": {"language": "fr", "locale": "fr_FR"}})

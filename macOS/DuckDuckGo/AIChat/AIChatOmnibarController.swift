@@ -19,13 +19,13 @@
 import Cocoa
 import Combine
 import AIChat
+import Common
 import FeatureFlags_macOS
 import os.log
 import Persistence
 import PixelKit
 import PrivacyConfig
 import Subscription
-import URLPredictor
 
 protocol AIChatOmnibarControllerDelegate: AnyObject {
     func aiChatOmnibarControllerDidSubmit(_ controller: AIChatOmnibarController)
@@ -1387,7 +1387,8 @@ final class AIChatOmnibarController {
             Task { @MainActor in
                 continuation.yield(await AIChatUserScriptHandler.readPageContext(forTabId: attachment.id,
                                                                                  origin: originTabCollection,
-                                                                                 in: windowControllersManager))
+                                                                                 in: windowControllersManager,
+                                                                                 failsOnNavigationError: true))
             }
             Task {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
@@ -2343,16 +2344,7 @@ final class AIChatOmnibarController {
     /// classifier (after URL construction strips the whitespace) would navigate to the concatenated string.
     private func classifyAsNavigableURL(_ text: String) -> URL? {
         guard text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
-        do {
-            switch try Classifier.classify(input: text) {
-            case .navigate(let url):
-                return url
-            case .search:
-                return nil
-            }
-        } catch {
-            return nil
-        }
+        return URL.addressBarURL(from: text)
     }
 }
 

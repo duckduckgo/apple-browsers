@@ -236,6 +236,12 @@
         "description": "Which button opened the Duck.ai menu: address_bar or the iPad tabs_bar_button. Absent before the tabs-bar button was told apart.",
         "enum": ["address_bar", "tabs_bar_button"]
     },
+    "aichat_menu_page_type": {
+        "key": "page_type",
+        "type": "string",
+        "description": "The page the Duck.ai menu was opened on: the New Tab page, a search results page, or any other page (including documents and Duck.ai tabs). Matches Android's values.",
+        "enum": ["ntp", "serp", "website"]
+    },
     "aichat_first_prompt_new_install": {
         "key": "first_prompt_new_install",
         "type": "boolean",

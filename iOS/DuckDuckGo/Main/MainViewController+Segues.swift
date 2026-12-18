@@ -682,12 +682,14 @@ extension MainViewController {
                 navController.dismissesModalOnSubscriptionBailout = deepLinkTarget?.isOnboardingSubscriptionFlow ?? false
                 navController.navigationBar.tintColor = UIColor(designSystemColor: .textPrimary)
                 settingsController.modalPresentationStyle = UIModalPresentationStyle.automatic
-                // Opaque nav bar and matching view background so sheet top gap (if any) is visually continuous with the bar
-                let surfaceColor = UIColor(designSystemColor: .surface)
-                navController.view.backgroundColor = surfaceColor
-                navController.navigationBar.isTranslucent = false
-                navController.navigationBar.barTintColor = surfaceColor
-                navController.navigationBar.backgroundColor = surfaceColor
+                let barColor = UIColor(designSystemColor: .background)
+                navController.view.backgroundColor = barColor
+                if #unavailable(iOS 26) {
+                    // Opaque nav bar so any sheet top gap is continuous with the bar
+                    navController.navigationBar.isTranslucent = false
+                    navController.navigationBar.barTintColor = barColor
+                    navController.navigationBar.backgroundColor = barColor
+                }
 
                 // Apply custom configuration (e.g. pre-navigate to specific screens before presentation)
                 configure?(settingsViewModel, settingsController)
@@ -788,6 +790,14 @@ class SettingsUINavigationController: UINavigationController {
     private var didAcquireSubscription = false
     private var subscriptionChangeObserver: Any?
 
+    /// On iOS 26+ the navigation bar's background stops short of the top of a sheet, leaving a strip where scrolled content shows through
+    private lazy var backgroundAboveNavigationBar: UIView = {
+        let view = UIView()
+        view.backgroundColor = UIColor(designSystemColor: .background)
+        view.isUserInteractionEnabled = false
+        return view
+    }()
+
     required init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -810,6 +820,27 @@ class SettingsUINavigationController: UINavigationController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         NotificationCenter.default.post(name: .settingsDidDisappear, object: nil)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard #available(iOS 26, *) else { return }
+        if backgroundAboveNavigationBar.superview == nil {
+            view.insertSubview(backgroundAboveNavigationBar, belowSubview: navigationBar)
+        }
+        backgroundAboveNavigationBar.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: navigationBar.frame.minY)
+
+        /// When beside a vertical bar the system hides the navigation bar's background
+        backgroundAboveNavigationBar.isHidden = isNavigationBarHidden || isBesideVerticalBar
+    }
+
+    private var isBesideVerticalBar: Bool {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            return traitCollection.verticalBarEdge != .unspecified
+        }
+#endif
+        return false
     }
 
     override func popViewController(animated: Bool) -> UIViewController? {

@@ -35,7 +35,8 @@ class AutofillUserScriptTests: XCTestCase {
                                                                                             cards: [],
                                                                                             email: false,
                                                                                             credentialsProvider: credentialsProvider,
-                                                                                            credentialsImport: false)
+                                                                                            credentialsImport: false,
+                                                                                            passwordManagerPromo: nil)
         XCTAssertEqual(responseFromCredentials.success.credentials.username, false)
 
         let responseFromAccounts = AutofillUserScript.RequestAvailableInputTypesResponse(accounts: [account],
@@ -43,7 +44,8 @@ class AutofillUserScriptTests: XCTestCase {
                                                                                          cards: [],
                                                                                          email: false,
                                                                                          credentialsProvider: credentialsProvider,
-                                                                                         credentialsImport: false)
+                                                                                         credentialsImport: false,
+                                                                                         passwordManagerPromo: nil)
         XCTAssertEqual(responseFromAccounts.success.credentials.username, false)
     }
 
@@ -56,7 +58,8 @@ class AutofillUserScriptTests: XCTestCase {
                                                                                             cards: [],
                                                                                             email: false,
                                                                                             credentialsProvider: credentialsProvider,
-                                                                                            credentialsImport: false)
+                                                                                            credentialsImport: false,
+                                                                                            passwordManagerPromo: nil)
         XCTAssertEqual(responseFromCredentials.success.credentials.username, true)
 
         let responseFromAccounts = AutofillUserScript.RequestAvailableInputTypesResponse(accounts: [account],
@@ -64,7 +67,8 @@ class AutofillUserScriptTests: XCTestCase {
                                                                                          cards: [],
                                                                                          email: false,
                                                                                          credentialsProvider: credentialsProvider,
-                                                                                         credentialsImport: false)
+                                                                                         credentialsImport: false,
+                                                                                         passwordManagerPromo: nil)
         XCTAssertEqual(responseFromAccounts.success.credentials.username, true)
     }
 
@@ -76,7 +80,8 @@ class AutofillUserScriptTests: XCTestCase {
                                                                                             cards: [],
                                                                                             email: false,
                                                                                             credentialsProvider: credentialsProvider,
-                                                                                            credentialsImport: false)
+                                                                                            credentialsImport: false,
+                                                                                            passwordManagerPromo: nil)
         XCTAssertEqual(responseFromCredentials.success.credentials.password, false)
     }
 
@@ -88,7 +93,8 @@ class AutofillUserScriptTests: XCTestCase {
                                                                                             cards: [],
                                                                                             email: false,
                                                                                             credentialsProvider: credentialsProvider,
-                                                                                            credentialsImport: false)
+                                                                                            credentialsImport: false,
+                                                                                            passwordManagerPromo: nil)
         XCTAssertEqual(responseFromCredentials.success.credentials.password, false)
     }
 
@@ -103,7 +109,8 @@ class AutofillUserScriptTests: XCTestCase {
                                                                                             cards: [],
                                                                                             email: false,
                                                                                             credentialsProvider: credentialsProvider,
-                                                                                            credentialsImport: false)
+                                                                                            credentialsImport: false,
+                                                                                            passwordManagerPromo: nil)
         XCTAssertEqual(responseFromCredentials.success.credentials.password, true)
     }
 
@@ -185,7 +192,149 @@ class AutofillUserScriptTests: XCTestCase {
         XCTAssertFalse(passwordImportDelegate.didCallDidFinishImport)
     }
 
+    // MARK: Password manager promo
+
+    func testWhenPromoEndsBeforeFirstPoll_ThenPageRefreshesOnce() throws {
+        let userScript = WebsiteAutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
+        userScript.passwordManagerPromoDelegate = promoDelegate
+        let credentials = createListOfCredentials(withPassword: nil)
+        let initial = try XCTUnwrap(getAvailableInputTypesResponse(userScript: userScript, credentialsList: credentials))
+        XCTAssertEqual(initial.success.passwordManagerPromo, promoDelegate.promo)
+
+        promoDelegate.promo = nil
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "state")
+
+        let refreshed = try XCTUnwrap(getAvailableInputTypesResponse(userScript: userScript, credentialsList: credentials))
+        XCTAssertNil(refreshed.success.passwordManagerPromo)
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "none")
+    }
+
+    func testWhenPromoIsUnchanged_ThenOnlyDismissalTriggersRefresh() throws {
+        let userScript = WebsiteAutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
+        userScript.passwordManagerPromoDelegate = promoDelegate
+        let credentials = createListOfCredentials(withPassword: nil)
+        _ = try XCTUnwrap(getAvailableInputTypesResponse(userScript: userScript, credentialsList: credentials))
+
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "none")
+        promoDelegate.promo = nil
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "state")
+    }
+
+    func testWhenSiteHasSavedCredentials_ThenAvailableInputTypesContainsThePasswordManagerPromo() {
+        let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        promoDelegate.promo = .init(kind: .install, extensionName: "1Password", iconUri: "https://example.com/icon.png")
+        userScript.passwordManagerPromoDelegate = promoDelegate
+
+        let success = getAvailableInputTypesSuccessJSON(userScript: userScript, credentialsList: createListOfCredentials(withPassword: nil))
+
+        XCTAssertEqual(success?["passwordManagerPromo"] as? [String: String],
+                       ["kind": "install", "extensionName": "1Password", "iconUri": "https://example.com/icon.png"])
+    }
+
+    func testWhenCredentialsImportIsTrue_ThenAvailableInputTypesContainsThePasswordManagerPromoWithoutAnIcon() {
+        let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let passwordImportDelegate = MockAutofillPasswordImportDelegate()
+        passwordImportDelegate.stubAutofillUserScriptShouldShowPasswordImportDialog = true
+        userScript.passwordImportDelegate = passwordImportDelegate
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
+        userScript.passwordManagerPromoDelegate = promoDelegate
+
+        let success = getAvailableInputTypesSuccessJSON(userScript: userScript)
+
+        XCTAssertEqual(success?["passwordManagerPromo"] as? [String: String], ["kind": "discover", "extensionName": "1Password"])
+    }
+
+    func testWhenPasswordManagerPromoDelegateHasNoOffer_ThenAvailableInputTypesPasswordManagerPromoIsNull() {
+        let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        userScript.passwordManagerPromoDelegate = promoDelegate
+
+        let success = getAvailableInputTypesSuccessJSON(userScript: userScript, credentialsList: createListOfCredentials(withPassword: nil))
+
+        XCTAssertTrue(success?["passwordManagerPromo"] is NSNull)
+    }
+
+    func testWhenThereIsNoPasswordManagerPromoDelegate_ThenAvailableInputTypesPasswordManagerPromoIsNull() {
+        let success = getAvailableInputTypesSuccessJSON(credentialsList: createListOfCredentials(withPassword: nil))
+
+        XCTAssertTrue(success?["passwordManagerPromo"] is NSNull)
+    }
+
+    func testWhenThereAreNoSavedCredentialsAndNoCredentialsImport_ThenAvailableInputTypesPasswordManagerPromoIsNull() {
+        let userScript = WebsiteAutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        promoDelegate.promo = .init(kind: .discover, extensionName: "1Password")
+        userScript.passwordManagerPromoDelegate = promoDelegate
+
+        let success = getAvailableInputTypesSuccessJSON(userScript: userScript)
+
+        XCTAssertTrue(success?["passwordManagerPromo"] is NSNull)
+        XCTAssertEqual(selectedCredentialsResponseType(userScript), "none")
+    }
+
+    func testWhenOpenPasswordManagerPromoIsReceived_ThenDelegateIsCalledAndReplyIsNil() {
+        let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        userScript.passwordManagerPromoDelegate = promoDelegate
+        var replies: [String?] = []
+
+        userScript.messageHandlerFor("openPasswordManagerPromo")?(WKScriptMessage.mock()) { replies.append($0) }
+
+        XCTAssertEqual(promoDelegate.calls, [.open])
+        XCTAssertEqual(replies, [nil])
+    }
+
+    func testWhenPasswordManagerPromoDismissedIsReceived_ThenDelegateIsCalledAndReplyIsNil() {
+        let userScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider())
+        let promoDelegate = MockAutofillPasswordManagerPromoDelegate()
+        userScript.passwordManagerPromoDelegate = promoDelegate
+        var replies: [String?] = []
+
+        userScript.messageHandlerFor("passwordManagerPromoDismissed")?(WKScriptMessage.mock()) { replies.append($0) }
+
+        XCTAssertEqual(promoDelegate.calls, [.dismiss])
+        XCTAssertEqual(replies, [nil])
+    }
+
     // MARK: Private
+
+    private func selectedCredentialsResponseType(_ userScript: WebsiteAutofillUserScript) -> String? {
+        let message = WKScriptMessage.mock()
+        userScript.lastOpenHost = userScript.hostForMessage(message)
+        var type: String?
+        userScript.getSelectedCredentials(message) { response in
+            guard let response else { return }
+            type = try? JSONDecoder().decode([String: String].self, from: Data(response.utf8))["type"]
+        }
+        return type
+    }
+
+    /// The `success` object of the reply, as the JS receives it.
+    private func getAvailableInputTypesSuccessJSON(userScript: AutofillUserScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider()),
+                                                   credentialsList: [SecureVaultModels.WebsiteCredentials] = [],
+                                                   file: StaticString = #filePath,
+                                                   line: UInt = #line) -> [String: Any]? {
+        let vaultDelegate = MockSecureVaultDelegate()
+        userScript.vaultDelegate = vaultDelegate
+
+        var success: [String: Any]?
+
+        userScript.getAvailableInputTypes(WKScriptMessage.mock(name: "getAvailableInputTypes", body: "")) { response in
+            let json = response?.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            success = json?["success"] as? [String: Any]
+        }
+
+        vaultDelegate.didRequestAutoFillInitDataForDomainCompletionHandler?(credentialsList, [], [], .init(name: .duckduckgo, locked: false), credentialsList.count)
+
+        XCTAssertNotNil(success, "No getAvailableInputTypes response", file: file, line: line)
+        return success
+    }
 
     private func getAvailableInputTypesResponse(userScript: AutofillUserScript = AutofillUserScript(scriptSourceProvider: MockAutofillUserScriptSourceProvider()),
                                                 credentialsList: [SecureVaultModels.WebsiteCredentials] = [],
@@ -268,5 +417,28 @@ class MockAutofillPasswordImportDelegate: AutofillPasswordImportDelegate {
     var didCallDidFinishImport: Bool = false
     func autofillUserScriptDidFinishImportWithImportedCredentialForCurrentDomain() {
         didCallDidFinishImport = true
+    }
+}
+
+class MockAutofillPasswordManagerPromoDelegate: AutofillPasswordManagerPromoDelegate {
+
+    enum Call: Equatable {
+        case open
+        case dismiss
+    }
+
+    var promo: AutofillUserScript.PasswordManagerPromo?
+    private(set) var calls: [Call] = []
+
+    func autofillUserScriptPasswordManagerPromo(_: AutofillUserScript) -> AutofillUserScript.PasswordManagerPromo? {
+        promo
+    }
+
+    func autofillUserScriptDidOpenPasswordManagerPromo(_: AutofillUserScript) {
+        calls.append(.open)
+    }
+
+    func autofillUserScriptDidDismissPasswordManagerPromo(_: AutofillUserScript) {
+        calls.append(.dismiss)
     }
 }

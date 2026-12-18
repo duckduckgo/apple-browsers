@@ -773,7 +773,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
     }
 
     @MainActor
-    func testTabSwitcherDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
+    func testBrowserMenuDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: true)
         aiChatUserScriptHandler = makeAIChatUserScriptHandler()
@@ -787,7 +787,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
 
         XCTAssertFalse(try config().supportsPageContext)
 
-        aiChatUserScriptHandler.isTabSwitcherAttachmentChat = { true }
+        aiChatUserScriptHandler.isBrowserMenuAttachmentChat = { true }
         XCTAssertTrue(try config().supportsPageContext)
         XCTAssertTrue(try config().supportsMultipleContexts)
 

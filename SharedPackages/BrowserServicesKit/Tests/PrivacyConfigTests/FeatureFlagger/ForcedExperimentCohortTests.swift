@@ -88,13 +88,22 @@ final class ForcedExperimentCohortTests: XCTestCase {
                                      clearOverridesForNonInternalUser: false)
     }
 
+    private var actionTitles: [[String]] {
+        overrides.experimentDebugActions(for: flag).map { $0.map(\.title) }
+    }
+
+    private func storeRandomEnrollment(_ enrollment: ExperimentData) {
+        var store = ExperimentsDataStore(localDataStoring: localDataStore)
+        store.experiments = [credentialsSaving: enrollment]
+    }
+
     private var storedExperiments: Experiments? {
         ExperimentsDataStore(localDataStoring: localDataStore).experiments
     }
 
     func testResetEnrollsForcedCohortOnlyAtTheTriggerWithOneEnrollmentPixel() {
         let featureFlagger = makeFeatureFlagger(config: configWithCohorts)
-        overrides.resetExperimentCohortOverride(for: flag, cohort: "blue")
+        overrides.performExperimentDebugAction(.enrollOnNextTrigger("blue"), for: flag)
 
         XCTAssertNil(featureFlagger.assignedCohort(for: flag))
         XCTAssertNil(storedExperiments?[credentialsSaving])
@@ -108,13 +117,12 @@ final class ForcedExperimentCohortTests: XCTestCase {
         XCTAssertEqual(storedExperiments?[credentialsSaving]?.cohortID, "blue")
     }
 
-    func testSwitchKeepsEnrollmentDateWithoutPixelAndMetricsCarryNewCohort() {
+    func testChangeCohortOfRandomEnrollmentKeepsDateWithoutPixelAndMetricsCarryNewCohort() {
         let enrollment = ExperimentData(parentID: "autofill", cohortID: "control", enrollmentDate: Date(timeIntervalSince1970: 0))
-        var store = ExperimentsDataStore(localDataStoring: localDataStore)
-        store.experiments = [credentialsSaving: enrollment]
+        storeRandomEnrollment(enrollment)
         let featureFlagger = makeFeatureFlagger(config: configWithCohorts)
 
-        overrides.switchExperimentCohortOverride(for: flag, cohort: "blue")
+        overrides.performExperimentDebugAction(.changeCohort("blue"), for: flag)
 
         let switched = ExperimentData(parentID: "autofill", cohortID: "blue", enrollmentDate: enrollment.enrollmentDate)
         XCTAssertEqual(featureFlagger.assignedCohort(for: flag)?.rawValue, "blue")
@@ -126,7 +134,7 @@ final class ForcedExperimentCohortTests: XCTestCase {
 
     func testExperimentMissingFromConfigEnrollsAtTriggerAndStaysActiveAfterRelaunch() {
         let featureFlagger = makeFeatureFlagger()
-        overrides.resetExperimentCohortOverride(for: flag, cohort: "red")
+        overrides.performExperimentDebugAction(.enrollOnNextTrigger("red"), for: flag)
 
         XCTAssertEqual(featureFlagger.resolveCohort(for: flag)?.rawValue, "red")
         XCTAssertEqual(enrolledCohorts, ["red"])
@@ -139,25 +147,96 @@ final class ForcedExperimentCohortTests: XCTestCase {
 
     func testForcedCohortMissingFromConfigCohortsIsNotDeletedByAllActiveExperiments() {
         let featureFlagger = makeFeatureFlagger(config: configWithCohorts)
-        overrides.resetExperimentCohortOverride(for: flag, cohort: "red")
+        overrides.performExperimentDebugAction(.enrollOnNextTrigger("red"), for: flag)
         _ = featureFlagger.resolveCohort(for: flag)
 
         XCTAssertEqual(featureFlagger.allActiveExperiments[credentialsSaving]?.cohortID, "red")
         XCTAssertEqual(storedExperiments?[credentialsSaving]?.cohortID, "red")
     }
 
-    func testClearRemovesOverrideAndEnrollmentSoNextResolveUsesWeights() {
+    func testRemoveEnrollmentOfForcedCohortRemovesOverrideSoNextResolveUsesWeights() {
         let featureFlagger = makeFeatureFlagger(config: configWithCohorts)
-        overrides.resetExperimentCohortOverride(for: flag, cohort: "red")
+        overrides.performExperimentDebugAction(.enrollOnNextTrigger("red"), for: flag)
         XCTAssertEqual(featureFlagger.resolveCohort(for: flag)?.rawValue, "red")
 
-        overrides.clearOverride(for: flag)
+        overrides.performExperimentDebugAction(.removeEnrollment, for: flag)
 
         XCTAssertNil(overrides.experimentOverride(for: flag))
         XCTAssertNil(storedExperiments?[credentialsSaving])
         XCTAssertTrue(featureFlagger.allActiveExperiments.isEmpty)
         XCTAssertEqual(featureFlagger.resolveCohort(for: flag)?.rawValue, "control")
         XCTAssertEqual(enrolledCohorts, ["red", "control"])
+    }
+
+    func testRemoveEnrollmentOfRandomEnrollmentSoNextResolveUsesWeights() {
+        storeRandomEnrollment(ExperimentData(parentID: "autofill", cohortID: "blue", enrollmentDate: Date(timeIntervalSince1970: 0)))
+        let featureFlagger = makeFeatureFlagger(config: configWithCohorts)
+        XCTAssertEqual(featureFlagger.assignedCohort(for: flag)?.rawValue, "blue")
+
+        overrides.performExperimentDebugAction(.removeEnrollment, for: flag)
+
+        XCTAssertNil(storedExperiments?[credentialsSaving])
+        XCTAssertNil(featureFlagger.assignedCohort(for: flag))
+        XCTAssertEqual(featureFlagger.resolveCohort(for: flag)?.rawValue, "control")
+        XCTAssertEqual(enrolledCohorts, ["control"])
+    }
+
+    func testMoveEnrollmentDateKeepsCohortWithoutPixelAndMetricsCarryNewDate() {
+        let now = Date()
+        storeRandomEnrollment(ExperimentData(parentID: "autofill", cohortID: "blue", enrollmentDate: now))
+        let featureFlagger = makeFeatureFlagger(config: configWithCohorts)
+
+        overrides.performExperimentDebugAction(.moveEnrollmentDate(daysAgo: 3), for: flag)
+
+        let moved = featureFlagger.allActiveExperiments[credentialsSaving]
+        XCTAssertEqual(moved?.cohortID, "blue")
+        XCTAssertEqual(moved.map { now.timeIntervalSince($0.enrollmentDate) } ?? 0, 3 * 24 * 60 * 60, accuracy: 60)
+        XCTAssertEqual(storedExperiments?[credentialsSaving], moved)
+        XCTAssertEqual(featureFlagger.resolveCohort(for: flag)?.rawValue, "blue")
+        XCTAssertTrue(enrolledCohorts.isEmpty)
+        XCTAssertNil(overrides.experimentOverride(for: flag))
+    }
+
+    func testMoveEnrollmentDateWhenNotEnrolledStoresNothing() {
+        _ = makeFeatureFlagger(config: configWithCohorts)
+
+        overrides.performExperimentDebugAction(.moveEnrollmentDate(daysAgo: 3), for: flag)
+
+        XCTAssertNil(storedExperiments?[credentialsSaving])
+    }
+
+    func testActionsOfferedWhenNotEnrolledWithoutForcedCohort() {
+        _ = makeFeatureFlagger(config: configWithCohorts)
+
+        XCTAssertEqual(actionTitles, [["Enroll on Next Trigger → control", "Enroll on Next Trigger → blue", "Enroll on Next Trigger → red"]])
+    }
+
+    func testActionsOfferedWhenNotEnrolledWithForcedCohort() {
+        _ = makeFeatureFlagger(config: configWithCohorts)
+        overrides.performExperimentDebugAction(.enrollOnNextTrigger("red"), for: flag)
+
+        XCTAssertEqual(actionTitles, [
+            ["Enroll on Next Trigger → control", "Enroll on Next Trigger → blue", "Enroll on Next Trigger → red"],
+            ["Remove Forced Cohort"]
+        ])
+
+        overrides.performExperimentDebugAction(.removeForcedCohort, for: flag)
+
+        XCTAssertNil(overrides.experimentOverride(for: flag))
+        XCTAssertEqual(actionTitles, [["Enroll on Next Trigger → control", "Enroll on Next Trigger → blue", "Enroll on Next Trigger → red"]])
+    }
+
+    func testActionsOfferedWhenEnrolled() {
+        storeRandomEnrollment(ExperimentData(parentID: "autofill", cohortID: "blue", enrollmentDate: Date()))
+        _ = makeFeatureFlagger(config: configWithCohorts)
+
+        XCTAssertEqual(actionTitles, [
+            ["Change Cohort → control", "Change Cohort → red"],
+            ["Re-enroll on Next Trigger → control", "Re-enroll on Next Trigger → blue", "Re-enroll on Next Trigger → red"],
+            ["Move Enrollment Date → 1 Day Ago", "Move Enrollment Date → 3 Days Ago",
+             "Move Enrollment Date → 5 Days Ago", "Move Enrollment Date → 7 Days Ago"],
+            ["Remove Enrollment"]
+        ])
     }
 
     func testWithoutDebugManagerOverrideIsReturnedWithoutEnrolling() {
@@ -173,7 +252,7 @@ final class ForcedExperimentCohortTests: XCTestCase {
 
     func testForcedCohortIsIgnoredWhenOverridesAreNotAllowed() {
         let featureFlagger = makeFeatureFlagger(allowOverrides: false)
-        overrides.resetExperimentCohortOverride(for: flag, cohort: "red")
+        overrides.performExperimentDebugAction(.enrollOnNextTrigger("red"), for: flag)
 
         XCTAssertNil(featureFlagger.resolveCohort(for: flag))
         XCTAssertNil(storedExperiments)

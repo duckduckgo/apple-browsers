@@ -33,6 +33,9 @@ public protocol ExperimentCohortsDebugging: AnyObject {
 
     /// Removes the enrollment, so the next trigger enrolls again.
     func removeCohort(for subfeatureID: SubfeatureID)
+
+    /// Rewrites the enrollment date, keeping the cohort. Does nothing if not enrolled.
+    func setEnrollmentDate(_ date: Date, for subfeatureID: SubfeatureID)
 }
 
 extension ExperimentCohortsManager: ExperimentCohortsDebugging {
@@ -78,6 +81,14 @@ extension ExperimentCohortsManager: ExperimentCohortsDebugging {
             if let forcedStore {
                 forcedStore.forcedSubfeatureIDs.remove(subfeatureID)
             }
+        }
+    }
+
+    public func setEnrollmentDate(_ date: Date, for subfeatureID: SubfeatureID) {
+        queue.sync {
+            guard var experiments = store.experiments, let current = experiments[subfeatureID] else { return }
+            experiments[subfeatureID] = ExperimentData(parentID: current.parentID, cohortID: current.cohortID, enrollmentDate: date)
+            store.experiments = experiments
         }
     }
 

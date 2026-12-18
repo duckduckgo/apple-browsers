@@ -64,6 +64,10 @@ struct ExperimentCohortView: View {
 }
 
 #if DEBUG
+private extension ExperimentDebugAction {
+    var isDestructive: Bool { self == .removeEnrollment || self == .removeForcedCohort }
+}
+
 extension ExperimentCohortView {
 
     @ViewBuilder
@@ -73,39 +77,16 @@ extension ExperimentCohortView {
             Text(verbatim: "Enrolled cohort: \(viewModel.enrolledCohort(for: experiment) ?? "None")")
         }
 
-        Section(header: Text(verbatim: "Switch Cohort (keep enrollment)")) {
-            ForEach(viewModel.getCohorts(for: experiment), id: \.self) { cohort in
-                Button {
-                    viewModel.switchCohort(for: experiment, cohort: cohort)
-                } label: {
-                    HStack {
-                        Text(verbatim: cohort)
-                        if viewModel.forcedCohort(for: experiment) == cohort {
-                            Spacer()
-                            Image(systemName: "checkmark")
-                        }
+        ForEach(viewModel.debugActions(for: experiment), id: \.self) { group in
+            Section {
+                ForEach(group, id: \.self) { action in
+                    Button(role: action.isDestructive ? .destructive : nil) {
+                        viewModel.perform(action, for: experiment)
+                    } label: {
+                        Text(verbatim: action.title)
                     }
                 }
             }
-        }
-
-        Section(header: Text(verbatim: "Reset and Enroll on Next Trigger")) {
-            ForEach(viewModel.getCohorts(for: experiment), id: \.self) { cohort in
-                Button {
-                    viewModel.resetAndEnrollOnNextTrigger(for: experiment, cohort: cohort)
-                } label: {
-                    Text(verbatim: cohort)
-                }
-            }
-        }
-
-        Section {
-            Button(role: .destructive, action: {
-                viewModel.resetOverride(for: experiment)
-            }, label: {
-                Text(verbatim: "Clear")
-            })
-            .disabled(viewModel.forcedCohort(for: experiment) == nil)
         }
     }
 }

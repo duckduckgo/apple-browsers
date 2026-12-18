@@ -95,13 +95,12 @@ class FeatureFlagsSettingViewModel: ObservableObject {
         featureFlagger.localOverrides as? FeatureFlagLocalOverrides
     }
 
-    func switchCohort(for experiment: any FeatureFlagDescribing, cohort: CohortID) {
-        debugOverrides?.switchExperimentCohortOverride(for: experiment, cohort: cohort)
-        objectWillChange.send()
+    func debugActions(for experiment: any FeatureFlagDescribing) -> [[ExperimentDebugAction]] {
+        debugOverrides?.experimentDebugActions(for: experiment) ?? []
     }
 
-    func resetAndEnrollOnNextTrigger(for experiment: any FeatureFlagDescribing, cohort: CohortID) {
-        debugOverrides?.resetExperimentCohortOverride(for: experiment, cohort: cohort)
+    func perform(_ action: ExperimentDebugAction, for experiment: any FeatureFlagDescribing) {
+        debugOverrides?.performExperimentDebugAction(action, for: experiment)
         objectWillChange.send()
     }
 

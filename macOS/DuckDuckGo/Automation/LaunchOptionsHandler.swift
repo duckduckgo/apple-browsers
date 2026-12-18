@@ -75,6 +75,10 @@ public final class LaunchOptionsHandler {
         return AutomationSession.isWebDriverActive(automationPort: automationPort)
     }
 
+    var usesBuiltInDisplay: Bool {
+        isAuthenticatedWebDriverAutomationSession && argumentBoolean(forKey: "verifyBuiltInDisplay")
+    }
+
     var webViewProxy: WebViewProxy? {
         guard isAuthenticatedWebDriverAutomationSession,
               let value = argumentDomain[Self.webViewProxyKey] as? String else {

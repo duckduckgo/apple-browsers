@@ -4,6 +4,7 @@
 //
 // Usage: shrink <in> <out.mp4> [seconds]   seconds: keep only the movie's start, for record stop's cut
 import AVFoundation
+import CoreImage
 
 let maxWidth = 2048.0, fps: Int32 = 30, bitsPerSecond = 3_000_000
 
@@ -12,7 +13,36 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+let context = CIContext()
+func thumbnail(_ image: CIImage) -> [UInt8] {
+    let size = image.extent.size
+    let small = image.transformed(by: CGAffineTransform(scaleX: 64 / size.width, y: 64 / size.height), highQualityDownsample: true)
+    var pixels = [UInt8](repeating: 0, count: 64 * 64)
+    context.render(small, toBitmap: &pixels, rowBytes: 64, bounds: CGRect(x: 0, y: 0, width: 64, height: 64),
+                   format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
+    return pixels
+}
+
+func showsWindow(_ image: CIImage, reference: [UInt8]) -> Bool {
+    let pixels = thumbnail(image)
+    let mean = reference.reduce(0) { $0 + Int($1) } / reference.count
+    var error = 0, contrast = 0
+    for i in pixels.indices {
+        let delta = Int(reference[i]) - Int(pixels[i])
+        let signal = Int(reference[i]) - mean
+        error += delta * delta
+        contrast += signal * signal
+    }
+    return contrast > reference.count * 16 && error * 4 < contrast
+}
+
 let arguments = CommandLine.arguments
+let reference = ProcessInfo.processInfo.environment["VERIFY_WINDOW_IMAGE"].flatMap { CIImage(contentsOf: URL(fileURLWithPath: $0)) }.map(thumbnail)
+if arguments.count == 2 {
+    guard let reference, let image = CIImage(contentsOf: URL(fileURLWithPath: arguments[1])),
+          showsWindow(image, reference: reference) else { fail("No matching app window in screenshot") }
+    exit(0)
+}
 guard arguments.count == 3 || arguments.count == 4 else { fail("usage: shrink <in> <out.mp4> [seconds]") }
 let asset = AVURLAsset(url: URL(fileURLWithPath: arguments[1]))
 let destination = URL(fileURLWithPath: arguments[2])
@@ -49,14 +79,21 @@ do {
     writer.startSession(atSourceTime: .zero)
 
     // At most one frame in each 1/30 s: screencapture's rate varies, and a still screen sends few frames.
+    var matched = false
     var lastSlot: Int64 = -1
     while let sample = output.copyNextSampleBuffer() {
         let slot = CMTimeConvertScale(CMSampleBufferGetPresentationTimeStamp(sample), timescale: fps,
                                       method: .roundTowardNegativeInfinity).value
         guard slot > lastSlot else { continue }
         lastSlot = slot
+        if !matched, let reference, let buffer = CMSampleBufferGetImageBuffer(sample) {
+            matched = showsWindow(CIImage(cvPixelBuffer: buffer), reference: reference)
+        }
         while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
         guard input.append(sample) else { break }
+    }
+    if ProcessInfo.processInfo.environment["VERIFY_WINDOW_IMAGE"] != nil && !matched {
+        fail("No matching app window in recording")
     }
     input.markAsFinished()
     writer.endSession(atSourceTime: end)

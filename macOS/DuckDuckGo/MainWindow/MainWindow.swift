@@ -25,6 +25,25 @@ final class MainWindow: NSWindow {
     static let minWindowWidth: CGFloat = 544
     static let firstResponderDidChangeNotification = Notification.Name("firstResponderDidChange")
 
+    static func placeOnBuiltInDisplay(_ window: NSWindow) -> Bool {
+        guard let display = NSScreen.screens.first(where: { screen in
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return false }
+            return CGDisplayIsBuiltin(number.uint32Value) != 0
+        }) else { return false }
+        let area = display.visibleFrame
+        let width = min(area.width, 1280)
+        let rect = NSRect(x: floor(area.midX - width / 2), y: area.minY, width: width, height: area.height)
+        window.setFrame(rect, display: false)
+        return area.contains(window.frame)
+    }
+
+    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
+        if place != .out, !isVisible, LaunchOptionsHandler().usesBuiltInDisplay {
+            guard Self.placeOnBuiltInDisplay(self) else { return }
+        }
+        super.order(place, relativeTo: otherWin)
+    }
+
     override var canBecomeKey: Bool {
         return true
     }

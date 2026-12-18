@@ -221,6 +221,11 @@ final class RedesignedFocusedSearchPresentationTests: XCTestCase {
         XCTAssertEqual(hosted.view.bounds.height, parent.view.bounds.height)
         XCTAssertEqual(hosted.additionalSafeAreaInsets.bottom, 0)
 
+        host.setIsFireTab(true)
+        XCTAssertEqual(hosted.additionalSafeAreaInsets.bottom, 180)
+        host.setIsFireTab(false)
+        XCTAssertEqual(hosted.additionalSafeAreaInsets.bottom, 0)
+
         host.setRedesignedFocusedSurface(.newTabPage)
         XCTAssertEqual(hosted.additionalSafeAreaInsets.bottom, 180)
     }

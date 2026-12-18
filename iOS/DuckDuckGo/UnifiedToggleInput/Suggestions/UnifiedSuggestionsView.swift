@@ -67,6 +67,7 @@ struct UnifiedSuggestionsView: View {
                 // Like the other focused content, dragging the Fire screen dismisses the keyboard.
                 .scrollDismissesKeyboardIfAvailable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .background(Color(designSystemColor: .background))
                 .opacity(showsFire ? 1 : 0)
                 .allowsHitTesting(showsFire)

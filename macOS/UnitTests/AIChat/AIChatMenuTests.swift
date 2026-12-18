@@ -222,7 +222,7 @@ final class AIChatMenuTests: XCTestCase {
 
     // MARK: - Import Chats
 
-    func testImportChats_whenAvailable_isShownInBothMenusAndOpensTheImport() {
+    func testImportChats_whenAvailable_isShownInBothMenusAndOpensTheImportFromThatMenu() {
         chatImport.isAvailable = true
         for origin in [AIChatMenu.Origin.mainMenu, .moreOptionsMenu] {
             let menu = AIChatMenu(suggestionsReader: suggestionsReader, actions: actions, chatImport: chatImport, origin: origin)
@@ -231,7 +231,7 @@ final class AIChatMenuTests: XCTestCase {
 
             menu.performActionForItem(at: menu.index(of: item))
         }
-        XCTAssertEqual(chatImport.openCount, 2)
+        XCTAssertEqual(chatImport.openedEntryPoints, [.mainMenu, .moreOptionsMenu])
     }
 
     func testImportChats_whenUnavailable_isHiddenWithItsSeparator() {
@@ -542,9 +542,9 @@ private final class MockAIChatSuggestionsReader: AIChatSuggestionsReading {
 
 private final class MockAIChatImport: AIChatImportOpening {
     var isAvailable = false
-    private(set) var openCount = 0
+    private(set) var openedEntryPoints: [AIChatImportEntryPoint] = []
 
-    func open() {
-        openCount += 1
+    func open(from entryPoint: AIChatImportEntryPoint) {
+        openedEntryPoints.append(entryPoint)
     }
 }

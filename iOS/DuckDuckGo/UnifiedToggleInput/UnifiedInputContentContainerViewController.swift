@@ -48,6 +48,8 @@ protocol UnifiedInputContentContainerViewControllerDelegate: AnyObject {
     func unifiedInputEditingStateDidRequestTabSwitcher()
     func unifiedInputEditingStateDidChangeMode(_ mode: TextEntryMode)
     func unifiedInputEditingStateDidRequestSyncSetup()
+    func unifiedInputEditingStateDidInteractWithMessage(_ interaction: NewTabPageMessageInteraction)
+    func unifiedInputEditingStateDidChangeFavoritesExpansion()
 }
 
 final class UnifiedInputContentContainerViewController: UIViewController {
@@ -82,6 +84,14 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         }
     }
     private var isAdjustedForTopBar: Bool
+    private(set) var inputPlacement: FocusedInputPlacement = .bottom
+
+    func setInputPlacement(_ placement: FocusedInputPlacement) {
+        guard inputPlacement != placement else { return }
+        inputPlacement = placement
+        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(placement.placesEscapeHatchAboveInput)
+        duckAIPlacementChanged.send()
+    }
 
     private weak var contentContainerViewLeadingConstraint: NSLayoutConstraint?
     private weak var contentContainerViewTrailingConstraint: NSLayoutConstraint?
@@ -121,6 +131,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
 
     var usesRedesignedNewTabPageLayout: Bool { redesignedFocusedSurface == .newTabPage }
 
+    private var bottomCardFloor: CGFloat?
+
     var onRedesignedSearchModulesVisibilityChange: ((Bool) -> Void)? {
         didSet { unifiedSuggestionsHost?.onSearchModulesVisibilityChange = onRedesignedSearchModulesVisibilityChange }
     }
@@ -135,6 +147,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     /// Stable merge input for the inputs publisher; the surface's state is relayed into it while
     /// attached, and it reverts to nil on detach (the merger treats nil as no recents / nothing pending).
     private let duckAIStateRelay = CurrentValueSubject<UnifiedSuggestionsInputsMerger.DuckAIState?, Never>(nil)
+    /// Re-resolves Duck.ai's empty state when the session moves its card.
+    private let duckAIPlacementChanged = PassthroughSubject<Void, Never>()
     /// Bridges `duckAISurface.statePublisher → duckAIStateRelay`; cleared on detach.
     private var duckAIRelayCancellables = Set<AnyCancellable>()
     /// In-flight search history-delete task; cancelled on deinit so its post-delete refetch can't
@@ -142,6 +156,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var searchDeleteTask: Task<Void, Never>?
     /// The Search surface's loader; held so a Duck.ai-side URL delete can refresh it too.
     private var searchLoader: SearchSuggestionsLoader?
+    private var contentResolvedObservation: AnyCancellable?
     /// The Search surface's data source; held so its bookmark cache can be refreshed each session.
     private var searchDataSource: AutocompleteSuggestionsDataSource?
     /// Duck.ai sync-promo presenter; nil when there's no sync service.
@@ -172,8 +187,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var chromeMeasuredHeight: CGFloat = 0
     private var isSyncPromoCardVisible = false
     private var syncPromoLayoutSize: CGSize?
-
-    private var notificationCancellable: AnyCancellable?
 
     private weak var contentAnimator: UIViewPropertyAnimator?
 
@@ -237,7 +250,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         setupView()
         installComponents()
         setupSubscriptions()
-        observeRemoteMessagesChanges()
         observeAddressBarPositionChanges()
 
         refreshSyncPromoIfActive()
@@ -279,8 +291,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         rebuildDuckAISuggestionsCoordinator()
 
         guard isContentActive,
-              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              homePageMessagesConfiguration.mode == .coordinated else {
+              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration else {
             return
         }
 
@@ -309,7 +320,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         markNeedsVisibleRefresh()
         if active {
             if let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-               homePageMessagesConfiguration.mode == .coordinated,
                !switchBarHandler.isFireTab {
                 homePageMessagesConfiguration.prepareForNTP(openedAfterIdle: escapeHatchModel != nil)
             }
@@ -371,6 +381,53 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         unifiedSuggestionsHost.slideContentWithCoreAnimation(changes)
     }
 
+    /// Takes the escape hatch out of the content's look; `rideWithCard` brings it back with the card.
+    /// Returns whether the look changed.
+    func holdEscapeHatch() -> Bool {
+        unifiedSuggestionsHost?.holdEscapeHatch() ?? false
+    }
+
+    /// Content resting on the card, the escape hatch included, glides in with it.
+    func rideWithCard(_ glide: FocusedCardGlide) {
+        unifiedSuggestionsHost?.rideWithCard(glide)
+    }
+
+    /// Calls `perform` once the content shows `mode`'s answer to the current text, or after a short timeout.
+    /// A newer call replaces a pending one.
+    func whenContentResolves(for mode: TextEntryMode, perform: @escaping () -> Void) {
+        contentResolvedObservation = contentResolvedPublisher(for: mode)
+            .merge(with: Just(true).delay(for: .seconds(Self.contentResolveTimeout), scheduler: DispatchQueue.main))
+            .first { $0 }
+            .sink { _ in perform() }
+    }
+
+    private func contentResolvedPublisher(for mode: TextEntryMode) -> AnyPublisher<Bool, Never> {
+        // Only the typing lists answer the text, as the merger rules; every other state shows at once.
+        let showsTypingList = UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
+                                                                     hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText)
+        guard showsTypingList else { return Just(true).eraseToAnyPublisher() }
+        switch mode {
+        case .search:
+            // The loader fetches an empty query when autocomplete is off.
+            let query = appSettings.autocomplete ? switchBarHandler.currentText : ""
+            guard let searchLoader, !query.isEmpty else { return Just(true).eraseToAnyPublisher() }
+            // Any result published after the switch is the loader's newest answer, even to text typed since.
+            return searchLoader.$result.dropFirst().map { _ in true }
+                .prepend(searchLoader.lastCompletedFetchQuery == query)
+                .eraseToAnyPublisher()
+        case .aiChat:
+            return duckAIStateRelay.map { $0?.settled ?? true }.eraseToAnyPublisher()
+        }
+    }
+
+    /// Content that never reports an answer still shows, so a mode switch can't leave it hidden.
+    private static let contentResolveTimeout: TimeInterval = 0.5
+
+    func placeContentWithoutAnimation<Result>(_ changes: () -> Result) -> Result {
+        guard let unifiedSuggestionsHost else { return changes() }
+        return unifiedSuggestionsHost.placeContentWithoutAnimation(changes)
+    }
+
     func performInputModeChange(to mode: TextEntryMode, onResizeStarted: (() -> Void)? = nil, _ changes: @escaping () -> Void) {
         guard let unifiedSuggestionsHost else {
             changes()
@@ -412,15 +469,10 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         refreshVisibleContent(animateContentUpdates: false)
     }
 
-    private var sessionOpenedAfterIdle: Bool {
-        suggestionTrayDependencies?.tabsModelProvider().currentTab?.openedAfterIdle ?? false
-    }
-
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         let hatchPresenceChanged = (escapeHatchModel != nil) != (model != nil)
         escapeHatchModel = model
         unifiedSuggestionsHost?.setEscapeHatch(model)
-        unifiedSuggestionsHost?.updateOpenedAfterIdle(sessionOpenedAfterIdle)
         updateFocusedContent()
         updateSingleHostTopOffset()
         // The sync-promo sits below the hatch, so its layout changes when the hatch is added/removed.
@@ -512,6 +564,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         }
     }
 
+    /// The redesigned page drops the hatch entirely once the user turns the return shortcut off.
+    private var hasPresentableEscapeHatch: Bool {
+        guard let escapeHatchModel else { return false }
+        return !usesRedesignedNewTabPageLayout || escapeHatchModel.isLastTabShortcutEnabled
+    }
+
     private var chromePlacement: (escapeHatch: FocusedContentPlacement, syncPromo: FocusedContentPlacement) {
         UnifiedSuggestionsContentResolver.resolveChromePlacement(
             usesScrollableEscapeHatch: usesScrollableEscapeHatch,
@@ -520,8 +578,9 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             mode: switchBarHandler.currentToggleState,
             isTyping: UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
                                                               hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText),
+            duckAIEmptyState: inputPlacement.duckAIEmptyState,
             isFireTab: switchBarHandler.isFireTab,
-            hasEscapeHatch: escapeHatchModel != nil,
+            hasEscapeHatch: hasPresentableEscapeHatch,
             showsSyncPromo: isSyncPromoCardVisible)
     }
 
@@ -679,7 +738,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             requestRunner.run(request, completion: completion)
         }
         let loader = SearchSuggestionsLoader(dataSource: dataSource,
-                                             useUnifiedURLPrediction: featureFlagger.isFeatureOn(.unifiedURLPredictor),
                                              featureFlagger: featureFlagger)
         searchLoader = loader
         searchDataSource = dataSource
@@ -701,7 +759,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             !dependencies.newTabPageDependencies.homePageMessagesConfiguration.homeMessages.isEmpty
         }
 
-        var searchStateChanged = dependencies.favoritesViewModel.localUpdates
+        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
+        let searchStateChanged = dependencies.favoritesViewModel.localUpdates
             .merge(with: dependencies.favoritesViewModel.externalUpdates)
             // Favorites changes fire on the Core Data context queue; marshal here so the merged
             // inputs (and the view model's `@Published content` mutation) stay on main.
@@ -710,13 +769,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             // so the re-resolve it drives stays synchronous, landing before the host becomes visible.
             .merge(with: activationResolveTrigger)
             .merge(with: customizationStore.favoritesVisibilityPublisher.dropFirst().map { _ in () }.receive(on: DispatchQueue.main))
+            .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
             .eraseToAnyPublisher()
-        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
-        if homePageMessagesConfiguration.mode == .coordinated {
-            searchStateChanged = searchStateChanged
-                .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
-                .eraseToAnyPublisher()
-        }
         let inputsPublisher = makeMergedInputsPublisher(hasFavorites: hasFavorites,
                                                         hasMessages: hasMessages,
                                                         searchStateChanged: searchStateChanged)
@@ -757,6 +811,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         host.setEscapeHatch(escapeHatchModel)
         host.setRedesignedFocusedSurface(redesignedFocusedSurface)
         host.onSearchModulesVisibilityChange = onRedesignedSearchModulesVisibilityChange
+        host.setBottomCardFloor(bottomCardFloor)
         host.onContentChanged = { [weak self] in
             guard let self else { return }
             // Each update rebuilds the host and forces a layout. Off screen, defer it to the next activation's refresh.
@@ -800,6 +855,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         host.setAdditionalTopInset(0)
         host.setIsFireTab(switchBarHandler.isFireTab)
         host.setLandscape(isLandscapeOrientation)
+        host.setPlacesEscapeHatchAboveInput(inputPlacement.placesEscapeHatchAboveInput)
         updateSingleHostTopOffset()
         unifiedSuggestionsHost = host
         updateFocusedContent()
@@ -829,16 +885,17 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             Publishers.CombineLatest(switchBarHandler.currentTextPublisher,
                                      switchBarHandler.hasUserInteractedWithTextPublisher),
             duckAIStateRelay,
-            searchStateChanged.prepend(())
+            searchStateChanged.prepend(()).merge(with: duckAIPlacementChanged)
         )
-        .map { mode, textState, duckAIState, _ -> UnifiedSuggestionsInputs in
+        .map { [weak self] mode, textState, duckAIState, _ -> UnifiedSuggestionsInputs in
             let (text, hasUserInteractedWithText) = textState
             return UnifiedSuggestionsInputsMerger.merge(
                 mode: mode,
                 text: text,
                 hasUserInteractedWithText: hasUserInteractedWithText,
                 search: .init(hasFavorites: hasFavorites(), hasMessages: hasMessages()),
-                duckAI: duckAIState)
+                duckAI: duckAIState,
+                duckAIEmptyState: self?.inputPlacement.duckAIEmptyState ?? .recentsOrLogo)
         }
         .eraseToAnyPublisher()
     }
@@ -882,7 +939,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         let ntpDeps = dependencies.newTabPageDependencies
         let controller = NewTabPageViewController(
             isFocussedState: true,
-            openedAfterIdle: sessionOpenedAfterIdle,
             tab: Tab(fireTab: dependencies.tabsModelProvider().shouldCreateFireTabs),
             interactionModel: ntpDeps.favoritesModel,
             homePageMessagesConfiguration: ntpDeps.homePageMessagesConfiguration,
@@ -907,6 +963,10 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         // Route favorite taps / edits / tab actions to the host's delegate so they open like the
         // standalone NTP (the embedded controller has no owner to set this otherwise).
         controller.delegate = self
+        controller.favoritesModel.onUserChangedExpansion = { [weak self, weak controller] in
+            guard let self, let controller else { return }
+            self.newTabPageDidChangeFavoritesExpansion(controller)
+        }
         // The host owns the mode-switching logo; legacy hatch and recents are fed into this NTP.
         controller.setLogoHidden(true)
         return controller
@@ -953,18 +1013,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         updateLayoutForCurrentOrientation()
     }
 
-    private func observeRemoteMessagesChanges() {
-        guard let configuration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              configuration.mode == .legacy else { return }
-
-        notificationCancellable = NotificationCenter.default.publisher(for: RemoteMessagingStore.Notifications.remoteMessagesDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.refreshVisibleContent(animateContentUpdates: false)
-            }
-    }
-
     private func markNeedsVisibleRefresh() {
         needsVisibleRefresh = true
     }
@@ -999,6 +1047,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             return
         }
         applyRequestedContentInset()
+    }
+
+    func setBottomCardFloor(_ floor: CGFloat?) {
+        guard bottomCardFloor != floor else { return }
+        bottomCardFloor = floor
+        unifiedSuggestionsHost?.setBottomCardFloor(floor)
     }
 
     func setContentInsetForDismiss(height: CGFloat) {
@@ -1216,6 +1270,14 @@ extension UnifiedInputContentContainerViewController: NewTabPageControllerDelega
 
     func newTabPageDidRequestTabSwitcher(_ controller: any NewTabPage) {
         delegate?.unifiedInputEditingStateDidRequestTabSwitcher()
+    }
+
+    func newTabPage(_ controller: any NewTabPage, didInteractWithMessage interaction: NewTabPageMessageInteraction) {
+        delegate?.unifiedInputEditingStateDidInteractWithMessage(interaction)
+    }
+
+    func newTabPageDidChangeFavoritesExpansion(_ controller: any NewTabPage) {
+        delegate?.unifiedInputEditingStateDidChangeFavoritesExpansion()
     }
 
     func newTabPageDidRequestFaviconsFetcherOnboarding(_ controller: any NewTabPage) {}

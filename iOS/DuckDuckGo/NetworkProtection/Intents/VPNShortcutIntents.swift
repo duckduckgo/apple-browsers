@@ -107,6 +107,7 @@ struct EnableVPNIntent: ForegroundContinuableIntent {
 
                 let dialog = IntentDialog(stringLiteral: UserText.vpnNeedsToBeEnabledFromApp)
                 throw needsToContinueInForegroundError(dialog) {
+                    OpenedWithIntentSignal.send()
                     await UIApplication.shared.open(AppDeepLinkSchemes.openVPN.url)
                 }
             default:

@@ -30,12 +30,9 @@ struct DuoSupportDebugView: View {
         List {
             Section(footer: Text(verbatim: "Moves back, forward, Fire, tabs and the menu into the vertical status bar on the front screen, and on the inner screen when its vertical bar is on.")) {
                 Toggle(isOn: Binding(
-                    get: { storage.verticalBarControls ?? false },
+                    get: { storage.verticalBarControls ?? true },
                     set: {
                         storage.verticalBarControls = $0
-                        if $0 {
-                            storage.horizontalBrowsingStatusBar = false
-                        }
                         NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
                     })) {
                     Text(verbatim: "Outer screen vertical bar")
@@ -43,25 +40,12 @@ struct DuoSupportDebugView: View {
             }
             Section(footer: Text(verbatim: "Keeps the vertical status bar on the inner screen. When off, the status bar runs along the top, as in Safari.")) {
                 Toggle(isOn: Binding(
-                    get: { storage.innerScreenVerticalBar ?? false },
+                    get: { storage.innerScreenVerticalBar ?? true },
                     set: {
                         storage.innerScreenVerticalBar = $0
                         NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
                     })) {
                     Text(verbatim: "Inner screen vertical bar")
-                }
-            }
-            Section(footer: Text(verbatim: "Shows the status bar along the top of the front screen, so web pages use its full width.")) {
-                Toggle(isOn: Binding(
-                    get: { storage.horizontalBrowsingStatusBar ?? false },
-                    set: {
-                        storage.horizontalBrowsingStatusBar = $0
-                        if $0 {
-                            storage.verticalBarControls = false
-                        }
-                        NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
-                    })) {
-                    Text(verbatim: "Outer screen horizontal status bar")
                 }
             }
         }

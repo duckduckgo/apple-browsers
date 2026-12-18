@@ -58,7 +58,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionBookmarks, .sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertTrue(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
@@ -69,7 +69,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
@@ -79,7 +79,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionBookmarks])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
@@ -89,7 +89,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionBookmarks, .sync])
         syncService.authState = .active
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
@@ -99,7 +99,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionBookmarks, .sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
         syncPromoManager.dismissPromoFor(.bookmarks, reason: .userTapped)
 
@@ -110,7 +110,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionBookmarks, .sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 0))
@@ -120,7 +120,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionPasswords, .sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertTrue(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
@@ -130,7 +130,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
@@ -140,7 +140,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionPasswords])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
@@ -150,7 +150,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionPasswords, .sync])
         syncService.authState = .active
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
@@ -160,7 +160,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionPasswords, .sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
         syncPromoManager.dismissPromoFor(.passwords, reason: .userTapped)
 
@@ -171,7 +171,7 @@ final class SyncPromoManagerTests: XCTestCase {
         let featureFlagger = createFeatureFlagger(withFeatureFlagsEnabled: [.syncPromotionPasswords, .sync])
         syncService.authState = .inactive
 
-        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger)
+        let syncPromoManager = SyncPromoManager(syncService: syncService, featureFlagger: featureFlagger, installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.passwords, count: 0))
@@ -373,7 +373,8 @@ final class SyncPromoManagerTests: XCTestCase {
 
         let syncPromoManager = SyncPromoManager(syncService: syncService,
                                                 featureFlagger: featureFlagger,
-                                                privacyConfigurationManager: makePrivacyConfigManager(historyEnabled: true))
+                                                privacyConfigurationManager: makePrivacyConfigManager(historyEnabled: true),
+                                                installDateProvider: installedLongAgo)
         syncPromoManager.resetPromos()
 
         for _ in 0..<10 {
@@ -451,101 +452,52 @@ final class SyncPromoManagerTests: XCTestCase {
 
     // MARK: - Mock Creation
 
-    func testWhenRedesignFlagOnThenBookmarksDesignIsRedesigned() {
-        let syncPromoManager = makeManager(featureFlags: [.syncPromotionRedesign], installedDaysAgo: 4)
-
-        XCTAssertEqual(syncPromoManager.designFor(.bookmarks), .redesigned)
-    }
-
-    func testWhenRedesignFlagOffThenBookmarksDesignIsStandard() {
-        let syncPromoManager = makeManager(featureFlags: [], installedDaysAgo: 30)
-
-        XCTAssertEqual(syncPromoManager.designFor(.bookmarks), .standard)
-    }
-
-    func testWhenRedesignFlagOnThenPasswordsDesignIsRedesigned() {
-        let syncPromoManager = makeManager(featureFlags: [.syncPromotionRedesign], installedDaysAgo: 4)
-
-        XCTAssertEqual(syncPromoManager.designFor(.passwords), .redesigned)
-    }
-
-    func testWhenRedesignFlagOffThenPasswordsDesignIsStandard() {
-        let syncPromoManager = makeManager(featureFlags: [], installedDaysAgo: 30)
-
-        XCTAssertEqual(syncPromoManager.designFor(.passwords), .standard)
-    }
-
-    func testWhenRedesignFlagOnAndInstalledMoreThanThreeDaysAgoThenShouldPresentSetupPromos() {
-        let syncPromoManager = makeManager(featureFlags: setupPromoFlags + [.syncPromotionRedesign], installedDaysAgo: 4)
+    func testWhenInstalledMoreThanThreeDaysAgoThenShouldPresentSetupPromos() {
+        let syncPromoManager = makeManager(featureFlags: setupPromoFlags, installedDaysAgo: 4)
         syncPromoManager.resetPromos()
 
         XCTAssertTrue(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
         XCTAssertTrue(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
     }
 
-    func testWhenRedesignFlagOnAndInstalledThreeDaysAgoThenShouldNotPresentSetupPromos() {
-        let syncPromoManager = makeManager(featureFlags: setupPromoFlags + [.syncPromotionRedesign], installedDaysAgo: 3)
+    func testWhenInstalledThreeDaysAgoThenShouldNotPresentSetupPromos() {
+        let syncPromoManager = makeManager(featureFlags: setupPromoFlags, installedDaysAgo: 3)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
     }
 
-    func testWhenRedesignFlagOnAndInstallDateUnknownThenShouldNotPresentSetupPromos() {
-        let syncPromoManager = makeManager(featureFlags: setupPromoFlags + [.syncPromotionRedesign], installedDaysAgo: nil)
+    func testWhenInstallDateUnknownThenShouldNotPresentSetupPromos() {
+        let syncPromoManager = makeManager(featureFlags: setupPromoFlags, installedDaysAgo: nil)
         syncPromoManager.resetPromos()
 
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
         XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
     }
 
-    func testWhenRedesignFlagOffAndInstalledTodayThenShouldPresentSetupPromos() {
+    func testWhenInstalledTodayThenShouldNotPresentSetupPromos() {
         let syncPromoManager = makeManager(featureFlags: setupPromoFlags, installedDaysAgo: 0)
         syncPromoManager.resetPromos()
 
-        XCTAssertTrue(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
-        XCTAssertTrue(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
+        XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.bookmarks, count: 1))
+        XCTAssertFalse(syncPromoManager.shouldPresentPromoFor(.passwords, count: 1))
     }
 
-    func testWhenRedesignFlagOnThenAIChatDesignIsStandard() {
-        let syncPromoManager = makeManager(featureFlags: [.syncPromotionRedesign], installedDaysAgo: 30)
+    func testPasswordsPromoHasStartSyncingButtonAndPasswordsCopy() {
+        let passwords = SyncPromoViewModel(touchpointType: .passwords)
 
-        XCTAssertEqual(syncPromoManager.designFor(.aiChat), .standard)
-    }
-
-    func testWhenPasswordsDesignIsRedesignedThenPromoHasRedesignedPasswordsCopy() {
-        let passwords = SyncPromoViewModel(touchpointType: .passwords, design: .redesigned)
-
-        XCTAssertNil(passwords.secondaryButtonTitle)
         XCTAssertEqual(passwords.primaryButtonTitle, UserText.syncPromoRedesignConfirmAction)
         XCTAssertEqual(passwords.title, UserText.syncPromoPasswordsTitle)
         XCTAssertEqual(passwords.subtitle, UserText.syncPromoPasswordsRedesignMessage)
     }
 
-    func testWhenPasswordsDesignIsStandardThenPromoKeepsPasswordsCopy() {
-        let passwords = SyncPromoViewModel(touchpointType: .passwords, design: .standard)
+    func testBookmarksPromoHasStartSyncingButtonAndBookmarksCopy() {
+        let viewModel = SyncPromoViewModel(touchpointType: .bookmarks)
 
-        XCTAssertEqual(passwords.secondaryButtonTitle, UserText.syncPromoDismissAction)
-        XCTAssertEqual(passwords.primaryButtonTitle, UserText.syncPromoConfirmAction)
-        XCTAssertEqual(passwords.title, UserText.syncPromoPasswordsTitle)
-        XCTAssertEqual(passwords.subtitle, UserText.syncPromoPasswordsMessage)
-    }
-
-    func testWhenDesignIsRedesignedThenPromoHasNoDismissButtonAndRedesignCopy() {
-        let viewModel = SyncPromoViewModel(touchpointType: .bookmarks, design: .redesigned)
-
-        XCTAssertNil(viewModel.secondaryButtonTitle)
         XCTAssertEqual(viewModel.primaryButtonTitle, UserText.syncPromoRedesignConfirmAction)
         XCTAssertEqual(viewModel.title, UserText.syncPromoBookmarksTitle)
         XCTAssertEqual(viewModel.subtitle, UserText.syncPromoBookmarksRedesignMessage)
-    }
-
-    func testWhenDesignIsStandardThenPromoKeepsDismissButtonAndSetUpSyncCopy() {
-        let viewModel = SyncPromoViewModel(touchpointType: .bookmarks, design: .standard)
-
-        XCTAssertEqual(viewModel.secondaryButtonTitle, UserText.syncPromoDismissAction)
-        XCTAssertEqual(viewModel.primaryButtonTitle, UserText.syncPromoConfirmAction)
-        XCTAssertEqual(viewModel.subtitle, UserText.syncPromoBookmarksMessage)
     }
 
     // MARK: - Bookmarks Another Device
@@ -562,14 +514,8 @@ final class SyncPromoManagerTests: XCTestCase {
         XCTAssertFalse(manager.shouldPresentPromoFor(.bookmarksAnotherDevice, count: 0))
     }
 
-    func testWhenAnotherDeviceFlagOffThenShouldNotPresentAnotherDevicePromo() {
-        let manager = makeAnotherDeviceManager(featureFlags: [.sync])
-
-        XCTAssertFalse(manager.shouldPresentPromoFor(.bookmarksAnotherDevice, count: 1))
-    }
-
     func testWhenSyncFlagOffThenShouldNotPresentAnotherDevicePromo() {
-        let manager = makeAnotherDeviceManager(featureFlags: [.syncPromotionSyncAnotherDevice])
+        let manager = makeAnotherDeviceManager(featureFlags: [])
 
         XCTAssertFalse(manager.shouldPresentPromoFor(.bookmarksAnotherDevice, count: 1))
     }
@@ -673,13 +619,6 @@ final class SyncPromoManagerTests: XCTestCase {
         XCTAssertTrue(manager.shouldPresentPromoFor(.bookmarksAnotherDevice, count: 1))
     }
 
-    func testAnotherDevicePromoDesignIsStandard() {
-        let manager = makeAnotherDeviceManager(featureFlags: [.syncPromotionSyncAnotherDevice, .sync, .syncPromotionRedesign])
-
-        XCTAssertEqual(manager.designFor(.bookmarksAnotherDevice), .standard)
-        XCTAssertEqual(manager.designFor(.passwordsAnotherDevice), .standard)
-    }
-
     // MARK: - Passwords Another Device
 
     func testWhenAllConditionsMetThenShouldPresentPasswordsAnotherDevicePromo() {
@@ -757,16 +696,6 @@ final class SyncPromoManagerTests: XCTestCase {
         XCTAssertEqual(anotherDeviceStorage.syncedDevicesCount, 2)
     }
 
-    func testWhenAnotherDeviceFlagOffThenRefreshDoesNotFetchDevices() async {
-        syncService.registeredDevices = twoRegisteredDevices
-        let manager = makeAnotherDeviceManager(featureFlags: [.sync])
-
-        await manager.refreshSyncedDevicesCount()
-
-        XCTAssertEqual(syncService.fetchDevicesCallCount, 0)
-        XCTAssertEqual(anotherDeviceStorage.syncedDevicesCount, 1)
-    }
-
     func testWhenSyncInactiveThenRefreshDoesNotFetchDevices() async {
         syncService.registeredDevices = twoRegisteredDevices
         let manager = makeAnotherDeviceManager(authState: .inactive)
@@ -817,7 +746,7 @@ final class SyncPromoManagerTests: XCTestCase {
         RegisteredDevice(id: "2", name: "Mac", type: "desktop")
     ]
 
-    private func makeAnotherDeviceManager(featureFlags: [FeatureFlag] = [.syncPromotionSyncAnotherDevice, .sync],
+    private func makeAnotherDeviceManager(featureFlags: [FeatureFlag] = [.sync],
                                           authState: SyncAuthState = .active,
                                           installedDaysAgo: Int? = 8,
                                           syncedDevicesCount: Int? = 1,
@@ -836,6 +765,8 @@ final class SyncPromoManagerTests: XCTestCase {
     }
 
     private let setupPromoFlags: [FeatureFlag] = [.syncPromotionBookmarks, .syncPromotionPasswords, .sync]
+
+    private let installedLongAgo: () -> Date? = { Calendar.current.date(byAdding: .day, value: -30, to: Date()) }
 
     private func makeManager(featureFlags: [FeatureFlag], installedDaysAgo: Int?) -> SyncPromoManager {
         let now = Date()

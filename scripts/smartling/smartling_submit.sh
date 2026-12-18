@@ -34,13 +34,10 @@ done
 
 case "$PLATFORM" in
 	iOS)
-		FILES=(
-			"./iOS/scripts/assets/loc/en.xcloc/Localized Contents/en.xliff"
-			"./iOS/DuckDuckGo/UserInterfaceResources/en.lproj/Localizable.stringsdict"
-		)
+		FILES=(./iOS/scripts/assets/loc/catalogs/*.xcstrings)
 		;;
 	macOS)
-		FILES=("./macOS/scripts/assets/loc/en.xliff")
+		FILES=(./macOS/scripts/assets/loc/catalogs/*.xcstrings)
 		;;
 	*)
 		usage

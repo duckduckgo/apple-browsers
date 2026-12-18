@@ -21,6 +21,17 @@ import DesignResourcesKit
 import DesignResourcesKitIcons
 import UIKit
 
+/// Takes its pressed look at once: deferred, the release would crossfade inside the card's move and leave a copy of the label behind.
+private final class SegmentButton: UIButton {
+    override var isHighlighted: Bool {
+        get { super.isHighlighted }
+        set {
+            super.isHighlighted = newValue
+            UIView.performWithoutAnimation { layoutIfNeeded() }
+        }
+    }
+}
+
 /// Pill-shaped segmented toggle for switching between Search and Duck.ai modes.
 final class UnifiedToggleInputToggleView: UIView {
 
@@ -214,7 +225,7 @@ final class UnifiedToggleInputToggleView: UIView {
         config.image = icon.withRenderingMode(.alwaysTemplate)
         config.contentInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16)
 
-        let button = UIButton(configuration: config)
+        let button = SegmentButton(configuration: config)
         button.tag = tag
         button.tintColor = UIColor(designSystemColor: .textPrimary)
         button.titleLabel?.numberOfLines = 1

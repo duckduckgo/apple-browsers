@@ -75,6 +75,7 @@ public final class DeviceActivityViewModel: ObservableObject, Identifiable {
     private let sleep: (UInt64) async throws -> Void
 
     private let saveReview: (Date?) throws -> Void
+    private var onScreenShown: (() -> Void)?
 
     init(
         fetchPage: @escaping DeviceActivityPage.Fetch,
@@ -91,10 +92,18 @@ public final class DeviceActivityViewModel: ObservableObject, Identifiable {
     public convenience init(
         makePageFetcher: () throws -> DeviceActivityPage.Fetch,
         reviewState: DeviceActivityReviewState,
-        saveReview: @escaping (Date?) throws -> Void
+        saveReview: @escaping (Date?) throws -> Void,
+        onScreenShown: (() -> Void)? = nil
     ) {
         let fetcher = Result { try makePageFetcher() }
         self.init(fetchPage: { try await fetcher.get()() }, reviewState: reviewState, saveReview: saveReview)
+        self.onScreenShown = onScreenShown
+    }
+
+    func screenDidAppear() {
+        let onScreenShown = onScreenShown
+        self.onScreenShown = nil
+        onScreenShown?()
     }
 
     func isNewActivity(_ entry: DeviceActivityEntry) -> Bool {

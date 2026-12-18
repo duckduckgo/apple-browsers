@@ -36,7 +36,7 @@ append `["-clearAllDefaults", "-launchProfile", json]` to `app.launchArguments`.
 ## Keys
 
 Keys are JSON paths: `{"featureFlags": {"x": true}}` and `{"featureFlags.x": true}` are the same.
-Keys marked * need `"internalUser": true` in the same profile (flags and experiments don't in UI tests).
+Keys marked * need `"internalUser": true` in the same profile (flags, experiments and `privacyConfig.features` don't in UI tests).
 
 | Key | Value | Lasts | Effect |
 |---|---|---|---|
@@ -45,6 +45,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `featureFlags.<name>` * | Bool | Saved | Overrides a `FeatureFlag` that supports local overriding, like the Debug menu; other flags have no key |
 | `experiments.<name>` * | String | Saved | Puts the user in a cohort of that experiment; a wrong cohort lists the valid ones |
 | `privacyConfigURL` * | http(s) URL | One launch | Privacy configuration from this URL |
+| `privacyConfig.features` * | `{"<feature>": "<state>"}` | One launch | Bundled privacy config with these features' states, such as `{"toggleReports": "disabled"}`; states are `enabled`, `disabled` or `internal`; stored and downloaded configs are ignored. Give all features in one object. Don't combine with `privacyConfigURL`: it's ignored and logs no `CONFIG_OVERRIDE_*` line |
 | `tabs` | [http(s) URL] | Saved | Replaces the open tabs and closes Fire tabs; the last one is selected |
 | `settings.addressBarPosition` | `top`, `bottom` | Saved | Address bar position (iPad is always top) |
 | `settings.theme` | `systemDefault`, `light`, `dark` | Saved | App theme |
@@ -52,8 +53,10 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `settings.fireAnimation` | `fireRising`, `fireRisingLegacy`, `waterSwirl`, `airstream`, `none` | Saved | Fire button animation; `none` speeds up Fire repros |
 | `settings.autoClear.options` | any of `tabs`, `data`, `aiChats` | Saved | What Automatically Clear Data clears; `[]` turns it off |
 | `settings.autoClear.timing` | `termination`, `delay5min`, `delay15min`, `delay30min`, `delay60min` | Saved | When it clears |
+| `settings.keyboard.onNewTab` | Bool | Saved | Keyboard shows when a new tab opens; `false` keeps the New Tab page free of the keyboard |
 | `settings.segmentSkip` | `always`, `askToSkip`, `off` | Saved | Skip Sponsored Content (needs the `segmentSkip` flag to show in Settings) |
 | `settings.askToTranslatePages` | Bool | Saved | Translation banner on or off; the browser menu still offers translation |
+| `settings.showHomeButtonOnIPad` | Bool | Saved | Home button in the iPad address bar (needs the `iPadHomeButton` flag) |
 | `settings.syncNotifications.enabled` | Bool | Saved | Sets the Sync notification preference. False opts out. Delivery requires system permission. |
 | `settings.syncNotifications.permissionCardDismissed` | Bool | Saved | Sets the saved dismissal flag. TipKit remembers previously closed tips even when this is false. |
 | `duckAI.enabled` | Bool | Saved | Duck.ai on or off everywhere |
@@ -62,21 +65,28 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `duckAI.pageSummariesModel` | `duckAI`, `appleIntelligence` | Saved | Model that summarizes pages |
 | `debug.onboarding.userType` | `notSet`, `newUser`, `returningUser` | Saved | Onboarding treats the install as new or returning |
 | `debug.onboarding.flowType` | `default`, `duckAI` | Saved | Forces an onboarding flow |
+| `debug.onboarding.forceRestorePromptEligible` | Bool | Saved | Shows the sync restore prompt without a preserved sync account; needs `debug.onboarding.userType` `returningUser` |
 | `debug.duckAI.customURL` | http(s) URL | Saved | Loads Duck.ai from this URL |
-| `debug.duoSupport.verticalBarControls` | Bool | Saved | iPhone Duo hosts browser controls in the vertical status bar (default `false`), as Debug > Duo Support sets it |
-| `debug.duoSupport.innerScreenVerticalBar` | Bool | Saved | iPhone Duo keeps the vertical status bar on the inner screen (default `false`: status bar along the top), as Debug > Duo Support sets it |
-| `debug.duoSupport.horizontalBrowsingStatusBar` | Bool | Saved | iPhone Duo shows the status bar along the top of the front screen instead of a vertical bar (default `false`), as Debug > Duo Support sets it |
+| `debug.duoSupport.verticalBarControls` | Bool | Saved | iPhone Duo hosts browser controls in the vertical status bar (default `true`), as Debug > Duo Support sets it |
+| `debug.duoSupport.innerScreenVerticalBar` | Bool | Saved | iPhone Duo keeps the vertical status bar on the inner screen (default `true`; `false` puts the status bar along the top), as Debug > Duo Support sets it |
 | `debug.idleReturnThresholdSeconds` | Int > 0 | Saved | Seconds in the background before the app returns to a new tab page |
 | `debug.subscription.tokenRefreshAgeSeconds` * | Int > 0 | Saved | Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days |
 | `debug.subscription.tokenRefreshRetrySeconds` * | Int > 0 | Saved | Retries a failed subscription token refresh after this many seconds, instead of 6 hours |
+| `debug.subscription.simulatedState` * | String: `signedOut`, `signedOutWinBackEligible`, `signedInNoSubscription`, `expired`, `expiredWinBackEligible`, `activeMissingEntitlements`, `active`, `activeFreeTrial` or `none` | Saved | Shows this fake subscription state in Settings instead of the real one; `none` removes it |
 | `debug.segmentSkip.analyticsEnabled` | Bool | Saved | Segment Skip analytics consent, as the Ad Blocking debug screen sets it; it counts only while Segment Skip is on |
 | `debug.segmentSkip.shouldHideDisclosure` | Bool | Saved | Pins the Segment Skip analytics disclaimer hidden (`true`) or shown (`false`); turning Segment Skip on while it shows grants consent. Set `segmentSkip` too: while no mode is stored, Settings re-pins it from the default |
+| `debug.resetToolbarRevealTip` | Bool | Until next eligible hide | `true` resets the toolbar reveal tip without resetting other TipKit items. |
 | `debug.syncEnvironment` | `Production`, `Development` | Saved | Sync server; use it signed out of Sync |
 | `debug.daysSinceInstall` | Int ≥ 0 | Saved | Install date that many days back, as Remote Messaging's "Set Days Since Installed" sets it; a fresh install's first statistics request can still reset it to today, so relaunch with the profile before relying on it |
+| `debug.atRiskSegments.installAgeDays` | `actual` or Int ≥ 0 | Saved | Install age the at-risk segment check uses instead of the real one |
+| `debug.atRiskSegments.defaultBrowser` | `actual`, `notDefault`, `default` | Saved | Default-browser answer the at-risk segment check uses instead of asking the system |
+| `debug.atRiskSegments.activeDays` | `actual` or [Int 0–27] | Saved | Days before today the at-risk segment check treats as active, instead of the real history; today is always active |
+| `debug.disableAnimations` | Bool | One launch | `true` turns off UIKit animations, in UI test mode only |
+| `debug.trackingProtection.protectedDomains` | [domain names] | Saved | Removes only the listed domains from Unprotected Sites |
 | `debug.configURLs.<name>` * | http(s) URL | Saved | Custom configuration URL; `<name>` is `privacyConfiguration`, `trackerDataSet`, `surrogates`, `remoteMessagingConfig`, `bloomFilterSpec`, `bloomFilterBinary` or `bloomFilterExcludedDomains` |
 
-"Saved" values stay until the app changes them or is reinstalled. For a privacy config used once, use
-`privacyConfigURL`; for one that must survive relaunches, use `debug.configURLs.privacyConfiguration`.
+"Saved" values persist until changed or you reinstall the app.
+Use `privacyConfigURL` once or `debug.configURLs.privacyConfiguration` across launches.
 
 The catalog is `iOS/DuckDuckGo/LaunchProfile/IOSLaunchSettings.swift`, with the other keys in
 `IOSLaunchSettings+Settings.swift`, `+DuckAI.swift` and `+Debug.swift`.

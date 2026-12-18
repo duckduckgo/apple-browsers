@@ -79,20 +79,15 @@ final class AttachmentPrivacyDisclosure {
 
     private let store: AttachmentPrivacyDisclosureStoring
     private let webKeySource: DuckAiNativeStorageHandling?
-    private let featureFlagger: FeatureFlagger
 
     init(store: AttachmentPrivacyDisclosureStoring,
-         webKeySource: DuckAiNativeStorageHandling?,
-         featureFlagger: FeatureFlagger) {
+         webKeySource: DuckAiNativeStorageHandling?) {
         self.store = store
         self.webKeySource = webKeySource
-        self.featureFlagger = featureFlagger
     }
 
     var canShow: Bool {
-        guard isEnabled else { return false }
-
-        return !hasBeenShown()
+        !hasBeenShown()
     }
 
     /// The raw state, with no takeover: a debug read shouldn't decide when the handover happens.
@@ -102,7 +97,6 @@ final class AttachmentPrivacyDisclosure {
     /// interleaving with another surface's.
     @discardableResult
     func claim() -> Bool {
-        guard isEnabled else { return false }
         guard !hasBeenShown() else { return false }
 
         store.markShown()
@@ -116,13 +110,9 @@ final class AttachmentPrivacyDisclosure {
         NotificationCenter.default.post(name: .attachmentPrivacyDisclosureDidChange, object: nil)
     }
 
-    private var isEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatAttachmentPrivacyDisclosure)
-    }
-
-    /// Whatever ships first, the web app owns the disclosure until our flag is on and the front
-    /// end delegates, so its flag counts as shown. Read on every decision until we have recorded
-    /// one ourselves, then adopted, so the answer survives the web app replacing its own entries.
+    /// The web app owned the disclosure until the front end delegated it, so its flag counts as
+    /// shown. Read on every decision until we have recorded one ourselves, then adopted, so the
+    /// answer survives the web app replacing its own entries.
     private func hasBeenShown() -> Bool {
         if store.hasShown { return true }
         guard webFlagSaysShown() else { return false }

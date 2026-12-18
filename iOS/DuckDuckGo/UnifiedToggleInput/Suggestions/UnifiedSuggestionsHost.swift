@@ -36,6 +36,7 @@ final class UnifiedSuggestionsHost {
     /// Tap-ahead arrow direction follows the UTI's live position, so it's mutable (not just the
     /// config's install-time value, which is stale once the bar position is finalized).
     private var isAddressBarAtBottom: Bool
+    private var placesEscapeHatchAboveInput = false
     private var hostingController: UIHostingController<UnifiedSuggestionsView>?
     private var escapeHatchTopInset: CGFloat = 0
     private var escapeHatch: EscapeHatchModel?
@@ -46,6 +47,7 @@ final class UnifiedSuggestionsHost {
     private let logoReveal: FocusedLogoRevealScheduler
     /// True while a mode switch or an expand runs, so its inset changes move the content with Core Animation.
     private var slidesContentWithCoreAnimation = false
+    private var placesContentWithoutAnimation = false
     private var isChangingInputMode = false
     private var heldModeChangeLayers: [HeldLayerAnimation] = []
     private var modeChangeAnimator: UIViewPropertyAnimator?
@@ -64,14 +66,18 @@ final class UnifiedSuggestionsHost {
 
     var onSearchModulesVisibilityChange: ((Bool) -> Void)?
 
+    /// The lowest the card's bottom rests in window space; the host's own bottom follows only the keyboard.
+    private var bottomCardFloor: CGFloat?
+
+    func setBottomCardFloor(_ floor: CGFloat?) {
+        bottomCardFloor = floor
+        updateWelcomeBandWithHostResize()
+    }
+
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         guard escapeHatch !== model else { return }
         escapeHatch = model
         rebuildRootView()
-    }
-
-    func updateOpenedAfterIdle(_ openedAfterIdle: Bool) {
-        favoritesPresentation.updateOpenedAfterIdle(openedAfterIdle)
     }
 
     func setFocusedContent(mode: TextEntryMode, escapeHatchPlacement: FocusedContentPlacement, escapeHatch: EscapeHatchModel?, syncPromo: AnyView?) {
@@ -87,9 +93,11 @@ final class UnifiedSuggestionsHost {
 
     private func updateFocusedContent() {
         if redesignedSearchPresentation == nil, usesScrollableEscapeHatch {
+            // The welcome stacks Duck.ai's sections above the card itself, so the page doesn't carry them twice.
+            let pageShowsDuckAISections = focusedMode == .aiChat && !viewModel.content.isDuckAIWelcome
             favoritesPresentation.viewController?.setFocusedContent(LegacyFocusedNewTabPageContent(
-                recentChats: focusedMode == .aiChat ? viewModel.listViewModel(for: .recents) : nil,
-                syncPromo: syncPromo,
+                recentChats: pageShowsDuckAISections ? viewModel.listViewModel(for: .recents) : nil,
+                syncPromo: pageShowsDuckAISections ? syncPromo : nil,
                 isAddressBarAtBottom: isAddressBarAtBottom,
                 onEscapeHatchGeometryChange: { [weak viewModel] in viewModel?.setEmbeddedEscapeHatchGeometry($0) },
                 waitsForLogoFadeOut: { [weak viewModel] in viewModel?.waitsForLogoFadeOut ?? false }), escapeHatch: escapeHatch)
@@ -148,6 +156,7 @@ final class UnifiedSuggestionsHost {
         let hosting = UnifiedSuggestionsHostingController(rootView: makeRootView())
         hosting.isFloatingUIEnabled = isFloatingUIEnabled
         hosting.onKeyboardLowering = { [weak self] in self?.logoReveal.deferUntilKeyboardSettles() }
+        hosting.onLayoutSubviews = { [weak self] in self?.updateWelcomeBandWithHostResize() }
         if #available(iOS 16.4, *) {
             // UIKit already bounds this host with the keyboard guide. Keep only container insets.
             hosting.safeAreaRegions = [.container]
@@ -233,6 +242,14 @@ final class UnifiedSuggestionsHost {
         slidesContentWithCoreAnimation = true
         defer { slidesContentWithCoreAnimation = wasSliding }
         changes()
+    }
+
+    /// Content placed inside `changes` takes its final layout at once, whatever animation surrounds it.
+    func placeContentWithoutAnimation<Result>(_ changes: () -> Result) -> Result {
+        let wasPlacing = placesContentWithoutAnimation
+        placesContentWithoutAnimation = true
+        defer { placesContentWithoutAnimation = wasPlacing }
+        return changes()
     }
 
     func performInputModeChange(to mode: TextEntryMode, contentLayers: [CALayer] = [], onResizeStarted: (() -> Void)? = nil, _ changes: @escaping () -> Void) {
@@ -336,6 +353,15 @@ final class UnifiedSuggestionsHost {
         viewModel.setFireTab(value)
     }
 
+    /// Hides the escape hatch while the input card moves; returns whether a shown hatch went away.
+    func holdEscapeHatch() -> Bool {
+        viewModel.holdEscapeHatch()
+    }
+
+    func rideWithCard(_ glide: FocusedCardGlide) {
+        viewModel.rideWithCard(glide)
+    }
+
     /// iPhone landscape suppresses the empty state (no room) — matches the unfocused NTP.
     func setLandscape(_ value: Bool) {
         viewModel.setLandscape(value)
@@ -391,6 +417,12 @@ final class UnifiedSuggestionsHost {
         rebuildRootView()
     }
 
+    func setPlacesEscapeHatchAboveInput(_ value: Bool) {
+        guard placesEscapeHatchAboveInput != value else { return }
+        placesEscapeHatchAboveInput = value
+        rebuildRootView()
+    }
+
     /// Single-host path: the content inset the container would otherwise set on the swipe-container
     /// parent VC. Combined with the escape-hatch inset since there's no intermediate container here.
     func setContentInsets(_ insets: UIEdgeInsets) {
@@ -398,13 +430,32 @@ final class UnifiedSuggestionsHost {
         applyCombinedInsets()
     }
 
+    /// Content fading out with a leaving card keeps its place instead of recentring in the space the card frees.
+    private func updateWelcomeBand(animation: Animation?) {
+        guard !viewModel.isFadingOut, let hostView = hostingController?.view, let window = hostView.window else { return }
+        let hostBottom = hostView.convert(hostView.bounds, to: nil).maxY
+        let cardTop = min(hostBottom, bottomCardFloor ?? hostBottom) - contentInsets.bottom
+        if viewModel.inputBottomClearance != hostBottom - cardTop {
+            viewModel.inputBottomClearance = hostBottom - cardTop
+        }
+        let band = DuckAIWelcomeBand(top: window.safeAreaInsets.top + FocusedInputTopBarView.height, bottom: cardTop)
+        guard viewModel.welcomeBand != band else { return }
+        withAnimation(animation) { viewModel.welcomeBand = band }
+    }
+
+    /// The host follows the keyboard, so the welcome moves on the keyboard's own curve, as the card resting on it does.
+    private func updateWelcomeBandWithHostResize() {
+        let isAnimating = UIView.inheritedAnimationDuration > 0 && !UIAccessibility.isReduceMotionEnabled
+        updateWelcomeBand(animation: isAnimating ? .keyboard : nil)
+    }
+
     private func applyCombinedInsets() {
         let top = escapeHatchTopInset + contentInsets.top
         let contentTopInset = usesScrollableEscapeHatch ? top : 0
-        let duration = UIView.inheritedAnimationDuration
+        let duration = placesContentWithoutAnimation ? 0 : UIView.inheritedAnimationDuration
         let delta = contentTopInset - viewModel.contentTopInset
         let coreAnimatedContentView = coreAnimatedContentView(moving: delta, duration: duration)
-        let suppressesUIKitAnimations = slidesContentWithCoreAnimation && usesScrollableEscapeHatch
+        let suppressesUIKitAnimations = (slidesContentWithCoreAnimation && usesScrollableEscapeHatch) || placesContentWithoutAnimation
         let animation: Animation? = coreAnimatedContentView == nil && duration > 0 && !UIAccessibility.isReduceMotionEnabled
             ? .easeInOut(duration: duration) : nil
         let updateLayout = { [self] in
@@ -412,6 +463,7 @@ final class UnifiedSuggestionsHost {
             if viewModel.chromeInsetTop != top {
                 viewModel.chromeInsetTop = top
             }
+            updateWelcomeBand(animation: animation)
             withAnimation(animation) {
                 if viewModel.contentTopInset != contentTopInset {
                     viewModel.contentTopInset = contentTopInset
@@ -539,6 +591,7 @@ final class UnifiedSuggestionsHost {
         UnifiedSuggestionsView(
             viewModel: viewModel,
             isAddressBarAtBottom: isAddressBarAtBottom,
+            placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
             favoritesPresentation: favoritesPresentation,
             usesScrollableEscapeHatch: usesScrollableEscapeHatch,
             usesRedesignedNewTabPageLayout: redesignedFocusedSurface != nil,
@@ -557,6 +610,7 @@ private final class UnifiedSuggestionsHostingController: UIHostingController<Uni
     var isFloatingUIEnabled = false
     /// Fires when the keyboard starts lowering, which can precede its notifications during an interactive dismiss.
     var onKeyboardLowering: (() -> Void)?
+    var onLayoutSubviews: (() -> Void)?
     private var keyboardOverlap: CGFloat?
     private var isRotating = false
 
@@ -583,7 +637,10 @@ private final class UnifiedSuggestionsHostingController: UIHostingController<Uni
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard view.window != nil, let containerView = view.superview else { return }
+        onLayoutSubviews?()
+        guard let window = view.window, let containerView = view.superview else { return }
+        let listTopClearance = screenCornerClearanceBesideVerticalBar(in: window)
+        if rootView.viewModel.listTopClearance != listTopClearance { rootView.viewModel.listTopClearance = listTopClearance }
         if !isFloatingUIEnabled {
             var viewport = view.convert(view.bounds, to: nil)
             viewport.size.height = max(0, viewport.height - view.safeAreaInsets.bottom)
@@ -597,6 +654,14 @@ private final class UnifiedSuggestionsHostingController: UIHostingController<Uni
         viewport.size.height = max(0, keyboardTop - viewport.minY - view.safeAreaInsets.bottom)
         guard rootView.viewModel.logoViewportFrame != viewport else { return }
         rootView.viewModel.logoViewportFrame = viewport
+    }
+
+    /// iPhone Duo's vertical bar takes the status items out of the top safe area, so a list that relies on it
+    /// would start at the screen edge.
+    private func screenCornerClearanceBesideVerticalBar(in window: UIWindow) -> CGFloat {
+        guard #available(iOS 26, *), VerticalBarControlsView.hasVerticalBar(in: window) else { return 0 }
+        let cornerTop = view.convert(CGPoint(x: 0, y: window.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top), from: window).y
+        return max(0, cornerTop - view.safeAreaInsets.top)
     }
 
     func hasVisibleRemoteMessage(withID messageID: String) -> Bool {
@@ -753,4 +818,9 @@ private final class FocusedLogoRevealScheduler {
         viewModel.isLogoRevealDeferred = false
         revealCancellable = nil
     }
+}
+
+private extension Animation {
+    /// The spring UIKit runs the keyboard on (curve 7), so SwiftUI content keeps pace with views pinned to the keyboard.
+    static let keyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
 }

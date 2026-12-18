@@ -53,8 +53,12 @@ extension WebExtensionManager {
         Logger.webExtensions.debug("✅ Registered \(handlers.count) handler(s) for extension '\(identifier)'")
     }
 
+    /// Every path that unloads an extension calls this, so it also ends the extension's native messaging hosts.
+    /// It uses the stored handler, because turning native messaging off doesn't close ports opened before.
+    @MainActor
     func unregisterHandlers(for identifier: String) {
         messageRouter.unregisterHandlers(for: identifier)
+        storedNativeMessagingHandler?.closePorts(forExtensionWithIdentifier: identifier)
     }
 }
 
@@ -70,6 +74,7 @@ extension WebExtensionManager: WebExtensionLoadingDelegate {
         if let identity = installingStoreIdentities[identifier]
             ?? installationStore.installedExtension(withUniqueIdentifier: identifier)?.storeIdentity,
            identity.store == .chromeWebStore,
+           context.baseURL.navigationalScheme != .safariWebExtension,
            let baseURL = URL(string: "webkit-extension://\(identifier.lowercased())/") {
             context.baseURL = baseURL
             Logger.webExtensions.debug("Chrome Web Store extension base URL: \(baseURL.absoluteString, privacy: .public)")

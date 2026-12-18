@@ -33,6 +33,7 @@ class Download: NSObject, Identifiable, ObservableObject {
     let url: URL
     let filename: String
     let mimeType: MIMEType
+    let origin: DownloadOrigin?
     var location: URL?
     let date = Date()
     var temporary: Bool
@@ -61,11 +62,13 @@ class Download: NSObject, Identifiable, ObservableObject {
                   mimeType: MIMEType,
                   temporary: Bool,
                   downloadSession: DownloadSession,
+                  origin: DownloadOrigin? = nil,
                   delegate: DownloadDelegate? = nil) {
 
         self.url = url
         self.filename = filename
         self.mimeType = mimeType
+        self.origin = origin
         self.temporary = temporary
         self.session = downloadSession
         self.delegate = delegate

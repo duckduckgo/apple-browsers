@@ -66,4 +66,16 @@ extension UIApplication {
         return foregroundSceneWindows.first(where: \.isKeyWindow)
     }
 
+    // MARK: activation
+
+    /// Returns once the app is active, or as soon as the calling task is cancelled.
+    @MainActor
+    func waitUntilActive() async {
+        guard applicationState != .active else { return }
+        for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification)
+        where applicationState == .active {
+            return
+        }
+    }
+
 }

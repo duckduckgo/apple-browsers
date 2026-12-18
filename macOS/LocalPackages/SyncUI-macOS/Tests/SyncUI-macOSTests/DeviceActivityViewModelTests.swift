@@ -25,6 +25,22 @@ final class DeviceActivityViewModelTests: XCTestCase {
         DeviceActivityEntry(id: "first", device: SyncDevice(kind: .mobile, name: "Phone", id: "phone"), date: Date(), action: .synced)
     }
 
+    func testReportsScreenAppearanceOncePerPresentation() {
+        var appearances = 0
+        let model = DeviceActivityViewModel(
+            makePageFetcher: { { DeviceActivityPage(entries: [], hasMore: false) } },
+            reviewState: .unavailable,
+            saveReview: { _ in },
+            onScreenShown: { appearances += 1 }
+        )
+
+        XCTAssertEqual(appearances, 0)
+        model.screenDidAppear()
+        model.screenDidAppear()
+
+        XCTAssertEqual(appearances, 1)
+    }
+
     func testFailureLoadingOlderActivityPreservesLoadedRows() async {
         var requests = 0
         let model = DeviceActivityViewModel(fetchPage: {

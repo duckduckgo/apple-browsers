@@ -69,10 +69,39 @@ final class WebView: WKWebView {
         static let overrideTypeEncoding = "v@:{CGSize=dd}{CGSize=dd}{CGSize=dd}"
     }
 
-    var floatingChromeInsets: FloatingChromeInsets? {
-        didSet { updateLayoutParametersOverride() }
+    enum ViewportResizeSelector {
+        static let begin = NSSelectorFromString("_beginAnimatedResizeWithUpdates:")
+        static let end = NSSelectorFromString("_endAnimatedResize")
     }
 
+    func resizeViewportIfExpanding(to insets: UIEdgeInsets, updates: @escaping () -> Void) {
+        guard let previous = floatingChromeInsets?.current,
+              bounds.inset(by: insets).height > bounds.inset(by: previous).height,
+              responds(to: ViewportResizeSelector.begin), responds(to: ViewportResizeSelector.end) else {
+            updates()
+            return
+        }
+        // Publish the layout and visible rect in the same WebKit resize.
+        let updateBlock: @convention(block) () -> Void = updates
+        perform(ViewportResizeSelector.begin, with: updateBlock)
+        perform(ViewportResizeSelector.end)
+    }
+
+    var floatingChromeInsets: FloatingChromeInsets? {
+        didSet {
+            if floatingChromeInsets == nil {
+                panTouchTypesObservation = nil
+            } else if panTouchTypesObservation == nil {
+                panTouchTypesObservation = scrollView.panGestureRecognizer.observe(\.allowedTouchTypes, options: [.old, .new]) { [weak self] _, change in
+                    guard change.oldValue?.isEmpty != change.newValue?.isEmpty else { return }
+                    self?.updateLayoutParametersOverride()
+                }
+            }
+            updateLayoutParametersOverride()
+        }
+    }
+
+    private var panTouchTypesObservation: NSKeyValueObservation?
     private var appliedLayoutParameters: LayoutParameters?
 
     override func layoutSubviews() {
@@ -88,9 +117,16 @@ final class WebView: WKWebView {
             clearLayoutParametersOverride()
             return
         }
-        let parameters = LayoutParameters(layoutSize: bounds.inset(by: floatingChromeInsets.current).size,
-                                          minimumUnobscuredSize: bounds.inset(by: floatingChromeInsets.maximum).size,
-                                          maximumUnobscuredSize: bounds.inset(by: floatingChromeInsets.minimum).size)
+        let layoutSize = bounds.inset(by: floatingChromeInsets.current).size
+        let minimumSize = bounds.inset(by: floatingChromeInsets.maximum).size
+        var maximumSize = bounds.inset(by: floatingChromeInsets.minimum).size
+        // WebKit clears the pan's touch types when the main frame cannot scroll.
+        if scrollView.panGestureRecognizer.allowedTouchTypes.isEmpty {
+            maximumSize.height = layoutSize.height.clamped(to: minimumSize.height...maximumSize.height)
+        }
+        let parameters = LayoutParameters(layoutSize: layoutSize,
+                                          minimumUnobscuredSize: minimumSize,
+                                          maximumUnobscuredSize: maximumSize)
         guard parameters != appliedLayoutParameters, send(parameters) else { return }
         appliedLayoutParameters = parameters
         // While a geometry update is pending (an obscured inset change, a rotation), WebKit only stores the override

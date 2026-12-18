@@ -118,6 +118,37 @@ class MobileCustomization {
             }
         }
 
+        var title: String {
+            switch self {
+            case .share:
+                UserText.actionShare
+            case .addEditBookmark:
+                UserText.keyCommandAddBookmark
+            case .addEditFavorite:
+                UserText.keyCommandAddFavorite
+            case .zoom:
+                UserText.textZoomMenuItem
+            case .none:
+                UserText.mobileCustomizationNoneOptionLong
+            case .home:
+                UserText.homeTabTitle
+            case .newTab:
+                UserText.keyCommandNewTab
+            case .bookmarks:
+                UserText.actionOpenBookmarks
+            case .fire:
+                UserText.settingsDeleteTabsAndData
+            case .vpn:
+                UserText.actionVPN
+            case .passwords:
+                UserText.actionOpenPasswords
+            case .downloads:
+                UserText.downloadsScreenTitle
+            case .duckAIVoice:
+                UserText.actionDuckAIVoice
+            }
+        }
+
         var requiresWebPage: Bool {
             switch self {
             case .share, .addEditBookmark, .addEditFavorite, .zoom, .newTab:
@@ -333,6 +364,17 @@ class MobileCustomization {
             return button.largeIcon
         }
 
+    }
+
+    func accessibilityLabelForButton(_ button: Button) -> String {
+        switch button {
+        case .addEditBookmark where delegate?.canEditBookmark() == true:
+            return UserText.editBookmarkScreenTitle
+        case .addEditFavorite where delegate?.canEditFavorite() == true:
+            return UserText.editFavoriteScreenTitle
+        default:
+            return button.title
+        }
     }
 
 }

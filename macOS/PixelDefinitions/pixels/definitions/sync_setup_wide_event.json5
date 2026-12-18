@@ -90,8 +90,8 @@
             {
                 "key": "feature.data.ext.ui_version",
                 "type": "string",
-                "description": "Which setup screens the user saw. A new value whenever a flag changes which screens appear or their order.",
-                "enum": ["v1"]
+                "description": "Which setup screens the user saw. v1 is the setup flow before syncImprovedPairingFlow, which macOS no longer ships, and v2 the flow that defers device auth to the choice screen and offers sync this device only after the user closes pairing. A new value whenever a flag changes which screens appear or their order.",
+                "enum": ["v1", "v2"]
             },
             {
                 "key": "feature.data.ext.last_step",
@@ -126,6 +126,11 @@
                 "key": "feature.data.ext.device_auth_shown",
                 "type": "boolean",
                 "description": "Whether the device auth prompt appeared."
+            },
+            {
+                "key": "feature.data.ext.device_auth_grace_period",
+                "type": "boolean",
+                "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through."
             },
             {
                 "key": "feature.data.ext.sync_this_device_fallback",
@@ -221,6 +226,10 @@
                     "bookmark_popup_empty",
                     "bookmark_manager_empty",
                     "passwords",
+                    "autofill",
+                    "autofill_settings",
+                    "credit_cards",
+                    "identities",
                     "password_manager_empty_all_items",
                     "password_manager_empty_passwords",
                     "password_manager_empty_credit_cards",
@@ -229,7 +238,9 @@
                     "import_end",
                     "ai_chat",
                     "next_steps",
-                    "more_menu"
+                    "more_menu",
+                    "typed_url_duck_com",
+                    "typed_url_duck_ai"
                 ]
             }
         ]

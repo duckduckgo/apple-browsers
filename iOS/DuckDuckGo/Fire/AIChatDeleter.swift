@@ -23,6 +23,23 @@ import UserScript
 import WebKit
 import PixelKit
 
+extension Notification.Name {
+    /// Posted on the main actor after the user deletes specific Duck.ai chats, so other tabs still showing them can close.
+    static let aiChatsDeletedByUser = Notification.Name("com.duckduckgo.aichat.chatsDeletedByUser")
+}
+
+enum AIChatsDeletedByUser {
+    static let chatIDsKey = "chatIDs"
+    static let isFireModeKey = "isFireMode"
+
+    @MainActor
+    static func post(chatIDs: Set<String>, isFireMode: Bool) {
+        NotificationCenter.default.post(name: .aiChatsDeletedByUser,
+                                        object: nil,
+                                        userInfo: [chatIDsKey: chatIDs, isFireModeKey: isFireMode])
+    }
+}
+
 protocol AIChatDeleting {
     @discardableResult
     @MainActor

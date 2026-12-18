@@ -20,6 +20,7 @@
 import UIKit
 import Core
 import PixelKit
+import UserNotifications
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
@@ -48,6 +49,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             self.window = window
             window.layer.speed = AppUserDefaults().slowAnimationsEnabled ? AppUserDefaults.slowAnimationsLayerSpeed : 1.0
             appStateMachine.handle(.willConnectToWindow(window: window))
+        }
+
+        // Handoff and notification taps arrive later through their own callbacks, possibly after the launch modal check.
+        // Marked after connecting, since reconnecting a window ends the previous foreground.
+        if connectionOptions.handoffUserActivityType != nil
+            || connectionOptions.notificationResponse?.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            OpenedWithIntentSignal.send()
         }
     }
 
@@ -87,8 +95,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         appStateMachine.handle(.didEnterBackground)
     }
 
-    func scene(_ scene: UIScene, willContinueUserActivity userActivity: NSUserActivity) -> Bool {
-        true
+    /// Handoff to a running app: called before the activity itself is fetched and continued.
+    func scene(_ scene: UIScene, willContinueUserActivityWithType userActivityType: String) {
+        OpenedWithIntentSignal.send()
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {

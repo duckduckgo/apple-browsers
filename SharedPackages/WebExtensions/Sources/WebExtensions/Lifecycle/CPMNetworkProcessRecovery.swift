@@ -27,6 +27,7 @@ import WebKit
 @MainActor
 final class CPMNetworkProcessRecovery {
     private enum Selector {
+        static let networkProcessExists = NSSelectorFromString("_networkProcessExists")
         static let networkProcessIdentifier = NSSelectorFromString("_networkProcessIdentifier")
         static let killWebContentProcessAndResetState = NSSelectorFromString("_killWebContentProcessAndResetState")
     }
@@ -145,7 +146,20 @@ final class CPMNetworkProcessRecovery {
         periodicCheck = nil
     }
 
-    private static func networkProcessIdentifier(_ store: WKWebsiteDataStore) -> Int32? {
+    static func networkProcessIdentifier(_ store: WKWebsiteDataStore) -> Int32? {
+        // Reading the identifier can start a Network process if the store does not already have one.
+        guard hasNetworkProcess(in: store) else { return nil }
+        return readNetworkProcessIdentifier(from: store)
+    }
+
+    private static func hasNetworkProcess(in store: WKWebsiteDataStore) -> Bool {
+        guard store.responds(to: Selector.networkProcessExists) else { return false }
+        return (store.value(forKey: NSStringFromSelector(Selector.networkProcessExists)) as? NSNumber)?.boolValue == true
+    }
+
+    /// Reads WebKit's PID getter, which can start a Network process when the store has none.
+    /// Call `networkProcessIdentifier(_:)` instead; it checks for an existing process before invoking this method.
+    private static func readNetworkProcessIdentifier(from store: WKWebsiteDataStore) -> Int32? {
         guard store.responds(to: Selector.networkProcessIdentifier) else { return nil }
         return (store.value(forKey: NSStringFromSelector(Selector.networkProcessIdentifier)) as? NSNumber)?.int32Value
     }

@@ -294,6 +294,22 @@ final class URLExtensionTests {
         #expect(URL(trimmedAddressBarString: "define:300/spartans")?.absoluteString == nil)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Address bar passes only predicted searches to the search builder", .timeLimit(.minutes(1)))
+    func addressBarSearch() {
+        let searchURL = URL(string: "https://example.com/search")
+        var queries = [String]()
+        func search(_ query: String) -> URL? {
+            queries.append(query)
+            return searchURL
+        }
+
+        #expect(URL.addressBarURL(from: "example.com", makeSearchURL: search)?.absoluteString == "http://example.com/")
+        #expect(URL.addressBarURL(from: "  two words  ", makeSearchURL: search) == searchURL)
+        #expect(queries == ["two words"])
+        #expect(URL.addressBarURL(from: "two words") == nil)
+    }
+
     static let addressBarURLParsing_args: [(String, String?, String?, UInt)] = [
         ("user@somehost.local:9091/index.html", "http://user@somehost.local:9091/index.html", "http", #line),
         ("something.local:9100", "http://something.local:9100/", "http", #line),
@@ -301,6 +317,7 @@ final class URLExtensionTests {
         ("user:password@localhost:5000", "http://user:password@localhost:5000/", "http", #line),
         ("localhost", "http://localhost/", "http", #line),
         ("localhost:5000", "http://localhost:5000/", "http", #line),
+        ("type:pdf", nil, nil, #line),
         ("sms://+44123123123", nil, nil, #line),
         ("mailto:test@example.com", "mailto:test@example.com", "mailto", #line),
         ("mailto:u%24ser@💩.la?arg=b", "mailto:u%24ser@%F0%9F%92%A9.la?arg=b", "mailto", #line), // note: this needs to be fixed in URLPredictorRust to use punycode
@@ -321,9 +338,9 @@ final class URLExtensionTests {
     ]
 
     @available(iOS 16, macOS 13, *)
-    @Test("URL.trimmedAddressBarString correctly parses various address bar inputs", .timeLimit(.minutes(1)), arguments: addressBarURLParsing_args)
+    @Test("URL.addressBarURL correctly parses various address bar inputs", .timeLimit(.minutes(1)), arguments: addressBarURLParsing_args)
     func addressBarURLParsing(address: String, expectedString: String? = nil, expectedScheme: String? = nil, line: UInt) {
-        let url = URL(trimmedAddressBarString: address, useUnifiedLogic: true)
+        let url = URL.addressBarURL(from: address)
         #expect(url?.scheme == expectedScheme, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
         #expect(url?.absoluteString == expectedString, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
     }

@@ -37,18 +37,15 @@ class DefaultFaviconSourcesProvider: FaviconSourcesProvider {
     }
 
     func mainSource(forDomain domain: String) -> URL? {
-        return imageSource(forDomain: domain, imageName: ImageNames.appleTouch, secure: true)
+        return imageSource(forDomain: domain, imageName: ImageNames.appleTouch)
     }
 
     func additionalSources(forDomain domain: String) -> [URL] {
-        return [
-            imageSource(forDomain: domain, imageName: .favicon, secure: true),
-            imageSource(forDomain: domain, imageName: .favicon, secure: false)
-        ].compactMap { $0 }
+        return [imageSource(forDomain: domain, imageName: .favicon)].compactMap { $0 }
     }
 
-    private func imageSource(forDomain domain: String, imageName: ImageNames, secure: Bool) -> URL? {
-        return URL(string: (secure ? "https" : "http") + "://" + domain + "/" + imageName.rawValue)
+    private func imageSource(forDomain domain: String, imageName: ImageNames) -> URL? {
+        return URL(string: "https://" + domain + "/" + imageName.rawValue)
     }
 
 }

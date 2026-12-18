@@ -70,7 +70,6 @@ class MainMenuTests: XCTestCase {
         let actions = [
             #selector(AppDelegate.newWindow(_:)),
             #selector(AppDelegate.newBurnerWindow(_:)),
-            #selector(AppDelegate.newAIChat(_:)),
             #selector(AppDelegate.openFile(_:)),
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),
@@ -472,7 +471,7 @@ class MainMenuTests: XCTestCase {
     // MARK: - AI Chat
 
     @MainActor
-    func testDuckAIMenuIsHidden_whenShouldDisplayApplicationMenuShortcutIsFalse() throws {
+    func testDuckAIMenuIsHidden_whenShouldDisplayAnyAIChatFeatureIsFalse() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
@@ -511,10 +510,10 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testDuckAIMenuIsVisible_whenShouldDisplayApplicationMenuShortcutIsTrue() throws {
+    func testDuckAIMenuIsVisible_whenShouldDisplayAnyAIChatFeatureIsTrue() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
 
         // WHEN
@@ -526,10 +525,10 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testDuckAIMenuBecomesHidden_whenValuesChangedAndShouldDisplayApplicationMenuShortcutIsFalse() throws {
+    func testDuckAIMenuBecomesHidden_whenValuesChangedAndShouldDisplayAnyAIChatFeatureIsFalse() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
         let aiChatMenu = try XCTUnwrap(sut.item(withTitle: "Duck.ai"))
         XCTAssertFalse(aiChatMenu.isHidden)
@@ -541,7 +540,7 @@ class MainMenuTests: XCTestCase {
             .sink { expectation.fulfill() }
 
         // WHEN
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
+        aiChatConfig.shouldDisplayAnyAIChatFeature = false
         aiChatConfig.valuesChangedPublisher.send()
         waitForExpectations(timeout: 1)
         cancellable.cancel()
@@ -551,79 +550,28 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testDuckAIMenuBecomesVisible_whenValuesChangedAndShouldDisplayApplicationMenuShortcutIsTrue() throws {
-        // GIVEN
-        let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
-        let sut = makeMainMenu(aiChatConfig: aiChatConfig)
-        let aiChatMenu = try XCTUnwrap(sut.item(withTitle: "Duck.ai"))
-        XCTAssertTrue(aiChatMenu.isHidden)
-
-        // Subscribe on main queue so our assertion runs after MainMenu's setupAIChatMenu()
-        let expectation = expectation(description: "Duck.ai menu updated after config change")
-        let cancellable = aiChatConfig.valuesChangedPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { expectation.fulfill() }
-
-        // WHEN
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
-        aiChatConfig.valuesChangedPublisher.send()
-        waitForExpectations(timeout: 1)
-        cancellable.cancel()
-
-        // THEN
-        XCTAssertFalse(aiChatMenu.isHidden)
-    }
-
-    @MainActor
-    func testNewAIChatFileMenuItemIsHidden_whenDuckAIMenuIsVisible() throws {
-        // GIVEN
-        let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayAnyAIChatFeature = true
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = true
-        let sut = makeMainMenu(aiChatConfig: aiChatConfig)
-
-        // WHEN
-        let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile)?.submenu)
-        let item = fileMenu.item(withTitle: UserText.newAIChatMenuItem)
-
-        // THEN
-        XCTAssertNotNil(item)
-        XCTAssertTrue(item?.isHidden == true)
-    }
-
-    @MainActor
-    func testNewAIChatFileMenuItemIsVisible_whenDuckAIMenuIsHiddenAndAIChatIsEnabled() throws {
-        // GIVEN
-        let aiChatConfig = DummyAIChatConfig()
-        aiChatConfig.shouldDisplayAnyAIChatFeature = true
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
-        let sut = makeMainMenu(aiChatConfig: aiChatConfig)
-
-        // WHEN
-        let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile)?.submenu)
-        let item = fileMenu.item(withTitle: UserText.newAIChatMenuItem)
-
-        // THEN
-        XCTAssertNotNil(item)
-        XCTAssertFalse(item?.isHidden ?? true)
-    }
-
-    @MainActor
-    func testNewAIChatFileMenuItemIsHidden_whenAIChatIsDisabled() throws {
+    func testDuckAIMenuBecomesVisible_whenValuesChangedAndShouldDisplayAnyAIChatFeatureIsTrue() throws {
         // GIVEN
         let aiChatConfig = DummyAIChatConfig()
         aiChatConfig.shouldDisplayAnyAIChatFeature = false
-        aiChatConfig.shouldDisplayApplicationMenuShortcut = false
         let sut = makeMainMenu(aiChatConfig: aiChatConfig)
+        let aiChatMenu = try XCTUnwrap(sut.item(withTitle: "Duck.ai"))
+        XCTAssertTrue(aiChatMenu.isHidden)
+
+        // Subscribe on main queue so our assertion runs after MainMenu's setupAIChatMenu()
+        let expectation = expectation(description: "Duck.ai menu updated after config change")
+        let cancellable = aiChatConfig.valuesChangedPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { expectation.fulfill() }
 
         // WHEN
-        let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile)?.submenu)
-        let item = fileMenu.item(withTitle: UserText.newAIChatMenuItem)
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
+        aiChatConfig.valuesChangedPublisher.send()
+        waitForExpectations(timeout: 1)
+        cancellable.cancel()
 
         // THEN
-        XCTAssertNotNil(item)
-        XCTAssertTrue(item?.isHidden == true)
+        XCTAssertFalse(aiChatMenu.isHidden)
     }
 
     @MainActor
@@ -871,8 +819,6 @@ private final class DummyAIChatHistoryCleaner: AIChatHistoryCleaning {
 
 class DummyAIChatConfig: AIChatMenuVisibilityConfigurable {
     var shouldDisplayNewTabPageShortcut = false
-    var shouldDisplayApplicationMenuShortcut = false
-    var shouldDisplayMoreOptionsMenuShortcut = false
     var shouldDisplayAddressBarShortcut = false
     var shouldDisplayAddressBarShortcutWhenTyping = false
     var shouldDisplayAnyAIChatFeature = false

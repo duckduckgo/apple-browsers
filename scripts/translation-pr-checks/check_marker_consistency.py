@@ -34,21 +34,27 @@ Licensed under the Apache License, Version 2.0
 
 import argparse
 import os
+import re
 import sys
-from typing import Dict, List, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from localization_utils import (
     get_changed_files,
     get_files_content_at_base,
     get_search_paths,
     parse_strings_file,
+    parse_stringsdict_file_full,
     parse_xcstrings,
 )
+from translation_rules import bind_substitutions, declared_argument
 
 MARKER = "**"
 
 # (display_key, file, locale, issues) where issues is a list of descriptions
 Finding = Tuple[str, str, str, List[str]]
+# (english, translation, subpath of the value in its localization[, first_position, english_variants]) -> issues
+Rule = Callable[..., List[str]]
+LocalizationRule = Callable[[Dict, Dict], List[str]]
 
 
 def count_markers(value: str) -> int:
@@ -64,7 +70,7 @@ def read_file(path: str) -> str:
         return ""
 
 
-def flatten_localization(entry: Dict, prefix: str = "") -> Dict[str, str]:
+def flatten_localization(entry: Dict, prefix: str = "", field: str = "value") -> Dict[str, str]:
     """Flatten one .xcstrings localization entry to {subpath: value}.
 
     Recurses through stringUnit, variations (plural/device), and substitutions
@@ -75,8 +81,8 @@ def flatten_localization(entry: Dict, prefix: str = "") -> Dict[str, str]:
     if not isinstance(entry, dict):
         return leaves
     string_unit = entry.get("stringUnit")
-    if isinstance(string_unit, dict) and isinstance(string_unit.get("value"), str):
-        leaves[prefix] = string_unit["value"]
+    if isinstance(string_unit, dict) and isinstance(string_unit.get(field), str):
+        leaves[prefix] = string_unit[field]
     variations = entry.get("variations")
     if isinstance(variations, dict):
         for kind, cases in variations.items():
@@ -84,16 +90,84 @@ def flatten_localization(entry: Dict, prefix: str = "") -> Dict[str, str]:
                 continue
             for case_name, case_entry in cases.items():
                 key = f"{prefix}.{kind}.{case_name}" if prefix else f"{kind}.{case_name}"
-                leaves.update(flatten_localization(case_entry, key))
+                leaves.update(flatten_localization(case_entry, key, field))
     substitutions = entry.get("substitutions")
     if isinstance(substitutions, dict):
         for name, sub_entry in substitutions.items():
             key = f"{prefix}.sub:{name}" if prefix else f"sub:{name}"
-            leaves.update(flatten_localization(sub_entry, key))
+            leaves.update(flatten_localization(sub_entry, key, field))
     return leaves
 
 
 _WS_ESCAPES = (("\\n", "\n"), ("\\t", "\t"), ("\\r", "\r"))
+
+
+PLURAL_CATEGORIES = {"zero", "one", "two", "few", "many", "other"}
+
+
+def plural_group(sub_path: str) -> Optional[str]:
+    """The subpath without its plural category, which every variant of the same plural shares, or None."""
+    parts = sub_path.split(".") if sub_path else []
+    for index in range(1, len(parts)):
+        if parts[index - 1] == "plural" and parts[index] in PLURAL_CATEGORIES:
+            return ".".join(parts[:index] + parts[index + 1:])
+    return None
+
+
+def english_counterparts(sub_path: str, source_leaves: Dict[str, str]) -> Tuple[Optional[str], List[str]]:
+    """The English to compare a translation with, as the release check does: a plural variant's specifiers with every
+    English variant of its plural, since English has no "few" and its "one" may say "1", and its other rules with the
+    same or the "other" variant. Anything else with the English at the same subpath."""
+    group = plural_group(sub_path)
+    variants = {path: value for path, value in source_leaves.items() if group and plural_group(path) == group}
+    if not variants:
+        same = source_leaves.get(sub_path)
+        return same, [same] if same is not None else []
+    same = source_leaves.get(sub_path)
+    if same is None:
+        same = next((value for path, value in variants.items() if path.split(".")[-1] == "other"), None)
+    return same, list(variants.values())
+
+
+def without_states(value):
+    """A localization without its review states, which change without changing what the app shows."""
+    if isinstance(value, dict):
+        return {k: without_states(v) for k, v in value.items() if k != "state"}
+    return value
+
+
+def substitution_bindings(localization) -> Dict[str, tuple]:
+    """The argument and format each substitution of a localization reads, by its path."""
+    bindings: Dict[str, tuple] = {}
+    for sub_path in flatten_localization(localization or {}):
+        parts = sub_path.split(".")
+        for index, part in enumerate(parts):
+            if part.startswith("sub:"):
+                substitution = substitution_at(localization, ".".join(parts[:index + 1])) or {}
+                bindings[".".join(parts[:index + 1])] = (substitution.get("argNum"), substitution.get("formatSpecifier"))
+    return bindings
+
+
+def substitution_at(localization: Dict, sub_path: str) -> Optional[Dict]:
+    """The innermost substitution on the path of a value at sub_path, or None outside a substitution."""
+    node, substitution, parts, index = localization, None, sub_path.split(".") if sub_path else [], 0
+    while index < len(parts) and isinstance(node, dict):
+        if parts[index].startswith("sub:"):
+            node = node.get("substitutions", {}).get(parts[index][len("sub:"):])
+            substitution = node if isinstance(node, dict) else substitution
+            index += 1
+        else:
+            cases = node.get("variations", {}).get(parts[index], {})
+            node = cases.get(parts[index + 1]) if index + 1 < len(parts) and isinstance(cases, dict) else None
+            index += 2
+    return substitution
+
+
+def argument_position(localization: Dict, sub_path: str) -> Optional[int]:
+    """The argument a value at sub_path reads its unnumbered specifiers from: the argNum of the innermost
+    substitution on its path, or None outside a substitution."""
+    argument = (substitution_at(localization, sub_path) or {}).get("argNum")
+    return argument if isinstance(argument, int) and not isinstance(argument, bool) else None
 
 
 def _edge_whitespace(segment: str) -> bool:
@@ -145,6 +219,11 @@ def marker_issues(source_value: str, loc_value: str) -> List[str]:
     return issues
 
 
+def marker_rule(source_value: str, loc_value: str, _sub_path: str, _first_position: int = 1,
+                _english_variants: List[str] = None) -> List[str]:
+    return marker_issues(source_value, loc_value)
+
+
 def en_sibling_path(strings_path: str) -> str:
     """en.lproj sibling of a <locale>.lproj/<name>.strings path."""
     parent = os.path.dirname(os.path.dirname(strings_path))
@@ -155,7 +234,7 @@ def en_sibling_path(strings_path: str) -> str:
 # .strings
 # =============================================================================
 
-def check_strings_file(path: str, only_changed_keys=None) -> List[Finding]:
+def check_strings_file(path: str, only_changed_keys=None, rule: Rule = marker_rule) -> List[Finding]:
     locale_dir = os.path.basename(os.path.dirname(path))
     if locale_dir in ("en.lproj", "Base.lproj"):
         return []
@@ -171,7 +250,7 @@ def check_strings_file(path: str, only_changed_keys=None) -> List[Finding]:
             continue
         if key not in english:
             continue
-        issues = marker_issues(english[key], value)
+        issues = rule(english[key], value, "")
         if issues:
             findings.append((key, path, locale, issues))
     return findings
@@ -181,7 +260,41 @@ def check_strings_file(path: str, only_changed_keys=None) -> List[Finding]:
 # .xcstrings
 # =============================================================================
 
-def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None) -> List[Finding]:
+def unescape_strings_value(value: str) -> str:
+    escapes = {'n': '\n', 't': '\t', 'r': '\r', '"': '"', '\\': '\\'}
+    return re.sub(r'\\(u[0-9a-fA-F]{4}|U[0-9a-fA-F]{4}|.)',
+                  lambda m: chr(int(m.group(1)[1:], 16)) if len(m.group(1)) == 5 else escapes.get(m.group(1), m.group(1)),
+                  value)
+
+
+def plist_strings(value) -> Set[str]:
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, dict):
+        return set().union(*[plist_strings(v) for v in value.values()]) if value else set()
+    return set()
+
+
+def legacy_translations(catalog_path: str, locales: List[str]) -> Dict[str, Dict[str, Set[str]]]:
+    """The base branch's .strings and .stringsdict translations for a catalog that replaced them in this PR."""
+    parent, table = os.path.dirname(catalog_path), os.path.splitext(os.path.basename(catalog_path))[0]
+    files = {locale: [os.path.join(parent, f"{locale}.lproj", f"{table}{suffix}") for suffix in (".strings", ".stringsdict")]
+             for locale in locales}
+    base = get_files_content_at_base([file for pair in files.values() for file in pair])
+    translations: Dict[str, Dict[str, Set[str]]] = {}
+    for locale, (strings_file, stringsdict_file) in files.items():
+        values = translations.setdefault(locale, {})
+        for key, value in parse_strings_file(base.get(strings_file, "")).items():
+            values.setdefault(unescape_strings_value(key), set()).add(unescape_strings_value(value))
+        for key, entry in parse_stringsdict_file_full(base.get(stringsdict_file, "")).items():
+            values.setdefault(key, set()).update(plist_strings(entry))
+    return translations
+
+
+def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None, rule: Rule = marker_rule,
+                         recheck_on_source_change: bool = True,
+                         carried_over: Dict[str, Dict[str, Set[str]]] = None,
+                         localization_rule: Optional[LocalizationRule] = None) -> List[Finding]:
     source_lang = new_data.get("sourceLanguage", "en")
     findings: List[Finding] = []
     old_strings = (old_data or {}).get("strings", {})
@@ -199,23 +312,40 @@ def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None) -> Li
         # source-only marker edit now mismatches the untouched translations.
         old_source_leaves = (flatten_localization(old_locs.get(source_lang, {}))
                              if source_lang in old_locs else {"": key})
-        source_changed = old_data is not None and old_source_leaves != source_leaves
+        source_changed = recheck_on_source_change and old_data is not None and old_source_leaves != source_leaves
         for locale, loc_entry in localizations.items():
             if locale == source_lang:
                 continue
             new_leaves = flatten_localization(loc_entry)
             old_leaves = flatten_localization(old_locs.get(locale, {})) if old_data is not None else {}
+            old_states = flatten_localization(old_locs.get(locale, {}), field="state")
+            approved = {sub_path for sub_path, state in flatten_localization(loc_entry, field="state").items()
+                        if state == "translated" and old_states.get(sub_path, "translated") != "translated"}
+            if localization_rule and (old_data is None or source_changed or approved
+                                      or without_states(old_locs.get(locale)) != without_states(loc_entry)):
+                issues = localization_rule(loc_entry, localizations.get(source_lang, {}))
+                if issues:
+                    findings.append((key, path, locale, issues))
+            rebound = substitution_bindings(loc_entry) != substitution_bindings(old_locs.get(locale))
             for sub_path, loc_value in new_leaves.items():
-                if old_data is not None and not source_changed and old_leaves.get(sub_path) == loc_value:
+                if old_data is not None and not source_changed and not rebound and sub_path not in approved \
+                        and old_leaves.get(sub_path) == loc_value:
                     continue
-                # Only compare leaves the source has at the same subpath. No
-                # top-level fallback: a locale plural category the source lacks
-                # (e.g. Russian "many" vs English "one/other") would otherwise be
-                # compared against the source's top-level unit and falsely flagged.
-                source_value = source_leaves.get(sub_path)
+                if loc_value in (carried_over or {}).get(locale, {}).get(key, set()):
+                    continue
+                source_value, english_variants = english_counterparts(sub_path, source_leaves)
                 if source_value is None:
                     continue
-                issues = marker_issues(source_value, loc_value)
+                english_localization = localizations.get(source_lang, {})
+                position = argument_position(english_localization, sub_path) or argument_position(loc_entry, sub_path) or 1
+                english_substitution = substitution_at(english_localization, sub_path)
+                declared = english_substitution and declared_argument(english_substitution.get("argNum"),
+                                                                      english_substitution.get("formatSpecifier"))
+                if declared and english_variants and plural_group(sub_path):
+                    english_variants = english_variants + [declared]
+                issues = rule(bind_substitutions(source_value, english_localization),
+                              bind_substitutions(loc_value, loc_entry), sub_path, position,
+                              [bind_substitutions(value, english_localization) for value in english_variants])
                 if issues:
                     display_key = f"{key} [{sub_path}]" if sub_path else key
                     findings.append((display_key, path, locale, issues))
@@ -226,8 +356,9 @@ def check_xcstrings_data(new_data: Dict, path: str, old_data: Dict = None) -> Li
 # Modes
 # =============================================================================
 
-def check_changed(platform: str) -> List[Finding]:
-    """PR mode: keys changed vs the base branch, plus every locale of any key
+def check_changed(platform: str, rule: Rule = marker_rule, recheck_on_source_change: bool = True,
+                  localization_rule: Optional[LocalizationRule] = None) -> List[Finding]:
+    """PR mode: keys changed vs the base branch, plus, with recheck_on_source_change, every locale of any key
     whose English source changed — a source-only marker edit must re-check the
     existing (unchanged) translations against the new source."""
     paths = get_search_paths(platform)
@@ -259,9 +390,9 @@ def check_changed(platform: str) -> List[Finding]:
             loc_old = parse_strings_file(base.get(loc_path, ""))
             loc_new = parse_strings_file(read_file(loc_path))
             loc_changed = {k for k, v in loc_new.items() if loc_old.get(k) != v}
-            keys = source_changed | loc_changed
+            keys = (source_changed if recheck_on_source_change else set()) | loc_changed
             if keys:
-                findings.extend(check_strings_file(loc_path, only_changed_keys=keys))
+                findings.extend(check_strings_file(loc_path, only_changed_keys=keys, rule=rule))
 
     # ---- .xcstrings ----
     xcstrings_files = get_changed_files([".xcstrings"], paths)
@@ -269,12 +400,21 @@ def check_changed(platform: str) -> List[Finding]:
     for path in xcstrings_files:
         new_data = parse_xcstrings(read_file(path))
         old_data = parse_xcstrings(base_xc.get(path, ""))
-        findings.extend(check_xcstrings_data(new_data, path, old_data=old_data))
+        carried_over = None
+        if not base_xc.get(path):
+            locales = sorted({locale for entry in new_data.get("strings", {}).values()
+                              for locale in entry.get("localizations", {})})
+            carried_over = legacy_translations(path, locales)
+        findings.extend(check_xcstrings_data(new_data, path, old_data=old_data, rule=rule,
+                                             recheck_on_source_change=recheck_on_source_change,
+                                             carried_over=carried_over,
+                                             localization_rule=localization_rule))
 
     return findings
 
 
-def check_all(platform: str) -> List[Finding]:
+def check_all(platform: str, rule: Rule = marker_rule,
+              localization_rule: Optional[LocalizationRule] = None) -> List[Finding]:
     """Audit mode: every string in the platform."""
     findings: List[Finding] = []
     for root_path in get_search_paths(platform):
@@ -284,9 +424,10 @@ def check_all(platform: str) -> List[Finding]:
             for filename in filenames:
                 full = os.path.join(dirpath, filename)
                 if filename.endswith(".strings"):
-                    findings.extend(check_strings_file(full))
+                    findings.extend(check_strings_file(full, rule=rule))
                 elif filename.endswith(".xcstrings"):
-                    findings.extend(check_xcstrings_data(parse_xcstrings(read_file(full)), full))
+                    findings.extend(check_xcstrings_data(parse_xcstrings(read_file(full)), full, rule=rule,
+                                                         localization_rule=localization_rule))
     return findings
 
 

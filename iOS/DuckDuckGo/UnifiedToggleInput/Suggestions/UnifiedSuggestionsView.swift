@@ -27,6 +27,7 @@ struct UnifiedSuggestionsView: View {
 
     @ObservedObject var viewModel: UnifiedSuggestionsViewModel
     let isAddressBarAtBottom: Bool
+    var placesEscapeHatchAboveInput = false
     let favoritesPresentation: FocusedFavoritesPresentation
     var usesScrollableEscapeHatch = true
     var usesRedesignedNewTabPageLayout = false
@@ -50,6 +51,7 @@ struct UnifiedSuggestionsView: View {
         // UIKit already bounds this host with its keyboard layout guide. Keep container
         // safe areas and the input-bar inset, without a second SwiftUI keyboard adjustment.
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .environment(\.followsNewTabPageTheme, usesSuggestionCardSurface)
     }
 
     /// On a fire tab every non-typing state is the full fire screen — favorites/recents/logo never show
@@ -74,11 +76,18 @@ struct UnifiedSuggestionsView: View {
     /// The page draws its own escape hatch while it shows the search modules.
     private var showsFocusedLayerEscapeHatch: Bool { !showsRedesignedSearchModules || embedsRedesignedModules }
 
+    /// The NTP card surface and theme only fit over the New Tab Page, not a web page.
+    private var usesSuggestionCardSurface: Bool { usesRedesignedNewTabPageLayout && !embedsRedesignedModules }
+
     private var embeddedModules: RedesignedFocusedSearchModulesView.EmbeddedModules? {
         guard embedsRedesignedModules else { return nil }
         return .init(favoritesModel: favoritesPresentation.viewController?.favoritesModel,
                      messagesModel: favoritesPresentation.viewController?.messagesModel,
                      isVisible: showsRedesignedSearchModules)
+    }
+
+    private var showsRecentChatsList: Bool {
+        usesScrollableEscapeHatch && mode == .aiChat && !viewModel.content.isDuckAIWelcome
     }
 
     /// The active typing states (the search / duck.ai suggestion lists); recents and empty states aren't.
@@ -95,11 +104,14 @@ struct UnifiedSuggestionsView: View {
             listLayer
             if usesRedesignedNewTabPageLayout {
                 RedesignedFocusedSearchModulesView(embeddedModules: embeddedModules,
-                                                   recentChats: usesScrollableEscapeHatch && mode == .aiChat ? viewModel.listViewModel(for: .recents) : nil,
+                                                   recentChats: showsRecentChatsList ? viewModel.listViewModel(for: .recents) : nil,
                                                    escapeHatch: escapeHatch,
                                                    showsEscapeHatch: showsFocusedLayerEscapeHatch,
                                                    syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,
                                                    isAddressBarAtBottom: isAddressBarAtBottom,
+                                                   placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
+                                                   isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
+                                                   cardRide: viewModel.cardRide,
                                                    contentTopInset: viewModel.contentTopInset,
                                                    usesScrollableEscapeHatch: usesScrollableEscapeHatch,
                                                    // The hidden hatch has no logo to place, so it reports no geometry.
@@ -125,7 +137,24 @@ struct UnifiedSuggestionsView: View {
                     .transition(.identity)
                     .modifier(FocusedContentDismissFade(isFadingOut: usesScrollableEscapeHatch && viewModel.isFadingOut))
             }
+            if viewModel.content.isDuckAIWelcome && !viewModel.isFireTab {
+                duckAIWelcome
+            }
         }
+    }
+
+    /// Stacks the page's sections, the escape hatch included, above a bottom card, whichever page sits behind.
+    private var duckAIWelcome: some View {
+        DuckAIWelcomeStackView(syncPromo: syncPromo,
+                               messagesModel: favoritesPresentation.viewController?.messagesModel,
+                               escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
+                               showsEscapeHatch: showsFocusedLayerEscapeHatch,
+                               isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
+                               usesRedesignedEscapeHatch: usesRedesignedNewTabPageLayout,
+                               inputBottomClearance: viewModel.inputBottomClearance,
+                               welcomeBand: viewModel.welcomeBand,
+                               cardRide: viewModel.cardRide)
+            .modifier(FocusedContentDismissFade(isFadingOut: viewModel.isFadingOut))
     }
 
     /// Favorites wait for a logo leaving on a mode switch to fade out; otherwise they show and hide at once,
@@ -163,7 +192,10 @@ struct UnifiedSuggestionsView: View {
                                isVisible: isShowingList,
                                isFadingOut: viewModel.isFadingOut,
                                animatesAppearance: !usesScrollableEscapeHatch || usesRedesignedNewTabPageLayout,
-                               usesCardSurface: usesRedesignedNewTabPageLayout)
+                               usesCardSurface: usesSuggestionCardSurface)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: isAddressBarAtBottom ? viewModel.listTopClearance : 0)
+            }
             .if(usesScrollableEscapeHatch) {
                 $0.safeAreaInset(edge: .top, spacing: 0) {
                     Color.clear.frame(height: viewModel.contentTopInset)

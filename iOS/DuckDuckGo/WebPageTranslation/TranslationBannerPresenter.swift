@@ -45,21 +45,30 @@ final class TranslationBannerPresenter {
     private enum Constants {
         static let horizontalMargin: CGFloat = 24
         static let verticalMargin: CGFloat = 8
+        static let autoDismissDelayDefault: TimeInterval = 5
     }
 
     private let appSettings: AppSettings
-    private let autoDismissDelay: TimeInterval
+    /// Read each time the offer is shown, so a remote config change applies to the next banner.
+    private let autoDismissDelay: @MainActor () -> TimeInterval
     private let translatedDismissDelay: TimeInterval
     private let isVoiceOverRunning: @MainActor () -> Bool
 
     private var hostingController: UIViewController?
     private var model: BannerModel?
     private var autoDismissTask: Task<Void, Never>?
+    private var visibleBannerCount = 0 {
+        didSet {
+            guard (oldValue > 0) != isVisible else { return }
+            onVisibilityChanged?(isVisible)
+        }
+    }
     /// Called when an offer closes without translating, by the user or by timing out; not when code dismisses it.
     var onOfferDismissed: ((WebPageTranslationPixel.DismissReason) -> Void)?
+    var onVisibilityChanged: ((Bool) -> Void)?
 
     init(appSettings: AppSettings,
-         autoDismissDelay: TimeInterval = 5,
+         autoDismissDelay: @escaping @MainActor () -> TimeInterval = { Constants.autoDismissDelayDefault },
          translatedDismissDelay: TimeInterval = 1,
          isVoiceOverRunning: @escaping @MainActor () -> Bool = { UIAccessibility.isVoiceOverRunning }) {
         self.appSettings = appSettings
@@ -98,6 +107,9 @@ final class TranslationBannerPresenter {
         hostingController != nil
     }
 
+    /// Includes banners that are still on screen during their dismissal animation.
+    var isVisible: Bool { visibleBannerCount > 0 }
+
     /// - Parameters:
     ///   - addressBar: the bar the banner sits under (bar at the top) or above (bar at the bottom).
     ///   - onTranslate: called when the user taps Translate; the banner stays for the caller to update or dismiss.
@@ -106,6 +118,8 @@ final class TranslationBannerPresenter {
                  in host: UIViewController,
                  nextTo addressBar: UIView,
                  onTranslate: @escaping () -> Void = {}) {
+        // Keep other prompts suspended when replacing a banner in the same update.
+        visibleBannerCount += 1
         dismiss(animated: false)
 
         let model = BannerModel(state: state)
@@ -282,10 +296,11 @@ final class TranslationBannerPresenter {
         nextToBarConstraint = nil
         clearOfChromeConstraint = nil
 
-        let remove = {
+        let remove = { [weak self] in
             controller.willMove(toParent: nil)
             controller.view.removeFromSuperview()
             controller.removeFromParent()
+            self?.visibleBannerCount -= 1
         }
         if animated {
             disappear(controller.view, model: model, dragOffset: dragOffset, completion: remove)
@@ -324,7 +339,7 @@ final class TranslationBannerPresenter {
         let delay: TimeInterval
         let staysForVoiceOver: Bool
         switch model?.state {
-        case .offer: (delay, staysForVoiceOver) = (autoDismissDelay, true)
+        case .offer: (delay, staysForVoiceOver) = (autoDismissDelay(), true)
         case .translated: (delay, staysForVoiceOver) = (translatedDismissDelay, false)
         case .downloading, .translating, nil: return
         }

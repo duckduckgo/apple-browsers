@@ -15,6 +15,9 @@ evidence, no verdict.
 
 ## 0. Before you start
 
+- **Check that the skill can verify it.** Not verifiable yet: Personal Information Removal, Subscriptions,
+  Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
+  file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
 - **Ask the user where to run it**, unless they already said:
   - **In a VM** (`--target vm`, or `vm-1`/`vm-2`): never touches their screen. Offer it when one is set up
     (`ssh vm-1 true` works); otherwise mention `VM-SETUP.md` once.
@@ -43,7 +46,10 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 **Copy the closest example.** `examples/` are worked proofs of the harness, kept passing, not recipes:
 `t1_launch_doctor`, `t2_tabs` (Cmd+T, Cmd+W, tab count), `t3_fixture_page` (local page, no live service),
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
-`t7_duckai_sidebar` (see `features/`). The docstring is the claim
+`t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
+`t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
+from a local server), `t13_onboarding` (Reset Onboarding, the Welcome flow), `t14_contextual_onboarding` (the dialogs
+after it) (see `features/`), `t15_relaunch` (`relaunch()`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
@@ -51,28 +57,38 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 back, recorded and undone after the proof. Appearance: a VM's system setting, and every VM run starts light; on this
 Mac, the app's own theme setting, and an undeclared run keeps the engineer's.
 
+**Defaults.** For state the app reads only at launch and no flag or setting reaches, declare
+`DEFAULTS = {"key": True}` (bool, whole number or string): each is written to the app's defaults before the build
+launches it, noted in the report, and deleted at cleanup. On this Mac that is the engineer's Debug app: a value they
+had set for the key is gone after the run.
+
 `prove` reserves the VM, pins `FLAGS`, builds (incremental; uncommitted edits included), launches as an internal user
 (en-US by default), skips onboarding in a VM, runs `doctor`, runs the proof, takes `final.png`, writes the logs and
 `report.md`, and always cleans up: on pass, fail and Ctrl-C. A proof is throwaway: it stays with its evidence,
 never in the repo (only `examples/` are kept).
 
 What `mac` gives you (`scripts/harness.py`):
-- **Act:** `press(target)` (AX press), `click(target)` (real click), `type(text)`, `key("cmd+t")`. A target is an AX
+- **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`
+  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
-- **Read:** `find(target)`, `tab_count()` (the front window's), `url()`.
-- **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `eventually(what, fn)`, `check(what, ok)`.
+- **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.
+- **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `expect_vpn(on)`, `eventually(what, fn)`,
+  `check(what, ok)`.
 - **Telemetry:** `mark()` right before the action, then `expect_pixel(name, params=)`, `expect_no_pixel(name)`,
   `expect_wide_event(feature, status=)`. Name a pixel as it fires: a `.daily` one fires as `<name>_daily`, so a
   negative check on the plain name can't fail. Pick a negative check the action could plausibly trigger.
-- **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`.
+- **Relaunch:** `relaunch()` quits via the app menu (`force=True`: SIGKILL), reopens the same build, settings and
+  data; returns the pid. Pixels (not launch ones) and `app.log` follow it; `mark()` after. Onboarding isn't skipped.
+  VM only: on `mac` the recording stops at quit.
+- **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
+  (bring the app back to the front after another app took it, such as a page it opened in the default browser).
 
 Proof rules:
 - Act through the user's path: menus, clicks, shortcuts. `url()` reads back; `navigate` sets up; neither
   stands in for the action under proof. Never debug setters or internal URLs.
 - Pin every flag the behavior depends on. Never rely on the live privacy configuration.
 - Select pixels by name and order, never by the params you expect. `Skipped` is not `Fired`.
-- Shortcuts inside an `NSPopover` (Esc, Return) only fire when its window is key: test them explicitly.
 
 **Fixture pages and LIVE.** Prefer a local page to a live site: `mac.navigate(mac.fixture_url(mac.token("x")))`
 (`AUTOMATION = True`) opens `fixture/index.html`, served for this run only on 127.0.0.1 (in a VM, via an ssh tunnel to
@@ -117,8 +133,8 @@ and `recording.mp4`, from after launch to `final.png`: a VM's whole screen, or o
 cut where another app came in front or the window moved, resized or closed (Problems: "cut short"). It is re-encoded to at
 most 2048 pixels wide, 30 fps and 3 Mbit/s (`scripts/shrink.swift`), about 20 MB a minute, so it uploads. `prove --no-video` turns it off; the report says so.
 
-`report.md` is one PR verification scenario: **Verified** (the docstring), **Evidence**, **Outcome** (label,
-passed, failed, problems, warnings, notes), **Details** (revision, build and running binary, target and its
+`report.md` is one PR verification scenario: **Verified** (the docstring), **Evidence**, **Outcome**
+(label, passed, failed, problems, warnings, notes), **Details** (revision, build and running binary, target and its
 macOS, flags, conditions, rerun), **Unverified**. The verdict comes from what ran, by fixed rules:
 - **PASS** (exit 0): at least one passing check, no failing check, the app still running at the end.
 - **FAIL** (exit 1): a check failed, or the app was gone at the end.
@@ -146,7 +162,7 @@ The low-level layer `prove` calls, for finding ids and trying steps before writi
 ```
 S=.agents/skills/verify-macos-browser/scripts/verify.sh
 $S vm <topic> [vm-1|vm-2|auto]; $S flag <topic> <Case> on|off; $S build <topic> . [--automation]
-$S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|type|key …; $S shot <topic> <name>; $S record <topic> start|stop
+$S relaunch <topic> [--force]; $S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|drag|type|key …; $S shot <topic> <name>; $S record <topic> start|stop
 $S mark|expect-pixel|expect-no-pixel|expect-wide-event <topic> …; $S web <topic> url; $S cleanup <topic>
 ```
 
@@ -160,8 +176,8 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 ## Trust guarantees (keep them)
 
 - The build is this source: `doctor` refuses a changed source or binary, or an older process.
-- Missing, ambiguous (unless `nth=`), disabled and off-window targets are refused; typing with nothing focused that
-  takes text is refused; a refused action changes nothing.
+- Missing, ambiguous (unless `nth=`), disabled, off-window and covered targets are refused; typing with nothing
+  focused that takes text is refused; a refused action changes nothing.
 - Nothing is read or acted on while the app isn't running and in front (`APP NOT RUNNING`, `NOT FRONTMOST`), so
   "gone" can't pass on a crashed app or a popover closed by losing the front.
 - Every action reports whether it changed the accessibility tree; no-ops are listed under Warnings.
@@ -172,21 +188,22 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 Changed the harness, `verify.sh`, `vhelp.py` or `ax.swift`? Run `tests/`, then
 `$V prove .agents/skills/verify-macos-browser/tests/must_fail.py --target vm-1` (PASS: every refusal it covers still refuses;
 the `--base` refusals are covered by `tests/test_base.py`),
-then each `examples/*.py` must PASS.
+then each `examples/*.py` must PASS (t12: `selftest --vpn`).
 
 ## Running in a VM
 
 - `vm` reserves a free VM (a lock per VM in `~/.ddg-verify-macos/.vm-locks/`), resets the app, its data,
-  Downloads, pasteboard (keychain kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
-- `build` compiles here (one build at a time), copies the app with `tar`, checks its hashes, launches it in the VM
-  and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding). Pixels stream back over ssh.
+  Downloads, pasteboard (keychain and VPN groups kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
+- `build` compiles here (one build at a time), copies the app with `tar` to `/Applications`, checks its
+  hashes, launches it in the VM and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding).
+  Pixels stream back over ssh.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
-- `NOT LAUNCHED` in a VM is usually AMFI: the app isn't signed with Developer ID (see Signing).
+- `NOT LAUNCHED` in a VM is usually AMFI: a signature the VM refuses (see Signing).
   `NOT READY` with no window: a keychain dialog waits in the VM (VM-SETUP.md step 4).
 
 ## Signing
 
-`build` uses the **CI** configuration, not Debug: a debug build (`DEBUG` in the app target, `.debug` bundle id and
+`build` uses the **CI** configuration (Debug: below): a debug build (`DEBUG` in the app target, `.debug` bundle id and
 app groups, the same app data as Debug) signed with Developer ID and the match profile
 `match Direct com.duckduckgo.macos.browser.debug macos`. That profile has no device list, so the app runs on any Mac
 and in any VM with no device registration. The build isn't notarized. It has no quarantine attribute (built here,
@@ -203,6 +220,8 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
   evaluated. So `build` uses its own `.build/DerivedData-verify` (the main checkout's, shared by worktrees), never
   Xcode's, and its first build is a full build. A build that compiles AppKitExtensions without `DEBUG` stops with
   `PACKAGES NOT DEBUG`: remove that DerivedData. Don't point `VERIFY_DERIVED_DATA` at one Xcode uses.
+- **Debug** (`CONFIGURATION = "Debug"`, when a feature's map asks) team-signs what CI signs ad hoc (the VPN's
+  system extension): register the VM (VM-SETUP.md step 7).
 
 ## Stop and ask the user
 
@@ -215,6 +234,5 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
 
 ## Feature map
 
-`features/` holds only maintained files, each with a fixed contract (see `features/README.md`); today Duck.ai's tab
-and sidebar. Update the
+`features/` holds only maintained files, each with a fixed contract; `features/README.md` lists them. Update the
 file when a run teaches something new about reaching or observing the feature.

@@ -104,9 +104,15 @@ extension URL {
         public static let duck = NavigationalScheme(rawValue: "duck")
         public static let mailto = NavigationalScheme(rawValue: "mailto")
         public static let webkitExtension = NavigationalScheme(rawValue: "webkit-extension")
+        public static let safariWebExtension = NavigationalScheme(rawValue: "safari-web-extension")
 
         public init(rawValue: String) {
             self.rawValue = rawValue
+        }
+
+        /// Whether pages under this scheme are web extension pages, matched case-insensitively.
+        public var isWebExtension: Bool {
+            [.webkitExtension, .safariWebExtension].contains(NavigationalScheme(rawValue: rawValue.lowercased()))
         }
 
         public func separated() -> String {
@@ -146,12 +152,7 @@ extension URL {
         self.scheme.map(NavigationalScheme.init(rawValue:))
     }
 
-    /// Checks if a URL is valid, using native logic.
-    ///
-    /// - Note: The logic differs slightly between unified (rust-library-based) and native validation.
-    ///         This property uses native prediction for backward compatibility. To use unified validation
-    ///         use `isValid(usingUnifiedLogic:)` instead.
-    ///
+    /// Checks the scheme and host without interpreting the URL as address bar input.
     public var isValid: Bool {
         guard let navigationalScheme else { return false }
 
@@ -162,23 +163,6 @@ extension URL {
         // This effectively allows file:// and External App Scheme URLs to be entered by user
         // Without this check single word entries get treated like domains
         return true
-    }
-
-    /// Checks if a URL is valid.
-    ///
-    /// - Parameters:
-    ///   - usingUnifiedLogic: a boolean value indicating whether to use unified URL predictor
-    ///                        or native validation logic.
-    ///
-    /// - Note: This function is added temporarily and will be removed when unified logic
-    ///         is fully rolled out on macOS and iOS.
-    ///
-    public func isValid(usingUnifiedLogic: Bool) -> Bool {
-        guard usingUnifiedLogic else {
-            return isValid
-        }
-        /// URL is valid if its string representation can be classified as a URL
-        return Self.makeUsingUnifiedLogic(trimmedAddressBarString: absoluteString) != nil
     }
 
     /// Check if location pointed by the URL is writable
@@ -192,28 +176,19 @@ extension URL {
         }
     }
 
-    static func makeUsingUnifiedLogic(trimmedAddressBarString: String) -> Self? {
-        try? Classifier.classify(input: trimmedAddressBarString).url
+    /// Returns the navigation URL, or passes a predicted search to the platform's search builder.
+    /// Omit the builder when only navigation is allowed. Classification failures never trigger a search.
+    public static func addressBarURL(from input: String, makeSearchURL: (String) -> URL? = { _ in nil }) -> URL? {
+        switch try? Classifier.classify(input: input) {
+        case .navigate(let url): return url
+        case .search(let query): return makeSearchURL(query)
+        case nil: return nil
+        }
     }
 
     // swiftlint:disable cyclomatic_complexity
-    /// Construct a URL from a text typed into the address bar.
-    ///
-    /// URL and URLComponents can't cope with emojis and international characters so this routine does some manual processing while trying to
-    /// retain the input as much as possible.
-    ///
-    /// - Parameters:
-    ///   - useUnifiedLogic: when `true`, this function switches to using a unified URL predictor and skips native logic.
-    ///                      This parameter is added temporarily and will be removed when unified logic is fully rolled out
-    ///                      on macOS and iOS.
-    public init?(trimmedAddressBarString: String, useUnifiedLogic: Bool = false) {
-        guard !useUnifiedLogic else {
-            guard let url = Self.makeUsingUnifiedLogic(trimmedAddressBarString: trimmedAddressBarString) else {
-                return nil
-            }
-            self = url
-            return
-        }
+    /// Parses a known URL using native scheme and international character handling, without search prediction.
+    public init?(trimmedAddressBarString: String) {
         var s = trimmedAddressBarString
 
         // Creates URL even if user enters one slash "/" instead of two slashes "//" after the hypertext scheme component

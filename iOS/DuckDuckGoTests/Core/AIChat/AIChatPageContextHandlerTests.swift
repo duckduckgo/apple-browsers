@@ -693,12 +693,19 @@ final class AIChatPageContextHandlerTests: XCTestCase {
                 .tooLarge(DocumentPageContextProvider.metadataContext(url: url, title: title, attachable: false))
             }
         )
+        var failures: [PageContextExtractionOutcome] = []
+        var failuresWhenContextArrived: [PageContextExtractionOutcome]?
+        let failureSink = handler.userReadFailurePublisher.sink { failures.append($0) }
+        let contextSink = handler.contextPublisher.dropFirst().sink { _ in failuresWhenContextArrived = failures }
 
         let received = await waitForNextPublishedContext(from: handler) {
             XCTAssertTrue(handler.triggerContextCollection(trigger: .userRequest))
         }
 
         XCTAssertNil(received)
+        XCTAssertEqual(failuresWhenContextArrived, [.prevented(PageContextExtractionOutcome.documentTooLargeCategory)])
+        failureSink.cancel()
+        contextSink.cancel()
         XCTAssertEqual(extractionPixels.calls.first?.outcome, .prevented(PageContextExtractionOutcome.documentTooLargeCategory))
     }
 
@@ -713,12 +720,19 @@ final class AIChatPageContextHandlerTests: XCTestCase {
             extractionPixelHandler: extractionPixels,
             makeDocumentContext: { _, _, _ in .unavailable }
         )
+        var failures: [PageContextExtractionOutcome] = []
+        var failuresWhenContextArrived: [PageContextExtractionOutcome]?
+        let failureSink = handler.userReadFailurePublisher.sink { failures.append($0) }
+        let contextSink = handler.contextPublisher.dropFirst().sink { _ in failuresWhenContextArrived = failures }
 
         let received = await waitForNextPublishedContext(from: handler) {
             XCTAssertTrue(handler.triggerContextCollection(trigger: .userRequest))
         }
 
         XCTAssertNil(received)
+        XCTAssertEqual(failuresWhenContextArrived, [.failure(.documentUnavailable)])
+        failureSink.cancel()
+        contextSink.cancel()
         XCTAssertEqual(extractionPixels.calls.first?.outcome, .failure(.documentUnavailable))
         XCTAssertEqual(extractionPixels.calls.first?.contextType, .pdf)
     }

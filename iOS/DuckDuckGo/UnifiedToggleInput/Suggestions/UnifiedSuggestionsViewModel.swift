@@ -72,6 +72,9 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     @Published private(set) var isLandscape = false
     @Published private(set) var escapeHatchPlacement: FocusedContentPlacement = .hidden
     @Published private(set) var embeddedEscapeHatchGeometry: EmbeddedEscapeHatchGeometry?
+    /// Hidden while the input card glides across the hatch's place.
+    @Published private(set) var isEscapeHatchHeld = false
+    @Published private(set) var cardRide = FocusedCardRide()
     var embeddedEscapeHatchFrame: CGRect? { embeddedEscapeHatchGeometry?.frame }
     var embeddedEscapeHatchDestinationFrame: CGRect? {
         embeddedEscapeHatchGeometry?.destinationFrame(contentTopInset: contentTopInset)
@@ -84,6 +87,11 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     /// moves in the same pass, and only when the chrome is actually close (never in Search).
     @Published var chromeInsetTop: CGFloat = 0 { didSet { updateLogoModeChange() } }
     @Published var contentTopInset: CGFloat = 0 { didSet { updateLogoModeChange() } }
+    /// Space a list below the screen top needs to clear its rounded corners, where the safe area does not.
+    @Published var listTopClearance: CGFloat = 0
+    /// How far a bottom input card reaches up from the host's bottom edge. Unlike the safe area, it never animates.
+    @Published var inputBottomClearance: CGFloat = 0
+    @Published var welcomeBand = DuckAIWelcomeBand()
     /// Floating chrome clearance comes from UIKit's keyboard-bounded host, independently of
     /// SwiftUI's transient coordinate origins during the omnibar handoff.
     @Published var logoViewportFrame: CGRect? { didSet { updateLogoModeChange() } }
@@ -147,7 +155,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     }
 
     private var isShowingDuckAIList: Bool {
-        content == .list(.duckAI) || content == .list(.recents)
+        content == .list(.duckAI) || content.showsRecentChats
     }
 
     private func reportDuckAISuggestionsShownIfNeeded(hasDuckAIRows: Bool) {
@@ -282,7 +290,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
 
     private static func sameCategory(_ lhs: UnifiedSuggestionsContentKind, _ rhs: UnifiedSuggestionsContentKind) -> Bool {
         switch (lhs, rhs) {
-        case (.list, .list), (.favorites, .favorites), (.logo, .logo): return true
+        case (.list, .list), (.favorites, .favorites), (.logo, .logo), (.duckAIWelcome, .duckAIWelcome): return true
         default: return false
         }
     }
@@ -344,6 +352,27 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
         setEmbeddedEscapeHatchGeometry(nil)
     }
 
+    /// Returns whether the hatch was showing, so the content's look changes.
+    func holdEscapeHatch() -> Bool {
+        let hidesShownHatch = escapeHatchPlacement != .hidden && !isEscapeHatchHeld
+        withoutAnimation { isEscapeHatchHeld = true }
+        return hidesShownHatch
+    }
+
+    /// The held hatch comes back riding in with the card, so the ride's fade-in is its reveal.
+    func rideWithCard(_ glide: FocusedCardGlide) {
+        withoutAnimation { isEscapeHatchHeld = false }
+        withAnimation(FocusedCardMover.glideAnimation) {
+            cardRide = FocusedCardRide(count: cardRide.count + 1, travel: glide.travel)
+        }
+    }
+
+    private func withoutAnimation(_ changes: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, changes)
+    }
+
     func setEmbeddedEscapeHatchGeometry(_ geometry: EmbeddedEscapeHatchGeometry?) {
         guard geometry == nil || escapeHatchPlacement == .embedded else { return }
         let geometry = geometry.flatMap { $0.frame.isEmpty ? nil : $0 }
@@ -364,7 +393,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
         switch kind {
         case .search:
             return listViewModel
-        case .recents where content != .list(.recents):
+        case .recents where !content.showsRecentChats:
             return emptyListViewModel
         case .duckAI, .recents:
             return duckAIListViewModel ?? emptyListViewModel

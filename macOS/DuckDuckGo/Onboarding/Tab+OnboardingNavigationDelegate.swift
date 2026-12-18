@@ -24,9 +24,14 @@ extension OnboardingNavigationDelegate {
 
     /// Opens the purchase page tagged with the onboarding-upsell origin. The service environment is
     /// left at the default, matching every other macOS purchase-URL call site.
-    func navigateToSubscriptionUpsellPurchasePage() {
-        guard let url = SubscriptionURL.purchaseURLComponentsWithOrigin(
-            SubscriptionFunnelOrigin.onboardingSubscriptionUpsell.rawValue
+    func navigateToSubscriptionUpsellPurchasePage(variant: SubscriptionUpsellVariant) {
+        let featurePage: String? = switch variant {
+        case .standard: nil
+        case .duckAI: SubscriptionURL.FeaturePage.duckai
+        }
+        guard let url = SubscriptionURL.purchaseURLComponentsWithOriginAndFeaturePage(
+            origin: SubscriptionFunnelOrigin.onboardingSubscriptionUpsell.rawValue,
+            featurePage: featurePage
         )?.url else { return }
         navigateFromOnboardingInNewTab(to: url)
     }

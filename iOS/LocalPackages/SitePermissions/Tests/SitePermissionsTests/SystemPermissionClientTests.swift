@@ -60,6 +60,29 @@ final class SystemPermissionClientTests: XCTestCase {
         XCTAssertEqual(microphoneState, .denied)
     }
 
+    func testMediaAuthorizationRemainsInProgressUntilBothRequestsComplete() async throws {
+        let requested = expectation(description: "Camera and microphone requested")
+        requested.expectedFulfillmentCount = 2
+        var completions = [AVMediaType: @Sendable (Bool) -> Void]()
+        let client = makeClient(requestAccess: { mediaType, completion in
+            completions[mediaType] = completion
+            requested.fulfill()
+        })
+
+        let camera = Task { await client.requestAuthorization(for: .camera) }
+        let microphone = Task { await client.requestAuthorization(for: .microphone) }
+        await fulfillment(of: [requested], timeout: 1)
+        XCTAssertTrue(client.isAuthorizationRequestInProgress)
+
+        try XCTUnwrap(completions[.video])(true)
+        _ = await camera.value
+        XCTAssertTrue(client.isAuthorizationRequestInProgress)
+
+        try XCTUnwrap(completions[.audio])(false)
+        _ = await microphone.value
+        XCTAssertFalse(client.isAuthorizationRequestInProgress)
+    }
+
     func testWhenLocationAuthorizationAndUpdatesAreRequestedThenOneManagerHandlesBoth() async {
         let manager = MockLocationManager()
         let authorizationRequested = expectation(description: "Location authorization requested")
@@ -74,11 +97,13 @@ final class SystemPermissionClientTests: XCTestCase {
         let authorizationTask = Task { await client.requestAuthorization(for: .location) }
         await fulfillment(of: [authorizationRequested], timeout: 1.0)
         XCTAssertEqual(manager.requestAuthorizationCallCount, 1)
+        XCTAssertTrue(client.isAuthorizationRequestInProgress)
 
         manager.authorizationStatusValue = .authorizedWhenInUse
         manager.delegate?.locationManagerDidChangeAuthorization?(manager)
         let authorizationState = await authorizationTask.value
         XCTAssertEqual(authorizationState, .authorized)
+        XCTAssertFalse(client.isAuthorizationRequestInProgress)
 
         manager.delegate?.locationManager?(manager, didUpdateLocations: [expectedLocation])
         client.removeLocationUpdateHandler(updateHandler)

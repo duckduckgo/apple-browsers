@@ -81,7 +81,11 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             featureFlagger: MockFeatureFlagger()
         )
 
-        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(), subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
+        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(),
+                                                          subscriptionDataReporter: MockSubscriptionDataReporter(),
+                                                          isStillOnboarding: { false },
+                                                          promoGate: ActivationPromoGate(),
+                                                          promptExposureReporter: MockPromptExposureReporter())
         let tabsModel = TabsModel(desktop: true)
         tutorialSettingsMock = MockTutorialSettings(hasSeenOnboarding: false)
         contextualOnboardingLogicMock = ContextualOnboardingLogicMock()
@@ -189,6 +193,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 appSettings: AppSettingsMock(),
                 previewsSource: MockTabPreviewsSource(),
                 tabManager: tabManager,
+                downloadManager: DownloadManager(),
                 syncPausedStateManager: CapturingSyncPausedStateManager(),
                 subscriptionDataReporter: subscriptionDataReporter,
                 contextualOnboardingLogic: self.contextualOnboardingLogicMock,
@@ -209,8 +214,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 websiteDataManager: self.mockWebsiteDataManager,
                 maliciousSiteProtectionPreferencesManager: MockMaliciousSiteProtectionPreferencesManager(),
                 aiChatSettings: aiChatSettings,
-                aiChatAddressBarExperience: AIChatAddressBarExperience(featureFlagger: featureFlagger,
-                                                                       aiChatSettings: aiChatSettings),
+                aiChatAddressBarExperience: AIChatAddressBarExperience(aiChatSettings: aiChatSettings),
                 themeManager: MockThemeManager(),
                 keyValueStore: self.keyValueStore,
                 customConfigurationURLProvider: MockCustomURLProvider(),
@@ -265,8 +269,11 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             remoteMessagingStore: ActivationRemoteMessagingStore(message: makeRemoteMessage(id: "message")),
             subscriptionDataReporter: MockSubscriptionDataReporter(),
             isStillOnboarding: { false },
+            promoGate: ActivationPromoGate(),
             promptExposureReporter: MockPromptExposureReporter()
         )
+        configuration.prepareForNTP(openedAfterIdle: false)
+        XCTAssertFalse(configuration.homeMessages.isEmpty)
         let host = makeHost(configuration)
 
         host.loadViewIfNeeded()
@@ -284,6 +291,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             remoteMessagingStore: ActivationRemoteMessagingStore(message: makeRemoteMessage(id: "message")),
             subscriptionDataReporter: MockSubscriptionDataReporter(),
             isStillOnboarding: { false },
+            promoGate: ActivationPromoGate(),
             promptExposureReporter: MockPromptExposureReporter()
         )
         let host = makeHost(configuration)
@@ -322,7 +330,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(tray.eligibilityRequests.contains(.autocomplete(query: query)))
     }
 
-    func testWhenSuggestionTrayActivatesThenPromoPreparationRespectsCoordinationMode() throws {
+    func testWhenSuggestionTrayActivatesThenRemoteMessageIsPreparedBeforeEligibility() throws {
         let websiteURL = try XCTUnwrap(URL(string: "https://example.com"))
         let message = RemoteMessageModel(
             id: "message",
@@ -332,25 +340,6 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             exclusionRules: [],
             isMetricsEnabled: false
         )
-        let legacyStore = ActivationRemoteMessagingStore(message: message)
-        let legacyConfiguration = HomePageConfiguration(
-            remoteMessagingStore: legacyStore,
-            subscriptionDataReporter: MockSubscriptionDataReporter(),
-            isStillOnboarding: { false },
-            promptExposureReporter: MockPromptExposureReporter()
-        )
-        let legacyHost = makeHost(legacyConfiguration)
-        let legacyTray = makeSuggestionTraySpy(for: legacyHost, websiteURL: websiteURL)
-        legacyHost.suggestionTrayController = legacyTray
-        let legacyMessagesBeforeFocus = legacyConfiguration.homeMessages
-        legacyStore.resetFetches()
-
-        legacyHost.onTextFieldWillBeginEditing(legacyHost.viewCoordinator.omniBar.barView, tapped: false)
-
-        XCTAssertEqual(legacyTray.eligibilityRequests, [.favorites])
-        XCTAssertTrue(legacyStore.fetchedTriggerFilters.isEmpty)
-        XCTAssertEqual(legacyConfiguration.homeMessages, legacyMessagesBeforeFocus)
-
         let coordinatedStore = ActivationRemoteMessagingStore(message: message)
         let gate = ActivationPromoGate()
         let coordinatedConfiguration = HomePageConfiguration(
@@ -653,6 +642,41 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(result)
     }
 
+    func testMarkingDownloadsSeenKeepsTheToolbarTipDotUntilThePageChanges() throws {
+        let host = makeHost(sut.homePageConfiguration)
+        let featureFlagger = try XCTUnwrap(host.featureFlagger as? MockFeatureFlagger)
+        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        let url = try XCTUnwrap(URL(string: "https://example.com/archive.zip"))
+        let response = URLResponse(url: url, mimeType: "application/zip", expectedContentLength: 1, textEncodingName: nil)
+        _ = try XCTUnwrap(host.downloadManager.makeDownload(response: response, temporary: false))
+        let page = try XCTUnwrap(URL(string: "about:blank"))
+        host.tabManager.currentTabsModel.currentTab?.link = Link(title: nil, url: page)
+        host.loadInitialViewIfNeeded(drawsIdleReturnNewTabPage: false)
+        let tab = try XCTUnwrap(host.currentTab)
+        let button = host.viewCoordinator.menuToolbarButton
+        let unreadDownloadIcon = try XCTUnwrap(button.configuration?.image)
+
+        tab.toolbarMenuTipDidPresent()
+        host.downloadManager.markAllDownloadsSeen()
+        XCTAssertEqual(button.configuration?.image, unreadDownloadIcon)
+
+        tab.webView(tab.webView, didStartProvisionalNavigation: nil)
+        XCTAssertNotEqual(button.configuration?.image, unreadDownloadIcon)
+    }
+
+    func testToolbarTipsWaitForLinearAndContextualOnboardingToFinish() throws {
+        let daxDialogs = try XCTUnwrap(sut.daxDialogsManager as? MockDaxDialogsManager)
+        daxDialogs.hasSeenOnboarding = true
+        XCTAssertFalse(sut.hasCompletedBrowserOnboarding)
+
+        daxDialogs.hasSeenOnboarding = false
+        sut.markOnboardingSeen()
+        XCTAssertFalse(sut.hasCompletedBrowserOnboarding)
+
+        daxDialogs.hasSeenOnboarding = true
+        XCTAssertTrue(sut.hasCompletedBrowserOnboarding)
+    }
+
     func testWhenAddFavouriteIsCalled_ThenItShouldEnableAddFavouriteFlowOnContextualOnboardingLogic() {
         // GIVEN
         contextualOnboardingLogicMock.canStartFavoriteFlow = true
@@ -721,7 +745,6 @@ private final class SuggestionTrayEligibilitySpy: SuggestionTrayViewController {
 
 @MainActor
 private final class ActivationPromoGate: PromoGating {
-    let mode = PromoCoordinationMode.coordinated
     private let arbiter = PromoQueueLeaseArbiter()
     private let cooldownPolicy = MockPromoQueueCooldownPolicy()
     private(set) var acquiredMessageIDs: [String] = []

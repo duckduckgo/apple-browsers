@@ -507,16 +507,28 @@ final class UTIStateMachineTests: XCTestCase {
         XCTAssertEqual(renderState.cardLayout, .collapsed)
     }
 
+    func test_omnibarCard_leavesBackToHostTopBar_onlyWhenTheTopBarHasIt() {
+        for isBackInHostTopBar in [false, true] {
+            let sut = makeSUT(.omnibar(.active))
+
+            let renderState = makeRenderState(sut, cardPosition: .bottom, isBackInHostTopBar: isBackInHostTopBar)
+
+            XCTAssertEqual(renderState.isInlineDismissHidden, isBackInHostTopBar)
+        }
+    }
+
     private func makeRenderState(_ sut: UTIStateMachine,
                                  cardPosition: UnifiedToggleInputCardPosition,
                                  inputMode: TextEntryMode = .aiChat,
-                                 isToggleEnabled: Bool = true) -> UTIRenderState {
+                                 isToggleEnabled: Bool = true,
+                                 isBackInHostTopBar: Bool = false) -> UTIRenderState {
         sut.computeRenderState(inputMode: inputMode,
                                textState: .empty,
                                cardPosition: cardPosition,
                                isInputVisibleForKeyboard: false,
                                isContentOverlaySuppressed: false,
                                isToggleEnabled: isToggleEnabled,
-                               floatingReturnKeyState: .empty)
+                               floatingReturnKeyState: .empty,
+                               isBackInHostTopBar: isBackInHostTopBar)
     }
 }

@@ -25,6 +25,59 @@ final class SettingsDeepLinkSectionTests: XCTestCase {
 
     private typealias DeepLink = SettingsViewModel.SettingsDeepLinkSection
 
+    @MainActor
+    func testVPNWithoutSubscriptionOpensPurchaseFlowWithOriginalEntryPoint() {
+        var subscription = SettingsState.defaults.subscription
+        subscription.isSignedIn = true
+        subscription.hasSubscription = false
+
+        let entries: [VPNEntryPoint] = [
+            .toolbar, .addressBar, .widget, .shortcut, .notification,
+            .browsingMenu(origin: .newTabMenu), .browsingMenu(origin: .aiChatMenu)
+        ]
+        for entry in entries {
+            let origin = entry.subscriptionFunnelOrigin
+            XCTAssertEqual(DeepLink.subscriptionDestination(for: subscription, origin: origin),
+                           .subscriptionFlow(redirectURLComponents: components(origin: origin.rawValue)))
+        }
+    }
+
+    @MainActor
+    func testVPNWithExpiredSubscriptionOpensSubscriptionSettings() {
+        var subscription = SettingsState.defaults.subscription
+        subscription.isSignedIn = true
+        subscription.hasSubscription = true
+        subscription.hasActiveSubscription = false
+        subscription.subscriptionFeatures = [.networkProtection]
+
+        XCTAssertEqual(DeepLink.subscriptionDestination(for: subscription, origin: .toolbarVPN), .subscriptionSettings)
+    }
+
+    @MainActor
+    func testVPNWithActiveSubscriptionAwaitingEntitlementsOpensSubscriptionSettings() {
+        var subscription = SettingsState.defaults.subscription
+        subscription.isSignedIn = true
+        subscription.hasSubscription = true
+        subscription.hasActiveSubscription = true
+        subscription.entitlements = []
+
+        XCTAssertEqual(DeepLink.subscriptionDestination(for: subscription, origin: .addressBarVPN), .subscriptionSettings)
+    }
+
+    @MainActor
+    func testVPNAfterSignOutIgnoresCachedSubscriptionAndOpensPurchaseFlow() {
+        var subscription = SettingsState.defaults.subscription
+        subscription.isSignedIn = false
+        subscription.hasSubscription = true
+
+        XCTAssertEqual(DeepLink.subscriptionDestination(for: subscription, origin: .widgetVPN),
+                       .subscriptionFlow(redirectURLComponents: components(origin: SubscriptionFunnelOrigin.widgetVPN.rawValue)))
+    }
+
+    func testSubscriptionFlowWithoutOriginOmitsRedirectComponents() {
+        XCTAssertEqual(DeepLink.subscriptionFlow(origin: nil), .subscriptionFlow(redirectURLComponents: nil))
+    }
+
     func testIsOnboardingSubscriptionFlow_whenSubscriptionFlowCarriesOnboardingOrigin() {
         let section = DeepLink.subscriptionFlow(redirectURLComponents: components(origin: SubscriptionFunnelOrigin.onboarding.rawValue))
         XCTAssertTrue(section.isOnboardingSubscriptionFlow)

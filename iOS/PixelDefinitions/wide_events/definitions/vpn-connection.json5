@@ -4,7 +4,7 @@
         "owners": ["samsymons"],
         "meta": {
             "type": "ios-vpn-connection",
-            "version": "3.0"
+            "version": "3.1"
         },
         "feature": {
             "name": "vpn-connection",
@@ -48,7 +48,9 @@
                             "address_bar",
                             "widget",
                             "shortcut",
-                            "notification"
+                            "notification",
+                            "subscription_onboarding",
+                            "app_onboarding"
                         ]
                     },
                     "vpn_screen_entry_token_state": {

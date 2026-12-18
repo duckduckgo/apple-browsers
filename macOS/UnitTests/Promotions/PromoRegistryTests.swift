@@ -130,6 +130,27 @@ final class PromoRegistryTests: XCTestCase {
                 dataImportCompletedPublisher: Empty().eraseToAnyPublisher(),
                 syncService: nil,
                 recordResult: { _, _ in }
+            ),
+            extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offersDiscovery: false,
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsPasswordsEmptyStatePromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsAddressBarPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
             )
         )
         let promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)

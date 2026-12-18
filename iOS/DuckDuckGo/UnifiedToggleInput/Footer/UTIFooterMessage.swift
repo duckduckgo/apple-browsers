@@ -21,36 +21,53 @@ import AIChat
 import Foundation
 
 struct CreateImageModelSwitchNotice: Equatable {
+
+    enum Reason: Equatable {
+        case imageCreation
+        case sharedFiles
+    }
+
     let previousModelShortName: String
     let newModelShortName: String
     let previousModelHasExtraPrivacyProtections: Bool
+    let newModelHasExtraPrivacyProtections: Bool
+    let reason: Reason
 
-    init(previousModel: AIChatModel, newModel: AIChatModel) {
+    init(previousModel: AIChatModel, newModel: AIChatModel, reason: Reason = .imageCreation) {
         previousModelShortName = previousModel.shortName
         newModelShortName = newModel.shortName
         previousModelHasExtraPrivacyProtections = previousModel.provider == .oss
+        newModelHasExtraPrivacyProtections = newModel.provider == .oss
+        self.reason = reason
+    }
+
+    var leavesExtraPrivacyProtections: Bool {
+        reason == .sharedFiles && previousModelHasExtraPrivacyProtections && !newModelHasExtraPrivacyProtections
     }
 }
 
 struct UTIFooterItem: Equatable, Identifiable {
     enum ID: Int, CaseIterable {
         case termsConsent
+        case attachmentError
         case outOfUsage
         case attachmentPrivacy
         case promptTooLong
         case voiceUnavailable
+        case sharedFilesNotAttached
         case modelSwitch
         case usageWarning
         case highUsage
         case defaultModelNudge
         case multiTabPromotion
+        case longPressAttachmentFailure
 
         var type: MessageType {
             switch self {
             case .termsConsent, .attachmentPrivacy: return .required(blocksSend: false)
             case .outOfUsage: return .required(blocksSend: true)
-            case .promptTooLong: return .error(.persistent)
-            case .voiceUnavailable: return .error(.temporary)
+            case .promptTooLong, .longPressAttachmentFailure, .attachmentError: return .error(.persistent)
+            case .voiceUnavailable, .sharedFilesNotAttached: return .error(.temporary)
             case .modelSwitch: return .action
             case .usageWarning, .highUsage, .defaultModelNudge, .multiTabPromotion: return .informational
             }
@@ -78,10 +95,15 @@ struct UTIFooterItem: Equatable, Identifiable {
         }
     }
 
-    var type: MessageType { id.type }
-
     let id: ID
     let message: UTIFooterMessage
+    let type: MessageType
+
+    init(id: ID, message: UTIFooterMessage, type: MessageType? = nil) {
+        self.id = id
+        self.message = message
+        self.type = type ?? id.type
+    }
 
     static func visible(from items: [Self], isEditing: Bool) -> [Self] {
         visible(from: items, isEditing: isEditing, type: \.type)
@@ -94,7 +116,8 @@ struct UTIFooterItem: Equatable, Identifiable {
         if let persistentError { return [persistentError] }
         guard !isEditing else { return [] }
         let required = ordered.filter { if case .required = type($0) { true } else { false } }
-        return required.isEmpty ? Array(ordered.prefix(1)) : Array(required.prefix(2))
+        guard !required.isEmpty else { return Array(ordered.prefix(1)) }
+        return Array(required.prefix(2)) + required.dropFirst(2).filter { $0.id == .modelSwitch }
     }
 }
 

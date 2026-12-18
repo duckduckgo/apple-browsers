@@ -132,6 +132,7 @@ final class MainWindow: NSWindow {
         }()
 
         let tabBarViewController = mainViewController.tabBarViewController
+        guard !tabBarViewController.view.isHidden else { return children }
         if !children.contains(where: { $0 as AnyObject === tabBarViewController.view }) {
             // Insert `TabBarViewController.view` as the window‘s AX child after the semaphore buttons if it‘s not there already
             children.insert(tabBarViewController.view, at: insertionPoint)

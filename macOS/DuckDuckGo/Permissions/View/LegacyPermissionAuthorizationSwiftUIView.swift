@@ -176,7 +176,7 @@ enum PermissionAuthorizationType: Equatable {
         case .geolocation:
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
         case .notification:
-            return URL(string: "x-apple.systempreferences:com.apple.preference.notifications")
+            return URL.systemNotificationSettings
         case .microphone:
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
         case .camera, .cameraAndMicrophone:
@@ -711,7 +711,7 @@ extension PermissionType {
         case .geolocation:
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
         case .notification:
-            return URL(string: "x-apple.systempreferences:com.apple.preference.notifications")
+            return URL.systemNotificationSettings
         case .microphone:
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
         case .camera, .popups, .externalScheme, .autoplayPolicy, .browserTool:

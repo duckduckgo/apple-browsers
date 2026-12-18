@@ -271,7 +271,7 @@ class JsonToRemoteConfigModelMapperTests: XCTestCase {
         let rule12 = config.rules.filter { $0.id == 12 }.first
         XCTAssertNotNil(rule12)
         XCTAssertNil(rule12?.targetPercentile)
-        XCTAssertEqual(rule12?.attributes.count, 4)
+        XCTAssertEqual(rule12?.attributes.count, 5)
 
         attribs = rule12?.attributes.filter { $0 is IsReturningUserMatchingAttribute }
         XCTAssertEqual(attribs?.first as? IsReturningUserMatchingAttribute, IsReturningUserMatchingAttribute(value: true, fallback: nil))
@@ -284,6 +284,9 @@ class JsonToRemoteConfigModelMapperTests: XCTestCase {
 
         attribs = rule12?.attributes.filter { $0 is IsDuckAIBoostActiveMatchingAttribute }
         XCTAssertEqual(attribs?.first as? IsDuckAIBoostActiveMatchingAttribute, IsDuckAIBoostActiveMatchingAttribute(value: false, fallback: nil))
+
+        attribs = rule12?.attributes.filter { $0 is IsWebExtensionsInstalledMatchingAttribute }
+        XCTAssertEqual(attribs?.first as? IsWebExtensionsInstalledMatchingAttribute, IsWebExtensionsInstalledMatchingAttribute(value: true, fallback: nil))
     }
 
     func testWhenJsonMessagesHaveUnknownTypesThenMessagesNotMappedIntoConfig() throws {

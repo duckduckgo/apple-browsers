@@ -43,4 +43,6 @@ OTHER_SWIFT_FLAGS[config=Alpha][arch=*][sdk=*] = $(inherited) -assert-config Rel
 
 COMPILATION_CACHE_ENABLE_CACHING = YES
 
+SWIFT_EMIT_LOC_STRINGS = YES
+
 #include? "../LocalOverrides.xcconfig"

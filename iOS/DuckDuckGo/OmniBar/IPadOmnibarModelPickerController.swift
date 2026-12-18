@@ -127,7 +127,8 @@ final class IPadOmnibarModelPickerController {
         store.applyPersistedSelection(modelID: selection.modelID, reasoningMode: selection.reasoningMode)
     }
 
-    func makeMenu(onSelect: @escaping (String) -> Void) -> UIMenu? {
+    func makeMenu(unsupportedAttachmentsNotice: (AIChatModel) -> String? = { _ in nil },
+                  onSelect: @escaping (String) -> Void) -> UIMenu? {
         guard hasModels else { return nil }
 
         return menuFactory.makeMenu(
@@ -136,6 +137,7 @@ final class IPadOmnibarModelPickerController {
             userTier: store.subscriptionState.userTier,
             freeTrialEligibility: store.freeTrialEligibility,
             allowsSubscriptionUpsell: store.allowsSubscriptionUpsell,
+            unsupportedAttachmentsNotice: unsupportedAttachmentsNotice,
             onSelect: onSelect
         )
     }
@@ -156,6 +158,11 @@ final class IPadOmnibarModelPickerController {
             // Remember the gated model so a post-purchase `/models` refresh can apply it.
             pendingGatedModelId = modelId
         }
+    }
+
+    /// The usage card's subscription offer, attributed to the address bar's usage limit.
+    func presentUsageLimitPurchaseFlow() {
+        upsellPresenter.presentPurchaseFlow(origin: .addressBarUsageLimit)
     }
 
     /// Re-applies a model selection that was blocked behind an upsell once a subscription

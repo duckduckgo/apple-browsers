@@ -613,7 +613,7 @@ extension SimplifiedSyncSettingsView {
             Button(role: .destructive) {
                 model.turnOffSyncTapped()
             } label: {
-                Text(model.isImprovedPairingFlowEnabled ? UserText.simplifiedTurnOffSyncButton : UserText.simplifiedDeleteSyncDataButton)
+                Text(UserText.simplifiedTurnOffSyncButton)
             }
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))

@@ -23,6 +23,7 @@ name: test_contextual_immediate_uti_pre_submit_toolbar
         ff.contextualDuckAIMode: "true"
         ff.aiChatContextualUnifiedToggleInput: "true"
         ff.aiChatAutoAttachContextByDefault: "false"
+        ff.unifiedToggleInputSimplifiedPromptBox: "true"
 - runFlow: ../shared/dismiss_launch_keyboard.yaml
 
 - runFlow:
@@ -42,7 +43,7 @@ name: test_contextual_immediate_uti_pre_submit_toolbar
     id: "AIChat.ContextualSheet"
 - assertVisible:
     id: "AIChat.Toolbar.Button.ModelChip"
-- assertVisible: "Attach"
+- assertVisible: "^Add$"
 - assertNotVisible:
     id: "AIChat.ContextChip.Placeholder"
 
@@ -56,9 +57,9 @@ name: test_contextual_immediate_uti_pre_submit_toolbar
 - assertNotVisible:
     id: "AIChat.ContextChip.AttachedTitle"
 
-- tapOn: "Attach"
-- assertVisible: "Add Image"
-- assertVisible: "Add File"
+- tapOn: "^Add$"
+- assertVisible: "Add Images"
+- assertVisible: "Add Files"
 - assertVisible: "Ask About Page"
 - tapOn: "Ask About Page"
 

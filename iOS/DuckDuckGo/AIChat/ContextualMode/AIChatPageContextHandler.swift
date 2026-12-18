@@ -76,6 +76,8 @@ extension PageContextUserScript: PageContextCollecting {}
 enum MultiTabAttachmentCollectionResult: Equatable {
     case collected(AIChatPageContextData)
     case empty
+    /// A document over `DocumentPageContextProvider.maxDocumentBytes`.
+    case tooLarge
     case failed
     case timedOut
     case cancelled
@@ -92,6 +94,9 @@ protocol AIChatPageContextHandling: AnyObject {
 
     /// True while a document tab's bytes are being read;
     var documentReadInProgressPublisher: AnyPublisher<Bool, Never> { get }
+
+    /// Each failed or prevented `.userRequest` read, sent before the context update it explains.
+    var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> { get }
 
     /// Triggers context collection from JS. Does not return the result directly.
     /// Callers should subscribe to `contextPublisher` for results.
@@ -114,6 +119,10 @@ protocol AIChatPageContextHandling: AnyObject {
     /// Clears the buffered attached context (emits nil) without cancelling active subscriptions.
     /// Used when the user manually detaches a page from within the contextual chat session.
     func clearAttachedContext()
+}
+
+extension AIChatPageContextHandling {
+    var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> { Empty().eraseToAnyPublisher() }
 }
 
 // MARK: - Implementation
@@ -151,6 +160,7 @@ final class AIChatPageContextHandler: AIChatPageContextHandling {
 
     private let contextSubject = CurrentValueSubject<AIChatPageContext?, Never>(nil)
     private let documentReadInProgressSubject = CurrentValueSubject<Bool, Never>(false)
+    private let userReadFailureSubject = PassthroughSubject<PageContextExtractionOutcome, Never>()
     private var updatesCancellable: AnyCancellable?
     private var updatesSubscriptionID: UUID?
     private var shouldObserveUpdates = false
@@ -162,6 +172,10 @@ final class AIChatPageContextHandler: AIChatPageContextHandling {
 
     var contextPublisher: AnyPublisher<AIChatPageContext?, Never> {
         contextSubject.eraseToAnyPublisher()
+    }
+
+    var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> {
+        userReadFailureSubject.eraseToAnyPublisher()
     }
 
     var documentReadInProgressPublisher: AnyPublisher<Bool, Never> {
@@ -341,7 +355,8 @@ private extension AIChatPageContextHandler {
         )
         switch outcome {
         case .value(.document(let context)): return .collected(context)
-        case .value(.tooLarge), .value(.unavailable), .finished: return .unavailable
+        case .value(.tooLarge): return .tooLarge
+        case .value(.unavailable), .finished: return .unavailable
         case .timedOut: return .timedOut
         case .cancelled: return .cancelled
         }
@@ -505,12 +520,12 @@ private extension AIChatPageContextHandler {
                 self.fireExtractionPixel(.success, trigger: trigger, latency: latency, contextType: .pdf)
             case .tooLarge:
                 Logger.aiChat.debug("[PageContext] Document over size ceiling - not attaching")
-                self.contextSubject.send(nil)
                 self.fireExtractionPixel(.prevented(PageContextExtractionOutcome.documentTooLargeCategory), trigger: trigger, latency: latency)
+                self.contextSubject.send(nil)
             case .unavailable:
                 Logger.aiChat.debug("[PageContext] Document bytes unavailable")
-                self.contextSubject.send(nil)
                 self.fireExtractionPixel(.failure(.documentUnavailable), trigger: trigger, latency: latency, contextType: .pdf)
+                self.contextSubject.send(nil)
             }
         }
     }
@@ -551,6 +566,9 @@ private extension AIChatPageContextHandler {
                              trigger: PageContextExtractionTrigger,
                              latency: PageContextExtractionLatencyBucket?,
                              contextType: PageContextType = .markdown) {
+        if trigger == .userRequest, outcome != .success {
+            userReadFailureSubject.send(outcome)
+        }
         guard isExtractionMeasurementEnabled else { return }
         // Report only the first of a navigation's overlapping collects; .userRequest / .auto always report.
         if trigger == .navigation || trigger == .tabContent {

@@ -75,7 +75,7 @@ class ContextualDialogsManagerTests {
         let tab = await Tab(content: .newtab)
 
         #expect(manager.dialogTypeForTab(tab) == .highFive)
-        #expect(manager.dialogTypeForTab(tab) == .subscriptionUpsell)
+        #expect(manager.dialogTypeForTab(tab) == .subscriptionUpsell(.standard))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -99,7 +99,7 @@ class ContextualDialogsManagerTests {
 
         manager.gotItPressed()
 
-        #expect(manager.lastDialog == .subscriptionUpsell)
+        #expect(manager.lastDialog == .subscriptionUpsell(.standard))
         #expect(manager.state == .ongoing)
         #expect(stateStorage.contextualDialogsSeen.contains("subscriptionUpsell"))
     }
@@ -120,7 +120,7 @@ class ContextualDialogsManagerTests {
     @Test("Completing the upsell completes onboarding", .timeLimit(.minutes(1)))
     func testWhenUpsellCompletesThenItCannotBeOfferedAgain() async {
         manager.state = .ongoing
-        manager.lastDialog = .subscriptionUpsell
+        manager.lastDialog = .subscriptionUpsell(.standard)
 
         manager.gotItPressed()
 

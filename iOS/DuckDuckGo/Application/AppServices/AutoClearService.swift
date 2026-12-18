@@ -35,6 +35,7 @@ final class AutoClearService: AutoClearServiceProtocol {
     private let overlayWindowManager: OverlayWindowManaging
     private let aiChatSyncCleaner: AIChatSyncCleaning
     private let application: UIApplication
+    private let sharedContentClearing: AIChatSharedContentClearing
 
     private(set) var autoClearTask: Task<Void, Never>?
 
@@ -49,11 +50,13 @@ final class AutoClearService: AutoClearServiceProtocol {
     init(autoClear: AutoClearing,
          overlayWindowManager: OverlayWindowManaging,
          aiChatSyncCleaner: AIChatSyncCleaning,
-         application: UIApplication = UIApplication.shared) {
+         application: UIApplication = UIApplication.shared,
+         sharedContentClearing: AIChatSharedContentClearing = AIChatSharedContentClearer()) {
         self.autoClear = autoClear
         self.overlayWindowManager = overlayWindowManager
         self.aiChatSyncCleaner = aiChatSyncCleaner
         self.application = application
+        self.sharedContentClearing = sharedContentClearing
 
         autoClearTask = Task {
             await autoClear.clearDataIfEnabled(launching: true, applicationState: .init(with: application.applicationState))
@@ -68,7 +71,7 @@ final class AutoClearService: AutoClearServiceProtocol {
                 await autoClear.clearDataDueToTimeExpired(applicationState: .active)
             }
         } else {
-            overlayWindowManager.removeBlankSnapshotWindow(for: .autoClearing)
+            overlayWindowManager.removeBlankSnapshotWindow()
         }
     }
 
@@ -77,12 +80,13 @@ final class AutoClearService: AutoClearServiceProtocol {
     func suspend() {
         let now = Date()
         if autoClear.isClearingEnabled {
-            overlayWindowManager.displayBlankSnapshotWindow(for: .autoClearing)
+            overlayWindowManager.displayBlankSnapshotWindow()
             Task { [aiChatSyncCleaner] in
                 await aiChatSyncCleaner.recordAutoClearBackgroundTimestamp(date: now)
             }
         }
         autoClear.startClearingTimer(now.timeIntervalSince1970)
+        sharedContentClearing.recordLeftForeground(at: now)
     }
 
     // MARK: -
@@ -90,7 +94,7 @@ final class AutoClearService: AutoClearServiceProtocol {
     @MainActor
     func waitForDataCleared() async {
         await autoClearTask?.value
-        overlayWindowManager.removeBlankSnapshotWindow(for: .autoClearing)
+        overlayWindowManager.removeBlankSnapshotWindow()
     }
 
 }

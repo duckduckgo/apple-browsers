@@ -49,6 +49,11 @@ public class StatisticsUserDefaults {
         return atb != nil
     }
 
+    public var atbWithVariant: String? {
+        guard let atb else { return nil }
+        return atb + (variant ?? "")
+    }
+
     public var atb: String? {
         get {
             return userDefaults?.string(forKey: Keys.atb)

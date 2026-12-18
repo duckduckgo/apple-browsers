@@ -29,10 +29,10 @@ public final class MockTunnelController: VPNConnectionContextProvidingTunnelCont
         didCallStart = true
     }
 
-    public private(set) var startEntryContexts: [VPNConnectionWideEventData.EntryContext] = []
-    public func start(entryContext: VPNConnectionWideEventData.EntryContext) async {
+    public private(set) var startSources: [VPNConnectionWideEventData.ScreenSource] = []
+    public func start(source: VPNConnectionWideEventData.ScreenSource) async {
         didCallStart = true
-        startEntryContexts.append(entryContext)
+        startSources.append(source)
     }
 
     public var didCallStop = false

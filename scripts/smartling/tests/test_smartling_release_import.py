@@ -14,10 +14,10 @@ RELEASE_BRANCH = 'release/ios/0.1.0'
 REFRESH_PREFIX = 'release/ios/0.1.0/current'
 IMPORT_BRANCH = 'smartling/release-ios-0.1.0'
 TEST_BRANCH = 'test/smartling-release-0.1.0'
-STRINGS_PATH = 'iOS/App/de.lproj/Localizable.strings'
-ENGLISH_STRINGS_PATH = 'iOS/App/en.lproj/Localizable.strings'
-EXPORTED_XLIFF = './iOS/scripts/assets/loc/en.xcloc/Localized Contents/en.xliff'
-ENGLISH_STRINGSDICT = './iOS/DuckDuckGo/UserInterfaceResources/en.lproj/Localizable.stringsdict'
+CATALOG_PATH = 'iOS/App/Localizable.xcstrings'
+OTHER_CATALOG_PATH = 'iOS/Chat/Localizable.xcstrings'
+EXPORT_DIR = './iOS/scripts/assets/loc/catalogs'
+EXPORTED_CATALOGS = ['SharedPackages~Chat~Localizable.xcstrings', 'iOS~App~Localizable.xcstrings']
 TRANSLATIONS_TASK_URL = 'https://app.asana.com/0/0/1000/f'
 
 READY = {
@@ -71,17 +71,32 @@ esac
 EXPORT_STUB = """#!/bin/bash
 echo "export" >> "$STUB_DIR/loc_tool.log"
 [ ! -e "$STUB_DIR/export_fails" ] || exit 0
-mkdir -p "iOS/scripts/assets/loc/en.xcloc/Localized Contents"
-echo '<xliff/>' > "iOS/scripts/assets/loc/en.xcloc/Localized Contents/en.xliff"
-echo '"regenerated" = "Regenerated";' >> iOS/App/en.lproj/Localizable.strings
+mkdir -p iOS/scripts/assets/loc/catalogs
+echo '{}' > "iOS/scripts/assets/loc/catalogs/iOS~App~Localizable.xcstrings"
+echo '{}' > "iOS/scripts/assets/loc/catalogs/SharedPackages~Chat~Localizable.xcstrings"
+echo '"regenerated" = "Regenerated";' >> iOS/Chat/Localizable.xcstrings
 """
 
 XCBEAUTIFY_STUB = """#!/bin/bash
 cat
 """
 
+MACOS_EXPORT_STUB = """#!/bin/bash
+echo "export" >> "$STUB_DIR/loc_tool.log"
+mkdir -p macOS/scripts/assets/loc/catalogs
+echo '{}' > "macOS/scripts/assets/loc/catalogs/macOS~App~Localizable.xcstrings"
+echo '{}' > "macOS/scripts/assets/loc/catalogs/SharedPackages~Chat~Localizable.xcstrings"
+"""
+
 IMPORT_STUB = """#!/bin/bash
-cp "$STUB_DIR/imported.strings" iOS/App/de.lproj/Localizable.strings
+echo "$*" > "$STUB_DIR/import_args"
+cp "$STUB_DIR/imported.xcstrings" iOS/App/Localizable.xcstrings
+if [ -f "$STUB_DIR/import_incomplete" ] && [ "${3:-}" = "--require-complete" ]; then
+	exit 3
+fi
+if [ -f "$STUB_DIR/import_fails" ]; then
+	exit 2
+fi
 """
 
 
@@ -134,14 +149,10 @@ class ReleaseImportScriptTests(unittest.TestCase):
         (self.repo / 'iOS' / 'scripts').mkdir(parents=True)
         write_executable(self.repo / 'iOS' / 'scripts' / 'loc_export.sh', EXPORT_STUB)
         (self.repo / 'iOS' / '.gitignore').write_text('scripts/assets\n', encoding='utf-8')
-        (self.repo / ENGLISH_STRINGSDICT).parent.mkdir(parents=True)
-        (self.repo / ENGLISH_STRINGSDICT).write_text('<plist/>\n', encoding='utf-8')
-        (self.repo / 'iOS' / 'App' / 'en.lproj').mkdir(parents=True)
-        (self.repo / ENGLISH_STRINGS_PATH).write_text('"a" = "A";\n', encoding='utf-8')
-        (self.repo / 'iOS' / 'App' / 'de.lproj').mkdir(parents=True)
-        (self.repo / STRINGS_PATH).write_text('"a" = "A";\n"b" = "B";\n', encoding='utf-8')
-        (self.repo / 'iOS' / 'App' / 'de.lproj' / 'Localizable.stringsdict').write_text('<plist/>\n', encoding='utf-8')
-        (self.repo / 'iOS' / 'App' / 'Localizable.xcstrings').write_text('{}\n', encoding='utf-8')
+        (self.repo / 'iOS' / 'Chat').mkdir(parents=True)
+        (self.repo / OTHER_CATALOG_PATH).write_text('"a" = "A";\n', encoding='utf-8')
+        (self.repo / 'iOS' / 'App').mkdir(parents=True)
+        (self.repo / CATALOG_PATH).write_text('"a" = "A";\n"b" = "B";\n', encoding='utf-8')
         git(self.repo, 'add', '-A')
         git(self.repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'Release')
         git(self.repo, 'remote', 'add', 'origin', str(self.origin))
@@ -149,12 +160,12 @@ class ReleaseImportScriptTests(unittest.TestCase):
 
     def run_import(self, *args, release_branch=RELEASE_BRANCH, existing_pr='', imported='"a" = "A";\n"b" = "B";\n"c" = "C";\n',
                    release_status=None, refresh_passes=True, task_url=TRANSLATIONS_TASK_URL,
-                   expected_exit_code=0):
+                   expected_exit_code=0, platform='iOS'):
         (self.stub_dir / 'existing_pr').write_text(existing_pr, encoding='utf-8')
         (self.stub_dir / 'release_status.json').write_text(json.dumps(release_status or READY), encoding='utf-8')
         (self.stub_dir / 'refresh_exit_code').write_text('0' if refresh_passes else '1', encoding='utf-8')
         (self.stub_dir / 'loc_tool.log').write_text('', encoding='utf-8')
-        (self.stub_dir / 'imported.strings').write_text(imported, encoding='utf-8')
+        (self.stub_dir / 'imported.xcstrings').write_text(imported, encoding='utf-8')
         output_file = self.stub_dir / 'github_output'
         output_file.write_text('', encoding='utf-8')
         git(self.repo, 'checkout', '-q', RELEASE_BRANCH)
@@ -170,7 +181,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         env.pop('GITHUB_STEP_SUMMARY', None)
         env.pop('GITHUB_RUN_ID', None)
         result = subprocess.run(
-            ['./scripts/smartling/smartling_release_import.sh', 'iOS', '--release-branch', release_branch, *args],
+            ['./scripts/smartling/smartling_release_import.sh', platform, '--release-branch', release_branch, *args],
             cwd=self.repo, env=env, capture_output=True, text=True, check=False
         )
         self.assertEqual(result.returncode, expected_exit_code, result.stdout + result.stderr)
@@ -213,7 +224,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         self.assertEqual(outputs['job_url'], READY['job_url'])
         self.assertIn(f"[Release iOS 0.1.0]({READY['job_url']})", self.body(0))
         self.assertNotIn('Integrity check', self.body(0))
-        self.assertEqual(git(self.repo, 'show', '--name-only', '--format=', IMPORT_BRANCH), STRINGS_PATH)
+        self.assertEqual(git(self.repo, 'show', '--name-only', '--format=', IMPORT_BRANCH), CATALOG_PATH)
 
     def testWhenReimportFollowsAMergedPullRequestThenANewOneIsOpened(self):
         outputs = self.run_import('--reimport', existing_pr='MERGED https://github.com/duckduckgo/apple-browsers/pull/1')
@@ -235,7 +246,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         self.assertIn(f"pr edit {first['pr_url']} --body-file", '\n'.join(self.gh_calls()))
         self.assertEqual(sum(call.startswith('pr create') for call in self.gh_calls()), 1)
         self.assertEqual(
-            git(self.repo, '--git-dir', str(self.origin), 'show', f'{IMPORT_BRANCH}:{STRINGS_PATH}'),
+            git(self.repo, '--git-dir', str(self.origin), 'show', f'{IMPORT_BRANCH}:{CATALOG_PATH}'),
             '"a" = "A";'
         )
 
@@ -247,16 +258,36 @@ class ReleaseImportScriptTests(unittest.TestCase):
         self.assertEqual([call.split(' ')[0] for call in calls[:3]], ['export', 'refresh-files', 'release-status'])
         self.assertEqual(
             calls[1],
-            f'refresh-files --file-uri-prefix {REFRESH_PREFIX} --files {EXPORTED_XLIFF} {ENGLISH_STRINGSDICT}'
+            f'refresh-files --file-uri-prefix {REFRESH_PREFIX} --files '
+            + ' '.join(f'{EXPORT_DIR}/{name}' for name in EXPORTED_CATALOGS)
         )
-        self.assertIn(f'--file-uris {REFRESH_PREFIX}/en.xliff {REFRESH_PREFIX}/Localizable.stringsdict', calls[2])
+        self.assertIn('--file-uris ' + ' '.join(f'{REFRESH_PREFIX}/{name}' for name in EXPORTED_CATALOGS), calls[2])
+
+    def testWhenImportingMacOSThenEveryExportedCatalogIsRefreshedAndDownloaded(self):
+        (self.repo / 'macOS' / 'scripts').mkdir(parents=True)
+        write_executable(self.repo / 'macOS' / 'scripts' / 'loc_export.sh', MACOS_EXPORT_STUB)
+        (self.repo / 'macOS' / '.gitignore').write_text('scripts/assets/loc/catalogs/\n', encoding='utf-8')
+        git(self.repo, 'add', '-A')
+        git(self.repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'macOS')
+
+        outputs = self.run_import('--version', '0.1.0', '--dry-run', release_branch=TEST_BRANCH, platform='macOS')
+
+        self.assertEqual(outputs['outcome'], 'ready_dry_run')
+        calls = self.tool_calls()
+        catalogs = './macOS/scripts/assets/loc/catalogs'
+        prefix = f'{TEST_BRANCH}/current'
+        self.assertEqual(calls[1], f'refresh-files --file-uri-prefix {prefix} --files '
+                                   f'{catalogs}/SharedPackages~Chat~Localizable.xcstrings {catalogs}/macOS~App~Localizable.xcstrings')
+        uris = f'{prefix}/SharedPackages~Chat~Localizable.xcstrings {prefix}/macOS~App~Localizable.xcstrings'
+        self.assertIn(f'--file-uris {uris}', calls[2])
+        self.assertTrue(any(call.startswith(f'download --file-uris {uris}') for call in calls))
 
     def testWhenTheExportChangesTrackedFilesThenOnlyTheImportedTranslationsAreCommitted(self):
         outputs = self.run_import()
 
         self.assertEqual(outputs['outcome'], 'pr_opened')
-        self.assertEqual(git(self.repo, 'show', '--name-only', '--format=', IMPORT_BRANCH), STRINGS_PATH)
-        self.assertEqual((self.repo / ENGLISH_STRINGS_PATH).read_text(encoding='utf-8'), '"a" = "A";\n')
+        self.assertEqual(git(self.repo, 'show', '--name-only', '--format=', IMPORT_BRANCH), CATALOG_PATH)
+        self.assertEqual((self.repo / OTHER_CATALOG_PATH).read_text(encoding='utf-8'), '"a" = "A";\n')
 
     def testWhenTheRefreshFailsThenItIsAStatusErrorAndNothingIsImported(self):
         outputs = self.run_import(refresh_passes=False, expected_exit_code=1)
@@ -265,10 +296,10 @@ class ReleaseImportScriptTests(unittest.TestCase):
         self.assertIn('Could not refresh', outputs['reason'])
         self.assertFalse(any(call.startswith('release-status') for call in self.tool_calls()))
 
-    def testWhenTheExportProducesNoXliffThenItIsAnErrorAndNothingIsRefreshed(self):
-        stale_xliff = self.repo / EXPORTED_XLIFF
-        stale_xliff.parent.mkdir(parents=True)
-        stale_xliff.write_text('<xliff/>', encoding='utf-8')
+    def testWhenTheExportProducesNoCatalogThenItIsAnErrorAndNothingIsRefreshed(self):
+        stale = self.repo / EXPORT_DIR / EXPORTED_CATALOGS[0]
+        stale.parent.mkdir(parents=True)
+        stale.write_text('{}', encoding='utf-8')
         (self.stub_dir / 'export_fails').touch()
 
         outputs = self.run_import(expected_exit_code=1)
@@ -278,13 +309,13 @@ class ReleaseImportScriptTests(unittest.TestCase):
         self.assertEqual(self.tool_calls(), ['export'])
 
     def testWhenTheWorkingTreeHasChangesThenNothingIsExported(self):
-        (self.repo / STRINGS_PATH).write_text('"local" = "Local";\n', encoding='utf-8')
+        (self.repo / CATALOG_PATH).write_text('"local" = "Local";\n', encoding='utf-8')
 
         outputs = self.run_import(expected_exit_code=1)
 
         self.assertEqual(outputs['outcome'], 'error')
         self.assertEqual(self.tool_calls(), [])
-        self.assertEqual((self.repo / STRINGS_PATH).read_text(encoding='utf-8'), '"local" = "Local";\n')
+        self.assertEqual((self.repo / CATALOG_PATH).read_text(encoding='utf-8'), '"local" = "Local";\n')
 
     def testWhenNotReadyThenTheJobsAwaitingAuthorizationAndInProgressAreReported(self):
         outputs = self.run_import(release_status={
@@ -314,6 +345,26 @@ class ReleaseImportScriptTests(unittest.TestCase):
         self.assertIn('loc_tool.sh download', outputs['reason'])
         self.assertFalse(any(call.startswith('pr create') for call in self.gh_calls()))
 
+    def testWhenSmartlingReturnsATranslationWithoutEveryPluralFormThenItIsAnErrorAndThePullRequestStaysOpen(self):
+        (self.stub_dir / 'import_incomplete').touch()
+
+        outputs = self.run_import('--reimport', existing_pr='OPEN https://github.com/o/r/pull/1',
+                                  imported='"a" = "A";\n"b" = "B";\n', expected_exit_code=1)
+
+        self.assertEqual(outputs['outcome'], 'error')
+        self.assertIn('plural form', outputs['reason'])
+        self.assertIn('--require-complete', (self.stub_dir / 'import_args').read_text(encoding='utf-8'))
+        self.assertFalse(any(call.startswith('pr close') for call in self.gh_calls()))
+
+    def testWhenTheImportFailsForAnotherReasonThenTheErrorDoesNotBlameTheTranslations(self):
+        (self.stub_dir / 'import_fails').touch()
+
+        outputs = self.run_import(expected_exit_code=1)
+
+        self.assertEqual(outputs['outcome'], 'error')
+        self.assertIn('Could not import the downloaded translations', outputs['reason'])
+        self.assertNotIn('plural', outputs['reason'])
+
     def testWhenOpeningThePullRequestFailsThenTheOutcomeIsAnError(self):
         (self.stub_dir / 'pr_create_fails').touch()
 
@@ -325,7 +376,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
     def testWhenThePullRequestIsOpenedThenItsDescriptionLinksTheTranslationsTaskAndTheTechDesign(self):
         self.run_import()
 
-        self.assertTrue(self.body(0).startswith(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\nTech Design URL: '))
+        self.assertTrue(self.body(0).startswith(f'Asana: {TRANSLATIONS_TASK_URL}\nTech Design URL: '))
 
     def testWhenReimportUpdatesAnOpenPullRequestThenItKeepsItsTaskLink(self):
         first = self.run_import()
@@ -335,8 +386,16 @@ class ReleaseImportScriptTests(unittest.TestCase):
             '--reimport', existing_pr=f"OPEN {first['pr_url']}", imported='"a" = "A";\n', task_url='https://app.asana.com/0/0/2000/f'
         )
 
-        self.assertIn(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\n', self.body(1))
+        self.assertIn(f'Asana: {TRANSLATIONS_TASK_URL}\n', self.body(1))
         self.assertNotIn('2000', self.body(1))
+
+    def testWhenReimportUpdatesAnOpenPullRequestWithALegacyTaskLinkThenItKeepsThatLink(self):
+        legacy_url = 'https://app.asana.com/0/0/3000/f'
+        (self.stub_dir / 'open_pr_body.md').write_text(f'Asana:\r\nTask/Issue URL: {legacy_url}\r\n', encoding='utf-8')
+
+        self.run_import('--reimport', existing_pr='OPEN https://github.com/duckduckgo/apple-browsers/pull/1')
+
+        self.assertTrue(self.body(0).startswith(f'Asana: {legacy_url}\n'))
 
     def testWhenReimportUpdatesAnOpenPullRequestWithoutATaskLinkThenItLinksTheTranslationsTask(self):
         (self.stub_dir / 'open_pr_body.md').write_text('Task/Issue URL:\r\nTech Design URL: https://app.asana.com/0/0/1/f\r\n', encoding='utf-8')
@@ -344,7 +403,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         outputs = self.run_import('--reimport', existing_pr='OPEN https://github.com/duckduckgo/apple-browsers/pull/1')
 
         self.assertEqual(outputs['outcome'], 'pr_updated')
-        self.assertIn(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\n', self.body(0))
+        self.assertIn(f'Asana: {TRANSLATIONS_TASK_URL}\n', self.body(0))
 
     def testWhenReimportFindsNothingNewThenTheSupersededOpenPullRequestIsClosed(self):
         first = self.run_import(imported='"a" = "A";\n"b" = "B2";\n')

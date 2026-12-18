@@ -20,6 +20,7 @@
 import Bookmarks
 import CoreData
 import Kingfisher
+import FaviconCache
 import XCTest
 
 @testable import Core
@@ -41,8 +42,7 @@ class FaviconsTests: XCTestCase {
         mockObjectID = BookmarkUtils.fetchRootFolder(inMemoryStore.viewContext)?.objectID
         XCTAssertNotNil(mockObjectID)
 
-        favicons = Favicons(sourcesProvider: DefaultFaviconSourcesProvider(),
-                            downloader: NotFoundCachingDownloader())
+        favicons = Favicons(sourcesProvider: DefaultFaviconSourcesProvider())
 
         Favicons.Constants.tabsCache.clearDiskCache()
         Favicons.Constants.tabsCache.clearMemoryCache()
@@ -65,14 +65,6 @@ class FaviconsTests: XCTestCase {
         let options = favicons.kfOptions(forDomain: Constants.exampleDomain, usingCache: .tabs)
 
         switch options?[0] {
-        case .downloader(let downloader):
-            XCTAssertTrue(downloader === favicons.downloader)
-
-        default:
-            XCTFail("Unexpected option")
-        }
-        
-        switch options?[1] {
         case .requestModifier(let modifier):
             XCTAssertTrue(modifier as AnyObject === Favicons.Constants.requestModifier)
             
@@ -80,7 +72,7 @@ class FaviconsTests: XCTestCase {
             XCTFail("Unexpected option")
         }
 
-        switch options?[2] {
+        switch options?[1] {
         case .targetCache(let cache):
             XCTAssertTrue(cache === Favicons.Constants.caches[.tabs])
             
@@ -89,18 +81,16 @@ class FaviconsTests: XCTestCase {
         }
 
         // release builds will set an explicit 7 day, test builds use a smaller expiry
-        switch options?[3] {
+        switch options?[2] {
         case .diskCacheExpiration: break
 
         default:
             XCTFail("Unexpected option")
         }
         
-        switch options?[4] {
+        switch options?[3] {
         case .alternativeSources(let sources):
-            XCTAssertEqual(2, sources.count)
-            XCTAssertEqual(sources[0].url, URL(string: "https://example.com/favicon.ico")!)
-            XCTAssertEqual(sources[1].url, URL(string: "http://example.com/favicon.ico")!)
+            XCTAssertEqual(sources.map(\.url), [URL(string: "https://example.com/favicon.ico")!])
 
         default:
             XCTFail("Unexpected option")
@@ -111,22 +101,34 @@ class FaviconsTests: XCTestCase {
     func testWhenGeneratingKingfisherResourceThenCorrectKeyAndURLAreGenerated() {
         
         let resource = favicons.defaultResource(forDomain: Constants.exampleDomain)
-        XCTAssertEqual(resource?.cacheKey, "\(FaviconHasher.salt)\(Constants.exampleDomain)".sha256())
+        XCTAssertEqual(resource?.cacheKey, Constants.exampleDomainCacheKey)
         XCTAssertEqual(resource?.downloadURL, URL(string: "https://example.com/apple-touch-icon.png"))
         
     }
 
-    func testWhenDomainIsBookmarkThenIsFaviconCached() {
-        let expectation = self.expectation(description: "isFaviconCachedForBookmarks")
+    func testWhenBookmarkFaviconIsCachedThenSharedPathContainsTheImage() throws {
+        let expectation = self.expectation(description: "bookmark favicon written to disk")
+        let image = try XCTUnwrap(UIImage(named: "duckduckgo-favicon-128x128"))
+        let resource = try XCTUnwrap(favicons.defaultResource(forDomain: Constants.exampleDomain))
+        let bookmarksGroupID = BookmarksDatabase.Constants.bookmarksGroupID
+        let containerURL = try XCTUnwrap(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: bookmarksGroupID))
+        let expectedFileURL = containerURL
+            .appendingPathComponent("Favicons/com.onevcat.Kingfisher.ImageCache.fireproof")
+            .appendingPathComponent(Constants.exampleDomainCacheKey)
+        let fileURL = try XCTUnwrap(FaviconsCacheType.fireproofFileURL(
+            forDomain: Constants.exampleDomain,
+            bookmarksGroupID: bookmarksGroupID
+        ))
 
-        let image = UIImage(named: "duckduckgo-favicon-128x128")!
-        guard let resource = favicons.defaultResource(forDomain: Constants.exampleDomain) else {
-            XCTFail("Failed to load data needed for test")
-            return
-        }
+        let cache = Favicons.Constants.fireproofCache
+        XCTAssertEqual(fileURL.path, expectedFileURL.path)
+        XCTAssertEqual(fileURL.path, cache.cachePath(forKey: resource.cacheKey))
 
-        Favicons.Constants.fireproofCache.store(image, forKey: resource.cacheKey) { _ in
-            XCTAssertTrue(Favicons.Constants.fireproofCache.isCached(forKey: resource.cacheKey))
+        cache.store(image, forKey: resource.cacheKey) { result in
+            if case .failure(let error) = result.diskCacheResult {
+                XCTFail("Writing bookmark favicon failed: \(error)")
+            }
+            XCTAssertNotNil(UIImage(contentsOfFile: fileURL.path))
             expectation.fulfill()
         }
 
@@ -167,6 +169,7 @@ struct MockSourcesProvider: FaviconSourcesProvider {
 private extension FaviconsTests {
     enum Constants {
         static let exampleDomain = "example.com"
+        static let exampleDomainCacheKey = "f202b698bac4bf4784f61010b95056de08e4715db6de05f6cf5a166f153281a5"
         static let bookmarkURLString = "https://duckduckgo.com"
     }
 }

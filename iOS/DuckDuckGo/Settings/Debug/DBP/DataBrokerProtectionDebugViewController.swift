@@ -262,12 +262,11 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
 
     // MARK: Lifecycle
 
-    required init?(coder: NSCoder,
-                   databaseDelegate: DBPIOSInterface.DatabaseDelegate?,
-                   debuggingDelegate: DBPIOSInterface.DebuggingDelegate?,
-                   runPrequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?,
-                   freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
-                   freemiumDBPUserStateManager: FreemiumDBPUserStateManaging) {
+    init(databaseDelegate: DBPIOSInterface.DatabaseDelegate?,
+         debuggingDelegate: DBPIOSInterface.DebuggingDelegate?,
+         runPrequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?,
+         freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
+         freemiumDBPUserStateManager: FreemiumDBPUserStateManaging) {
         self.databaseDelegate = databaseDelegate
         self.debuggingDelegate = debuggingDelegate
         self.runPrerequisitesDelegate = runPrequisitesDelegate
@@ -277,9 +276,12 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
                                                                       debuggingDelegate: debuggingDelegate,
                                                                       databaseDelegate: databaseDelegate)
 
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
+        title = "PIR"
+        navigationItem.title = "DBP"
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -476,7 +478,9 @@ final class DataBrokerProtectionDebugViewController: UITableViewController {
         }
 
         func dequeueCell(identifier: String, style: CellType) -> UITableViewCell {
-            let cell = tableView.dequeueReusableCell(withIdentifier: identifier, for: indexPath)
+            let cellStyle: UITableViewCell.CellStyle = style == .rightDetail ? .value1 : .subtitle
+            let cell = tableView.dequeueReusableCell(withIdentifier: identifier)
+                ?? UITableViewCell(style: cellStyle, reuseIdentifier: identifier)
             cell.textLabel?.font = .daxBodyRegular()
             cell.textLabel?.textColor = nil
             cell.textLabel?.numberOfLines = 1

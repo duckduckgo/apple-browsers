@@ -636,6 +636,10 @@ extension BrowserToolsDebugViewController: AIChatBrowserToolsPushing {
     func pushTabChanged(_ data: AIChatTabChangedData) {
         appendToLog(summary: "⇠ aiChatTabChanged  \(data.url ?? "")", detail: prettyPrinted(data))
     }
+
+    func pushSkillsListChanged() {
+        appendToLog(summary: "⇠ \(AIChatUserScriptMessages.skillsListChanged.rawValue)", detail: "{}")
+    }
 }
 
 /// One exchange in the log: a scannable header, and the payload behind a disclosure triangle.

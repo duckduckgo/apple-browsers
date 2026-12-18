@@ -3,21 +3,21 @@
     "m_mac_aichat_addressbar_activated_toggle_on": {
         "description": "Fired when user activates the address bar while Duck.ai is enabled and the Search & Duck.ai toggle setting is on. Reports the setting, not the toggle's current mode",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_addressbar_activated_toggle_off": {
         "description": "Fired when user activates the address bar while Duck.ai is enabled and the Search & Duck.ai toggle setting is off",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_addressbar_button_clicked": {
         "description": "Fired when user clicks the Duck.ai button in the address bar",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -34,21 +34,21 @@
     "m_mac_aichat_addressbar_toggle_changed_aichat": {
         "description": "Fired when user changes toggle to duck.ai",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_addressbar_toggle_changed_search": {
         "description": "Fired when user changes toggle to search",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_addressbar_aichat_submit_prompt": {
         "description": "Fired when user submits prompt from duck.ai panel",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",
@@ -76,21 +76,21 @@
     "m_mac_aichat_addressbar_aichat_submit_url": {
         "description": "Fired when user submits URL from duck.ai panel",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_suggestion_aichat_submitted_mouse": {
         "description": "Fired when user submits a prompt from the suggestion for duck.ai by clicking with the mouse",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_suggestion_aichat_submitted_keyboard": {
         "description": "Fired when user submits a prompt from the suggestion for duck.ai by pressing enter",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -98,28 +98,28 @@
     "m_mac_aichat_recent_chat_selected_pinned_mouse": {
         "description": "Fired when user selects a pinned recent chat by clicking with the mouse",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_recent_chat_selected_pinned_keyboard": {
         "description": "Fired when user selects a pinned recent chat by pressing enter",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_recent_chat_selected_mouse": {
         "description": "Fired when user selects a non-pinned recent chat by clicking with the mouse",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_recent_chat_selected_keyboard": {
         "description": "Fired when user selects a non-pinned recent chat by pressing enter",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -227,6 +227,43 @@
                 "key": "tabCount",
                 "type": "integer",
                 "description": "Number of tabs attached to the submitted prompt"
+            }
+        ]
+    },
+    "m_mac_aichat_addressbar_page_context_error_shown": {
+        "description": "Fired when the error for a tab the user attached in the address bar Duck.ai input is visible, because the page could not be read, the PDF is too large, or the selected model cannot take the tab's PDF. Not fired from the launcher popup.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "error",
+                "description": "Which error the user sees",
+                "type": "string",
+                "enum": ["cant_read_page", "file_too_large", "unsupported_type"]
+            },
+            {
+                "key": "reason",
+                "description": "Why the read failed. Script and post failures are reported as deserialize_failed. Absent for unsupported_type.",
+                "type": "string",
+                "enum": [
+                    "timeout",
+                    "empty_content",
+                    "deserialize_failed",
+                    "no_webview",
+                    "tab_evicted",
+                    "document_unavailable",
+                    "document_too_large"
+                ]
+            },
+            {
+                "key": "tab_count",
+                "description": "Tabs attached to the prompt, counting the failed tab",
+                "type": "string",
+                "enum": ["one", "some", "many"]
             }
         ]
     },
@@ -460,35 +497,35 @@
     "m_mac_aichat_recent_chat_delete_button_clicked": {
         "description": "Fired when user clicks the delete button on a recent chat suggestion in the address bar",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_recent_chat_delete_confirmed": {
         "description": "Fired when user confirms deletion of a recent chat suggestion in the address bar",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_recent_chat_delete_cancelled": {
         "description": "Fired when user cancels deletion of a recent chat suggestion in the address bar",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_single_delete_successful": {
         "description": "Fired when a single chat deletion (address bar or New Tab Page) completes successfully",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_single_delete_failed": {
         "description": "Fired when a single chat deletion (address bar or New Tab Page) fails",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },

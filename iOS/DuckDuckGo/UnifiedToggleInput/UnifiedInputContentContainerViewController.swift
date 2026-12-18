@@ -736,7 +736,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             requestRunner.run(request, completion: completion)
         }
         let loader = SearchSuggestionsLoader(dataSource: dataSource,
-                                             useUnifiedURLPrediction: featureFlagger.isFeatureOn(.unifiedURLPredictor),
                                              featureFlagger: featureFlagger)
         searchLoader = loader
         searchDataSource = dataSource

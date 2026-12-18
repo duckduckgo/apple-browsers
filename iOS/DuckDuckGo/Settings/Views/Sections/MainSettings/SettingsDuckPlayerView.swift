@@ -78,7 +78,8 @@ struct SettingsDuckPlayerView: View {
                 Section {
                     SettingsPickerCellView(label: UserText.settingsOpenVideosInDuckPlayerLabel,
                                            options: DuckPlayerMode.allCases,
-                                           selectedOption: viewModel.duckPlayerModeBinding)
+                                           selectedOption: viewModel.duckPlayerModeBinding,
+                                           accessibilityIdentifier: "Settings.DuckPlayer.Classic.Mode")
                         .disabled(viewModel.shouldDisplayDuckPlayerContingencyMessage)
 
                     if viewModel.state.duckPlayerOpenInNewTabEnabled {

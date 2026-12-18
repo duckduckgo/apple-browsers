@@ -32,11 +32,17 @@ public final class DebugCrashReportSender: CrashReportSending {
     }
 
     public func send(_ crashReportData: Data, crcid: String?) async -> (result: Result<Data?, Error>, response: HTTPURLResponse?) {
+        logSkippedSend(crashReportData)
         return (.success(nil), nil)
     }
 
     public func send(_ crashReportData: Data, crcid: String?, completion: @escaping (_ result: Result<Data?, Error>, _ response: HTTPURLResponse?) -> Void) {
+        logSkippedSend(crashReportData)
         completion(.success(nil), nil)
+    }
+
+    private func logSkippedSend(_ crashReportData: Data) {
+        Logger.general.log("DebugCrashReportSender: not uploading crash report (\(crashReportData.count, privacy: .public) bytes)")
     }
 
 }

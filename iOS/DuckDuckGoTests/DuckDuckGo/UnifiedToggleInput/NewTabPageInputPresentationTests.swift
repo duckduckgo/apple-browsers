@@ -153,7 +153,12 @@ final class NewTabPageInputCoordinatorTests: XCTestCase {
             parent.view.layoutIfNeeded()
 
             let contentBottom = coordinator.unifiedInputContentContainer.frame.maxY
-            let expectedBottom = floating && liquidGlass ? parent.view.bounds.maxY : coordinator.toolbar.frame.minY
+            let expectedBottom: CGFloat
+            if #available(iOS 26, *), floating && liquidGlass {
+                expectedBottom = parent.view.bounds.maxY
+            } else {
+                expectedBottom = coordinator.toolbar.frame.minY
+            }
             XCTAssertEqual(contentBottom, expectedBottom, accuracy: 0.01)
         }
     }

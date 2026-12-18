@@ -415,13 +415,14 @@ final class FloatingTabSwitcherChromeTests: XCTestCase {
             let preview = fromPreview ? UIView(frame: window.bounds) : nil
             if let preview {
                 window.addSubview(preview)
-                destination.view.directionalLayoutMargins = FloatingTabSwitcherChrome.previewMargins(for: root)
+                destination.view.directionalLayoutMargins = root.systemMinimumLayoutMargins
                 destination.view.frame = preview.bounds
                 preview.addSubview(destination.view)
             }
             let chrome = FloatingTabSwitcherChrome()
             let content = UIScrollView()
             chrome.install(in: destination.view, contentView: content)
+            chrome.setSwipePreview(fromPreview)
             chrome.update(state: .regularSize(selectedCount: 0, totalCount: 8, containsWebPages: true, showAIChat: false, canDismissOnEmpty: true),
                           tabsStyle: style,
                           canShowSelectionMenu: false,
@@ -439,13 +440,16 @@ final class FloatingTabSwitcherChromeTests: XCTestCase {
             }
             if fromPreview {
                 destination.view.directionalLayoutMargins = originalMargins
+                chrome.setSwipePreview(false)
             }
             chrome.layout(addressBarPosition: .bottom, interfaceMode: .regularSize)
             destination.view.layoutIfNeeded()
+            let safeArea = destination.view.safeAreaLayoutGuide.layoutFrame
+            XCTAssertEqual(navigationBar.frame.minX, safeArea.minX, accuracy: 0.01)
+            XCTAssertEqual(navigationBar.frame.maxX, safeArea.maxX, accuracy: 0.01)
             let frames = buttonFrames(in: navigationBar)
             if let beforePresentation {
-                XCTAssertEqual(beforePresentation.map(\.minX), frames.map(\.minX), style.rawValue)
-                XCTAssertEqual(beforePresentation.map(\.width), frames.map(\.width), style.rawValue)
+                XCTAssertEqual(beforePresentation, frames, style.rawValue)
             }
 
             await withCheckedContinuation { continuation in
@@ -457,11 +461,11 @@ final class FloatingTabSwitcherChromeTests: XCTestCase {
 
         for style in [TabSwitcherViewController.TabsStyle.list, .grid] {
             let ordinaryFrames = try await presentedButtonFrames(style: style, fromPreview: false)
-            let previewFrames = try await presentedButtonFrames(style: style, fromPreview: true)
             XCTAssertEqual(ordinaryFrames.count, 2)
+            guard #available(iOS 26, *) else { continue }
+            let previewFrames = try await presentedButtonFrames(style: style, fromPreview: true)
             XCTAssertEqual(previewFrames.count, 2)
-            XCTAssertEqual(previewFrames.map(\.minX), ordinaryFrames.map(\.minX), style.rawValue)
-            XCTAssertEqual(previewFrames.map(\.width), ordinaryFrames.map(\.width), style.rawValue)
+            XCTAssertEqual(previewFrames, ordinaryFrames, style.rawValue)
         }
     }
 

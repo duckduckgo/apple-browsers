@@ -38,17 +38,6 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         static let fallbackMenuButtonSize: CGFloat = 44
     }
 
-    static func previewMargins(for presenter: UIViewController) -> NSDirectionalEdgeInsets {
-        var margins = presenter.systemMinimumLayoutMargins
-        // The extra glass bar inset seen on iOS 27.0 is absent on 27.3.
-        if #available(iOS 27.3, *) { return margins }
-        if #available(iOS 26, *) {
-            margins.leading *= 2
-            margins.trailing *= 2
-        }
-        return margins
-    }
-
     private let navigationBar = UINavigationBar()
     let navigationItem = UINavigationItem()
     let toolbar = UIToolbar()
@@ -68,6 +57,8 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     private weak var centerView: UIView?
     private var glassCenterContainer: UIView?
     private var layoutConstraints: [NSLayoutConstraint] = []
+    private var headerConstraints: [NSLayoutConstraint] = []
+    private var isPreview = false
     private var isFireModeEnabled = false
     private var interfaceMode: TabSwitcherViewController.InterfaceMode = .regularSize
 
@@ -186,15 +177,15 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     // MARK: - TabSwitcherChrome
 
     func install(in view: UIView, contentView: UIScrollView) {
+        NSLayoutConstraint.deactivate(headerConstraints)
+        headerConstraints = []
+        isPreview = false
         NSLayoutConstraint.deactivate(layoutConstraints)
         layoutConstraints = []
         hostView = view
         self.contentView = contentView
 
         navigationBar.translatesAutoresizingMaskIntoConstraints = false
-        navigationBar.insetsLayoutMarginsFromSafeArea = false
-        navigationBar.preservesSuperviewLayoutMargins = false
-        navigationBar.layoutMargins = .zero
         toolbar.translatesAutoresizingMaskIntoConstraints = false
         toolbar.insetsLayoutMarginsFromSafeArea = false
         toolbar.preservesSuperviewLayoutMargins = false
@@ -482,8 +473,6 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
 
         var constraints = [
             navigationBar.topAnchor.constraint(equalTo: topGuide.topAnchor, constant: Metrics.topFloatingInset),
-            navigationBar.leadingAnchor.constraint(equalTo: hostView.layoutMarginsGuide.leadingAnchor),
-            navigationBar.trailingAnchor.constraint(equalTo: hostView.layoutMarginsGuide.trailingAnchor),
 
             contentView.topAnchor.constraint(equalTo: hostView.topAnchor),
             contentView.leadingAnchor.constraint(equalTo: hostView.safeAreaLayoutGuide.leadingAnchor),
@@ -516,9 +505,28 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         }
         NSLayoutConstraint.activate(constraints)
         layoutConstraints = constraints
+        updateHeaderConstraints()
+    }
+
+    func setSwipePreview(_ isPreview: Bool) {
+        guard self.isPreview != isPreview else { return }
+        self.isPreview = isPreview
+        updateHeaderConstraints()
     }
 
     // MARK: - Private
+
+    private func updateHeaderConstraints() {
+        guard let hostView, !layoutConstraints.isEmpty else { return }
+        // UIKit supplies the bar's horizontal insets only after presentation.
+        let guide = isPreview ? hostView.layoutMarginsGuide : hostView.safeAreaLayoutGuide
+        NSLayoutConstraint.deactivate(headerConstraints)
+        headerConstraints = [
+            navigationBar.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+            navigationBar.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+        ]
+        NSLayoutConstraint.activate(headerConstraints)
+    }
 
     private func setToolbarItems(_ items: [UIBarButtonItem]) {
         if items.isEmpty {

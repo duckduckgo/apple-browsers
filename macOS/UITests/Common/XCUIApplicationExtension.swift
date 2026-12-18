@@ -81,6 +81,7 @@ extension XCUIApplication {
 
         static let debugMenuResetData = "MainMenu.resetData"
         static let debugMenuResetFireproofSites = "resetFireproofSites:"
+        static let debugMenuResetSecureVaultData = "MainMenu.resetSecureVaultData"
         static let debugMenuResetPinnedTabs = "resetPinnedTabs:"
         static let debugMenuHistory = "History"
         static let debugMenuMemoryUsageReporting = "Memory Usage Reporting"

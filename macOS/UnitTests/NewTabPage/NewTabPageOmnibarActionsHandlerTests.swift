@@ -182,6 +182,17 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
         XCTAssertEqual(firedEvents.first?.parameters, ["error": "pageRead", "reason": "unreadable"])
     }
 
+    func testAttachmentErrorShownSendsOtherForValuesTheAppDoesNotKnow() {
+        var firedEvents: [PixelKit.Event] = []
+        let sut = makeSUT(fireDailyCountPixel: { firedEvents.append($0) })
+
+        sut.attachmentErrorShown(error: "https://example.com/secret", reason: "brand_new_reason")
+        sut.attachmentErrorShown(error: "tabLimit", reason: "brand_new_reason")
+
+        XCTAssertEqual(firedEvents.map(\.parameters), [["error": "other", "reason": "other"],
+                                                       ["error": "tabLimit", "reason": "other"]])
+    }
+
     func testAttachmentErrorShownFiresNothingWhenFlagOff() {
         var firedEvents: [PixelKit.Event] = []
         let sut = makeSUT(fireDailyCountPixel: { firedEvents.append($0) }, isPageContextErrorsEnabled: false)

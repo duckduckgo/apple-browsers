@@ -499,7 +499,7 @@ enum AIChatPixel: PixelKit.Event {
     /// Event Trigger: User opens the Pasted Text dialog from a chip in the New Tab Page omnibar (reported by the page)
     case aiChatNtpPastedTextDialogOpened
 
-    /// Event Trigger: An attachment error becomes visible in the New Tab Page omnibar drawer (reported by the page, values passed through)
+    /// Event Trigger: An attachment error becomes visible in the New Tab Page omnibar drawer (reported by the page; values outside the allowlists are sent as `other`)
     case aiChatNtpAttachmentErrorShown(error: String, reason: String)
 
     /// Event Trigger: User selects a model from the New Tab Page model picker
@@ -1280,7 +1280,8 @@ enum AIChatPixel: PixelKit.Event {
              .aiChatNtpScreenshotFailed(let reason):
             return ["reason": reason.rawValue]
         case .aiChatNtpAttachmentErrorShown(let error, let reason):
-            return ["error": error, "reason": reason]
+            return ["error": Self.ntpAttachmentErrors.contains(error) ? error : "other",
+                    "reason": Self.ntpAttachmentReasons.contains(reason) ? reason : "other"]
         case .aiChatDuckAiScreenshotTaken(let kind, let source):
             return ["kind": kind.rawValue, "source": source.rawValue]
         case .aiChatDuckAiScreenshotFailed(let reason, let source):
@@ -1559,6 +1560,14 @@ enum AIChatPixel: PixelKit.Event {
             return [.pixelSource]
         }
     }
+
+    private static let ntpAttachmentErrors: Set<String> = [
+        "attachmentsUnavailable", "characterLimit", "fileLimit", "fileTooLarge", "fileTooManyPages", "fileUnreadable",
+        "fileUnsupported", "imageLimit", "imageRead", "messageTooLong", "pageRead", "promptLength", "screenshot", "tabLimit"
+    ]
+    private static let ntpAttachmentReasons: Set<String> = [
+        "capture_failed", "count_exceeded", "length_exceeded", "size_exceeded", "unavailable", "unreadable", "unsupported_type"
+    ]
 
     /// Same buckets as the Windows pixel's `tab_count`.
     static func tabCountBucket(_ count: Int) -> String {

@@ -119,7 +119,7 @@
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_ntp_attachment_error_shown": {
-        "description": "Fired when an attachment error becomes visible in the New Tab Page omnibar drawer (reported by the page, values passed through unchanged)",
+        "description": "Fired when an attachment error becomes visible in the New Tab Page omnibar drawer (reported by the page; values the app does not know are sent as other)",
         "owners": ["jotaemepereira"],
         "triggers": ["exception"],
         "suffixes": ["daily_count"],
@@ -142,6 +142,7 @@
                     "imageLimit",
                     "imageRead",
                     "messageTooLong",
+                    "other",
                     "pageRead",
                     "promptLength",
                     "screenshot",
@@ -156,6 +157,7 @@
                     "capture_failed",
                     "count_exceeded",
                     "length_exceeded",
+                    "other",
                     "size_exceeded",
                     "unavailable",
                     "unreadable",

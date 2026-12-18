@@ -67,7 +67,7 @@ extension AIChatTabReadFailure {
         case .tooLarge: (.fileTooLarge, "document_too_large")
         case .unreadable(let reason):
             switch reason {
-            case .timeout, .emptyContent, .noWebView, .tabEvicted, .documentUnavailable: (.cantReadPage, reason.rawValue)
+            case .timeout, .emptyContent, .noWebView, .tabEvicted, .documentUnavailable, .navigationFailed: (.cantReadPage, reason.rawValue)
             default: (.cantReadPage, PageContextExtractionOutcome.FailureReason.deserializeFailed.rawValue)
             }
         }

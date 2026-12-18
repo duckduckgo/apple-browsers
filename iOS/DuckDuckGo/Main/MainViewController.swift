@@ -7766,25 +7766,6 @@ extension MainViewController: OmniBarDelegate {
         }
     }
 
-    /// The tallest a sheet can be without its top edge running under a reserved region at the top of the screen,
-    /// such as the status column on iPhone Duo's outer screen, which sheets don't avoid by themselves.
-    private func sheetHeightLimitBelowReservedRegions() -> CGFloat? {
-#if canImport(UIKit, _version: 9127.0.85)
-        guard #available(iOS 27.1, *) else { return nil }
-        let lowestTopRegionEdge = view.reservedRegions(kind: .occlusion)
-            .map(\.frame)
-            .filter { $0.minY < view.bounds.midY }
-            .map(\.maxY)
-            .max()
-        guard let lowestTopRegionEdge else { return nil }
-        // The status items sit at the bottom of the region, so leave a gap rather than letting the sheet touch them
-        let gapBelowRegion: CGFloat = 8
-        return view.bounds.height - view.safeAreaInsets.bottom - lowestTopRegionEdge - gapBelowRegion
-#else
-        return nil
-#endif
-    }
-
     /// The menu's height limit depends on where the reserved regions are, which rotation moves, and a sheet only
     /// resolves its detents again when asked.
     private func refreshBrowsingMenuSheetHeight() {

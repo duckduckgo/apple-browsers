@@ -95,21 +95,6 @@ class AccountManagingMock: AccountManaging {
         return loginStub ?? .mock
     }
 
-    var refreshTokenStub: LoginResult?
-    var refreshTokenError: Error?
-    var refreshTokenHandler: ((SyncAccount, String) async throws -> LoginResult)?
-    var refreshTokenCalled: Bool = false
-    func refreshToken(_ account: SyncAccount, deviceName: String) async throws -> LoginResult {
-        refreshTokenCalled = true
-        if let refreshTokenHandler {
-            return try await refreshTokenHandler(account, deviceName)
-        }
-        if let refreshTokenError {
-            throw refreshTokenError
-        }
-        return refreshTokenStub ?? .mock
-    }
-
     var logoutCalls: [(deviceId: String, token: String)] = []
     var logoutError: Error?
     func logout(deviceId: String, token: String) async throws {
@@ -117,6 +102,21 @@ class AccountManagingMock: AccountManaging {
         if let logoutError {
             throw logoutError
         }
+    }
+
+    var fetchAuditLogCalls: [(SyncAccount, AuditLogCursor?, Int?)] = []
+    var fetchAuditLogStub = AuditLogPage(entries: [], after: "cursor", before: nil)
+    var fetchAuditLogError: Error?
+    var fetchAuditLogHandler: ((SyncAccount, AuditLogCursor?, Int?) async throws -> AuditLogPage)?
+    func fetchAuditLog(for account: SyncAccount, cursor: AuditLogCursor?, limit: Int?) async throws -> AuditLogPage {
+        fetchAuditLogCalls.append((account, cursor, limit))
+        if let fetchAuditLogHandler {
+            return try await fetchAuditLogHandler(account, cursor, limit)
+        }
+        if let fetchAuditLogError {
+            throw fetchAuditLogError
+        }
+        return fetchAuditLogStub
     }
 
     var fetchDevicesForAccountCalls: [SyncAccount] = []
@@ -327,8 +327,8 @@ final class MockSyncDependencies: SyncDependencies, SyncDependenciesDebuggingSup
     var canUseExchangeV2Point1: () -> Bool = { false }
     var canSendExchangeChannelSecret: () -> Bool = { true }
     var canWriteUnifiedDeviceList: () -> Bool = { false }
-    var canUsePatchEndpointForLegacyDeviceRename: () -> Bool = { true }
     var canReadUnifiedDeviceList: () -> Bool = { false }
+    var isLoginAuditLogEnabled: () -> Bool = { false }
     lazy var syncFeatureFlags: any SyncFeatureFlagProviding = SyncFeatureFlagProvider(
         isScopedAccessCredentialsEnabled: { [weak self] in self?.isScopedAccessCredentialsEnabled() == true },
         isPairingV2ScanningEnabled: { [weak self] in self?.isPairingV2ScanningEnabled() == true },
@@ -336,8 +336,8 @@ final class MockSyncDependencies: SyncDependencies, SyncDependenciesDebuggingSup
         canUseExchangeV2Point1: { [weak self] in self?.canUseExchangeV2Point1() == true },
         canSendExchangeChannelSecret: { [weak self] in self?.canSendExchangeChannelSecret() == true },
         canWriteUnifiedDeviceList: { [weak self] in self?.canWriteUnifiedDeviceList() == true },
-        canUsePatchEndpointForLegacyDeviceRename: { [weak self] in self?.canUsePatchEndpointForLegacyDeviceRename() == true },
-        canReadUnifiedDeviceList: { [weak self] in self?.canReadUnifiedDeviceList() == true }
+        canReadUnifiedDeviceList: { [weak self] in self?.canReadUnifiedDeviceList() == true },
+        isLoginAuditLogEnabled: { [weak self] in self?.isLoginAuditLogEnabled() == true }
     )
     var keyValueStore: ThrowingKeyValueStoring = try! MockKeyValueFileStore()
     var legacyKeyValueStore: KeyValueStoring = MockKeyValueStore()
@@ -491,6 +491,10 @@ final class AccountInfoKeyManagingMock: AccountInfoKeyManaging {
         return loadKeyStub
     }
 
+    func loadKeyForAuditLog(for account: SyncAccount) async throws -> AuditLogKeyMaterial {
+        AuditLogKeyMaterial(key: try await loadKey(for: account), passwordRecovery: .notAttempted)
+    }
+
     var preloadKeyCalls: [(protectedKeys: [ProtectedKey], accessCredentials: [AccessCredential], account: SyncAccount)] = []
     var preloadKeyError: Error?
     func preloadKey(from protectedKeys: [ProtectedKey],
@@ -607,11 +611,13 @@ final class ScopedAccessCredentialManagingMock: ScopedAccessCredentialManaging {
     var fetchProtectedKeysCalls: [SyncAccount] = []
     var fetchProtectedKeysStub: [ProtectedKey] = []
     var fetchProtectedKeysError: Error?
+    var fetchProtectedKeysHandler: (() async throws -> [ProtectedKey])?
     func fetchProtectedKeys(_ account: SyncAccount) async throws -> [ProtectedKey] {
         fetchProtectedKeysCalls.append(account)
         if let fetchProtectedKeysError {
             throw fetchProtectedKeysError
         }
+        if let fetchProtectedKeysHandler { return try await fetchProtectedKeysHandler() }
         return fetchProtectedKeysStub
     }
 
@@ -885,8 +891,11 @@ final class MockAIChatsHandling: AIChatsHandling {
 final class MockDataProvidersSource: DataProvidersSource {
     var dataProviders: [DataProviding] = []
 
+    private(set) var makeDataProvidersCallCount = 0
+
     func makeDataProviders() -> [DataProviding] {
-        dataProviders
+        makeDataProvidersCallCount += 1
+        return dataProviders
     }
 }
 
@@ -943,13 +952,16 @@ class RemoteAPIRequestCreatingMock: RemoteAPIRequestCreating {
         let parameters: [String: String]
         let body: Data?
         let contentType: String?
+        let requirements: APIResponseRequirements
     }
 
-    func createRequest(url: URL, method: Networking.APIRequest.HTTPMethod, headers: [String: String], parameters: [String: String], body: Data?, contentType: String?) -> HTTPRequesting {
+    func createRequest(url: URL, method: Networking.APIRequest.HTTPMethod, headers: [String: String], parameters: [String: String],
+                       body: Data?, contentType: String?, requirements: APIResponseRequirements) -> HTTPRequesting {
         lock.lock()
         defer { lock.unlock() }
         createRequestCallCount += 1
-        createRequestCallArgs.append(CreateRequestCallArgs(url: url, method: method, headers: headers, parameters: parameters, body: body, contentType: contentType))
+        createRequestCallArgs.append(CreateRequestCallArgs(url: url, method: method, headers: headers, parameters: parameters,
+                                                           body: body, contentType: contentType, requirements: requirements))
         return fakeRequests[url] ?? request
     }
 }

@@ -24,6 +24,9 @@ import Combine
 /// To be fleshed out when UI is settled
 class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate {
 
+    func dismissPendingLoginEventsOnActivityOpen() {}
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {}
+
     fileprivate var monitor = Monitor<SyncManagementViewModelDelegate>()
     var syncBookmarksPausedTitle: String? = "syncBookmarksPausedTitle"
     var syncCredentialsPausedTitle: String? = "syncCredentialsPausedTitle"
@@ -158,6 +161,8 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
 
     func syncSetupDeviceAuthWillAppear() {}
 
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool) {}
+
     func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {}
 
     func authenticateUser() async throws {
@@ -212,11 +217,6 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
 
     func showSyncWithAnotherDevice() {
         monitor.incrementCalls(function: #function.cleaningFunctionName())
-    }
-
-    func confirmAndDeleteAllData() async -> Bool {
-        monitor.incrementCalls(function: #function.cleaningFunctionName())
-        return true
     }
 
     func deleteAllData() async -> Bool {

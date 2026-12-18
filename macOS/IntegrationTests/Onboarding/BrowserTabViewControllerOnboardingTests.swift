@@ -94,6 +94,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     var openAIChatInSidebar: Bool = true
     var shouldAutomaticallySendPageContext: Bool = true
     var showSearchAndDuckAIToggle: Bool = true
+    var showSelectionTools: Bool = true
+    var showSelectionToolsExpanded: Bool = true
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
@@ -108,6 +110,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     let openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
 
     func reset() {
         isAIFeaturesEnabled = true
@@ -119,6 +123,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = true
         shouldAutomaticallySendPageContext = true
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false
@@ -127,9 +133,7 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
 }
 
 final class MockAIChatConfig: AIChatMenuVisibilityConfigurable {
-    var shouldDisplayMoreOptionsMenuShortcut = false
     var shouldDisplayNewTabPageShortcut = false
-    var shouldDisplayApplicationMenuShortcut = false
     var shouldDisplayAddressBarShortcut = false
     var shouldDisplayAnyAIChatFeature = false
     var shouldOpenAIChatInSidebar = false
@@ -550,7 +554,7 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
         // The inline High Five advances to the upsell after its visual dismissal.
         factory.performOnGotItPressed()
         factory.performOnDismiss()
-        XCTAssertEqual(factory.capturedType, .subscriptionUpsell)
+        XCTAssertEqual(factory.capturedType, .subscriptionUpsell(.standard))
         XCTAssertEqual(factory.makeViewCallCount, presentationsBefore + 1)
         XCTAssertEqual(pixelReporter.gotItPressedDialog, .highFive)
         XCTAssertEqual(pixelReporter.dismissedDialog, .highFive)
@@ -570,20 +574,20 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
 
     @MainActor
     func testWhenDismissingUpsellThenLastDialogIsCleared() {
-        presentDialog(.subscriptionUpsell)
+        presentDialog(.subscriptionUpsell(.standard))
         let presentationsBefore = factory.makeViewCallCount
 
         factory.performOnManualDismiss()
 
         XCTAssertNil(dialogProvider.lastDialog)
         XCTAssertEqual(factory.makeViewCallCount, presentationsBefore)
-        XCTAssertEqual(pixelReporter.manuallyDismissedDialog, .subscriptionUpsell)
-        XCTAssertEqual(pixelReporter.dismissedDialog, .subscriptionUpsell)
+        XCTAssertEqual(pixelReporter.manuallyDismissedDialog, .subscriptionUpsell(.standard))
+        XCTAssertEqual(pixelReporter.dismissedDialog, .subscriptionUpsell(.standard))
     }
 
     @MainActor
     func testWhenUpsellCTACompletesBeforeNavigationThenItIsNotPresentedAgain() throws {
-        presentDialog(.subscriptionUpsell)
+        presentDialog(.subscriptionUpsell(.standard))
         let presentationsBefore = factory.makeViewCallCount
 
         factory.performOnGotItPressed()
@@ -727,7 +731,7 @@ class MockDialogsProvider: ContextualOnboardingDialogTypeProviding, ContextualOn
         case .tryFireButton:
             lastDialog = .highFive
         case .highFive:
-            lastDialog = .subscriptionUpsell
+            lastDialog = .subscriptionUpsell(.standard)
         case .subscriptionUpsell:
             lastDialog = nil
         default:
@@ -818,6 +822,8 @@ final class BrowserTabViewControllerDelegateSpy: BrowserTabViewControllerDelegat
         didCallCloseWindowIfNeeded = true
         return false
     }
+
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?) {}
 
 }
 

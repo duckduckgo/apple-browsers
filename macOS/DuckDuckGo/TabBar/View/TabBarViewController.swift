@@ -60,7 +60,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private(set) var visualEffectBackgroundView: NSVisualEffectView!
     private(set) var backgroundColorView: ColorView!
     private(set) var pinnedTabsContainerView: NSView!
-    private var collectionView: TabBarCollectionView!
+    private(set) var collectionView: TabBarCollectionView!
     private var scrollView: TabBarScrollView!
     private(set) var pinnedTabsViewLeadingConstraint: NSLayoutConstraint!
     private(set) var pinnedTabsWindowDraggingView: WindowDraggingView!
@@ -92,6 +92,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private var duckAIChromeLayoutCancellable: AnyCancellable?
     private var aiChatSidebarPresenceCancellable: AnyCancellable?
     private var aiChatFloatingStateCancellable: AnyCancellable?
+    private var deminiaturizeCancellable: AnyCancellable?
     private var aiChatMenuConfigCancellable: AnyCancellable?
     private var aiChatButtonHoverCancellable: AnyCancellable?
     private var duckAIChromeButtonsVisibilityCancellable: AnyCancellable?
@@ -131,9 +132,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
     }
 
-    private let bookmarkManager: BookmarkManager
-    private let fireproofDomains: FireproofDomains
-    private let featureFlagger: FeatureFlagger
+    let bookmarkManager: BookmarkManager
+    let fireproofDomains: FireproofDomains
+    let featureFlagger: FeatureFlagger
     private let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
     private let nativeStorageHandler: DuckAiNativeStorageHandling?
     private let pinnedTabsManagerProvider: PinnedTabsManagerProviding = Application.appDelegate.pinnedTabsManagerProvider
@@ -208,9 +209,14 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private(set) var leftSideStackLeadingConstraint: NSLayoutConstraint!
     private(set) var rightSideStackView: NSStackView!
+    /// Hosts the Duck.ai controls and the Fire button instead of the tab bar, e.g. the navigation bar in tab sidebar mode.
+    private weak var externalTrailingButtonsStackView: NSStackView?
+    var trailingButtonsStackView: NSStackView { externalTrailingButtonsStackView ?? rightSideStackView }
+    /// Hosts the Duck.ai controls ahead of the other toolbar buttons in tab sidebar mode.
+    private weak var externalDuckAIStackView: NSStackView?
     private var duckAIChromeControlContainer: ColorView?
     var duckAISplitButtonContainer: NSView? { duckAIChromeControlContainer }
-    private var duckAIChromeTitleButton: MouseOverButton?
+    private var duckAIChromeTitleButton: DuckAITitleButton?
     private var duckAIChromeSidebarButton: MouseOverButton?
     private var duckAIChromeDivider: ColorView?
     private var browserToolPermissionButton: MouseOverButton?
@@ -660,6 +666,11 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         subscribeToChromeSidebarFeatureFlag()
         subscribeToDuckAIChromeLayoutChanges()
         subscribeToDuckAIChromeButtonsVisibilityChanges()
+        deminiaturizeCancellable = NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)
+            .sink { [weak self] notification in
+                guard let self, notification.object as? NSWindow === view.window else { return }
+                updateTranslateDot()
+            }
         subscribeToNativeChats()
         setupPinnedTabsView()
         subscribeToTabModeChanges()
@@ -769,8 +780,10 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private func subscribeToSelectionIndex() {
         selectionIndexCancellable = tabCollectionViewModel.$selectionIndex.receive(on: DispatchQueue.main).sink { [weak self] _ in
-            self?.reloadSelection()
-            self?.adjustStandardTabPosition()
+            if self?.isHiddenForTabSidebar == false {
+                self?.reloadSelection()
+                self?.adjustStandardTabPosition()
+            }
             self?.updateDuckAIChromeSegmentedControlState()
         }
     }
@@ -781,6 +794,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             .sink { [weak self] selectedTabViewModel in
                 self?.subscribeToTabContent(selectedTabViewModel: selectedTabViewModel)
                 self?.updateDuckAIChromeSegmentedControlState()
+                self?.updateTranslateDot()
             }
     }
 
@@ -866,7 +880,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         container.translatesAutoresizingMaskIntoConstraints = false
         container.setAccessibilityIdentifier("TabBarViewController.duckAIChromeControlContainer")
 
-        let titleButton = MouseOverButton(frame: .zero)
+        let titleButton = DuckAITitleButton(frame: .zero)
         titleButton.translatesAutoresizingMaskIntoConstraints = false
         titleButton.title = UserText.aiChatTitle
         titleButton.isBordered = false
@@ -920,12 +934,14 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeDividerInsetConstraint = dividerInset
         duckAIChromeDividerFullConstraint = dividerFull
 
-        if let fireButtonIndex = rightSideStackView.arrangedSubviews.firstIndex(of: fireButton) {
-            rightSideStackView.insertArrangedSubview(container, at: fireButtonIndex)
+        if let externalDuckAIStackView {
+            externalDuckAIStackView.addArrangedSubview(container)
+            externalDuckAIStackView.isHidden = false
         } else {
-            rightSideStackView.addArrangedSubview(container)
+            let index = trailingButtonsStackView.arrangedSubviews.firstIndex(of: fireButton) ?? trailingButtonsStackView.arrangedSubviews.count
+            trailingButtonsStackView.insertArrangedSubview(container, at: index)
+            trailingButtonsStackView.setCustomSpacing(trailingButtonsStackView.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
         }
-        rightSideStackView.setCustomSpacing(rightSideStackView.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
 
         duckAIChromeControlContainer = container
         duckAIChromeTitleButton = titleButton
@@ -948,6 +964,76 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         updateDuckAIChromeSegmentedControlState()
     }
 
+    /// True while the tab sidebar shows the tabs; the hidden tab bar skips tab updates and reloads when it comes back.
+    private(set) var isHiddenForTabSidebar = false
+
+    func setHiddenForTabSidebar(_ isHidden: Bool) {
+        guard isHidden != isHiddenForTabSidebar else { return }
+        isHiddenForTabSidebar = isHidden
+        if isHidden {
+            hideTabPreview()
+        }
+        view.isHidden = isHidden
+        // A tab bar hidden from the start never appears, but still forwards web extension tab events.
+        tabCollectionViewModel.delegate = self
+        if isHidden {
+            // Hiding stops the Duck.ai observers, and a hidden tab bar never runs its first apply; the moved controls need both.
+            didPerformInitialChromeSidebarApply = true
+            applyChromeSidebarFeatureFlagState(isEnabled: isChromeSidebarFeatureEnabled)
+        } else {
+            pinnedTabsCollectionView?.reloadData()
+            tabCollectionViewModelDidMultipleChanges(tabCollectionViewModel)
+        }
+    }
+
+    // MARK: - Trailing buttons
+
+    /// Moves the Fire button and its neighbours to the end of `stack` and the Duck.ai controls to `duckAIStack`, or all back to the tab bar when `stack` is `nil`.
+    func moveTrailingButtons(to stack: NSStackView?, duckAITo duckAIStack: NSStackView?) {
+        let target = stack ?? rightSideStackView!
+        guard target !== trailingButtonsStackView else { return }
+        let wasHighlighted = ViewHighlighter.isViewHighlighted(fireButton)
+        if wasHighlighted { stopFireButtonPulseAnimation() }
+        defer { if wasHighlighted { startFireButtonPulseAnimation() } }
+        let feedbackButton = feedbackBarButtonHostingController?.view
+        let container = duckAIChromeControlContainer
+        let movable: [NSView] = [feedbackButton, container, browserToolPermissionButton?.superview, fireButton].compactMap { $0 }
+        let sources = [trailingButtonsStackView, externalDuckAIStackView].compactMap { $0 }
+        let views = movable.filter { view in sources.contains { $0.arrangedSubviews.contains(view) } }
+        for view in views {
+            (view.superview as? NSStackView)?.removeArrangedSubview(view)
+        }
+        externalTrailingButtonsStackView = stack
+        externalDuckAIStackView = stack == nil ? nil : duckAIStack
+        for view in views {
+            let destination = view === container ? (externalDuckAIStackView ?? target) : target
+            destination.addArrangedSubview(view)
+        }
+        if let container {
+            let spacing = target.spacing + Constants.duckAIControlSpacingBeforeFireButton
+            if target.arrangedSubviews.contains(container) {
+                target.setCustomSpacing(spacing, after: container)
+            }
+            if let feedbackButton, views.contains(feedbackButton) {
+                target.setCustomSpacing(spacing, after: feedbackButton)
+            }
+        }
+        reconcileTabBarRemoteMessageImpression()
+    }
+
+    // MARK: - Translate dot
+
+    func updateTranslateDot() {
+        guard let button = duckAIChromeTitleButton else { return }
+        let prompts = NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts
+        let selectedTabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
+        let isVisible = isMenuButtonLayout && !button.isHiddenOrHasHiddenAncestor && view.window?.isMiniaturized == false && selectedTabID.map { prompts.showsTranslateDot(for: $0, in: tabCollectionViewModel) } == true
+        button.isNotificationVisible = isVisible
+        if isVisible, let selectedTabID {
+            prompts.translateDotDidShow(for: selectedTabID)
+        }
+    }
+
     // MARK: - Duck.ai browser tool permission
 
     func showBrowserToolPermissionButton(icon: NSImage, title: String, action: @escaping (NSView) -> Void, shown: @escaping (NSView) -> Void) {
@@ -958,20 +1044,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         revealBrowserToolButton(icon: icon, hoverIcon: browserToolPermissionCloseIcon, title: title) { [weak self] button in
             self?.styleBrowserToolPermissionButton(button, filled: true)
             shown(button)
-        }
-    }
-
-    /// A button that runs `action` on click, with no popover; unfilled, since nothing waits on the user.
-    func showBrowserToolShortcut(icon: NSImage, title: String, action: @escaping () -> Void, shown: @escaping () -> Void) {
-        dismissBrowserToolPermissionsPanel()
-        cancelBrowserToolUseSlideOut()
-        isShowingBrowserToolUse = false
-        browserToolPermissionAction = { _ in action() }
-        revealBrowserToolButton(icon: icon, hoverIcon: nil, title: title) { [weak self] button in
-            self?.styleBrowserToolPermissionButton(button, filled: false)
-            // A minimized or covered window never showed the icon.
-            guard button.window?.occlusionState.contains(.visible) == true else { return }
-            shown()
         }
     }
 
@@ -1026,7 +1098,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             context.allowsImplicitAnimation = true
             browserToolPermissionButtonWidth?.animator().constant = 0
             button.animator().alphaValue = 0
-            rightSideStackView.layoutSubtreeIfNeeded()
+            trailingButtonsStackView.layoutSubtreeIfNeeded()
         }, completionHandler: { [weak self, weak button] in
             // A show during the slide brings the alpha back.
             guard let self, let button, isShowingBrowserToolUse, button.alphaValue == 0 else { return }
@@ -1054,13 +1126,13 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         button.isHidden = false
         button.alphaValue = 0
         browserToolPermissionButtonWidth?.constant = 0
-        rightSideStackView.layoutSubtreeIfNeeded()
+        trailingButtonsStackView.layoutSubtreeIfNeeded()
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = Constants.browserToolPermissionSlideDuration
             context.allowsImplicitAnimation = true
             browserToolPermissionButtonWidth?.animator().constant = theme.tabBarButtonSize - 2
             button.animator().alphaValue = 1
-            rightSideStackView.layoutSubtreeIfNeeded()
+            trailingButtonsStackView.layoutSubtreeIfNeeded()
         }, completionHandler: { [weak button] in
             guard let button, !button.isHidden else { return }
             revealed(button)
@@ -1155,8 +1227,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         if let contentStack = duckAIChromeTitleButton?.superview as? NSStackView {
             contentStack.addArrangedSubview(slot)
         } else {
-            let index = rightSideStackView.arrangedSubviews.firstIndex(of: fireButton) ?? rightSideStackView.arrangedSubviews.count
-            rightSideStackView.insertArrangedSubview(slot, at: index)
+            let index = trailingButtonsStackView.arrangedSubviews.firstIndex(of: fireButton) ?? trailingButtonsStackView.arrangedSubviews.count
+            trailingButtonsStackView.insertArrangedSubview(slot, at: index)
         }
 
         browserToolPermissionHover = button.publisher(for: \.isMouseOver)
@@ -1344,6 +1416,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeSidebarButton.layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
         applyDuckAIChromeButtonVisibility()
         updateDuckAIChromeDividerState()
+        updateTranslateDot()
     }
 
     private func updateDuckAIChromeDividerState() {
@@ -1374,8 +1447,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private func removeDuckAIChromeSegmentedControl() {
         guard let duckAIChromeControlContainer else { return }
-        rightSideStackView.removeArrangedSubview(duckAIChromeControlContainer)
+        (duckAIChromeControlContainer.superview as? NSStackView)?.removeArrangedSubview(duckAIChromeControlContainer)
         duckAIChromeControlContainer.removeFromSuperview()
+        externalDuckAIStackView?.isHidden = true
         disableDuckAIChromeContextMenuOnTabBar()
         self.duckAIChromeControlContainer = nil
         self.duckAIChromeTitleButton = nil
@@ -1464,6 +1538,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.updateDuckAIChromeSegmentedControlState()
+                self?.updateTranslateDot()
             }
         aiChatFloatingStateCancellable = aiChatCoordinator?.chatFloatingStateDidChangePublisher
             .receive(on: DispatchQueue.main)
@@ -1605,6 +1680,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         let origin = NSPoint(x: sender.bounds.width - menu.size.width, y: sender.bounds.height + 4)
         duckAIMenuButtonPixelFirer.fireMenuShown(sidebarEntry: sidebarEntry)
         duckAIMenuContext = makeDuckAIMenuContext()
+        if let tabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid {
+            NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.translateMenuWillOpen(for: tabID, dotShowing: duckAIChromeTitleButton?.isNotificationVisible == true)
+        }
         if !menu.popUp(positioning: nil, at: origin, in: sender) {
             fireDuckAIMenuOutcome(.none)
         }
@@ -1678,22 +1756,30 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         sidebarItem.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(sidebarItem)
 
-        if featureFlagger.isFeatureOn(.aiChatChromeMenuChats) {
-            menu.addItem(.separator())
-
-            let chatsItem = NSMenuItem(title: UserText.actionChats, action: #selector(duckAIMenuChatsAction), keyEquivalent: "")
-            chatsItem.target = self
-            chatsItem.isEnabled = Self.chatsMenuItemIsEnabled(
-                inFireWindow: isFireWindow,
-                nativeStorageHandler: nativeStorageHandler,
-                observedRegularWindowValue: isChatsMenuItemEnabled
-            )
-            chatsItem.withImage(Self.contextMenuIcon(DesignSystemImages.Glyphs.Size24.chats), visibleOnMacOS27: true)
-            menu.addItem(chatsItem)
+        let browserTools = NSApp.delegateTyped.aiChatBrowserToolsService
+        if let tabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid,
+           browserTools.permissionPrompts.showsTranslateItem(for: tabID, in: tabCollectionViewModel) {
+            let translateItem = NSMenuItem(title: UserText.aiChatMenuTranslateAndSummarize, action: #selector(duckAIMenuTranslateAction), keyEquivalent: "")
+            translateItem.target = self
+            // The tab the menu was built for, even if a tool prompt selects another one while it is open.
+            translateItem.representedObject = tabID
+            translateItem.withImage(DesignSystemImages.Glyphs.Size16.translateAi, visibleOnMacOS27: true)
+            menu.addItem(translateItem)
         }
 
+        menu.addItem(.separator())
+
+        let chatsItem = NSMenuItem(title: UserText.actionChats, action: #selector(duckAIMenuChatsAction), keyEquivalent: "")
+        chatsItem.target = self
+        chatsItem.isEnabled = Self.chatsMenuItemIsEnabled(
+            inFireWindow: isFireWindow,
+            nativeStorageHandler: nativeStorageHandler,
+            observedRegularWindowValue: isChatsMenuItemEnabled
+        )
+        chatsItem.withImage(Self.contextMenuIcon(DesignSystemImages.Glyphs.Size24.chats), visibleOnMacOS27: true)
+        menu.addItem(chatsItem)
+
         // Only once a browser tool has left its default.
-        let browserTools = NSApp.delegateTyped.aiChatBrowserToolsService
         let enabledToolNames = Set(browserTools.catalog.enabledTools.map(\.name))
         if browserTools.permissions.storedDecisions.keys.contains(where: enabledToolNames.contains) {
             menu.addItem(.separator())
@@ -1764,6 +1850,12 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             return
         }
         mainViewController.openNewDuckAIChatTab()
+    }
+
+    @objc private func duckAIMenuTranslateAction(_ sender: NSMenuItem) {
+        duckAIMenuContext = nil
+        guard let tabID = sender.representedObject as? TabIdentifier else { return }
+        NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.translate(tabID: tabID, in: tabCollectionViewModel)
     }
 
     @objc private func duckAIMenuBrowserPermissionsAction() {
@@ -2134,7 +2226,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         tabDragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: newIndex)
     }
 
-    private func moveToNewWindow(unpinnedIndex: Int, droppingPoint: NSPoint? = nil, burner: Bool) {
+    func moveToNewWindow(unpinnedIndex: Int, droppingPoint: NSPoint? = nil, burner: Bool) {
         let sourceTab: TabIndex = .unpinned(unpinnedIndex)
         guard tabCollectionViewModel.canMoveTabToNewWindow(tabIndex: sourceTab) else {
             return
@@ -2432,11 +2524,13 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     // MARK: - Tab Preview
 
     private var _tabPreviewWindowController: TabPreviewWindowController?
+    /// The tab the preview is shown or scheduled for: only its `mouseExited` hides the preview
+    private weak var tabPreviewTabBarViewItem: TabBarViewItem?
     private var tabPreviewWindowController: TabPreviewWindowController {
         if let tabPreviewWindowController = _tabPreviewWindowController {
             return tabPreviewWindowController
         }
-        let tabPreviewWindowController = TabPreviewWindowController()
+        let tabPreviewWindowController = TabPreviewWindowController(isAccessibilityEnabled: featureFlagger.isFeatureOn(.tabHoverAccessibilityForUITests))
         _tabPreviewWindowController = tabPreviewWindowController
         return tabPreviewWindowController
     }
@@ -2464,6 +2558,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     }
 
     private func showTabPreview(for tabBarViewItem: TabBarViewItem) {
+        tabPreviewTabBarViewItem = tabBarViewItem
         let isPinned = tabBarViewItem.tabViewModel?.isPinned == true
         let collectionView = isPinned ? pinnedTabsCollectionView : self.collectionView
 
@@ -2527,6 +2622,20 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     func hideTabPreview(withDelay: Bool = false, allowQuickRedisplay: Bool = false) {
         _tabPreviewWindowController?.hide(withDelay: withDelay, allowQuickRedisplay: allowQuickRedisplay)
+    }
+
+    /// The vertical tab sidebar's preview: same window and rules as for a tab, placed by the sidebar beside its row.
+    func showTabPreview(for previewable: Previewable, isSelected: Bool, topLeftPointInWindow: NSPoint, isStillHovered: @escaping () -> Bool) {
+        guard tabPreviewsEnabled,
+              let window = view.window, window.isKeyWindow,
+              window.childWindows?.contains(where: { !($0.windowController is TabPreviewWindowController || $0 is HoveredLinkTooltipWindow) }) != true else {
+            hideTabPreview(allowQuickRedisplay: true)
+            return
+        }
+        tabPreviewWindowController.tabPreviewViewController.display(tabViewModel: previewable, isSelected: isSelected)
+        tabPreviewWindowController.show(parentWindow: window, topLeftPointInWindow: topLeftPointInWindow) { [weak self, weak window] in
+            (self?.tabPreviewsEnabled ?? false) && window?.isKeyWindow == true && isStillHovered()
+        }
     }
 
 }
@@ -2597,10 +2706,12 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModelDidAppend(_ tabCollectionViewModel: TabCollectionViewModel, selected: Bool) {
+        guard !isHiddenForTabSidebar else { return }
         appendToCollectionView(selected: selected)
     }
 
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel, didReplaceTabAt index: TabIndex) {
+        guard !isHiddenForTabSidebar else { return }
         let collectionView = index.isPinnedTab ? pinnedTabsCollectionView : self.collectionView
         guard let collectionView else {
             Logger.general.error("collection view is nil")
@@ -2611,6 +2722,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModelDidInsert(_ tabCollectionViewModel: TabCollectionViewModel, at index: TabIndex, selected: Bool) {
+        guard !isHiddenForTabSidebar else { return }
         let collectionView = index.isPinnedTab ? pinnedTabsCollectionView : self.collectionView
         guard let collectionView else {
             Logger.general.error("collection view is nil")
@@ -2659,6 +2771,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel,
                                 didRemoveTabAt removedIndex: Int,
                                 andSelectTabAt selectionIndex: Int?) {
+        guard !isHiddenForTabSidebar else { return }
         let removedIndexPathSet = Set(arrayLiteral: IndexPath(item: removedIndex))
         guard let selectionIndex else {
             collectionView.animator().deleteItems(at: removedIndexPathSet)
@@ -2706,6 +2819,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
 
     /// index and newIndex are guaranteed to be from the same collection (pinned or unpinned)
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel, didMoveTabAt index: TabIndex, to newIndex: TabIndex) {
+        guard !isHiddenForTabSidebar else { return }
         let collectionView = index.isPinnedTab ? pinnedTabsCollectionView : self.collectionView
         guard let collectionView else {
             return
@@ -2722,6 +2836,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModel(_ tabCollectionViewModel: TabCollectionViewModel, didSelectAt selectionIndex: Int?) {
+        guard !isHiddenForTabSidebar else { return }
         clearSelection(animated: true)
         if let selectionIndex = selectionIndex {
             let selectionIndexPathSet = Set(arrayLiteral: IndexPath(item: selectionIndex))
@@ -2731,6 +2846,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
     }
 
     func tabCollectionViewModelDidMultipleChanges(_ tabCollectionViewModel: TabCollectionViewModel) {
+        guard !isHiddenForTabSidebar else { return }
         collectionView.reloadData()
         reloadSelection()
 
@@ -2805,14 +2921,14 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
 
     // MARK: - Tab Actions
 
-    private func duplicateTab(at tabIndex: TabIndex) {
+    func duplicateTab(at tabIndex: TabIndex) {
         if tabIndex.isUnpinnedTab {
             clearSelection()
         }
         tabCollectionViewModel.duplicateTab(at: tabIndex)
     }
 
-    private func addBookmark(for tabViewModel: any TabBarViewModel) {
+    func addBookmark(for tabViewModel: any TabBarViewModel) {
         // open Add Bookmark modal dialog
         guard let url = tabViewModel.tabContent.userEditableUrl else { return }
 
@@ -2823,7 +2939,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
         dialog.show(in: view.window)
     }
 
-    private func deleteBookmark(with url: URL) {
+    func deleteBookmark(with url: URL) {
         guard let bookmark = bookmarkManager.getBookmark(for: url) else {
             Logger.general.error("TabBarViewController: Failed to fetch bookmark for url \(url)")
             return
@@ -2831,7 +2947,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
         bookmarkManager.remove(bookmark: bookmark, undoManager: nil)
     }
 
-    private func fireproof(url: URL) {
+    func fireproof(url: URL) {
         guard let host = url.host else {
             Logger.general.error("TabBarViewController: Failed to get host from url")
             return
@@ -2840,7 +2956,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
         fireproofDomains.add(domain: host)
     }
 
-    private func removeFireproofing(url: URL) {
+    func removeFireproofing(url: URL) {
         guard let host = url.host else {
             Logger.general.error("TabBarViewController: Failed to get host from url")
             return
@@ -2983,8 +3099,6 @@ extension TabBarViewController: NSCollectionViewDelegate {
         hideTabPreview()
     }
 
-    private static let dropToOpenDistance: CGFloat = 100
-
     func collectionView(_ collectionView: NSCollectionView, validateDrop draggingInfo: NSDraggingInfo, proposedIndexPath proposedDropIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>, dropOperation proposedDropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
         switch (collectionView, draggingInfo.draggingSource as? NSCollectionView) {
         case (self.collectionView, pinnedTabsCollectionView), (pinnedTabsCollectionView, self.collectionView):
@@ -2994,17 +3108,12 @@ extension TabBarViewController: NSCollectionViewDelegate {
             break
         }
 
-        // allow dropping URLs or files
-        guard draggingInfo.draggingPasteboard.url == nil else { return .copy }
-
-        // Check if the pasteboard contains string data
-        if draggingInfo.draggingPasteboard.availableType(from: [.string]) != nil {
-            return .copy
+        // allow dropping URLs, files and text; otherwise only a tab
+        switch TabDrop.payload(of: draggingInfo) {
+        case .url, .text: return .copy
+        case .tab: break
+        case nil: return .none
         }
-
-        // dragging a tab
-        guard case .private = draggingInfo.draggingSourceOperationMask,
-              draggingInfo.draggingPasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] else { return .none }
 
         let tabIndex: TabIndex = collectionView == pinnedTabsCollectionView ? .pinned(proposedDropIndexPath.pointee.item) : .unpinned(proposedDropIndexPath.pointee.item)
 
@@ -3029,19 +3138,22 @@ extension TabBarViewController: NSCollectionViewDelegate {
         let newIndex = min(indexPath.item + 1, tabCollection.tabs.count)
         let tabIndex: TabIndex = collectionView == pinnedTabsCollectionView ? .pinned(newIndex) : .unpinned(newIndex)
 
-        if let url = draggingInfo.draggingPasteboard.url {
+        switch TabDrop.payload(of: draggingInfo) {
+        case .url(let url):
             // dropping URL or file
             tabCollectionViewModel.insert(Tab(content: .url(url, source: .appOpenUrl), burnerMode: tabCollectionViewModel.burnerMode),
                                           at: tabIndex,
                                           selected: true)
             return true
-        } else if let string = draggingInfo.draggingPasteboard.string(forType: .string), let url = URL.makeURL(from: string) {
+        case .text:
+            guard let string = draggingInfo.draggingPasteboard.string(forType: .string), let url = URL.makeURL(from: string) else { return false }
             tabCollectionViewModel.insertOrAppendNewTab(.url(url, credential: nil, source: .appOpenUrl))
             return true
+        case .tab:
+            break
+        case nil:
+            return false
         }
-
-        guard case .private = draggingInfo.draggingSourceOperationMask,
-              draggingInfo.draggingPasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] else { return false }
 
         // update drop destination
         tabDragAndDropManager.setDestination(tabCollectionViewModel: tabCollectionViewModel, index: tabIndex)
@@ -3051,7 +3163,7 @@ extension TabBarViewController: NSCollectionViewDelegate {
 
     func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) {
         // dropping a tab, dropping of url handled in collectionView:acceptDrop:
-        guard session.draggingPasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] else { return }
+        guard TabDrop.carriesTab(session.draggingPasteboard) else { return }
 
         // Don't allow drag and drop from Burner Window
         guard !tabCollectionViewModel.burnerMode.isBurner else { return }
@@ -3079,12 +3191,9 @@ extension TabBarViewController: NSCollectionViewDelegate {
             return
         }
 
-        // Check if the drop point is above the tab bar by more than 10 points
-        let isDroppedAboveTabBar = screenPoint.y > (frameRelativeToScreen.maxY + 10)
-
-        // Create new window if dropped above tab bar or too far away
+        // Create new window if dropped more than 10pt above the tab bar or too far away
         // But not for pinned tabs
-        if collectionView != pinnedTabsCollectionView && (isDroppedAboveTabBar || !screenPoint.isNearRect(frameRelativeToScreen, allowedDistance: Self.dropToOpenDistance)) {
+        if collectionView != pinnedTabsCollectionView && TabDrop.opensNewWindow(droppedAt: screenPoint, outside: frameRelativeToScreen, pastEdges: [.maxY]) {
             moveToNewWindow(unpinnedIndex: sourceIndex.item,
                            droppingPoint: screenPoint,
                            burner: tabCollectionViewModel.isBurner)
@@ -3136,7 +3245,8 @@ extension TabBarViewController: TabBarViewItemDelegate {
     }
 
     func tabBarViewItemDidUpdateCrashInfoPopoverVisibility(_ tabBarViewItem: TabBarViewItem, sender: NSButton, shouldShow: Bool) {
-        guard shouldShow else {
+        // The tab sidebar shows it while the tab bar is hidden.
+        guard shouldShow, !view.isHidden else {
             crashPopoverViewController?.dismiss()
             return
         }
@@ -3168,9 +3278,11 @@ extension TabBarViewController: TabBarViewItemDelegate {
                 showTabPreview(for: tabBarViewItem)
             }
         } else {
-            if !shouldDisplayTabPreviews {
-                hideTabPreview(withDelay: true, allowQuickRedisplay: true)
-            }
+            // The mouse left the tab, or a window of another process (notification…) took the mouse while the cursor
+            // is still over the tab. Other tabs don‘t hide the preview: `mouseEntered` of the next tab may arrive
+            // before this `mouseExited`. The hiding is delayed: `mouseEntered` of the next tab cancels it.
+            guard tabBarViewItem === tabPreviewTabBarViewItem else { return }
+            hideTabPreview(withDelay: true, allowQuickRedisplay: true)
         }
     }
 
@@ -3356,8 +3468,7 @@ extension TabBarViewController: TabBarViewItemDelegate {
     @discardableResult
     func tryPresentWarnBeforeCloseForFloatingAIChatIfNeeded(for tabIndex: TabIndex) -> Bool {
         guard let tabID = tabCollectionViewModel.tabBarViewModel(at: tabIndex)?.uuid,
-              shouldWarnBeforeClosingFloatingAIChat(tabID: tabID),
-              let tabBarViewItem = tabBarViewItem(for: tabIndex) else {
+              shouldWarnBeforeClosingFloatingAIChat(tabID: tabID) else {
             return false
         }
 
@@ -3372,8 +3483,9 @@ extension TabBarViewController: TabBarViewItemDelegate {
             .dismiss: { [weak self] in
                 self?.dismissAIChatCloseWarningPresenter()
             }],
-            anchorViewProvider: {
-                tabBarViewItem.view
+            // With tabs in the sidebar there's no cell, and the balloon falls back to the top centre.
+            anchorViewProvider: { [weak self] in
+                self?.tabBarViewItem(for: tabIndex)?.view
             }
         )
 
@@ -3515,8 +3627,9 @@ extension TabBarViewController: TabBarViewItemDelegate {
 
 }
 
-private extension TabBarViewController {
+extension TabBarViewController {
 
+    /// Shared with the vertical tab sidebar's "New Tab Below".
     func insertNewTab(nextTo tabIndex: TabIndex) {
         /// `New Tab Next to Pinned`:  We'll create a new Tab at the location `0`
         let targetIndex: TabIndex = tabIndex.isPinnedTab
@@ -3526,6 +3639,9 @@ private extension TabBarViewController {
         let tab = Tab(content: .newtab, burnerMode: tabCollectionViewModel.burnerMode)
         tabCollectionViewModel.insert(tab, at: targetIndex, selected: true)
     }
+}
+
+private extension TabBarViewController {
 
     func tabIndex(forTabBarViewItem item: TabBarViewItem) -> TabIndex? {
         let isPinned = item.tabViewModel?.isPinned == true
@@ -3541,7 +3657,8 @@ private extension TabBarViewController {
 extension TabBarViewController {
 
     func startFireButtonPulseAnimation() {
-        ViewHighlighter.highlight(view: fireButton, inParent: view)
+        // The pulse must live in the Fire button's container: the tab bar is hidden while the button sits in the navigation bar.
+        ViewHighlighter.highlight(view: fireButton, inParent: externalTrailingButtonsStackView?.superview ?? view)
     }
 
     func stopFireButtonPulseAnimation() {

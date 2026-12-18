@@ -59,6 +59,8 @@ import Foundation
 /// A few extensions also get a fix of their own, listed in `extensionFixes` with the problem each one
 /// solves, for Chrome-only code no generic stub can cover. Proton Pass's feature flags request, for
 /// one, carries its Chrome identifier instead of WebKit's, so Proton's server turns on biometric unlock.
+/// Bitwarden's passkey requests go to the app through `passkeyMessageHandlerName`, so "Log in with passkey"
+/// works from its popup.
 ///
 /// Chrome's enum-like constants WebKit lacks (`scripting.ExecutionWorld`, `tabs.TAB_ID_NONE`,
 /// `windows.WINDOW_ID_*`) are defined with Chrome's values. `Symbol.dispose` and `Symbol.asyncDispose`
@@ -76,6 +78,10 @@ public enum WebExtensionAPIStubScript {
     public static let idleMessageHandlerName = "ddgWebExtensionIdle"
 
     public static let clipboardReadMessageHandlerName = "ddgWebExtensionClipboardRead"
+
+    /// Name of the script message handler Bitwarden's passkey requests go through, since WebKit refuses
+    /// them in extension pages (see `WebExtensionPasskeyMessageHandler`).
+    public static let passkeyMessageHandlerName = "ddgWebExtensionPasskey"
     public static let downloadMessageHandlerName = "ddgWebExtensionDownload"
 
     /// Name of the script message handler `chrome.privacy.services` settings go through. It is
@@ -143,7 +149,7 @@ public enum WebExtensionAPIStubScript {
         // `location` still lets the script run.
         try {
             if (globalThis.location !== undefined && typeof globalThis.location.protocol === "string"
-                && globalThis.location.protocol !== "webkit-extension:") {
+                && globalThis.location.protocol !== "webkit-extension:" && globalThis.location.protocol !== "safari-web-extension:") {
                 return;
             }
         } catch (error) {
@@ -253,12 +259,16 @@ public enum WebExtensionAPIStubScript {
             {
                 // Bitwarden's inline menu only loads its field button from `chrome-extension:`,
                 // `moz-extension:` or `safari-web-extension:` URLs, so on `webkit-extension:` pages the
-                // button never shows.
+                // button never shows. Its "Log in with passkey" asks for its server's passkey from the
+                // popup, which WebKit refuses in an extension page.
                 name: "Bitwarden",
                 matches: function(manifest) {
                     return manifest.homepage_url === "https://bitwarden.com";
                 },
-                apply: reportChromeExtensionProtocol
+                apply: function() {
+                    reportChromeExtensionProtocol();
+                    routePasskeyRequestsToApp();
+                }
             },
             {
                 // Proton's server turns on desktop features such as biometric unlock (`PassDesktopUnlock`)
@@ -273,6 +283,18 @@ public enum WebExtensionAPIStubScript {
                         && connectable.matches.indexOf("https://pass.proton.me/*") !== -1;
                 },
                 apply: sendChromeIdentifierWithFeatureFlagsRequest
+            },
+            {
+                // RoboForm offers to save a login when the page it was typed into navigates with
+                // Chrome's `transitionType` `link` or `form_submit`. WebKit's `webNavigation.onCommitted`
+                // sends no `transitionType`, so RoboForm never offers to save.
+                name: "RoboForm",
+                matches: function(manifest) {
+                    var connectable = manifest.externally_connectable;
+                    return Boolean(connectable) && Array.isArray(connectable.matches)
+                        && connectable.matches.indexOf("https://*.roboform.com/*") !== -1;
+                },
+                apply: reportLinkTransitionOnCommit
             }
         ];
 
@@ -295,6 +317,147 @@ public enum WebExtensionAPIStubScript {
                 },
                 enumerable: urlProtocol.enumerable,
                 configurable: true
+            });
+        }
+
+        // WebKit refuses a passkey request from an extension page, because a `webkit-extension:` origin
+        // matches no RP ID. `navigator.credentials.get` sends a request that names an RP ID to the app,
+        // which makes it only for the extensions it allows. The answer is shaped like a
+        // `PublicKeyCredential` and passes `instanceof`. A conditional (autofill) request, or one without
+        // an RP ID, goes to WebKit as before. An abort signal doesn't cancel a request already sent.
+        // The method is replaced on `CredentialsContainer.prototype`: WebKit can discard the wrapper of
+        // `navigator.credentials` and make a new one, which loses a property set on the old one.
+        function routePasskeyRequestsToApp() {
+            var container = globalThis.CredentialsContainer && globalThis.CredentialsContainer.prototype;
+            var handlers = globalThis.webkit && globalThis.webkit.messageHandlers;
+            var handler = handlers && handlers["\(Self.passkeyMessageHandlerName)"];
+            if (!container || typeof container.get !== "function" || !handler
+                || typeof globalThis.PublicKeyCredential !== "function"
+                || typeof globalThis.AuthenticatorAssertionResponse !== "function"
+                || typeof globalThis.btoa !== "function" || typeof globalThis.atob !== "function") {
+                return;
+            }
+            var originalGet = container.get;
+
+            function bytesOf(source) {
+                if (source instanceof ArrayBuffer) {
+                    return new Uint8Array(source);
+                }
+                if (ArrayBuffer.isView(source)) {
+                    return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+                }
+                throw new TypeError("Expected an ArrayBuffer or a view of one");
+            }
+
+            function toBase64URL(source) {
+                var bytes = bytesOf(source);
+                var binary = "";
+                for (var index = 0; index < bytes.length; index++) {
+                    binary += String.fromCharCode(bytes[index]);
+                }
+                return globalThis.btoa(binary).split("+").join("-").split("/").join("_").split("=").join("");
+            }
+
+            function fromBase64URL(string) {
+                var binary = globalThis.atob(string.split("-").join("+").split("_").join("/"));
+                var bytes = new Uint8Array(binary.length);
+                for (var index = 0; index < binary.length; index++) {
+                    bytes[index] = binary.charCodeAt(index);
+                }
+                return bytes.buffer;
+            }
+
+            function setValue(object, name, value) {
+                Object.defineProperty(object, name, { value: value, enumerable: true, configurable: true });
+            }
+
+            function makeCredential(reply, requestsPRF) {
+                var response = Object.create(globalThis.AuthenticatorAssertionResponse.prototype);
+                setValue(response, "clientDataJSON", fromBase64URL(reply.clientDataJSON));
+                setValue(response, "authenticatorData", fromBase64URL(reply.authenticatorData));
+                setValue(response, "signature", fromBase64URL(reply.signature));
+                setValue(response, "userHandle", typeof reply.userHandle === "string" ? fromBase64URL(reply.userHandle) : null);
+
+                var extensionResults = {};
+                if (requestsPRF) {
+                    extensionResults.prf = typeof reply.prfFirst === "string"
+                        ? { results: { first: fromBase64URL(reply.prfFirst) } } : {};
+                }
+
+                var credential = Object.create(globalThis.PublicKeyCredential.prototype);
+                setValue(credential, "id", reply.id);
+                setValue(credential, "rawId", fromBase64URL(reply.id));
+                setValue(credential, "type", "public-key");
+                setValue(credential, "authenticatorAttachment", reply.attachment);
+                setValue(credential, "response", response);
+                setValue(credential, "getClientExtensionResults", function() { return extensionResults; });
+                // WebAuthn's `AuthenticationResponseJSON`, as Chrome's `PublicKeyCredential.toJSON()` returns it:
+                // binary values, the PRF result included, are base64url.
+                setValue(credential, "toJSON", function() {
+                    var responseJSON = {
+                        clientDataJSON: reply.clientDataJSON,
+                        authenticatorData: reply.authenticatorData,
+                        signature: reply.signature
+                    };
+                    if (typeof reply.userHandle === "string") {
+                        responseJSON.userHandle = reply.userHandle;
+                    }
+                    var extensionResultsJSON = {};
+                    if (requestsPRF) {
+                        extensionResultsJSON.prf = typeof reply.prfFirst === "string"
+                            ? { results: { first: reply.prfFirst } } : {};
+                    }
+                    return {
+                        id: reply.id,
+                        rawId: reply.id,
+                        response: responseJSON,
+                        authenticatorAttachment: reply.attachment,
+                        clientExtensionResults: extensionResultsJSON,
+                        type: "public-key"
+                    };
+                });
+                return credential;
+            }
+
+            function routedGet(options) {
+                var publicKey = options && options.publicKey;
+                if (!publicKey || typeof publicKey.rpId !== "string" || options.mediation === "conditional") {
+                    return originalGet.apply(this, arguments);
+                }
+                var request;
+                var requestsPRF = false;
+                try {
+                    request = { rpId: publicKey.rpId, challenge: toBase64URL(publicKey.challenge) };
+                    if (Array.isArray(publicKey.allowCredentials)) {
+                        request.allowCredentials = publicKey.allowCredentials.map(function(descriptor) {
+                            return toBase64URL(descriptor.id);
+                        });
+                    }
+                    if (typeof publicKey.userVerification === "string") {
+                        request.userVerification = publicKey.userVerification;
+                    }
+                    var prf = publicKey.extensions && publicKey.extensions.prf;
+                    if (prf) {
+                        requestsPRF = true;
+                        if (prf.eval && prf.eval.first) {
+                            request.prfFirst = toBase64URL(prf.eval.first);
+                        }
+                    }
+                } catch (error) {
+                    return Promise.reject(error);
+                }
+                return handler.postMessage(request).then(function(reply) {
+                    return makeCredential(reply, requestsPRF);
+                }, function(error) {
+                    if (error && error.message === "TypeError") {
+                        throw new TypeError("The passkey request is malformed.");
+                    }
+                    throw new DOMException("The operation either timed out or was not allowed.", "NotAllowedError");
+                });
+            }
+
+            Object.defineProperty(container, "get", {
+                value: routedGet, writable: true, enumerable: true, configurable: true
             });
         }
 
@@ -359,6 +522,50 @@ public enum WebExtensionAPIStubScript {
             };
         }
 
+        // `webNavigation.onCommitted` listeners get `transitionType` `link` and empty `transitionQualifiers`
+        // when WebKit leaves them out. WebKit doesn't say how a navigation started, and `link` is what
+        // Chrome reports for most navigations a page starts, including the ones scripts start after a
+        // login. Each listener is registered through one wrapper, so removing it finds that wrapper.
+        function reportLinkTransitionOnCommit() {
+            var onCommitted = api.webNavigation && api.webNavigation.onCommitted;
+            if (!onCommitted || typeof onCommitted.addListener !== "function"
+                || typeof onCommitted.removeListener !== "function" || typeof onCommitted.hasListener !== "function") {
+                return;
+            }
+            var addListener = onCommitted.addListener;
+            var removeListener = onCommitted.removeListener;
+            var hasListener = onCommitted.hasListener;
+            var wrappers = new WeakMap();
+            function wrapperFor(listener) {
+                if (typeof listener !== "function") {
+                    return listener;
+                }
+                var wrapper = wrappers.get(listener);
+                if (wrapper === undefined) {
+                    wrapper = function(details) {
+                        if (details && typeof details === "object" && details.transitionType === undefined) {
+                            details.transitionType = "link";
+                            details.transitionQualifiers = details.transitionQualifiers || [];
+                        }
+                        return listener.apply(this, arguments);
+                    };
+                    wrappers.set(listener, wrapper);
+                }
+                return wrapper;
+            }
+            define(onCommitted, "addListener", function(listener) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = wrapperFor(listener);
+                return addListener.apply(onCommitted, args);
+            });
+            define(onCommitted, "removeListener", function(listener) {
+                return removeListener.call(onCommitted, wrapperFor(listener));
+            });
+            define(onCommitted, "hasListener", function(listener) {
+                return hasListener.call(onCommitted, wrapperFor(listener));
+            });
+        }
+
         // The bytes of the manifest `key` (base64-encoded DER), or `null` when there is none.
         function decodedManifestKey(manifest) {
             if (typeof manifest.key !== "string" || manifest.key === "" || typeof globalThis.atob !== "function") {
@@ -394,27 +601,6 @@ public enum WebExtensionAPIStubScript {
                 .catch(function() { return null; });
         }
 
-        (function applyExtensionFixes() {
-            var manifest = null;
-            try {
-                manifest = api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : null;
-            } catch (error) {
-                return;
-            }
-            if (manifest === null || typeof manifest !== "object") {
-                return;
-            }
-            extensionFixes.forEach(function(fix) {
-                try {
-                    if (fix.matches(manifest)) {
-                        fix.apply(manifest);
-                    }
-                } catch (error) {
-                    console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
-                }
-            });
-        })();
-
         // Namespaces WebKit does not define at all. Without a "kind" the namespace becomes a
         // generic nestable stub; "offscreen", "privacy" and "idle" are purpose-shaped (see
         // makeOffscreen, makePrivacy and makeIdle below).
@@ -427,7 +613,8 @@ public enum WebExtensionAPIStubScript {
             { name: "privacy", kind: "privacy" },
             { name: "browsingData" },
             { name: "topSites" },
-            { name: "sidePanel" }
+            { name: "sidePanel" },
+            { name: "gcm" }
         ];
 
         // Members missing from namespaces that WebKit does implement, addressed by dotted path.
@@ -440,7 +627,8 @@ public enum WebExtensionAPIStubScript {
             { path: "webNavigation.onHistoryStateUpdated", kind: "event" },
             { path: "webNavigation.onTabReplaced", kind: "event" },
             { path: "runtime.onSuspend", kind: "event" },
-            { path: "runtime.onUpdateAvailable", kind: "event" }
+            { path: "runtime.onUpdateAvailable", kind: "event" },
+            { path: "runtime.getContexts", kind: "getContexts" }
         ];
 
         // The enum-like constants Chrome hangs off its namespaces, with Chrome's documented values.
@@ -452,7 +640,14 @@ public enum WebExtensionAPIStubScript {
             { path: "scripting.ExecutionWorld", value: { ISOLATED: "ISOLATED", MAIN: "MAIN" } },
             { path: "tabs.TAB_ID_NONE", value: -1 },
             { path: "windows.WINDOW_ID_NONE", value: -1 },
-            { path: "windows.WINDOW_ID_CURRENT", value: -2 }
+            { path: "windows.WINDOW_ID_CURRENT", value: -2 },
+            {
+                path: "runtime.ContextType",
+                value: {
+                    TAB: "TAB", POPUP: "POPUP", BACKGROUND: "BACKGROUND", OFFSCREEN_DOCUMENT: "OFFSCREEN_DOCUMENT",
+                    SIDE_PANEL: "SIDE_PANEL", DEVELOPER_TOOLS: "DEVELOPER_TOOLS"
+                }
+            }
         ];
 
         // Constants are installed exactly like the members above — same "is it missing?" check, same
@@ -491,6 +686,28 @@ public enum WebExtensionAPIStubScript {
         }
 
         retain(api);
+
+        // Runs once `retain` works, since a fix may decorate a WebKit namespace object.
+        (function applyExtensionFixes() {
+            var manifest = null;
+            try {
+                manifest = api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : null;
+            } catch (error) {
+                return;
+            }
+            if (manifest === null || typeof manifest !== "object") {
+                return;
+            }
+            extensionFixes.forEach(function(fix) {
+                try {
+                    if (fix.matches(manifest)) {
+                        fix.apply(manifest);
+                    }
+                } catch (error) {
+                    console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
+                }
+            });
+        })();
 
         // Reports a stub call through `WebExtensionAPICompatibilityScript`, which runs first in the same
         // pages. Without it, nothing is reported.
@@ -677,6 +894,16 @@ public enum WebExtensionAPIStubScript {
             "BATTERY_STATUS", "MATCH_MEDIA", "GEOLOCATION"
         ];
 
+        // URL of the offscreen document this page opened, which `runtime.getContexts` reports, and the
+        // promise `runtime.getContexts` waits for: it settles once that document loads, times out or closes.
+        var offscreenDocumentURL = null;
+        var offscreenDocumentCreation = null;
+        var settleOffscreenDocumentCreation = function() {};
+        // Each document gets its own identifier, as in Chrome, so a lookup by a closed document's
+        // identifier doesn't find its replacement.
+        var offscreenDocumentID = null;
+        var offscreenDocumentCount = 0;
+
         // `chrome.offscreen` is the one stub that does real work. Bitwarden copies to the clipboard
         // by opening an offscreen document, sending it a message and closing it again, so a no-op
         // `createDocument` makes "copy password" do nothing at all. An extension iframe inside the
@@ -714,7 +941,15 @@ public enum WebExtensionAPIStubScript {
                     frame.style.border = "0";
                     frame.src = resolveDocumentURL(parameters ? parameters.url : undefined);
                     documentFrame = frame;
+                    offscreenDocumentURL = frame.src;
+                    offscreenDocumentCount += 1;
+                    offscreenDocumentID = "offscreen-" + offscreenDocumentCount;
                     (document.body || document.documentElement).appendChild(frame);
+
+                    offscreenDocumentCreation = new Promise(function(resolve) {
+                        settleOffscreenDocumentCreation = resolve;
+                    });
+                    var creation = offscreenDocumentCreation;
 
                     return new Promise(function(resolve) {
                         var isSettled = false;
@@ -723,6 +958,9 @@ public enum WebExtensionAPIStubScript {
                                 return;
                             }
                             isSettled = true;
+                            if (offscreenDocumentCreation === creation) {
+                                settleOffscreenDocumentCreation();
+                            }
                             if (typeof callback === "function") {
                                 invokeCallback(callback, undefined);
                             }
@@ -740,6 +978,11 @@ public enum WebExtensionAPIStubScript {
                     }
                     var frame = documentFrame;
                     documentFrame = null;
+                    offscreenDocumentURL = null;
+                    offscreenDocumentCreation = null;
+                    offscreenDocumentID = null;
+                    // A lookup waiting for the closed document moves on to its replacement right away.
+                    settleOffscreenDocumentCreation();
                     if (typeof frame.remove === "function") {
                         frame.remove();
                     } else if (frame.parentNode) {
@@ -1161,6 +1404,73 @@ public enum WebExtensionAPIStubScript {
             return downloads;
         }
 
+        // `runtime.getContexts` knows only the offscreen document the page opened through the stub above.
+        // NordPass asks it before every `offscreen.createDocument`, and decrypts its vault in that document.
+        // A document still loading is reported once it loads, so a caller never messages it before its
+        // listeners exist.
+        function makeGetContexts() {
+            // Each `ContextFilter` list and the context field it matches.
+            var filterFields = {
+                contextIds: "contextId", contextTypes: "contextType", documentIds: "documentId",
+                documentOrigins: "documentOrigin", documentUrls: "documentUrl", frameIds: "frameId",
+                tabIds: "tabId", windowIds: "windowId"
+            };
+
+            function matches(context, filter) {
+                if (!filter) {
+                    return true;
+                }
+                if (typeof filter.incognito === "boolean" && filter.incognito !== context.incognito) {
+                    return false;
+                }
+                return Object.keys(filterFields).every(function(key) {
+                    if (!Array.isArray(filter[key])) {
+                        return true;
+                    }
+                    var values = key === "documentUrls" ? filter[key].map(resolveDocumentURL) : filter[key];
+                    return values.indexOf(context[filterFields[key]]) !== -1;
+                });
+            }
+
+            function offscreenContexts(filter) {
+                if (offscreenDocumentURL === null) {
+                    return [];
+                }
+                var context = {
+                    contextType: "OFFSCREEN_DOCUMENT",
+                    contextId: offscreenDocumentID,
+                    documentId: offscreenDocumentID,
+                    tabId: -1,
+                    windowId: -1,
+                    // The document is its own top frame, as in Chrome.
+                    frameId: 0,
+                    documentUrl: offscreenDocumentURL,
+                    documentOrigin: new URL(offscreenDocumentURL).origin,
+                    incognito: false
+                };
+                return matches(context, filter) ? [context] : [];
+            }
+
+            // A document closed and replaced while the caller waited is waited for in turn. The answer is
+            // built in the same step that confirms the document is the one that loaded.
+            function contextsOnceLoaded(filter) {
+                var creation = offscreenDocumentCreation;
+                return Promise.resolve(creation).then(function() {
+                    return offscreenDocumentCreation === creation ? offscreenContexts(filter) : contextsOnceLoaded(filter);
+                });
+            }
+
+            return function(filter) {
+                var callback = arguments.length > 1 ? arguments[arguments.length - 1] : undefined;
+                return contextsOnceLoaded(filter).then(function(contexts) {
+                    if (typeof callback === "function") {
+                        invokeCallback(callback, contexts);
+                    }
+                    return contexts;
+                });
+            };
+        }
+
         function makeMember(entry, path) {
             if (entry.kind === "downloads") {
                 return makeDownloads();
@@ -1182,6 +1492,9 @@ public enum WebExtensionAPIStubScript {
             }
             if (entry.kind === "constants") {
                 return makeConstants(entry.value);
+            }
+            if (entry.kind === "getContexts") {
+                return makeGetContexts();
             }
             return makeStub(path);
         }
@@ -1679,7 +1992,7 @@ public enum WebExtensionAPIStubScript {
                 if (globalThis.top === undefined || globalThis.top === globalThis) {
                     return false;
                 }
-                return globalThis.top.location.protocol !== "webkit-extension:";
+                return globalThis.top.location.protocol !== "webkit-extension:" && globalThis.top.location.protocol !== "safari-web-extension:";
             } catch (error) {
                 // A website is cross-origin to an extension page, so reading its `location` throws.
                 return true;
@@ -1809,6 +2122,36 @@ public enum WebExtensionAPIStubScript {
             }
         } catch (error) {
             console.info("[DuckDuckGo] Could not relay chrome.action.openPopup: " + error);
+        }
+
+        // An extension page framed by a website runs in the website's web process. WebKit kills that
+        // process when such a frame calls `alarms`, so NordPass's `biometrics.html` iframe crashed
+        // every page where its autofill menu opened. Without `alarms`, NordPass skips its heartbeat.
+        // WebKit's namespace ignores assignments to its own properties, so `browser`, the global NordPass
+        // uses, becomes a proxy that hides it. `chrome` stays WebKit's own object: WebKit looks for a
+        // frame's namespace in `browser`, then `chrome`, to deliver events such as `runtime.onMessage`.
+        try {
+            if (api.alarms !== undefined && isEmbeddedInWebsite()) {
+                var namespaceWithoutAlarms = new Proxy(api, {
+                    get: function(target, key) {
+                        return key === "alarms" ? undefined : Reflect.get(target, key, target);
+                    },
+                    has: function(target, key) {
+                        return key !== "alarms" && Reflect.has(target, key);
+                    }
+                });
+                var descriptor = Object.getOwnPropertyDescriptor(globalThis, "browser");
+                if (descriptor !== undefined && descriptor.configurable) {
+                    Object.defineProperty(globalThis, "browser", {
+                        get: function() { return namespaceWithoutAlarms; },
+                        enumerable: descriptor.enumerable,
+                        configurable: true
+                    });
+                    relayedMembers.push("browser.alarms");
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not hide browser.alarms: " + error);
         }
 
         // WebKit unloads a background page 30 seconds after the extension's last event, even while

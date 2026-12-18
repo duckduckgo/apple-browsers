@@ -22,6 +22,7 @@ import Subscription
 import UIKit
 import NotificationCenter
 import Core
+import DDGSync
 import DataBrokerProtection_iOS
 import PixelKit
 
@@ -31,17 +32,24 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
 
     private let mainCoordinator: MainCoordinator
     private let inactivityStateStore: InactivityNotificationStateStoring
+    private let launchSourceManager: LaunchSourceManaging
+    private let handleAppAction: @MainActor (AppAction) -> Void
 
     static let notificationCategories: Set<UNNotificationCategory> = [
         DefaultSubscriptionExpirationReminderScheduler.notificationCategory,
-        InactivityNotificationSchedulerService.Constants.notificationCategory
+        InactivityNotificationSchedulerService.Constants.notificationCategory,
+        SyncLoginNotificationService.notificationCategory
     ]
 
     init(mainCoordinator: MainCoordinator,
          inactivityStateStore: InactivityNotificationStateStoring,
+         launchSourceManager: LaunchSourceManaging,
+         handleAppAction: @escaping @MainActor (AppAction) -> Void,
          notificationCenter: UNUserNotificationCenterRepresentable = UNUserNotificationCenter.current()) {
         self.mainCoordinator = mainCoordinator
         self.inactivityStateStore = inactivityStateStore
+        self.launchSourceManager = launchSourceManager
+        self.handleAppAction = handleAppAction
         super.init()
         Self.registerNotificationCategories(on: notificationCenter)
     }
@@ -56,12 +64,18 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
     @MainActor
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        let content = notification.request.content
+        if content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier, content.sound != nil {
+            return [.banner, .list, .sound]
+        }
         return [.banner, .list]
     }
 
     @MainActor
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
+
+        Self.markOpenedWithIntentIfTapped(actionIdentifier: response.actionIdentifier, launchSourceManager: launchSourceManager)
 
         let id = response.notification.request.identifier
 
@@ -76,6 +90,8 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
         }
 
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+
+        if Self.handleSyncNotification(request: response.notification.request, handleAppAction: handleAppAction) { return }
 
         switch id {
         case let raw where NetworkProtectionNotificationIdentifier(rawValue: raw) != nil:
@@ -96,6 +112,26 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
 // MARK: - Testability
 
 extension NotificationServiceManager {
+
+    /// Any notification the user taps opens the app with intent, including our own inactivity notification.
+    /// A dismissal doesn't open the app.
+    @MainActor
+    static func markOpenedWithIntentIfTapped(actionIdentifier: String, launchSourceManager: LaunchSourceManaging) {
+        if actionIdentifier == UNNotificationDefaultActionIdentifier {
+            launchSourceManager.markOpenedWithIntent()
+        }
+    }
+
+    @MainActor
+    static func handleSyncNotification(request: UNNotificationRequest,
+                                       pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
+                                       handleAppAction: (AppAction) -> Void) -> Bool {
+        guard let activity = SyncLoginNotificationService.activity(for: request) else { return false }
+        pixelFiring?.fire(SyncAuditLogPixel.notificationTapped)
+        // AppStateMachine retains actions received before the foreground/scene is ready.
+        handleAppAction(.handleUserActivity(activity))
+        return true
+    }
 
     static func handleInactivityNotification(actionIdentifier: String,
                                              userInfo: [AnyHashable: Any],

@@ -152,7 +152,9 @@ extension NewTabPageActionsManager {
             availableModelsProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.lastFetchedModels ?? [] },
             newChatDefaults: omnibarModelsProvider.newChatDefaults,
             isTrialEligibleProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.isEligibleForFreeTrial ?? false },
-            allowsSubscriptionUpsellProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.allowsSubscriptionUpsell ?? false }
+            allowsSubscriptionUpsellProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.allowsSubscriptionUpsell ?? false },
+            aiChatTabOpener: NSApp.delegateTyped.aiChatTabOpener,
+            promptSuggestionsProvider: NSApp.delegateTyped.aiChatPromptSuggestionsProvider
         )
         omnibarActionHandler.onCustomizeResponsesChanged = { [weak omnibarConfigProvider] in
             omnibarConfigProvider?.notifyCustomizeResponsesChanged()
@@ -185,6 +187,7 @@ extension NewTabPageActionsManager {
             appearancePreferences: appearancePreferences,
             installDateProvider: { LocalStatisticsStore().installDate }
         )
+        let passwordManagerPromoOfferDecider = NSApp.delegateTyped.makePasswordManagerPromoOfferDecider()
         let nextStepsCardsProvider = NewTabPageNextStepsSingleCardProvider(
             cardActionHandler: NewTabPageNextStepsCardsActionHandler(
                 defaultBrowserProvider: SystemDefaultBrowserProvider(),
@@ -195,7 +198,9 @@ extension NewTabPageActionsManager {
                 pixelHandler: nextStepsPixelHandler,
                 newTabPageNavigator: DefaultNewTabPageNavigator(),
                 featureFlagger: featureFlagger,
-                videoPresenter: addToDockVideoPresenter
+                videoPresenter: addToDockVideoPresenter,
+                passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
+                windowControllersManager: windowControllersManager
             ),
             pixelHandler: nextStepsPixelHandler,
             persistor: nextStepsCardsPersistor,
@@ -209,7 +214,9 @@ extension NewTabPageActionsManager {
             duckPlayerPreferences: duckPlayerPreferences,
             subscriptionCardVisibilityManager: subscriptionCardVisibilityManager,
             syncService: syncService,
-            adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability
+            adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability,
+            passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
+            passwordManagerPromoOfferChanges: NSApp.delegateTyped.passwordManagerPromoOfferChanges
         )
         let buildType = StandardApplicationBuildType()
 

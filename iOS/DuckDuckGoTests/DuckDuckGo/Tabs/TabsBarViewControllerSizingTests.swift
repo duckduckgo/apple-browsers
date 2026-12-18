@@ -49,6 +49,72 @@ final class TabsBarViewControllerSizingTests: XCTestCase {
         XCTAssertIdentical(controller.addTabButton.superview, controller.view)
     }
 
+    // MARK: - Fire button
+
+    @MainActor
+    func testWhenDelegateHandlesFirePressThenTabsBarSkipsItsOwnFireConfirmation() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+        let delegate = TabsBarSelectionDelegate()
+        delegate.handlesFirePress = true
+        controller.delegate = delegate
+
+        controller.fireButton.sendActions(for: .touchUpInside)
+
+        XCTAssertEqual(delegate.firePressCount, 1)
+        XCTAssertEqual(delegate.fireEducationRequestCount, 0)
+    }
+
+    @MainActor
+    func testWhenDelegateDoesNotHandleFirePressThenTabsBarShowsItsOwnFireConfirmation() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+        let delegate = TabsBarSelectionDelegate()
+        // Stop before the confirmation itself, which needs a configured tab manager.
+        delegate.completesContextualSheetDismissal = false
+        controller.delegate = delegate
+
+        controller.fireButton.sendActions(for: .touchUpInside)
+
+        XCTAssertEqual(delegate.firePressCount, 1)
+        XCTAssertEqual(delegate.fireEducationRequestCount, 1)
+    }
+
+    // MARK: - Onboarding lock
+
+    @MainActor
+    func testWhenOnboardingControlsAreLockedThenOnlyTheFireButtonStaysEnabled() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+
+        controller.setOnboardingControlsLocked(true)
+
+        XCTAssertTrue(controller.areOnboardingControlsLocked)
+        XCTAssertFalse(controller.collectionView.isUserInteractionEnabled)
+        for control in [controller.addTabButton, controller.aiChatChip, controller.aiChatMenuButton] as [UIView] {
+            XCTAssertFalse(control.isUserInteractionEnabled)
+            XCTAssertEqual(control.alpha, 0.5)
+        }
+        XCTAssertTrue(controller.fireButton.isUserInteractionEnabled)
+        XCTAssertEqual(controller.fireButton.alpha, 1)
+    }
+
+    @MainActor
+    func testWhenOnboardingControlsAreUnlockedThenTheTabBarIsEnabledAgain() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+        controller.setOnboardingControlsLocked(true)
+
+        controller.setOnboardingControlsLocked(false)
+
+        XCTAssertFalse(controller.areOnboardingControlsLocked)
+        XCTAssertTrue(controller.collectionView.isUserInteractionEnabled)
+        for control in [controller.addTabButton, controller.aiChatChip, controller.aiChatMenuButton] as [UIView] {
+            XCTAssertTrue(control.isUserInteractionEnabled)
+            XCTAssertEqual(control.alpha, 1)
+        }
+    }
+
     // MARK: - Duck.ai chrome controls
 
     @MainActor
@@ -474,7 +540,14 @@ private final class TabsBarSelectionDelegate: NSObject, TabsBarDelegate {
     func tabsBar(_ controller: TabsBarViewController, didRequestCloseOtherTabsForTabAtIndex index: Int) {}
     func tabsBarDidRequestNewTab(_ controller: TabsBarViewController) {}
     func tabsBarDidRequestForgetAll(_ controller: TabsBarViewController, fireRequest: FireRequest) {}
-    func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController) {}
+    var handlesFirePress = false
+    var firePressCount = 0
+    var fireEducationRequestCount = 0
+    func tabsBarDidPressFireButton(_ controller: TabsBarViewController) -> Bool {
+        firePressCount += 1
+        return handlesFirePress
+    }
+    func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController) { fireEducationRequestCount += 1 }
     func tabsBarDidRequestTabSwitcher(_ controller: TabsBarViewController) {}
     func tabsBarDidRequestNewFireTab(_ controller: TabsBarViewController) {}
     func tabsBarDidRequestNewNormalTab(_ controller: TabsBarViewController) {}
@@ -485,8 +558,11 @@ private final class TabsBarSelectionDelegate: NSObject, TabsBarDelegate {
     func tabsBarDidRequestOpenAISettings(_ controller: TabsBarViewController) {}
     func tabsBarDidRequestOpenDataClearingSettings(_ controller: TabsBarViewController) {}
     func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool { true }
+    var completesContextualSheetDismissal = true
     func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool { false }
-    func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void) { completion() }
+    func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void) {
+        if completesContextualSheetDismissal { completion() }
+    }
 }
 
 @MainActor

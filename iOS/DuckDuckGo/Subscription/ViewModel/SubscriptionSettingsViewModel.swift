@@ -49,10 +49,12 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     let internalUserDecider: InternalUserDecider
     let wideEvent: WideEventManaging
     private let subscriptionFlowsExecuter: SubscriptionFlowsExecuting
+    private let appStorePurchaseFlow: AppStorePurchaseFlow
     private let onboardingKeyValueStore: ThrowingKeyValueStoring
     private let aiChatSettings: AIChatSettingsProvider
     private let locale: Locale
     let cancellationInstrumentation: SubscriptionCancellationInstrumenting
+    private let undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting
     private var shouldRefreshAfterStripePortal = false
     let withdrawal: SubscriptionWithdrawalModel
     private var withdrawalCancellable: AnyCancellable?
@@ -61,6 +63,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     struct State {
         var subscriptionDetails: String = ""
+        var expiringHeaderDetails: String?
         var subscriptionEmail: String?
         var isShowingInternalSubscriptionNotice: Bool = false
         var isShowingRemovalNotice: Bool = false
@@ -73,6 +76,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         var pendingUpgradeTier: String?
         var subscriptionInfo: DuckDuckGoSubscription?
         var isLoadingSubscriptionInfo: Bool = false
+        var isKeepingSubscription: Bool = false
         var cancelPendingDowngradeDetails: String?
         var cancelDowngradeTransactionStatus: CancelDowngradeOverlayStatus?
         var cancelDowngradeError: SubscriptionPurchaseError?
@@ -173,6 +177,12 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         state.subscriptionInfo?.status == .autoRenewable && isAppleSubscriptionWithCancellationFlowEnabled
     }
 
+    var isEligibleToKeepSubscription: Bool {
+        state.subscriptionInfo?.status == .notAutoRenewable
+            && state.subscriptionInfo?.platform == .apple
+            && featureFlagger.isFeatureOn(.subscriptionUndoCancellation)
+    }
+
     private var isAppleSubscriptionWithCancellationFlowEnabled: Bool {
         state.subscriptionInfo?.platform == .apple && locale.isEnglishUnitedStates && featureFlagger.isFeatureOn(.subscriptionCancellationFlow)
     }
@@ -184,6 +194,44 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     @MainActor
     func openStoreCancellation() async {
         await manageAppleSubscription(entry: .cancellation)
+    }
+
+    /// Turns renewal back on by re-purchasing the current product, or opens Apple's Manage Subscriptions sheet
+    /// if the re-purchase fails for any reason other than the user cancelling or the purchase pending approval.
+    @MainActor
+    func keepSubscription() async {
+        guard !state.isKeepingSubscription, let subscription = state.subscriptionInfo else { return }
+        state.isKeepingSubscription = true
+        defer { state.isKeepingSubscription = false }
+
+        let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
+        undoCancellationInstrumentation.keepSubscriptionTapped(subscription: subscription)
+        await repurchase(productID: productID, retryRepurchase: true)
+    }
+
+    @MainActor
+    private func repurchase(productID: String, retryRepurchase: Bool) async {
+        let result = await appStorePurchaseFlow.keepSubscription(productID: productID)
+        undoCancellationInstrumentation.purchaseFlowReturned(with: result)
+        switch result {
+        case .success:
+            let didRefresh = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+            // The App Store can return success without showing the purchase sheet or turning renewal back on, while a second attempt works.
+            if retryRepurchase,
+               featureFlagger.isFeatureOn(.subscriptionUndoCancellationRetry),
+               state.subscriptionInfo?.status == .notAutoRenewable {
+                await repurchase(productID: productID, retryRepurchase: false)
+            } else if didRefresh, let refreshedSubscription = state.subscriptionInfo {
+                undoCancellationInstrumentation.subscriptionRefreshedAfterPurchase(refreshedSubscription)
+            }
+        case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
+            break
+        case .failure(.confirmationFailed):
+            _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: true, loadingIndicator: false)
+        case .failure:
+            // No cancellation entry
+            await manageAppleSubscription(entry: nil)
+        }
     }
 
     /// Handles navigation to plans page based on subscription platform
@@ -230,9 +278,11 @@ final class SubscriptionSettingsViewModel: ObservableObject {
          onboardingKeyValueStore: ThrowingKeyValueStoring,
          userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
          subscriptionFlowsExecuter: SubscriptionFlowsExecuting? = nil,
+         appStorePurchaseFlow: AppStorePurchaseFlow? = nil,
          aiChatSettings: AIChatSettingsProvider = AIChatSettings(),
          locale: Locale = .current,
          cancellationInstrumentation: SubscriptionCancellationInstrumenting? = nil,
+         undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting? = nil,
          withdrawalInstrumentation: SubscriptionWithdrawalInstrumenting = SubscriptionWithdrawalInstrumentation()) {
         self.subscriptionManager = subscriptionManager
         self.userScriptsDependencies = userScriptsDependencies
@@ -243,13 +293,15 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         self.aiChatSettings = aiChatSettings
         self.locale = locale
         self.cancellationInstrumentation = cancellationInstrumentation ?? SubscriptionCancellationInstrumentation(wideEvent: wideEvent)
+        self.undoCancellationInstrumentation = undoCancellationInstrumentation ?? SubscriptionUndoCancellationInstrumentation(wideEvent: wideEvent)
         self.withdrawal = SubscriptionWithdrawalModel(subscriptionManager: subscriptionManager,
                                                       featureFlagger: featureFlagger,
                                                       locale: locale,
                                                       instrumentation: withdrawalInstrumentation)
-        self.subscriptionFlowsExecuter = subscriptionFlowsExecuter ?? SubscriptionContainerViewFactory.makeSubscriptionFlowsExecuter(
-            subscriptionManager: subscriptionManager,
-            wideEvent: wideEvent)
+        let dependencies = SubscriptionPagesUseSubscriptionFeatureDependencies.make(subscriptionManager: subscriptionManager,
+                                                                                     wideEvent: wideEvent)
+        self.subscriptionFlowsExecuter = subscriptionFlowsExecuter ?? dependencies.subscriptionFlowsExecuter
+        self.appStorePurchaseFlow = appStorePurchaseFlow ?? dependencies.appStorePurchaseFlow
         let subscriptionFAQURL = subscriptionManager.url(for: .faq)
         let learnMoreURL = subscriptionFAQURL.appendingPathComponent("adding-email")
         self.state = State(faqURL: subscriptionFAQURL, learnMoreURL: learnMoreURL, userScriptsDependencies: userScriptsDependencies, featureFlagger: featureFlagger)
@@ -334,6 +386,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 state.isLoadingSubscriptionInfo = false
                 state.subscriptionInfo = nil
                 state.subscriptionDetails = ""
+                state.expiringHeaderDetails = nil
                 state.cancelPendingDowngradeDetails = nil
                 return false
             }
@@ -509,7 +562,11 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     @MainActor
     private func updateSubscriptionsStatusMessage(subscription: DuckDuckGoSubscription, date: Date, product: String, billingPeriod: DuckDuckGoSubscription.BillingPeriod) {
         state.cancelPendingDowngradeDetails = nil
+        state.expiringHeaderDetails = nil
         state.subscriptionInfo = subscription
+        if isEligibleToKeepSubscription {
+            undoCancellationInstrumentation.keepSubscriptionShown(subscription: subscription)
+        }
 
         // Check for pending plan first (downgrade scheduled) — only show downgrade copy when pending tier differs from current
         if let pendingPlan = subscription.firstPendingPlan,
@@ -534,6 +591,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 state.subscriptionDetails = UserText.renewingSubscriptionInfo(billingPeriod: billingPeriod, renewalDate: date)
             }
         case .notAutoRenewable:
+            state.expiringHeaderDetails = UserText.expiringSubscriptionHeaderInfo(expiryDate: date)
             if hasActiveTrialOffer {
                 state.subscriptionDetails = UserText.expiringTrialSubscriptionInfo(expiryDate: date)
             } else {
@@ -625,17 +683,21 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     // MARK: -
 
-    @MainActor private func manageAppleSubscription(entry: SubscriptionCancellationEntry) async {
+    @MainActor private func manageAppleSubscription(entry: SubscriptionCancellationEntry?) async {
         Logger.subscription.log("Managing Apple Subscription")
         if let subscriptionBefore = state.subscriptionInfo, subscriptionBefore.isActive {
             let url = subscriptionManager.url(for: .manageSubscriptionsInAppStore)
             if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
                 do {
                     try await AppStore.showManageSubscriptions(in: windowScene)
-                    cancellationInstrumentation.manageSubscriptionSheetShown()
+                    if entry != nil {
+                        cancellationInstrumentation.manageSubscriptionSheetShown()
+                    }
                     await refetchAndDetectCancellation(since: subscriptionBefore, entry: entry)
                 } catch {
-                    cancellationInstrumentation.appStoreSheetFailed(error)
+                    if entry != nil {
+                        cancellationInstrumentation.appStoreSheetFailed(error)
+                    }
                     self.openURL(url)
                 }
             } else {
@@ -644,10 +706,11 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         }
     }
 
-    @MainActor private func refetchAndDetectCancellation(since subscriptionBefore: DuckDuckGoSubscription, entry: SubscriptionCancellationEntry) async {
+    @MainActor private func refetchAndDetectCancellation(since subscriptionBefore: DuckDuckGoSubscription, entry: SubscriptionCancellationEntry?) async {
         // Force a refetch so the status reflects any change made in the App Store, and update Settings with it.
         _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: true, loadingIndicator: false)
-        guard subscriptionBefore.status == .autoRenewable,
+        guard let entry,
+              subscriptionBefore.status == .autoRenewable,
               state.subscriptionInfo?.status == .notAutoRenewable else { return }
         cancellationInstrumentation.appStoreSubscriptionCancelled(entry: entry, subscription: subscriptionBefore)
     }

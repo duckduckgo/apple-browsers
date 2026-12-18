@@ -41,6 +41,7 @@ import Networking
 import FeatureFlags_iOS
 import PixelKit
 import SitePermissions
+import WideEvent
 
 enum YouTubeAdBlockingStorageKeys: String, StorageKeyDescribing {
     case youTubeAdBlockingEnabled = "com_duckduckgo_ios_youTubeAdBlockingEnabled"
@@ -130,6 +131,8 @@ final class SettingsViewModel: ObservableObject {
     // Subscription Dependencies
     let subscriptionManager: any SubscriptionManager
     let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
+    private let wideEvent: WideEventManaging
+    private let expirationReminderScheduler: SubscriptionExpirationReminderScheduling
     private var subscriptionSignOutObserver: Any?
     var duckPlayerContingencyHandler: DuckPlayerContingencyHandler {
         DefaultDuckPlayerContingencyHandler(privacyConfigurationManager: privacyConfigurationManager)
@@ -162,6 +165,12 @@ final class SettingsViewModel: ObservableObject {
                                                                          settings: UserDefaultsCacheSettings(defaultExpirationInterval: .days(7)))
     // Win-back offer
     let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
+
+    /// The fake subscription state set from the debug menu, which replaces the real one in Settings.
+    private lazy var subscriptionStateSimulator: SubscriptionStateSimulating = SubscriptionStateSimulator(
+        keyValueStore: keyValueStore,
+        isAllowed: { AppDependencyProvider.shared.internalUserDecider.isInternalUser }
+    )
     
     // Properties
     lazy var isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -238,6 +247,18 @@ final class SettingsViewModel: ObservableObject {
 
     var meetsLocaleRequirement: Bool {
         runPrerequisitesDelegate?.meetsLocaleRequirement ?? false
+    }
+
+    var subscriptionFlowContext: SubscriptionFlowContext {
+        SubscriptionFlowContext(
+            subscriptionManager: subscriptionManager,
+            subscriptionFeatureAvailability: subscriptionFeatureAvailability,
+            userScriptsDependencies: userScriptsDependencies,
+            internalUserDecider: userScriptsDependencies.internalUserDecider,
+            dataBrokerProtectionViewControllerProvider: dataBrokerProtectionViewControllerProvider,
+            wideEvent: wideEvent,
+            featureFlagger: featureFlagger,
+            expirationReminderScheduler: expirationReminderScheduler)
     }
 
     /// Whether this customer can use PIR: the feature flag is on and the app exposes a PIR view controller.
@@ -333,6 +354,7 @@ final class SettingsViewModel: ObservableObject {
     // Used to automatically navigate to a specific section
     // immediately after loading the Settings View
     @Published private(set) var deepLinkTarget: SettingsDeepLinkSection?
+    @MainActor var initialSubscriptionOrigin: SubscriptionFunnelOrigin?
     /// `deepLinkTarget` is cleared after navigating, so keep whether Settings opened straight to Data Clearing.
     private let opensAtDataClearing: Bool
 
@@ -425,6 +447,27 @@ final class SettingsViewModel: ObservableObject {
                 self.appSettings.keepAddressBarVisibleOnIPad = keepVisible
             }
         )
+    }
+
+    var isHomeButtonOnIPadSettingAvailable: Bool {
+        isPad && featureFlagger.isFeatureOn(.iPadHomeButton)
+    }
+
+    var showHomeButtonOnIPadBinding: Binding<Bool> {
+        Binding<Bool>(
+            get: {
+                self.appSettings.showHomeButtonOnIPad
+            },
+            set: {
+                self.objectWillChange.send()
+                Self.setShowHomeButtonOnIPad($0, appSettings: self.appSettings, pixelFiring: self.pixelFiring)
+            }
+        )
+    }
+
+    static func setShowHomeButtonOnIPad(_ isOn: Bool, appSettings: AppSettings, pixelFiring: (any PixelKitFiring)?) {
+        appSettings.showHomeButtonOnIPad = isOn
+        pixelFiring?.fire(isOn ? AddressBarHomeButtonPixel.settingOn : AddressBarHomeButtonPixel.settingOff, frequency: .daily)
     }
 
     var refreshButtonPositionBinding: Binding<RefreshButtonPosition> {
@@ -857,9 +900,20 @@ final class SettingsViewModel: ObservableObject {
             get: { self.segmentSkipPreferences.setting },
             set: {
                 self.objectWillChange.send()
-                self.segmentSkipPreferences.setting = $0
+                if self.segmentSkipPreferences.select($0) {
+                    self.pixelFiring?.fire(SegmentSkipPixel.settingsUpdated($0), frequency: .dailyAndCount)
+                }
             }
         )
+    }
+
+    /// Turning Segment Skip on while this is shown grants its analytics consent.
+    var isSegmentSkipDisclaimerVisible: Bool {
+        segmentSkipPreferences.isDisclaimerVisible
+    }
+
+    func segmentSkipPickerOpened() {
+        pixelFiring?.fire(SegmentSkipPixel.settingsClicked, frequency: .dailyAndCount)
     }
 
     func setYouTubeAnalyticsEnabled(_ enabled: Bool) {
@@ -1132,7 +1186,9 @@ final class SettingsViewModel: ObservableObject {
          autoplaySettings: AutoplaySettings = DefaultAutoplaySettings(),
          darkReaderFeatureSettings: DarkReaderFeatureSettings,
          adBlockingAvailability: AdBlockingAvailabilityProviding,
-         sitePermissionsEnabled: Bool = AppDependencyProvider.shared.isSitePermissionsEnabled
+         sitePermissionsEnabled: Bool = AppDependencyProvider.shared.isSitePermissionsEnabled,
+         wideEvent: WideEventManaging,
+         expirationReminderScheduler: SubscriptionExpirationReminderScheduling
     ) {
 
         self.isSitePermissionsEnabled = sitePermissionsEnabled
@@ -1143,6 +1199,8 @@ final class SettingsViewModel: ObservableObject {
         self.legacyViewProvider = legacyViewProvider
         self.subscriptionManager = subscriptionManager
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability
+        self.wideEvent = wideEvent
+        self.expirationReminderScheduler = expirationReminderScheduler
         self.voiceSearchHelper = voiceSearchHelper
         self.deepLinkTarget = deepLink
         self.opensAtDataClearing = deepLink == .dataClearing
@@ -1283,6 +1341,10 @@ extension SettingsViewModel {
             try? youTubeAdBlockingStorage.set(adBlockingAvailability.defaultYouTubeAdBlockingEnabled,
                                               for: \YouTubeAdBlockingKeys.shouldHideYouTubeAdBlockingDisclosure)
         }
+        // Same reasoning for the Segment Skip analytics disclaimer.
+        if isSegmentSkipAvailable {
+            segmentSkipPreferences.pinDisclosure()
+        }
 
         self.state = SettingsState(
             appThemeStyle: appSettings.currentThemeStyle,
@@ -1384,7 +1446,7 @@ extension SettingsViewModel {
         }
 
         setupSubscribers()
-        Task { await setupSubscriptionEnvironment() }
+        Task { await refreshSubscriptionAndNavigateIfNeeded(origin: initialSubscriptionOrigin) }
     }
 
     /// Forward an adapter's `objectWillChange` events so derived values (e.g. `afterInactivityOption`,
@@ -1671,10 +1733,10 @@ extension SettingsViewModel {
         presentLegacyView(.autofill)
     }
 
-    @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true) {
+    @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true, showDeviceActivity: Bool = false) {
         state.syncSource = source
         defer { state.syncSource = nil }
-        presentLegacyView(.sync(nil), animated: animated)
+        presentLegacyView(.sync(nil, showDeviceActivity: showDeviceActivity), animated: animated)
     }
 
     func openEmailProtection() {
@@ -1797,8 +1859,10 @@ extension SettingsViewModel {
         
         case .addToDock:
             presentViewController(legacyViewProvider.addToDock, modal: true)
-        case .sync(let pairingInfo):
-            pushViewController(legacyViewProvider.syncSettings(source: state.syncSource, pairingInfo: pairingInfo), animated: animated)
+        case .sync(let pairingInfo, let showDeviceActivity):
+            let controller = legacyViewProvider.syncSettings(source: state.syncSource, pairingInfo: pairingInfo)
+            if showDeviceActivity { controller.showDeviceActivity() }
+            pushViewController(controller, animated: animated)
         case .appIcon: pushViewController(legacyViewProvider.appIconSettings(onChange: { [weak self] appIcon in
             self?.state.appIcon = appIcon
         }))
@@ -1929,6 +1993,21 @@ extension SettingsViewModel {
             }
         }
 
+        static func subscriptionFlow(origin: String?) -> Self {
+            guard let origin else { return .subscriptionFlow() }
+            var components = URLComponents()
+            components.queryItems = [URLQueryItem(name: AttributionParameter.origin, value: origin)]
+            return .subscriptionFlow(redirectURLComponents: components)
+        }
+
+        static func subscriptionDestination(for subscription: SettingsState.Subscription, origin: SubscriptionFunnelOrigin) -> Self {
+            // An interrupted purchase can leave a signed-in account without a subscription.
+            guard subscription.isSignedIn, subscription.hasSubscription else {
+                return .subscriptionFlow(origin: origin.rawValue)
+            }
+            return .subscriptionSettings
+        }
+
         // A subscription purchase flow launched from onboarding (carries the onboarding funnel origin).
         var isOnboardingSubscriptionFlow: Bool {
             guard case .subscriptionFlow(let redirectURLComponents) = self else { return false }
@@ -1959,6 +2038,13 @@ extension SettingsViewModel {
 // MARK: Subscriptions
 extension SettingsViewModel {
 
+    @MainActor
+    func refreshSubscriptionAndNavigateIfNeeded(origin: SubscriptionFunnelOrigin?) async {
+        await setupSubscriptionEnvironment()
+        guard let origin else { return }
+        triggerDeepLinkNavigation(to: .subscriptionDestination(for: state.subscription, origin: origin))
+    }
+
     /// Fetches the current subscription from the backend and updates `state.subscription` and the cache.
     /// Handles three outcomes: active subscription (populates entitlements), nil/no subscription, and no token (unauthenticated).
     @MainActor
@@ -1979,8 +2065,7 @@ extension SettingsViewModel {
                 Logger.subscription.debug("No subscription data available")
                 applyNoSubscriptionState(&updatedSubscriptionState)
                 PixelKit.fire(Pixel.Event.settingsSubscriptionAccountWithNoSubscriptionFound, frequency: .dailyAndCount)
-                state.subscription = updatedSubscriptionState
-                subscriptionStateCache.set(state.subscription)
+                applySubscriptionState(updatedSubscriptionState)
                 return
             }
 
@@ -2014,8 +2099,33 @@ extension SettingsViewModel {
         }
 
         // 7. Persist updated state
-        state.subscription = updatedSubscriptionState
-        subscriptionStateCache.set(state.subscription)
+        applySubscriptionState(updatedSubscriptionState)
+    }
+
+    /// Caches the real subscription state and publishes it, replaced by the simulated state when one is set.
+    @MainActor
+    private func applySubscriptionState(_ realState: SettingsState.Subscription) {
+        var realState = realState
+        realState.simulatedState = nil
+        subscriptionStateCache.set(realState)
+        state.subscription = Self.applyingSimulatedState(subscriptionStateSimulator.simulatedState, to: realState)
+    }
+
+    /// Returns `subscription` with the fields `simulatedState` decides replaced, or unchanged when it is nil.
+    static func applyingSimulatedState(_ simulatedState: SimulatedSubscriptionState?,
+                                       to subscription: SettingsState.Subscription) -> SettingsState.Subscription {
+        guard let simulatedState else { return subscription }
+        var subscription = subscription
+        subscription.simulatedState = simulatedState
+        subscription.isSignedIn = simulatedState.isSignedIn
+        subscription.hasSubscription = simulatedState.hasSubscription
+        subscription.hasActiveSubscription = simulatedState.isActive
+        subscription.isActiveTrialOffer = simulatedState.isFreeTrial
+        subscription.isWinBackEligible = simulatedState.isWinBackEligible
+        subscription.entitlements = simulatedState.entitlements
+        subscription.subscriptionFeatures = simulatedState.subscriptionFeatures
+        subscription.platform = simulatedState.subscription?.platform ?? .unknown
+        return subscription
     }
 
     /// Resets subscription-dependent fields to their "no subscription" defaults.

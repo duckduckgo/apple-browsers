@@ -20,6 +20,7 @@
 import AIChat
 import Combine
 import Core
+import DDGError
 import FeatureFlags_iOS
 import Foundation
 import FoundationExtensions
@@ -30,6 +31,14 @@ import SitePermissions
 
 @MainActor
 final class AIChatBrowserToolsService {
+    private enum SearchDownloadsError: Int, DDGError {
+        case metadataStoreUnavailable = 1
+
+        static let errorDomain = "com.duckduckgo.searchDownloads"
+        var errorCode: Int { rawValue }
+        var description: String { "Download metadata store is unavailable." }
+    }
+
     private var lastClientToolsConfiguration: ClientToolsConfiguration?
     private var featureFlagChanges: AnyCancellable?
     private var bindings: [ObjectIdentifier: AIChatBrowserToolsBinding] = [:]
@@ -63,10 +72,12 @@ final class AIChatBrowserToolsService {
     private let bookmarksDatabase: CoreDataDatabase?
     private let bookmarksDidChange: @MainActor () -> Void
     private let historyManager: HistoryManaging
+    private let downloadMetadataStore: DownloadMetadataStore?
     private let configuration: AIChatBrowserToolsConfiguration
+    private let openBrowserAccessSettings: @MainActor (String) -> Bool
     private let instrumentation: BrowserToolsPixelInstrumentation
 
-    private var supportedCapabilities: [ClientToolCapability] = [
+    private(set) var supportedCapabilities: [ClientToolCapability] = [
         .listOpenTabs,
         .switchToTab,
         .readTabContent,
@@ -81,15 +92,19 @@ final class AIChatBrowserToolsService {
 
     init(featureFlagger: any FeatureFlagger,
          historyManager: HistoryManaging,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          bookmarksDatabase: CoreDataDatabase? = nil,
          bookmarksDidChange: @escaping @MainActor () -> Void = {},
          scopeProvider: BrowserToolScopeProvider? = nil,
          sitePermissionsStore: SitePermissionsStore? = nil,
+         openBrowserAccessSettings: @escaping @MainActor (String) -> Bool = { _ in true },
          capabilities: [ClientToolCapability]? = nil,
          pixelFiring: PixelKitFiring? = PixelKit.shared) {
         self.bookmarksDatabase = bookmarksDatabase
         self.bookmarksDidChange = bookmarksDidChange
         self.historyManager = historyManager
+        self.downloadMetadataStore = downloadMetadataStore
+        self.openBrowserAccessSettings = openBrowserAccessSettings
         configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger)
         instrumentation = BrowserToolsPixelInstrumentation(pixelFiring: pixelFiring)
         injectedScopeProvider = scopeProvider
@@ -127,10 +142,14 @@ final class AIChatBrowserToolsService {
                 return self.scope(for: context)
             })
         }
-        tools.append(SearchDownloadsBrowserTool(scopeProvider: { [weak self] context in
+        let searchDownloads = SearchDownloadsBrowserTool(readDownloads: { [downloadMetadataStore] in
+            guard let downloadMetadataStore else { throw SearchDownloadsError.metadataStoreUnavailable }
+            return try await downloadMetadataStore.searchableDownloads()
+        }, scopeProvider: { [weak self] context in
             guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.searchDownloads.name) else { return nil }
             return self.scope(for: context)
-        }))
+        })
+        tools.append(searchDownloads)
         tools.append(OpenTabBrowserTool(scopeProvider: scopeProvider))
         tools.append(CloseTabsBrowserTool(scopeProvider: scopeProvider))
         if let bookmarksDatabase {
@@ -238,6 +257,12 @@ extension AIChatBrowserToolsService {
 // MARK: - Tool calls and permissions
 
 extension AIChatBrowserToolsService {
+    /// Returns false only when the caller should fall back to standard AI Features settings.
+    func requestBrowserAccessSettings(from source: AIChatUserScript) -> Bool {
+        guard let binding = binding(for: source), !binding.isBurner else { return false }
+        return openBrowserAccessSettings(binding.ownerTabID)
+    }
+
     func invoke(_ request: ExecuteClientToolRequest, from source: AIChatUserScript) async -> ExecuteClientToolResponse {
         guard let scope = admittedScope(for: source) else {
             return .failure(callId: request.callId, error: .unavailable)

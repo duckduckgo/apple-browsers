@@ -70,6 +70,11 @@ public final class PrivacyInfo {
         trackerInfo = TrackerInfo()
     }
 
+    /// Replaces the protection status of a page that stays on screen, such as one shown again from history.
+    public func update(protectionStatus: ProtectionStatus) {
+        self.protectionStatus = protectionStatus
+    }
+
     public var https: Bool {
         return url.isHttps
     }

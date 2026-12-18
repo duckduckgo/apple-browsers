@@ -55,8 +55,6 @@
 		378F44E629B4BDEE00899924 /* SwiftUIExtensions in Frameworks */ = {isa = PBXBuildFile; productRef = 378F44E529B4BDEE00899924 /* SwiftUIExtensions */; };
 		379230942D38527E0019E130 /* HistoryView in Frameworks */ = {isa = PBXBuildFile; productRef = 379230932D38527E0019E130 /* HistoryView */; };
 		379230962D3852860019E130 /* HistoryView in Frameworks */ = {isa = PBXBuildFile; productRef = 379230952D3852860019E130 /* HistoryView */; };
-		379C3E4C2E7238D800058C52 /* URLPredictor in Frameworks */ = {isa = PBXBuildFile; productRef = 379C3E4B2E7238D800058C52 /* URLPredictor */; };
-		379C3E4E2E7238E100058C52 /* URLPredictor in Frameworks */ = {isa = PBXBuildFile; productRef = 379C3E4D2E7238E100058C52 /* URLPredictor */; };
 		379C68DF30933642007A52B1 /* DesignResourcesKit in Frameworks */ = {isa = PBXBuildFile; productRef = 379C68DE30933642007A52B1 /* DesignResourcesKit */; };
 		379C68E130933649007A52B1 /* DesignResourcesKit in Frameworks */ = {isa = PBXBuildFile; productRef = 379C68E030933649007A52B1 /* DesignResourcesKit */; };
 		37C320FA2F1E80A1008F4604 /* AppKitExtensions in Frameworks */ = {isa = PBXBuildFile; productRef = 37C320BB2F1E80A1008F4604 /* AppKitExtensions */; };
@@ -108,6 +106,7 @@
 		4B9EE33C2D76C8C700DDC75C /* UserScript in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE33B2D76C8C700DDC75C /* UserScript */; };
 		4B9EE33E2D76C90600DDC75C /* PrivacyDashboard in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE33D2D76C90600DDC75C /* PrivacyDashboard */; };
 		4B9EE3402D76C91000DDC75C /* SpecialErrorPages in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE33F2D76C91000DDC75C /* SpecialErrorPages */; };
+		78F07BFF5E4E5392A4337E55 /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = 46A3F6D7CBA03EF04DFD8EC1 /* OfflineGames */; };
 		4B9EE3422D76C93300DDC75C /* Bookmarks in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3412D76C93300DDC75C /* Bookmarks */; };
 		4B9EE3442D76C93D00DDC75C /* BrokenSitePrompt in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3432D76C93D00DDC75C /* BrokenSitePrompt */; };
 		4B9EE3462D76C94800DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3452D76C94800DDC75C /* Common */; };
@@ -123,6 +122,7 @@
 		4B9EE35C2D76CA6600DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE35B2D76CA6600DDC75C /* PixelKit */; };
 		4B9EE35E2D76CA6F00DDC75C /* RemoteMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE35D2D76CA6F00DDC75C /* RemoteMessaging */; };
 		4B9EE3602D76CA7900DDC75C /* SpecialErrorPages in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE35F2D76CA7900DDC75C /* SpecialErrorPages */; };
+		AE1399D01271268DD15FC19A /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = E805D23FDA19347251C03428 /* OfflineGames */; };
 		4B9EE3622D76CA8F00DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3612D76CA8F00DDC75C /* Subscription */; };
 		4B9EE3642D76CA9700DDC75C /* Suggestions in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3632D76CA9700DDC75C /* Suggestions */; };
 		4B9EE3662D76CABB00DDC75C /* SyncDataProviders in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3652D76CABB00DDC75C /* SyncDataProviders */; };
@@ -175,6 +175,8 @@
 		548936935367B1D7D3E186AB /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 75060B0FCC045AA3E1FBFD6B /* ZIPFoundation */; };
 		5641734B2CFE168700F4B716 /* PixelExperimentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5641734A2CFE168700F4B716 /* PixelExperimentKit */; };
 		5641734D2CFE169400F4B716 /* PixelExperimentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5641734C2CFE169400F4B716 /* PixelExperimentKit */; };
+		5E65E7100000000000000003 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000001 /* SegmentSkipPrefixList */; };
+		5E65E7100000000000000004 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000002 /* SegmentSkipPrefixList */; };
 		5FFB5A9B02EB884EACEB7FFD /* (null) in Sources */ = {isa = PBXBuildFile; };
 		66B5363703F4659F13AC8922 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = BF3F0F4DE57A5A76B79334EB /* WideEvent */; };
 		75BF6C0B86A0D5DD00631347 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = D854723383E90F0652D58F43 /* WideEvent */; };
@@ -604,6 +606,7 @@
 		4BCB82792E92E25F004B7543 /* AttributedMetric */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = AttributedMetric; path = ../SharedPackages/AttributedMetric; sourceTree = SOURCE_ROOT; };
 		4BE4D0BA2D8D2DE400D63840 /* BrowserServicesKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = BrowserServicesKit; path = ../SharedPackages/BrowserServicesKit; sourceTree = SOURCE_ROOT; };
 		565E46DD2B2725DC0013AC2A /* SyncE2EUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SyncE2EUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E65E7100000000000000006 /* SegmentSkipPrefixList */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = SegmentSkipPrefixList; path = ../SharedPackages/SegmentSkipPrefixList; sourceTree = SOURCE_ROOT; };
 		7B25FE322AD12C990012AFAB /* NetworkProtectionMac */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = NetworkProtectionMac; sourceTree = "<group>"; };
 		7B2E365F2D6DEFBB00A08CB7 /* com.duckduckgo.mobile.ios.vpn.agent.network-extension.debug.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = "com.duckduckgo.mobile.ios.vpn.agent.network-extension.debug.systemextension"; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B3A16402D4B798000D4C869 /* AppInfoRetriever */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = AppInfoRetriever; sourceTree = "<group>"; };
@@ -1050,6 +1053,7 @@
 				84DD63DB2E9662700043A25E /* FoundationExtensions in Frameworks */,
 				F1DF95E42BD1807C0045E591 /* Crashes in Frameworks */,
 				FA57C0DE0000000000000013 /* HangMetrics in Frameworks */,
+				5E65E7100000000000000004 /* SegmentSkipPrefixList in Frameworks */,
 				4B9EE3502D76C9DA00DDC75C /* MaliciousSiteProtection in Frameworks */,
 				37DF37072CF38B9F005ED34B /* PrivacyStats in Frameworks */,
 				4BF97AD32B43C43F00EB4240 /* NetworkProtectionUI in Frameworks */,
@@ -1081,6 +1085,7 @@
 				A1A1A1A12F50000200A0A0A0 /* AppStoreCrashCollection in Frameworks */,
 				A1A1A1A12F50000B00A0A0A0 /* CrashReporting in Frameworks */,
 				4B9EE3602D76CA7900DDC75C /* SpecialErrorPages in Frameworks */,
+				AE1399D01271268DD15FC19A /* OfflineGames in Frameworks */,
 				31D49A3B2DC294A200262F26 /* UIComponents in Frameworks */,
 				1E7D3C322F2232690099611C /* WebExtensions in Frameworks */,
 				F1D43AF52B98E48900BAB743 /* BareBonesBrowserKit in Frameworks */,
@@ -1092,7 +1097,6 @@
 				7BC26CAA2DFC11D800E52480 /* VPN in Frameworks */,
 				4B9EE3462D76C94800DDC75C /* Common in Frameworks */,
 				7BECF1AB2D4905E000C1D691 /* PreferencesUI-macOS in Frameworks */,
-				379C3E4C2E7238D800058C52 /* URLPredictor in Frameworks */,
 				F198C7202BD18D92000BF24D /* SwiftLintTool in Frameworks */,
 				4BCBE4582BA7E17800FC75A1 /* SubscriptionUI in Frameworks */,
 				4B9EE3422D76C93300DDC75C /* Bookmarks in Frameworks */,
@@ -1443,6 +1447,7 @@
 				C18BF9CC2C73678500ED6B8A /* Freemium in Frameworks */,
 				F1DF95E32BD1807C0045E591 /* Crashes in Frameworks */,
 				FA57C0DE0000000000000012 /* HangMetrics in Frameworks */,
+				5E65E7100000000000000003 /* SegmentSkipPrefixList in Frameworks */,
 				4B9EE3322D76C89500DDC75C /* PixelKit in Frameworks */,
 				F1E720B32E9D585E00654B4E /* AttributedMetric in Frameworks */,
 				5641734B2CFE168700F4B716 /* PixelExperimentKit in Frameworks */,
@@ -1489,7 +1494,6 @@
 				A7C3D1E92F4B5A100654B4E /* SERPInstallOrigin in Frameworks */,
 				842211672F2B85080051A0E8 /* SparkleAppUpdater in Frameworks */,
 				A1A1A1A12F50000400A0A0A0 /* CrashReporting in Frameworks */,
-				379C3E4E2E7238E100058C52 /* URLPredictor in Frameworks */,
 				37EE81412D00DBC40068034A /* WebKitExtensions in Frameworks */,
 				4B9EE33E2D76C90600DDC75C /* PrivacyDashboard in Frameworks */,
 				F198C71E2BD18D88000BF24D /* SwiftLintTool in Frameworks */,
@@ -1498,6 +1502,7 @@
 				4B9EE3202D76C83100DDC75C /* DDGSync in Frameworks */,
 				4B9EE3302D76C88300DDC75C /* Persistence in Frameworks */,
 				4B9EE3402D76C91000DDC75C /* SpecialErrorPages in Frameworks */,
+				78F07BFF5E4E5392A4337E55 /* OfflineGames in Frameworks */,
 				84225D712F56C1EC00A75315 /* BWManagement in Frameworks */,
 				9FF521462BAA908500B9819B /* Lottie in Frameworks */,
 				7B2366842C09FAC2002D393F /* VPNAppLauncher in Frameworks */,
@@ -1590,6 +1595,7 @@
 				7B8FDD1E2CDD877000720907 /* FeatureFlags-macOS */,
 				9DF2DB592C73B52F0025F43C /* Freemium */,
 				FA57C0DE0000000000000017 /* HangMetrics */,
+				5E65E7100000000000000006 /* SegmentSkipPrefixList */,
 				379D7A422D384E4F00E6E1CC /* HistoryView */,
 				84AECC4F2DFBF76400438ACC /* LetsMove */,
 				9DB6E7222AA0DA7A00A17F3C /* LoginItems */,
@@ -1704,6 +1710,7 @@
 				7E0AAAEEF41C0645F3FC4C39 /* Embed llama.cpp */,
 				7BC3E4672D6E03BA009787CD /* Make /Applications symlink, remove app on Clean build */,
 				4BBA2D272B6AC09D00F6A470 /* Embed Login Items */,
+				4972996DA53ED4625F15D464 /* Validate VPN Embeds */,
 			);
 			buildRules = (
 			);
@@ -1734,6 +1741,7 @@
 				9FF521472BAA909C00B9819B /* Lottie */,
 				537FC71EA5115A983FAF3170 /* Crashes */,
 				FA57C0DE0000000000000011 /* HangMetrics */,
+				5E65E7100000000000000002 /* SegmentSkipPrefixList */,
 				F198C71F2BD18D92000BF24D /* SwiftLintTool */,
 				7B2366852C09FACD002D393F /* VPNAppLauncher */,
 				9D9DE5742C63AA0C00D20B15 /* AppKitExtensions */,
@@ -1765,6 +1773,7 @@
 				4B9EE35B2D76CA6600DDC75C /* PixelKit */,
 				4B9EE35D2D76CA6F00DDC75C /* RemoteMessaging */,
 				4B9EE35F2D76CA7900DDC75C /* SpecialErrorPages */,
+				E805D23FDA19347251C03428 /* OfflineGames */,
 				4B9EE3612D76CA8F00DDC75C /* Subscription */,
 				4B9EE3632D76CA9700DDC75C /* Suggestions */,
 				4B9EE3652D76CABB00DDC75C /* SyncDataProviders */,
@@ -1778,7 +1787,6 @@
 				84C176512DF0462F001DEEC7 /* LetsMove */,
 				7BC26CA92DFC11D800E52480 /* VPN */,
 				D65D0FA02E7239730075A784 /* NetworkQualityMonitor */,
-				379C3E4B2E7238D800058C52 /* URLPredictor */,
 				7B4659A12FAC000000CCB375 /* AddressBarPerformance */,
 				D66840172E82BDED007DAAB2 /* PerformanceTest */,
 				9F50032A2E8D1B7F002F98D1 /* FoundationExtensions */,
@@ -2361,6 +2369,7 @@
 				614CBCD846D239004675247E /* Embed llama.cpp */,
 				B6F2C8722A7A4C7D000498CF /* Make /Applications symlink, remove app on Clean build */,
 				4B2D065D2A11D2AE00DE1F49 /* Embed Login Items */,
+				97397D4CA6A4618C7456D62F /* Validate VPN Embeds */,
 			);
 			buildRules = (
 			);
@@ -2386,6 +2395,7 @@
 				9FF521452BAA908500B9819B /* Lottie */,
 				08D4923DC968236E22E373E2 /* Crashes */,
 				FA57C0DE0000000000000010 /* HangMetrics */,
+				5E65E7100000000000000001 /* SegmentSkipPrefixList */,
 				F1DF95E62BD188B60045E591 /* LoginItems */,
 				F198C71D2BD18D88000BF24D /* SwiftLintTool */,
 				7B2366832C09FAC2002D393F /* VPNAppLauncher */,
@@ -2426,6 +2436,7 @@
 				4B9EE33B2D76C8C700DDC75C /* UserScript */,
 				4B9EE33D2D76C90600DDC75C /* PrivacyDashboard */,
 				4B9EE33F2D76C91000DDC75C /* SpecialErrorPages */,
+				46A3F6D7CBA03EF04DFD8EC1 /* OfflineGames */,
 				9DB980092D96AD2B00B174B3 /* DataBrokerProtectionCore */,
 				9DB980132D96AFEA00B174B3 /* DataBrokerProtection-macOS */,
 				31B649392DB289A600A7AEE0 /* AIChat */,
@@ -2437,7 +2448,6 @@
 				7BC26CA32DFC103D00E52480 /* VPN */,
 				846F4CDE2E048A0500266DB7 /* BWIntegration */,
 				D65D0F9E2E7239680075A784 /* NetworkQualityMonitor */,
-				379C3E4D2E7238E100058C52 /* URLPredictor */,
 				7B4659A52FAC000000CCB375 /* AddressBarPerformance */,
 				D65D0FA42E7239750075A784 /* PerformanceTest */,
 				9F5003282E8D1B73002F98D1 /* FoundationExtensions */,
@@ -2626,6 +2636,7 @@
 				FCFC00012F00000000030001 /* XCLocalSwiftPackageReference "../SharedPackages/Persistence" */,
 				FCFC00012F00000000040001 /* XCLocalSwiftPackageReference "../SharedPackages/PixelKit" */,
 				FA57C0DE0000000000000015 /* XCLocalSwiftPackageReference "../SharedPackages/HangMetrics" */,
+				5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */,
 				B6DA44152616C13800DD1EC2 /* XCRemoteSwiftPackageReference "OHHTTPStubs" */,
 				E17D805D4496E81BAE16F0EA /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
 				B6EC37F529B5DAAC001ACE79 /* XCRemoteSwiftPackageReference "swifter" */,
@@ -2910,6 +2921,22 @@
 			shellPath = /bin/sh;
 			shellScript = "if [[ \"${CONFIGURATION}\" == \"Release\" && \"${PRODUCT_NAME}\" != \"DuckDuckGo\" ]]; then\n    echo \"PRODUCT_NAME must be equal to \\\"DuckDuckGo\\\" (is \\\"${PRODUCT_NAME}\\\")\"\n    echo \"See ManualAppStoreRelease.xcconfig for instructions.\"\n    exit 1\nfi\n";
 		};
+		4972996DA53ED4625F15D464 /* Validate VPN Embeds */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../scripts/validate-vpn-embeds.sh",
+			);
+			name = "Validate VPN Embeds";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/validate-vpn-embeds.sh\" macos-app-store\n";
+		};
 		4A0A6182E9C227CDD795E808 /* Set system extension bundle version */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -3117,6 +3144,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${SRCROOT}/scripts/embed_llama_framework.sh\"\n";
+		};
+		97397D4CA6A4618C7456D62F /* Validate VPN Embeds */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../scripts/validate-vpn-embeds.sh",
+			);
+			name = "Validate VPN Embeds";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/validate-vpn-embeds.sh\" macos\n";
 		};
 		9936E0FDA887B234AAC2C2F5 /* Set system extension bundle version */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -4664,6 +4707,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/EventHub;
 		};
+		5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SharedPackages/SegmentSkipPrefixList;
+		};
 		7B11B30C2EF304B6005F0687 /* XCLocalSwiftPackageReference "../SharedPackages/AutomationServer" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/AutomationServer;
@@ -4743,14 +4790,6 @@
 				version = 9.1.0;
 			};
 		};
-		3FFD51CF7C19ACBDB9687474 /* XCRemoteSwiftPackageReference "BrowserServicesKit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/duckduckgo/BrowserServicesKit";
-			requirement = {
-				kind = revision;
-				revision = a968dd3d8d5ff95b6eae65889c1a365174a53a69;
-			};
-		};
 		4311906792B7676CE9535D76 /* XCRemoteSwiftPackageReference "BrowserServicesKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/duckduckgo/BrowserServicesKit";
@@ -4822,7 +4861,7 @@
 			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.9.20;
+				version = 0.9.21;
 			};
 		};
 		F1D43AF12B98E47800BAB743 /* XCRemoteSwiftPackageReference "BareBonesBrowser" */ = {
@@ -5026,14 +5065,6 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = HistoryView;
 		};
-		379C3E4B2E7238D800058C52 /* URLPredictor */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = URLPredictor;
-		};
-		379C3E4D2E7238E100058C52 /* URLPredictor */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = URLPredictor;
-		};
 		379C68DE30933642007A52B1 /* DesignResourcesKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DesignResourcesKit;
@@ -5228,6 +5259,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PrivacyDashboard;
 		};
+		46A3F6D7CBA03EF04DFD8EC1 /* OfflineGames */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OfflineGames;
+		};
 		4B9EE33F2D76C91000DDC75C /* SpecialErrorPages */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SpecialErrorPages;
@@ -5287,6 +5322,10 @@
 		4B9EE35D2D76CA6F00DDC75C /* RemoteMessaging */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RemoteMessaging;
+		};
+		E805D23FDA19347251C03428 /* OfflineGames */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OfflineGames;
 		};
 		4B9EE35F2D76CA7900DDC75C /* SpecialErrorPages */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -5496,6 +5535,16 @@
 		5AE9295C2BD02B4D08BA79E4 /* WideEvent */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WideEvent;
+		};
+		5E65E7100000000000000001 /* SegmentSkipPrefixList */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
+			productName = SegmentSkipPrefixList;
+		};
+		5E65E7100000000000000002 /* SegmentSkipPrefixList */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
+			productName = SegmentSkipPrefixList;
 		};
 		75060B0FCC045AA3E1FBFD6B /* ZIPFoundation */ = {
 			isa = XCSwiftPackageProductDependency;

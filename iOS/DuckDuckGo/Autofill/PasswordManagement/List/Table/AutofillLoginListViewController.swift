@@ -82,21 +82,15 @@ final class AutofillLoginListViewController: UIViewController {
     private var syncUpdatesCancellable: AnyCancellable?
 
     private lazy var addBarButtonItem: UIBarButtonItem = {
-        UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.add,
-                        style: .plain,
-                        target: self,
-                        action: #selector(addButtonPressed))
-    }()
-
-    private lazy var moreButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.setImage(DesignSystemImages.Glyphs.Size24.moreApple, for: .normal)
-        button.showsMenuAsPrimaryAction = true
-        button.menu = moreMenu
+        let button = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.add,
+                                     style: .plain,
+                                     target: self,
+                                     action: #selector(addButtonPressed))
+        button.accessibilityIdentifier = "Autofill.Passwords.Add"
         return button
     }()
 
-    private lazy var moreBarButtonItem = UIBarButtonItem(customView: moreButton)
+    private lazy var moreBarButtonItem = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal, menu: moreMenu)
 
     private lazy var moreMenu: UIMenu = {
         if #available(iOS 18.2, *) {
@@ -142,6 +136,7 @@ final class AutofillLoginListViewController: UIViewController {
         searchController.searchBar.placeholder = UserText.autofillLoginListSearchPlaceholder
         navigationItem.hidesSearchBarWhenScrolling = false
         definesPresentationContext = true
+        searchController.searchBar.searchTextField.accessibilityIdentifier = "Autofill.Passwords.Search"
 
         return searchController
     }()
@@ -153,6 +148,7 @@ final class AutofillLoginListViewController: UIViewController {
         tableView.estimatedRowHeight = 60
         tableView.registerCell(ofType: AutofillListItemTableViewCell.self)
         tableView.registerCell(ofType: AutofillBreakageReportTableViewCell.self)
+        tableView.accessibilityIdentifier = "Autofill.Passwords.List"
         return tableView
     }()
 
@@ -802,7 +798,7 @@ final class AutofillLoginListViewController: UIViewController {
         }
 
         if viewModel.shouldShowSyncPromo(), !surveyPromptPresented, !importPromoPresented {
-            let syncPromo = AutofillHeaderViewFactory.ViewType.syncPromo(.passwords, viewModel.syncPromoDesign())
+            let syncPromo = AutofillHeaderViewFactory.ViewType.syncPromo(.passwords)
             if shouldUpdateHeaderView(for: syncPromo) {
                 configureTableHeaderView(for: syncPromo)
                 syncPromoPresented = true
@@ -939,6 +935,7 @@ final class AutofillLoginListViewController: UIViewController {
         cell.item = item
         cell.accessoryType = .disclosureIndicator
         cell.backgroundColor = UIColor(designSystemColor: .surfaceTertiary)
+        cell.accessibilityIdentifier = "Autofill.Passwords.Item"
         return cell
     }
 
@@ -1239,13 +1236,8 @@ extension AutofillLoginListViewController: AutofillHeaderViewDelegate {
                 self.dismiss(animated: true)
             }
             viewModel.dismissSurvey(id: survey.id)
-        case .syncPromo(_, let design):
-            switch design {
-            case .standard:
-                segueToSync(source: SyncSettingsViewController.SourceConstants.passwordsPromotion)
-            case .redesigned:
-                pushSyncSettings(source: SyncSettingsViewController.SourceConstants.passwordsPromotion)
-            }
+        case .syncPromo:
+            pushSyncSettings(source: SyncSettingsViewController.SourceConstants.passwordsPromotion)
             viewModel.recordSyncPromoConfirmed()
         case .syncAnotherDevicePromo:
             pushSyncSettings(source: SyncSettingsViewController.SourceConstants.passwordsAnotherDevicePromotion)

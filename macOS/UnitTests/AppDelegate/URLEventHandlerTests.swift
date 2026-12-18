@@ -24,17 +24,17 @@ import XCTest
 final class URLEventHandlerTests: XCTestCase {
 
     func testWhenInternetEventSentThenItIsHandled() {
-        assertUrlHandled("https://www.example.com")
+        assertUrlHandled("https://www.example.com", expected: "https://www.example.com/")
         assertUrlHandled("https://www.example.com/with/path")
-        assertUrlHandled("https://www.example.com?utm_campaign=Newsletter%202021%20Q1")
+        assertUrlHandled("https://www.example.com?utm_campaign=Newsletter%202021%20Q1", expected: "https://www.example.com/?utm_campaign=Newsletter%202021%20Q1")
         assertUrlHandled("https://www.example.com/with/path?and_params=with%20spaces")
         assertUrlHandled("http://example.com/?a=http%3A%2F%2Fexample.com%2F%3Fa%3Dbc")
     }
 
-    private func assertUrlHandled(_ urlString: String) {
+    private func assertUrlHandled(_ urlString: String, expected: String? = nil) {
         let handlerCalled = expectation(description: "handler called")
         let listener = URLEventHandler { url in
-            XCTAssertEqual(url.absoluteString, urlString)
+            XCTAssertEqual(url.absoluteString, expected ?? urlString)
             handlerCalled.fulfill()
         }
 

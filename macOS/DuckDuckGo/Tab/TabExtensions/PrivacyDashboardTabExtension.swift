@@ -393,10 +393,7 @@ extension ConsentStatusInfo {
             consentReloadLoop: consentReloadLoop,
             consentRule: consentRule,
             consentHeuristicEnabled: consentHeuristicEnabled,
-            cpmDashboardState: .applied,
             cpmStage: cpmStage.flatMap(CookieConsentCPMStage.init(rawValue:)),
-            cpmErrors: cpmErrors,
-            cpmQueueSize: cpmQueueSize,
             cpmConfigVersion: cpmConfigVersion
         )
     }

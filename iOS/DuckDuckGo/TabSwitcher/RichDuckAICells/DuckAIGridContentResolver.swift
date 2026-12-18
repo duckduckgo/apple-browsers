@@ -32,6 +32,8 @@ protocol DuckAIGridItemProviding: AnyObject {
     /// - Parameter liveVoiceActive: when `true`, the tab has a live voice session in progress
     /// and must render the live voice card regardless of any persisted classification.
     func gridItem(for tab: Tab, liveVoiceActive: Bool) -> DuckAIGridItem?
+
+    var showsTypeChips: Bool { get }
 }
 
 /// Loads thumbnail images for `DuckAIGridItem.image` cards.
@@ -75,6 +77,10 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     /// `DuckAIGridItemProviding` entry point. Applies the outer feature-flag gate, the live-voice
     /// override, and the no-chat-ID case, then defers to `gridItem(forChatID:)`. Returns `nil` only
     /// when the rich card can't be shown at all (flag off) — the caller falls back to the screenshot.
+    var showsTypeChips: Bool {
+        !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
+    }
+
     func gridItem(for tab: Tab, liveVoiceActive: Bool) -> DuckAIGridItem? {
         guard featureFlagger.isFeatureOn(.aiChatTabSwitcherRichCard) else { return nil }
         // A live voice session overrides any persisted classification
@@ -129,17 +135,21 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     nonisolated private static func readAndDecodeImage(fileRef: String, storageHandler: DuckAiNativeStorageHandling) -> UIImage? {
         do {
             guard let file = try storageHandler.getFile(uuid: fileRef) else { return nil }
-            return decodeImage(from: file.data)
+            return DuckAIStoredImage.thumbnail(from: file.data, maxPixelSize: Constants.thumbnailMaxPixelSize)
         } catch {
             Logger.aiChat.error("DuckAIGridContentResolver: failed to read file: \(error.localizedDescription)")
             return nil
         }
     }
+}
+
+/// Decodes an image from Duck.ai's native file store, which the tab switcher and the Recent Chats widget show small.
+enum DuckAIStoredImage {
 
     /// Native files may be raw image bytes OR a `{data: <base64>, mimeType: ...}` JSON
     /// wrapper (debug-server dashboard is the reference). Try wrapper first, then raw,
-    /// then downsample to the card's display size so the full-res bitmap is never decoded.
-    nonisolated private static func decodeImage(from data: Data) -> UIImage? {
+    /// then downsample to the display size so the full-res bitmap is never decoded.
+    static func thumbnail(from data: Data, maxPixelSize: Int) -> UIImage? {
         let bytes: Data
         if let wrapper = try? JSONDecoder().decode(FileWrapper.self, from: data),
            let decoded = Data(base64Encoded: wrapper.data) {
@@ -147,11 +157,11 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
         } else {
             bytes = data
         }
-        return downsample(bytes, maxPixelSize: Constants.thumbnailMaxPixelSize)
+        return downsample(bytes, maxPixelSize: maxPixelSize)
     }
 
     /// Decodes straight from the encoded bytes to a thumbnail-sized `CGImage` via ImageIO
-    nonisolated private static func downsample(_ data: Data, maxPixelSize: Int) -> UIImage? {
+    private static func downsample(_ data: Data, maxPixelSize: Int) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

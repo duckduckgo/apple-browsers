@@ -36,6 +36,7 @@ struct AIVoiceChatIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & OpensIntent {
+        OpenedWithIntentSignal.send()
         PixelKit.fire(Pixel.Event.appIntentPerformed, options: .parameters(["type": "duckai_voice"]))
         await UIApplication.shared.open(AppDeepLinkSchemes.openAIVoiceChat.url.appendingParameter(name: "source", value: VoiceEntryPointSource.siri.rawValue))
         return .result()

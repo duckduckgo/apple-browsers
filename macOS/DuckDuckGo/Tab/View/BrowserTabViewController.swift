@@ -23,6 +23,7 @@ import BrowserServicesKit
 import Cocoa
 import Combine
 import Common
+import DesignResourcesKit
 import FoundationExtensions
 import DataBrokerProtection_macOS
 import FeatureFlags_macOS
@@ -44,6 +45,7 @@ protocol BrowserTabViewControllerDelegate: AnyObject {
     func highlightPrivacyShield()
     func dismissViewHighlight()
     func closeWindowIfNeeded() -> Bool
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?)
 }
 
 final class BrowserTabViewController: NSViewController {
@@ -53,6 +55,25 @@ final class BrowserTabViewController: NSViewController {
     /// Created on the first hovered link: most tab view controllers never need a tooltip window.
     private var hoveredLinkTooltip: HoveredLinkTooltipPresenter?
     private var hoveredLinkMouseMonitor: AnyCancellable?
+    /// Runs the selection toolbar's actions. Set by the main view controller, which makes it after this.
+    weak var selectionSkillExecutor: SelectionSkillExecutor?
+    private lazy var selectionToolbar: SelectionToolbarPresenter = {
+        let configs = NSApp.delegateTyped.selectionToolsConfigs
+        return SelectionToolbarPresenter(
+            config: { configs.config(for: $0) },
+            skillActions: NSApp.delegateTyped.selectionSkillActions,
+            perform: { [weak self] request, text, pageURL, pageTitle in
+                self?.selectionSkillExecutor?.perform(request, text: text, websiteURL: pageURL, websiteTitle: pageTitle, source: .selectionToolbar)
+            },
+            hideToolsEverywhere: { [weak self] in
+                self?.aiChatPreferences.showSelectionTools = false
+            },
+            openSettings: {
+                Application.appDelegate.windowControllersManager.showTab(with: .settings(pane: .aiChat))
+            },
+            hostWindow: { [weak self] in self?.view.window }
+        )
+    }()
 
     private let activeRemoteMessageModel: ActiveRemoteMessageModel
     private let newTabPageActionsManager: () -> NewTabPageActionsManager
@@ -132,6 +153,7 @@ final class BrowserTabViewController: NSViewController {
     private var pinnedTabsDelegatesCancellable: AnyCancellable?
     private var keyWindowSelectedTabCancellable: AnyCancellable?
     private var contentOverlayWindowResizeCancellable: AnyCancellable?
+    private var webViewContainerAppearanceCancellable: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
 
     private weak var previouslySelectedTab: Tab?
@@ -327,6 +349,7 @@ final class BrowserTabViewController: NSViewController {
     override func viewWillDisappear() {
         super.viewWillDisappear()
         hoveredLinkTooltip?.reset()
+        selectionToolbar.bind(selectionTools: nil, webView: nil, pageTitle: { nil })
 
         remoteMessageWindowStateCancellable?.cancel()
         remoteMessageWindowStateCancellable = nil
@@ -515,6 +538,7 @@ final class BrowserTabViewController: NSViewController {
                 contextualOnboardingScheduler.selectedTabDidChange()
 
                 adjustFirstResponder(force: true)
+                delegate?.browserTabViewControllerDidShowSelectedTab(selectedTabViewModel)
             }
             .store(in: &cancellables)
     }
@@ -648,6 +672,21 @@ final class BrowserTabViewController: NSViewController {
     private func addWebViewToViewHierarchy(_ webView: WebView, tab: Tab) {
         let container = WebViewContainerView(tab: tab, webView: webView, frame: view.bounds)
         self.webViewContainer = container
+        // The tab keeps a web view transparent until its first page is on screen; show a dark-aware background behind it.
+        // Only for the tab's own web view: the shared New Tab Page web view is always transparent and its model
+        // paints the container in the page's theme colour.
+        webViewContainerAppearanceCancellable = nil
+        if webView === tab.webView, webView.value(forKey: "drawsBackground") as? Bool == false {
+            container.wantsLayer = true
+            // A CGColor doesn't follow appearance changes, so resolve it again on each change.
+            let background = NSColor(singleUseColor: .duckAIWebViewBackground)
+            webViewContainerAppearanceCancellable = container.publisher(for: \.effectiveAppearance)
+                .sink { [weak container] appearance in
+                    appearance.performAsCurrentDrawingAppearance {
+                        container?.layer?.backgroundColor = background.cgColor
+                    }
+                }
+        }
         self.webViewContainer?.setContentHuggingPriority(.defaultLow, for: .vertical)
         self.webViewContainer?.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
         containerStackView.orientation = .vertical
@@ -688,8 +727,8 @@ final class BrowserTabViewController: NSViewController {
     }
 
     private func abandonContextualOnboardingDialog() {
-        if presentedContextualOnboardingDialogType == .subscriptionUpsell,
-           onboardingDialogTypeProvider.lastDialog == .subscriptionUpsell {
+        if case .subscriptionUpsell = presentedContextualOnboardingDialogType,
+           case .subscriptionUpsell = onboardingDialogTypeProvider.lastDialog {
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
         removeExistingDialog()
@@ -872,7 +911,7 @@ final class BrowserTabViewController: NSViewController {
     private func handleContextualOnboardingOnManualDismiss(dialogType: ContextualDialogType) {
         let displayedDialogType = displayedDialogType(forRoot: dialogType)
         onboardingPixelReporter.measureDialogManuallyDismissed(dialogType: displayedDialogType)
-        if displayedDialogType == .subscriptionUpsell,
+        if case .subscriptionUpsell = displayedDialogType,
            onboardingDialogTypeProvider.lastDialog == displayedDialogType {
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
@@ -898,9 +937,11 @@ final class BrowserTabViewController: NSViewController {
     }
 
     private func displayedDialogType(forRoot rootDialogType: ContextualDialogType) -> ContextualDialogType {
-        if let presentedContextualOnboardingDialogType,
-           [.highFive, .tryDuckAI, .subscriptionUpsell].contains(presentedContextualOnboardingDialogType) {
-            return presentedContextualOnboardingDialogType
+        if let presented = presentedContextualOnboardingDialogType {
+            switch presented {
+            case .highFive, .tryDuckAI, .subscriptionUpsell: return presented
+            default: break
+            }
         }
         switch rootDialogType {
         case .highFive, .tryDuckAI, .subscriptionUpsell:
@@ -1137,6 +1178,15 @@ final class BrowserTabViewController: NSViewController {
                                            isWindowAccessible: isWindowAccessible, trailingInset: sidebarWidth)
     }
 
+    /// The toolbar follows the tab whose own web view the window shows: not the New Tab Page's, nor another window's.
+    private func bindSelectionToolbar() {
+        guard let tab = tabViewModel?.tab, let webView, webView === tab.webView else {
+            selectionToolbar.bind(selectionTools: nil, webView: nil, pageTitle: { nil })
+            return
+        }
+        selectionToolbar.bind(selectionTools: tab.selectionTools, webView: webView, pageTitle: { [weak tab] in tab?.title })
+    }
+
     func subscribeToHoveredLink(of tabViewModel: TabViewModel?) {
         tabViewModel?.tab.hoveredLinkPublisher.sink { [weak self] in
             self?.updateHoveredLinkTooltip(url: $0)
@@ -1296,6 +1346,7 @@ final class BrowserTabViewController: NSViewController {
         defer {
             adjustFirstResponderAfterAddingContentViewIfNeeded()
             restoreHoveredLinkTooltipIfPointerIsOverPage()
+            bindSelectionToolbar()
         }
 
         if let tabID = tabViewModel?.tab.uuid {

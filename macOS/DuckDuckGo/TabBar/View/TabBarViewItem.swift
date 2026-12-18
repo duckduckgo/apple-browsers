@@ -68,8 +68,14 @@ extension TabViewModel: TabBarViewModel {
     var faviconPublisher: Published<NSImage?>.Publisher { $favicon }
     var tabContentPublisher: AnyPublisher<Tab.TabContent, Never> { tab.$content.eraseToAnyPublisher() }
     var usedPermissionsPublisher: Published<Permissions>.Publisher { $usedPermissions }
-    var audioState: WKWebView.AudioState { tab.audioState }
-    var audioStatePublisher: AnyPublisher<WKWebView.AudioState, Never> { tab.audioStatePublisher }
+    // The games play a sound on nearly every move, so a speaker icon there would flicker.
+    var audioState: WKWebView.AudioState { tab.content.urlForWebView?.isOfflineGames == true ? .unmuted(isPlayingAudio: false) : tab.audioState }
+    var audioStatePublisher: AnyPublisher<WKWebView.AudioState, Never> {
+        tab.audioStatePublisher
+            .combineLatest(tab.$content)
+            .map { audioState, content in content.urlForWebView?.isOfflineGames == true ? .unmuted(isPlayingAudio: false) : audioState }
+            .eraseToAnyPublisher()
+    }
     var canBeSuspended: Bool { tab.tabSuspension?.canBeSuspended ?? false }
     var canKillWebContentProcess: Bool { tab.canKillWebContentProcess }
     var crashIndicatorModel: TabCrashIndicatorModel { tab.crashIndicatorModel }
@@ -130,9 +136,11 @@ final class TabBarItemCellView: NSView {
         case withoutCloseButton
         case withoutTitle
         case pinned
+        /// A full-width row in the vertical tab sidebar.
+        case vertical
 
         var isTitleHidden: Bool { self == .withoutTitle || self == .pinned }
-        var isCloseButtonHidden: Bool { self != .full }
+        var isCloseButtonHidden: Bool { self != .full && self != .vertical }
         var isFaviconCentered: Bool { !isTitleHidden || self == .pinned }
 
         init(width: CGFloat) {
@@ -144,13 +152,37 @@ final class TabBarItemCellView: NSView {
         }
     }
 
+    /// Set, the narrow stages lay out at this width from the leading edge, so their content holds still while the cell resizes.
+    var contentWidth: CGFloat? {
+        didSet {
+            if contentWidth != oldValue {
+                needsLayout = true
+            }
+        }
+    }
+
     var widthStage: WidthStage = .full {
         didSet {
             if widthStage != oldValue {
                 needsLayout = true
             }
+            if oldValue == .pinned, widthStage != .pinned {
+                resetPinnedBadges()
+            }
         }
     }
+
+    /// In the vertical tab sidebar: a plain rounded plate with no ramps, and no separator.
+    var isVertical = false {
+        didSet {
+            backgroundView.displaysRamps = !isVertical
+            clipsToBounds = isVertical || !theme.tabStyleProvider.shouldShowSShapedTab
+            rightSeparatorView.isHidden = isVertical
+        }
+    }
+
+    /// Selects the tab for VoiceOver where the cell, not its item, is the accessibility element.
+    var accessibilityPress: (() -> Void)?
 
     private enum TextFieldMaskGradientSize {
         static let width: CGFloat = 32
@@ -162,6 +194,9 @@ final class TabBarItemCellView: NSView {
         static let audioAndCrashButtonSide: CGFloat = 16
         static let closeButtonDimension: CGFloat = 20
         static let faviconImageSide: CGFloat = 20
+        /// The favicon view's padding around its 16pt image.
+        static let faviconImageInset: CGFloat = 2
+        static let railCloseButtonTrailingInset: CGFloat = 4
         static let titleHeight: CGFloat = 16
         static let titlePaddingOnCompact: CGFloat = 16
     }
@@ -172,10 +207,10 @@ final class TabBarItemCellView: NSView {
     private let featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger
 
     private lazy var backgroundView = TabBackgroundView()
-    fileprivate lazy var faviconView = TabFaviconView()
-    fileprivate lazy var titleView = TabTitleView()
+    lazy var faviconView = TabFaviconView()
+    lazy var titleView = TabTitleView()
 
-    fileprivate let crashIndicatorButton = {
+    let crashIndicatorButton = {
         let crashIndicatorButton = MouseOverButton(title: "", target: nil, action: #selector(TabBarViewItem.crashButtonAction))
         crashIndicatorButton.bezelStyle = .shadowlessSquare
         crashIndicatorButton.normalTintColor = NSColor(resource: .audioTabIcon)
@@ -188,7 +223,7 @@ final class TabBarItemCellView: NSView {
         return crashIndicatorButton
     }()
 
-    fileprivate let audioButton = {
+    let audioButton = {
         let audioButton = MouseOverButton(title: "", target: nil, action: #selector(TabBarViewItem.audioButtonAction))
         audioButton.bezelStyle = .shadowlessSquare
         audioButton.normalTintColor = NSColor(resource: .audioTabIcon)
@@ -199,7 +234,7 @@ final class TabBarItemCellView: NSView {
         return audioButton
     }()
 
-    fileprivate lazy var closeButton = {
+    lazy var closeButton = {
         let closeButton = MouseOverButton(image: NSImage(resource: .close), target: nil, action: #selector(TabBarViewItem.closeButtonAction))
         closeButton.frame.size = NSSize(width: Metrics.closeButtonDimension, height: Metrics.closeButtonDimension)
         closeButton.bezelStyle = .shadowlessSquare
@@ -223,7 +258,7 @@ final class TabBarItemCellView: NSView {
         }
     }
 
-    fileprivate let mouseOverView = MouseOverView()
+    let mouseOverView = MouseOverView()
 
     fileprivate let rightSeparatorView = ColorView(frame: .zero)
 
@@ -259,7 +294,7 @@ final class TabBarItemCellView: NSView {
         closeButton.mustAnimateOnMouseOver = true
 
         audioButton.setAccessibilityIdentifier("TabBarViewItem.muteButton")
-        // Accessibility Title and toolTip are updated in `updateAudioPlayState`
+        // Accessibility Title and toolTip are updated in `showAudioState`
         audioButton.cornerRadius = theme.tabStyleProvider.tabButtonActionsSelectedCornerRadius
 
         crashIndicatorButton.setAccessibilityIdentifier("TabBarViewItem.crashButton")
@@ -289,8 +324,30 @@ final class TabBarItemCellView: NSView {
     override func layout() {
         super.layout()
 
+        let moving = (isVertical ? [faviconView.layer, backgroundView.layer] : []).compactMap { $0 }.map { layer in
+            let shown = layer.presentation() ?? layer
+            return (layer, shown.position, shown.bounds.size)
+        }
         withoutAnimation {
             layout(widthStage: widthStage)
+        }
+        for (layer, position, size) in moving {
+            follow(layer, from: position, size: size)
+        }
+    }
+
+    /// In the sidebar's grid-rail morph, moves a subview with the cell's resize instead of letting it jump to where it ends.
+    private func follow(_ layer: CALayer, from position: CGPoint, size: CGSize) {
+        guard position != layer.position || size != layer.bounds.size,
+              let resize = self.layer?.animation(forKey: "bounds") as? CABasicAnimation else { return }
+        for (keyPath, value) in [("position", NSValue(point: position)), ("bounds.size", NSValue(size: size))] {
+            let move = CABasicAnimation(keyPath: keyPath)
+            move.fromValue = value
+            move.beginTime = resize.beginTime
+            move.duration = resize.duration
+            move.timingFunction = resize.timingFunction
+            move.fillMode = .backwards
+            layer.add(move, forKey: keyPath)
         }
     }
 
@@ -304,7 +361,7 @@ final class TabBarItemCellView: NSView {
         }
 
         switch widthStage {
-        case .full, .withoutCloseButton:
+        case .full, .withoutCloseButton, .vertical:
             layoutForNormalMode()
         case .withoutTitle:
             layoutForCompactMode()
@@ -356,6 +413,10 @@ final class TabBarItemCellView: NSView {
     }
 
     private func layoutForCompactMode() {
+        if isVertical, faviconView.isShown, closeButton.isShown {
+            layoutForRailWithCloseButton()
+            return
+        }
         let isAudioOrCrashShown = crashIndicatorButton.isShown || audioButton.isShown
         let numberOfElements: CGFloat =
             (faviconView.isShown        ? 1 : 0) +
@@ -367,12 +428,13 @@ final class TabBarItemCellView: NSView {
             (isAudioOrCrashShown        ? Metrics.audioAndCrashButtonSide : 0) +
             (closeButton.isShown        ? Metrics.closeButtonDimension : 0)
 
+        let width = contentWidth ?? bounds.width
         // tighten elements to fit all
-        let spacing = min(4, bounds.width - 4 - totalWidth)
+        let spacing = min(4, width - 4 - totalWidth)
         totalWidth += (numberOfElements - 1) * spacing
 
         // shift all shown elements from center
-        var x = (bounds.width - totalWidth) / 2
+        var x = (width - totalWidth) / 2
 
         if faviconView.isShown {
             assert(closeButton.isHidden)
@@ -398,12 +460,24 @@ final class TabBarItemCellView: NSView {
         }
     }
 
+    /// In the sidebar rail the favicon stays put, so clicking it still selects the tab, and the close button
+    /// sits at the row's trailing edge, shrunk if needed to clear the favicon's 16pt image.
+    private func layoutForRailWithCloseButton() {
+        let width = contentWidth ?? bounds.width
+        let faviconX = ((width - Metrics.faviconImageSide) / 2).rounded()
+        faviconView.frame = NSRect(x: faviconX, y: bounds.midY - 10, width: Metrics.faviconImageSide, height: Metrics.faviconImageSide)
+
+        let faviconImageMaxX = faviconView.frame.maxX - Metrics.faviconImageInset
+        let side = min(Metrics.closeButtonDimension, width - Metrics.railCloseButtonTrailingInset - faviconImageMaxX)
+        closeButton.frame = NSRect(x: (width - Metrics.railCloseButtonTrailingInset - side).rounded(), y: (bounds.midY - side / 2).rounded(), width: side, height: side)
+    }
+
     private func layoutForPinnedMode() {
         assert(closeButton.isHidden)
         assert(titleView.isHidden)
 
         let elementWidth: CGFloat = 20
-        let x = (bounds.width - elementWidth) / 2
+        let x = ((contentWidth ?? bounds.width) - elementWidth) / 2
         let faviconFrame = NSRect(x: x.rounded(), y: bounds.midY - elementWidth * 0.5, width: elementWidth, height: elementWidth)
 
         faviconView.frame = faviconFrame
@@ -419,6 +493,42 @@ final class TabBarItemCellView: NSView {
             audioButton.backgroundColor = NSColor(resource: .pinnedTabMuteStateCircle)
             audioButton.mouseOverColor = nil
         }
+    }
+
+    /// Undoes the pinned stage's badge styling.
+    private func resetPinnedBadges() {
+        for button in [crashIndicatorButton, audioButton] {
+            button.cornerRadius = theme.tabStyleProvider.tabButtonActionsSelectedCornerRadius
+            button.backgroundColor = nil
+            button.mouseOverColor = NSColor(resource: .buttonMouseOver)
+        }
+    }
+
+    func showAudioState(_ audioState: WKWebView.AudioState) {
+        needsLayout = true
+        switch audioState {
+        case .unmuted(isPlayingAudio: false),
+             .muted(isPlayingAudio: false):
+            audioButton.isHidden = true
+
+        case .muted(isPlayingAudio: true):
+            audioButton.image = NSImage(resource: .audioMute)
+            audioButton.isHidden = false
+            audioButton.toolTip = UserText.unmuteTab
+            audioButton.setAccessibilityTitle(UserText.unmuteTab)
+
+        case .unmuted(isPlayingAudio: true):
+            audioButton.image = NSImage(resource: .audio)
+            audioButton.isHidden = false
+            audioButton.toolTip = UserText.muteTab
+            audioButton.setAccessibilityTitle(UserText.muteTab)
+        }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let accessibilityPress else { return super.accessibilityPerformPress() }
+        accessibilityPress()
+        return true
     }
 
     func clear() {
@@ -500,6 +610,12 @@ extension TabBarViewItem/*: NSAccessibilityRadioButton*/ {
 
     @objc func accessibilityValue() -> NSNumber? {
         NSNumber(value: isSelected)
+    }
+
+    /// Exposes the hover state (highlight) of the tab for UI tests (see `FeatureFlag.tabHoverAccessibilityForUITests`)
+    @objc func accessibilityPlaceholderValue() -> String? {
+        guard featureFlagger.isFeatureOn(.tabHoverAccessibilityForUITests) else { return nil }
+        return isMouseOver ? "hovered" : "idle"
     }
 
     @objc func isAccessibilitySelected() -> Bool {
@@ -1112,24 +1228,7 @@ final class TabBarViewItem: NSCollectionViewItem {
     }
 
     private func updateAudioPlayState(_ audioState: WKWebView.AudioState) {
-        cell.needsLayout = true
-        switch audioState {
-        case .unmuted(isPlayingAudio: false),
-             .muted(isPlayingAudio: false):
-            cell.audioButton.isHidden = true
-
-        case .muted(isPlayingAudio: true):
-            cell.audioButton.image = NSImage(resource: .audioMute)
-            cell.audioButton.isHidden = false
-            cell.audioButton.toolTip = UserText.unmuteTab
-            cell.audioButton.setAccessibilityTitle(UserText.unmuteTab)
-
-        case .unmuted(isPlayingAudio: true):
-            cell.audioButton.image = NSImage(resource: .audio)
-            cell.audioButton.isHidden = false
-            cell.audioButton.toolTip = UserText.muteTab
-            cell.audioButton.setAccessibilityTitle(UserText.muteTab)
-        }
+        cell.showAudioState(audioState)
     }
 }
 
@@ -1182,6 +1281,8 @@ extension TabBarViewItem: NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        addShowTabsVerticallyMenuItem(to: menu)
+
         // Close Section
         addCloseMenuItem(to: menu)
         if !isPinned {
@@ -1200,6 +1301,19 @@ extension TabBarViewItem: NSMenuDelegate {
         }
 
         menu.alignItemTextWithIconsRecursively()
+    }
+
+    /// The tab bar only shows while vertical tabs are off, so the item is unchecked and turns them on.
+    private func addShowTabsVerticallyMenuItem(to menu: NSMenu) {
+        guard NSApp.delegateTyped.appearancePreferences.isTabSidebarAvailable else { return }
+        let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsVerticallyAction(_:)), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        menu.addItem(.separator())
+    }
+
+    @objc private func showTabsVerticallyAction(_ sender: NSMenuItem) {
+        NSApp.delegateTyped.appearancePreferences.setShowTabsInSidebar(true, source: .tabMenu)
     }
 
     private func addCrashMenuItem(to menu: NSMenu) {

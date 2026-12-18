@@ -48,6 +48,7 @@ enum IOSLaunchSettings {
         var appSettings: AppSettings
         /// The app's file-backed key-value store, opened only when a key writes to it.
         var keyValueStore: () throws -> ThrowingKeyValueStoring
+        var syncNotificationSettings: SyncNotificationSettings
         var appDefaults: UserDefaults
         /// The app-configuration group: Duck.ai settings and custom configuration URLs.
         var appConfigurationDefaults: UserDefaults
@@ -55,24 +56,33 @@ enum IOSLaunchSettings {
         var statistics: StatisticsUserDefaults
         /// The app's key-value file store, opened only when a key writes to it.
         var appKeyValueStore: () throws -> ThrowingKeyValueStoring
+        var domainsProtectionStore: DomainsProtectionStore
     }
 
     static func make(_ dependencies: Dependencies) -> LaunchSettings {
         let flagRequirements = dependencies.flagOverridesNeedInternalUser ? requiresInternalUser : [:]
         return LaunchSettings(
             [internalUser(store: dependencies.internalUserStore),
-             onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument)]
+             onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument),
+             disableAnimations(setLaunchArgument: dependencies.setLaunchArgument)]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
-            + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
-            + settingsScreen(dependencies.appSettings, keyValueStore: dependencies.keyValueStore)
+            + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument),
+               privacyConfigFeatures(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)]
+            + settingsScreen(dependencies.appSettings,
+                             appDefaults: dependencies.appDefaults,
+                             keyValueStore: dependencies.keyValueStore,
+                             syncNotifications: dependencies.syncNotificationSettings)
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
+            + [resetDuckAIReleasePreferences(defaults: dependencies.appConfigurationDefaults)]
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
                         customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
-                        appKeyValueStore: dependencies.appKeyValueStore)
+                        appKeyValueStore: dependencies.appKeyValueStore,
+                        keyValueStore: dependencies.keyValueStore,
+                        domainsProtectionStore: dependencies.domainsProtectionStore)
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )
     }
@@ -89,6 +99,14 @@ enum IOSLaunchSettings {
     static func onboardingCompleted(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
         LaunchSetting("onboardingCompleted", summary: "true skips onboarding; false shows it. Same as -isOnboardingCompleted.") { (isCompleted: Bool) in
             setLaunchArgument(String(isCompleted), LaunchOptionsHandler.isOnboardingCompleted)
+        }
+    }
+
+    /// For this launch only, like a launch argument. UI tests use it to make waits and taps predictable.
+    static func disableAnimations(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.disableAnimations",
+                      summary: "true turns off UIKit animations for this launch. Applies in UI test mode only.") { (isDisabled: Bool) in
+            setLaunchArgument(String(isDisabled), LaunchOptionsHandler.disableAnimations)
         }
     }
 
@@ -118,6 +136,26 @@ enum IOSLaunchSettings {
                 setLaunchArgument(cohortID, LaunchOptionsHandler.experimentArgumentKey(for: flag))
             })
         }
+    }
+
+    /// For this launch only. Stored and downloaded configs are ignored, so the states hold for the whole launch.
+    static func privacyConfigFeatures(setLaunchArgument: @escaping SetLaunchArgument,
+                                      requires requirements: [String: LaunchProfileValue]) -> LaunchSetting {
+        LaunchSetting("privacyConfig.features",
+                      summary: "Sets privacy config features to these states, such as {\"toggleReports\": \"disabled\"}, on top of the bundled config.",
+                      requires: requirements,
+                      validate: { (states: [String: String]) in
+            do {
+                _ = try AppPrivacyConfigurationDataProvider.bundledConfig(applying: states)
+            } catch {
+                throw LaunchSettingInvalidValue("\(error)")
+            }
+        }, write: { states in
+            guard let json = String(bytes: try JSONEncoder().encode(states), encoding: .utf8) else {
+                throw LaunchSettingInvalidValue("can't encode \(states) as JSON.")
+            }
+            setLaunchArgument(json, AppPrivacyConfigurationDataProvider.featureStatesLaunchArgument)
+        })
     }
 
     static func privacyConfigURL(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {

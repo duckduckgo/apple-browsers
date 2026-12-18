@@ -41,7 +41,7 @@ extension Preferences {
                     .foregroundColor(.primary)
             }
             .frame(height: 30)
-            .frame(minWidth: 100, maxWidth: 139)
+            .frame(minWidth: 100, maxWidth: 138)
         }
     }
 
@@ -198,6 +198,7 @@ extension Preferences {
 
                     ThemeAppearancePickerV2(theme: themeManager.theme)
                         .environmentObject(model)
+                        .padding(.horizontal, 12)
                         .padding(.bottom, 16)
 
                     ThemesPickerView(theme: themeManager.theme)
@@ -209,21 +210,19 @@ extension Preferences {
                         .padding(.bottom, 16)
 
                     ToggleMenuItem(UserText.syncAppIconWithTheme, isOn: $model.syncAppIconWithTheme)
-
-                    if model.isForceDarkModeVisible {
-                        ToggleMenuItem(UserText.forceDarkModeOnWebsites, isOn: Binding(
-                            get: { model.forceDarkModeEnabled },
-                            set: { model.forceDarkModeEnabled = $0 }
-                        ))
-                        Text(UserText.forceDarkModeOnWebsitesFooter)
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                    }
                 }
 
                 // SECTION 2: Address Bar
                 PreferencePaneSection(UserText.addressBar) {
                     ToggleMenuItem(UserText.showFullWebsiteAddress, isOn: $model.showFullURL)
+                }
+
+                if model.isTabSidebarAvailable {
+                    PreferencePaneSection(UserText.tabs) {
+                        ToggleMenuItem(UserText.showTabsInSidebar, isOn: Binding(get: { model.showTabsInSidebar },
+                                                                                  set: { model.setShowTabsInSidebar($0, source: .settings) }))
+                            .accessibilityIdentifier("Preferences.AppearanceView.showTabsInSidebarToggle")
+                    }
                 }
 
                 // SECTION 3: New Tab Page
@@ -339,7 +338,7 @@ private extension SlidingPickerSettings {
             selectionBackgroundColor: Color(theme.palette.surfaceTertiary),
             selectionBorderColor: Color(theme.palette.shadowSecondary),
             animationsEnabled: false,
-            dividerSize: CGSize(width: 1, height: 16),
+            dividerSize: CGSize(width: 2, height: 16),
             elementsMargin: 1)
     }
 }

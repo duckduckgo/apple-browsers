@@ -7,9 +7,7 @@ name: Feature Flag Cleanup
 # Ready. The worker then removes the flag and opens the PR.
 #
 # Manual dispatches default to dry-run (no Asana writes): uncheck dry_run to
-# write for real. Scheduled runs are real (dry_run is unset → falsy), and only
-# run once the FEATURE_FLAG_CLEANUP_SCHEDULE_ENABLED repository variable is
-# "true", so the first real run can be a manual one.
+# write for real. Scheduled runs are real (dry_run is unset → falsy).
 
 on:
   workflow_dispatch:
@@ -21,7 +19,7 @@ on:
       limit:
         description: "Maximum flags to queue"
         type: string
-        default: "1"
+        default: "5"
       task_gid:
         description: "Only consider this Registry task gid"
         type: string
@@ -40,7 +38,6 @@ concurrency:
 jobs:
   feature-flag-cleanup:
     name: Queue feature flag removals
-    if: github.event_name != 'schedule' || vars.FEATURE_FLAG_CLEANUP_SCHEDULE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -55,6 +52,6 @@ jobs:
         env:
           ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
           FFC_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
-          FFC_LIMIT: ${{ inputs.limit || '1' }}
+          FFC_LIMIT: ${{ inputs.limit || '5' }}
           FFC_TASK_GID: ${{ inputs.task_gid }}
         run: python3 scripts/feature-flag-cleanup/feature_flag_cleanup.py

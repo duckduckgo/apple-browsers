@@ -55,9 +55,13 @@ public struct ModelBundle: Sendable, Equatable {
 public struct DownloadPolicy: Sendable {
     /// Runs on each verified download; returns the file to keep. ModelStore stores it as `file.name`.
     public var process: @Sendable (URL, ModelFile) throws -> URL
+    /// When false, files download only on networks that are neither cellular nor in Low Data Mode.
+    public var allowsExpensiveNetwork: Bool
 
-    public init(process: @escaping @Sendable (URL, ModelFile) throws -> URL = { url, _ in url }) {
+    public init(allowsExpensiveNetwork: Bool = true,
+                process: @escaping @Sendable (URL, ModelFile) throws -> URL = { url, _ in url }) {
         self.process = process
+        self.allowsExpensiveNetwork = allowsExpensiveNetwork
     }
 }
 

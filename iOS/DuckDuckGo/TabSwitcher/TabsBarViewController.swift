@@ -37,6 +37,8 @@ protocol TabsBarDelegate: NSObjectProtocol {
     func tabsBar(_ controller: TabsBarViewController, didRequestCloseOtherTabsForTabAtIndex index: Int)
     func tabsBarDidRequestNewTab(_ controller: TabsBarViewController)
     func tabsBarDidRequestForgetAll(_ controller: TabsBarViewController, fireRequest: FireRequest)
+    /// Returns true when the delegate handled the Fire tap itself (Duck.ai Fire onboarding owns the Fire sheet).
+    func tabsBarDidPressFireButton(_ controller: TabsBarViewController) -> Bool
     func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController)
     func tabsBarDidRequestTabSwitcher(_ controller: TabsBarViewController)
     func tabsBarDidRequestNewFireTab(_ controller: TabsBarViewController)
@@ -181,6 +183,9 @@ class TabsBarViewController: UIViewController {
 
     private var cancellables = Set<AnyCancellable>()
 
+    /// `true` during the Duck.ai Fire onboarding step. See `setOnboardingControlsLocked(_:)`.
+    private(set) var areOnboardingControlsLocked = false
+
     var tabsCount: Int {
         return tabsModel?.count ?? 0
     }
@@ -227,6 +232,7 @@ class TabsBarViewController: UIViewController {
         collectionView.clipsToBounds = true
         collectionView.delegate = self
         collectionView.dataSource = self
+        collectionView.accessibilityIdentifier = "Browser.TabsBar.Collection"
         (collectionView.collectionViewLayout as? TabsBarCollectionViewLayout)?.currentIndex = { [weak self] in self?.currentIndex }
         collectionView.dragDelegate = self
         collectionView.dropDelegate = self
@@ -324,7 +330,7 @@ class TabsBarViewController: UIViewController {
             return
         }
         overridesHandler.flagDidChangePublisher
-            .filter { $0.0 == .aiChatChromeShortcutIPad || $0.0 == .aiChatChromeMenuButtonIPad }
+            .filter { $0.0 == .aiChatChromeMenuButtonIPad }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.updateAIChatButtonVisibility()
@@ -348,7 +354,6 @@ class TabsBarViewController: UIViewController {
         let showDuckAIButton = aiChatSettings.isAIChatTabBarDuckAIButtonVisible
         let showContextualSheetButton = aiChatSettings.isAIChatTabBarContextualSheetButtonVisible
         aiChatChip.isHidden = showsMenuButton || !DuckAIChromeShortcutVisibility.isChromeButtonVisible(
-            featureFlagger: featureFlagger,
             isTabBarShortcutEnabled: shortcutEnabled,
             isDuckAIButtonVisible: showDuckAIButton,
             isContextualSheetButtonVisible: showContextualSheetButton
@@ -376,7 +381,8 @@ class TabsBarViewController: UIViewController {
     }
 
     @objc private func onFireButtonPressed() {
-        
+        if delegate?.tabsBarDidPressFireButton(self) == true { return }
+
         func showClearDataAlert() {
             guard let tabManager, let daxDialogsManager else {
                 assertionFailure("TabsBarViewController is not configured properly. Check MainViewController.loadTabsBarIfNeeded()")
@@ -1236,6 +1242,12 @@ extension MainViewController: TabsBarDelegate {
         forgetAllWithAnimation(request: fireRequest)
     }
     
+    func tabsBarDidPressFireButton(_ controller: TabsBarViewController) -> Bool {
+        guard duckAIFireOnboardingFlow.isRunning else { return false }
+        performFirePressed(prefersSheet: false)
+        return true
+    }
+
     func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController) {
         currentTab?.dismissContextualDaxFireDialog()
         ViewHighlighter.hideAll()
@@ -1322,4 +1334,24 @@ extension MainViewController: TabsBarDelegate {
         dismissContextualSheetIfNeeded(completion: completion)
     }
 
+}
+
+// MARK: - Onboarding
+
+extension TabsBarViewController {
+
+    /// Locks the tab bar during the Duck.ai Fire onboarding step, like the iPhone toolbar.
+    /// The Fire button stays enabled because the step asks the user to tap it.
+    func setOnboardingControlsLocked(_ locked: Bool) {
+        guard areOnboardingControlsLocked != locked else { return }
+        areOnboardingControlsLocked = locked
+
+        // Tabs: no select, close, drag or context menu.
+        collectionView.isUserInteractionEnabled = !locked
+
+        [addTabButton, tabSwitcherButton, aiChatChip, aiChatMenuButton].forEach { control in
+            control.isUserInteractionEnabled = !locked
+            control.alpha = locked ? 0.5 : 1
+        }
+    }
 }

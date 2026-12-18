@@ -143,7 +143,8 @@ final class MultiTabAttachmentPreparation: TabObserver {
         let updated = UnifiedToggleInputTabAttachment(id: attachment.id, tabId: tab.uid,
                                                        title: link.displayTitle, url: url,
                                                        favicon: url.host == attachment.url.host ? attachment.favicon : nil,
-                                                       source: attachment.source)
+                                                       source: attachment.source,
+                                                       isFromTabSwitcher: attachment.isFromTabSwitcher)
         if updated != attachment {
             attachment = updated
             onChange(updated)

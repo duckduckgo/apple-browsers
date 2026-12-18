@@ -75,7 +75,8 @@ final class SubscriptionOnboardingVPNActivationViewModel: ObservableObject {
     private var activationTimeoutTask: Task<Void, Never>?
 
     init(prefetcher: SubscriptionOnboardingPrefetcher,
-         vpnController: SubscriptionOnboardingVPNControlling = DefaultSubscriptionOnboardingVPNController(),
+         source: VPNConnectionWideEventData.ScreenSource,
+         vpnController: SubscriptionOnboardingVPNControlling? = nil,
          vpnLocationProvider: SubscriptionOnboardingVPNLocationProviding = DefaultSubscriptionOnboardingVPNLocationProvider(),
          serverInfoObserver: ConnectionServerInfoObserver = AppDependencyProvider.shared.serverInfoObserver,
          errorObserver: ConnectionErrorObserver = AppDependencyProvider.shared.connectionErrorObserver,
@@ -83,6 +84,7 @@ final class SubscriptionOnboardingVPNActivationViewModel: ObservableObject {
          onNext: @escaping () -> Void = {},
          locale: Locale = .current) {
         self.prefetcher = prefetcher
+        let vpnController = vpnController ?? DefaultSubscriptionOnboardingVPNController(source: source)
         self.vpnController = vpnController
         self.vpnLocationProvider = vpnLocationProvider
         self.serverInfoObserver = serverInfoObserver
@@ -269,16 +271,27 @@ protocol SubscriptionOnboardingVPNControlling {
     func start() async
 }
 
+protocol SubscriptionOnboardingTunnelControlling {
+    var configurationDeniedPublisher: AnyPublisher<Void, Never> { get }
+    var controllerErrorPublisher: AnyPublisher<String?, Never> { get }
+    func start(source: VPNConnectionWideEventData.ScreenSource, suppressNotificationAuthorizationRequest: Bool) async
+}
+
+extension NetworkProtectionTunnelController: SubscriptionOnboardingTunnelControlling {}
+
 /// The live controller, wrapping the app's existing VPN plumbing: it starts the tunnel through
 /// `NetworkProtectionTunnelController` and reports connection state from the shared `ConnectionStatusObserver`.
 final class DefaultSubscriptionOnboardingVPNController: SubscriptionOnboardingVPNControlling {
-    private let tunnelController: NetworkProtectionTunnelController
+    private let source: VPNConnectionWideEventData.ScreenSource
+    private let tunnelController: SubscriptionOnboardingTunnelControlling
     private let connectionObserver: ConnectionStatusObserver
     private let notificationsAuthorization: NotificationsAuthorizationControlling
 
-    init(tunnelController: NetworkProtectionTunnelController = AppDependencyProvider.shared.networkProtectionTunnelController,
+    init(source: VPNConnectionWideEventData.ScreenSource,
+         tunnelController: SubscriptionOnboardingTunnelControlling = AppDependencyProvider.shared.networkProtectionTunnelController,
          connectionObserver: ConnectionStatusObserver = AppDependencyProvider.shared.connectionObserver,
          notificationsAuthorization: NotificationsAuthorizationControlling = NotificationsAuthorizationController()) {
+        self.source = source
         self.tunnelController = tunnelController
         self.connectionObserver = connectionObserver
         self.notificationsAuthorization = notificationsAuthorization
@@ -306,7 +319,7 @@ final class DefaultSubscriptionOnboardingVPNController: SubscriptionOnboardingVP
         guard !isConnected else { return }
         let status = await notificationsAuthorization.authorizationStatus
         let mightPrompt = status == .notDetermined || status == .provisional
-        await tunnelController.start(suppressNotificationAuthorizationRequest: mightPrompt)
+        await tunnelController.start(source: source, suppressNotificationAuthorizationRequest: mightPrompt)
     }
 }
 
@@ -429,6 +442,7 @@ extension SubscriptionOnboardingVPNActivationViewModel {
         let serverInfo = NetworkProtectionStatusServerInfo.previewServerInfo(vpnConnectionInfo)
         let viewModel = SubscriptionOnboardingVPNActivationViewModel(
             prefetcher: .preview(connectionInfo: originalConnectionInfo.map(ConnectionInfoState.loaded) ?? .loading),
+            source: .subscriptionOnboarding,
             vpnController: PreviewSubscriptionOnboardingVPNController(isConnected: state == .on),
             vpnLocationProvider: PreviewSubscriptionOnboardingVPNLocationProvider(isNearestSelected: isNearestSelected),
             serverInfoObserver: PreviewConnectionServerInfoObserver(serverInfo),
@@ -450,6 +464,7 @@ extension SubscriptionOnboardingVPNActivationViewModel {
         let serverInfo = NetworkProtectionStatusServerInfo.previewServerInfo(vpn)
         let viewModel = SubscriptionOnboardingVPNActivationViewModel(
             prefetcher: .preview(connectionInfo: original.map(ConnectionInfoState.loaded) ?? .loading),
+            source: .subscriptionOnboarding,
             vpnController: RevealPreviewSubscriptionOnboardingVPNController(),
             vpnLocationProvider: PreviewSubscriptionOnboardingVPNLocationProvider(isNearestSelected: isNearestSelected),
             serverInfoObserver: PreviewConnectionServerInfoObserver(serverInfo),

@@ -51,14 +51,9 @@ struct SettingsSubscriptionView: View {
     @State var isShowingSubscription = false
     
     var subscriptionRestoreViewV2: some View {
-        SubscriptionContainerViewFactory.makeRestoreFlowV2(navigationCoordinator: subscriptionNavigationCoordinator,
-                                                           subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
-                                                           subscriptionFeatureAvailability: settingsViewModel.subscriptionFeatureAvailability,
-                                                           userScriptsDependencies: settingsViewModel.userScriptsDependencies,
-                                                           internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
-                                                           wideEvent: AppDependencyProvider.shared.wideEvent,
-                                                           dataBrokerProtectionViewControllerProvider: settingsViewModel.dataBrokerProtectionViewControllerProvider,
-                                                           featureFlagger: settingsViewModel.featureFlagger)
+        SubscriptionContainerViewFactory.makeView(for: .restore,
+                                                  context: settingsViewModel.subscriptionFlowContext,
+                                                  navigationCoordinator: subscriptionNavigationCoordinator)
     }
 
     private var manageSubscriptionView: some View {
@@ -270,7 +265,7 @@ struct SettingsSubscriptionView: View {
                 label: UserText.settingsPProManageSubscription,
                 subtitle: UserText.settingsPProSubscriptionExpiredTitle,
                 image: Image(uiImage: DesignSystemImages.Color.Size24.subscription),
-                accessory: .image(Image(uiImage: DesignSystemImages.Color.Size16.exclamation))
+                accessory: .image(Image(uiImage: DesignSystemImages.Glyphs.Size16.exclamationRecolorable))
             )
         }
     }
@@ -433,6 +428,19 @@ struct SettingsSubscriptionView: View {
         }
     }
         
+    /// Debug-only notice, shown to internal users while the debug menu replaces the real subscription state.
+    private func simulatedStateNotice(_ simulatedState: SimulatedSubscriptionState) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: "⚠️ Simulated subscription state")
+                .daxBodyBold()
+            Text(verbatim: "\(simulatedState.title). This is not the real subscription. Remove it in Debug > Subscription.")
+                .daxFootnoteRegular()
+        }
+        .foregroundColor(Color(designSystemColor: .textPrimary))
+        .padding(.vertical, 4)
+        .listRowBackground(Color(designSystemColor: .alertYellow).opacity(0.3))
+    }
+
     var body: some View {
         Group {
             if isShowingSubscription {
@@ -449,6 +457,10 @@ struct SettingsSubscriptionView: View {
                 Section(header: Text(UserText.settingsSubscriptionSection),
                         footer: !isSignedIn ? footerLink : nil
                 ) {
+                    if let simulatedState = settingsViewModel.state.subscription.simulatedState {
+                        simulatedStateNotice(simulatedState)
+                    }
+
 
                     switch (isSignedIn, hasSubscription, hasActiveSubscription, hasAnyEntitlements) {
 

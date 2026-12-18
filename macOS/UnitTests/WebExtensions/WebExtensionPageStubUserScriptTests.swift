@@ -61,6 +61,7 @@ final class WebExtensionPageStubUserScriptTests: XCTestCase {
                                              WebExtensionAPIStubScript.downloadMessageHandlerName,
                                              WebExtensionAPIStubScript.idleMessageHandlerName,
                                              WebExtensionAPIStubScript.clipboardReadMessageHandlerName,
+                                             WebExtensionAPIStubScript.passkeyMessageHandlerName,
                                              WebExtensionAPIStubScript.privacyMessageHandlerName,
                                              WebExtensionAPIStubScript.permissionsMessageHandlerName,
                                              WebExtensionExternallyConnectableScript.messageHandlerName])

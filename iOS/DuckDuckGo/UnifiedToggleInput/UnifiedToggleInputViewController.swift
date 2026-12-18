@@ -252,9 +252,9 @@ final class UnifiedToggleInputViewController: UIViewController {
         set { inputBarView.handlerIsTopBarPosition = newValue }
     }
 
-    var isToolbarAIVoiceChatActive: Bool {
-        get { inputBarView.isToolbarAIVoiceChatActive }
-        set { inputBarView.isToolbarAIVoiceChatActive = newValue }
+    var toolbarVoiceButton: UnifiedToggleInputVoiceButton {
+        get { inputBarView.toolbarVoiceButton }
+        set { inputBarView.toolbarVoiceButton = newValue }
     }
 
     var isSubmitBlockedByRecoveryCard: Bool {
@@ -270,6 +270,10 @@ final class UnifiedToggleInputViewController: UIViewController {
     var isPreparingInitialPrompt: Bool {
         get { inputBarView.isPreparingInitialPrompt }
         set { inputBarView.isPreparingInitialPrompt = newValue }
+    }
+
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        inputBarView.setLongPressImageLoading(isLoading)
     }
 
     var isInputFrozenForInitialPromptPreparation: Bool {

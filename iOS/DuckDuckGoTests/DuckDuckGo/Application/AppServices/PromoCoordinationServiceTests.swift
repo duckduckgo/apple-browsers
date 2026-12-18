@@ -57,7 +57,6 @@ final class PromoCoordinationServiceTests {
         sut = PromoCoordinationService(
             launchSourceManager: launchSourceManagerMock,
             modalPromptCoordinationManager: managerMock,
-            mode: .legacy,
             promoQueueLeaseArbiter: promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -65,7 +64,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(!managerMock.didCallPresentModalPromptIfNeeded)
@@ -79,7 +78,6 @@ final class PromoCoordinationServiceTests {
         sut = PromoCoordinationService(
             launchSourceManager: launchSourceManagerMock,
             modalPromptCoordinationManager: managerMock,
-            mode: .legacy,
             promoQueueLeaseArbiter: promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -87,7 +85,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(managerMock.didCallPresentModalPromptIfNeeded)
@@ -105,7 +103,6 @@ final class PromoCoordinationServiceTests {
         sut = PromoCoordinationService(
             launchSourceManager: launchSourceManagerMock,
             modalPromptCoordinationManager: managerMock,
-            mode: .legacy,
             promoQueueLeaseArbiter: promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -113,7 +110,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(!managerMock.didCallPresentModalPromptIfNeeded)
@@ -127,7 +124,6 @@ final class PromoCoordinationServiceTests {
         sut = PromoCoordinationService(
             launchSourceManager: launchSourceManagerMock,
             modalPromptCoordinationManager: managerMock,
-            mode: .legacy,
             promoQueueLeaseArbiter: promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -135,7 +131,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(managerMock.didCallPresentModalPromptIfNeeded)
@@ -151,7 +147,6 @@ final class PromoCoordinationServiceTests {
         sut = PromoCoordinationService(
             launchSourceManager: launchSourceManagerMock,
             modalPromptCoordinationManager: managerMock,
-            mode: .legacy,
             promoQueueLeaseArbiter: promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -159,7 +154,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(managerMock.didCallPresentModalPromptIfNeeded)
@@ -173,7 +168,6 @@ final class PromoCoordinationServiceTests {
         sut = PromoCoordinationService(
             launchSourceManager: launchSourceManagerMock,
             modalPromptCoordinationManager: managerMock,
-            mode: .legacy,
             promoQueueLeaseArbiter: promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -181,7 +175,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN
         #expect(!managerMock.didCallPresentModalPromptIfNeeded)
@@ -226,7 +220,6 @@ final class PromoCoordinationServiceTests {
         sut = PromoCoordinationService(
             launchSourceManager: launchSourceManagerMock,
             modalPromptCoordinationManager: manager,
-            mode: .legacy,
             promoQueueLeaseArbiter: promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -234,7 +227,7 @@ final class PromoCoordinationServiceTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        sut.presentModalPromptIfNeeded(from: presenterMock, in: launchSourceManagerMock.currentForeground)
 
         // THEN All providers up to and including the target should be checked
         for providerPriority in ProviderPriority.allCases {

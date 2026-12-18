@@ -48,5 +48,12 @@ let package = Package(
                 .define("DEBUG", .when(configuration: .debug))
             ]
         ),
+        .testTarget(
+            name: "FeatureFlags-macOSTests",
+            dependencies: [
+                "FeatureFlags-macOS",
+                .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit")
+            ]
+        ),
     ]
 )

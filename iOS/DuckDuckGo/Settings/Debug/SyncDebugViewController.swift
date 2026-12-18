@@ -18,6 +18,7 @@
 //
 
 import UIKit
+import BackgroundTasks
 import Core
 import Persistence
 import Bookmarks
@@ -67,6 +68,9 @@ class SyncDebugViewController: UITableViewController {
 
         case ensureAccountInfoKey
         case resetMigrationMarker
+        case resetDeviceActivityReviewDate
+        case fetchAuditLogDump
+        case scheduleBackgroundPoll
 
     }
 
@@ -90,17 +94,19 @@ class SyncDebugViewController: UITableViewController {
     private var accountInfoKeyStatus = "Not checked"
     private var migrationStatus = "Not checked"
     private var isRefreshingDevices = false
+    private var auditLogDumpStatus = "Not checked"
+    private var isFetchingAuditLogDump = false
 
     var syncCancellable: Cancellable?
 
-    init?(coder: NSCoder,
-          sync: DDGSyncing,
-          bookmarksDatabase: CoreDataDatabase) {
+    init(sync: DDGSyncing,
+         bookmarksDatabase: CoreDataDatabase) {
 
         self.sync = sync
         self.bookmarksDatabase = bookmarksDatabase
 
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
+        title = "Sync"
 
         syncCancellable = sync.isSyncInProgressPublisher.receive(on: DispatchQueue.main).sink { [weak self] progress in
             if progress == false {
@@ -109,8 +115,9 @@ class SyncDebugViewController: UITableViewController {
         }
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError("Not implemented")
+        fatalError("init(coder:) has not been implemented")
     }
 
     override func viewDidLoad() {
@@ -128,7 +135,10 @@ class SyncDebugViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "Cell")
+        cell.detailTextLabel?.font = .systemFont(ofSize: 12)
+        cell.detailTextLabel?.textColor = .label
 
         cell.textLabel?.text = nil
         cell.detailTextLabel?.text = nil
@@ -191,6 +201,14 @@ class SyncDebugViewController: UITableViewController {
                 cell.textLabel?.text = "Ensure/repair account_info key"
             case .resetMigrationMarker:
                 cell.textLabel?.text = "Reset migration marker"
+            case .resetDeviceActivityReviewDate:
+                cell.textLabel?.text = "Reset Device Activity review date"
+            case .scheduleBackgroundPoll:
+                cell.textLabel?.text = "Schedule background audit poll"
+            case .fetchAuditLogDump:
+                cell.textLabel?.text = "Fetch decoded audit log"
+                cell.detailTextLabel?.text = isFetchingAuditLogDump ? "Loading…" : auditLogDumpStatus
+                cell.selectionStyle = isFetchingAuditLogDump ? .none : .default
             case .none:
                 break
             }
@@ -310,6 +328,12 @@ class SyncDebugViewController: UITableViewController {
                 ensureAccountInfoKey()
             case .resetMigrationMarker:
                 confirmResetMigrationMarker()
+            case .resetDeviceActivityReviewDate:
+                showDeviceActivityReviewDateOptions(at: indexPath)
+            case .scheduleBackgroundPoll:
+                showBackgroundPollOptions(at: indexPath)
+            case .fetchAuditLogDump:
+                fetchAuditLogDump()
             case .none:
                 break
             }
@@ -437,6 +461,57 @@ class SyncDebugViewController: UITableViewController {
         reloadUnifiedDevicesSection()
     }
 
+    private func fetchAuditLogDump() {
+        guard !isFetchingAuditLogDump else { return }
+        isFetchingAuditLogDump = true
+        tableView.reloadSections(IndexSet(integer: Sections.testActions.rawValue), with: .automatic)
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                isFetchingAuditLogDump = false
+                tableView.reloadSections(IndexSet(integer: Sections.testActions.rawValue), with: .automatic)
+            }
+            do {
+                let report = try await sync.auditLogDumpForDebug()
+                auditLogDumpStatus = "Fetched decoded page"
+                showAuditLogDump(report)
+            } catch {
+                auditLogDumpStatus = "Failed"
+                showAlert(title: "Unable to Fetch Decoded Audit Log", message: String(reflecting: error))
+            }
+        }
+    }
+
+    private func showAuditLogDump(_ report: String) {
+        let details = UIViewController()
+        details.title = "Decoded Audit Log"
+        details.view.backgroundColor = UIColor(designSystemColor: .background)
+
+        let textView = UITextView()
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        textView.backgroundColor = UIColor(designSystemColor: .background)
+        textView.textColor = UIColor(designSystemColor: .textPrimary)
+        textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.text = report
+        details.view.addSubview(textView)
+        NSLayoutConstraint.activate([
+            textView.topAnchor.constraint(equalTo: details.view.safeAreaLayoutGuide.topAnchor),
+            textView.leadingAnchor.constraint(equalTo: details.view.leadingAnchor),
+            textView.trailingAnchor.constraint(equalTo: details.view.trailingAnchor),
+            textView.bottomAnchor.constraint(equalTo: details.view.bottomAnchor)
+        ])
+        details.navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done,
+                                                                   target: self,
+                                                                   action: #selector(dismissAuditLogEntries))
+        present(UINavigationController(rootViewController: details), animated: true)
+    }
+
+    @objc private func dismissAuditLogEntries() {
+        dismiss(animated: true)
+    }
+
     private func confirmResetMigrationMarker() {
         let alertController = UIAlertController(
             title: "Reset Migration Marker?",
@@ -449,6 +524,90 @@ class SyncDebugViewController: UITableViewController {
             refreshMigrationStatus()
         })
         present(alertController, animated: true)
+    }
+
+    private func showBackgroundPollOptions(at indexPath: IndexPath) {
+        let alert = UIAlertController(title: "Schedule background audit poll", message: "The delay is the earliest start time. iOS decides when the task runs.", preferredStyle: .actionSheet)
+        let options: [(String, TimeInterval)] = [("10 seconds", 10), ("30 seconds", 30), ("1 minute", 60), ("5 minutes", 300)]
+        for (title, delay) in options {
+            alert.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                self?.scheduleBackgroundPoll(after: delay)
+            })
+        }
+        alert.addAction(UIAlertAction(title: "Custom delay…", style: .default) { [weak self] _ in
+            self?.showCustomBackgroundPollDelay()
+        })
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.popoverPresentationController?.sourceView = tableView
+        alert.popoverPresentationController?.sourceRect = tableView.rectForRow(at: indexPath)
+        present(alert, animated: true)
+    }
+
+    private func showCustomBackgroundPollDelay() {
+        let alert = UIAlertController(title: "Background poll delay", message: "Enter minutes and seconds.", preferredStyle: .alert)
+        for placeholder in ["Minutes", "Seconds"] {
+            alert.addTextField {
+                $0.placeholder = placeholder
+                $0.keyboardType = .decimalPad
+            }
+        }
+        alert.addAction(UIAlertAction(title: "Schedule", style: .default) { [weak self, weak alert] _ in
+            let fields = alert?.textFields
+            let minutesText = fields?.first?.text ?? ""
+            let secondsText = fields?.last?.text ?? ""
+            guard let minutes = Double(minutesText.isEmpty ? "0" : minutesText),
+                  let seconds = Double(secondsText.isEmpty ? "0" : secondsText),
+                  minutes >= 0, seconds >= 0,
+                  (minutes * 60 + seconds).isFinite, minutes * 60 + seconds > 0 else {
+                self?.showAlert(title: "Invalid delay", message: "Enter a positive delay in minutes or seconds.")
+                return
+            }
+            self?.scheduleBackgroundPoll(after: minutes * 60 + seconds)
+        })
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        present(alert, animated: true)
+    }
+
+    private func scheduleBackgroundPoll(after delay: TimeInterval) {
+        let request = BGAppRefreshTaskRequest(identifier: SyncAuditLogBackgroundTask.identifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: delay)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            showAlert(title: "Background poll request queued",
+                      message: "Earliest start: \(delay) seconds from now. Put the app in the background. iOS decides when it runs. Normal eligibility rules still apply.")
+        } catch {
+            showAlert(title: "Could not queue background poll", message: error.localizedDescription)
+        }
+    }
+
+    private func showDeviceActivityReviewDateOptions(at indexPath: IndexPath) {
+        let alert = UIAlertController(title: "Reset Device Activity review date", message: nil, preferredStyle: .actionSheet)
+        let options: [(String, Calendar.Component)] = [
+            ("1 hour ago", .hour),
+            ("1 day ago", .day),
+            ("1 week ago", .weekOfYear),
+            ("1 month ago", .month)
+        ]
+        for (title, component) in options {
+            alert.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                let date = Calendar.current.date(byAdding: component, value: -1, to: Date()) ?? Date()
+                self?.resetDeviceActivityReviewDate(to: date)
+            })
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.popoverPresentationController?.sourceView = tableView
+        alert.popoverPresentationController?.sourceRect = tableView.rectForRow(at: indexPath)
+        present(alert, animated: true)
+    }
+
+    private func resetDeviceActivityReviewDate(to resetDate: Date) {
+        do {
+            try sync.resetAuditLogReviewStateForDebug(to: resetDate)
+            showAlert(title: "Device Activity Review Date Reset",
+                      message: "The review date was set to \(resetDate.formatted(date: .abbreviated, time: .shortened)). Reopen Device Activity to see the updated highlights.")
+        } catch {
+            showAlert(title: "Unable to Reset Device Activity Review Date", message: String(reflecting: error))
+        }
     }
 
     private func showDeviceDetails(_ debugDevice: RegisteredDeviceDebugInfo) {

@@ -268,6 +268,76 @@
         "suffixes": [],
         "parameters": ["channel"]
     },
+    "m_mac_new-tab-page_next-steps_passwordManagerInstall_clicked": {
+        "description": "Fires when a user clicks on the Password Manager Install Next Steps card on the New Tab Page. Used to understand onboarding engagement.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            "nextStepsDaysSinceInstall",
+            "ntpImpressionCount",
+            "nextStepsCardImpressionCount",
+            "nextStepsActiveUsageDays"
+        ]
+    },
+    "m_mac_new-tab-page_next-steps_passwordManagerInstall_dismissed": {
+        "description": "Fires when a user dismisses the Password Manager Install Next Steps card on the New Tab Page. Used to understand onboarding engagement.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            "nextStepsDaysSinceInstall",
+            "ntpImpressionCount",
+            "nextStepsCardImpressionCount",
+            "nextStepsActiveUsageDays"
+        ]
+    },
+    "m_mac_new-tab-page_next-steps_passwordManagerInstall_shown": {
+        "description": "Fires when the Password Manager Install Next Steps card is shown on the New Tab Page. Used to understand onboarding engagement.",
+        "owners": ["jleandroperez"],
+        "triggers": ["impression"],
+        "suffixes": [],
+        "parameters": ["channel"]
+    },
+    "m_mac_new-tab-page_next-steps_passwordManagerDiscover_clicked": {
+        "description": "Fires when a user clicks on the Password Manager Discover Next Steps card on the New Tab Page. Used to understand onboarding engagement.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            "nextStepsDaysSinceInstall",
+            "ntpImpressionCount",
+            "nextStepsCardImpressionCount",
+            "nextStepsActiveUsageDays"
+        ]
+    },
+    "m_mac_new-tab-page_next-steps_passwordManagerDiscover_dismissed": {
+        "description": "Fires when a user dismisses the Password Manager Discover Next Steps card on the New Tab Page. Used to understand onboarding engagement.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            "nextStepsDaysSinceInstall",
+            "ntpImpressionCount",
+            "nextStepsCardImpressionCount",
+            "nextStepsActiveUsageDays"
+        ]
+    },
+    "m_mac_new-tab-page_next-steps_passwordManagerDiscover_shown": {
+        "description": "Fires when the Password Manager Discover Next Steps card is shown on the New Tab Page. Used to understand onboarding engagement.",
+        "owners": ["jleandroperez"],
+        "triggers": ["impression"],
+        "suffixes": [],
+        "parameters": ["channel"]
+    },
     "m_mac_new-tab-page_next-steps_emailProtection_clicked": {
         "description": "Fires when a user clicks on the Email Protection Next Steps card on the New Tab Page. Used to understand onboarding engagement.",
         "owners": ["rachelmcr"],

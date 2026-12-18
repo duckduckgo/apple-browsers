@@ -12,8 +12,8 @@ class Video:
     START_TIMEOUT = 15
     STOP_TIMEOUT = 30
 
-    def __init__(self, udid, path):
-        self.udid, self.path = udid, path
+    def __init__(self, udid, path, display=None):
+        self.udid, self.path, self.display = udid, path, display
         self.log = f"{os.path.splitext(path)[0]}.log"
         self.proc, self.ok = None, False
 
@@ -22,9 +22,10 @@ class Video:
 
         On any failure, a Ctrl-C included, the recorder is stopped before raising (the caller may not get the object).
         """
+        options = [f"--display={self.display}"] if self.display else []
         with open(self.log, "w") as log:
             self.proc = subprocess.Popen(["xcrun", "simctl", "io", self.udid, "recordVideo", "--codec=h264", "--force",
-                                          self.path], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                                          *options, self.path], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             deadline = time.time() + self.START_TIMEOUT
             while time.time() < deadline:

@@ -73,6 +73,7 @@ final class MainCoordinator {
     private let featureFlagger: FeatureFlagger
     private let promoCoordinationService: PromoCoordinationService
     private let declaredAgePrompt: DeclaredAgePrompt
+    private let crashReportPrompt: CrashReportPrompt
     let promptExposureReporter: PromptExposureReporting
     private let homePageConfiguration: HomePageConfiguration
     private let launchSourceManager: LaunchSourceManaging
@@ -82,6 +83,7 @@ final class MainCoordinator {
     private let daxGreetingActivity: DaxGreetingActivityStore
     private let daxDialogs: DaxDialogs
     private let wideEvent: WideEventManaging
+    private let subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling
     private let eventHub: EventHubManaging
     private let voiceSessionStateManager: VoiceSessionStateProviding
 
@@ -127,6 +129,8 @@ final class MainCoordinator {
          subscriptionService: SubscriptionService,
          voiceSearchHelper: VoiceSearchHelper,
          featureFlagger: FeatureFlagger,
+         downloadManager: DownloadManager,
+         downloadMetadataStore: DownloadMetadataStore,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
          aiChatSettings: AIChatSettings,
          fireproofing: Fireproofing,
@@ -145,12 +149,14 @@ final class MainCoordinator {
          freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
          profileStateManager: DBPProfileStateManaging,
          promoCoordinationService: PromoCoordinationService,
+         crashReportPrompt: CrashReportPrompt,
          mobileCustomization: MobileCustomization,
          productSurfaceTelemetry: ProductSurfaceTelemetry,
          whatsNewRepository: WhatsNewMessageRepository,
          sharedSecureVault: (any AutofillSecureVault)? = nil,
          syncAutoRestoreDecisionManager: SyncAutoRestoreDecisionManaging = AppDependencyProvider.shared.syncAutoRestoreDecisionManager,
          wideEvent: WideEventManaging,
+         subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling,
          onboardingManager: OnboardingManaging,
          eventHub: EventHubManaging,
          usageContextProvider: UsageContextProviding,
@@ -168,12 +174,14 @@ final class MainCoordinator {
         self.darkReaderFeatureSettings = AppDarkReaderFeatureSettings(featureFlagger: featureFlagger,
                                                                       privacyConfigurationManager: privacyConfigurationManager)
         self.promoCoordinationService = promoCoordinationService
+        self.crashReportPrompt = crashReportPrompt
         self.declaredAgePrompt = DeclaredAgePrompt(
             requester: DeclaredAgeRequester(service: DefaultDeclaredAgeService(), storage: keyValueStore.throwingKeyedStoring()),
             featureFlagger: featureFlagger
         )
         self.promptExposureReporter = promptExposureReporter
         self.wideEvent = wideEvent
+        self.subscriptionExpirationReminderScheduler = subscriptionExpirationReminderScheduler
         self.eventHub = eventHub
         self.onboardingManager = onboardingManager
         self.voiceSessionStateManager = VoiceSessionStateManager()
@@ -217,7 +225,7 @@ final class MainCoordinator {
         let dailyActivityStore = DefaultBrowserPromptUserActivityKeyValueFilesStore(keyValueFilesStore: keyValueStore)
         let daxGreetingActivity = DaxGreetingActivityStore(
             readLastActiveDate: { dailyActivityStore.currentActivity().lastActiveDate },
-            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable })
+            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore).isAvailable })
         self.daxGreetingActivity = daxGreetingActivity
         self.privacyStats = DeferredPrivacyStats()
         let toggleModeStorage: ToggleModeStoring = ToggleModeStorage()
@@ -232,7 +240,10 @@ final class MainCoordinator {
                                                                          privacyConfig: privacyConfigurationManager,
                                                                          appSettings: appSettings)
         // One translator for every tab, so only one model is ever in memory.
-        let pageTranslator = translationModels.map { PageTranslator(modelsProvider: $0) }
+        let translationInstrumentation = WebPageTranslationInstrumentation()
+        let pageTranslator = translationModels.map {
+            PageTranslator(modelsProvider: $0, report: { translationInstrumentation.report($0) })
+        }
 
         tabManager = TabManager(tabsModelProvider: tabsModelProvider,
                                 previewsSource: previewsSource,
@@ -248,6 +259,7 @@ final class MainCoordinator {
                                 contextualOnboardingLogic: daxDialogs,
                                 onboardingPixelReporter: reportingService.onboardingPixelReporter,
                                 featureFlagger: featureFlagger,
+                                downloadMetadataStore: downloadMetadataStore,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
                                 appSettings: appSettings,
@@ -280,6 +292,8 @@ final class MainCoordinator {
         // Start before any tab saves a decision, so each saved site keeps its favicon.
         _ = tabManager.sitePermissionsFavicons
         let fireExecutor = FireExecutor(tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         websiteDataManager: websiteDataManager,
                                         daxDialogsManager: daxDialogsManager,
                                         syncService: syncService.sync,
@@ -309,7 +323,10 @@ final class MainCoordinator {
             syncSetupAttemptTracker: syncSetupAttemptTracker,
             featureFlagger: featureFlagger
         )
-        let aiChatAddressBarExperience = AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+        let aiChatAddressBarExperience = AIChatAddressBarExperience(
+            aiChatSettings: aiChatSettings,
+            pendingOnboardingSearchInputChoice: { onboardingSearchExperienceSettingsResolver.deferredValue }
+        )
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(
             keyValueStore: keyValueStore,
             idleReturnEligibilityManager: idleReturnEligibilityManager
@@ -328,6 +345,8 @@ final class MainCoordinator {
                                         appSettings: AppDependencyProvider.shared.appSettings,
                                         previewsSource: previewsSource,
                                         tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         syncPausedStateManager: syncService.syncErrorHandler,
                                         subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                         contextualOnboardingLogic: daxDialogs,
@@ -379,6 +398,8 @@ final class MainCoordinator {
                                         promoCoordinationService: promoCoordinationService,
                                         usageContextProvider: usageContextProvider,
                                         promptExposureReporter: promptExposureReporter,
+                                        wideEvent: wideEvent,
+                                        subscriptionExpirationReminderScheduler: subscriptionExpirationReminderScheduler,
                                         translationModels: translationModels,
                                         atRiskSegmentDebugSupport: atRiskSegmentDebugSupport)
 
@@ -400,6 +421,9 @@ final class MainCoordinator {
 
         declaredAgePrompt.anchorProvider = { [weak self] in
             self?.declaredAgeAnchor()
+        }
+        crashReportPrompt.anchorProvider = { [weak self] in
+            self?.crashReportAnchor()
         }
     }
 
@@ -556,8 +580,19 @@ final class MainCoordinator {
         // unavailable (device locked / before first unlock) makes WKWebExtension fail with
         // WKWebExtensionErrorInvalidArchive (domain code 9). Stay pending and retry on unlock.
         // Failsafe-disableable via .webExtensionProtectedDataLoadGate (off → load immediately).
-        if featureFlagger.isFeatureOn(.webExtensionProtectedDataLoadGate),
-           !UIApplication.shared.isProtectedDataAvailable {
+        let timing = WebExtensionLoadTiming.resolve(
+            applicationState: UIApplication.shared.applicationState,
+            isProtectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
+            isProtectedDataGateEnabled: featureFlagger.isFeatureOn(.webExtensionProtectedDataLoadGate)
+        )
+        switch timing {
+        case .now:
+            break
+        case .nextForeground:
+            // The protected-data retry and the foreground callback can both arrive in the background.
+            isWebExtensionLoadPending = true
+            return
+        case .protectedDataAvailable:
             isWebExtensionLoadPending = true
             deferUntilProtectedDataAvailable { [weak self] in
                 self?.loadWebExtensionsIfPending()
@@ -715,11 +750,13 @@ final class MainCoordinator {
         }
         let capability = WebPageTranslationCapability.create(featureFlagger: featureFlagger)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfig)
-        return PageTranslationOfferProvider(detector: PageLanguageDetector(),
+        let instrumentation = WebPageTranslationInstrumentation()
+        return PageTranslationOfferProvider(detector: PageLanguageDetector(report: { instrumentation.report($0) }),
                                             manifest: { translationModels.manifest },
                                             capability: capability,
                                             settings: settings,
-                                            asksToTranslate: { appSettings.askToTranslatePages })
+                                            asksToTranslate: { appSettings.askToTranslatePages },
+                                            instrumentation: instrumentation)
     }
 
     // MARK: - Public API
@@ -740,15 +777,20 @@ final class MainCoordinator {
         controller.presentDataBrokerProtectionDashboard(freeScanEntryPoint: freeScanEntryPoint)
     }
 
-    func presentLaunchPromptsIfNeeded() {
+    func presentLaunchPromptsIfNeeded(in foreground: ForegroundID) {
         isReadyForLaunchPrompts = true
+
+        // A crash report waiting since launch goes first; the other launch prompts retry on the next foreground.
+        if crashReportPrompt.presentIfNeeded() {
+            return
+        }
 
         // The age request takes the whole foreground, so a modal prompt never shares the screen with it.
         if declaredAgePrompt.presentIfNeeded() {
             return
         }
 
-        presentModalPromptIfNeeded()
+        presentModalPromptIfNeeded(in: foreground)
     }
 
     private func declaredAgeAnchor() -> UIViewController? {
@@ -766,14 +808,32 @@ final class MainCoordinator {
         return anchor
     }
 
-    private func presentModalPromptIfNeeded() {
-        promoCoordinationService.presentModalPromptIfNeeded(from: controller)
+    private func crashReportAnchor() -> UIViewController? {
+        // After launch handling, so the sheet opens over wherever an idle return lands, and never over another launch prompt.
+        guard isReadyForLaunchPrompts,
+              !promoCoordinationService.isModalPromptPending,
+              !declaredAgePrompt.isPresenting else { return nil }
+
+        let anchor = controller.topPresentedViewController
+        let isInBackground = controller.view.window?.windowScene?.activationState == .background
+
+        guard !isInBackground, !anchor.isBeingDismissed else { return nil }
+
+        return anchor
+    }
+
+    private func presentModalPromptIfNeeded(in foreground: ForegroundID) {
+        promoCoordinationService.presentModalPromptIfNeeded(from: controller, in: foreground)
         _ = runOnceModalPromptCloses {}
     }
 
     /// Runs `handler` once the launch prompt on screen, or on its way, has closed. Returns `false` when there is none.
     func runOnceLaunchPromptCloses(while shouldWait: @escaping @MainActor () -> Bool, _ handler: @escaping @MainActor () -> Void) -> Bool {
         let runHandler: @MainActor () -> Void = { if shouldWait() { handler() } }
+
+        if crashReportPrompt.runOnceClosed(runHandler) {
+            return true
+        }
 
         if runOnceModalPromptCloses(runHandler) {
             return true
@@ -843,11 +903,15 @@ final class MainCoordinator {
         let isEnabled = controller.adBlockingAvailability.isEnabled
         let storage: any ThrowingKeyedStoring<YouTubeAdBlockingKeys> = keyValueStore.throwingKeyedStoring()
         let analyticsEnabled = isEnabled && ((try? storage.value(for: \.youTubeAnalyticsEnabled)) ?? false)
+        let segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(Pixel.Event.webExtensionDailyAdBlockingState,
                       frequency: .legacyDailyNoSuffix,
                       options: .parameters([
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                "segment_skip_analytics_enabled": segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn) ? "true" : "false"
             ]))
     }
 
@@ -1023,6 +1087,14 @@ extension MainCoordinator: UserActivityHandling {
 
     @discardableResult
     func handleUserActivity(_ userActivity: NSUserActivity) -> Bool {
+        if userActivity.activityType == SyncLoginNotificationService.activityType {
+            guard let accountID = userActivity.userInfo?[SyncLoginNotificationService.accountIDKey] as? String,
+                  SyncLoginNotificationService.canOpenActivity(for: accountID, syncService: controller.syncService, featureFlagger: featureFlagger) else {
+                return false
+            }
+            controller.segueToSettingsSync(showDeviceActivity: true)
+            return true
+        }
         if dataImportUserActivityHandler == nil {
             dataImportUserActivityHandler = makeDataImportUserActivityHandler()
         }

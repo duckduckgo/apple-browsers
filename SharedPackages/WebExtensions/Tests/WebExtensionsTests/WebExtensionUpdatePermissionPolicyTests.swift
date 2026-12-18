@@ -127,6 +127,37 @@ final class WebExtensionUpdatePermissionPolicyTests: XCTestCase {
         }
     }
 
+    func testMissingAccessListsOnlyPermissionsAndHostsWithoutACurrentApproval() async throws {
+        let candidate = try await makeExtension(["permissions": ["storage", "tabs"],
+                                                 "host_permissions": ["https://approved.example/*", "https://expired.example/*", "https://new.example/*"]])
+        var settings = WebExtensionPermissionSettings()
+        settings.grantedPermissions = ["storage": .distantFuture, "tabs": now]
+        settings.grantedMatchPatterns = ["<all_urls>": now, "https://*.approved.example/*": .distantFuture, "https://expired.example/*": now]
+
+        let missing = policy.missingAccess(for: candidate, settings: settings, now: now)
+
+        XCTAssertEqual(missing.permissions, [.tabs])
+        XCTAssertEqual(Set(missing.matchPatterns.map(\.string)), ["https://expired.example/*", "https://new.example/*"])
+        XCTAssertTrue(missing.appPermissions.isEmpty)
+    }
+
+    func testMissingAccessIncludesARequiredAppPermissionUntilItIsGranted() async throws {
+        let candidate = try await makeExtension(["permissions": ["privacy"]])
+        var settings = WebExtensionPermissionSettings()
+        XCTAssertEqual(policy.missingAccess(for: candidate, settings: settings, now: now).appPermissions, [.privacy])
+        settings.grantedAppPermissions["privacy"] = .distantPast
+        XCTAssertTrue(policy.missingAccess(for: candidate, settings: settings, now: now).appPermissions.isEmpty)
+    }
+
+    func testMissingAccessWithoutSavedConsentListsEverythingRequired() async throws {
+        let candidate = try await makeExtension(["permissions": ["storage"], "host_permissions": ["https://example.com/*"]])
+
+        let missing = policy.missingAccess(for: candidate, settings: nil, now: now)
+
+        XCTAssertEqual(missing.permissions, [.storage])
+        XCTAssertEqual(missing.matchPatterns.map(\.string), ["https://example.com/*"])
+    }
+
     private func makeExtension(_ fields: [String: Any]) async throws -> WKWebExtension {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

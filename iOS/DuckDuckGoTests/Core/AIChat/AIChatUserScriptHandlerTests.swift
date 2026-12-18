@@ -773,7 +773,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
     }
 
     @MainActor
-    func testIPadFullTabAdvertisesMultipleContextsOnlyWithNativeInputAndTabAttachments() throws {
+    func testIPadFullTabAdvertisesMultipleContextsOnlyWithNativeInputAndBothTabAttachmentFlags() throws {
         MockDevicePlatform.isIphone = false
         aiChatUserScriptHandler = makeAIChatUserScriptHandler()
         aiChatUserScriptHandler.displayMode = .fullTab
@@ -784,14 +784,17 @@ class AIChatUserScriptHandlerTests: XCTestCase {
                 .supportsMultipleContexts
         }
 
-        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualAttachMoreTabs]
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualAttachMoreTabs, .aiChatTabSwitcherMenus]
         mockUnifiedToggleInputFeature.isFullTabChatInputAvailable = false
         XCTAssertFalse(try supportsMultipleContexts())
 
         mockUnifiedToggleInputFeature.isFullTabChatInputAvailable = true
         XCTAssertTrue(try supportsMultipleContexts())
 
-        mockFeatureFlagger.enabledFeatureFlags = []
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualAttachMoreTabs]
+        XCTAssertFalse(try supportsMultipleContexts())
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
         XCTAssertFalse(try supportsMultipleContexts())
     }
 

@@ -83,11 +83,17 @@ final class UTIMultiTabPromotionTests: XCTestCase {
         XCTAssertTrue(feature.usesCompactAttachmentLayout)
 
         inputFeature.isFullTabChatInputAvailable = true
+        XCTAssertEqual(padFeature.state, .unavailable)
+        XCTAssertTrue(padFeature.usesCompactAttachmentLayout)
+        XCTAssertEqual(feature.state, .available(maximumTabAttachmentCount: settings.aiChatAttachMoreTabsLimit))
+
+        flagger.enabledFeatureFlags = [.aiChatContextualAttachMoreTabs, .aiChatTabSwitcherMenus]
         XCTAssertEqual(padFeature.state, .available(maximumTabAttachmentCount: settings.aiChatAttachMoreTabsLimit))
 
-        flagger.enabledFeatureFlags = []
+        flagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
 
         XCTAssertEqual(padFeature.state, .unavailable)
+        XCTAssertEqual(feature.state, .unavailable)
         XCTAssertFalse(padFeature.usesCompactAttachmentLayout)
         XCTAssertFalse(feature.usesCompactAttachmentLayout)
     }

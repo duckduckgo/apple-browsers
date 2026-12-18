@@ -84,7 +84,8 @@ struct AIChatContextualAttachMoreTabsFeature: AIChatContextualAttachMoreTabsFeat
 
     var state: AIChatContextualAttachMoreTabsState {
         guard unifiedToggleInputFeature.isFullTabChatInputAvailable,
-              featureFlagger.isFeatureOn(.aiChatContextualAttachMoreTabs) else {
+              featureFlagger.isFeatureOn(.aiChatContextualAttachMoreTabs),
+              unifiedToggleInputFeature.isAvailable || featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus) else {
             return .unavailable
         }
 

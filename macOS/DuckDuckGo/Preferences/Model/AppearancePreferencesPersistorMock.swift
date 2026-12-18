@@ -47,6 +47,7 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
     var isTabSidebarCompact: Bool
     var tabSidebarWidth: Double?
     var tabSidebarExpandsOnHover: Bool
+    var tabSidebarSplitsPinnedTabs: Bool = false
 
     init(
         showFullURL: Bool = false,

@@ -35,6 +35,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         static let peekCloseDelay: TimeInterval = 0.1
         /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the options button).
         static let toolbarButtonInset: CGFloat = 10
+        /// PROTOTYPE: in split layouts the toggle's centre (8 + 28 / 2) sits over the first tab's favicon centre (22pt in).
+        static let splitToggleInset: CGFloat = 8
     }
 
     let themeManager: ThemeManaging
@@ -337,8 +339,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     /// The toggle's trailing edge in the navigation bar, beside the rail; `nil` while the sidebar is open or hidden.
     private var navigationBarToggleSlot: CGFloat? {
-        guard presentation == .compact else { return nil }
-        return Constants.toolbarButtonInset + themeManager.theme.addressBarStyleProvider.addressBarButtonSize
+        // PROTOTYPE: split layouts give the sidebar no toolbar row, so the toggle always leads the navigation bar.
+        guard presentation == .compact || mainView?.tabSidebarSplitLayout != nil else { return nil }
+        let inset = mainView?.tabSidebarSplitLayout != nil ? Constants.splitToggleInset : Constants.toolbarButtonInset
+        return inset + themeManager.theme.addressBarStyleProvider.addressBarButtonSize
     }
 
     /// Fades the options button with the titles.
@@ -393,18 +397,32 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         resizeHandle.translatesAutoresizingMaskIntoConstraints = false
         mainView.addSubview(resizeHandle, positioned: .above, relativeTo: mainView.tabSidebarContainerView)
         mainView.addSubview(toggleButton)
-        let toggleLeading = toggleButton.leadingAnchor.constraint(equalTo: mainView.leadingAnchor)
-        toggleLeadingConstraint = toggleLeading
+        let splitLayout = mainView.tabSidebarSplitLayout
+        let toggleLeading: NSLayoutConstraint
+        if splitLayout != nil {
+            toggleLeading = toggleButton.leadingAnchor.constraint(equalTo: mainView.navigationBarContainerView.leadingAnchor,
+                                                                  constant: Constants.splitToggleInset)
+        } else {
+            toggleLeading = toggleButton.leadingAnchor.constraint(equalTo: mainView.leadingAnchor)
+            toggleLeadingConstraint = toggleLeading
+        }
+        // PROTOTYPE: split layouts start the pins beside the first row they share with the page, with no toolbar line over them.
+        let listTop: NSLayoutYAxisAnchor = switch splitLayout {
+        case .sidebarFirst: mainView.tabBarContainerView.bottomAnchor
+        case .toolbarFirst: mainView.tabSidebarContainerView.topAnchor
+        case nil: mainView.divider.bottomAnchor
+        }
+        toolbarLineView.isHidden = splitLayout != nil
         NSLayoutConstraint.activate([
             toggleLeading,
             toggleButton.centerYAnchor.constraint(equalTo: navigationBar.goBackButton.centerYAnchor),
             optionsButton.centerYAnchor.constraint(equalTo: navigationBar.goBackButton.centerYAnchor),
 
             // The tabs start below the navigation bar's row, which the traffic lights share.
-            listView.topAnchor.constraint(equalTo: mainView.divider.bottomAnchor),
+            listView.topAnchor.constraint(equalTo: listTop),
 
             resizeHandle.centerXAnchor.constraint(equalTo: mainView.tabSidebarContainerView.trailingAnchor),
-            resizeHandle.topAnchor.constraint(equalTo: mainView.divider.bottomAnchor),
+            resizeHandle.topAnchor.constraint(equalTo: listTop),
             resizeHandle.bottomAnchor.constraint(equalTo: mainView.bottomAnchor),
             resizeHandle.widthAnchor.constraint(equalToConstant: Constants.resizeHandleWidth),
         ])
@@ -478,7 +496,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let shouldAnimate = animated && mainView.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // Expanding widens the list first; collapsing keeps it wide until the clip has closed over it.
         listWidthConstraint.constant = shouldAnimate ? max(width, listWidthConstraint.constant) : width
-        setOptionsButtonShown(presentation == .expanded, animated: shouldAnimate)
+        setOptionsButtonShown(presentation == .expanded && mainView.tabSidebarSplitLayout == nil, animated: shouldAnimate)
         guard shouldAnimate else {
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: false)
             navigationBar?.setTabSidebarToggleSlot(trailing: navigationBarToggleSlot, animated: false)

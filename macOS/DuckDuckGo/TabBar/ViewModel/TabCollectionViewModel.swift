@@ -101,6 +101,10 @@ final class TabCollectionViewModel: NSObject {
      */
     private(set) var tabViewModels = [TabIdentifier: any TabBarViewModel]()
 
+    /// PROTOTYPE: with tabs in both the sidebar and the tab bar, the tabs this window shows in its sidebar.
+    /// The tab bar shows the rest. Pinned or not is the tab's own state, so each surface has its own pinned group.
+    @Published var sidebarTabIDs = Set<TabIdentifier>()
+
     @Published private(set) var selectionIndex: TabIndex? {
         didSet {
             updateSelectedTabViewModel()

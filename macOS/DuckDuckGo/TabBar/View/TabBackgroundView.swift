@@ -71,6 +71,12 @@ final class TabBackgroundView: NSView {
         }
     }
 
+    /// PROTOTYPE: false drops the leading ramp only.
+    var displaysLeadingRamp: Bool {
+        get { backgroundShapeView.displaysLeadingRamp }
+        set { backgroundShapeView.displaysLeadingRamp = newValue }
+    }
+
     /// False draws a plain rounded rect, for the vertical tab sidebar.
     var displaysRamps: Bool {
         get {

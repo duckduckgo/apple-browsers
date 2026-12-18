@@ -172,11 +172,33 @@ final class TabBarItemCellView: NSView {
         }
     }
 
+    /// PROTOTYPE: with the tab row starting at the content column's rounded corner, the first tab draws no leading ramp.
+    var dropsLeadingRampAtStart = false {
+        didSet { updateLeadingRamp() }
+    }
+
+    override var frame: NSRect {
+        didSet {
+            updateLeadingRamp()
+            updateClipping()
+        }
+    }
+
+    /// S-shaped tabs draw their ramps outside their bounds. PROTOTYPE: a tab the sidebar shows keeps a zero-width slot in
+    /// the tab bar, and clips to it so it draws nothing however the collection view shows it.
+    private func updateClipping() {
+        clipsToBounds = isVertical || !theme.tabStyleProvider.shouldShowSShapedTab || frame.width < 1
+    }
+
+    private func updateLeadingRamp() {
+        backgroundView.displaysLeadingRamp = !(dropsLeadingRampAtStart && frame.minX <= TabBarViewItem.horizontalInset + 0.5)
+    }
+
     /// In the vertical tab sidebar: a plain rounded plate with no ramps, and no separator.
     var isVertical = false {
         didSet {
             backgroundView.displaysRamps = !isVertical
-            clipsToBounds = isVertical || !theme.tabStyleProvider.shouldShowSShapedTab
+            updateClipping()
             rightSeparatorView.isHidden = isVertical
         }
     }
@@ -273,7 +295,7 @@ final class TabBarItemCellView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
-        clipsToBounds = !theme.tabStyleProvider.shouldShowSShapedTab
+        updateClipping()
 
         mouseOverView.cornerRadius = theme.tabStyleProvider.standardTabCornerRadius
         mouseOverView.maskedCorners = [

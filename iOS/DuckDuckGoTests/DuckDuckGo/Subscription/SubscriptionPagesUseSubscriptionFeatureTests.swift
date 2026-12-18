@@ -118,7 +118,12 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockRequestValidator = nil
         super.tearDown()
     }
-    
+
+    func testMessageFramePolicy_AcceptsMainFrameAndRejectsSubframes() {
+        XCTAssertTrue(sut.messageFramePolicy.isAllowed(WKFrameInfo.mock(isMainFrame: true, securityOriginHost: "duckduckgo.com")))
+        XCTAssertFalse(sut.messageFramePolicy.isAllowed(WKFrameInfo.mock(isMainFrame: false, securityOriginHost: "duckduckgo.com")))
+    }
+
     // MARK: - Restore from App Store purchase
 
     func testRestoreAccountFromAppStorePurchase_SyncsWithAppStoreBeforeRestoring() async throws {

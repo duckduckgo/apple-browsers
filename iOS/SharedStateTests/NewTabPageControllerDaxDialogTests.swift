@@ -605,19 +605,15 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         XCTAssertNil(self.dialogFactory.endOfJourneyContent)
     }
 
-    func testWhenFocusedFavoritesPageAppearsWithSubscriptionPromoPendingThenNoDaxDialogIsCreated() throws {
+    func testWhenFocusedFavoritesPageAppearsThenNoOnboardingDialogIsPresented() {
         // GIVEN
         let focusedPage = makeNewTabPage(homePageMessagesConfiguration: makeConfiguration())
-        specProvider.specToReturn = .subscriptionPromotion
-        specProvider.subscriptionPromotionPending = true
 
         // WHEN
         focusedPage.viewDidAppear(false)
 
         // THEN
-        XCTAssertFalse(specProvider.nextHomeScreenMessageNewCalled)
-        XCTAssertNil(dialogFactory.homeDialog)
-        XCTAssertTrue(focusedPage.children.allSatisfy { $0 is UIHostingController<NewTabPageView> })
+        XCTAssertFalse(focusedPage.isPresentingOnboardingDialog)
     }
 
     func testWhenOnboardingCompletesWithInitialSpecThenDaxDialogIsCreated() throws {

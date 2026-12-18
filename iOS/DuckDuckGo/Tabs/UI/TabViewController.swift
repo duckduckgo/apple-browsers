@@ -1426,10 +1426,16 @@ class TabViewController: UIViewController {
                 setInteractiveObscuredInsetsChange(active: true)
             }
         }
-        setWebViewObscuredContentInsetsIfSupported(insets)
+        setWebViewObscuredContentInsetsIfSupported(Self.obscuredContentInsetsBesideVerticalBar(insets))
         if !isChromeMidTransition {
             setInteractiveObscuredInsetsChange(active: false)
         }
+    }
+
+    /// The side insets are iPhone Duo's vertical bar. From iOS 27.3 WebKit covers an obscured side with its own opaque
+    /// colour extension instead of the page's colour, so the bar is left out; the page still lays out beside it.
+    private static func obscuredContentInsetsBesideVerticalBar(_ insets: UIEdgeInsets) -> UIEdgeInsets {
+        UIEdgeInsets(top: insets.top, left: 0, bottom: insets.bottom, right: 0)
     }
 
     /// While the chrome moves, WebKit treats inset changes like a scroll: page-fixed content follows

@@ -2,7 +2,6 @@
 
 import datetime
 
-import rules
 from flag_code import FlagCase
 from registry_models import RegistryTask
 
@@ -21,8 +20,8 @@ def task(gid="1", name="Feature flag: someFlag", section="Temporary", created=da
                         last_reviewed, due_on)
 
 
-def weeks_ago(count):
-    return TODAY - rules.weeks(count)
+def days_ago(count):
+    return TODAY - datetime.timedelta(days=count)
 
 
 class FakeFacts:

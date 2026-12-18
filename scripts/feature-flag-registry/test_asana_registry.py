@@ -1,10 +1,8 @@
 import datetime
 import unittest
-from unittest import mock
 
 import asana_registry
-import rules
-from registry_models import NotifyOwner, ReportItem
+from registry_models import NotifyOwner
 from registry_test_support import TODAY
 
 
@@ -29,48 +27,21 @@ class AsanaTaskTests(unittest.TestCase):
         self.assertEqual(author.due_on, datetime.date(2027, 2, 1))
         self.assertEqual(asana_registry.registry_task({**raw, "html_notes": ""}, "99").owner_gid, "99")
 
-    def test_an_owner_line_with_several_people_names_the_first_one(self):
-        notes = ('<body><strong>Owner:</strong> <a href="u" data-asana-gid="42" data-asana-accessible="true" '
-                 'data-asana-type="user">@First</a>; <a href="v" data-asana-gid="43" data-asana-type="user">@Second'
-                 '</a>\n<strong>Flag name:</strong> <code>f</code></body>')
-
-        self.assertEqual(asana_registry.author_gid(notes), "42")
-
-    def test_an_author_label_without_bold_is_read(self):
-        notes = ('<body>Author: <a href="u" data-asana-gid="42" data-asana-accessible="true" '
-                 'data-asana-type="user">@Someone</a>\nFlag name: f</body>')
-
-        self.assertEqual(asana_registry.author_gid(notes), "42")
-
-    def test_a_label_ending_in_owner_is_not_the_owner_line(self):
-        notes = ('<body><strong>Product Owner:</strong> <a href="u" data-asana-gid="7" data-asana-type="user">@PM</a>\n'
-                 '<strong>Author:</strong> <a href="v" data-asana-gid="42" data-asana-type="user">@Dev</a></body>')
-
-        self.assertEqual(asana_registry.author_gid(notes), "42")
-
-    def test_fallback_owner_defaults_to_the_registry_project_owner(self):
-        registry = asana_registry.AsanaRegistry("test")
-        raw = {"gid": "1", "created_at": "2026-01-01"}
-        with mock.patch.object(registry, "_project_owner_gid", return_value="project-owner"), \
-                mock.patch.object(registry, "_registry_tasks", return_value=[raw]):
-            [decoded] = registry.open_tasks(None, None)
-        self.assertEqual(decoded.owner_gid, "project-owner")
-
-
-class ReportTests(unittest.TestCase):
-    def test_only_lines_missing_from_the_stored_report_are_new(self):
-        known = ReportItem("1", "f", None, html_text='"Is permanent" is not set')
-        fresh = ReportItem("2", "g", None, html_text='"Is permanent" is not set')
-        stored = ('<body><ul><li><a href="x" data-asana-gid="1" data-asana-type="task">Feature flag: f</a>: '
-                  '&quot;Is permanent&quot; is not set</li></ul></body>')
-
-        self.assertEqual(asana_registry.new_report_items([known, fresh], stored), [fresh])
-        self.assertIn('<a data-asana-gid="2"/>', asana_registry.render_report([fresh], TODAY))
+    def test_owner_labels_in_older_task_descriptions(self):
+        first = '<a data-asana-gid="42" data-asana-type="user">@First</a>'
+        second = '<a data-asana-type="user" data-asana-gid="43">@Second</a>'
+        for notes, owner in [(f"<strong>Owner:</strong> {first}; {second}", "42"),
+                             (f"Author: {first}", "42"),
+                             (f"Owner: {second}", "43"),
+                             (f"<strong>Product Owner:</strong> {second}\n<strong>Author:</strong> {first}", "42")]:
+            with self.subTest(notes=notes):
+                raw = {"gid": "1", "created_at": "2026-01-01", "html_notes": f"<body>{notes}</body>"}
+                self.assertEqual(asana_registry.registry_task(raw, "99").owner_gid, owner)
 
 
 class NoticeHistoryTests(unittest.TestCase):
     def test_a_notice_to_the_same_owner_in_the_last_four_weeks_counts_as_posted(self):
-        def posted(owner, days_ago, text=f"Wording from an earlier day. {rules.POSTPONE}."):
+        def posted(owner, days_ago, text="Wording from an earlier day. Not ready yet? Set a later due date."):
             html = f'<body><a data-asana-gid="{owner}">@Someone</a> {text}</body>'
             day = TODAY - datetime.timedelta(days=days_ago)
             return asana_registry.Story(asana_registry.COMMENT_ADDED, text, html, day)

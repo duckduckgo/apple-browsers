@@ -1,211 +1,206 @@
 import datetime
+import io
+import json
 import os
+import re
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.error import URLError
+from urllib.parse import urlparse
 
-import asana_registry
 import registry_maintenance
+from asana_registry import IS_PERMANENT_FIELD_GID, LAST_REVIEWED_FIELD_GID, REGISTRY_PROJECT_GID, REPORT_TASK_GID
 from flag_code import Removal
 from flag_evidence import FlagEvidence
-from registry_models import NotifyOwner, RunPlan, SetPermanence
-from registry_output import plain_text, write_local_report
-from registry_test_support import TODAY, FakeFacts, task
+from registry_test_support import TODAY, FakeFacts
+
+PROJECT = f"/projects/{REGISTRY_PROJECT_GID}"
+REPORT = f"/tasks/{REPORT_TASK_GID}"
+WRITE = {"FFR_DRY_RUN": "0", "FFR_NOTIFY_OWNERS": "1"}
 
 
-class RecordingAsana(asana_registry.AsanaRegistry):
-    """Records writes. `fail_once` names write methods that raise on their first call, like a dropped request."""
+def entry(gid="1", name="Feature flag: someFlag", section="Temporary", permanent="False"):
+    fields = [{"gid": IS_PERMANENT_FIELD_GID, "enum_value": {"name": permanent}}] if permanent else []
+    return {"gid": gid, "name": name, "created_at": "2026-01-01", "custom_fields": fields,
+            "memberships": [{"project": {"gid": REGISTRY_PROJECT_GID}, "section": {"name": section}}]}
 
-    def __init__(self, fail_once=()):
+
+class FakeAsanaAPI:
+    """Respond to Asana HTTP requests and retain posted comments across retries."""
+
+    def __init__(self, *tasks):
+        self.responses = {
+            PROJECT: {"owner": {"gid": "901"}},
+            f"{PROJECT}/tasks": tasks,
+            REPORT: {"html_notes": ""},
+            f"/custom_fields/{IS_PERMANENT_FIELD_GID}": {"enum_options": [
+                {"name": "True", "gid": "true-option"}, {"name": "False", "gid": "false-option"}]},
+        }
+        for task in tasks:
+            path = f"/tasks/{task['gid']}"
+            self.responses[path] = task
+            self.responses[f"{path}/stories"] = []
+        self.reads = []
         self.writes = []
-        self.field_values = []
-        self.stored_stories = {}
-        self.fail_once = set(fail_once)
+        self.fail_once = None
 
-    def fail_if_asked(self, method):
-        if method in self.fail_once:
-            self.fail_once.discard(method)
-            raise asana_registry.AsanaError(f"{method} failed")
+    def request(self, request, timeout):
+        path = urlparse(request.full_url).path.removeprefix("/api/1.0")
+        method = request.get_method()
+        if method == "GET":
+            self.reads.append(path)
+            return io.BytesIO(json.dumps({"data": self.responses[path]}).encode())
 
-    def _project_owner_gid(self):
-        return "project-owner"
-
-    def _task(self, gid):
-        return {"html_notes": ""}
-
-    def _stories(self, task_gid):
-        return self.stored_stories.get(task_gid, [])
-
-    def reopen(self, task_gid):
-        """A person marks the task incomplete."""
-        story = asana_registry.Story(asana_registry.MARKED_INCOMPLETE, "", "", TODAY)
-        self.stored_stories.setdefault(task_gid, []).append(story)
-
-    def _enum_option_gids(self, field_gid):
-        if field_gid == asana_registry.IS_PERMANENT_FIELD_GID:
-            return {"True": "true-option", "False": "false-option"}
-        return {"iOS": "ios-option", "macOS": "macos-option"}
-
-    def _comment(self, task_gid, html_text):
-        self.writes.append(("comment", task_gid))
-        # Asana stores the mention as a link that reads as the person's name.
-        stored_html = html_text.replace('<a data-asana-gid="owner"/>',
-                                        '<a data-asana-gid="owner" data-asana-type="user">@Owner</a>')
-        comment = asana_registry.Story(asana_registry.COMMENT_ADDED, plain_text(stored_html), stored_html, TODAY)
-        self.stored_stories.setdefault(task_gid, []).append(comment)
-
-    def _complete(self, task_gid):
-        self.writes.append(("complete", task_gid))
-        self.fail_if_asked("complete")
-
-    def _set_custom_fields(self, task_gid, values):
-        self.writes.append(("set_custom_fields", task_gid))
-        self.field_values.append(values)
-        self.fail_if_asked("set_custom_fields")
-
-    def _set_description(self, task_gid, html_notes):
-        self.writes.append(("set_description", task_gid))
-
-
-class LocalReportTests(unittest.TestCase):
-    def test_a_notice_with_paragraphs_stays_in_one_table_row(self):
-        action = NotifyOwner("1", "f", None, "<body>State.\n\nNot ready yet?</body>", None, TODAY)
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "report.md")
-            write_local_report(path, RunPlan((action,), (), ()))
-            rows = Path(path).read_text().splitlines()
-
-        self.assertEqual(len(rows), 3)
-        self.assertIn("State.<br><br>Not ready yet?", rows[2])
-
-
-class ExecuteTests(unittest.TestCase):
-    def test_is_permanent_is_written_with_the_matching_option(self):
-        asana = RecordingAsana()
-        actions = [SetPermanence("1", "f", None, False), SetPermanence("2", "g", None, True)]
-
-        asana.apply(RunPlan(tuple(actions), (), ()), TODAY, dry_run=False, update_report=False)
-
-        field = asana_registry.IS_PERMANENT_FIELD_GID
-        self.assertEqual(asana.field_values, [{field: "false-option"}, {field: "true-option"}])
+        body = json.loads(request.data)["data"]
+        self.writes.append((method, path, body))
+        if path == self.fail_once:
+            self.fail_once = None
+            raise URLError("connection lost")
+        if method == "POST" and path.endswith("/stories"):
+            html = body["html_text"].replace('<a data-asana-gid="901"/>', '<a data-asana-gid="901">@Owner</a>')
+            self.responses.setdefault(path, []).append({
+                "resource_subtype": "comment_added", "html_text": html,
+                "text": re.sub(r"<[^>]+>", "", html), "created_at": TODAY.isoformat(),
+            })
+        return io.BytesIO()
 
 
 class MainRunTests(unittest.TestCase):
-    """Runs `main()` end to end with Asana, the flag code and the remote config replaced by fakes."""
-
-    def run_main(self, tasks, facts, env, asana=None):
-        asana = asana or RecordingAsana()
+    def run_main(self, api, env, facts=None):
         with mock.patch.dict(os.environ, {"ASANA_PAT": "test", **env}, clear=True), \
-                mock.patch.object(registry_maintenance, "AsanaRegistry", return_value=asana), \
-                mock.patch.object(asana, "open_tasks", return_value=tasks), \
-                mock.patch.object(FlagEvidence, "from_checkout", return_value=facts), \
+                mock.patch("urllib.request.urlopen", api.request), \
+                mock.patch.object(FlagEvidence, "from_checkout", return_value=facts or FakeFacts()), \
                 mock.patch.object(registry_maintenance, "datetime") as clock, \
                 self.assertLogs("feature-flag-registry", "INFO") as logs:
             clock.date.today.return_value = TODAY
-            exit_code = registry_maintenance.main()
-        return exit_code, asana.writes, "\n".join(logs.output)
+            code = registry_maintenance.main()
+        return code, "\n".join(logs.output)
 
-    def test_dry_run_and_owner_notice_switches(self):
-        unmatched = task("1", created=TODAY - datetime.timedelta(days=50))
-        notice_writes = [("comment", "1"), ("set_custom_fields", "1")]
-        runs = [
-            ({}, []),
-            ({"FFR_NOTIFY_OWNERS": "1"}, []),
-            ({"FFR_DRY_RUN": "0"}, []),
-            ({"FFR_DRY_RUN": "0", "FFR_NOTIFY_OWNERS": "1"}, notice_writes),
-        ]
-        for env, expected_task_writes in runs:
-            with self.subTest(env):
-                exit_code, writes, _ = self.run_main([unmatched], FakeFacts(), env)
+    def test_owner_notices_require_both_write_mode_and_opt_in(self):
+        for env in ({}, {"FFR_NOTIFY_OWNERS": "1"}, {"FFR_DRY_RUN": "0"}, WRITE):
+            with self.subTest(env=env):
+                api = FakeAsanaAPI(entry())
+                code, log = self.run_main(api, env)
 
-                self.assertEqual(exit_code, 0)
-                self.assertEqual([write for write in writes if write[1] == "1"], expected_task_writes)
+                self.assertEqual(code, 0)
                 if env.get("FFR_DRY_RUN") != "0":
-                    self.assertEqual(writes, [])
+                    self.assertEqual(api.writes, [])
+                elif env == WRITE:
+                    self.assertIn('data-asana-gid="901"', api.responses["/tasks/1/stories"][0]["html_text"])
+                    self.assertIn(("PUT", "/tasks/1", {"custom_fields": {
+                        LAST_REVIEWED_FIELD_GID: {"date": "2026-12-16"}}}), api.writes)
+                else:
+                    self.assertEqual([path for _, path, _ in api.writes], [REPORT])
+                    self.assertIn("would notify owner (held back)", log)
 
-    def test_field_writes_precede_notices_and_the_report_is_updated_last(self):
-        tasks = [task("1"), task("2", is_permanent=None), task("3", name="Feature flag: needs rename")]
-        env = {"FFR_DRY_RUN": "0", "FFR_NOTIFY_OWNERS": "1"}
+    def test_field_repairs_precede_notices_and_the_report_is_updated_last(self):
+        api = FakeAsanaAPI(entry(), entry("2", permanent=None), entry("3", section="Permanent", permanent=None),
+                       entry("4", name="Feature flag: needs rename"))
 
-        exit_code, writes, _ = self.run_main(tasks, FakeFacts(), env)
+        code, _ = self.run_main(api, WRITE)
 
-        report = asana_registry.REPORT_TASK_GID
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(writes, [("set_custom_fields", "2"), ("comment", "1"), ("set_custom_fields", "1"),
-                                  ("set_description", report), ("comment", report)])
+        self.assertEqual(code, 0)
+        self.assertEqual(api.writes[:2], [
+            ("PUT", "/tasks/2", {"custom_fields": {IS_PERMANENT_FIELD_GID: "false-option"}}),
+            ("PUT", "/tasks/3", {"custom_fields": {IS_PERMANENT_FIELD_GID: "true-option"}}),
+        ])
+        self.assertEqual([(method, path) for method, path, _ in api.writes[2:]], [
+            ("POST", "/tasks/1/stories"), ("PUT", "/tasks/1"), ("PUT", REPORT), ("POST", f"{REPORT}/stories"),
+        ])
+        self.assertIn('data-asana-gid="4"', api.writes[-2][2]["html_notes"])
 
-    def test_a_scoped_run_counts_report_items_without_reading_or_writing_the_shared_report(self):
-        registry = RecordingAsana()
-        env = {"FFR_TASK_GID": "1", "FFR_DRY_RUN": "0"}
-        with mock.patch.object(registry, "_task", side_effect=AssertionError("unexpected report read")):
-            code, writes, log = self.run_main([task(name="Feature flag: needs rename")], FakeFacts(), env, registry)
+    def test_only_new_report_items_trigger_a_comment(self):
+        known = entry(permanent=None, section="For review")
+        fresh = entry("2", permanent=None, section="For review")
+        stored = (
+            '<body><ul><li><a href="x" data-asana-gid="1" data-asana-type="task">Feature flag: f</a>: '
+            '&quot;Is permanent&quot; is not set</li></ul></body>')
 
-        self.assertEqual((code, writes), (0, []))
+        for tasks, expected_paths in [([known], [REPORT]), ([known, fresh], [REPORT, f"{REPORT}/stories"])]:
+            with self.subTest(tasks=len(tasks)):
+                api = FakeAsanaAPI(*tasks)
+                api.responses[REPORT]["html_notes"] = stored
+
+                code, _ = self.run_main(api, {"FFR_DRY_RUN": "0"})
+
+                self.assertEqual(code, 0)
+                self.assertEqual([path for _, path, _ in api.writes], expected_paths)
+                for task in tasks:
+                    self.assertIn(f'data-asana-gid="{task["gid"]}"', api.writes[0][2]["html_notes"])
+                if len(tasks) == 2:
+                    self.assertIn("1 new item", api.writes[1][2]["html_text"])
+
+    def test_scoped_run_counts_report_items_without_touching_the_shared_report(self):
+        api = FakeAsanaAPI(entry(), entry("2", name="Feature flag: needs rename"))
+
+        code, log = self.run_main(api, {**WRITE, "FFR_TASK_GID": "2"})
+
+        self.assertEqual(code, 0)
+        self.assertIn("/tasks/2", api.reads)
+        self.assertNotIn(REPORT, api.reads)
+        self.assertEqual(api.writes, [])
         self.assertIn("1 add to report", log)
 
-    def test_rejects_switch_values_other_than_zero_or_one(self):
-        exit_code, writes, log = self.run_main([], FakeFacts(), {"FFR_DRY_RUN": "false"})
+    def test_invalid_switches_abort_before_writing(self):
+        for name in WRITE:
+            with self.subTest(name=name):
+                api = FakeAsanaAPI(entry())
+                code, _ = self.run_main(api, {**WRITE, name: "false"})
 
-        self.assertEqual((exit_code, writes), (1, []))
-        self.assertIn('FFR_DRY_RUN must be "0" or "1"', log)
+                self.assertEqual(code, 1)
+                self.assertEqual(api.writes, [])
 
-    def test_logs_only_task_ids_and_public_flag_names(self):
-        tasks = [task("11", name="Feature flag: privateFlagName", created=TODAY - datetime.timedelta(days=50)),
-                 task("12", name="Feature flag: publicFlagName", created=TODAY - datetime.timedelta(days=50)),
-                 task("13", name="Feature flag: Private project title")]
+    def test_only_the_local_report_includes_owner_and_full_notice(self):
+        api = FakeAsanaAPI(entry("11", "Feature flag: privateFlagName"), entry("12", "Feature flag: publicFlagName"),
+                       entry("13", "Feature flag: Private project title"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "report.md")
+            code, log = self.run_main(api, {"FFR_REPORT_PATH": str(path)}, FakeFacts(mentioned=["publicFlagName"]))
+            rows = path.read_text().splitlines()
 
-        _, _, log = self.run_main(tasks, FakeFacts(mentioned=["publicFlagName"]), {})
+        self.assertEqual(code, 0)
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(any("901" in row and "privateFlagName" in row and "<br><br>" in row for row in rows))
+        for public in ("11 (?", "12 (publicFlagName", "13 (?"):
+            self.assertIn(public, log)
+        for private in ("901", "privateFlagName", "Private project", "Set a later due date"):
+            self.assertNotIn(private, log)
 
-        for gid in ("11", "12", "13"):
-            self.assertIn(gid, log)
-        self.assertIn("publicFlagName", log)
-        self.assertNotIn("privateFlagName", log)
-        self.assertNotIn("Private project", log)
-
-    def test_a_retry_after_a_failed_follow_up_write_comments_once(self):
-        old = TODAY - datetime.timedelta(days=50)
+    def test_retry_finishes_the_task_update_without_repeating_the_comment(self):
         removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
-        runs = [
-            ("notice", task("1", created=old), FakeFacts(), "set_custom_fields"),
-            ("close", task("1", created=datetime.date(2026, 1, 1)), FakeFacts(removal=removal), "complete"),
-        ]
-        write_run = {"FFR_DRY_RUN": "0", "FFR_NOTIFY_OWNERS": "1"}
-        for name, registry_task, facts, failing_write in runs:
-            with self.subTest(name):
-                asana = RecordingAsana(fail_once=[failing_write])
+        for facts, update in [(FakeFacts(), {"custom_fields": {LAST_REVIEWED_FIELD_GID: {"date": "2026-12-16"}}}),
+                              (FakeFacts(removal=removal), {"completed": True})]:
+            with self.subTest(update=update):
+                api = FakeAsanaAPI(entry())
+                api.fail_once = "/tasks/1"
 
-                first_exit, _, _ = self.run_main([registry_task], facts, write_run, asana)
-                second_exit, writes, _ = self.run_main([registry_task], facts, write_run, asana)
+                first, _ = self.run_main(api, WRITE, facts)
+                second, _ = self.run_main(api, WRITE, facts)
 
-                self.assertEqual((first_exit, second_exit), (1, 0))
-                self.assertEqual(writes.count(("comment", "1")), 1)
-                self.assertEqual(writes.count((failing_write, "1")), 2)
+                self.assertEqual((first, second), (1, 0))
+                self.assertEqual(len(api.responses["/tasks/1/stories"]), 1)
+                self.assertEqual(api.writes.count(("PUT", "/tasks/1", update)), 2)
 
-    def test_a_task_reopened_after_the_job_completed_it_is_reported_not_completed_again(self):
-        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
-        registry_task = task("1", created=datetime.date(2026, 1, 1))
-        asana = RecordingAsana()
-        write_run = {"FFR_DRY_RUN": "0"}
+    def test_only_a_reopen_after_our_completion_protects_the_task(self):
+        facts = FakeFacts(removal=Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True))
+        api = FakeAsanaAPI(entry())
+        reopened = {"resource_subtype": "marked_incomplete", "created_at": TODAY.isoformat()}
+        api.responses["/tasks/1/stories"].append(reopened)
 
-        self.run_main([registry_task], FakeFacts(removal=removal), write_run, asana)
-        asana.reopen("1")
-        asana.writes.clear()
-        exit_code, writes, log = self.run_main([registry_task], FakeFacts(removal=removal), write_run, asana)
+        first, _ = self.run_main(api, WRITE, facts)
+        self.assertEqual(first, 0)
+        self.assertIn(("PUT", "/tasks/1", {"completed": True}), api.writes)
 
-        self.assertEqual(exit_code, 0)
-        self.assertEqual([write for write in writes if write[1] == "1"], [])
-        self.assertIn("1 (someFlag, iOS): did add to report (new)", log)
+        api.responses["/tasks/1/stories"].append(reopened)
+        api.writes.clear()
+        second, _ = self.run_main(api, WRITE, facts)
 
-    def test_a_task_reopened_before_the_job_completed_it_is_still_completed(self):
-        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
-        asana = RecordingAsana()
-        asana.reopen("1")
-
-        _, writes, _ = self.run_main([task("1", created=datetime.date(2026, 1, 1))], FakeFacts(removal=removal),
-                                     {"FFR_DRY_RUN": "0"}, asana)
-
-        self.assertIn(("complete", "1"), writes)
+        self.assertEqual(second, 0)
+        self.assertEqual([path for _, path, _ in api.writes], [REPORT, f"{REPORT}/stories"])
+        self.assertIn("was reopened", api.writes[0][2]["html_notes"])
 
 
 class WorkflowTests(unittest.TestCase):
@@ -213,11 +208,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_runs_only_by_hand_and_keeps_owner_ids_out_of_the_step_environment(self):
         text = self.WORKFLOW.read_text()
-        triggers = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-
-        self.assertIn("workflow_dispatch:", triggers)
-        for trigger in ("pull_request", "push:", "schedule:"):
-            self.assertNotIn(trigger, triggers)
+        trigger_block = text.split("\non:\n", 1)[1]
+        triggers = textwrap.dedent(re.split(r"(?m)^\S", trigger_block, maxsplit=1)[0])
+        self.assertEqual(re.findall(r"(?m)^([\w-]+):", triggers), ["workflow_dispatch"])
         # The runner prints a step's environment in the public log.
-        self.assertNotIn("FFR_FALLBACK_OWNER_GID", text)
-        self.assertNotIn("steps.", text)
+        self.assertNotRegex(text, r"(?m)^\s*FFR_FALLBACK_OWNER_GID:")

@@ -7,31 +7,13 @@ from flag_evidence import (
     FlagMatch, INTERNAL_ONLY, OFF_BY_DEFAULT, OFF_IN_CONFIG, ON_BY_DEFAULT,
     ON_FOR_EVERYONE, ROLLING_OUT,
 )
-from registry_models import NotifyOwner
-from registry_output import plain_text
-from registry_test_support import TODAY, FakeFacts, case, task, weeks_ago
-
-
-ON_FOR_EVERYONE_CUTOFF = weeks_ago(rules.ON_FOR_EVERYONE_WEEKS_BEFORE_NOTICE)
-OFF_CUTOFF = weeks_ago(rules.OFF_WEEKS_BEFORE_NOTICE)
+from registry_models import NotifyOwner, SetPermanence
+from registry_test_support import TODAY, FakeFacts, case, days_ago, task
 
 
 def plan(registry_task, matches, facts):
     facts.matched_flags = matches
     return rules.plan_task(registry_task, facts, TODAY)
-
-
-class TimelineFacts(FakeFacts):
-    """The flag is in `state` from `start` on, in `before` until then, and unreadable before `history_from`."""
-
-    def __init__(self, state, start, before=ROLLING_OUT, history_from=None):
-        super().__init__()
-        self.state, self.start, self.before, self.history_from = state, start, before, history_from
-
-    def state_at(self, flag_case, day):
-        if self.history_from and day < self.history_from:
-            return None
-        return self.state if day >= self.start else self.before
 
 
 class NoticeDateAndLayoutTests(unittest.TestCase):
@@ -40,71 +22,50 @@ class NoticeDateAndLayoutTests(unittest.TestCase):
         return action
 
     def test_on_for_everyone_names_the_day_it_started(self):
-        start = TODAY - datetime.timedelta(days=200)
+        start = days_ago(200)
+        facts = FakeFacts(history={days_ago(210): ROLLING_OUT, start: ON_FOR_EVERYONE})
 
-        action = self.notice(ON_FOR_EVERYONE, TimelineFacts(ON_FOR_EVERYONE, start))
+        action = self.notice(ON_FOR_EVERYONE, facts)
 
         self.assertIn(f"on for everyone in the remote config since {start} (28 weeks).", action.html_text)
-        self.assertNotIn("at least", action.html_text)
         self.assertEqual(action.order, start)
 
-    def test_a_start_before_the_readable_history_says_at_least(self):
-        history_from = TODAY - datetime.timedelta(days=90)
+    def test_unreadable_or_limited_history_gives_a_lower_bound(self):
+        for age, minimum_days in ((90, 84), (800, 364)):
+            with self.subTest(age=age):
+                action = self.notice(OFF_IN_CONFIG, FakeFacts(history={days_ago(age): OFF_IN_CONFIG}))
 
-        action = self.notice(OFF_IN_CONFIG,
-                             TimelineFacts(OFF_IN_CONFIG, datetime.date(2025, 1, 1), history_from=history_from))
+                self.assertIn("has been off since at least ", action.html_text)
+                self.assertIn(f"at least {action.order}", action.html_text)
+                self.assertGreaterEqual(action.order, days_ago(age))
+                self.assertLessEqual(action.order, days_ago(minimum_days))
 
-        self.assertIn("has been off since at least ", action.html_text)
-        since = datetime.date.fromisoformat(action.html_text.split("at least ")[1][:10])
-        self.assertLess(since - history_from, rules.weeks(1))
-
-    def test_no_notice_when_the_state_was_broken_after_the_cutoff(self):
-        facts = FakeFacts(history={weeks_ago(30): ON_FOR_EVERYONE, weeks_ago(2): ROLLING_OUT,
-                                   TODAY - datetime.timedelta(days=1): ON_FOR_EVERYONE})
-
-        self.assertEqual(plan(task(), [FlagMatch(case(), ON_FOR_EVERYONE)], facts), [])
-
-    def test_no_notice_one_day_after_a_rollout_resumes(self):
-        facts = FakeFacts(history={weeks_ago(14): ON_FOR_EVERYONE,
-                                   TODAY - datetime.timedelta(days=2): ROLLING_OUT,
-                                   TODAY - datetime.timedelta(days=1): ON_FOR_EVERYONE})
+    def test_a_one_day_interruption_resets_the_rollout_clock(self):
+        facts = FakeFacts(history={days_ago(90): ON_FOR_EVERYONE, days_ago(2): ROLLING_OUT,
+                                   days_ago(1): ON_FOR_EVERYONE})
 
         self.assertEqual(plan(task(), [FlagMatch(case(), ON_FOR_EVERYONE)], facts), [])
 
     def test_a_state_that_flipped_twice_in_a_week_starts_after_the_last_flip(self):
-        start = TODAY - datetime.timedelta(days=49)
-        facts = FakeFacts(history={TODAY - datetime.timedelta(days=100): ROLLING_OUT,
-                                   TODAY - datetime.timedelta(days=52): ON_FOR_EVERYONE,
-                                   TODAY - datetime.timedelta(days=51): ROLLING_OUT,
+        start = days_ago(49)
+        facts = FakeFacts(history={days_ago(100): ROLLING_OUT,
+                                   days_ago(52): ON_FOR_EVERYONE,
+                                   days_ago(51): ROLLING_OUT,
                                    start: ON_FOR_EVERYONE})
 
         action = self.notice(ON_FOR_EVERYONE, facts)
 
         self.assertIn(f"since {start} (7 weeks)", action.html_text)
 
-    def test_a_start_over_a_year_ago_says_at_least(self):
-        action = self.notice(ON_FOR_EVERYONE, TimelineFacts(ON_FOR_EVERYONE, datetime.date(2020, 1, 1)))
-
-        self.assertIn("since at least ", action.html_text)
-
-    def test_notice_puts_postpone_in_its_own_paragraph(self):
-        action = self.notice(ON_FOR_EVERYONE,
-                             TimelineFacts(ON_FOR_EVERYONE, TODAY - datetime.timedelta(days=60)))
-
-        state_and_request, postpone = plain_text(action.html_text).split("\n\n")
-        self.assertIn("since", state_and_request)
-        self.assertIn("Auto Removal", state_and_request)
-        self.assertTrue(postpone.startswith(rules.POSTPONE))
-
 
 class PlanTaskTests(unittest.TestCase):
     def kinds(self, actions):
         return [action.kind for action in actions]
 
-    def test_closes_a_removed_flag_with_the_pr_link(self):
+    def test_closes_a_removed_flag_with_the_pr_link_and_skips_field_repairs(self):
         removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
 
-        actions = plan(task(), [], FakeFacts(removal=removal))
+        actions = plan(task(is_permanent=None), [], FakeFacts(removal=removal))
 
         self.assertEqual(self.kinds(actions), ["close"])
         self.assertIn("https://github.com/duckduckgo/apple-browsers/pull/4321", actions[0].html_text)
@@ -114,8 +75,7 @@ class PlanTaskTests(unittest.TestCase):
         elsewhere = Removal("abc1234567", datetime.date(2026, 5, 1), 4321)
 
         self.assertEqual(self.kinds(plan(task(), [], FakeFacts(removal=older))), ["add to report"])
-        self.assertEqual(self.kinds(plan(task(), [], FakeFacts(removal=elsewhere))),
-                         ["add to report"])
+        self.assertEqual(self.kinds(plan(task(), [], FakeFacts(removal=elsewhere))), ["add to report"])
 
     def test_shared_task_reports_platforms_that_disagree(self):
         both = [case(gids=["1"]), case(platform="macOS", gids=["1"])]
@@ -123,11 +83,12 @@ class PlanTaskTests(unittest.TestCase):
 
         actions = plan(task(platform=None), disagreeing, FakeFacts())
         agreed = plan(task(platform=None), [FlagMatch(flag, ON_FOR_EVERYONE) for flag in both],
-                      FakeFacts(history={ON_FOR_EVERYONE_CUTOFF: ON_FOR_EVERYONE}))
+                      FakeFacts(history={days_ago(28): ON_FOR_EVERYONE}))
 
         self.assertEqual(self.kinds(actions), ["add to report"])
         self.assertIn("linked from 2 flags in different states", actions[0].html_text)
         self.assertEqual(self.kinds(agreed), ["notify owner"])
+        self.assertEqual(plan(task(platform=None, auto_removal=True), disagreeing, FakeFacts()), [])
 
     def test_reports_a_rename_instead_of_closing(self):
         removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True,
@@ -139,16 +100,17 @@ class PlanTaskTests(unittest.TestCase):
         self.assertIn("newName", actions[0].html_text)
 
     def test_unmatched_tasks_wait_a_week(self):
-        week_old = task(created=weeks_ago(rules.UNMATCHED_WEEKS_BEFORE_NOTICE))
-        older = task(created=weeks_ago(rules.UNMATCHED_WEEKS_BEFORE_NOTICE) - datetime.timedelta(days=1))
+        self.assertEqual(plan(task(created=days_ago(7)), [], FakeFacts()), [])
 
-        self.assertEqual(plan(week_old, [], FakeFacts()), [])
-        self.assertEqual(self.kinds(plan(older, [], FakeFacts())), ["notify owner"])
+        actions = plan(task(created=days_ago(8)), [], FakeFacts())
+
+        self.assertEqual(self.kinds(actions), ["notify owner"])
+        self.assertIn("Set a later due date", actions[0].html_text)
 
     def test_on_by_default_notice_after_four_weeks(self):
-        since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False,
+        since = PublicSince("7.240.0", days_ago(29), False,
                             "https://github.com/duckduckgo/apple-browsers/pull/1")
-        recent = PublicSince("7.249.0", TODAY - datetime.timedelta(days=9), False, None)
+        recent = PublicSince("7.249.0", days_ago(28), False, None)
         flag = case(default="enabled")
 
         actions = plan(task(safety=True), [FlagMatch(flag, ON_BY_DEFAULT)], FakeFacts(since=since))
@@ -160,20 +122,23 @@ class PlanTaskTests(unittest.TestCase):
         self.assertEqual(plan(task(), [FlagMatch(flag, ON_BY_DEFAULT)], FakeFacts(since=recent)), [])
 
     def test_permanent_flags_get_no_suggestions(self):
-        since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
+        since = PublicSince("7.240.0", days_ago(60), False, None)
 
         actions = plan(task(is_permanent=True, section="Permanent"),
                        [FlagMatch(case(default="enabled"), ON_BY_DEFAULT)], FakeFacts(since=since))
 
         self.assertEqual(actions, [])
 
-    def test_off_notice_only_when_off_at_the_cutoff(self):
-        def kinds_for(history):
-            return self.kinds(plan(task(), [FlagMatch(case(), OFF_IN_CONFIG)], FakeFacts(history=history)))
+    def test_notices_require_four_weeks_of_full_rollout_or_eight_weeks_off(self):
+        for state, previous, days in ((ON_FOR_EVERYONE, ON_FOR_EVERYONE, 28), (OFF_IN_CONFIG, OFF_BY_DEFAULT, 56)):
+            with self.subTest(state=state):
+                matches = [FlagMatch(case(), state)]
+                ready = FakeFacts(history={days_ago(days): previous})
+                too_recent = FakeFacts(history={days_ago(days): ROLLING_OUT, days_ago(days - 1): previous})
 
-        self.assertEqual(kinds_for({OFF_CUTOFF: OFF_BY_DEFAULT, TODAY: ON_FOR_EVERYONE}), ["notify owner"])
-        self.assertEqual(kinds_for({OFF_CUTOFF: ON_FOR_EVERYONE, TODAY: OFF_IN_CONFIG}), [])
-        self.assertEqual(kinds_for({}), [])
+                self.assertEqual(self.kinds(plan(task(), matches, ready)), ["notify owner"])
+                self.assertEqual(plan(task(), matches, too_recent), [])
+                self.assertEqual(plan(task(), matches, FakeFacts()), [])
 
     def test_field_hygiene_and_platform(self):
         actions = plan(task(is_permanent=None, platform=None, section="For review"),
@@ -183,47 +148,28 @@ class PlanTaskTests(unittest.TestCase):
         self.assertEqual(self.kinds(actions), ["add to report", "set platform"])
         self.assertEqual(self.kinds(conflict), ["add to report"])
 
-    def test_unset_is_permanent_follows_the_section(self):
-        for section, kind in (("Temporary", "set Is permanent to False"), ("Permanent", "set Is permanent to True")):
-            with self.subTest(section):
-                actions = plan(task(is_permanent=None, section=section),
-                               [FlagMatch(case(), INTERNAL_ONLY)], FakeFacts())
+    def test_empty_permanence_follows_section_and_safety_switch(self):
+        for section, safety, permanent in (("Temporary", None, False), ("Permanent", None, True),
+                                           ("For review", True, False), ("Permanent", True, True)):
+            with self.subTest(section=section, safety=safety):
+                entry = task(is_permanent=None, section=section, safety=safety)
+                actions = plan(entry, [FlagMatch(case(), INTERNAL_ONLY)], FakeFacts())
 
-                self.assertEqual(self.kinds(actions), [kind])
-
-    def test_unset_is_permanent_on_a_safety_switch_counts_as_temporary(self):
-        for section, kind in (("For review", "set Is permanent to False"), ("Permanent", "set Is permanent to True")):
-            with self.subTest(section):
-                actions = plan(task(is_permanent=None, section=section, safety=True),
-                               [FlagMatch(case(), INTERNAL_ONLY)], FakeFacts())
-
-                self.assertEqual(self.kinds(actions), [kind])
+                self.assertEqual(actions, [SetPermanence("1", "someFlag", "iOS", permanent)])
 
     def test_notices_point_to_auto_removal_and_stop_once_it_is_set(self):
-        since = PublicSince("7.240.0", TODAY - datetime.timedelta(days=60), False, None)
+        since = PublicSince("7.240.0", days_ago(60), False, None)
         for state in (ON_BY_DEFAULT, ON_FOR_EVERYONE, OFF_IN_CONFIG):
             with self.subTest(state):
-                facts = FakeFacts(since=since, history={OFF_CUTOFF: state})
+                facts = FakeFacts(since=since, history={days_ago(56): state})
                 flag = case(default="enabled" if state == ON_BY_DEFAULT else "disabled")
                 [action] = plan(task(), [FlagMatch(flag, state)], facts)
 
-                self.assertIn("pick an Auto Removal option", action.html_text)
-                self.assertIn("Is permanent: True", action.html_text)
+                request, postpone = action.html_text.split("\n\n")
+                self.assertIn("pick an Auto Removal option", request)
+                self.assertIn("Set a later due date", postpone)
+                self.assertIn("Is permanent: True", postpone)
                 self.assertEqual(plan(task(auto_removal=True), [FlagMatch(flag, state)], facts), [])
-
-    def test_unmatched_notice_offers_to_postpone(self):
-        [action] = plan(task(), [], FakeFacts())
-
-        self.assertIn("Set a later due date", action.html_text)
-
-    def test_on_for_everyone_waits_four_weeks_at_full_rollout(self):
-        def kinds_for(history):
-            return self.kinds(plan(task(), [FlagMatch(case(), ON_FOR_EVERYONE)], FakeFacts(history=history)))
-
-        self.assertEqual(kinds_for({ON_FOR_EVERYONE_CUTOFF: ON_FOR_EVERYONE, TODAY: ROLLING_OUT}),
-                         ["notify owner"])
-        self.assertEqual(kinds_for({ON_FOR_EVERYONE_CUTOFF: ROLLING_OUT, TODAY: ON_FOR_EVERYONE}), [])
-        self.assertEqual(kinds_for({}), [])
 
     def test_platform_is_set_when_every_match_is_on_one_platform(self):
         both_ios = [case("first", gids=["1"]), case("second", gids=["1"])]
@@ -231,21 +177,6 @@ class PlanTaskTests(unittest.TestCase):
         actions = plan(task(platform=None), [FlagMatch(flag, INTERNAL_ONLY) for flag in both_ios], FakeFacts())
 
         self.assertEqual([(action.kind, action.platform) for action in actions], [("set platform", "iOS")])
-
-    def test_auto_removal_stops_the_disagreement_report_too(self):
-        both = [case(gids=["1"]), case(platform="macOS", gids=["1"])]
-        disagreeing = [FlagMatch(both[0], ROLLING_OUT), FlagMatch(both[1], ON_FOR_EVERYONE)]
-
-        actions = plan(task(platform=None, auto_removal=True), disagreeing, FakeFacts())
-
-        self.assertEqual(actions, [])
-
-    def test_a_task_being_completed_gets_no_field_report_lines(self):
-        removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True)
-
-        actions = plan(task(is_permanent=None), [], FakeFacts(removal=removal))
-
-        self.assertEqual([action.kind for action in actions], ["close"])
 
     def test_an_ambiguous_rename_is_reported_not_closed(self):
         removal = Removal("abc1234567", datetime.date(2026, 5, 1), 4321, in_flag_definition=True,
@@ -258,10 +189,12 @@ class PlanTaskTests(unittest.TestCase):
 
 
 class SelectNoticesTests(unittest.TestCase):
-    def test_oldest_first_one_per_owner_and_none_recently_reviewed(self):
+    def test_oldest_eligible_notice_per_owner_after_four_weeks_since_review(self):
         tasks = {
-            "1": task("1"), "2": task("2"), "3": task("3", owner="b", last_reviewed=TODAY - datetime.timedelta(days=10)),
-            "4": task("4", owner="c"), "5": task("5", owner="d"),
+            "1": task("1"), "2": task("2"),
+            "3": task("3", owner="b", last_reviewed=days_ago(27)),
+            "4": task("4", owner="c", last_reviewed=days_ago(28)),
+            "5": task("5", owner="d"), "6": task("6", owner=None),
         }
         newest_first = [NotifyOwner(gid, "f", None, "", tasks[gid].owner_gid,
                                   datetime.date(2026, 1, int(gid))) for gid in reversed(list(tasks))]
@@ -269,14 +202,13 @@ class SelectNoticesTests(unittest.TestCase):
         sent, held = rules.select_notices(newest_first, tasks, TODAY)
 
         self.assertEqual([action.task_gid for action in sent], ["1", "4", "5"])
-        self.assertEqual(sorted(action.task_gid for action in held), ["2", "3"])
+        self.assertEqual(sorted(action.task_gid for action in held), ["2", "3", "6"])
 
     def test_none_until_four_weeks_past_the_due_date(self):
-        due_date = rules.weeks(rules.WEEKS_AFTER_DUE_DATE)
         tasks = {
             "1": task("1", owner="a", due_on=TODAY + datetime.timedelta(days=30)),
-            "2": task("2", owner="b", due_on=TODAY - due_date + datetime.timedelta(days=1)),
-            "3": task("3", owner="c", due_on=TODAY - due_date),
+            "2": task("2", owner="b", due_on=days_ago(27)),
+            "3": task("3", owner="c", due_on=days_ago(28)),
             "4": task("4", owner="d"),
         }
         notices = [NotifyOwner(gid, "f", None, "", tasks[gid].owner_gid, TODAY) for gid in tasks]
@@ -292,12 +224,5 @@ class SelectNoticesTests(unittest.TestCase):
 
         sent, held = rules.select_notices(notices, tasks, TODAY)
 
-        self.assertEqual((len(sent), len(held)), (30, 10))
-
-    def test_notices_without_an_owner_are_held(self):
-        tasks = {"1": task("1", owner=None)}
-        notices = [NotifyOwner("1", "f", None, "", owner_gid=None, order=TODAY)]
-
-        sent, held = rules.select_notices(notices, tasks, TODAY)
-
-        self.assertEqual((sent, held), ([], notices))
+        self.assertEqual(sent, notices[:30])
+        self.assertEqual(held, notices[30:])

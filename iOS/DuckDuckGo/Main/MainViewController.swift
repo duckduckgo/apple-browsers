@@ -10475,6 +10475,7 @@ extension MainViewController: TabManagerFireModeDelegate {
 extension MainViewController: FireExecutorDelegate {
     
     func willStartBurning(fireRequest: FireRequest) {
+        tabManager.longPressLinkAttachmentManager.willStartBurning(fireRequest: fireRequest)
         searchPageHeaderMemory.clear()
         switch fireRequest.trigger {
         case .manualFire:

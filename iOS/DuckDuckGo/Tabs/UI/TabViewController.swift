@@ -265,6 +265,7 @@ class TabViewController: UIViewController {
     var isLinkPreview = false
     var isLinkAttachmentPreview = false
     var isBackgroundLinkAttachment = false
+    private var isLinkAttachmentPageRetired = false
     var imageLongPressMenu: ImageLongPressMenu?
     var longPressLinkPreview: LongPressLinkPreview?
     var linkPreviewNavigationCancellable: AnyCancellable?
@@ -2020,8 +2021,9 @@ class TabViewController: UIViewController {
                 // the check is here to let an (about:blank) popup which has its loading
                 // initiated by its parent to keep its active request, otherwise we would
                 // break a js-initiated popup request such as printing from a popup
-                guard self?.url != cleanURLRequest.url || loadingStopped || !loadingInitiatedByParentTab else { return }
-                self?.load(urlRequest: cleanURLRequest)
+                guard let self, !self.isLinkAttachmentPageRetired,
+                      self.url != cleanURLRequest.url || loadingStopped || !loadingInitiatedByParentTab else { return }
+                self.load(urlRequest: cleanURLRequest)
 
             })
         }
@@ -2215,13 +2217,14 @@ class TabViewController: UIViewController {
                                    onStartExtracting: { showProgressIndicator() },
                                    onFinishExtracting: { },
                                    completion: { [weak self] url in
+            guard let self, !self.isLinkAttachmentPageRetired else { return }
             // Arm the report here, not in `upgradeToHttps`: link protection may have stripped tracking
             // parameters or resolved an AMP link, and the tracker has to hold the URL we actually
             // request or the navigation that follows won't match it.
             if didUpgradeURL {
-                self?.httpsUpgradeTracker.didUpgrade(to: url)
+                self.httpsUpgradeTracker.didUpgrade(to: url)
             }
-            self?.load(urlRequest: .userInitiated(url))
+            self.load(urlRequest: .userInitiated(url))
         })
     }
 
@@ -2252,6 +2255,14 @@ class TabViewController: UIViewController {
         webView.loadHTMLString("", baseURL: nil)
     }
     
+    func retireLinkAttachmentPage() {
+        guard !isLinkAttachmentPageRetired else { return }
+        isLinkAttachmentPageRetired = true
+        prepareForDataClearing()
+        // Cancelling extraction resolves its completion immediately.
+        linkProtection.cancelOngoingExtraction()
+    }
+
     private func load(urlRequest: URLRequest) {
         replaceWebExtensionNavigationWait()
         loadViewIfNeeded()
@@ -4808,7 +4819,7 @@ extension TabViewController: WKNavigationDelegate {
         
         if let url = navigationAction.request.url,
            true == shouldWaitUntilContentBlockingIsLoaded({ [weak self, webView /* decision handler must be called */] shouldContinue in
-               guard shouldContinue, let self = self else {
+               guard shouldContinue, let self, !self.isLinkAttachmentPageRetired else {
                    self?.rulesCompilationMonitor.finish(setupWaitID, outcome: .cancelled)
                    wrappedHandler(.cancel)
                    return
@@ -4912,11 +4923,12 @@ extension TabViewController: WKNavigationDelegate {
                                                                            onStartExtracting: { showProgressIndicator() },
                                                                            onFinishExtracting: { },
                                                                            onLinkRewrite: { [weak self] newRequest in
-                guard let self = self else { return }
+                guard let self, !self.isLinkAttachmentPageRetired else { return }
                 self.load(urlRequest: newRequest)
             },
-                                                                           policyDecisionHandler: { shouldAllow in
-                wrappedHandler(shouldAllow ? .allow(appLinks: .enabled) : .cancel)
+                                                                           policyDecisionHandler: { [weak self] shouldAllow in
+                let allowNavigation = shouldAllow && self?.isLinkAttachmentPageRetired != true
+                wrappedHandler(allowNavigation ? .allow(appLinks: .enabled) : .cancel)
             })
 
             if didRewriteLink {
@@ -5257,7 +5269,7 @@ extension TabViewController: WKNavigationDelegate {
                                 completion: @escaping (TabNavigationDecision) -> Void) {
         httpsUpgradeTask = Task {
             let result = await PrivacyFeatures.httpsUpgrade.upgrade(url: url)
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled, !isLinkAttachmentPageRetired else {
                 completion(.cancel)
                 return
             }

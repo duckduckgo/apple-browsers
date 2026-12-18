@@ -133,6 +133,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         tabsModelProvider.aggregateTabsModel
     }
     
+    let longPressLinkAttachmentManager: LongPressLinkAttachmentManager
+
     private var tabControllerCache = [TabViewController]()
     private var tabAttachmentReservations: [ObjectIdentifier: Set<UUID>] = [:]
     /// Page-opened tabs added in the background: their web view already belongs to the page, so they can't be rebuilt.
@@ -309,6 +311,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.duckAiFireModeStorageHandler = duckAiFireModeStorageHandler
         self.usageContextProvider = usageContextProvider
         self.tabsModelProvider = tabsModelProvider
+        self.longPressLinkAttachmentManager = LongPressLinkAttachmentManager()
         self.previewsSource = previewsSource
         self.interactionStateSource = interactionStateSource
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -910,6 +913,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     @MainActor
     private func removeFromCache(_ controller: TabViewController) {
+        longPressLinkAttachmentManager.cancel(from: controller.tabModel)
         controller.imageLongPressMenu?.cancelPhotoSaves()
         controller.detachBrowserTools()
         if controllerPendingTerminationRecovery === controller {

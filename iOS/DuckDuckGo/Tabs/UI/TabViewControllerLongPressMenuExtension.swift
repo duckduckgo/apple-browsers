@@ -182,9 +182,10 @@ extension TabViewController {
     }
 
     private func openChatWithLink(_ preview: LongPressLinkPreview, backgroundURL: URL?) {
-        guard isTabCurrentlyPresented(), preview.isSourceCurrent, isLongPressAskDuckAIAvailable else { return }
+        guard isTabCurrentlyPresented(), preview.isSourceCurrent, isLongPressAskDuckAIAvailable,
+              let main = parent as? MainViewController, !main.fireExecutor.burnInProgress, !main.clearInProgress else { return }
         let backgroundPage: TabViewController?
-        if let backgroundURL, let main = parent as? MainViewController {
+        if let backgroundURL {
             backgroundPage = buildLinkPage(for: backgroundURL, inBackground: true,
                                            errorPageHandler: main.tabManager.makeSpecialErrorPageNavigationHandler())
         } else {
@@ -193,8 +194,12 @@ extension TabViewController {
         let controller = preview.controller ?? backgroundPage
         let page = controller?.makeMultiTabAttachmentPage()
         let selected = page?.state()
-        Task { @MainActor [weak self] in
-            defer { backgroundPage?.webView.stopLoading() }
+        main.tabManager.longPressLinkAttachmentManager.start(from: tabModel, page: controller) { [weak self, weak main] in
+            defer {
+                if !Task.isCancelled {
+                    backgroundPage?.webView.stopLoading()
+                }
+            }
             guard self?.isTabCurrentlyPresented() == true, preview.isSourceCurrent else { return }
             let context: AIChatPageContextData?
             if let controller, let page, let selected {
@@ -202,11 +207,15 @@ extension TabViewController {
             } else {
                 context = nil
             }
-            for _ in 0..<20 where !preview.menuEnded {
-                try? await Task.sleep(nanoseconds: 50_000_000)
+            do {
+                for _ in 0..<20 where !preview.menuEnded {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+            } catch {
+                return
             }
-            guard let self, self.isTabCurrentlyPresented(), preview.isSourceCurrent,
-                  self.isLongPressAskDuckAIAvailable, let main = self.parent as? MainViewController else { return }
+            guard !Task.isCancelled, let self, let main, self.parent === main, !main.clearInProgress,
+                  self.isTabCurrentlyPresented(), preview.isSourceCurrent, self.isLongPressAskDuckAIAvailable else { return }
             main.openChatWithLongPressLink(from: self, pageContext: context)
         }
     }
@@ -226,7 +235,7 @@ extension TabViewController {
                 .filter { !matchesSelection($0) || ($0.isLoaded && !$0.isLoading) }.eraseToAnyPublisher()
             _ = await MultiTabAttachmentWaiter.firstValue(from: ready, timeout: 5)
         }
-        guard let state = page.state(), matchesSelection(state), state.isLoaded, !state.isLoading, state.isAttachable,
+        guard !Task.isCancelled, let state = page.state(), matchesSelection(state), state.isLoaded, !state.isLoading, state.isAttachable,
               !hasLinkAttachmentError, let url = state.url else { return nil }
         let result = await page.collect(url) {
             page.state()?.identity == state.identity && !self.hasLinkAttachmentError

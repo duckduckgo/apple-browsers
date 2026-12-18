@@ -532,6 +532,7 @@ class MainViewController: UIViewController {
     private var syncRecoveryPromptService: SyncRecoveryPromptService?
     private var currentNTPEscapeHatch: EscapeHatchModel?
     private var hasCompletedInitialLoad = false
+    var isLoadingInitialView: Bool { hasLoadedInitialView && !hasCompletedInitialLoad }
 
     let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
     let subscriptionDataReporter: SubscriptionDataReporting

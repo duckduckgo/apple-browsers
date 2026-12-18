@@ -17,7 +17,6 @@
 //
 
 import AIChat
-import Common
 import FeatureFlags_macOS
 import Foundation
 import PrivacyConfig
@@ -35,9 +34,14 @@ protocol AIChatImportOpening {
 
 struct AIChatImportAction: AIChatImportOpening {
 
-    /// Placeholder until the Duck.ai web team gives the import link. Duck.ai ignores the parameter today and opens a new chat.
+    /// `/import` on the configured Duck.ai host, so debug and custom Duck.ai URLs keep their host.
+    /// The configured URL's own path and query (`/chat?duckai=2`) belong to a new chat, not the import.
     static func importURL(from aiChatURL: URL) -> URL {
-        aiChatURL.appendingParameter(name: "import", value: "chats")
+        guard var components = URLComponents(url: aiChatURL, resolvingAgainstBaseURL: false) else { return aiChatURL }
+        components.path = "/import"
+        components.query = nil
+        components.fragment = nil
+        return components.url ?? aiChatURL
     }
 
     private let featureFlagger: FeatureFlagger
@@ -56,7 +60,6 @@ struct AIChatImportAction: AIChatImportOpening {
     }
 
     var isAvailable: Bool {
-        // The web team's own import flag joins this check once Duck.ai reports it to the app. No signal exists yet.
         featureFlagger.isFeatureOn(.aiChatImport) && aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
     }
 

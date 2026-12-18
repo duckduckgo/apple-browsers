@@ -1158,7 +1158,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatSidebarSkills:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarSkills), category: .duckAI)
         case .aiChatImport:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:

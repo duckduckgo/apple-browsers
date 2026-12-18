@@ -8969,11 +8969,23 @@ extension MainViewController: TabDelegate {
     }
 
     /// Without this, a tab opened in the background shows blank in the tab switcher until it's opened.
-    private func updatePreviewForUnviewedBackgroundTab(_ tab: TabViewController) {
-        guard featureFlagger.isFeatureOn(.backgroundTabPreviews), !tab.tabModel.viewed else { return }
+    private func updatePreviewForUnviewedBackgroundTab(_ tab: TabViewController, attemptsLeft: Int = 3) {
+        guard featureFlagger.isFeatureOn(.backgroundTabPreviews), !tab.tabModel.viewed,
+              tabManager.tabsModel(for: tab.tabModel.mode).tabExists(tab: tab.tabModel) else { return }
+        // A redirect starts its own capture. Don't save or retry the previous page's preview.
+        let pageLoad = tab.pageLoads
         tab.preparePreviewOffScreen(in: viewCoordinator.contentContainer) { [weak self, weak tab] image in
-            guard let self, let tab, let image else { return }
-            previewsSource.update(preview: image, forTab: tab.tabModel)
+            guard let self, let tab, tab.pageLoads == pageLoad else { return }
+            if let image {
+                previewsSource.update(preview: image, forTab: tab.tabModel)
+                return
+            }
+            // The page may not draw for a while, such as while a context menu is open, so try again shortly.
+            guard attemptsLeft > 1 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak tab] in
+                guard let self, let tab, tab.pageLoads == pageLoad else { return }
+                updatePreviewForUnviewedBackgroundTab(tab, attemptsLeft: attemptsLeft - 1)
+            }
         }
     }
 

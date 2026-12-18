@@ -79,9 +79,9 @@ if ! ./scripts/smartling/check_translation_integrity.py; then
 
 	# Reset any non-localization files (e.g., Package.resolved, build artifacts)
 	echo "Cleaning non-localization files from working tree..."
-	git restore --staged --worktree -- . ':(exclude)**/*.strings' ':(exclude)**/*.stringsdict' ':(exclude)**/*.xcstrings'
+	git restore --staged --worktree -- . ':(exclude)**/*.xcstrings'
 
-	git add -A -- ':(glob)**/*.strings' ':(glob)**/*.stringsdict' ':(glob)**/*.xcstrings'
+	git add -A -- ':(glob)**/*.xcstrings'
 	git commit -m "Smartling translations with deletions/replacements from job $JOB_ID"
 
 	# Push the new branch
@@ -124,10 +124,10 @@ else
 
 	# Reset any non-localization files (e.g., Package.resolved, build artifacts)
 	echo "Cleaning non-localization files from working tree..."
-	git restore --staged --worktree -- . ':(exclude)**/*.strings' ':(exclude)**/*.stringsdict' ':(exclude)**/*.xcstrings'
+	git restore --staged --worktree -- . ':(exclude)**/*.xcstrings'
 
 	# Add only localization files (including deletions)
-	git add -A -- ':(glob)**/*.strings' ':(glob)**/*.stringsdict' ':(glob)**/*.xcstrings'
+	git add -A -- ':(glob)**/*.xcstrings'
 
 	# Create commit message
 	git commit -m "Import translations from Smartling job $JOB_ID"

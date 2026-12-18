@@ -216,17 +216,12 @@ struct SettingsSubscriptionView: View {
         }
 
         if subscriptionFeatures.contains(.dataBrokerProtection) {
-            let shouldShowPIRNewBadge = settingsViewModel.shouldShowNewBadge(for: .personalInformationRemoval)
             SettingsCellView(
                 label: UserText.settingsPProDBPTitle,
                 image: Image(uiImage: DesignSystemImages.Color.Size24.identityBlockedPIR),
                 statusIndicator: StatusIndicatorView(status: .off),
-                isGreyedOut: true,
-                optionalBadgeText: shouldShowPIRNewBadge ? UserText.settingsItemNewBadge : nil
+                isGreyedOut: true
             )
-            .onAppear {
-                settingsViewModel.storeNewBadgeFirstImpressionDateIfNeeded(for: .personalInformationRemoval)
-            }
         }
 
         if subscriptionFeatures.contains(.paidAIChat) {
@@ -345,7 +340,6 @@ struct SettingsSubscriptionView: View {
 
         if subscriptionFeatures.contains(.dataBrokerProtection) {
             let hasDBPEntitlement = userEntitlements.contains(.dataBrokerProtection)
-            let shouldShowPIRNewBadge = settingsViewModel.shouldShowNewBadge(for: .personalInformationRemoval)
             var statusIndicator: StatusIndicator? = hasDBPEntitlement ? settingsViewModel.dbpProfileStatusIndicator : .off
 
             let destination: LazyView<AnyView> = {
@@ -363,14 +357,10 @@ struct SettingsSubscriptionView: View {
                     label: UserText.settingsPProDBPTitle,
                     image: Image(uiImage: DesignSystemImages.Color.Size24.identityBlockedPIR),
                     statusIndicator: statusIndicator.map { StatusIndicatorView(status: $0) },
-                    isGreyedOut: !hasDBPEntitlement,
-                    optionalBadgeText: shouldShowPIRNewBadge ? UserText.settingsItemNewBadge : nil
+                    isGreyedOut: !hasDBPEntitlement
                 )
             }
             .disabled(!hasDBPEntitlement)
-            .onAppear {
-                settingsViewModel.storeNewBadgeFirstImpressionDateIfNeeded(for: .personalInformationRemoval)
-            }
         }
 
         if subscriptionFeatures.contains(.paidAIChat) {

@@ -150,10 +150,6 @@ public class DBPIOSInterface {
         func sweepWideEvents()
     }
 
-    protocol NotificationDelegate: AnyObject {
-        func sendGoToMarketFirstScanNotificationIfEligible() async
-    }
-
     protocol OptOutEmailConfirmationHandlingDelegate: AnyObject {
         func checkForEmailConfirmationData() async
     }
@@ -517,7 +513,6 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.AppLifecycleEventsDele
             resources = try await vaultResources(reason: .appActive)
         } catch DataBrokerProtectionError.secureVaultNotNeeded {
             Logger.dataBrokerProtection.log("Skipping app active operations (no profile)")
-            await sendGoToMarketFirstScanNotificationIfEligible()
             return
         } catch {
             Logger.dataBrokerProtection.error("Secure Vault resources unavailable during app active: \(error.localizedDescription, privacy: .public)")
@@ -525,7 +520,6 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.AppLifecycleEventsDele
         }
 
         await fireMonitoringPixels(resources: resources)
-        await sendGoToMarketFirstScanNotificationIfEligible()
 
         let isAuthenticated = await refreshFreeScanState()
         guard isAuthenticated || canRunFreemiumScans else {
@@ -1204,20 +1198,6 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DBPWideEventsDelegate 
     }
 }
 
-extension DataBrokerProtectionIOSManager: DBPIOSInterface.NotificationDelegate, ReleaseWindowChecking {
-    func sendGoToMarketFirstScanNotificationIfEligible() async {
-        guard privacyConfigManager.privacyConfig.isSubfeatureEnabled(DBPSubfeature.goToMarket),
-              meetsLocaleRequirement,
-              isWithinGoToMarketReleaseWindow(currentAppVersion: AppVersion.shared.versionNumber),
-              (try? await meetsEntitlementRunPrequisite) == true,
-              await hasNotRunPIRScan() else {
-            return
-        }
-
-        await userNotificationService.sendGoToMarketFirstScanNotificationIfPossible()
-    }
-}
-
 extension DataBrokerProtectionIOSManager: DBPIOSInterface.BackgroundTaskHandlingDelegate {
     func registerBackgroundTaskHandler() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.backgroundTaskIdentifier, using: nil) { [weak self] task in
@@ -1438,45 +1418,6 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.BackgroundTaskHandling
 
         // Otherwise → clamp to [minBackgroundTaskWaitTime, maxBackgroundTaskWaitTime]
         return min(max(jobDate, minBackgroundTaskWaitDate), maxBackgroundTaskWaitDate)
-    }
-}
-
-private extension DataBrokerProtectionIOSManager {
-    enum GoToMarketConstants {
-        static let maxMinorReleaseOffset = 3
-    }
-
-    func isWithinGoToMarketReleaseWindow(currentAppVersion: String) -> Bool {
-        guard let configurationData = try? PrivacyConfigurationData(data: privacyConfigManager.currentConfig) else {
-            return false
-        }
-
-        let minimumVersion = configurationData.features[DBPSubfeature.goToMarket.parent.rawValue]?
-            .features[DBPSubfeature.goToMarket.rawValue]?
-            .minSupportedVersion
-
-        guard let minimumVersion else { return false }
-
-        return isWithinReleaseWindow(minimumVersion: minimumVersion,
-                                     currentAppVersion: currentAppVersion,
-                                     maxMinorReleaseOffset: GoToMarketConstants.maxMinorReleaseOffset)
-    }
-
-    func hasNotRunPIRScan() async -> Bool {
-        if profileStateManager.profileState == .noProfile {
-            return true
-        }
-
-        do {
-            let resources = try vaultResources()
-            let hasProfile = try resources.database.fetchProfile() != nil
-            let brokerProfileQueryData = try resources.database.fetchAllBrokerProfileQueryData(reason: .profileHistoryReporting)
-            let hasScansWithLastRunDate = brokerProfileQueryData.contains { $0.scanJobData.lastRunDate != nil }
-            return !hasProfile && !hasScansWithLastRunDate
-        } catch {
-            Logger.dataBrokerProtection.error("Unable to determine scan status for go-to-market notification: \(error.localizedDescription, privacy: .public)")
-            return false
-        }
     }
 }
 

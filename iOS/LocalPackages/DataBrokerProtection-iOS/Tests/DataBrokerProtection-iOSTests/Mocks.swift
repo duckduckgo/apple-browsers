@@ -28,7 +28,6 @@ final class MockDataBrokerProtectionUserNotificationService: DataBrokerProtectio
     func sendFirstRemovedNotificationIfPossible() {}
     func sendAllInfoRemovedNotificationIfPossible() {}
     func scheduleCheckInNotificationIfPossible() {}
-    func sendGoToMarketFirstScanNotificationIfPossible() async {}
     func resetFirstScanCompletedNotificationState() {}
     func resetAllNotificationStatesForDebug() {}
 }

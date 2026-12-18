@@ -322,7 +322,6 @@ public enum DBPSubfeature: String, Equatable, PrivacySubfeature {
     case foregroundRunningOnAppActive
     case continuedProcessing
     case pirRollout
-    case goToMarket
     case customWebViewUserAgent
     case freemiumPIR
     case optOutRetryError96Hours

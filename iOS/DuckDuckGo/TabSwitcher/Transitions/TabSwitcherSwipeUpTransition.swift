@@ -84,7 +84,8 @@ final class TabSwitcherSwipeUpTransition: NSObject {
 
     private var phase: Phase = .idle
 
-    var isActive: Bool { phase != .idle && phase != .landing }
+    var isPresenting: Bool { phase == .dragging || phase == .committing }
+    var isActive: Bool { isPresenting || phase == .returning }
 
     func presents(_ controller: TabSwitcherViewController) -> Bool {
         phase == .committing && previewedTabSwitcher === controller
@@ -551,7 +552,6 @@ final class TabSwitcherSwipeUpTransition: NSObject {
 
     private func cancel(velocity: CGFloat, returningTo neighbor: NeighboringTab? = nil) {
         phase = .returning
-        host.isUserInteractionEnabled = false
         previewTask?.cancel()
         previewTask = nil
         guard let cardView else {
@@ -580,6 +580,8 @@ final class TabSwitcherSwipeUpTransition: NSObject {
         let returningCard = neighbor?.card ?? cardView
         let finish = {
             guard hasSettled, isPageReady else { return }
+            // Until the card settles, a tap could hit a different control on the page underneath.
+            self.host.isUserInteractionEnabled = false
             [self.backdrop, self.previewContainer, self.previewBlur, self.previewCover].forEach { $0.removeFromSuperview() }
             UIView.animate(withDuration: 0.1, animations: {
                 returningCard.alpha = 0

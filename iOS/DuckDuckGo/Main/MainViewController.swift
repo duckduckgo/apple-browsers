@@ -10341,7 +10341,8 @@ extension MainViewController: TabSwitcherButtonDelegate {
     }
 
     func showTabSwitcher(preparedForSwipe: TabSwitcherViewController? = nil) {
-        guard !isTabSwitcherPresentationPending else { return }
+        guard !isTabSwitcherPresentationPending,
+              preparedForSwipe != nil || !tabSwitcherSwipeUpTransition.isPresenting else { return }
         // Block swipes while a button request waits for the tip, WebKit and the switcher.
         isTabSwitcherPresentationPending = preparedForSwipe == nil
         toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in

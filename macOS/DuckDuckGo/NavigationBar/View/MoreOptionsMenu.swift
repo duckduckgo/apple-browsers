@@ -429,6 +429,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     }
 
     @objc func openExtensionsPreferences(_ sender: NSMenuItem) {
+        PixelKit.fire(MoreOptionsMenuPixel.extensionsActionClicked, frequency: .daily)
         actionDelegate?.optionsButtonMenuRequestedExtensionsPreferences(self)
     }
 

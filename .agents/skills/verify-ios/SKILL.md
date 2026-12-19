@@ -136,14 +136,9 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
 - **Target:** `ios.target` is the exact target key. `ios.device` stays `"iphone"` or `"ipad"` for layout checks.
   `ios.form_factor` stays `"phone"` or `"tablet"` for pixel names.
 - **Act:** `tap`, `long_press`, `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
-  `alert("accept", button=)` (an alert with more than two buttons needs `button=`).
-- **Leave and return:** `home()` leaves the app with the Home button, so it runs its background transition;
-  `activate(after=seconds)` brings it back without relaunching (a warm return), and `launch()` after `home()` gives a
-  cold one. A relaunch alone never runs the background transition. Between the two, every read and action is refused
-  with `APP_NOT_RUNNING`. `steps.leave_and_return` wraps both. `open_link(url, after=seconds)` brings the app back
-  through a link instead (`simctl openurl`), and accepts SpringBoard's "Open in “DuckDuckGo”?" when it shows; the app
-  must already be launched, so it isn't a cold launch.
-- **Read:** `get(locator)` (the value as a string: `"1"` or `"0"` for a switch), `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
+  `alert("accept", button=)` (an alert with more than two buttons needs `button=`), `home`, `activate`, `open_link`
+  (see `leave_and_return` in shared steps).
+- **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
   `snapshot()`, `focused()`, `url()` (fails when the tab shows no web page), `page_url()` (None then), `eval(js)`,
   `handles()`.
 - **Assert (they wait):** `expect_url_contains`, `expect_no_web_page`, `expect_web_text(css, value)`, `expect_visible`,
@@ -158,7 +153,7 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
   full battery and signal). Each is undone after the proof and recorded per device in the manifest and report.
   The app always launches in en-US (`-AppleLanguages (en) -AppleLocale en_US`), because locators match English
   text; a proof that tests localization sets `LANGUAGE`, and the language and locale are recorded with the other
-  conditions. They are launch arguments for the app; the simulator's own system language is left as it is.
+  conditions. The simulator's system language is left as it is.
   `fresh_start` always begins from light mode, default text size, portrait and a live status bar, even if an earlier
   run was killed before its undo ran. Text size reaches web pages on their next load. Use these so screenshots compare
   (visual-parity needs the same conditions on both sides).
@@ -276,8 +271,6 @@ proof owns the device.
 
 ```bash
 $V --device iphone launch                  # install if the build changed, start the runner, launch, wait for ready
-$V home | activate                         # leave with the Home button; bring the app back without relaunching
-$V open-link <url>                         # open a URL from outside the app, as a tapped link does
 $V snapshot [--web]                        # native tree (+ page summary): find ids here
 $V find|get|wait '<locator>' [--state visible|exists|enabled|hidden]
 $V tap|long-press|type|key|swipe|alert …   # same actions and refusals as proofs

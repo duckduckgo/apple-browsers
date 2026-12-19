@@ -21,7 +21,10 @@
   `ios.launch()`, or with `link=url` `ios.open_link(url, after=away)`, polling until the app is in front. Each goes
   through the background transition first, so the app records when it was left: a relaunch alone (`ios.launch()`, or
   a terminate) records nothing. `launch` stops this simulator's own app first, because a suspended app keeps its
-  automation port without answering. Ends with `searchEntry` present.
+  automation port without answering. Ends with `searchEntry` present. Between `ios.home()` and the return, every read
+  and action is refused with `APP_NOT_RUNNING`, SpringBoard ones included. `ios.open_link` accepts SpringBoard's
+  "Open in “DuckDuckGo”?" when it shows; the app must already be launched. The CLI has `home`, `activate` and
+  `open-link` for exploring.
 - `dismiss_address_bar`: taps the dismiss control if it exists, and does nothing otherwise. The control differs by
   device: `UnifiedToggleInput.Button.Dismiss` (iPhone) and `Browser.OmniBar.Button.Dismiss` (iPad). A new tab opens
   with the bar focused, and on iPhone the keyboard then covers the toolbar, so its buttons are `NOT_HITTABLE` until you

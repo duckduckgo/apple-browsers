@@ -691,7 +691,11 @@ def close_settings(ios):
     for _ in range(3):
         if not ios.exists("id=BackButton", 1):
             break
-        ios.tap("id=BackButton")
+        try:
+            ios.tap("id=BackButton")
+        except Failed as e:
+            if runner_code(e) != "NOT_FOUND":   # the screen we left can still show its Back button while it slides away
+                raise
     ios.wait(SETTINGS_DONE, "visible", 10)
     try:
         ios.tap(SETTINGS_DONE)

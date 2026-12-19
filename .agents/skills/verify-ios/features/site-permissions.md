@@ -72,8 +72,9 @@ result, the UI, and the pixels.
 - **Reminder.** The next microphone request after an iOS denial showed the reminder instead of the sheet. Cancel
   denied the page.
 - **The site's sheet.** It showed the saved choices and the reminder. Changing Never Allow to Ask Each Time showed
-  the reload caption, and the next request asked again. Remove Permissions, then Undo, reopened the sheet. Go to
-  System Settings fired its pixel, and the proof then relaunched DuckDuckGo.
+  the reload caption, and the next request asked again. A tap outside a row's open menu closed it and kept the
+  choice. Remove Permissions, then Undo, reopened the sheet. Go to System Settings fired its pixel, and the proof
+  then relaunched DuckDuckGo.
 - **Settings.** Global Never Allow for the camera denied without asking. Ask Each Time on the site's own screen
   gave the global default effect. Always Allow in the site's sheet then won over the global Never. Remove All
   emptied the list and kept the global defaults.
@@ -86,9 +87,6 @@ result, the UI, and the pixels.
 
 ### Not driven
 
-- **Closing the site's sheet with a row's menu open (`permission_center_dismissed_dirty`), both devices.** The open
-  menu covers Close on both devices. On iPhone, a keyboard Escape and a tap on the window outside the menu both left
-  it open. Picking an option closes the menu, but that counts as a clean close.
 - **What iOS Settings does after Go to System Settings and Change Permissions.** These leave DuckDuckGo, and the
   runner acts only on the app.
 
@@ -109,15 +107,18 @@ result, the UI, and the pixels.
   `ios.alert("accept", button="Allow")` or `ios.alert("dismiss", button="Don’t Allow")`. For location, use
   `button="Allow While Using App"`. Check `#media-result` or `#geo-result`.
 - **Close without a choice.** Tap `ios.tap("id=SitePermissions.Dialog", at=(0.05, 0.5))`: the element is the whole
-  screen and its center is the card, which ignores taps. The page gets a denial. Or call `steps.reload(ios)` while the
-  sheet shows, then check that the sheet is gone and that `#status` reads `idle`.
+  screen and its center is the card, which ignores taps. The page gets a denial. Or reload (the shared `reload`
+  step) while the sheet shows, then check that the sheet is gone and that `#status` reads `idle`.
 - **Change a choice.** `steps.open_site_permissions(ios)`, then
   `steps.choose_permission(ios, "id=SitePermissions.Sheet.Microphone", "Ask Each Time")`. In Settings, use
   `steps.open_site_permission_settings(ios)` and the same step on `Settings.SitePermissions.Global.<type>` or
-  `Settings.SitePermissions.Site.<type>`. The step reads the row's value back. `steps.close_settings(ios)` returns
+  `Settings.SitePermissions.Site.<type>`. The step reads the row's value back. The shared `close_settings` step returns
   from a site's screen too.
-- **Prove a reload.** Tap `change status`, call `steps.reload(ios)`, and wait for `#status` to read `idle`. A saved
-  choice that answers at once can't show `asking` first, so wait for the answer only.
+- **Close a row's menu without a pick.** Tap `id=PopoverDismissRegion nth=0` at a point outside the menu:
+  `at=(0.5, 0.05)` on iPad, where the region is the window, and `at=(0.5, 0.37)` on iPhone, where it is three windows
+  wide and tall, centred on the screen. Then check that the option buttons are gone.
+- **Prove a reload.** Tap `change status`, reload with the shared `reload` step, and wait for `#status` to read
+  `idle`. A saved choice that answers at once can't show `asking` first, so wait for the answer only.
 - **Pixels.** Call `ios.mark()` before the action. The sheet fires `permission_dialog_impression_<type>` and
   `permission_dialog_click_<type>_<allow_once|allow_always|never|dismissed>`. `<type>` is `camera`, `microphone`,
   `camera_and_microphone`, or `geolocation`. The iOS alert fires
@@ -130,7 +131,7 @@ result, the UI, and the pixels.
   `settings_site_permissions_open`, `settings_site_permissions_global_changed_<type>_to_<ask|deny>`,
   `permission_remove_all`, and `permission_center_changed_*` for a site's own screen. Private Voice Search fires
   `voice_search_permission_prompt_<shown|settings|hide|cancel>`.
-- The worked proof `examples/t19_site_permissions.py` asks for the camera, allows it in DuckDuckGo and iOS, checks the
+- The worked proof `examples/t25_site_permissions.py` asks for the camera, allows it in DuckDuckGo and iOS, checks the
   site's sheet, and reloads without a new prompt.
 
 ## Gotchas
@@ -141,6 +142,8 @@ result, the UI, and the pixels.
   `steps.choose_permission` taps at `at=(0.85, 0.5)`. The Private Voice Search switch needs `at=(0.9, 0.5)`.
 - The option buttons in a row's menu are plain `role=button label="Always Allow"`, `"Never Allow"`, and
   `"Ask Each Time"`. They carry no ID on iOS 27.
+- An open row menu covers the sheet's Close button. Escape and a tap on the window don't close it; a tap on
+  `id=PopoverDismissRegion` does. XCUITest reports that region as not hittable, and the runner taps it anyway.
 - Global Settings rows offer only Ask Each Time and Never Allow. A site's rows offer all three. A Fire tab's sheet
   labels the deny button Deny.
 - A Settings row near the bottom can report hittable while it's below the screen. `scroll_to` now waits until the

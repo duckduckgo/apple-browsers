@@ -42,9 +42,10 @@
 - `reset_location_permission`, `set_simulated_location`: simulator settings, so each registers its undo with
   `ios.on_cleanup`. The iOS location alert belongs to SpringBoard and has three buttons, so `ios.alert` needs
   `button=`.
-- `system_permission(ios, service, action)`: sets the app's iOS grant for `location`, `camera` or `microphone` to
-  `reset`, `grant` or `revoke`, and resets it after the proof. A reinstall forgets a grant or revoke, so call those
-  after `fresh_start`, then `ios.launch()`: iOS ends the app when a grant changes. A reset can come first.
+- `system_permission`: `system_permission(ios, service, action)` sets the app's iOS grant for `location`,
+  `camera` or `microphone` to `reset`, `grant` or `revoke`, and resets it after the proof. A reinstall forgets a
+  grant or revoke, so call those after `fresh_start`, then `ios.launch()`: iOS ends the app when a grant changes. A
+  reset can come first.
 - `deliver_location`: the simulator sends a fix only when its location moves, and a page asks for a fresh one, so a
   location set before the request never arrives (geolocation error 3). It moves the location by a hair each second
   until the given check passes. Call `set_simulated_location` first for the undo.

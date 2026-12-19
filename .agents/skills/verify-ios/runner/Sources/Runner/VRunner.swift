@@ -307,7 +307,9 @@ final class VRunner: XCTestCase {
     private func actionable(_ element: XCUIElement, timeout: Double) -> [String: Any]? {
         let end = Date().addingTimeInterval(timeout)
         repeat {
-            if element.exists && element.isEnabled && element.isHittable { return nil }
+            // XCUITest never calls a menu's or popover's dismiss region hittable, though a tap on it closes the menu.
+            let dismissRegion = element.exists && element.identifier == "PopoverDismissRegion"
+            if element.exists && element.isEnabled && (element.isHittable || dismissRegion) { return nil }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         } while Date() < end
         if !element.exists { return ["ok": false, "code": "NOT_FOUND", "message": "element vanished"] }

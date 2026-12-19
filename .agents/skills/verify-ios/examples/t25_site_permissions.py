@@ -10,7 +10,7 @@ def run(ios):
     sfx = f"_ios_{ios.form_factor}"
     steps.system_permission(ios, "camera")        # iOS undecided, so its alert shows; reset again after the proof
     steps.fresh_start(ios)                        # the reinstall also clears DuckDuckGo's saved choices
-    steps.open_fixture(ios, ios.token("t19"))
+    steps.open_fixture(ios, ios.token("t25"))
     ios.note(f"On {ios.device}, sp-dialog and sp-system-alert: camera, Allow While Using Site, then iOS Allow.")
 
     ios.mark()

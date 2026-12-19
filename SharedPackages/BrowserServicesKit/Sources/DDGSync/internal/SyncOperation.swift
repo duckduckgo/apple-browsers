@@ -61,6 +61,19 @@ final class SyncOperation: Operation, @unchecked Sendable {
         }
     }
 
+    var didCancel: (() -> Void)? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _didCancel
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            _didCancel = newValue
+        }
+    }
+
     var didReceiveHTTPRequestError: ((Error) -> Void)? {
         get {
             lock.lock()
@@ -125,8 +138,10 @@ final class SyncOperation: Operation, @unchecked Sendable {
                     try await customOperation.run()
                 }
 
+                try checkCancellation()
                 didFinish?(nil)
             } catch is CancellationError {
+                didCancel?()
                 didFinish?(nil)
             } catch {
                 didFinish?(error)
@@ -312,5 +327,6 @@ final class SyncOperation: Operation, @unchecked Sendable {
     private var _isFinished: Bool = false
     private var _didStart: (() -> Void)?
     private var _didFinish: ((Error?) -> Void)?
+    private var _didCancel: (() -> Void)?
     private var _didReceiveHTTPRequestError: ((Error) -> Void)?
 }

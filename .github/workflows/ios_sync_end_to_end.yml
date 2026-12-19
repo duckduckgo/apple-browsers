@@ -8,15 +8,26 @@ on:
   schedule:
     - cron: '0 1 * * *' # run at 1 AM UTC
   workflow_dispatch:
+    inputs:
+      run_native_sync_migration:
+        description: Run the opt-in Flow 01-06 XCUITest migration slice
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       branch:
         description: "Branch name"
         required: false
         type: string
+      run_native_sync_migration:
+        description: Run the opt-in Flow 01-06 XCUITest migration slice
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-ios-sync-end-to-end
+  group: ${{ github.workflow }}-${{ github.ref }}-ios-sync-${{ inputs.run_native_sync_migration == true && 'native' || 'maestro' }}
   cancel-in-progress: true
 
 jobs:
@@ -24,6 +35,11 @@ jobs:
     name: Build for Sync End To End Tests
     runs-on: ["image:osx-27-edge", general-purpose]
     timeout-minutes: 30
+
+    outputs:
+      native-test-ios-version: ${{ steps.select-simulator.outputs.runtime-version }}
+      native-test-runtime-id: ${{ steps.native-sync-runtime.outputs.runtime-id }}
+      source-commit: ${{ steps.checkout.outputs.commit }}
 
     env:
       RUNS_ON: image:osx-27-edge,general-purpose
@@ -35,6 +51,7 @@ jobs:
         ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
 
     - name: Check out the code
+      id: checkout
       uses: actions/checkout@v6
       with:
         submodules: recursive
@@ -76,6 +93,23 @@ jobs:
       with:
         preferred-versions: "26.5"
 
+    - name: Resolve native Sync migration iOS runtime identifier
+      if: inputs.run_native_sync_migration == true
+      id: native-sync-runtime
+      env:
+        IOS_RUNTIME_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
+      run: |
+        set -euo pipefail
+        runtime_id=$(xcrun simctl list runtimes --json | jq -er --arg version "$IOS_RUNTIME_VERSION" '
+          [.runtimes[] | select(.isAvailable == true and (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")) and .version == $version)] as $matches
+          | if ($matches | length) == 1 then $matches[0].identifier
+            else error("Expected one exact iOS runtime for the selected version") end')
+        if [[ -z "$runtime_id" ]]; then
+          echo "::error::The native Sync build could not resolve one exact iOS runtime identifier."
+          exit 1
+        fi
+        echo "runtime-id=$runtime_id" >> "$GITHUB_OUTPUT"
+
     - name: Restore Xcode Compilation Cache
       if: runner.environment != 'self-hosted'
       uses: actions/cache/restore@v5
@@ -86,6 +120,7 @@ jobs:
           xcode-compilation-cache-ios-sync-e2e-
 
     - name: Build for tests
+      if: inputs.run_native_sync_migration != true
       run: |
         echo "Using iOS simulator: ${{ steps.select-simulator.outputs.ios-version }}"
         echo "Destination: ${{ steps.select-simulator.outputs.destination }}"
@@ -100,6 +135,33 @@ jobs:
           COMPILATION_CACHE_ENABLE_CACHING=YES \
           OTHER_CODE_SIGN_FLAGS=--timestamp=none \
         | tee xcodebuild.log
+
+    - name: Build native Sync migration tests
+      if: inputs.run_native_sync_migration == true
+      run: |
+        set -o pipefail && xcodebuild build-for-testing \
+          -scheme "iOS UI Tests" \
+          -testPlan "UI Tests" \
+          -destination "${{ steps.select-simulator.outputs.destination }}" \
+          -derivedDataPath "DerivedData" \
+          -skipPackagePluginValidation \
+          -skipMacroValidation \
+          ONLY_ACTIVE_ARCH=NO \
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) SYNC_MIGRATION_TESTS SYNC_ACCOUNT_CREATION_FLOW01_TESTS SYNC_LOGIN_FLOW02_TESTS SYNC_RECOVERY_FLOW03_TESTS SYNC_ACCOUNT_DELETION_FLOW06_TESTS' \
+          OTHER_CODE_SIGN_FLAGS=--timestamp=none \
+        | tee -a xcodebuild.log
+
+    - name: Package native Sync migration tests
+      if: inputs.run_native_sync_migration == true
+      run: tar -czf sync-ui-test-build-products.tar.gz -C DerivedData Build/Products
+
+    - name: Store native Sync migration test products
+      if: inputs.run_native_sync_migration == true
+      uses: actions/upload-artifact@v6
+      with:
+        name: duckduckgo-ios-sync-ui-tests
+        path: iOS/sync-ui-test-build-products.tar.gz
+        retention-days: 1
 
     - name: Compute Compilation Cache hash
       if: github.ref == 'refs/heads/main'
@@ -120,6 +182,7 @@ jobs:
         key: xcode-compilation-cache-ios-sync-e2e-${{ steps.compilation-cache-hash.outputs.hash }}
 
     - name: Report job duration
+      if: inputs.run_native_sync_migration != true
       continue-on-error: true
       uses: ./.github/actions/measure-duration
       with:
@@ -130,6 +193,7 @@ jobs:
           runner: ${{ env.RUNS_ON }}
 
     - name: Store Binary
+      if: inputs.run_native_sync_migration != true
       uses: actions/upload-artifact@v6
       with:
         name: duckduckgo-ios-app-sync
@@ -146,20 +210,25 @@ jobs:
         retention-days: 7
 
   sync-end-to-end-tests:
-    name: Sync End To End Tests
+    name: Sync End To End Tests (${{ matrix.user-mode }})
     needs: build-for-sync-end-to-end-tests
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        user-mode: ${{ fromJSON(inputs.run_native_sync_migration == true && '["internal", "production"]' || '["legacy"]') }}
+    runs-on: ${{ inputs.run_native_sync_migration == true && fromJSON('["image:osx-27-edge", "ui-tests"]') || 'macos-26' }}
 
     env:
-      RUNS_ON: macos-26 # keep this in sync with runs-on above
+      RUNS_ON: ${{ inputs.run_native_sync_migration == true && 'image:osx-27-edge,ui-tests' || 'macos-26' }}
 
     timeout-minutes: 240
 
     steps:
     - name: Check out the code
+      id: checkout
       uses: actions/checkout@v6 # Don't need submodules here as this is only for the tests folder
       with:
-        ref: ${{ inputs.branch || github.sha }}
+        ref: ${{ needs.build-for-sync-end-to-end-tests.outputs.source-commit }}
 
     - name: Print macOS version
       run: sw_vers
@@ -171,22 +240,346 @@ jobs:
         mode: start
 
     - name: Create test account for Sync and return the recovery code
+      if: inputs.run_native_sync_migration != true
       uses: duckduckgo/sync_crypto/action@chore/github-action-node24-runtime
       id: sync-recovery-code
       with:
         debug: true
 
     - name: Retrieve Binary
+      if: inputs.run_native_sync_migration != true
       uses: actions/download-artifact@v7
       with:
         name: duckduckgo-ios-app-sync
         path: iOS/DerivedData/Build/Products/Debug-iphonesimulator/DuckDuckGo.app
 
+    - name: Retrieve native Sync migration test products
+      if: inputs.run_native_sync_migration == true
+      uses: actions/download-artifact@v7
+      with:
+        name: duckduckgo-ios-sync-ui-tests
+        path: iOS
+
+    - name: Select Xcode for native Sync migration tests
+      if: inputs.run_native_sync_migration == true
+      uses: ./.github/actions/select-xcode-version
+
+    - name: Extract native Sync migration test products
+      if: inputs.run_native_sync_migration == true
+      run: |
+        mkdir -p DerivedData
+        tar -xzf sync-ui-test-build-products.tar.gz -C DerivedData
+
+    - name: Create clean Flow 01-06 simulators
+      if: inputs.run_native_sync_migration == true
+      id: native-devices
+      env:
+        IOS_VERSION: ${{ needs.build-for-sync-end-to-end-tests.outputs.native-test-ios-version }}
+        IOS_RUNTIME_ID: ${{ needs.build-for-sync-end-to-end-tests.outputs.native-test-runtime-id }}
+        USER_MODE: ${{ matrix.user-mode }}
+      run: |
+        set -euo pipefail
+        if [[ -z "$IOS_RUNTIME_ID" ]]; then
+          echo "::error::The selected runtime has no unique installed identifier."
+          exit 1
+        fi
+        runtime_matches=$(xcrun simctl list runtimes --json | jq -er --arg id "$IOS_RUNTIME_ID" --arg version "$IOS_VERSION" '
+          [.runtimes[] | select(.identifier == $id and .isAvailable == true and .version == $version)] | length')
+        if [[ "$runtime_matches" != 1 ]]; then
+          echo "::error::The exact build runtime identifier is absent or ambiguous on this runner."
+          exit 1
+        fi
+        runtime_id="$IOS_RUNTIME_ID"
+        device_type_id=$(xcrun simctl list devicetypes --json | jq -er '
+          [.devicetypes[] | select(.name == "iPhone 17")] as $matches
+          | if ($matches | length) == 1 then $matches[0].identifier
+            else error("Expected one iPhone 17 simulator device type") end')
+        simulator_udids=()
+        for flow in 01 02 03 04 05 06; do
+          udid=$(xcrun simctl create "Sync Flow $flow $USER_MODE $GITHUB_RUN_ID" "$device_type_id" "$runtime_id")
+          if [[ ! "$udid" =~ ^[[:xdigit:]-]{36}$ ]]; then
+            echo "::error::Simulator creation returned an invalid device identity."
+            exit 1
+          fi
+          printf -v "FLOW${flow}_UDID" '%s' "$udid"
+          simulator_udids+=("$udid")
+          echo "flow${flow}-udid=$udid" >> "$GITHUB_OUTPUT"
+        done
+        if [[ $(printf '%s\n' "${simulator_udids[@]}" | sort -u | wc -l | tr -d ' ') != 6 ]]; then
+          echo "::error::Each Sync flow requires a distinct fresh simulator."
+          exit 1
+        fi
+        echo "Created six distinct clean simulator destinations for ordered Sync flows."
+
+    - name: Checkout Sync fixture generator
+      if: inputs.run_native_sync_migration == true
+      uses: actions/checkout@v6
+      with:
+        repository: duckduckgo/sync_crypto
+        ref: c95bb934e3b7ec99efcd3e5e6fe1f9ca16c92738
+        path: iOS/sync_crypto
+
+    - name: Set up Node for Sync fixture generator
+      if: inputs.run_native_sync_migration == true
+      uses: actions/setup-node@v5
+      with:
+        node-version: 24.22.1
+
+    - name: Keep Sync fixture keys out of child process arguments
+      if: inputs.run_native_sync_migration == true
+      run: node scripts/patch-sync-crypto-stdin.js
+
+    - name: Run native Sync migration tests
+      if: inputs.run_native_sync_migration == true
+      env:
+        FLOW01_UDID: ${{ steps.native-devices.outputs.flow01-udid }}
+        FLOW02_UDID: ${{ steps.native-devices.outputs.flow02-udid }}
+        FLOW03_UDID: ${{ steps.native-devices.outputs.flow03-udid }}
+        FLOW04_UDID: ${{ steps.native-devices.outputs.flow04-udid }}
+        FLOW05_UDID: ${{ steps.native-devices.outputs.flow05-udid }}
+        FLOW06_UDID: ${{ steps.native-devices.outputs.flow06-udid }}
+        IOS_VERSION: ${{ needs.build-for-sync-end-to-end-tests.outputs.native-test-ios-version }}
+        IOS_RUNTIME_ID: ${{ needs.build-for-sync-end-to-end-tests.outputs.native-test-runtime-id }}
+        CHECKOUT_SHA: ${{ needs.build-for-sync-end-to-end-tests.outputs.source-commit }}
+        DEVICE_NAME: iPhone 17
+        DEVICE: iphone
+        USER_MODE: ${{ matrix.user-mode }}
+        TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
+      run: |
+        set -euo pipefail
+        umask 077
+        if [[ "$(git rev-parse HEAD)" != "$CHECKOUT_SHA" ]]; then
+          echo "::error::Test runner checkout does not match the source commit that produced the XCUITest artifact."
+          exit 1
+        fi
+        xctestrun_count=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' | wc -l | tr -d ' ')
+        if [[ "$xctestrun_count" != 1 ]]; then
+          echo "::error::Expected one iPhone UI test plan xctestrun, found $xctestrun_count"
+          exit 1
+        fi
+        xctestrun=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' -print -quit)
+        mkdir -p sync-flow-01 sync-flow-02 sync-flow-03 sync-flow-04 sync-flow-05 sync-flow-06 recordings
+        swiftc -parse-as-library -framework AVFoundation -framework CoreMedia \
+          -o "$RUNNER_TEMP/validate-sync-recording" scripts/validate-sync-recording.swift
+        if [[ ! -f ../scripts/run-ios-ui-tests.py ]]; then
+          echo "::error::The native UI test runner is missing."
+          exit 1
+        fi
+        xcodebuild test-without-building -xctestrun "$xctestrun" \
+          -destination "platform=iOS Simulator,id=$FLOW01_UDID" \
+          -enumerate-tests -test-enumeration-format json -test-enumeration-style flat \
+          -test-enumeration-output-path "$RUNNER_TEMP/sync-native-tests.json"
+        python3 - "$RUNNER_TEMP/sync-native-tests.json" <<'PY_CHECK'
+        import json, sys
+        from pathlib import Path
+        inventory = json.loads(Path(sys.argv[1]).read_text())
+        if inventory.get("errors"):
+            raise SystemExit("Xcode test enumeration failed")
+        expected = {
+            "SyncEndToEndUITests/testFlow01CreateDevelopmentAccountAndVerifyPersistence",
+            "SyncEndToEndUITests/testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings",
+            "SyncEndToEndUITests/testFlow03RecoverDisposableDevelopmentFixture",
+            "SyncEndToEndUITests/testFlow04SyncDataSetup",
+            "SyncEndToEndUITests/testFlow05SyncDataCheck",
+            "SyncEndToEndUITests/testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails",
+        }
+        from collections import Counter
+        found = Counter()
+        for plan in inventory["values"]:
+            for test in plan.get("enabledTests", []):
+                identifier = test.get("identifier", "")
+                if identifier.startswith("UI Tests/"):
+                    found[identifier.removeprefix("UI Tests/").removesuffix("()" )] += 1
+        missing = expected - found.keys()
+        duplicate = [selector for selector in expected if found[selector] != 1 and selector not in missing]
+        if missing or duplicate:
+            raise SystemExit("Required Sync flow selectors are not uniquely enabled")
+        PY_CHECK
+
+        recovery_code=""
+        recording_pid=""
+        recording_path=""
+        recording_is_active() {
+          local process_state
+          process_state=$(ps -p "$recording_pid" -o stat= | tr -d '[:space:]')
+          [[ -n "$process_state" && "$process_state" != Z* ]]
+        }
+        stop_recording() {
+          if [[ -n "$recording_pid" ]]; then
+            if ! recording_is_active; then
+              kill -INT "$recording_pid" 2>/dev/null || true
+              wait "$recording_pid" 2>/dev/null || true
+              recording_pid=""
+              echo "::error::Simulator video recorder exited before the flow finished"
+              return 1
+            fi
+            kill -INT "$recording_pid" 2>/dev/null || true
+            recording_exit_code=0
+            wait "$recording_pid" 2>/dev/null || recording_exit_code=$?
+            recording_pid=""
+            if [[ "$recording_exit_code" != 0 && "$recording_exit_code" != 130 ]]; then
+              echo "::error::Simulator video recorder exited with status $recording_exit_code"
+              return 1
+            fi
+          fi
+        }
+        verify_recording() {
+          local path="$1"
+          if [[ ! -s "$path" ]] || ! grep -a -q 'ftyp' "$path" || ! grep -a -q 'moov' "$path"; then
+            echo "::error::Simulator video recorder did not produce a complete MP4."
+            return 1
+          fi
+          "$RUNNER_TEMP/validate-sync-recording" "$path"
+        }
+        shutdown_simulators() {
+          stop_recording || true
+          for simulator_udid in "$FLOW01_UDID" "$FLOW02_UDID" "$FLOW03_UDID" "$FLOW04_UDID" "$FLOW05_UDID" "$FLOW06_UDID"; do
+            [ -n "$simulator_udid" ] && xcrun simctl shutdown "$simulator_udid" || true
+          done
+          recovery_code=""
+        }
+        start_recording() {
+          recording_path="$RUNNER_TEMP/${USER_MODE}-flow$1.mp4"
+          xcrun simctl io "$2" recordVideo --codec=h264 --force "$recording_path" >/dev/null 2>&1 &
+          recording_pid=$!
+          sleep 1
+          if ! recording_is_active; then
+            kill -INT "$recording_pid" 2>/dev/null || true
+            wait "$recording_pid" 2>/dev/null || true
+            recording_pid=""
+            echo "::error::Simulator video recorder exited before the flow started"
+            return 1
+          fi
+        }
+        trap shutdown_simulators EXIT
+
+        run_flow() {
+          local flow="$1" simulator_udid="$2" method="$3" test_status=0
+          xcrun simctl boot "$simulator_udid"
+          xcrun simctl bootstatus "$simulator_udid" -b
+          start_recording "$flow" "$simulator_udid"
+          (
+            cd "sync-flow-$flow"
+            export TEST_RUNNER_SYNC_TEST_ENABLE_MIGRATION_FLOWS=true
+            export TEST_RUNNER_SYNC_TEST_FRESH_DEVICE_UDID="$simulator_udid"
+            case "$flow" in
+              01)
+                export TEST_RUNNER_SYNC_TEST_ENABLE_FLOW01_ACCOUNT_CREATION=true
+                export TEST_RUNNER_SYNC_TEST_ALLOW_OWNED_ACCOUNT_DELETION=true
+                ;;
+              02)
+                export TEST_RUNNER_SYNC_TEST_ENABLE_FLOW02_LOGIN=true
+                export TEST_RUNNER_SYNC_TEST_RECOVERY_CODE="$recovery_code"
+                ;;
+              03)
+                export TEST_RUNNER_SYNC_TEST_ENABLE_FLOW03_RECOVERY=true
+                export TEST_RUNNER_SYNC_TEST_ALLOW_OWNED_ACCOUNT_DELETION=true
+                ;;
+              04)
+                export TEST_RUNNER_SYNC_TEST_RECOVERY_CODE="$recovery_code"
+                export TEST_RUNNER_SYNC_TEST_ALLOW_OWNED_LOCAL_CLEANUP=true
+                ;;
+              05) export TEST_RUNNER_SYNC_TEST_RECOVERY_CODE="$recovery_code" ;;
+              06)
+                export TEST_RUNNER_SYNC_TEST_ENABLE_FLOW06_DELETION=true
+                export TEST_RUNNER_SYNC_TEST_ALLOW_OWNED_ACCOUNT_DELETION=true
+                ;;
+              *) echo "::error::Unknown ordered Sync flow."; exit 2 ;;
+            esac
+            python3 ../../scripts/run-ios-ui-tests.py \
+              --xctestrun "../$xctestrun" \
+              --destination "platform=iOS Simulator,id=$simulator_udid" \
+              --test-class SyncEndToEndUITests \
+              --diagnostics-mode never \
+              --no-retry \
+              --selector "UI Tests/SyncEndToEndUITests/$method"
+          ) || test_status=$?
+          stop_recording
+          verify_recording "$recording_path"
+          if [[ "$test_status" -eq 0 ]]; then
+            mv "$recording_path" "recordings/${USER_MODE}-flow$flow.mp4"
+          fi
+          xcrun simctl shutdown "$simulator_udid"
+          return "$test_status"
+        }
+
+        run_flow 01 "$FLOW01_UDID" testFlow01CreateDevelopmentAccountAndVerifyPersistence
+        if ! recovery_code=$(cd sync_crypto && env INPUT_DEBUG=false 'INPUT_NO-TEARDOWN=true' node -e '
+          const actions = require("./action/github-actions.js");
+          actions.setState = () => {};
+          actions.setOutput = (name, value) => {
+            if (name === "recovery-code") process.stdout.write(value);
+          };
+          actions.setFailed = () => {
+            process.exitCode = 1;
+          };
+          actions.error = () => {};
+          console.log = () => {};
+          console.error = () => {};
+          require("./action/index.js");
+        ' 2>/dev/null); then
+          echo "::error::Sync Development fixture provisioning failed; diagnostic output was suppressed."
+          exit 1
+        fi
+        if [[ -z "$recovery_code" ]]; then
+          echo "::error::Sync Development fixture provisioning returned no recovery value."
+          exit 1
+        fi
+        echo "::add-mask::$recovery_code"
+        echo "Development fixture ready; recovery material is masked and remains in this step only."
+
+        run_flow 02 "$FLOW02_UDID" testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings
+        run_flow 03 "$FLOW03_UDID" testFlow03RecoverDisposableDevelopmentFixture
+        run_flow 04 "$FLOW04_UDID" testFlow04SyncDataSetup
+        run_flow 05 "$FLOW05_UDID" testFlow05SyncDataCheck
+        run_flow 06 "$FLOW06_UDID" testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails
+        recovery_code=""
+        unset recovery_code
+        echo "COMPLETE ordered_flows=01,02,03,04,05,06; user_mode=$USER_MODE; retries=0; recovery_material_not_recorded"
+
+    - name: Shut down native Sync migration simulators
+      if: always() && inputs.run_native_sync_migration == true
+      env:
+        FLOW01_UDID: ${{ steps.native-devices.outputs.flow01-udid }}
+        FLOW02_UDID: ${{ steps.native-devices.outputs.flow02-udid }}
+        FLOW03_UDID: ${{ steps.native-devices.outputs.flow03-udid }}
+        FLOW04_UDID: ${{ steps.native-devices.outputs.flow04-udid }}
+        FLOW05_UDID: ${{ steps.native-devices.outputs.flow05-udid }}
+        FLOW06_UDID: ${{ steps.native-devices.outputs.flow06-udid }}
+      run: |
+        for simulator_udid in "$FLOW01_UDID" "$FLOW02_UDID" "$FLOW03_UDID" "$FLOW04_UDID" "$FLOW05_UDID" "$FLOW06_UDID"; do
+          [ -n "$simulator_udid" ] && xcrun simctl shutdown "$simulator_udid" || true
+        done
+
+    - name: Upload native Sync test evidence
+      if: always() && inputs.run_native_sync_migration == true
+      uses: actions/upload-artifact@v6
+      with:
+        name: duckduckgo-ios-sync-ui-tests-${{ github.run_id }}-${{ matrix.user-mode }}
+        path: |
+          iOS/sync-flow-01/reports/*.xml
+          iOS/sync-flow-01/reports/*.meta.json
+          iOS/sync-flow-02/reports/*.xml
+          iOS/sync-flow-02/reports/*.meta.json
+          iOS/sync-flow-03/reports/*.xml
+          iOS/sync-flow-03/reports/*.meta.json
+          iOS/sync-flow-04/reports/*.xml
+          iOS/sync-flow-04/reports/*.meta.json
+          iOS/sync-flow-05/reports/*.xml
+          iOS/sync-flow-05/reports/*.meta.json
+          iOS/sync-flow-06/reports/*.xml
+          iOS/sync-flow-06/reports/*.meta.json
+          iOS/recordings/*.mp4
+        if-no-files-found: warn
+        retention-days: 7
+
     - name: Overwrite default config with sync one
+      if: inputs.run_native_sync_migration != true
       run: |
         cp ../.maestro/config-sync ../.maestro/config.yaml
 
     - name: Sync e2e tests
+      if: inputs.run_native_sync_migration != true
       id: upload
       uses: mobile-dev-inc/action-maestro-cloud@v3.0.1
       with:
@@ -204,11 +597,12 @@ jobs:
         device-model: iPhone-16
 
     - name: Reset config
+      if: always() && inputs.run_native_sync_migration != true
       run: |
         git checkout ../.maestro/config.yaml
 
     - name: Report job duration
-      if: success() || (always() && steps.upload.outcome == 'failure')
+      if: inputs.run_native_sync_migration != true && (success() || (always() && steps.upload.outcome == 'failure'))
       continue-on-error: true
       uses: ./.github/actions/measure-duration
       with:
@@ -219,14 +613,14 @@ jobs:
           runner: ${{ env.RUNS_ON }}
 
     - name: Send Status Pixel
-      if: always() && github.ref_name == 'main' && !inputs.branch
+      if: always() && github.ref_name == 'main' && !inputs.branch && inputs.run_native_sync_migration != true
       uses: ./.github/actions/send-pixel
       with:
         pixel-name: m_ci_apple_status_ios_e2e_sync_${{ steps.upload.outcome }}
 
   notify-failure:
     name: Notify on failure
-    if: ${{ always() && contains(join(needs.*.result, ','), 'failure') && github.ref_name == 'main' && !inputs.branch }}
+    if: ${{ always() && contains(join(needs.*.result, ','), 'failure') && github.ref_name == 'main' && !inputs.branch && inputs.run_native_sync_migration != true }}
     needs: [build-for-sync-end-to-end-tests, sync-end-to-end-tests]
     runs-on: ubuntu-latest
 

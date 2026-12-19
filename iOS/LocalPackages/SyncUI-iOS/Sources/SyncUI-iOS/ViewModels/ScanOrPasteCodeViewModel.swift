@@ -136,10 +136,17 @@ public class ScanOrPasteCodeViewModel: ObservableObject {
     }
 
     func scanTabAppeared() {
+        guard !isSyncMigrationUITest else { return }
         requestCameraPermissionUpFront()
     }
 
+    private var isSyncMigrationUITest: Bool {
+        ProcessInfo.processInfo.arguments.contains("isRunningUITests") &&
+            ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true"
+    }
+
     func appWillEnterForeground() {
+        guard !isSyncMigrationUITest else { return }
         requestCameraPermissionUpFront()
     }
 

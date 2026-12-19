@@ -174,6 +174,7 @@ def main():
     parser.add_argument("--test-class", required=True)
     parser.add_argument("--selector", action="append", default=[], metavar="UI Tests/Class/testMethod")
     parser.add_argument("--diagnostics-mode", choices=("default", "never"), default="never")
+    parser.add_argument("--no-retry", action="store_true", help="Run only the initial attempt for stateful test methods")
     args = parser.parse_args()
     if not re.fullmatch(IDENTIFIER, args.test_class):
         parser.error("Invalid test class")
@@ -196,7 +197,8 @@ def main():
     try:
         validate_selectors(args.selector, args.test_class)
         selected = args.selector
-        for name in ("initial", "retry"):
+        attempt_names = ("initial",) if args.no_retry else ("initial", "retry")
+        for name in attempt_names:
             path = output / name
             path.mkdir()
             command = base + ["-resultBundlePath", str(path / "TestResults.xcresult")]

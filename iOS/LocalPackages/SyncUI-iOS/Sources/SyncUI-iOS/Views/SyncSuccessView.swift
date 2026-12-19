@@ -76,6 +76,13 @@ struct SyncSuccessView: View {
             : UserText.simplifiedDeviceAddedDescription
     }
 
+    private var recoveryCodeForDisplay: String {
+        ProcessInfo.processInfo.arguments.contains("isRunningUITests") &&
+            ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true"
+            ? String(repeating: "•", count: 12)
+            : model.recoveryCode
+    }
+
     @ViewBuilder
     private var doneButton: some View {
         if #available(iOS 26.0, *) {
@@ -131,11 +138,12 @@ struct SyncSuccessView: View {
                     Text(UserText.simplifiedRecoveryCodeLabel)
                         .daxBodyRegular()
                         .foregroundColor(Color(designSystemColor: .textPrimary))
-                    Text(model.recoveryCode)
+                    Text(recoveryCodeForDisplay)
                         .font(.system(.body, design: .monospaced))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .foregroundColor(Color(designSystemColor: .textSecondary))
+                        .accessibilityIdentifier("SyncRecoveryCodeValue")
                 }
                 Spacer()
                 Button {

@@ -40,6 +40,7 @@ final class AutofillCreditCardDetailsViewController: UIViewController {
         let attributes = [NSAttributedString.Key.font: UIFont.preferredFont(forTextStyle: .headline)]
         barButtonItem.setTitleTextAttributes(attributes, for: [.normal])
         barButtonItem.setTitleTextAttributes(attributes, for: [.disabled])
+        barButtonItem.accessibilityIdentifier = "Autofill.CreditCards.Save"
         return barButtonItem
     }()
     
@@ -47,6 +48,7 @@ final class AutofillCreditCardDetailsViewController: UIViewController {
         let barButtonItem = UIBarButtonItem(barButtonSystemItem: .edit, target: self, action: #selector(toggleEditMode))
         let attributes = [NSAttributedString.Key.font: UIFont.preferredFont(forTextStyle: .headline)]
         barButtonItem.setTitleTextAttributes(attributes, for: .normal)
+        barButtonItem.accessibilityIdentifier = "Autofill.CreditCards.Details.Edit"
         return barButtonItem
     }()
     
@@ -101,7 +103,9 @@ final class AutofillCreditCardDetailsViewController: UIViewController {
             case .edit, .new:
                 saveBarButtonItem.isEnabled = viewModel.canSave
                 navigationItem.rightBarButtonItem = saveBarButtonItem
-                navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+                let cancelBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+                cancelBarButtonItem.accessibilityIdentifier = "Autofill.CreditCards.Editor.Cancel"
+                navigationItem.leftBarButtonItem = cancelBarButtonItem
                 
             case .view:
                 editBarButtonItem.isEnabled = true

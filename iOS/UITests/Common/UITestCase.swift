@@ -41,10 +41,19 @@ class UITestCase: XCTestCase {
         [:]
     }
 
+    /// Environment values forwarded to the app for this UI-test launch.
+    var additionalLaunchEnvironment: [String: String] {
+        [:]
+    }
+
     /// The launch profile sent on each app launch, including state-preserving relaunches.
     private var launchProfile: [String: Any] = [:]
 
     var launchesAppInSetUp: Bool {
+        true
+    }
+
+    var attachesFailureDiagnostics: Bool {
         true
     }
 
@@ -60,7 +69,7 @@ class UITestCase: XCTestCase {
 
     override func tearDownWithError() throws {
         defer { website = nil }
-        if (testRun?.totalFailureCount ?? 0) > 0 {
+        if attachesFailureDiagnostics, (testRun?.totalFailureCount ?? 0) > 0 {
             attachFailureDiagnostics()
         }
         app.terminate()
@@ -96,6 +105,7 @@ class UITestCase: XCTestCase {
             "-AppleLocale", "en_US",
         ]
         app.launchEnvironment = ["UITEST_MODE": "1"]
+        app.launchEnvironment.merge(additionalLaunchEnvironment) { _, classValue in classValue }
 
         launchProfile = [
             "onboardingCompleted": true,

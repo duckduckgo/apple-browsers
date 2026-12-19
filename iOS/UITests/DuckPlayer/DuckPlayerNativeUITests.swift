@@ -37,6 +37,22 @@ final class DuckPlayerNativeUITests: UITestCase {
         app.descendants(matching: .any).matching(identifier: "duckPlayerWelcomePill").firstMatch
     }
 
+    private var playerTitle: XCUIElement {
+        app.staticTexts.matching(identifier: "Duck Player").firstMatch
+    }
+
+    private var playerCloseButton: XCUIElement {
+        app.buttons.matching(identifier: "xmark").firstMatch
+    }
+
+    private var playerChevron: XCUIElement {
+        app.buttons.matching(identifier: "chevron.up").firstMatch
+    }
+
+    private var watchOnYouTubeButton: XCUIElement {
+        app.buttons.matching(identifier: watchOnYouTubeIdentifier).firstMatch
+    }
+
     private var playerPill: XCUIElement {
         app.descendants(matching: .any).matching(identifier: "Resume in Duck Player").firstMatch
     }
@@ -110,9 +126,9 @@ final class DuckPlayerNativeUITests: UITestCase {
         let welcomePillVisible = welcomePill.waitForExistence(timeout: timeout)
         XCTAssertTrue(welcomePillVisible, "Duck Player welcome pill did not appear on the YouTube page.")
         XCTAssertFalse(playerPill.exists, "The welcome pill and Duck Player resume pill should not appear together.")
-        app.buttons["duckPlayerWelcomeButton"].tapWhenHittable(in: app)
+        app.buttons.matching(identifier: "duckPlayerWelcomeButton").firstMatch.tapWhenHittable(in: app)
         assertPlayerVisible()
-        XCTAssertTrue(app.switches[watchInYouTubeIdentifier].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.switches.matching(identifier: watchInYouTubeIdentifier).firstMatch.waitForExistence(timeout: timeout))
         closePlayer()
         playerPill.tapWhenHittable(in: app)
         assertPlayerVisible()
@@ -159,9 +175,8 @@ final class DuckPlayerNativeUITests: UITestCase {
         openSerp()
         openSerpWatchResult()
         assertPlayerVisible()
-        let watchOnYouTubeButton = app.buttons[watchOnYouTubeIdentifier]
         assertWatchOnYouTubeActionVisible()
-        let chevron = app.buttons["chevron.up"]
+        let chevron = playerChevron
         chevron.tapWhenHittable(in: app)
         XCTAssertTrue(
             watchOnYouTubeButton.wait(
@@ -183,11 +198,11 @@ final class DuckPlayerNativeUITests: UITestCase {
         assertYouTubeVideoPage()
         let welcomePillVisible = welcomePill.waitForExistence(timeout: timeout)
         XCTAssertTrue(welcomePillVisible, "Duck Player welcome pill did not appear on YouTube.")
-        app.buttons["duckPlayerWelcomeButton"].tapWhenHittable(in: app)
+        app.buttons.matching(identifier: "duckPlayerWelcomeButton").firstMatch.tapWhenHittable(in: app)
         assertPlayerVisible()
-        let watchInYouTubeSwitch = app.switches[watchInYouTubeIdentifier]
+        let watchInYouTubeSwitch = app.switches.matching(identifier: watchInYouTubeIdentifier).firstMatch
         XCTAssertTrue(watchInYouTubeSwitch.waitForExistence(timeout: timeout))
-        let chevron = app.buttons["chevron.up"]
+        let chevron = playerChevron
         chevron.tapWhenHittable(in: app)
         XCTAssertTrue(
             watchInYouTubeSwitch.wait(
@@ -196,7 +211,7 @@ final class DuckPlayerNativeUITests: UITestCase {
             "The watch-on-YouTube option remained visible after collapsing Duck Player."
         )
         chevron.tapWhenHittable(in: app)
-        app.switches[watchInYouTubeIdentifier].tapWhenHittable(in: app)
+        app.switches.matching(identifier: watchInYouTubeIdentifier).firstMatch.tapWhenHittable(in: app)
         closePlayer()
         assertYouTubeVideoPage()
         openDuckPlayerSettings()
@@ -328,7 +343,7 @@ final class DuckPlayerNativeUITests: UITestCase {
     private func assertYouTubeVideoPage() {
         // YouTube's embedded video player is external page content without an app-owned accessibility identifier.
         assertYouTubeMobileDomainVisible()
-        let backButton = app.buttons["Browser.Toolbar.Button.Back"]
+        let backButton = app.buttons.matching(identifier: "Browser.Toolbar.Button.Back").firstMatch
         XCTAssertTrue(
             backButton.wait(for: NSPredicate(format: "isEnabled == true"), timeout: timeout),
             "The selected YouTube result did not navigate away from its search results page."
@@ -337,12 +352,12 @@ final class DuckPlayerNativeUITests: UITestCase {
     }
 
     private func assertWatchOnYouTubeActionVisible() {
-        let button = app.buttons[watchOnYouTubeIdentifier]
-        XCTAssertTrue(button.waitForExistence(timeout: timeout))
+        XCTAssertTrue(watchOnYouTubeButton.waitForExistence(timeout: timeout))
     }
 
     private func assertYouTubeMobileDomainVisible() {
-        let addressBar = app.searchEntry
+        let addressBar = app.browserWindow.descendants(matching: .any)
+            .matching(identifier: "searchEntry").firstMatch
         XCTAssertTrue(addressBar.waitForExistence(timeout: timeout), "Browser address bar was not visible on YouTube.")
         XCTAssertTrue(
             addressBar.wait(for: \.value, equals: youtubeMobileDomain, timeout: timeout),
@@ -351,20 +366,19 @@ final class DuckPlayerNativeUITests: UITestCase {
     }
 
     private func assertPlayerVisible() {
-        let playerTitle = app.staticTexts["Duck Player"]
         XCTAssertTrue(playerTitle.waitForExistence(timeout: timeout))
         XCTAssertEqual(playerTitle.label, "Duck Player", "The visible Duck Player title did not match the pinned shared flow.")
-        XCTAssertTrue(app.buttons["xmark"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(playerCloseButton.waitForExistence(timeout: timeout))
         let settingsButton = app.buttons.matching(identifier: "DuckPlayerOpenSettings").firstMatch
         XCTAssertTrue(
             settingsButton.waitForHittableInAppWindow(in: app, timeout: timeout),
             "Duck Player settings control was missing or unavailable."
         )
-        XCTAssertTrue(app.buttons["chevron.up"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(playerChevron.waitForExistence(timeout: timeout))
     }
 
     private func closePlayer() {
-        let closeButton = app.buttons["xmark"]
+        let closeButton = playerCloseButton
         closeButton.tapWhenHittable(in: app)
         XCTAssertTrue(
             closeButton.wait(for: NSPredicate(format: "exists == false"), timeout: timeout),

@@ -84,6 +84,10 @@ private extension WinBackOfferPresenter {
 
     @available(iOS 16.0, *)
     func customDetentsHeightFor(context: UISheetPresentationControllerDetentResolutionContext) -> CGFloat? {
-        500
+        // Above Extra Large the content outgrows the usual height: use the full height, so the content has room to scroll.
+        if context.containerTraitCollection.preferredContentSizeCategory > .extraLarge {
+            return context.maximumDetentValue
+        }
+        return 500
     }
 }

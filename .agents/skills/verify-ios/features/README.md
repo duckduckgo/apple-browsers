@@ -39,6 +39,13 @@ so the steps can be ported to Swift from this map when the app's XCUITest UI tes
 - When a locator is ambiguous, pick with `nth=` only after checking `find` output; the iPad tab bar and switcher
   expose the same tab label twice and one copy is covered.
 - Pixel names end in `_ios_phone` or `_ios_tablet`: use `ios.form_factor`.
+- In Settings, tapping a switch's labelled row often changes nothing. Tap the switch inside it (the row's `id=` with
+  `label=""`, or `role=switch label="" nth=…` after checking `find`). Read its state from the labelled row:
+  `ios.get` returns `"1"` or `"0"`.
+- Pair every absence check with a check that something is there. A lock screen or a sheet over the app hides
+  everything, so `expect_hidden` and `expect_no_pixel` alone pass when the app never got where the proof thinks.
+- Before calling a path impossible to drive, search `lib/verify_ios/steps.py` and the other maps. System sheets
+  (`unlock_device`), links from outside the app (`ios.open_link`) and leaving the app (`ios.home`) already have steps.
 - The address bar and toolbar are Liquid Glass: they take their tint from the content underneath, so in dark mode
   they only look dark over a dark page. The fixture page follows the system appearance for that reason.
 
@@ -81,6 +88,9 @@ before a proof uses a step, and update it when you change one.
   "Got it! I’ll skip the other tips." dialog (example t14).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
+- [Return after inactivity](./return-after-inactivity.md): a New Tab Page with the Return to card or the last used
+  tab after the user was away past a threshold; the After Inactivity settings, defaults by device and install, and
+  cold launches (example t21).
 - [Toolbar](./toolbar.md) covers navigation, Fire, the tab switcher, the browsing menu, and iPhone customization (example t18).
 
 ## Worked examples
@@ -93,3 +103,5 @@ reads history and storage before and after. t13 backs up and manages Sync on the
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
+t21 leaves the app with Home and comes back below and past the inactivity threshold, with pixels and a wide event
+([return after inactivity](return-after-inactivity.md)).

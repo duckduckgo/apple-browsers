@@ -123,7 +123,7 @@ def run(ios):
     ios.expect_wide_event("data-clearing", status="SUCCESS")
 ```
 
-`examples/` shows how to drive the harness (t1–t14, listed in [features/](features/README.md)); start from the closest.
+`examples/` shows how to drive the harness (listed in [features/](features/README.md)); start from the closest.
 
 **Starting state:** `PROFILE` takes [launch profile keys](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys)
 ([rules](features/shared-steps.md#starting-state-profile)). Prefer a key to tapping through Settings or the Debug menu.
@@ -136,7 +136,8 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
 - **Target:** `ios.target` is the exact target key. `ios.device` stays `"iphone"` or `"ipad"` for layout checks.
   `ios.form_factor` stays `"phone"` or `"tablet"` for pixel names.
 - **Act:** `tap`, `long_press`, `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
-  `alert("accept", button=)` (an alert with more than two buttons needs `button=`).
+  `alert("accept", button=)` (an alert with more than two buttons needs `button=`), `home`, `activate`, `open_link`
+  (see `leave_and_return` in shared steps).
 - **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
   `snapshot()`, `focused()`, `url()` (fails when the tab shows no web page), `page_url()` (None then), `eval(js)`,
   `handles()`.
@@ -152,7 +153,7 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
   full battery and signal). Each is undone after the proof and recorded per device in the manifest and report.
   The app always launches in en-US (`-AppleLanguages (en) -AppleLocale en_US`), because locators match English
   text; a proof that tests localization sets `LANGUAGE`, and the language and locale are recorded with the other
-  conditions. They are launch arguments for the app; the simulator's own system language is left as it is.
+  conditions. The simulator's system language is left as it is.
   `fresh_start` always begins from light mode, default text size, portrait and a live status bar, even if an earlier
   run was killed before its undo ran. Text size reaches web pages on their next load. Use these so screenshots compare
   (visual-parity needs the same conditions on both sides).
@@ -335,7 +336,7 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 | `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `steps.py`, `compare.py` (`--base`), `device.py`, `driver.py` |
 | `lib/*.sh` | runner start and running-binary sha256, called by the library |
 | `runner/` | Swift XCUITest runner, XcodeGen spec and generated project; regenerate with `cd runner && xcodegen generate` |
-| `examples/` | worked proofs t1–t14, harness examples |
+| `examples/` | worked proofs, harness examples |
 | `tests/` | `test_*.py` (no simulator), `must_fail.py` (refusals and build identity, as a proof) |
 | `fixture/` | local test pages |
 | `features/` | the feature map |

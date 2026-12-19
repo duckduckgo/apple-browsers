@@ -147,6 +147,11 @@ final class VRunner: XCTestCase {
         case "activate":
             app.activate()
             out = ["ok": app.wait(for: .runningForeground, timeout: 10), "state": app.state.rawValue]
+        case "home":
+            // Leaves the app as a user does, so it runs its background transition; terminate skips it.
+            XCUIDevice.shared.press(.home)
+            let left = app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended
+            out = ["ok": left, "state": app.state.rawValue]
         case "launch":
             app.launchArguments = body["args"] as? [String] ?? []
             app.launchEnvironment = body["env"] as? [String: String] ?? [:]

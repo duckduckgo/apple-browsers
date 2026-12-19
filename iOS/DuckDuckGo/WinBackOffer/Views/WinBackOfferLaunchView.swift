@@ -27,6 +27,7 @@ import MetricBuilder
 struct WinBackOfferLaunchView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     let closeAction: () -> Void
     let ctaAction: () -> Void
@@ -38,15 +39,30 @@ struct WinBackOfferLaunchView: View {
             Header(action: closeAction)
                 .padding(.top, Metrics.Header.verticalPadding)
                 .padding(.horizontal, Metrics.Header.horizontalPadding)
-            Content()
-                .padding(.horizontal, horizontalPadding)
-                .padding(.bottom, SheetMetrics.contentBottomPadding)
+            // Above Extra Large the sheet takes the full height (see the presenter), and the content scrolls between the
+            // pinned close button and buttons if it still doesn't fit. A scroll view takes the drag that would swipe the
+            // sheet down, so it's used only then.
+            if #available(iOS 16.0, *), dynamicTypeSize > .xLarge {
+                ViewThatFits(in: .vertical) {
+                    content(horizontalPadding: horizontalPadding)
+                    ScrollView { content(horizontalPadding: horizontalPadding) }
+                }
+            } else {
+                content(horizontalPadding: horizontalPadding)
+            }
 
             Footer(ctaAction: ctaAction, dismissAction: closeAction)
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, Metrics.Footer.verticalPadding)
         }
+        .frame(maxHeight: .infinity)
         .background(Color(designSystemColor: .surface))
+    }
+
+    private func content(horizontalPadding: CGFloat) -> some View {
+        Content()
+            .padding(.horizontal, horizontalPadding)
+            .padding(.bottom, SheetMetrics.contentBottomPadding)
     }
 }
 

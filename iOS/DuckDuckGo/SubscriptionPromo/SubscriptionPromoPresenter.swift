@@ -97,6 +97,10 @@ private extension SubscriptionPromoPresenter {
 
     @available(iOS 16.0, *)
     func customDetentsHeightFor(context: UISheetPresentationControllerDetentResolutionContext) -> CGFloat? {
+        // Above Extra Large the content outgrows the usual height: use the full height, so the content has room to scroll.
+        if context.containerTraitCollection.preferredContentSizeCategory > .extraLarge {
+            return context.maximumDetentValue
+        }
         if context.containerTraitCollection.userInterfaceIdiom == .phone {
             return 470
         } else {

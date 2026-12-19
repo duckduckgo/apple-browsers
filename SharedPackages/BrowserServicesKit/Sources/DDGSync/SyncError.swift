@@ -257,6 +257,9 @@ extension SyncError: CustomNSError {
             return [NSUnderlyingErrorKey: underlyingError]
         case .failedToDecodeSecureStoreData(let error):
             return [NSUnderlyingErrorKey: error]
+        case .unexpectedStatusCode(let statusCode):
+            let underlyingError = NSError(domain: "HTTPStatusCode", code: statusCode)
+            return [NSUnderlyingErrorKey: underlyingError]
         default:
             return [:]
         }

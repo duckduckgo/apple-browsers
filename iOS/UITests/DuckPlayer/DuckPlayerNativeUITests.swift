@@ -149,7 +149,8 @@ final class DuckPlayerNativeUITests: UITestCase {
         openYouTubeSearch()
         openYouTubeVideo()
         assertPlayerVisible()
-        app.buttons["DuckPlayerOpenSettings"].tapWhenHittable(in: app)
+        let settingsButton = app.buttons.matching(identifier: "DuckPlayerOpenSettings").firstMatch
+        settingsButton.tapWhenHittable(in: app)
         XCTAssertTrue(app.images["SettingsDuckPlayerHero"].waitForExistence(timeout: timeout))
     }
 
@@ -354,7 +355,11 @@ final class DuckPlayerNativeUITests: UITestCase {
         XCTAssertTrue(playerTitle.waitForExistence(timeout: timeout))
         XCTAssertEqual(playerTitle.label, "Duck Player", "The visible Duck Player title did not match the pinned shared flow.")
         XCTAssertTrue(app.buttons["xmark"].waitForExistence(timeout: timeout))
-        XCTAssertTrue(app.buttons["DuckPlayerOpenSettings"].waitForExistence(timeout: timeout))
+        let settingsButton = app.buttons.matching(identifier: "DuckPlayerOpenSettings").firstMatch
+        XCTAssertTrue(
+            settingsButton.waitForHittableInAppWindow(in: app, timeout: timeout),
+            "Duck Player settings control was missing or unavailable."
+        )
         XCTAssertTrue(app.buttons["chevron.up"].waitForExistence(timeout: timeout))
     }
 

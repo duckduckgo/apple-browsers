@@ -133,7 +133,6 @@ protocol AppSettings: AnyObject, OnboardingDebugAppSettings {
     var cookiePopupPreference: CookiePopupPreference { get set }
 
     var crashCollectionOptInStatus: CrashCollectionOptInStatus { get set }
-    var crashCollectionShouldRevertOptedInStatusTrigger: Int { get set }
     
     // Legacy DuckPlayer
     var duckPlayerMode: DuckPlayerMode { get set }

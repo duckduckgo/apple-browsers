@@ -61,7 +61,8 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
   key, and clicking the page takes that away. Press its buttons by AX id, or test the keys explicitly with the
   popover's window key. A popover that also answers keys from the browser window says so in its feature file.
 - **Menus.** `click` the control that opens a menu, then `click` or `press` the item by its AX id. `key` sends the
-  item's key equivalent instead, which is a different entry point: name the one you proved.
+  item's key equivalent instead, which is a different entry point: name the one you proved. A submenu whose item has
+  its own action (More options → Duck.ai) opens on `hover`; a click runs the item's action instead.
 
 ## File contract
 
@@ -82,7 +83,7 @@ Keep implementation details out; name user paths, stable handles, required state
 
 - Duck.ai
   - [Full tab](./duck-ai-tab.md): Duck.ai at duck.ai in a tab, opened from menus, the tab bar or the address bar's
-    Duck.ai mode (example `t6_duckai_tab`).
+    Duck.ai mode, and Import Chats… (examples `t6_duckai_tab`, `t17_duckai_import_chats`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
 - Onboarding

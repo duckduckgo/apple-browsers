@@ -373,6 +373,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         aiChatTabManaging: windowControllersManager,
         entryPointReporter: AIChatEntryPointReporter(sourceHandler: aiChatConversationSourceHandler)
     )
+    /// The one action every chat import entry point calls.
+    private(set) lazy var aiChatImportAction: AIChatImportOpening = AIChatImportAction(
+        featureFlagger: featureFlagger,
+        aiChatMenuConfiguration: aiChatMenuConfiguration,
+        tabOpener: aiChatTabOpener
+    )
     /// App-scoped mailbox that carries the surface that opened a Duck.ai chat to the conversation pixels.
     /// Open surfaces stamp it via `NSApp.delegateTyped.aiChatConversationSourceHandler`; the user-script
     /// handler is injected the same instance.
@@ -578,6 +584,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     private(set) lazy var extensionsAddressBarPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
+
+    @MainActor
+    private(set) lazy var extensionsAutofillDropdownPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
 
     /// Each extensions promo needs its own: an instance tracks a single showing.
     @MainActor
@@ -1914,7 +1923,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             extensionsPasswordSettingsPromoDelegate: extensionsPasswordSettingsPromoDelegate,
             extensionsImportFlowPromoDelegate: extensionsImportFlowPromoDelegate,
             extensionsPasswordsEmptyStatePromoDelegate: extensionsPasswordsEmptyStatePromoDelegate,
-            extensionsAddressBarPromoDelegate: extensionsAddressBarPromoDelegate
+            extensionsAddressBarPromoDelegate: extensionsAddressBarPromoDelegate,
+            extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate
         )
         promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)
         NotificationCenter.default.post(name: .promoServiceAppLaunched, object: nil)

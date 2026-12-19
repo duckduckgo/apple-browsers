@@ -49,7 +49,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
                                                   suggestionLoading: suggestionLoadingMock,
                                                   historyProvider: historyProviderMock,
                                                   bookmarkProvider: bookmarkProviderMock,
-                                                  featureFlagger: featureFlagger,
                                                   burnerMode: .regular,
                                                   isUrlIgnored: { _ in false })
         suggestionContainerViewModel = SuggestionContainerViewModel(
@@ -113,7 +112,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
         let suggestionContainer = SuggestionContainer(
             historyProvider: HistoryProviderMock(),
             bookmarkProvider: SuggestionsBookmarkProvider(bookmarkManager: MockBookmarkManager()),
-            featureFlagger: featureFlagger,
             burnerMode: .regular,
             isUrlIgnored: { _ in false }
         )
@@ -155,7 +153,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
         let suggestionContainer = SuggestionContainer(
             historyProvider: HistoryProviderMock(),
             bookmarkProvider: SuggestionsBookmarkProvider(bookmarkManager: MockBookmarkManager()),
-            featureFlagger: featureFlagger,
             burnerMode: .regular,
             isUrlIgnored: { _ in false }
         )
@@ -411,7 +408,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
                                                   suggestionLoading: suggestionLoadingMock,
                                                   historyProvider: historyProviderMock,
                                                   bookmarkProvider: bookmarkProviderMock,
-                                                  featureFlagger: featureFlagger,
                                                   burnerMode: .regular,
                                                   isUrlIgnored: { _ in false })
         suggestionContainerViewModel = SuggestionContainerViewModel(
@@ -622,7 +618,7 @@ extension SuggestionContainerViewModelTests {
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
     }
 
-    func testWhenThePromoOffersTheMatchedPasswordManager_ThenThePromoRowCarriesTheBrowserItWasDetectedIn() async throws {
+    func testWhenTheDetectedBrowserChanges_ThenTheSamePasswordManagerStaysSelected() async throws {
         let decider = MockPasswordManagerPromoOfferDecider()
         let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher())
         let onePassword = try makeViewModel(extensionsPromo: extensionsPromo)
@@ -632,7 +628,13 @@ extension SuggestionContainerViewModelTests {
 
         loadSuggestions()
 
-        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoRow, .passwordManagerPromo(onePassword, detectedIn: .chrome))
+        suggestionContainerViewModel.selectNextIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, .passwordManagerPromo(onePassword))
+
+        decider.offer = .install(onePassword, detectedIn: .firefox)
+        extensionsPromo.refreshOffer()
+
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, .passwordManagerPromo(onePassword))
     }
 
     private func loadSuggestions(_ result: SuggestionResult = .phrases("1password", "1password login")) {
@@ -668,7 +670,7 @@ extension SuggestionContainerViewModelTests {
     private func setUpPromo() throws -> (ExtensionsPromoDelegate, SuggestionRowContent) {
         let promo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher())
         let listing = try makeViewModel(extensionsPromo: promo)
-        return (promo, .passwordManagerPromo(listing, detectedIn: nil))
+        return (promo, .passwordManagerPromo(listing))
     }
 
     @discardableResult

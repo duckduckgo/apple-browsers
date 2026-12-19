@@ -30,6 +30,7 @@ IDS = {
 # The tab switcher ships in two layouts that alternate between runs.
 NEW_TAB = ['role=button label="New Tab"', 'label="Add 24"']
 DONE = ["id=TabSwitcher.Button.Done", 'role=button label="Done"']
+SETTINGS_DONE = "id=Settings.Button.Done"
 FIXTURE_TAB = 'label="Open \\"verify-ios fixture\\" at 127.0.0.1" nth=0'
 
 
@@ -56,22 +57,34 @@ ONBOARDING = {
 # Only fresh_start sets these: check rejects them in a proof's PROFILE.
 ONBOARDING_KEYS = frozenset(k for start in ONBOARDING.values() for k in start)
 # What each onboarding start shows first, once the intro's typing animation has finished: the button's key in the
-# app's Localizable.strings, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
+# app's Localizable table, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
 ONBOARDING_INTRO = {"newUser": "onboarding.intro.cta", "returningUser": "onboarding.intro.cta.skip",
                     "returningUserRestore": "onboarding.restore.prompt.restore.cta"}
-STRINGS = "iOS/DuckDuckGo/UserInterfaceResources"
+CATALOG = "iOS/DuckDuckGo/UserInterfaceResources/Localizable.xcstrings"
 
 
 def app_string(key, language="en"):
-    """The app's text for a Localizable.strings `key` in `language`: from the built app when there is one, else from
-    this checkout's sources. Falls back to English when the language has no strings file."""
+    """The app's text for a Localizable `key` in `language`: from the built app's compiled strings when there is one,
+    else from this checkout's String Catalog. Falls back to English when the language has no translation."""
+    catalog = None
     for lang in dict.fromkeys([language, language.split("-")[0], "en"]):
-        for path in (f"{env.APP}/{lang}.lproj/Localizable.strings", f"{env.ROOT}/{STRINGS}/{lang}.lproj/Localizable.strings"):
+        path = f"{env.APP}/{lang}.lproj/Localizable.strings"
+        if os.path.exists(path):
+            p = env.run(["plutil", "-convert", "json", "-o", "-", path])
+            strings = json.loads(p.stdout) if p.returncode == 0 else {}
+            if key in strings:
+                return strings[key]
+        if catalog is None:
+            path = f"{env.ROOT}/{CATALOG}"
+            catalog = {}
             if os.path.exists(path):
-                p = env.run(["plutil", "-convert", "json", "-o", "-", path])
-                strings = json.loads(p.stdout) if p.returncode == 0 else {}
-                if key in strings:
-                    return strings[key]
+                with open(path, encoding="utf-8") as f:
+                    catalog = json.load(f).get("strings", {})
+        unit = catalog.get(key, {}).get("localizations", {}).get(lang, {}).get("stringUnit", {})
+        if unit.get("value"):
+            return unit["value"]
+        if lang == "en" and key in catalog and "en" not in catalog[key].get("localizations", {}):
+            return key
     raise Failed(f"no app string {key!r} for language {language!r}")
 
 
@@ -575,9 +588,9 @@ def open_settings(ios):
     dismiss_address_bar(ios)
     ios.tap(BROWSING_MENU[ios.device])
     ios.tap('role=button label="Settings"')
-    if not ios.exists('role=button label="Done"', 5):
+    if not ios.exists(SETTINGS_DONE, 5):
         ios.tap('role=button label="Settings"')
-    ios.wait('role=button label="Done"', "visible", 10)
+    ios.wait(SETTINGS_DONE, "visible", 10)
 
 
 def open_sync_settings(ios):
@@ -679,13 +692,13 @@ def close_settings(ios):
         if not ios.exists("id=BackButton", 1):
             break
         ios.tap("id=BackButton")
-    ios.wait('role=button label="Done"', "visible", 10)
+    ios.wait(SETTINGS_DONE, "visible", 10)
     try:
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     except Failed as e:
         if runner_code(e) != "MATCHES_CHANGED":
             raise
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     ios.wait("id=searchEntry", "exists", 10)
 
 

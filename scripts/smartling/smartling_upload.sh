@@ -28,12 +28,11 @@ echo "Uploading translations for platform: $PLATFORM"
 echo "Job name: $JOB_NAME"
 
 if [ "$PLATFORM" = "iOS" ]; then
-	# Upload iOS files (XLIFF and stringsdict)
+	# Upload iOS files (one String Catalog per catalog)
 	echo "Uploading iOS files..."
 	output=$(./scripts/smartling/loc_tool.sh upload \
 			--job-name "$JOB_NAME" \
-			--files ./iOS/scripts/assets/loc/en.xcloc/Localized\ Contents/en.xliff \
-				./iOS/DuckDuckGo/UserInterfaceResources/en.lproj/Localizable.stringsdict 2>&1) || upload_failed=1
+			--files ./iOS/scripts/assets/loc/catalogs/*.xcstrings 2>&1) || upload_failed=1
 elif [ "$PLATFORM" = "macOS" ]; then
 	# Upload macOS files (one String Catalog per catalog)
 	echo "Uploading macOS files..."

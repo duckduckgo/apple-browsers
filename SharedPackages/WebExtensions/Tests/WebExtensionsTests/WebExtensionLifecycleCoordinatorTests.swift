@@ -763,7 +763,8 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     @MainActor func syncEmbeddedExtensions(enabledTypes: Set<DuckDuckGoWebExtensionType>) async {
         begin(.sync(enabledTypes)); try? await Task.sleep(for: opDelay); end(.sync(enabledTypes))
     }
-    func unloadAllExtensions() {
+    func unloadAllExtensions() {}
+    func unloadEmbeddedExtensions() {
         begin(.unload); end(.unload)
     }
 

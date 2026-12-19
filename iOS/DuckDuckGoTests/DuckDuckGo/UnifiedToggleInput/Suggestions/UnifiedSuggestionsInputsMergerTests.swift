@@ -120,4 +120,14 @@ final class UnifiedSuggestionsInputsMergerTests: XCTestCase {
         XCTAssertFalse(i.resultsPending)
         XCTAssertFalse(i.hasFavorites) // search facts never leak into aichat
     }
+
+    func test_aichat_blank_withWelcome_resolvesTheWelcomeEvenWithRecents() {
+        let i = Merger.merge(
+            mode: .aiChat, text: "",
+            hasUserInteractedWithText: false,
+            search: .init(hasFavorites: false, hasMessages: false),
+            duckAI: .init(hasRecents: true, settled: true),
+            duckAIEmptyState: .welcome)
+        XCTAssertEqual(UnifiedSuggestionsContentResolver.resolve(i, previous: nil), .duckAIWelcome)
+    }
 }

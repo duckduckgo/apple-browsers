@@ -56,6 +56,7 @@ enum IOSLaunchSettings {
         var statistics: StatisticsUserDefaults
         /// The app's key-value file store, opened only when a key writes to it.
         var appKeyValueStore: () throws -> ThrowingKeyValueStoring
+        var domainsProtectionStore: DomainsProtectionStore
     }
 
     static func make(_ dependencies: Dependencies) -> LaunchSettings {
@@ -80,7 +81,8 @@ enum IOSLaunchSettings {
                         statistics: dependencies.statistics,
                         customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
                         appKeyValueStore: dependencies.appKeyValueStore,
-                        keyValueStore: dependencies.keyValueStore)
+                        keyValueStore: dependencies.keyValueStore,
+                        domainsProtectionStore: dependencies.domainsProtectionStore)
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )
     }

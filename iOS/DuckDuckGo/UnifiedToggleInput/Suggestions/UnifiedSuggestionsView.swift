@@ -27,6 +27,7 @@ struct UnifiedSuggestionsView: View {
 
     @ObservedObject var viewModel: UnifiedSuggestionsViewModel
     let isAddressBarAtBottom: Bool
+    var placesEscapeHatchAboveInput = false
     let favoritesPresentation: FocusedFavoritesPresentation
     var usesScrollableEscapeHatch = true
     var usesRedesignedNewTabPageLayout = false
@@ -85,6 +86,10 @@ struct UnifiedSuggestionsView: View {
                      isVisible: showsRedesignedSearchModules)
     }
 
+    private var showsRecentChatsList: Bool {
+        usesScrollableEscapeHatch && mode == .aiChat && !viewModel.content.isDuckAIWelcome
+    }
+
     /// The active typing states (the search / duck.ai suggestion lists); recents and empty states aren't.
     private var isTypingList: Bool {
         if case .list(let kind) = viewModel.content { return kind == .search || kind == .duckAI }
@@ -99,11 +104,14 @@ struct UnifiedSuggestionsView: View {
             listLayer
             if usesRedesignedNewTabPageLayout {
                 RedesignedFocusedSearchModulesView(embeddedModules: embeddedModules,
-                                                   recentChats: usesScrollableEscapeHatch && mode == .aiChat ? viewModel.listViewModel(for: .recents) : nil,
+                                                   recentChats: showsRecentChatsList ? viewModel.listViewModel(for: .recents) : nil,
                                                    escapeHatch: escapeHatch,
                                                    showsEscapeHatch: showsFocusedLayerEscapeHatch,
                                                    syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,
                                                    isAddressBarAtBottom: isAddressBarAtBottom,
+                                                   placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
+                                                   isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
+                                                   cardRide: viewModel.cardRide,
                                                    contentTopInset: viewModel.contentTopInset,
                                                    usesScrollableEscapeHatch: usesScrollableEscapeHatch,
                                                    // The hidden hatch has no logo to place, so it reports no geometry.
@@ -129,7 +137,24 @@ struct UnifiedSuggestionsView: View {
                     .transition(.identity)
                     .modifier(FocusedContentDismissFade(isFadingOut: usesScrollableEscapeHatch && viewModel.isFadingOut))
             }
+            if viewModel.content.isDuckAIWelcome && !viewModel.isFireTab {
+                duckAIWelcome
+            }
         }
+    }
+
+    /// Stacks the page's sections, the escape hatch included, above a bottom card, whichever page sits behind.
+    private var duckAIWelcome: some View {
+        DuckAIWelcomeStackView(syncPromo: syncPromo,
+                               messagesModel: favoritesPresentation.viewController?.messagesModel,
+                               escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
+                               showsEscapeHatch: showsFocusedLayerEscapeHatch,
+                               isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
+                               usesRedesignedEscapeHatch: usesRedesignedNewTabPageLayout,
+                               inputBottomClearance: viewModel.inputBottomClearance,
+                               welcomeBand: viewModel.welcomeBand,
+                               cardRide: viewModel.cardRide)
+            .modifier(FocusedContentDismissFade(isFadingOut: viewModel.isFadingOut))
     }
 
     /// Favorites wait for a logo leaving on a mode switch to fade out; otherwise they show and hide at once,

@@ -97,8 +97,8 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866710727484
     case duckPlayerOpenInNewTab
 
-    // Duckplayer 'Native' UI
-    // https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866710146121
+    /// Duckplayer 'Native' UI
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866710146121
     case duckPlayerNativeUI
 
 
@@ -127,6 +127,7 @@ public enum FeatureFlag: String {
     case dbpCustomWebViewUserAgent
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1212843034975366
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221377067904128
     case dbpOptOutRetryError96Hours
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217396600005661
@@ -134,9 +135,6 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220132297723303
     case dbpEmailOptOut
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866711635701
-    case crashReportOptInStatusResetting
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866706505415
     case syncSeamlessAccountSwitching
@@ -276,9 +274,6 @@ public enum FeatureFlag: String {
     ///  https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866712760360
     case syncCreditCards
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866613993355
-    case unifiedURLPredictor
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220345796572420
     case debounceLogic2026
 
@@ -330,7 +325,8 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213998785377466?focus=true
     case dataImportNewUI
 
-    // https://app.asana.com/1/137249556945/project/414709148257752/task/1212395110448661?focus=true
+    /// https://app.asana.com/1/137249556945/project/414709148257752/task/1212395110448661?focus=true
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1212360510346630
     case appRatingPrompt
 
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1211652685709102?focus=true
@@ -447,6 +443,14 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/0/0/1220262271015348/f
     case unifiedToggleInputSimplifiedPromptBox
 
+    /// With the address bar at the top, moves the focused input card above the keyboard in Duck.ai mode (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomForTopBar
+
+    /// With the Duck.ai card above the keyboard under a top address bar, Return adds a new line instead of a floating key (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomEnterInsertsNewline
+
     /// Controls the attachment privacy disclosure in Duck.ai on iPad.
     /// https://app.asana.com/1/137249556945/task/1218992416130371
     case aiChatAttachmentPrivacyIPad
@@ -459,6 +463,7 @@ public enum FeatureFlag: String {
     case tabSwitcherTrackerCount
 
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1213076120133808?focus=true
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213336304802675
     case showNTPAfterIdleReturn
 
     /// Routes the App Store rating prompt through the Promo Queue.
@@ -617,7 +622,7 @@ public enum FeatureFlag: String {
 
     /// Rolls out the redesigned New Tab Page to brand-new installs, separately from existing users. On by default, so it can only be turned off remotely.
     /// Not locally overridable: a `newTabPageRedesign` override chooses the New Tab Page for new installs too.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221637719725638
     case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215169783702336
@@ -757,6 +762,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221092243597287
     case aiChatDefaultModelNudge
 
+    /// Duck.ai input footer explains attachments and page reads that can't be used instead of dropping them.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221633564205484
+    case aiChatPageContextErrors
+
     /// Single-tab burn removes the memory cache in the background instead of waiting on every web view.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219780456623039?focus=true
     case deferredMemoryCacheDelete
@@ -865,6 +874,12 @@ extension FeatureFlag: FeatureFlagDescribing {
         case treatment
     }
 
+    /// Cohorts for the `unifiedToggleInputDuckAIAtBottomForTopBar` ABN test.
+    public enum UnifiedToggleInputDuckAIAtBottomForTopBarCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
     /// Cohorts for the `blankFrameOptimizations` ABN test.
     public enum BlankFrameOptimizationsCohort: String, FeatureFlagCohortDescribing {
         case control
@@ -964,8 +979,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(DBPSubfeature.extractedProfileRefresh), supportsLocalOverriding: true)
         case .dbpEmailOptOut:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(DBPSubfeature.emailOptOut))
-        case .crashReportOptInStatusResetting:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.crashReportOptInStatusResetting), supportsLocalOverriding: false)
         case .syncSeamlessAccountSwitching:
             Config(source: .remoteReleasable(SyncSubfeature.seamlessAccountSwitching), supportsLocalOverriding: false)
         case .maliciousSiteProtection:
@@ -1056,8 +1069,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncCreditCards))
         case .debounceLogic2026:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.debounceLogic2026))
-        case .unifiedURLPredictor:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.unifiedURLPredictor))
         case .vpnMenuItem:
             Config(source: .remoteReleasable(PrivacyProSubfeature.vpnMenuItem))
         case .vpnStrictRoutingToggle:
@@ -1169,6 +1180,12 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.newChatHints))
         case .unifiedToggleInputSimplifiedPromptBox:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputSimplifiedPromptBox))
+        case .unifiedToggleInputDuckAIAtBottomForTopBar:
+            Config(defaultValue: .internalOnlyWithCohort(UnifiedToggleInputDuckAIAtBottomForTopBarCohort.treatment),
+                   source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputDuckAIAtBottomForTopBar),
+                   cohortType: UnifiedToggleInputDuckAIAtBottomForTopBarCohort.self)
+        case .unifiedToggleInputDuckAIAtBottomEnterInsertsNewline:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline))
         case .aiChatAttachmentPrivacyIPad:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.iPadAttachmentPrivacy))
         case .freeTrialConversionWideEvent:
@@ -1349,6 +1366,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.newChatDefaultModel))
         case .aiChatDefaultModelNudge:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.defaultModelNudge))
+        case .aiChatPageContextErrors:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), supportsLocalOverriding: true)
         case .deferredMemoryCacheDelete:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.deferredMemoryCacheDelete))
         case .idleReturnNewTabPageAtLaunch:

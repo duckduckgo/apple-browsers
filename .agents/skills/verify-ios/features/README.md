@@ -82,6 +82,8 @@ before a proof uses a step, and update it when you change one.
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
 - [Toolbar](./toolbar.md) covers navigation, Fire, the tab switcher, the browsing menu, and iPhone customization (example t18).
+- [VPN](./vpn.md): the DuckDuckGo VPN screen, its location and settings, under the simulated subscription; turning
+  it on is blocked (example t19).
 
 ## Worked examples
 
@@ -93,3 +95,4 @@ reads history and storage before and after. t13 backs up and manages Sync on the
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
+t19 opens the VPN screen and flips a VPN setting ([VPN](vpn.md)).

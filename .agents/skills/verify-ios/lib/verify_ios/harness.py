@@ -678,7 +678,8 @@ def profile_problem(profile):
     if needs and flat.get("internalUser") is not True:
         return f'{", ".join(needs)} needs "internalUser": true in the same profile; the app rejects it otherwise'
     if "internalUser" in flat and not needs:
-        return ("set internalUser only with a key that needs it (privacyConfigURL or debug.configURLs.<name>): proofs "
+        return ("set internalUser only with a key that needs it (privacyConfigURL, debug.configURLs.<name> or "
+                "debug.subscription.<name>): proofs "
                 "run in UI-test mode, which covers flags without making the user internal")
     return None
 

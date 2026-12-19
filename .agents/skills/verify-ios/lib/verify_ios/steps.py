@@ -673,6 +673,73 @@ def recover_with_code(ios, code):
                  runner=dict(code="TIMEOUT"))
 
 
+# ---------------------------------------------------------------- VPN (features/vpn.md)
+# A simulated active subscription: Settings shows the VPN row and the VPN screen opens, with no real account. The app
+# honours the key only for an internal user (iOS/DuckDuckGo/LaunchProfile/IOSLaunchSettings+Debug.swift).
+SIMULATED_ACTIVE = {"internalUser": True, "debug.subscription.simulatedState": "active"}
+
+
+def scroll_into_view(ios, locator):
+    """`ios.scroll_to`, then, if it scrolled past the target, back down one screen at a time until it shows. In
+    Settings on iPad (a shorter sheet) one swipe of `scroll_to` can carry a row from below the fold past the top."""
+    try:
+        ios.scroll_to(locator)
+        return
+    except Failed:
+        pass
+    for _ in range(12):
+        ios.swipe("down")
+        if any(m.get("hittable") for m in ios.find(locator)):
+            return
+    raise Failed(f"{locator} not reachable by scrolling either way", runner=dict(code="NOT_FOUND"))
+
+
+def tap_row(ios, locator):
+    """Taps the hittable copy of a Settings row; SwiftUI exposes two matches for one row, so a bare tap is AMBIGUOUS."""
+    matches = ios.find(locator)
+    hittable = [i for i, m in enumerate(matches) if m.get("hittable")]
+    if not hittable:
+        raise Failed(f"no hittable match for {locator}", runner=dict(code="NOT_HITTABLE", matches=matches))
+    ios.tap(f"{locator} nth={hittable[0]}")
+
+
+def tap_settings_switch(ios, label):
+    """Flips a labelled SwiftUI switch in a settings list. The labelled switch spans the whole row and a tap at its
+    centre lands on the text, which changes nothing; the control is an unlabelled switch inside the row's frame
+    (match order is not tree order, so it is picked by frame). Read the value from `role=switch label="<label>"`."""
+    matches = ios.find("role=switch")
+    row = next((m for m in matches if m.get("label") == label), None)
+    if row is None:
+        raise Failed(f"no switch labelled {label!r}", runner=dict(code="NOT_FOUND", matches=matches))
+    rx, ry, rw, rh = row["frame"]
+
+    def inside(m):
+        x, y, w, h = m["frame"]
+        return rx <= x and x + w <= rx + rw + 1 and ry <= y and y + h <= ry + rh + 1
+
+    knob = next((i for i, m in enumerate(matches) if not m.get("label") and m.get("hittable") and inside(m)), None)
+    if knob is None:
+        raise Failed(f"no unlabelled switch inside the {label!r} row", runner=dict(code="NOT_FOUND", matches=matches))
+    ios.tap(f"role=switch nth={knob}")
+
+
+def close_vpn_widget_tip(ios):
+    """Closes the VPN screen's "Add VPN Widget" tip if it shows. It can appear while the screen is open (seen on iPad
+    after coming back from VPN Location) and pushes the rows below it down mid-scroll."""
+    if ios.exists('label="Add VPN Widget"', 1):
+        ios.tap('id=xmark.circle.fill label="Close"')
+        ios.wait('label="Add VPN Widget"', "hidden", 5)
+
+
+def open_vpn(ios):
+    """Settings, then the VPN row in DuckDuckGo Subscription, to the DuckDuckGo VPN screen. Needs a subscription state
+    with the VPN entitlement (SIMULATED_ACTIVE); the row reads "VPN, Off" or "VPN, On"."""
+    open_settings(ios)
+    ios.scroll_to('role=button contains="VPN, O"')
+    tap_row(ios, 'role=button contains="VPN, O"')
+    ios.wait('contains="DuckDuckGo VPN is O"', "exists", 10)
+
+
 # ---------------------------------------------------------------- tracing (no effect outside a traced device run)
 NOT_STEPS = {"ids"}   # helpers that take `ios` but aren't a user action
 

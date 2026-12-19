@@ -229,15 +229,66 @@ def _simctl(ios, *args):
 
 def reset_location_permission(ios):
     """Forget the app's iOS location grant (back to "not determined"), and again after the proof."""
-    ios.on_cleanup("reset the app's iOS location permission",
-                   lambda: _simctl(ios, "privacy", ios.d.udid, "reset", "location", env.BUNDLE))
-    _simctl(ios, "privacy", ios.d.udid, "reset", "location", env.BUNDLE)
+    system_permission(ios, "location")
+
+
+def system_permission(ios, service, action="reset"):
+    """Set the app's iOS grant for `service` (location, camera, microphone): "reset" (not determined), "grant" or
+    "revoke". It's reset again after the proof. A reinstall forgets grants and revokes, so set those after fresh_start
+    and then call `ios.launch()`: iOS ends the app when a grant changes."""
+    ios.on_cleanup(f"reset the app's iOS {service} permission",
+                   lambda: _simctl(ios, "privacy", ios.d.udid, "reset", service, env.BUNDLE))
+    _simctl(ios, "privacy", ios.d.udid, action, service, env.BUNDLE)
 
 
 def set_simulated_location(ios, lat, lon):
     """Give the simulator a location fix; cleared again after the proof (the undo is registered first)."""
     ios.on_cleanup("clear the simulated location", lambda: _simctl(ios, "location", ios.d.udid, "clear"))
     _simctl(ios, "location", ios.d.udid, "set", f"{lat},{lon}")
+
+
+def reload(ios):
+    """Reload the page with the address bar's reload button: `Browser.OmniBar.Button.Refresh` on iPhone,
+    `Browser.OmniBar.Button.RefreshExternal` on iPad. On the fixture, prove the reload with `#status`: tap
+    "change status" before, and it reads `idle` again after."""
+    tap_first_present(ios, ["id=Browser.OmniBar.Button.Refresh", "id=Browser.OmniBar.Button.RefreshExternal"])
+
+
+def open_site_permissions(ios):
+    """Browsing menu, then Site Permissions: the sheet for the current site. The item shows only on a web page."""
+    ios.tap(BROWSING_MENU[ios.device])
+    ios.scroll_to("id=BrowsingMenu.SitePermissions")
+    ios.tap("id=BrowsingMenu.SitePermissions")
+    ios.wait("id=SitePermissions.Sheet.Title", "visible", 10)
+
+
+def open_site_permission_settings(ios):
+    """Settings, then Site Permissions: the global defaults and the list of sites with a saved choice."""
+    open_settings(ios)
+    ios.scroll_to("id=Settings.SitePermissions")
+    ios.tap("id=Settings.SitePermissions")
+    ios.wait("id=Settings.SitePermissions.Global.camera", "visible", 10)
+
+
+def choose_permission(ios, row, option):
+    """Pick `option` ("Always Allow", "Never Allow", "Ask Each Time") in a permission row's menu: a sheet row
+    (`id=SitePermissions.Sheet.Camera`) or a Settings row (`id=Settings.SitePermissions.Global.camera`). Settings rows
+    take taps only on their trailing value, so the tap lands there."""
+    ios.tap(row, at=(0.85, 0.5))
+    ios.tap(f'role=button label="{option}"')
+    ios.eventually(f"{row} reads {option}", lambda: ios.get(row) == option)
+
+
+def deliver_location(ios, lat, lon, done, timeout=15):
+    """Keep a location fix coming until `done()` is true. The simulator sends a fix only when its location moves, and a
+    page asks for a fresh one, so a fix set before the request never reaches it: move the location by a hair each
+    second. Call `set_simulated_location` first, which registers the undo. Returns `done()`."""
+    end, step = time.time() + timeout, 0
+    while not done() and time.time() < end:
+        step += 1
+        _simctl(ios, "location", ios.d.udid, "set", f"{lat + (step % 2) * 0.00001},{lon}")
+        time.sleep(1)
+    return done()
 
 
 # ---------------------------------------------------------------- fire button
@@ -636,9 +687,15 @@ def turn_off_and_delete_server_data(ios):
 
 
 def close_settings(ios):
-    """From Settings or a screen one level inside it (Sync & Backup): back, then Done, to the browser."""
-    if ios.exists("id=BackButton", 1):
-        ios.tap("id=BackButton")
+    """From Settings or a screen inside it (Sync & Backup, a site's permissions): back to Settings, then Done."""
+    for _ in range(3):
+        if not ios.exists("id=BackButton", 1):
+            break
+        try:
+            ios.tap("id=BackButton")
+        except Failed as e:
+            if runner_code(e) != "NOT_FOUND":   # the screen we left can still show its Back button while it slides away
+                raise
     ios.wait(SETTINGS_DONE, "visible", 10)
     try:
         ios.tap(SETTINGS_DONE)

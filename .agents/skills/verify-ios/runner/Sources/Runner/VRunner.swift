@@ -307,7 +307,9 @@ final class VRunner: XCTestCase {
     private func actionable(_ element: XCUIElement, timeout: Double) -> [String: Any]? {
         let end = Date().addingTimeInterval(timeout)
         repeat {
-            if element.exists && element.isEnabled && element.isHittable { return nil }
+            // XCUITest never calls a menu's or popover's dismiss region hittable, though a tap on it closes the menu.
+            let dismissRegion = element.exists && element.identifier == "PopoverDismissRegion"
+            if element.exists && element.isEnabled && (element.isHittable || dismissRegion) { return nil }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         } while Date() < end
         if !element.exists { return ["ok": false, "code": "NOT_FOUND", "message": "element vanished"] }
@@ -338,7 +340,14 @@ final class VRunner: XCTestCase {
         switch op {
         case "longpress": element.press(forDuration: (body["ms"] as? Double ?? 800) / 1000)
         case "doubletap": element.doubleTap()
-        default: element.tap()
+        default:
+            // `at` taps a point inside the element ([0,0] top left, [1,1] bottom right), for controls that take taps
+            // only on part of their frame, such as a SwiftUI Menu's trailing label in a row-wide button.
+            if let at = body["at"] as? [Double], at.count == 2 {
+                element.coordinate(withNormalizedOffset: CGVector(dx: at[0], dy: at[1])).tap()
+            } else {
+                element.tap()
+            }
         }
         return ["ok": true, "matched": matched, "after": after(before)]
     }

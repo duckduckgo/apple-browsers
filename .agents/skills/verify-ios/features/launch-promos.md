@@ -36,9 +36,9 @@ within 30 minutes of leaving shows none either (`skipPromosOnQuickReturn`).
 | Subscription, skipped onboarding | Flags `subscriptionPromoForReinstallers` and `privacyProOnboardingPromotion`. Returning user (variant `ru`) who skipped onboarding, installed 7+ days ago, App Store products available. | Learn More, or Try it free! when a trial is available, opens Settings on the subscription page. No thanks, close and swipe down dismiss it. It never shows again, whatever the answer. Seeing either subscription prompt uses up both. | Sheet, 470 pt high | Sheet, 428 pt high |
 | Subscription, existing user | Flags `subscriptionPromoForExistingUsers` and `privacyProOnboardingPromotion`. Installed 7+ days ago, no subscription, not in the row above. | Same as the row above (`origin=funnel_modal_ios__subscriptionnudge`). | Same | Same |
 | Address bar picker | Flag `showAIChatAddressBarChoiceScreen`. Duck.ai on, installed 1+ day ago, the search/Duck.ai toggle never set, and Search only not chosen in onboarding. | Toggle between Search and Duck.ai (selected) turns the address bar toggle on and focuses the bar. Search only leaves it off. Confirm is the only way out, and it shows once. Its settings are in [Address bar](./address-bar.md). | Page sheet | Form sheet (iOS 26+) |
-| Default browser | No flag. Not the default browser (iOS 18.3+ can tell; older iOS never shows it), installed 1+ day ago. Again after 4 more active days, then every 14. | Close: back after 4 more active days. Don't Ask Again: never again, either version. Set As Default Browser opens the app's page in the Settings app, and the prompt can come back. | Sheet, 541 pt high | Sheet, 514 pt high |
+| Default browser | No flag. Not the default browser (iOS 18.3+ can tell; older iOS never shows it), installed 1+ day ago. Again after 4 more active days for a new or returning user, then every 14; an existing user goes straight to every 14. | Close: back after 4 more active days. Don't Ask Again: never again, either version. Set As Default Browser opens the app's page in the Settings app, and the prompt can come back. | Sheet, 541 pt high | Sheet, 514 pt high |
 | Default browser, inactive user | No flag. Installed 28+ days ago and back after 7+ days without opening the app. Once per install. | Open Links With DuckDuckGo opens the Settings app. Maybe Later and close dismiss it. | Full screen | Full screen, card 542 pt wide |
-| What's New | A remote message of type `cards_list` for the `modal` surface, matched by its rules and fetched on an earlier launch. | Close, a swipe down, the main button or a card dismiss it for good. The main button and cards run their action: a URL opens in a tab. It stays available under Settings > What's New. | Page sheet | Form sheet |
+| What's New | A remote message of type `cards_list` for the `modal` surface, matched by its rules. The app fetches it in the background and can show it on the same launch. | Close, a swipe down, the main button or a card dismiss it for good. The main button and cards run their action: a URL opens in a tab. It stays available under Settings > What's New. | Page sheet | Form sheet |
 | Cookie pop-up opt-in | Flag `cookiePopupOptInDialog`. Installed 2+ days ago, "Accept cookies that can't be rejected" not already on. | With protection on: "Accept cookies that can't be rejected" (selected) turns that on, "I'll keep accepting them myself" changes nothing. With protection off: "Reject when possible or accept for me" (selected) turns both on, "I'll keep handling them myself" changes nothing. Confirm is the only way out and either answer ends it. Left unanswered (the app quit with it up), it comes back at a later launch, three showings at most. | Sheet | Form sheet, 480 × 744 |
 
 Every prompt but the rating request and the subscription prompts needs onboarding finished. The existing-user
@@ -56,18 +56,21 @@ Preconditions:
 - **One prompt per proof.** Pin `FLAGS = steps.promo_flags("<promo>")`: every promo flag off but the one proved
   (keys in `steps.PROMO_FLAG`), and `skipPromosOnQuickReturn` off so a relaunch isn't a quick return. The default
   browser prompt and What's New have no flag: an install younger than a day and no remote message keep them away.
-- **Install age.** `PROFILE = {"debug.daysSinceInstall": n}`: 1 for the default browser prompt, 2 for the cookie
-  opt-in, 8 for the subscription prompts, 30 for the inactive-user prompt. Start with `steps.promo_start(ios)`, not
-  `fresh_start`: it installs as new (no age yet, so no prompt), then puts the age back for the next launch. Then
-  `ios.mark()` and `steps.relaunch_for_prompt(ios, prompt)`, which relaunches with the age and, if the install's first
-  statistics request reset the install date, relaunches once more. The prompt's pixels then count.
-- **Past the 24-hour gap.** `steps.reset_modal_cooldown(ios)` presses Debug > Prompt Coordination > Reset Modal
-  Cooldown (Debug Only) and checks Last Modal Appearance reads "Never". A reinstall resets it too. A proof that
-  chains prompts resets it before each relaunch. To drop the gap for a whole proof, serve a privacy configuration
-  with it set to 0 hours instead (see "A served privacy configuration" in [shared steps](./shared-steps.md)):
-  `CONFIG = steps.embedded_privacy_config()`, `CONFIG["features"]["iOSBrowserConfig"]["settings"]["promptCooldownInterval"]
-  = 0`, and `"internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)` in `PROFILE`. This
-  also works while a prompt covers the Debug menu.
+- **Install age.** `PROFILE = {"debug.daysSinceInstall": n}`: 1 for the default browser prompt (`t20` uses 30), 3 for
+  the cookie opt-in (2 is the minimum), 8 for the subscription prompts, 30 for the inactive-user prompt. Start with
+  `steps.promo_start(ios)`, not `fresh_start`: it installs as new (no age yet, so no prompt), then puts the age back for
+  the next launch. Then `ios.mark()` and `steps.relaunch_for_prompt(ios, prompt)`, which relaunches with the age and, if
+  the install's first statistics request reset the install date, relaunches once more. The prompt's pixels then count.
+- **Capture conditions.** `promo_start` and `fresh_start` restore the default text size, appearance and orientation,
+  so an `ios.text_size(...)` set before them is lost. Set capture conditions after them and after the Debug steps,
+  right before `relaunch_for_prompt`. For the address bar picker, set them while the Debug screen is open.
+- **Past the 24-hour gap.** `steps.reset_modal_cooldown(ios)` presses Debug > Prompt Coordination > Reset Modal Cooldown
+  (Debug Only) and checks Last Modal Appearance reads "Never". A reinstall resets it too. A proof that chains prompts
+  resets it before each relaunch. To drop the gap for a whole proof, serve a privacy configuration with it set to 0
+  hours instead (see "A served privacy configuration" in [shared steps](./shared-steps.md)): `CONFIG =
+  steps.embedded_privacy_config()`, `CONFIG["features"]["iOSBrowserConfig"]["settings"]["promptCooldownInterval"] = 0`,
+  and `"internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)` in `PROFILE`. This also
+  works while a prompt covers the Debug menu.
 - **Debug screens.** `steps.open_debug_screen(ios, title)` holds the browsing menu, filters the Debug list and opens
   the row; `steps.close_debug(ios)` returns to the browser; `steps.debug_action(ios, title, button)` does both around
   one button.
@@ -81,10 +84,11 @@ Preconditions:
   Browser Prompt reads "Next Modal Will Show After 4 Active Days …": press Increment Number of Active Days four times,
   reset the cooldown and relaunch for the second prompt (`numberOfModalsShown` 2). Reset Prompts and Today's Date
   brings back the first. Set As Default Browser opens the Settings app: relaunch to come back.
-- **Inactive user.** Debug > Default Browser Prompt: Reset Prompts and Today's Date, then the date button (`"Dec 17,
-  2026"` style) and a day ten days on (`contains="Sunday, December 27"`; Next Month when it crosses a month). The
-  calendar stays open as a popover on both: tap the hittable `PopoverDismissRegion`. Check "Current Date: …", reset the
-  cooldown and relaunch with `debug.daysSinceInstall` 30.
+- **Inactive user.** `promo_flags()` (no argument: the prompt has no flag), age 30, `promo_start`. Debug > Default
+  Browser Prompt: Reset Prompts and Today's Date, then the date button (`"Dec 17, 2026"` style) and a day ten days on
+  (`contains="Sunday, December 27"`; Next Month when it crosses a month). The calendar stays open as a popover on
+  both: tap the hittable `PopoverDismissRegion`. Check "Current Date: …", reset the cooldown and relaunch with
+  `debug.daysSinceInstall` 30.
 - **Win-back.** `promo_flags("win-back")`, no age. Debug > Win-back Offer: Reset Win-back Offer, then Simulate Churn.
   Wait 6 s, reset the cooldown, relaunch: `contains="We want you back"`. See Offer opens `label="DuckDuckGo
   Subscription"` in Settings (`LIVE = ["duckduckgo.com"]`). Repeat the Debug steps before each answer.
@@ -99,20 +103,27 @@ Preconditions:
   `id=AddressBar.Button.DuckAI` (iPhone) or `id=Browser.OmniBar.Button.ModeToggle.AIChat` (iPad) only after the toggle
   choice. This path neither marks it shown nor focuses the bar.
 - **What's New.** Serve a remote message and point the app at it: `PROFILE = {"internalUser": True,
-  "debug.configURLs.remoteMessagingConfig": steps.serve("remote-messaging.json", CONFIG)}`. `CONFIG` has `version`,
-  `rules: []` and one message with `surfaces: ["modal"]` and `messageType: "cards_list"`; give its actions fixture
-  URLs (`http://127.0.0.1:{env.fixture_port()}/index.html?token=…`). The first launch fetches it; it shows from a
-  later one (`relaunch_for_prompt(..., tries=3)`), sometimes the first one already. Close is `role=button
-  label="Close 24"`. On iPhone a swipe down on the title or close button doesn't move the sheet: swipe again with no
-  locator until it's gone. On iPad it is a popover: tap the hittable `id=PopoverDismissRegion` instead. A dismissed
-  message never comes back: reinstall for each answer.
+  "debug.configURLs.remoteMessagingConfig": steps.serve("remote-messaging.json", CONFIG)}`. `CONFIG` has `version: 1`,
+  `rules: []` and one entry in `messages` with `id`, `surfaces: ["modal"]` and `content`. In `content` set `messageType:
+  "cards_list"`, `titleText`, `descriptionText: ""`, `listItems`, `primaryActionText` and `primaryAction`; give each
+  `two_line_list_item` an `id`, `titleText` and, for a tappable card, a `primaryAction`. Start from the first message in
+  `SharedPackages/BrowserServicesKit/Tests/RemoteMessagingTests/Resources/remote-messaging-config-cards-list-items.json`
+  and use `url_in_context` actions with fixture URLs (`http://127.0.0.1:{env.fixture_port()}/index.html?token=…`). It
+  usually shows on the install launch, before `promo_start` returns: call `ios.mark()` before `promo_start` so its
+  pixels count, check `ios.exists(prompt, 2)`, set capture conditions while it is up, and only if it isn't up call
+  `relaunch_for_prompt(..., tries=3)`. Close is `role=button label="Close 24"`. On iPhone a swipe down on the title or
+  close button doesn't move the sheet: swipe again with no locator until it's gone. On iPad it is a form sheet: tap
+  outside it, the hittable `id=PopoverDismissRegion`, instead. A dismissed message never comes back: reinstall for each
+  answer.
 - **Cookie opt-in.** `promo_flags("cookie-opt-in")`, age 3. The default browser prompt comes first: Don't Ask Again,
   reset the cooldown, relaunch for `contains="Tired of cookie pop-ups"`. Options are text rows: tap
   `contains="Accept cookies that"` etc., then Confirm. Check Settings > `contains="Cookie Pop-Up Protection"`: the
   switches `role=switch label="Reject optional cookies"` and `label="Accept cookies that can’t be rejected"`. For the
   "protection off" version, switch off Reject optional cookies there before the prompt. For a repeat showing, serve
   the 0-hour gap, leave the opt-in unanswered and `ios.launch()`: the next launch shows it again
-  (`cookie_popup_opt_in_shown_repeat`), the third too, and the fourth shows nothing.
+  (`cookie_popup_opt_in_shown_repeat`), the third too, and the fourth shows nothing. For the layout alone, Debug >
+  CPM > Show opt-in dialog presents it directly; Confirm applies the choice, but this path skips eligibility, records
+  no showing or confirmation, and fires no launch-prompt or opt-in pixels.
 
 Pixels (all `_ios_phone` / `_ios_tablet`; every shown prompt also fires `m_prompt_exposure`, `m_prompt_gap` and
 `m_prompt_shown` with its `prompt_id`):
@@ -139,24 +150,26 @@ Pixels (all `_ios_phone` / `_ios_tablet`; every shown prompt also fires `m_promp
   - Win-back: Not Now (and no offer on the next launch), close, a swipe down (no pixel) and See Offer.
   - Subscription: No thanks, close, a swipe down and the CTA, for both the existing user and the returning user who
     skipped onboarding. The CTA read Learn More on both.
-  - What's New: close, the main button and a card each closed it and opened their fixture URL; the iPhone swipe down
-    and the iPad tap outside the popover both report `dismiss_type` `pull_down`. After close, no prompt next launch.
+  - What's New: close dismissed it; the main button and a card each closed it and opened their fixture URL; the iPhone
+    swipe down and the iPad tap outside the sheet both report `dismiss_type` `pull_down`. After close, no prompt next
+    launch.
   - Cookie opt-in: both choices in both versions, each checked in Settings > Cookie Pop-Up Protection, and no
     prompt on the next launch. Left unanswered with a 0-hour gap, it showed again on the next two launches
     (`shown_repeat`) and not on the fourth.
   - App rating: on a new install a search fired neither `app-rating-prompt_requested` nor `m_prompt_shown`.
   - The 24-hour gap: Reset Modal Cooldown set Last Modal Appearance to "Never", and the next launch showed the next
     prompt in line (the cookie opt-in after the default browser prompt). Launching without the reset wasn't tested.
-- **iPhone.** The address bar picker from the Debug menu: Toggle between Search and Duck.ai, then Confirm, shows the
-  address bar's Duck.ai toggle; Search only, then Confirm, doesn't.
+- **iPhone, default text size.** The address bar picker from the Debug menu: Toggle between Search and Duck.ai, then
+  Confirm, shows the address bar's Duck.ai toggle; Search only, then Confirm, doesn't.
 - **iPad.** The address bar picker from the Debug menu opens over the Debug popover and both choices select.
 
 ### Not driven
 
 - **The address bar picker at launch.** verify-ios launches the app in UI-test mode, where the picker never shows
   (see Gotchas). Its choices were driven from the Debug menu.
-- **The address bar picker's Confirm on iPad.** The button is on screen and enabled but the driver reports it as not
-  hittable, under the sheet's background illustration. Selecting both options was driven; Confirm wasn't.
+- **The address bar picker's Confirm on iPad and at larger text sizes on iPhone.** The driver reports Confirm as not
+  hittable on iPad at every text size and on iPhone at XXXL and AX5, even after scrolling, though it is on screen and
+  enabled. Selecting both options was driven; Confirm only on iPhone at the default text size.
 - **The App Store review sheet.** It needs searches on 3 separate days and no Debug option or launch key sets usage
   days. Whether iOS shows its sheet is the system's call, not the app's.
 - **Try it free! on the subscription prompt.** Both segments read Learn More on the simulator, though their

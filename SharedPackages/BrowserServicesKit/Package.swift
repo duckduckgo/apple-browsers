@@ -416,7 +416,8 @@ let package = Package(
             exclude: ["games-offline.json"],
             resources: [
                 .copy("Resources/games")
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .target(
             name: "DuckPlayer",
@@ -789,7 +790,8 @@ let package = Package(
         ),
         .testTarget(
             name: "OfflineGamesTests",
-            dependencies: ["OfflineGames"]
+            dependencies: ["OfflineGames"],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(
             name: "SpecialErrorPagesTests",

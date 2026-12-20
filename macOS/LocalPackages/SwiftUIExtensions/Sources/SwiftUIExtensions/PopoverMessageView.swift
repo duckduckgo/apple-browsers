@@ -21,22 +21,22 @@ import Foundation
 import SwiftUI
 import UIComponents
 
-public enum PopoverStyle {
+public enum PopoverStyle: Sendable {
     case basic
     case featureDiscovery
 }
 
-public enum PopoverButtonLayout {
+public enum PopoverButtonLayout: Sendable {
     case horizontal
     case vertical
 }
 
-public enum PopoverButtonStyle {
+public enum PopoverButtonStyle: Sendable {
     case standard
     case link
 }
 
-public struct PopoverConfiguration {
+public struct PopoverConfiguration: Sendable {
     public var style: PopoverStyle
     public var buttonLayout: PopoverButtonLayout
     public var imageSize: CGSize?

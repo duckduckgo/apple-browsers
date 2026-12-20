@@ -40,7 +40,7 @@ public struct OAuthRequest {
     }
 
     /// The `error` value of an Auth API error response body.
-    public enum BodyErrorCode: String, Decodable, Equatable {
+    public enum BodyErrorCode: String, Decodable, Equatable, Sendable {
         case invalidAuthorizationRequest = "invalid_authorization_request"
         case authorizeFailed = "authorize_failed"
         case invalidRequest = "invalid_request"
@@ -153,7 +153,7 @@ public struct OAuthRequest {
     }
 
     /// An Auth API error response body, `{ "error": "...", "error_code": ... }`.
-    public struct BodyError: Decodable, Equatable {
+    public struct BodyError: Decodable, Equatable, Sendable {
         /// The error, decoded from `error`.
         public let errorCode: BodyErrorCode
         /// Why the token was rejected, decoded from `error_code`. Nil when the response doesn't include it.

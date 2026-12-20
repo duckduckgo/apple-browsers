@@ -20,7 +20,7 @@ import Foundation
 
 public struct MaliciousSiteError: Error, Equatable {
 
-    public enum Code: Int {
+    public enum Code: Int, Sendable {
         case phishing = 1
         case malware = 2
         case scam = 3

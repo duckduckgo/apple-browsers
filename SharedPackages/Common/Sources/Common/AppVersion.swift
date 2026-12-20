@@ -99,7 +99,7 @@ public struct AppVersion: OSVersionProviding {
         return "\(os.majorVersion).\(os.minorVersion)"
     }
 
-    public enum AppRunType: String {
+    public enum AppRunType: String, Sendable {
         case normal
         case unitTests
         case integrationTests

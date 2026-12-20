@@ -92,7 +92,7 @@ public class SyncSettingsViewModel: ObservableObject {
         case authUnavailable
     }
 
-    public struct Device: Identifiable, Hashable {
+    public struct Device: Identifiable, Hashable, Sendable {
 
         public func hash(into hasher: inout Hasher) {
             hasher.combine(id)

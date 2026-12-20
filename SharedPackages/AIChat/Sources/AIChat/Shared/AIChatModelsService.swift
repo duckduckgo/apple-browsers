@@ -214,7 +214,7 @@ public final class AIChatModelsService: AIChatModelsProviding {
     }
 
     /// The production AI Chat API origin, built from the canonical `URL.duckAIHost`.
-    public static let defaultBaseURL = URL(string: "https://\(URL.duckAIHost)")!
+    public nonisolated static let defaultBaseURL = URL(string: "https://\(URL.duckAIHost)")!
 
     /// The `/models` origin for `chatURL`, so a Debug custom Duck.ai URL also serves its own models.
     public nonisolated static func baseURL(forChatURL chatURL: URL) -> URL {

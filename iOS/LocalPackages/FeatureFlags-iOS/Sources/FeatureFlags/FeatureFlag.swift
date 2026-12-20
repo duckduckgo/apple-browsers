@@ -886,7 +886,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case treatment
     }
 
-    public static var localOverrideStoreName: String = "com.duckduckgo.app.featureFlag.localOverrides"
+    public static let localOverrideStoreName: String = "com.duckduckgo.app.featureFlag.localOverrides"
 
     private struct Config {
         let defaultValue: FeatureFlagDefaultValue

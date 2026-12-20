@@ -68,6 +68,8 @@ struct WinBackOfferLaunchView: View {
 
     private func content(horizontalPadding: CGFloat) -> some View {
         Content()
+            // The DRK text styles read the text size once, so a change while the prompt is up needs a new view.
+            .id(dynamicTypeSize)
             .padding(.horizontal, horizontalPadding)
             .padding(.bottom, SheetMetrics.contentBottomPadding)
     }

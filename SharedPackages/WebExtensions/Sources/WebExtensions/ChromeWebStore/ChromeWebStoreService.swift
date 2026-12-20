@@ -121,7 +121,7 @@ public final class ChromeWebStoreService: ChromeWebStoreManaging {
          pendingUpdates: any ChromeWebStorePendingUpdateStoring = ChromeWebStorePendingUpdateStore(),
          updateInstaller: ChromeWebStoreUpdateInstaller? = nil,
          updateDownload: @escaping ChromeWebStoreUpdater.Download = { try await ChromeWebStoreUpdateDownloader().download($0) },
-         now: @escaping @Sendable () -> Date = Date.init,
+         now: @escaping @Sendable () -> Date = { Date() },
          updateCheck: ChromeWebStoreUpdateCoordinator.Check? = nil,
          updateCheckInterval: TimeInterval = ChromeWebStoreUpdateCoordinator.defaultCheckInterval,
          updateSchedulerFactory: @escaping ChromeWebStoreUpdateCoordinator.SchedulerFactory = { ChromeWebStorePeriodicScheduler(interval: $0) }) {

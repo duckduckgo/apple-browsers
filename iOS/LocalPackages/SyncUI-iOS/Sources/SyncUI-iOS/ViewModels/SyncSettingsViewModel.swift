@@ -166,13 +166,13 @@ public class SyncSettingsViewModel: ObservableObject {
         case authenticationResult(SetupAuthenticationResult, source: SetupAuthenticationSource)
     }
 
-    public enum SetupAuthenticationResult: String {
+    public enum SetupAuthenticationResult: String, Sendable {
         case succeeded
         case failed
         case unconfigured
     }
 
-    public enum SetupAuthenticationSource: String {
+    public enum SetupAuthenticationSource: String, Sendable {
         case settingsNotSynced = "settings_not_synced"
         case settingsSynced = "settings_synced"
         case thisDevice = "this_device"
@@ -181,21 +181,21 @@ public class SyncSettingsViewModel: ObservableObject {
         case sessionRestore = "session_restore"
     }
 
-    public enum DeviceDetailsPixelEvent: Equatable {
+    public enum DeviceDetailsPixelEvent: Equatable, Sendable {
         case thisDeviceScreenShown
         case thisDeviceTurnOffSyncTapped
         case otherDeviceScreenShown
         case otherDeviceRemoveDeviceTapped
     }
 
-    public enum TurnOffSyncSheetPixelEvent: Equatable {
+    public enum TurnOffSyncSheetPixelEvent: Equatable, Sendable {
         case sheetShown
         case optionSelected(TurnOffSyncOption)
         case deleteServerDataConfirmationConfirmed
         case deleteServerDataConfirmationDismissed
     }
 
-    public enum TurnOffSyncOption: String {
+    public enum TurnOffSyncOption: String, Sendable {
         case thisDevice = "this_device"
         case allDevicesAndServerData = "all_devices_and_server_data"
     }
@@ -205,12 +205,12 @@ public class SyncSettingsViewModel: ObservableObject {
         case syncAnotherDevice = "sync_another_device"
     }
 
-    public enum SyncSetupEntryPoint: Equatable {
+    public enum SyncSetupEntryPoint: Equatable, Sendable {
         case pairing
         case simplifiedToggle
     }
 
-    public enum PreservedAccountContinuation: Equatable {
+    public enum PreservedAccountContinuation: Equatable, Sendable {
         case setup(SyncSetupEntryPoint)
         case recover
     }
@@ -248,7 +248,7 @@ public class SyncSettingsViewModel: ObservableObject {
     @Published public var isAppVersionNotSupported: Bool = false
     @Published public var isRecoverSyncedDataSheetVisible: Bool = false
 
-    public enum SuccessDestination: Equatable {
+    public enum SuccessDestination: Equatable, Sendable {
         case newlySyncing
         case alreadySyncing
         case recovery

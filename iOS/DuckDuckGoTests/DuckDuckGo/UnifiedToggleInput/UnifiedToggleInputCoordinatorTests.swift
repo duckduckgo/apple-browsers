@@ -3730,8 +3730,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("plus-model")
@@ -3752,8 +3752,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionPlanChangeFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -3802,8 +3802,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -3839,8 +3839,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
         }
 
         sut.handleModelSelection("plus-model")
@@ -3862,8 +3862,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionPlanChangeFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -4830,7 +4830,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                     label: label)
     }
 
-    private func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
+    private nonisolated static func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
         components?.queryItems?.contains { $0.name == name && $0.value == value } == true
     }
 
@@ -5635,7 +5635,7 @@ private final class VoicePushRecordingWebView: WKWebView {
     var onVoicePush: (([String: Any]) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedVoice = null;
             var navigator = { duckduckgo: { messageHandlers: {

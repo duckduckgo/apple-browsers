@@ -225,6 +225,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertTrue(mockWideEvent.started.isEmpty)
     }
 
+    @MainActor
     func testWebViewDidNavigate_ToStripeCheckoutDuringStripePlanChange_DoesNotStartPurchase() async throws {
         mockSubscriptionManager.resultSubscription = .success(makeSubscription(platform: .stripe))
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()

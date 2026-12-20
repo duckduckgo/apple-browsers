@@ -3,7 +3,7 @@
   "strings" : {
     "CFBundleDisplayName" : {
       "comment" : "Bundle display name",
-      "extractionState" : "migrated",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -37,7 +37,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo"
           }
         },
@@ -165,11 +165,11 @@
     },
     "CFBundleName" : {
       "comment" : "Bundle name",
-      "extractionState" : "migrated",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "DuckDuckGo"
           }
         }
@@ -178,7 +178,7 @@
     },
     "NSCameraUsageDescription" : {
       "comment" : "Privacy - Camera Usage Description",
-      "extractionState" : "migrated",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -212,7 +212,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Allows you to upload photographs and videos"
           }
         },
@@ -340,7 +340,7 @@
     },
     "NSFaceIDUsageDescription" : {
       "comment" : "Privacy - Face ID Usage Description",
-      "extractionState" : "migrated",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -374,7 +374,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Allows you to unlock using Face ID"
           }
         },
@@ -502,7 +502,7 @@
     },
     "NSLocationWhenInUseUsageDescription" : {
       "comment" : "Privacy - Location When In Use Usage Description",
-      "extractionState" : "migrated",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -536,7 +536,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Allows you to share your location"
           }
         },
@@ -664,7 +664,7 @@
     },
     "NSMicrophoneUsageDescription" : {
       "comment" : "Privacy - Microphone Usage Description",
-      "extractionState" : "migrated",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -698,7 +698,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "This is required to use voice features. DuckDuckGo never records what you say."
           }
         },
@@ -826,7 +826,7 @@
     },
     "NSPhotoLibraryAddUsageDescription" : {
       "comment" : "Privacy - Photo Library Additions Usage Description",
-      "extractionState" : "migrated",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -860,7 +860,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Allows you to save images to your device"
           }
         },
@@ -987,7 +987,7 @@
       }
     },
     "NSSpeechRecognitionUsageDescription" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Privacy - Speech Recognition Usage Description",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -1147,7 +1147,8 @@
         }
       }
     },
-    "Paste from Clipboard" : {
+    "Paste from clipboard" : {
+      "comment" : "(No Comment)",
       "extractionState" : "manual",
       "localizations" : {
         "bg" : {
@@ -1178,6 +1179,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Επικόλληση από το πρόχειρο"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste from clipboard"
           }
         },
         "es" : {
@@ -1302,9 +1309,8 @@
         }
       }
     },
-    "Paste from clipboard" : {
-      "comment" : "(No Comment)",
-      "extractionState" : "migrated",
+    "Paste from Clipboard" : {
+      "extractionState" : "manual",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -1334,12 +1340,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Επικόλληση από το πρόχειρο"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paste from clipboard"
           }
         },
         "es" : {

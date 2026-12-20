@@ -45,7 +45,6 @@ final class DataClearingSettingsViewModel: ObservableObject {
     private let aiChatSettings: AIChatSettingsProvider
     private let animator: FireButtonAnimator
     private let fireproofing: Fireproofing
-    private let featureFlagger: FeatureFlagger
     private let pixelFiring: PixelFiring?
     private let source: DataClearingPixels.SettingsSource
     
@@ -72,15 +71,11 @@ final class DataClearingSettingsViewModel: ObservableObject {
     }
     
     var aiChatsToggleTitle: String {
-        featureFlagger.isFeatureOn(.fireSheetSettingsButton)
-            ? UserText.settingsDeleteAllIncludesDuckAIChats
-            : UserText.settingsDeleteDuckAIChats
+        UserText.settingsDeleteAllIncludesDuckAIChats
     }
 
     var aiChatsToggleFooter: String {
-        featureFlagger.isFeatureOn(.fireSheetSettingsButton)
-            ? UserText.settingsDeleteAllIncludesDuckAIChatsFooter
-            : UserText.settingsClearAIChatHistoryFooter
+        UserText.settingsDeleteAllIncludesDuckAIChatsFooter
     }
     
     var fireproofedSitesTitle: String {
@@ -127,11 +122,9 @@ final class DataClearingSettingsViewModel: ObservableObject {
     init(appSettings: AppSettings = AppDependencyProvider.shared.appSettings,
          aiChatSettings: AIChatSettingsProvider,
          fireproofing: Fireproofing,
-         featureFlagger: FeatureFlagger,
          pixelFiring: PixelFiring? = PixelKit.shared,
          source: DataClearingPixels.SettingsSource,
          delegate: DataClearingSettingsViewModelDelegate) {
-        self.featureFlagger = featureFlagger
         self.pixelFiring = pixelFiring
         self.source = source
         self.appSettings = appSettings

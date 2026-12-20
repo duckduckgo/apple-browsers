@@ -111,8 +111,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          onConfirmBeforeDismiss: ((FireRequest) -> Void)? = nil) {
         self.fireContext = fireContext
         self.onCancel = onCancel
-        if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source),
-           featureFlagger.isFeatureOn(.fireSheetSettingsButton), let onOpenSettings {
+        if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source), let onOpenSettings {
             self.onOpenSettings = {
                 pixelFiring?.fire(DataClearingPixels.confirmationSettingsTapped(source: settingsPixelSource), frequency: .dailyAndCount)
                 onOpenSettings()

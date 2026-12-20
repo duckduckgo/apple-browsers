@@ -82,13 +82,11 @@ final class DataClearingSettingsViewModelTests: XCTestCase {
 
     // MARK: - Factory
 
-    private func makeViewModel(featureFlagger: MockFeatureFlagger = MockFeatureFlagger(),
-                               source: DataClearingPixels.SettingsSource = .settings) -> DataClearingSettingsViewModel {
+    private func makeViewModel(source: DataClearingPixels.SettingsSource = .settings) -> DataClearingSettingsViewModel {
         DataClearingSettingsViewModel(
             appSettings: mockAppSettings,
             aiChatSettings: mockAIChatSettings,
             fireproofing: mockFireproofing,
-            featureFlagger: featureFlagger,
             pixelFiring: pixelFiring,
             source: source,
             delegate: mockDelegate
@@ -145,15 +143,8 @@ final class DataClearingSettingsViewModelTests: XCTestCase {
 
     // MARK: - AI Chat Toggle Title Tests
 
-    func testWhenSettingsButtonFlagOffThenAIChatsToggleKeepsItsTitle() {
-        let viewModel = makeViewModel(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []))
-
-        XCTAssertEqual(viewModel.aiChatsToggleTitle, UserText.settingsDeleteDuckAIChats)
-        XCTAssertEqual(viewModel.aiChatsToggleFooter, UserText.settingsClearAIChatHistoryFooter)
-    }
-
-    func testWhenSettingsButtonFlagOnThenAIChatsToggleSaysItAppliesToDeleteAll() {
-        let viewModel = makeViewModel(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireSheetSettingsButton]))
+    func testAIChatsToggleSaysItAppliesToDeleteAll() {
+        let viewModel = makeViewModel()
 
         XCTAssertEqual(viewModel.aiChatsToggleTitle, UserText.settingsDeleteAllIncludesDuckAIChats)
         XCTAssertEqual(viewModel.aiChatsToggleFooter, UserText.settingsDeleteAllIncludesDuckAIChatsFooter)

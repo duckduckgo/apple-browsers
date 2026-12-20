@@ -127,7 +127,7 @@ final class SubscriptionUserScriptHandler: SubscriptionUserScriptHandling {
     }
 
     func getAuthAccessToken(params: Any, message: any UserScriptMessage) async throws -> DataModel.GetAuthAccessTokenResponse {
-        guard let accessToken = try? await subscriptionManager.getAccessToken() else {
+        guard let accessToken = try? await subscriptionManager.accessToken() else {
             return .init(accessToken: "")
         }
         return .init(accessToken: accessToken)

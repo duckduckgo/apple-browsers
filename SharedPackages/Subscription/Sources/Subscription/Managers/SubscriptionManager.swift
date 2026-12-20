@@ -125,8 +125,26 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
     ///     `SubscriptionTokenError.tokenTemporarilyUnavailable` when the token can't be read, refreshed or created right now,
     ///     for example because of a network, server or keychain failure. The session is kept.
+    /// - Note: For the debug menus only. Apps get the access token with `accessToken()` and the account with `account()`.
+    @_spi(SubscriptionDebug)
     @discardableResult
     func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
+
+    /// Returns the signed-in account as the stored token describes it, without refreshing the token.
+    /// When no token is stored, restores it from the backup if possible.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the stored token can't be read right now.
+    func account() async throws(SubscriptionTokenError) -> SubscriptionAccount
+
+    /// Returns the entitlements of a valid token, refreshing the token when it has expired or is about to.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when no valid token can be returned right now.
+    func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement]
+
+    /// Refreshes the token so that it carries the entitlements the server has now, for example after a purchase or a plan change.
+    /// Posts `entitlementsDidChange` when they differ from the cached ones. A failure keeps the session, except a rejected
+    /// refresh, which goes through token recovery as any other refresh does.
+    func refreshEntitlements() async
 
     // MARK: - Token recovery
 
@@ -139,8 +157,19 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// Adopt a token provided by the FE during a Subscription purchase
     func adopt(accessToken: String, refreshToken: String) async throws
 
-    /// Adopt a token provided by an external entity, typically the main app when this is used by the VPN
-    func adopt(tokenContainer: TokenContainer) async throws
+    /// Exports the signed-in session for another process to adopt, then refreshes this process's token so the two
+    /// stop sharing a refresh token.
+    /// - Returns: A handoff holding a valid token, refreshed first when it has expired or is about to. When that refresh
+    ///   rejects the exported token and the session is recovered, the handoff holds the recovered session instead.
+    /// - Throws: `SubscriptionSessionHandoffError.exportFailed` when the session can't be exported, and
+    ///   `SubscriptionSessionHandoffError.branchFailed` when it was exported but the refresh that follows fails,
+    ///   including when it rejects the recovered session's token too.
+    func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff
+
+    /// Adopts a session another process exported with `makeSessionHandoff()`, then refreshes the token so the two
+    /// processes stop sharing a refresh token.
+    /// - Parameter handoff: The session to adopt.
+    func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws
 
     // MARK: - Sign-out and session cleanup
 
@@ -262,11 +291,11 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     var oAuthClient: any OAuthClient
     private let _storePurchaseManager: StorePurchaseManager?
-    private let subscriptionEndpointService: SubscriptionEndpointService
+    let subscriptionEndpointService: SubscriptionEndpointService
     private let subscriptionCachingService: SubscriptionCachingService
     private let pixelHandler: SubscriptionPixelHandling
     /// Recovers the current token after a rejected refresh or when none is stored. When nil, no recovery is attempted.
-    public var tokenRecoveryCoordinator: TokenRecoveryCoordinator?
+    var tokenRecoveryCoordinator: TokenRecoveryCoordinator?
     public let currentEnvironment: SubscriptionEnvironment
     private let isInternalUserEnabled: () -> Bool
     private let userDefaults: UserDefaults
@@ -279,18 +308,18 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
 
-    public convenience init(storePurchaseManager: StorePurchaseManager? = nil,
-                            oAuthClient: any OAuthClient,
-                            userDefaults: UserDefaults,
-                            subscriptionEndpointService: DefaultSubscriptionEndpointService,
-                            subscriptionEnvironment: SubscriptionEnvironment,
-                            pixelHandler: SubscriptionPixelHandling,
-                            initForPurchase: Bool = true,
-                            isInternalUserEnabled: @escaping () -> Bool = { false },
-                            wideEvent: WideEventManaging? = nil,
-                            isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
-                            authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil,
-                            isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true }) {
+    convenience init(storePurchaseManager: StorePurchaseManager? = nil,
+                     oAuthClient: any OAuthClient,
+                     userDefaults: UserDefaults,
+                     subscriptionEndpointService: DefaultSubscriptionEndpointService,
+                     subscriptionEnvironment: SubscriptionEnvironment,
+                     pixelHandler: SubscriptionPixelHandling,
+                     initForPurchase: Bool = true,
+                     isInternalUserEnabled: @escaping () -> Bool = { false },
+                     wideEvent: WideEventManaging? = nil,
+                     isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
+                     authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil,
+                     isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true }) {
         self.init(storePurchaseManager: storePurchaseManager,
                   oAuthClient: oAuthClient,
                   userDefaults: userDefaults,
@@ -735,7 +764,15 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     // MARK: - Tokens
 
+    @_spi(SubscriptionDebug)
     @discardableResult public func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
+        try await getTokenContainerReportingRecovery(policy: policy).tokenContainer
+    }
+
+    /// Gets the token container as `getTokenContainer(policy:)` does.
+    /// - Parameter policy: How to get the token.
+    /// - Returns: The token container, and whether it was recovered after the token request failed rather than returned by it.
+    private func getTokenContainerReportingRecovery(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> (tokenContainer: TokenContainer, recovered: Bool) {
         Logger.subscriptionTokensManagement.log("Get tokens \(policy.description, privacy: .public)")
         // Snapshot of the stored token before the request, used to detect a replacement and for the sign-out pixel
         let tokenBeforeAttempt = localTokenSnapshot()
@@ -747,18 +784,18 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
             self.updateCachedUserEntitlements(newEntitlements)
             self.updateCachedIsUserAuthenticated(true)
-            return resultTokenContainer
+            return (resultTokenContainer, false)
         } catch OAuthClientError.missingTokenContainer {
             // No token stored: restore it from the backup if possible
             if let restored = await restoreMissingToken() {
-                return restored
+                return (restored, true)
             }
             // Expected when no tokens are available
             self.updateCachedUserEntitlements([])
             throw .noTokenAvailable
         } catch let tokenRequestError {
             // Any other failure: report it, then handle the server rejections
-            pixelHandler.handle(pixel: SubscriptionPixelType.getTokensError(policy, tokenRequestError))
+            pixelHandler.handle(pixel: SubscriptionPixelType.getTokensError(SubscriptionTokenCachePolicy(policy), tokenRequestError))
             Logger.subscriptionTokensManagement.error("Getting token \(policy, privacy: .public) failed: \(tokenRequestError, privacy: .public)")
 
             switch tokenRequestError {
@@ -787,7 +824,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     signedOut: false)
                     updateCachedUserEntitlements(stored.decodedAccessToken.subscriptionEntitlements)
                     updateCachedIsUserAuthenticated(true)
-                    return stored
+                    return (stored, true)
                 }
                 let failedRequest = await captureFailedTokenRequestState(policy: policy, tokenBeforeAttempt: tokenBeforeAttempt)
                 pixelHandler.handle(pixel: .invalidRefreshToken)
@@ -806,7 +843,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     backupOutcome: BackupRecoveryOutcome(recoveryReport?.result(of: .backup)),
                                                                                     error: nil,
                                                                                     signedOut: false)
-                    return recoveredTokenContainer
+                    return (recoveredTokenContainer, true)
                 } catch TokenBackupError.sessionChanged {
                     // The user signed out, signed in or switched account during the recovery: keep that session, don't sign out
                     Logger.subscriptionTokensManagement.log("The session changed during token recovery, keeping the current session")
@@ -820,7 +857,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                         signedOut: false)
                         updateCachedUserEntitlements(current.decodedAccessToken.subscriptionEntitlements)
                         updateCachedIsUserAuthenticated(true)
-                        return current
+                        return (current, true)
                     }
                     // The App Store restore didn't run, so this is `notAttempted`, as before the backup token existed
                     authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(outcome: .notAttempted,
@@ -981,8 +1018,42 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         try await adopt(tokenContainer: tokenContainer, source: .webRestore)
     }
 
-    public func adopt(tokenContainer: TokenContainer) async throws {
-        try await adopt(tokenContainer: tokenContainer, source: nil)
+    public func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff {
+        var tokenContainer: TokenContainer
+        do throws(SubscriptionTokenError) {
+            tokenContainer = try await getTokenContainer(policy: .localValid)
+        } catch {
+            throw .exportFailed(error)
+        }
+
+        // A branch that ends in recovery means the handed-off refresh token is no longer valid: hand off the recovered session instead, at most once
+        for _ in 1...2 {
+            let handoff: SubscriptionSessionHandoff
+            do {
+                handoff = try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+            } catch {
+                throw .exportFailed(.tokenTemporarilyUnavailable(underlying: error))
+            }
+
+            // It’s important to force refresh the token here to immediately branch the token kept by this process from the one handed off.
+            // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
+            let branch: (tokenContainer: TokenContainer, recovered: Bool)
+            do throws(SubscriptionTokenError) {
+                branch = try await getTokenContainerReportingRecovery(policy: .localForceRefresh)
+            } catch {
+                throw .branchFailed(error)
+            }
+            guard branch.recovered else {
+                return handoff
+            }
+            Logger.subscriptionTokensManagement.log("Branching the handed-off token was rejected, handing off the recovered session")
+            tokenContainer = branch.tokenContainer
+        }
+        throw .branchFailed(.tokenTemporarilyUnavailable(underlying: OAuthClientError.invalidTokenRequest(nil)))
+    }
+
+    public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {
+        try await adopt(tokenContainer: handoff.tokenContainer, source: .vpn)
     }
 
     func adopt(tokenContainer: TokenContainer, source: AuthV2TokenAdoptionWideEventData.AdoptionSource?) async throws {
@@ -1134,8 +1205,23 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 }
 
 extension DefaultSubscriptionManager: SubscriptionTokenProvider {
-    public func getAccessToken() async throws(SubscriptionTokenError) -> String {
+    public func accessToken() async throws(SubscriptionTokenError) -> String {
         try await getTokenContainer(policy: .localValid).accessToken
+    }
+}
+
+extension DefaultSubscriptionManager {
+
+    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        SubscriptionAccount(try await getTokenContainer(policy: .local))
+    }
+
+    public func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement] {
+        try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
+    }
+
+    public func refreshEntitlements() async {
+        _ = try? await getTokenContainer(policy: .localForceRefresh)
     }
 }
 

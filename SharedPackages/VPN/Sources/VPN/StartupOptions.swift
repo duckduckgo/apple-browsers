@@ -21,6 +21,7 @@ import Common
 import FoundationExtensions
 import Networking
 import os.log
+import Subscription
 
 /// Codable representation of VPN settings that can be passed to the packet tunnel
 ///
@@ -199,7 +200,7 @@ public struct StartupOptions {
     let simulateCrash: Bool
     let simulateMemoryCrash: Bool
     public let vpnSettings: StoredOption<VPNSettingsSnapshot>
-    public let tokenContainer: StoredOption<TokenContainer>
+    public let sessionHandoff: StoredOption<SubscriptionSessionHandoff>
     let enableTester: StoredOption<Bool>
 
     init(options: [String: Any]) {
@@ -220,7 +221,7 @@ public struct StartupOptions {
         simulateMemoryCrash = options[NetworkProtectionOptionKey.tunnelMemoryCrashSimulation] as? Bool ?? false
 
         let resetStoredOptionsIfNil = startupMethod == .manualByMainApp
-        tokenContainer = Self.readTokenContainer(from: options, resetIfNil: resetStoredOptionsIfNil)
+        sessionHandoff = Self.readSessionHandoff(from: options, resetIfNil: resetStoredOptionsIfNil)
         enableTester = Self.readEnableTester(from: options, resetIfNil: resetStoredOptionsIfNil)
         vpnSettings = Self.readVPNSettings(from: options, resetIfNil: resetStoredOptionsIfNil)
     }
@@ -236,21 +237,21 @@ public struct StartupOptions {
             enableTester: \(self.enableTester),
         """
         result += """
-            tokenContainer: \(self.tokenContainer.stateDescription),
+            sessionHandoff: \(self.sessionHandoff.stateDescription),
         """
         return result
     }
 
     // MARK: - Helpers for reading stored options
 
-    private static func readTokenContainer(from options: [String: Any], resetIfNil: Bool) -> StoredOption<TokenContainer> {
+    private static func readSessionHandoff(from options: [String: Any], resetIfNil: Bool) -> StoredOption<SubscriptionSessionHandoff> {
         StoredOption(resetIfNil: resetIfNil) {
-            guard let data = options[NetworkProtectionOptionKey.tokenContainer] as? NSData,
-                  let tokenContainer = try? TokenContainer(with: data) else {
-                Logger.networkProtection.warning("`tokenContainer` is missing or invalid")
+            guard let data = options[NetworkProtectionOptionKey.sessionHandoff] as? Data,
+                  let sessionHandoff = SubscriptionSessionHandoff(data: data) else {
+                Logger.networkProtection.warning("`sessionHandoff` is missing or invalid")
                 return nil
             }
-            return tokenContainer
+            return sessionHandoff
         }
     }
 

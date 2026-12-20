@@ -18,6 +18,8 @@
 
 import Foundation
 import XCTest
+@_spi(Testing) import Networking
+import Subscription
 @testable import VPN
 
 final class StartupOptionsTests: XCTestCase {
@@ -32,7 +34,7 @@ final class StartupOptionsTests: XCTestCase {
         let rawOptions = [String: Any]()
         let options = StartupOptions(options: rawOptions)
 
-        XCTAssertEqual(options.tokenContainer, .useExisting)
+        XCTAssertEqual(options.sessionHandoff, .useExisting)
         XCTAssertEqual(options.enableTester, .useExisting)
         XCTAssertEqual(options.vpnSettings, .useExisting)
         XCTAssertFalse(options.simulateCrash)
@@ -54,7 +56,7 @@ final class StartupOptionsTests: XCTestCase {
         ]
         let options = StartupOptions(options: rawOptions)
 
-        XCTAssertEqual(options.tokenContainer, .reset)
+        XCTAssertEqual(options.sessionHandoff, .reset)
         XCTAssertEqual(options.enableTester, .reset)
         XCTAssertEqual(options.vpnSettings, .reset)
         XCTAssertFalse(options.simulateCrash)
@@ -75,7 +77,7 @@ final class StartupOptionsTests: XCTestCase {
         ]
         let options = StartupOptions(options: rawOptions)
 
-        XCTAssertEqual(options.tokenContainer, .useExisting)
+        XCTAssertEqual(options.sessionHandoff, .useExisting)
         XCTAssertEqual(options.enableTester, .useExisting)
         XCTAssertEqual(options.vpnSettings, .useExisting)
         XCTAssertFalse(options.simulateCrash)
@@ -247,5 +249,41 @@ final class StartupOptionsTests: XCTestCase {
 
         // Should fall back to .reset when JSON decoding fails
         XCTAssertEqual(options.vpnSettings, .reset)
+    }
+
+    // MARK: - Session handoff
+
+    func testSessionHandoffFromTheApp_isSet() throws {
+        let tokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        let data = try XCTUnwrap(tokenContainer.data) as Data
+
+        let options = StartupOptions(options: [
+            NetworkProtectionOptionKey.activationAttemptId: UUID().uuidString,
+            NetworkProtectionOptionKey.sessionHandoff: data as NSData
+        ])
+
+        XCTAssertEqual(options.sessionHandoff, .set(try XCTUnwrap(SubscriptionSessionHandoff(data: data))))
+    }
+
+    func testSessionHandoffOptionKey_keepsTheValueOlderAppsAndTunnelsUse() {
+        XCTAssertEqual(NetworkProtectionOptionKey.sessionHandoff, "tokenContainer")
+    }
+
+    func testInvalidSessionHandoffFromTheApp_resetsTheSession() {
+        let options = StartupOptions(options: [
+            NetworkProtectionOptionKey.activationAttemptId: UUID().uuidString,
+            NetworkProtectionOptionKey.sessionHandoff: Data("not a session".utf8) as NSData
+        ])
+
+        XCTAssertEqual(options.sessionHandoff, .reset)
+    }
+
+    func testInvalidSessionHandoffOnDemand_usesTheExistingSession() {
+        let options = StartupOptions(options: [
+            NetworkProtectionOptionKey.isOnDemand: NSNumber(value: true),
+            NetworkProtectionOptionKey.sessionHandoff: Data("not a session".utf8) as NSData
+        ])
+
+        XCTAssertEqual(options.sessionHandoff, .useExisting)
     }
 }

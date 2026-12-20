@@ -18,13 +18,13 @@
 
 import Foundation
 
-public enum SubscriptionFeatureFlags {
+enum SubscriptionFeatureFlags {
     case useSubscriptionUSARegionOverride
     case useSubscriptionROWRegionOverride
     case useSubscriptionNoProductsOverride
 }
 
-public extension SubscriptionFeatureFlags {
+extension SubscriptionFeatureFlags {
 
     var defaultState: Bool {
         switch self {

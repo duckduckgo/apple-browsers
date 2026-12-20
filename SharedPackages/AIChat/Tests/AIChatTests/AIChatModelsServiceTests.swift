@@ -1068,7 +1068,7 @@ private final class MockCookieProvider: AIChatCookieProviding {
 private struct MockSubscriptionTokenProvider: SubscriptionTokenProvider {
     let result: Result<String, SubscriptionTokenError>
 
-    func getAccessToken() async throws(SubscriptionTokenError) -> String {
+    func accessToken() async throws(SubscriptionTokenError) -> String {
         try result.get()
     }
 }

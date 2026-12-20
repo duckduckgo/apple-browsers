@@ -22,7 +22,7 @@ import Networking
 import FoundationExtensions
 
 /// Recovers the current token container from the backup token container.
-public final class BackupTokenRecovery: TokenRecoveryStrategy {
+final class BackupTokenRecovery: TokenRecoveryStrategy {
 
     public let method: TokenRecoveryMethod = .backup
 

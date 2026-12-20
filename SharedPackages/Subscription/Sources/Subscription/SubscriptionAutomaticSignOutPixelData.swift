@@ -57,7 +57,7 @@ public struct SubscriptionAutomaticSignOutPixelData: Equatable {
         case absent
         case unknown
 
-        public init(_ tokenContainer: TokenContainer?) {
+        init(_ tokenContainer: TokenContainer?) {
             guard let tokenContainer else {
                 self = .unknown
                 return
@@ -260,7 +260,7 @@ public struct SubscriptionAutomaticSignOutPixelData: Equatable {
 
     public let recoveryOutcome: RecoveryOutcome
     public let backupOutcome: BackupRecoveryOutcome
-    public let tokenCachePolicy: AuthTokensCachePolicy
+    public let tokenCachePolicy: SubscriptionTokenCachePolicy
     public let entitlementStateBefore: EntitlementState
     public let accessTokenTimeRemainingBefore: TimeRemainingBucket
     public let refreshTokenTimeRemainingBefore: TimeRemainingBucket
@@ -274,7 +274,7 @@ public struct SubscriptionAutomaticSignOutPixelData: Equatable {
 
     public init(recoveryOutcome: RecoveryOutcome,
                 backupOutcome: BackupRecoveryOutcome,
-                tokenCachePolicy: AuthTokensCachePolicy,
+                tokenCachePolicy: SubscriptionTokenCachePolicy,
                 entitlementStateBefore: EntitlementState,
                 accessTokenTimeRemainingBefore: TimeRemainingBucket,
                 refreshTokenTimeRemainingBefore: TimeRemainingBucket,
@@ -315,7 +315,7 @@ public struct SubscriptionAutomaticSignOutPixelData: Equatable {
         self.init(
             recoveryOutcome: recoveryOutcome,
             backupOutcome: backupOutcome,
-            tokenCachePolicy: policy,
+            tokenCachePolicy: SubscriptionTokenCachePolicy(policy),
             entitlementStateBefore: .init(tokenContainerBefore),
             accessTokenTimeRemainingBefore: .init(until: tokenContainerBefore?.decodedAccessToken.expirationDate, now: now),
             refreshTokenTimeRemainingBefore: .init(until: tokenContainerBefore?.decodedRefreshToken.expirationDate, now: now),

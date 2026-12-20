@@ -19,7 +19,7 @@
 import Foundation
 
 /// Recovers the current token container by restoring the subscription from the last App Store purchase.
-public actor AppStoreTokenRecovery: TokenRecoveryStrategy {
+actor AppStoreTokenRecovery: TokenRecoveryStrategy {
 
     public nonisolated let method: TokenRecoveryMethod = .appStore
 

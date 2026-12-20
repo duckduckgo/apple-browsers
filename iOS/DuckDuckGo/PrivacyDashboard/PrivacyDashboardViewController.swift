@@ -111,6 +111,12 @@ final class PrivacyDashboardViewController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
+#if canImport(UIKit, _version: 9127.0.85)
+    /// The dashboard's header and Done button are part of its web content, so it spans the full width without iPhone Duo's vertical bar.
+    @available(iOS 27.1, *)
+    override var preferredVerticalBarBehavior: UIVerticalBarBehavior { .disabled }
+#endif
+
     public override func viewDidLoad() {
         super.viewDidLoad()
 

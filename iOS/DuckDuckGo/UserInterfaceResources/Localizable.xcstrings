@@ -376827,6 +376827,18 @@
         }
       }
     },
+    "vertical-bar.more-controls" : {
+      "comment" : "Accessibility label for the button that lists the browser controls hidden while the keyboard is showing on iPhone Duo",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "More Controls"
+          }
+        }
+      }
+    },
     "voice-search-toggle-serp-option" : {
       "comment" : "Voice search toggle option for searching on the web",
       "extractionState" : "extracted_with_value",

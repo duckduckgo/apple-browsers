@@ -79,7 +79,7 @@ class FindInPageView: UIView {
         container.backgroundColor = .clear
 
         NSLayoutConstraint.deactivate(constraints.filter {
-            $0.firstItem === container && $0.firstAttribute == .top
+            $0.firstItem === container && [.top, .centerX, .width].contains($0.firstAttribute)
         })
         NSLayoutConstraint.deactivate(container.constraints)
         NSLayoutConstraint.deactivate(nextButton.constraints)
@@ -161,7 +161,8 @@ class FindInPageView: UIView {
             inputText.trailingAnchor.constraint(equalTo: counterLabel.leadingAnchor, constant: -8)
         ])
 
-        let containerWidth = container.widthAnchor.constraint(equalTo: widthAnchor, constant: -24)
+        container.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor).isActive = true
+        let containerWidth = container.widthAnchor.constraint(equalTo: safeAreaLayoutGuide.widthAnchor, constant: -24)
         containerWidth.priority = .defaultHigh
         containerWidth.isActive = true
 

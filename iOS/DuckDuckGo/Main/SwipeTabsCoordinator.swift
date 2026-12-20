@@ -323,8 +323,18 @@ class SwipeTabsCoordinator: NSObject {
         collectionView.backgroundColor = .clear
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.showsVerticalScrollIndicator = false
+        collectionView.onWidthChange = { [weak self] in self?.collectionViewWidthDidChange() }
 
         updateLayout()
+    }
+
+    /// The strip can narrow without a rotation, for example when iPhone Duo's vertical bar insets the address bar,
+    /// so each page and the offset of the current one follow its width.
+    private func collectionViewWidthDidChange() {
+        guard case .idle = state else { return }
+        updateLayout()
+        guard isEnabled, let index = tabsModel?.currentIndex else { return }
+        collectionView.contentOffset = CGPoint(x: collectionView.bounds.width * CGFloat(index), y: 0)
     }
     
     enum State {
@@ -406,11 +416,14 @@ class SwipeTabsCoordinator: NSObject {
     }
 
     func invalidateLayout() {
-        updateLayout()
-        scrollToCurrent()
+        // Called from rotation animations, which would slide the current tab's address bar into place.
+        UIView.performWithoutAnimation {
+            updateLayout()
+            scrollToCurrent()
 
-        collectionView.reloadData()
-        collectionView.layoutIfNeeded()
+            collectionView.reloadData()
+            collectionView.layoutIfNeeded()
+        }
     }
 
     private func updateLayout() {

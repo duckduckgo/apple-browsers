@@ -638,7 +638,9 @@ private final class UnifiedSuggestionsHostingController: UIHostingController<Uni
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         onLayoutSubviews?()
-        guard view.window != nil, let containerView = view.superview else { return }
+        guard let window = view.window, let containerView = view.superview else { return }
+        let listTopClearance = screenCornerClearanceBesideVerticalBar(in: window)
+        if rootView.viewModel.listTopClearance != listTopClearance { rootView.viewModel.listTopClearance = listTopClearance }
         if !isFloatingUIEnabled {
             var viewport = view.convert(view.bounds, to: nil)
             viewport.size.height = max(0, viewport.height - view.safeAreaInsets.bottom)
@@ -652,6 +654,14 @@ private final class UnifiedSuggestionsHostingController: UIHostingController<Uni
         viewport.size.height = max(0, keyboardTop - viewport.minY - view.safeAreaInsets.bottom)
         guard rootView.viewModel.logoViewportFrame != viewport else { return }
         rootView.viewModel.logoViewportFrame = viewport
+    }
+
+    /// iPhone Duo's vertical bar takes the status items out of the top safe area, so a list that relies on it
+    /// would start at the screen edge.
+    private func screenCornerClearanceBesideVerticalBar(in window: UIWindow) -> CGFloat {
+        guard #available(iOS 26, *), VerticalBarControlsView.hasVerticalBar(in: window) else { return 0 }
+        let cornerTop = view.convert(CGPoint(x: 0, y: window.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top), from: window).y
+        return max(0, cornerTop - view.safeAreaInsets.top)
     }
 
     func hasVisibleRemoteMessage(withID messageID: String) -> Bool {

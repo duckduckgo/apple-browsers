@@ -226,6 +226,7 @@ class MainViewController: UIViewController {
     let tabManager: TabManager
     let previewsSource: TabPreviewsSource
     let appSettings: AppSettings
+    private let duoSupportSettings: any KeyedStoring<DuoSupportDebugKeys> = UserDefaults.app.keyedStoring()
     let toggleModeStorage: ToggleModeStoring
     var fireExecutor: FireExecuting
     private var launchTabObserver: LaunchTabNotification.Observer?
@@ -446,6 +447,7 @@ class MainViewController: UIViewController {
     /// separately from container alpha because the floating capsule morph drives chrome alpha with a
     /// non-linear handoff ramp, so alpha is no longer a reliable source for the real percent.
     private var lastChromeVisibilityPercent: CGFloat = 1
+    private var isStatusBarHiddenWithCollapsedBars = false
     private(set) var isTabSwitcherTransitionOwningToolbar = false
 
     func beginTabSwitcherToolbarOwnership() {
@@ -1214,6 +1216,7 @@ class MainViewController: UIViewController {
 
         _ = AppWidthObserver.shared.willResize(toWidth: view.frame.width)
         applyWidth()
+        registerForVerticalBarChanges()
 
         registerForApplicationEvents()
         registerForCookiesManagedNotification()
@@ -1281,6 +1284,7 @@ class MainViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        updateVerticalBarConfiguration()
         if !hasRequestedMenuRebuildOnFirstAppearance {
             hasRequestedMenuRebuildOnFirstAppearance = true
             menuRebuildRequests.send()
@@ -2223,7 +2227,7 @@ class MainViewController: UIViewController {
                                                isFloatingUIEnabled: isDomainCapsuleEnabled,
                                                isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
                                                isAITab: currentTab?.isAITab == true,
-                                               isMinimalChromeLayout: isInMinimalChromeLayout && !isToolbarHiddenByUser,
+                                               isMinimalChromeLayout: isMinimalChromeLayoutWithoutDomainCapsule,
                                                domain: currentFloatingDomainText(),
                                                barsVisibilityPercent: barsVisibilityPercent,
                                                expandedFrame: floatingBarExpandedFrame(),
@@ -2255,8 +2259,14 @@ class MainViewController: UIViewController {
             isFloatingUIEnabled: isDomainCapsuleEnabled,
             isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
             isAITab: currentTab?.isAITab == true,
-            isMinimalChromeLayout: isInMinimalChromeLayout && !isToolbarHiddenByUser
+            isMinimalChromeLayout: isMinimalChromeLayoutWithoutDomainCapsule
         )
+    }
+
+    /// Minimal chrome has no domain capsule, unless the user hid the toolbar, or the layout is only in use because iPhone
+    /// Duo's vertical bar hosts the controls.
+    private var isMinimalChromeLayoutWithoutDomainCapsule: Bool {
+        isInMinimalChromeLayout && !isToolbarHiddenByUser && !shouldHostControlsInVerticalBar
     }
 
     /// The bar's stable resting rect (in `view` coordinates) that the floating domain capsule morphs
@@ -2272,7 +2282,9 @@ class MainViewController: UIViewController {
 
         let barView = viewCoordinator.omniBar.barView
         let fieldSize = barView.restingSearchFieldSize
-        let centerX = view.bounds.midX
+        // The navigation bar stays beside iPhone Duo's vertical bar and status items, so centre on the space it occupies.
+        let sideInsets = navigationBarContainerSideInsets
+        let centerX = view.bounds.inset(by: UIEdgeInsets(top: 0, left: sideInsets.left, bottom: 0, right: sideInsets.right)).midX
         let centerY: CGFloat
         switch appSettings.currentAddressBarPosition {
         case .top:
@@ -4261,6 +4273,7 @@ class MainViewController: UIViewController {
         guard chromeMorphAnimator.isAnimating else { return }
         let percent = chromeMorphAnimator.currentValue.clamped(to: 0...1)
         lastChromeVisibilityPercent = percent
+        updateStatusBarHiddenWithCollapsedBars()
         chromeMorphAnimator.cancel()
         applyBarsVisibilityState(percent, postChromeVisibilityNotification: false)
     }
@@ -4268,6 +4281,10 @@ class MainViewController: UIViewController {
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         isUTIRotating = true
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.refreshBrowsingMenuSheetHeight()
+            self?.updateVerticalBarConfiguration()
+        }
 
         cancelMorphAnimatorIfNeedded()
 
@@ -4415,6 +4432,7 @@ class MainViewController: UIViewController {
     }
 
     private func isMinimalChromeMode(for size: CGSize? = nil) -> Bool {
+        if shouldHostControlsInVerticalBar { return true }
         // The redesigned NTP hides the resting address bar. Keep the normal toolbar rather than
         // moving its controls into the hidden minimal-chrome bar, for either floating UI setting.
         guard newTabPageViewController?.hasInlineSearchInput != true else { return false }
@@ -4448,6 +4466,7 @@ class MainViewController: UIViewController {
         isApplyingWidth = true
         defer { isApplyingWidth = false }
 
+        let hostsControlsInVerticalBar = shouldHostControlsInVerticalBar
         if AppWidthObserver.shared.isLargeWidth {
             applyLargeWidth()
         } else if isMinimalChromeMode(for: size) {
@@ -4455,6 +4474,7 @@ class MainViewController: UIViewController {
         } else {
             applySmallWidth()
         }
+        viewCoordinator.toolbarHandler.setHostsButtonsInVerticalBar(hostsControlsInVerticalBar)
 
         updateCompactToolbarForNewTabPage(for: size)
         updateNewTabPageLayoutForCurrentChromeMode()
@@ -4519,9 +4539,143 @@ class MainViewController: UIViewController {
         AppWidthObserver.shared.isLargeWidth || isInMinimalChromeLayout
     }
 
-    private func setMinimalChromeMode(_ enabled: Bool) {
+#if canImport(UIKit, _version: 9127.0.85)
+    /// The Debug menu can turn iPhone Duo's vertical bar off, putting the status bar along the top.
+    @available(iOS 27.1, *)
+    override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+        VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings) ? .disabled : .automatic
+    }
+#endif
+
+    private func updateVerticalBarConfiguration() {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            setNeedsUpdateOfVerticalBarConfiguration()
+        }
+#endif
+        updateStatusBarHiddenWithCollapsedBars()
+    }
+
+    override var prefersStatusBarHidden: Bool {
+        isStatusBarHiddenWithCollapsedBars
+    }
+
+    /// Like Safari, iPhone Duo's inner screen in portrait hides the status items along the top while the bars are collapsed.
+    private var hidesStatusBarWhenBarsCollapse: Bool {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            return BrowserToolbarView.isOnLargePhoneScreen(view)
+                && view.bounds.height > view.bounds.width
+                && !VerticalBarControlsView.hasVerticalBar(in: view, duoSupportSettings: duoSupportSettings)
+        }
+#endif
+        return false
+    }
+
+    private func updateStatusBarHiddenWithCollapsedBars() {
+        let isHidden = lastChromeVisibilityPercent == 0 && hidesStatusBarWhenBarsCollapse
+        guard isHidden != isStatusBarHiddenWithCollapsedBars else { return }
+        isStatusBarHiddenWithCollapsedBars = isHidden
+        UIView.animate(withDuration: ChromeAnimationConstants.duration) {
+            self.setNeedsStatusBarAppearanceUpdate()
+        }
+    }
+
+    /// Folding, unfolding and rotating iPhone Duo can move or remove the vertical bar without changing the window width.
+    private func registerForVerticalBarChanges() {
+        NotificationCenter.default.addObserver(forName: .duoSupportSettingsDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.updateVerticalBarConfiguration()
+                self?.applyWidth()
+            }
+        }
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
+                self.updateVerticalBarConfiguration()
+                self.applyWidth()
+            }
+        }
+#endif
+    }
+
+    /// On iPhone Duo's inner screen the top address bar sits beside the status items, as Safari's toolbar does.
+    private var topBarBesideStatusItemsRegion: UIEdgeInsets? {
+        guard appSettings.currentAddressBarPosition == .top else { return nil }
+        return BrowserToolbarView.topBarRegionBesideStatusItems(in: view,
+                                                               extent: viewCoordinator.omniBar.barView.expectedHeight,
+                                                               duoSupportSettings: duoSupportSettings)
+    }
+
+    /// The bar's top that centres its search field on the status items, which a bar region of the field's height is centred on.
+    private var topBarBesideStatusItemsTop: CGFloat? {
+#if canImport(UIKit, _version: 9127.0.85)
+        // The window's region, as the view's own moves with the safe area this sets.
+        if #available(iOS 27.1, *), topBarBesideStatusItemsRegion != nil, let window = view.window {
+            let barView = viewCoordinator.omniBar.barView
+            let fieldHeight = barView.restingSearchFieldSize.height
+            let fieldTop = window.edgeInsets(for: .bar(onEdge: UIRectEdge.top, extent: fieldHeight)).top
+            return view.convert(CGPoint(x: 0, y: fieldTop), from: window).y + fieldHeight / 2 - barView.expectedHeight / 2
+        }
+#endif
+        return nil
+    }
+
+    /// The bar's top that keeps its search field clear of the rounded screen corners, where a vertical bar
+    /// leaves no top safe area.
+    private var topBarBelowScreenCornerTop: CGFloat? {
+        guard #available(iOS 26, *), appSettings.currentAddressBarPosition == .top,
+              VerticalBarControlsView.hasVerticalBar(in: view, duoSupportSettings: duoSupportSettings),
+              let window = view.window else { return nil }
+        let barView = viewCoordinator.omniBar.barView
+        let cornerTop = window.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
+        let fieldInset = (barView.expectedHeight - barView.restingSearchFieldSize.height) / 2
+        return view.convert(CGPoint(x: 0, y: cornerTop), from: window).y - fieldInset
+    }
+
+    private func updateTopBarBesideStatusItems() {
+        let systemTop = view.safeAreaInsets.top - additionalSafeAreaInsets.top
+        let top = topBarBesideStatusItemsTop.map { min(0, $0 - systemTop) }
+            ?? topBarBelowScreenCornerTop.map { max(0, $0 - systemTop) }
+            ?? 0
+        if additionalSafeAreaInsets.top != top {
+            additionalSafeAreaInsets.top = top
+        }
+    }
+
+    /// Keeps the full-width navigation bar out of iPhone Duo's vertical bar, so it never covers the controls there.
+    private var navigationBarContainerSideInsets: (left: CGFloat, right: CGFloat) {
+        var insets = BrowserToolbarView.verticalBarInsets(in: view)
+        if let region = topBarBesideStatusItemsRegion {
+            insets.right = max(insets.right, region.right)
+        }
+        return insets
+    }
+
+    private func updateNavigationBarContainerVerticalBarInsets() {
+        let insets = navigationBarContainerSideInsets
+        let constraints = viewCoordinator.constraints
+        if constraints.navigationBarContainerLeft.constant != insets.left {
+            constraints.navigationBarContainerLeft.constant = insets.left
+        }
+        if constraints.navigationBarContainerRight.constant != -insets.right {
+            constraints.navigationBarContainerRight.constant = -insets.right
+        }
+    }
+
+    /// iPhone Duo hosts the toolbar's controls in the vertical status bar, leaving the address bar on its own,
+    /// so it uses the minimal chrome layout without moving the controls into the address bar.
+    private var shouldHostControlsInVerticalBar: Bool {
+        !AppWidthObserver.shared.isPad
+            // The controller's traits update before its view's, so the vertical bar trait change handler sees the new state.
+            && VerticalBarControlsView.hasVerticalBar(traits: traitCollection)
+            && !VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings)
+            && duoSupportSettings.hostsControlsInVerticalBar
+    }
+
+    private func setMinimalChromeMode(_ enabled: Bool, expandsAddressBar: Bool = true) {
         viewCoordinator.setMinimalChromeLayout(enabled)
-        viewCoordinator.omniBar.isExpandedPhone = enabled
+        viewCoordinator.omniBar.isExpandedPhone = enabled && expandsAddressBar
         // Minimal chrome hides the toolbar capsule, so the single bar renders its own glass.
         viewCoordinator.omniBar.barView.setFloatingMinimalChromeBar(enabled && isFloatingUIEnabled)
     }
@@ -4562,7 +4716,7 @@ class MainViewController: UIViewController {
         viewCoordinator.tabBarContainer.isHidden = true
         viewCoordinator.toolbar.isHidden = true
         viewCoordinator.constraints.toolbarBottom.constant = minimalChromeBottomHeight
-        setMinimalChromeMode(true)
+        setMinimalChromeMode(true, expandsAddressBar: !shouldHostControlsInVerticalBar)
         // The toolbar is now hidden, so move a toolbar-hosted bottom omnibar back to the nav container.
         let didDetachOmnibarFromToolbar = viewCoordinator.isOmnibarInToolbar
         viewCoordinator.returnOmnibarToNavigationContainerIfNeeded()
@@ -4706,6 +4860,8 @@ class MainViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateNavigationBarContainerVerticalBarInsets()
+        updateTopBarBesideStatusItems()
         if isFloatingUIEnabled {
             // Guide and selection settle after layout.
             DispatchQueue.main.async { [weak self] in
@@ -6398,6 +6554,7 @@ extension MainViewController: BrowserChromeDelegate {
         guard !animated || viewIfLoaded?.window != nil else { return }
 
         lastChromeVisibilityPercent = percent
+        updateStatusBarHiddenWithCollapsedBars()
 
         if percent < 1 {
             if isAddressBarFocused {
@@ -6538,6 +6695,7 @@ extension MainViewController: BrowserChromeDelegate {
         toolbar.setGlassHandedOff(bottomMorphPose?.isGlassOnPill == true)
 
         let standaloneCollapseProgress = isFloatingCapsuleActive && !viewCoordinator.isOmnibarInToolbar && !reduceMotion
+            && !isInMinimalChromeLayout
             ? 1 - percent
             : 0
         toolbar.setStandaloneCollapseProgress(standaloneCollapseProgress, reduceMotion: reduceMotion)
@@ -6748,6 +6906,12 @@ extension MainViewController: BrowserChromeDelegate {
         return floatingChromeOnScreenFraction(for: percent)
     }
 
+    /// The minimal chrome bottom bar holds its place through the capsule hand-off, like the top bar.
+    private func minimalChromeBottomBarOnScreenFraction(for percent: CGFloat) -> CGFloat {
+        guard isFloatingCapsuleActive, !UIAccessibility.isReduceMotionEnabled else { return percent }
+        return floatingChromeOnScreenFraction(for: percent)
+    }
+
     private func floatingVisibleToolbarHeight(for barsVisibilityPercent: CGFloat) -> CGFloat {
         guard !viewCoordinator.toolbar.isHidden, !isInMinimalChromeLayout else { return 0 }
         return floatingToolbarSlotHeight * floatingToolbarOnScreenFraction(for: barsVisibilityPercent)
@@ -6803,7 +6967,9 @@ extension MainViewController: BrowserChromeDelegate {
                 return view.safeAreaInsets.bottom
             }
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
-            return max(barsMaxHeight * clampedPercent, floatingBottomCapsuleObscuredHeight, view.safeAreaInsets.bottom)
+            return max(barsMaxHeight * minimalChromeBottomBarOnScreenFraction(for: clampedPercent),
+                       floatingBottomCapsuleObscuredHeight,
+                       view.safeAreaInsets.bottom)
         }
         // The bar and the pill are one shrinking shape, so the obscured region shrinks with it.
         let capsuleObscuredHeight = floatingBottomCapsuleObscuredHeight
@@ -6837,10 +7003,12 @@ extension MainViewController: BrowserChromeDelegate {
     }
 
     private func floatingBarsObscuredInsets(for barsVisibilityPercent: CGFloat) -> UIEdgeInsets {
-        UIEdgeInsets(top: floatingWebViewTopObscuredHeight(for: barsVisibilityPercent),
-                     left: 0,
-                     bottom: floatingWebViewBottomObscuredHeight(for: barsVisibilityPercent),
-                     right: 0)
+        // The page runs under iPhone Duo's vertical bar but lays out beside it, as in Safari.
+        let verticalBar = BrowserToolbarView.verticalBarInsets(in: view)
+        return UIEdgeInsets(top: floatingWebViewTopObscuredHeight(for: barsVisibilityPercent),
+                            left: verticalBar.left,
+                            bottom: floatingWebViewBottomObscuredHeight(for: barsVisibilityPercent),
+                            right: verticalBar.right)
     }
 
     private var delegateFindObscuredInsets: UIEdgeInsets? {
@@ -6887,7 +7055,7 @@ extension MainViewController: BrowserChromeDelegate {
     private func floatingWebViewTopObscuredHeight(for barsVisibilityPercent: CGFloat) -> CGFloat {
         let safeAreaTop = view.safeAreaInsets.top
         guard appSettings.currentAddressBarPosition == .top else { return safeAreaTop }
-        if isInMinimalChromeLayout {
+        if isInMinimalChromeLayout, !isFloatingCapsuleActive {
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
             return max(safeAreaTop + omniBar.barView.expectedHeight * clampedPercent,
                        floatingTopCapsuleObscuredHeight(for: barsVisibilityPercent))
@@ -6947,7 +7115,8 @@ extension MainViewController: BrowserChromeDelegate {
 
         if isInMinimalChromeLayout, viewCoordinator.addressBarPosition.isBottom {
             let navBarHeight = viewCoordinator.navigationBarContainer.frame.height
-            viewCoordinator.navigationBarContainer.transform = CGAffineTransform(translationX: 0, y: navBarHeight * (1.0 - ratio))
+            let onScreenFraction = minimalChromeBottomBarOnScreenFraction(for: ratio)
+            viewCoordinator.navigationBarContainer.transform = CGAffineTransform(translationX: 0, y: navBarHeight * (1.0 - onScreenFraction))
         }
     }
 
@@ -7594,6 +7763,16 @@ extension MainViewController: OmniBarDelegate {
 
         present(controller, animated: true) {
             presentationCompleted.send()
+        }
+    }
+
+    /// The menu's height limit depends on where the reserved regions are, which rotation moves, and a sheet only
+    /// resolves its detents again when asked.
+    private func refreshBrowsingMenuSheetHeight() {
+        guard #available(iOS 16.0, *),
+              let sheet = (presentedViewController as? BrowsingMenuSheetViewController)?.sheetPresentationController else { return }
+        sheet.animateChanges {
+            sheet.invalidateDetents()
         }
     }
 

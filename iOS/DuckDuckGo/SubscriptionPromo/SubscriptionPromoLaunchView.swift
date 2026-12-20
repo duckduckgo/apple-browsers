@@ -33,39 +33,53 @@ struct SubscriptionPromoLaunchView: View {
     let ctaText: String
     let closeAction: () -> Void
     let ctaAction: () -> Void
+    /// Above Extra Large: the height the prompt needs without scrolling.
+    var onFittingHeightChange: (CGFloat) -> Void = { _ in }
 
     var body: some View {
         let horizontalPadding = Metrics.Container.horizontalPadding.build(v: verticalSizeClass, h: horizontalSizeClass)
 
-        VStack(spacing: Metrics.Container.itemsVerticalSpacing) {
-            Header(action: closeAction)
-                .padding(.top, Metrics.Header.verticalPadding)
-                .padding(.horizontal, Metrics.Header.horizontalPadding)
-            // Above Extra Large the sheet takes the full height (see the presenter), and the content scrolls between the
-            // pinned close button and buttons if it still doesn't fit. A scroll view takes the drag that would swipe the
-            // sheet down, so it's used only then.
-            if #available(iOS 16.0, *), dynamicTypeSize > .xLarge {
-                ViewThatFits(in: .vertical) {
+        // The usual sheet can't fit larger text: the presenter grows the sheet to fit, and the content scrolls if it
+        // still doesn't.
+        Group {
+            if dynamicTypeSize > .xLarge {
+                LaunchPromptScrollingLayout(onFittingHeightChange: onFittingHeightChange) {
+                    header
+                } content: {
                     content(horizontalPadding: horizontalPadding)
-                    ScrollView { content(horizontalPadding: horizontalPadding) }
+                } footer: {
+                    footer(horizontalPadding: horizontalPadding)
                 }
+                .frame(maxHeight: .infinity)
             } else {
-                content(horizontalPadding: horizontalPadding)
+                VStack(spacing: Metrics.Container.itemsVerticalSpacing) {
+                    header
+                    content(horizontalPadding: horizontalPadding)
+                    footer(horizontalPadding: horizontalPadding)
+                }
             }
-            Footer(ctaText: ctaText, dismissText: UserText.SubscriptionPromotionOnboarding.Buttons.Rebranding.skip, ctaAction: ctaAction, dismissAction: closeAction)
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, Metrics.Footer.verticalPadding)
         }
-        .frame(maxHeight: .infinity)
         .background(Color(designSystemColor: .surface))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("subscriptionPromoSheet")
+    }
+
+    private var header: some View {
+        Header(action: closeAction)
+            .padding(.top, Metrics.Header.verticalPadding)
+            .padding(.horizontal, Metrics.Header.horizontalPadding)
     }
 
     private func content(horizontalPadding: CGFloat) -> some View {
         Content(title: title, message: message)
             .padding(.horizontal, horizontalPadding)
             .padding(.bottom, SheetMetrics.contentBottomPadding)
+    }
+
+    private func footer(horizontalPadding: CGFloat) -> some View {
+        Footer(ctaText: ctaText, dismissText: UserText.SubscriptionPromotionOnboarding.Buttons.Rebranding.skip, ctaAction: ctaAction, dismissAction: closeAction)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, Metrics.Footer.verticalPadding)
     }
 }
 

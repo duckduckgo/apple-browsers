@@ -130,7 +130,7 @@ final class DuckDuckGoSubscriptionIntegrationTests: XCTestCase {
         case .failure(let error):
             switch error {
             case .internalError(let innerError):
-                XCTAssertEqual(innerError as? SubscriptionManagerError, .errorRetrievingTokenContainer(error: OAuthServiceError.authAPIError(OAuthRequestError(from: OAuthRequest.BodyError(errorCode: .invalidAuthorizationRequest, tokenStatus: nil)))))
+                XCTAssertEqual(innerError as? SubscriptionTokenError, .tokenTemporarilyUnavailable(underlying: OAuthServiceError.authAPIError(OAuthRequestError(from: OAuthRequest.BodyError(errorCode: .invalidAuthorizationRequest, tokenStatus: nil)))))
             default:
                 XCTFail("Unexpected error \(error)")
             }
@@ -148,7 +148,7 @@ final class DuckDuckGoSubscriptionIntegrationTests: XCTestCase {
         case .failure(let error):
             switch error {
             case .internalError(let innerError):
-                XCTAssertEqual(innerError as? SubscriptionManagerError, .errorRetrievingTokenContainer(error: OAuthServiceError.authAPIError(OAuthRequestError(from: OAuthRequest.BodyError(errorCode: .invalidAuthorizationRequest, tokenStatus: nil)))))
+                XCTAssertEqual(innerError as? SubscriptionTokenError, .tokenTemporarilyUnavailable(underlying: OAuthServiceError.authAPIError(OAuthRequestError(from: OAuthRequest.BodyError(errorCode: .invalidAuthorizationRequest, tokenStatus: nil)))))
             default:
                 XCTFail("Unexpected error \(error)")
             }
@@ -167,7 +167,7 @@ final class DuckDuckGoSubscriptionIntegrationTests: XCTestCase {
         case .failure(let error):
             switch error {
             case .internalError(let innerError):
-                XCTAssertEqual(innerError as? SubscriptionManagerError, .errorRetrievingTokenContainer(error: OAuthServiceError.authAPIError(OAuthRequestError(from: OAuthRequest.BodyError(errorCode: .invalidAuthorizationRequest, tokenStatus: nil)))))
+                XCTAssertEqual(innerError as? SubscriptionTokenError, .tokenTemporarilyUnavailable(underlying: OAuthServiceError.authAPIError(OAuthRequestError(from: OAuthRequest.BodyError(errorCode: .invalidAuthorizationRequest, tokenStatus: nil)))))
             default:
                 XCTFail("Unexpected error \(error)")
             }
@@ -187,7 +187,7 @@ final class DuckDuckGoSubscriptionIntegrationTests: XCTestCase {
         case .failure(let error):
             switch error {
             case .internalError(let innerError):
-                XCTAssertEqual(innerError as? SubscriptionManagerError, .errorRetrievingTokenContainer(error: OAuthServiceError.invalidResponseCode(.badRequest)))
+                XCTAssertEqual(innerError as? SubscriptionTokenError, .tokenTemporarilyUnavailable(underlying: OAuthServiceError.invalidResponseCode(.badRequest)))
             default:
                 XCTFail("Unexpected error \(error)")
             }

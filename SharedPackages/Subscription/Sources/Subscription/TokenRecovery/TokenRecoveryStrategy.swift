@@ -44,7 +44,7 @@ public struct TokenRecoveryContext {
 }
 
 /// The outcome of a token recovery.
-public enum TokenRecoveryResult {
+public enum TokenRecoveryResult: Sendable {
     /// A valid current token container is stored.
     case recovered
     /// The recovery doesn't apply, so nothing was tried.

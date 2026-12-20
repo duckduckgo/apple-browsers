@@ -58,6 +58,7 @@ let package = Package(
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
             ],
             swiftSettings: [
+                .enableExperimentalFeature("StrictConcurrency"),
                 .define("_ORIGINAL_DATA_AS_STRING_ENABLED", .when(platforms: [.macOS])),
             ]
         ),

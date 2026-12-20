@@ -174,7 +174,7 @@ extension SyncSetupWideEventData {
         public static let alreadySignedIn = "already_signed_in"
     }
 
-    public struct Outcome: Equatable {
+    public struct Outcome: Equatable, Sendable {
         public let status: WideEventStatus
         public let statusReason: String?
         public let timeoutStage: String?
@@ -203,14 +203,14 @@ extension SyncSetupWideEventData {
         case recovery
     }
 
-    public enum ConnectMethod: String, Codable, CaseIterable {
+    public enum ConnectMethod: String, Codable, CaseIterable, Sendable {
         case showCode = "show_code"
         case scanCode = "scan_code"
         case pasteCode = "paste_code"
         case link
     }
 
-    public enum Role: String, Codable, CaseIterable {
+    public enum Role: String, Codable, CaseIterable, Sendable {
         case host
         case joiner
     }
@@ -220,7 +220,7 @@ extension SyncSetupWideEventData {
         case thirdParty = "3party"
     }
 
-    public enum PeerOutcome: String, Codable, CaseIterable {
+    public enum PeerOutcome: String, Codable, CaseIterable, Sendable {
         case success
         case failure
         case cancelled

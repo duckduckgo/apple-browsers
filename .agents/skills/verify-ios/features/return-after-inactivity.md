@@ -1,6 +1,6 @@
 # Return after inactivity
 
-When the user comes back to the app after being away longer than a threshold, the app shows either a New Tab Page
+When the user comes back to the app after being away for at least a threshold, the app shows either a New Tab Page
 or the tab they left, depending on Settings > General > After Inactivity. The New Tab Page can carry a "Return to"
 card that leads back to the last used tab. A return shorter than the threshold always shows the tab the user left.
 iPhone and iPad choose different defaults, and on iPhone the default also depends on whether the install is new.
@@ -30,7 +30,7 @@ pixels); the app calls it After Inactivity. Both names mean this feature.
 | Return through a link | The linked page, with no New Tab Page and no card, whatever the option. | The same. |
 | Return with a screen open | Past the threshold with Open New Tab, the app closes the screen (Settings, for example) and shows the New Tab Page. Below the threshold the screen stays. | The same. |
 | Return with App Lock on | The app covers itself and asks for the device passcode. After unlocking, the return goes on as without the lock. | The same. |
-| Settings | Browsing menu > Settings > General (`id=Settings.Main.General`). The After Inactivity picker is a button labelled with the current option. The Inactivity Timer and the ‘Return to’ Shortcut switch show only with Open New Tab. The footer names the threshold in use. | The same screen, in the Settings popover. |
+| Settings | Browsing menu > Settings > General (`id=Settings.Main.General`). The After Inactivity picker is a button labelled with the current option. The Inactivity Timer and the ‘Return to’ Shortcut switch show only with Open New Tab. With Open New Tab and a timer other than None, the footer names the threshold in use. | The same screen, in the Settings popover. |
 
 The section exists only while `showNTPAfterIdleReturn` is on. The Inactivity Timer offers None, 1 minute, 5, 10 and
 30 minutes, 1 hour and 12 hours. None means every return counts as inactive.
@@ -56,15 +56,24 @@ Preconditions:
   the warm return, or `link=<url>` for a return through a link.
 - There are no launch profile keys for After Inactivity, the Inactivity Timer or the ‘Return to’ Shortcut. Set them
   in Settings > General during the proof. Keys for them would let a proof start on a chosen option.
-- `idleThresholdSeconds` in the privacy configuration has no local override. Set it with
-  `CONFIG = {"features": {"showNTPAfterIdleReturn": {"settings": {"idleThresholdSeconds": 60}}}}` and leave out
-  the debug threshold. It must be one of the Inactivity Timer's values, or the app ignores it.
+- `idleThresholdSeconds` in the privacy configuration has no local override. Serve an edited copy of the embedded
+  configuration, as in [Shared steps](shared-steps.md), and leave out the debug threshold and any Inactivity Timer
+  choice, which both win over it:
+
+  ```python
+  CONFIG = steps.embedded_privacy_config()
+  CONFIG["features"]["iOSBrowserConfig"]["features"]["showNTPAfterIdleReturn"]["settings"]["idleThresholdSeconds"] = 60
+  PROFILE = {"internalUser": True, "privacyConfigURL": steps.serve("privacy-config-idle-60.json", CONFIG)}
+  ```
+
+  The value must be one of the Inactivity Timer's values, or the app ignores it.
 
 ### Steps
 
 - **Return through a link.** Turn the fixture URL into `ddgQuickLink://127.0.0.1:<port>/…` so the app, not Safari,
-  opens it, and pass it as `steps.leave_and_return(ios, away=8, link=url)`. Check the linked token and that
-  `m_ntp_after_idle_ntp_shown_after_idle` didn't fire.
+  opens it, and pass it as `steps.leave_and_return(ios, away=8, link=url)`. Check the linked token and
+  `ios.expect_no_pixel(f"m_ntp_after_idle_ntp_shown_after_idle_count_ios_{ios.form_factor}")`. Pixel checks match
+  the full name, so the bare stem would pass even if the pixel fired.
 - **Return with App Lock on.** Turn on `id=Settings.General.ApplicationLock label=""`. After `ios.activate`, or
   `ios.launch(locked=True)` for a cold return, `steps.unlock_device(ios, timeout=20)` must return True: that proves
   the lock showed. Then check the return as usual.
@@ -73,10 +82,11 @@ Preconditions:
 - **Return past or below the threshold.** Open a fixture page, then `steps.leave_and_return`. Check the URL and the
   fixture token for a kept page, or `ios.expect_no_web_page()` and the card for a New Tab Page.
   `examples/t21_return_after_inactivity.py` does both returns on each device's default.
-- **Choose the option.** Open Settings > General and tap `role=button label="Open New Tab"` or
-  `role=button label="Open Last Used Tab"` (the current option). Tap the other option in the menu. Check that the
-  picker shows it and that `label="Inactivity Timer"` appears only for Open New Tab. Close Settings with
-  `steps.close_settings` before leaving the app.
+- **Choose the option.** Open Settings > General. The closed picker is the button labelled with the current
+  option, so read which of `role=button label="Open New Tab"` and `role=button label="Open Last Used Tab"` is
+  there with `ios.find`, tap it, then tap the other option in the menu. Check that the picker shows it and that
+  `label="Inactivity Timer"` appears only for Open New Tab; at large text sizes scroll to the timer before checking
+  it. Close Settings with `steps.close_settings` before leaving the app.
 - **Set the timer.** Tap the current interval, such as `role=button label="30 minutes"`, then the new one. Check
   the footer: `Choose what you see when you return to DuckDuckGo after 1 minute of inactivity.`, or
   `Choose what you see when you return to DuckDuckGo.` for None.
@@ -157,14 +167,18 @@ two rows; separate verify-ios runs covered the rest.
 - `fresh_start` reinstalls, and an uninstall removes the statistics app group: every plain fresh start is a new
   install. A new iPhone install saves Open New Tab on its first return, so an existing-install default needs
   `install_statistics=True`, not a second fresh start.
-- With `debug.idleReturnThresholdSeconds` set, the Inactivity Timer shows 30 minutes, but the footer and
-  `idle_threshold_seconds` show the debug value.
+- With `debug.idleReturnThresholdSeconds` set to a value that isn't one of the Inactivity Timer's, such as 5, the
+  Inactivity Timer shows 30 minutes, but the footer and `idle_threshold_seconds` show the debug value.
 - On iPhone the after-idle New Tab Page opens with the address bar focused and the keyboard up. Dismiss it before
   the toolbar or the tab switcher.
 - On iPad `contains="Hide"` also matches the keyboard's Hide keyboard key.
 - On iPhone the closed card's element stays in the accessibility tree after Close Last Used Tab, so check the pill,
   not that the card is hidden.
 - `id=Settings.General.ApplicationLock` matches the row and its switch. Tap the switch with `label=""`.
+- On iPad with Fire Mode on, an empty current tab's accessibility label is "Open new tab". In Polish it is the same
+  text as the Open New Tab option, so `role=button label=` for the option also matches the tab bar: a tap fails as
+  AMBIGUOUS, and `ios.exists` can pass on the tab alone. Open a fixture page first, or pick from `ios.find` by
+  `hittable` and an id other than `Browser.TabsBar.Tab.Current`.
 - With App Lock on, a cover hides the browser until the passcode is entered. Checks that something is hidden pass
   under it, so check `unlock_device` returned True. A cold launch needs `ios.launch(locked=True)`: a plain launch
   waits for the address bar and times out.

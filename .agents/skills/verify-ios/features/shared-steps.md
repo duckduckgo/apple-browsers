@@ -84,7 +84,8 @@ Launch promos (details in [Launch promos](./launch-promos.md)):
 - `PROMO_FLAGS`, `PROMO_FLAG`, `promo_flags`: `skipPromosOnQuickReturn` off, so a relaunch shows prompts; each
   promo's own flag, by name; `promo_flags(*keep)` turns every promo flag off except the ones named.
 - `promo_start`: reinstalls and launches without `debug.daysSinceInstall`, so no age-gated prompt covers the address
-  bar, then puts the age back into `PROFILE` for the next launch. `ios.mark()` after it counts the prompt's pixels.
+  bar, restores default capture conditions like `fresh_start` (set text size and the like after it), then puts the age
+  back into `PROFILE` for the next launch. `ios.mark()` after it counts the prompt's pixels.
 - `relaunch_for_prompt`: relaunches until the prompt shows (twice by default). The install's first statistics request
   can reset the install date the profile set; the next launch sets it again.
 - `expect_no_prompt`: absence after a launch needs a wait, since a prompt appears a moment after the app.

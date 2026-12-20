@@ -30,7 +30,7 @@ import DDGNavigation
 import WebKit
 
 protocol HistoryUserScriptProvider {
-    var historyViewUserScript: HistoryViewUserScript { get }
+    @MainActor var historyViewUserScript: HistoryViewUserScript { get }
 }
 extension UserScripts: HistoryUserScriptProvider {}
 

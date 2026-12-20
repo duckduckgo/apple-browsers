@@ -197,7 +197,7 @@ extension SyncSetupWideEventData {
         public static let alreadySignedIn = Outcome(status: .failure, statusReason: StatusReason.alreadySignedIn)
     }
 
-    public enum SetupMode: String, Codable, CaseIterable {
+    public enum SetupMode: String, Codable, CaseIterable, Sendable {
         case singleDevice = "single_device"
         case multiDevice = "multi_device"
         case recovery
@@ -227,7 +227,7 @@ extension SyncSetupWideEventData {
         case unknown
     }
 
-    public enum FlowVersion: String, Codable, CaseIterable {
+    public enum FlowVersion: String, Codable, CaseIterable, Sendable {
         case v1
         case v2
         case v21 = "v2.1"
@@ -238,7 +238,7 @@ extension SyncSetupWideEventData {
         case v2
     }
 
-    public enum CameraPermission: String, Codable, CaseIterable {
+    public enum CameraPermission: String, Codable, CaseIterable, Sendable {
         case granted
         case denied
         case notDetermined = "not_determined"

@@ -868,7 +868,7 @@ private final class LocalTaskRecordingWebView: WKWebView {
         }
     }
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedPrompt = null;
             var navigator = { duckduckgo: { messageHandlers: {

@@ -282,7 +282,7 @@ private final class PushCapturingWebView: WKWebView {
 
     override var url: URL? { URL(string: "https://example.com/article") }
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, (any Error)?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) {
         defer { completionHandler?(nil, nil) }
         guard let call = try? NSRegularExpression(pattern: #"messageHandlers\?\.\[[^\]]*\]\?\.\((.*)\);"#),
               let match = call.firstMatch(in: javaScriptString, range: NSRange(javaScriptString.startIndex..., in: javaScriptString)),

@@ -2121,7 +2121,7 @@ private final class NativeInputFocusedRecordingWebView: WKWebView {
     var onFocused: ((Bool) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedFocused = null;
             var navigator = { duckduckgo: { messageHandlers: {

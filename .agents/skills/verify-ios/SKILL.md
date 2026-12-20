@@ -135,8 +135,8 @@ own steps (stale build, launch, identity check, telemetry capture) is an error (
 What `ios` gives you (`lib/verify_ios/harness.py`):
 - **Target:** `ios.target` is the exact target key. `ios.device` stays `"iphone"` or `"ipad"` for layout checks.
   `ios.form_factor` stays `"phone"` or `"tablet"` for pixel names.
-- **Act:** `tap` (`at=(x, y)` taps that point of the element, 0–1 from its top left, for controls that take taps
-  only on part of their frame), `long_press`, `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
+- **Act:** `tap` (`at=(x, y)`: a point in the element, 0–1 from top left), `long_press`,
+  `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
   `alert("accept", button=)` (an alert with more than two buttons needs `button=`).
 - **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
   `snapshot()`, `focused()`, `url()` (fails when the tab shows no web page), `page_url()` (None then), `eval(js)`,
@@ -320,9 +320,7 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 
 - On iOS 18.4 and 18.5, the verifier finds the Swift WebKit library in the runtime's cryptex at launch, even when
   the build used a different target.
-- The simulator sends a location fix only when the simulated location moves, and pages ask for a fresh fix, so a
-  location set before the request never arrives (geolocation error 3). `steps.deliver_location` keeps it moving
-  until the page has a fix.
+- Geolocation error 3: the simulator sends a fix only when its location moves. Use `steps.deliver_location`.
 - A heavily loaded Mac (load average far above the core count) makes launches and actions take minutes and can fail
   waits. Check `uptime` before treating a timeout as a product bug.
 - The runner skips XCTest's animation-idle wait through a private swizzle (as WebDriverAgent does). If an Xcode

@@ -31,7 +31,7 @@ Site permissions are on for every iOS 16 or later user, with no feature flag.
 | Close the sheet without a choice | Tap the dimmed backdrop beside the card, which denies this request. Reloading or leaving the page while it shows also closes it. The address bar stays usable under the sheet. | The same. |
 | The iOS alert | The alert follows an allow when iOS hasn't decided yet. It asks about the camera, then the microphone. Location shows Allow Once, Allow While Using App, and Don’t Allow. | The same. |
 | Reminder after an iOS denial | `id=SitePermissions.Reminder` with `.ChangePermissions` and `.Cancel`. A combined request that iOS half-denies shows the toast `id=SitePermissions.Toast` instead. | The same. |
-| The site's sheet | Browsing menu `id=Browser.Toolbar.Button.Menu`, then `id=BrowsingMenu.SitePermissions` (only on a web page). The sheet `id=SitePermissions.Sheet` has the rows `id=SitePermissions.Sheet.Camera`, `.Microphone`, and `.Geolocation`, plus `.RemovePermissions`, `.GoToSystemSettings`, and `.Close`. | Browsing menu `id=Browser.OmniBar.Button.BrowsingMenu`, then the same item and IDs. |
+| The site's sheet | Browsing menu `id=Browser.Toolbar.Button.Menu`, then `id=BrowsingMenu.SitePermissions` (on a web page with a saved choice, an allow this visit, or active or paused capture). The sheet `id=SitePermissions.Sheet` has the rows `id=SitePermissions.Sheet.Camera`, `.Microphone`, and `.Geolocation`, plus `.RemovePermissions`, `.GoToSystemSettings`, and `.Close`. | Browsing menu `id=Browser.OmniBar.Button.BrowsingMenu`, then the same item and IDs. |
 | Settings > Site Permissions | Browsing menu, Settings, then `id=Settings.SitePermissions`. The screen has global rows `id=Settings.SitePermissions.Global.camera`, `.microphone`, and `.geolocation`, one row per saved site `id=Settings.SitePermissions.Site.<host>`, and `id=Settings.SitePermissions.RemoveAll`. A site's screen has `id=Settings.SitePermissions.Site.camera`, and so on, plus `id=Settings.SitePermissions.RemoveSite`. | The same, in the Settings sheet. |
 | Undo a removal | The toast `id=SitePermissions.Toast` with `id=SitePermissions.Toast.Undo`, after Remove Permissions, Remove Permissions on a site's screen, or Remove All. | The same. |
 | Fire tab | Long-press `id=Browser.Toolbar.Button.TabSwitcher`, then New Fire Tab. The sheet offers only Allow Once and Deny. Deny is the `.NeverAllow` ID. | Long-press the tab bar's `label="Add 24"`, then New Fire Tab. |
@@ -56,6 +56,8 @@ Preconditions:
   microphone `granted:0v1a`. A location request needs `steps.set_simulated_location`, then `steps.deliver_location`
   after the answer: the simulator sends a fix only when the location moves.
 - Saved choices live per site, under the host `127.0.0.1` for the fixture.
+- The site's sheet also lists permissions requested this visit. A request alone doesn't show the browsing-menu item.
+  A request blocked by a global Never Allow adds no row.
 - Every pixel ends in `_ios_phone` or `_ios_tablet`: use `f"_ios_{ios.form_factor}"`.
 
 ### Live coverage
@@ -141,7 +143,8 @@ result, the UI, and the pixels.
 - The permission rows in Settings take taps only on their trailing value. A tap at the row's center does nothing.
   `steps.choose_permission` taps at `at=(0.85, 0.5)`. The Private Voice Search switch needs `at=(0.9, 0.5)`.
 - The option buttons in a row's menu are plain `role=button label="Always Allow"`, `"Never Allow"`, and
-  `"Ask Each Time"`. They carry no ID on iOS 27.
+  `"Ask Each Time"`. They carry no ID on iOS 27. To check that the menu opened, wait for an option with
+  `role=button label=`. `text=` also matches the row's current value.
 - An open row menu covers the sheet's Close button. Escape and a tap on the window don't close it; a tap on
   `id=PopoverDismissRegion` does. XCUITest reports that region as not hittable, and the runner taps it anyway.
 - Global Settings rows offer only Ask Each Time and Never Allow. A site's rows offer all three. A Fire tab's sheet

@@ -157,21 +157,21 @@
     "m_mac_direct_subscription_tier-options_requested": {
         "description": "Fired when subscription tier options are requested from the purchase page (direct distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_direct_subscription_tier-options_success": {
         "description": "Fired when subscription tier options are successfully retrieved (direct distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "channel", "subscriptionPageOrigin"]
     },
     "m_mac_direct_subscription_tier-options_failure": {
         "description": "Fired when subscription tier options fail to be retrieved (direct distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -204,21 +204,21 @@
     "m_mac_store_subscription_tier-options_requested": {
         "description": "Fired when subscription tier options are requested from the purchase page (App Store distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_store_subscription_tier-options_success": {
         "description": "Fired when subscription tier options are successfully retrieved (App Store distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "channel", "subscriptionPageOrigin"]
     },
     "m_mac_store_subscription_tier-options_failure": {
         "description": "Fired when subscription tier options fail to be retrieved (App Store distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -769,7 +769,7 @@
     "m_mac_wide_subscription_plan_change": {
         "description": "Wide pixel sent at the end of a subscription plan change flow (upgrade/downgrade/crossgrade)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -853,7 +853,8 @@
                 "type": "string",
                 "description": "The funnel that led to the plan change flow",
                 "pattern": "^funnel_"
-            }
+            },
+            "channel"
         ]
     },
     // Defined in https://app.asana.com/1/137249556945/project/72649045549333/task/1211468169482228?focus=true

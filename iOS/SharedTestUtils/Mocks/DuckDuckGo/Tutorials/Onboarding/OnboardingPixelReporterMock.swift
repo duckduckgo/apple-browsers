@@ -120,6 +120,16 @@ final class OnboardingPixelReporterMock: OnboardingIntroPixelReporting, Onboardi
         didCallMeasureSkipOnboardingScreenImpression = true
     }
 
+    private(set) var quickSetupEvents: [OnboardingSharedPixelEvent.QuickSetupEvent] = []
+
+    func measureQuickSetupImpression() {
+        quickSetupEvents.append(.shown)
+    }
+
+    func measureQuickSetupStartBrowsing(_ selection: OnboardingSharedPixelEvent.QuickSetupEvent.Selection) {
+        quickSetupEvents.append(.clicked(selection))
+    }
+
     func measureSetDefaultBrowserSkipped() {
         didCallMeasureSetDefaultBrowserSkipped = true
     }

@@ -104,6 +104,9 @@ Keep implementation details out; name user paths, stable handles, required state
   - [Chrome Web Store](./web-extensions-chrome-web-store.md): extensions the user adds from the store page or
     Settings → Password Manager Extensions, the Internal override, toolbar buttons, removal and updates (examples
     `t10_cws_install`, `t11_cws_update`).
+- [Web permissions](./web-permissions.md): a site's camera, microphone, location, notification, pop-up, external-app
+  and autoplay requests, the address bar's prompt and permission center, and Settings → Website Permissions (example
+  `t19_web_permissions`).
 
 ## Not verifiable yet
 

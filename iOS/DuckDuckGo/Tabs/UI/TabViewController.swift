@@ -429,7 +429,8 @@ class TabViewController: UIViewController {
     private lazy var aiChatContextualAttachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(
         featureFlagger: featureFlagger,
         aiChatSettings: aiChatSettings,
-        devicePlatform: devicePlatform
+        devicePlatform: devicePlatform,
+        unifiedToggleInputFeature: unifiedToggleInputFeature
     )
     public weak var privacyDashboard: PrivacyDashboardViewController?
     
@@ -3247,8 +3248,9 @@ class TabViewController: UIViewController {
         initialAIChatPromptSession.isProtectedFromCacheEviction
     }
 
+    @discardableResult
     func prepareInitialAIChatPrompt(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
-                                    completion: @escaping (AIChatInitialPromptDelivery?) -> Void) {
+                                    completion: @escaping (AIChatInitialPromptDelivery?) -> Void) -> Bool {
         initialAIChatPromptSession.prepare(prompt, request: request, completion: completion)
     }
 

@@ -53,7 +53,8 @@ let package = Package(
             dependencies: [
                 "FeatureFlags-macOS",
                 .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit")
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
     ]
 )

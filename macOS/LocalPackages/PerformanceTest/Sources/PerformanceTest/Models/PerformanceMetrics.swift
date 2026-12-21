@@ -18,7 +18,7 @@
 
 import Foundation
 
-public struct PerformanceMetrics: Codable, Equatable {
+public struct PerformanceMetrics: Codable, Equatable, Sendable {
     public let loadTime: TimeInterval
 
     public let firstContentfulPaint: TimeInterval?

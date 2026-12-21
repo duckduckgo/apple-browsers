@@ -52,6 +52,7 @@ let package = Package(
             name: "Onboarding",
             dependencies: [
                 .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
+                .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
                 .product(name: "Common", package: "Common"),
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
@@ -75,7 +76,9 @@ let package = Package(
                 "Onboarding",
                 "DesignResourcesKit",
                 .product(name: "PixelKit", package: "PixelKit"),
-            ]
+                .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         )
     ]
 )

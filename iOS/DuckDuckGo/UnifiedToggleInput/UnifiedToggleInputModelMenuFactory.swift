@@ -47,19 +47,25 @@ struct UnifiedToggleInputModelMenuFactory {
         userTier: AIChatUserTier,
         freeTrialEligibility: FreeTrialEligibility = .unknown,
         allowsSubscriptionUpsell: Bool = true,
+        unsupportedAttachmentsNotice: (AIChatModel) -> String? = { _ in nil },
         onSelect: @escaping (String) -> Void
     ) -> UIMenu {
         let models = allowsSubscriptionUpsell ? models : models.filter(\.entityHasAccess)
+        // Disabled rather than picked and then hiding what the user attached; the selected model never is.
+        let notice: (AIChatModel) -> String? = { model in
+            model.id == selectedId || !model.entityHasAccess ? nil : unsupportedAttachmentsNotice(model)
+        }
         if isUpdatedModelPickerEnabled {
             return makeUpdatedMenu(
                 models: models,
                 selectedId: selectedId,
                 userTier: userTier,
                 freeTrialEligibility: freeTrialEligibility,
+                notice: notice,
                 onSelect: onSelect)
         }
 
-        return makeLegacyMenu(models: models, selectedId: selectedId, onSelect: onSelect)
+        return makeLegacyMenu(models: models, selectedId: selectedId, notice: notice, onSelect: onSelect)
     }
 
     func selectedShortName(models: [AIChatModel], selectedId: String?) -> String? {
@@ -71,6 +77,7 @@ struct UnifiedToggleInputModelMenuFactory {
     private func makeLegacyMenu(
         models: [AIChatModel],
         selectedId: String?,
+        notice: (AIChatModel) -> String?,
         onSelect: @escaping (String) -> Void
     ) -> UIMenu {
         let description = UnifiedToggleInputModelMenu.build(
@@ -84,10 +91,12 @@ struct UnifiedToggleInputModelMenuFactory {
         let sections = description.sections.map { section in
             let actions = section.items.map { item -> UIAction in
                 let model = modelLookup[item.modelId]
+                let reason = model.flatMap(notice)
                 return UIAction(
                     title: item.name,
+                    subtitle: reason,
                     image: model?.menuIcon,
-                    attributes: [],
+                    attributes: reason == nil ? [] : .disabled,
                     state: item.isSelected ? .on : .off
                 ) { _ in
                     onSelect(item.modelId)
@@ -105,6 +114,7 @@ struct UnifiedToggleInputModelMenuFactory {
         selectedId: String?,
         userTier: AIChatUserTier,
         freeTrialEligibility: FreeTrialEligibility,
+        notice: (AIChatModel) -> String?,
         onSelect: @escaping (String) -> Void
     ) -> UIMenu {
         let groupedModels = AIChatModelSectionBuilder.groupByAccess(models: models)
@@ -115,6 +125,7 @@ struct UnifiedToggleInputModelMenuFactory {
                 model: model,
                 selectedId: selectedId,
                 isGated: false,
+                notice: notice(model),
                 onSelect: onSelect
             )
         }
@@ -141,12 +152,14 @@ struct UnifiedToggleInputModelMenuFactory {
         model: AIChatModel,
         selectedId: String?,
         isGated: Bool,
+        notice: String? = nil,
         onSelect: @escaping (String) -> Void
     ) -> UIAction {
         UIAction(
             title: isGated ? "\(model.name)…" : model.name,
-            subtitle: isGated ? nil : model.label?.localizedText,
+            subtitle: isGated ? nil : notice ?? model.label?.localizedText,
             image: model.updatedModelPickerMenuIcon,
+            attributes: notice == nil ? [] : .disabled,
             state: !isGated && model.id == selectedId ? .on : .off
         ) { _ in
             onSelect(model.id)

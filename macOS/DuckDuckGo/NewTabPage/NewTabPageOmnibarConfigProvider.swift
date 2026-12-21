@@ -767,6 +767,10 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         featureFlagger.isFeatureOn(.aiChatNtpPastedText)
     }
 
+    var isPdfInspectionEnabled: Bool {
+        featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+    }
+
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits? {
         guard isPastedTextEnabled else { return nil }
         let limits = AIChatPromptLimits(privacyConfig: privacyConfigurationManager.privacyConfig, subfeature: AIChatSubfeature.ntpPastedText)

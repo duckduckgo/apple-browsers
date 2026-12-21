@@ -55,6 +55,7 @@ enum AutofillSettingsDestination: String {
     case extensionManagement
 }
 
+@MainActor
 protocol AutofillSettingsViewControllerDelegate: AnyObject {
     func autofillSettingsViewControllerDidFinish(_ controller: AutofillSettingsViewController)
 }

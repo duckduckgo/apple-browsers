@@ -548,11 +548,12 @@ final class AIChatContextualChatSessionState {
 
     var standaloneImageAttachmentID: UUID? {
         guard !hasActiveChat,
-              featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus),
               intendedAttachedContext == nil,
               attachedSelections.isEmpty,
-              !isDocumentChipLoading else { return nil }
-        return inputSingleImageAttachmentID()
+              !isDocumentChipLoading,
+              let attachmentID = inputSingleImageAttachmentID(),
+              featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus) else { return nil }
+        return attachmentID
     }
 
     func refreshForAttachmentChange() {
@@ -933,9 +934,7 @@ private extension AIChatContextualChatSessionState {
     /// Beyond one attachment a single-line suggestion can no longer say which part of the prompt it
     /// acts on.
     private var shouldHideSuggestions: Bool {
-        let imageWithPage = featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
-            && inputSingleImageAttachmentID() != nil && intendedAttachedContext != nil && attachedSelections.isEmpty
-        return (attachmentCount > 1 && !imageWithPage) || isDocumentChipLoading
+        attachmentCount > 1 || isDocumentChipLoading
     }
 
     private var shouldHidePageContextSuggestions: Bool {

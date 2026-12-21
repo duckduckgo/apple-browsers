@@ -346,9 +346,31 @@ class Mac:
         a disabled or off-window target is refused."""
         return self._act(f"press({target!r})", "press", target, *([f"nth={nth}"] if nth is not None else []))
 
-    def click(self, target, nth=None):
-        """A real mouse click at the element's center."""
-        return self._act(f"click({target!r})", "clickel", target, *([f"nth={nth}"] if nth is not None else []))
+    def click(self, target, nth=None, mods="", button="left"):
+        """A real mouse click at the element's center, holding mods ("cmd+shift"), with the left, right or middle
+        button: button="right" opens a context menu."""
+        held = mods.split("+") if mods else []
+        if any(m not in MODIFIERS for m in held) or button not in ("left", "right", "middle"):
+            raise self._error(f"click({target!r}): mods are {MODIFIERS} joined by +, button is left, right or middle")
+        what = (f"click({target!r}" + (f", mods={mods!r}" if mods else "")
+                + (f", button={button!r}" if button != "left" else "") + ")")
+        return self._act(what, "clickel", target, *([f"nth={nth}"] if nth is not None else []),
+                         *([f"mods={mods}"] if mods else []), *([f"button={button}"] if button != "left" else []))
+
+    def hover(self, target, nth=None):
+        """Move the real pointer to the element's center without clicking: opens a menu item's submenu when the item
+        has its own action, which a click would run instead."""
+        return self._act(f"hover({target!r})", "hover", target, *([f"nth={nth}"] if nth is not None else []))
+
+    def drag(self, target, nth=None, to=None, to_nth=None, by=None):
+        """A real mouse drag from the element's center to another element's center (to=, to_nth=) or by (dx, dy)
+        points (by=): a tab onto another window's tab bar, or out of the bar to tear it off."""
+        if (to is None) == (by is None):
+            raise self._error(f"drag({target!r}): pass either to= or by=")
+        dest = ["--to", to, *([f"nth={to_nth}"] if to_nth is not None else [])] if to is not None \
+            else ["--by", str(by[0]), str(by[1])]
+        what = f"drag({target!r}, " + (f"to={to!r})" if to is not None else f"by={tuple(by)!r})")
+        return self._act(what, "drag", target, *([f"nth={nth}"] if nth is not None else []), *dest)
 
     def activate(self):
         """Setup only: bring the app back to the front after another app took it (a page the app opened in the default
@@ -522,9 +544,10 @@ class Mac:
         self.rec.tokens.append((token, prefix))
         return token
 
-    def fixture_url(self, token):
-        """The skill's fixture page showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
-        or in the VM. It links to target.html."""
+    def fixture_url(self, token, page="index.html"):
+        """The skill's fixture `page` showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
+        or in the VM. index.html links to target.html; permissions.html asks for location, microphone, camera and
+        notifications."""
         if not self._fixture:
             vm_file = os.path.join(self.evidence, "vm")
             vm = open(vm_file).read().strip() if os.path.exists(vm_file) else None
@@ -534,7 +557,7 @@ class Mac:
                 raise self._error(f"fixture pages not served: {e}")
             self.rec.notes.append(f"fixture pages served at 127.0.0.1:{self._fixture.port} for this run"
                                   + (f" (in {vm} through an ssh reverse tunnel to its loopback)" if vm else ""))
-        return f"http://127.0.0.1:{self._fixture.port}/index.html?token={urllib.parse.quote(token)}"
+        return f"http://127.0.0.1:{self._fixture.port}/{page}?token={urllib.parse.quote(token)}"
 
     # setup only -------------------------------------------------------------
     def navigate(self, url):

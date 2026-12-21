@@ -23,6 +23,7 @@ import BrowserServicesKit
 import Core
 import Combine
 import CombineExtensions
+import Common
 import FeatureFlags_iOS
 import PrivacyConfig
 import SitePermissions
@@ -77,22 +78,32 @@ public final class ContentBlockingUpdating {
 
     @Published private var bufferedValue: NewContent?
     private var cancellable: AnyCancellable?
+    private let sourceProviderQueue = DispatchQueue(label: "com.duckduckgo.ContentBlockingUpdating.sourceProvider", qos: .userInitiated)
 
     private(set) var userContentBlockingAssets: AnyPublisher<NewContent, Never>!
 
     init(userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
          featureFlagger: FeatureFlagger,
+         devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
          segmentSkipPreferences: SegmentSkipPreferences) {
 
-        let makeValue: (Update) -> NewContent = { rulesUpdate in
-            let sourceProvider = DefaultScriptSourceProvider(dependencies: userScriptsDependencies)
+        let makeValue: (Update, Bool, Bool) -> NewContent = { rulesUpdate, isBrowserUiLockDetectionEnabled, isAppleSurrogateRedirectionEnabled in
+            let sourceProvider = DefaultScriptSourceProvider(dependencies: userScriptsDependencies,
+                                                             isBrowserUiLockDetectionEnabled: isBrowserUiLockDetectionEnabled,
+                                                             isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled)
+            // Every tab shares these, so build them here, off the main thread, rather than when the first tab asks
+            sourceProvider.buildContentScopeSources()
+            // The rest isn't needed by tabs, so it doesn't hold up this update
+            DispatchQueue.global(qos: .utility).async { sourceProvider.buildContentScopeSourcesForOtherWebViews() }
             return NewContent(rulesUpdate: rulesUpdate,
                               sourceProvider: sourceProvider,
                               duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                               segmentSkipPreferences: segmentSkipPreferences,
                               sitePermissionsGeolocationUserScript: nil)
         }
+
+        let webExtensionAvailability = userScriptsDependencies.webExtensionAvailability
 
         func onNotificationWithInitial(_ name: Notification.Name) -> AnyPublisher<Notification, Never> {
             return NotificationCenter.default.publisher(for: name)
@@ -106,9 +117,11 @@ public final class ContentBlockingUpdating {
             return Update(rules: update.rules, changes: changes, completionTokens: update.completionTokens)
         }
 
-        let toolbarMenuFlag = featureFlagger.updatesPublisher
+        // Read here, on the main thread, because the flag's updates can arrive on any thread
+        let isIphone = devicePlatform.isIphone
+        let browserUiLockDetection = featureFlagger.updatesPublisher
             .prepend(())
-            .map { featureFlagger.isFeatureOn(.hideToolbarsMenuItem) }
+            .map { isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem) }
             .removeDuplicates()
 
         // 1. Collect updates from ContentBlockerRulesManager and generate UserScripts based on its output
@@ -125,9 +138,18 @@ public final class ContentBlockingUpdating {
                 .receive(on: DispatchQueue.main), combine)
             .combineLatest(onNotificationWithInitial(AppUserDefaults.Notifications.autofillDebugScriptToggled), combine)
             .combineLatest(onNotificationWithInitial(AppUserDefaults.Notifications.contentScopeDebugStateToggled), combine)
-            // DefaultScriptSourceProvider instance should be created once per rules/config change and fed into UserScripts initialization
-            .map(makeValue)
-            .combineLatest(toolbarMenuFlag) { content, _ in content }
+            // and when the toolbar menu flag changes, because the shared isolated script's config carries browserUiLock's state
+            .combineLatest(browserUiLockDetection)
+            // DefaultScriptSourceProvider instance should be created once per rules/config change and fed into UserScripts initialization.
+            // Most of these notifications are posted on the main thread, and building a provider enrolls experiments and
+            // generates the Content Scope Scripts sources, which takes tens of milliseconds, so build it in the background.
+            // Surrogate redirection depends on the extensions WebKit has loaded, which is main-actor state, and upstream
+            // values can arrive on any thread, so read it on the main thread before moving to the background.
+            .receive(on: DispatchQueue.main)
+            .map { ($0, $1, webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true) }
+            .receive(on: sourceProviderQueue)
+            .map { makeValue($0, $1, $2) }
+            .receive(on: DispatchQueue.main)
             .assign(to: \.bufferedValue, onWeaklyHeld: self) // buffer latest update value
 
         // 2. Publish ContentBlockingAssets(Rules+Scripts) for WKUserContentController per subscription

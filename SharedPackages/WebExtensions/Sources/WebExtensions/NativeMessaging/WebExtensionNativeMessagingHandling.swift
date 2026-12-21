@@ -45,6 +45,11 @@ public protocol WebExtensionNativeMessagingHandling: AnyObject {
     /// Whether the extension has a port to a host open.
     func hasOpenPorts(for context: WKWebExtensionContext) -> Bool
 
+    /// Closes every port the extension has open and ends the hosts behind them.
+    ///
+    /// WebKit doesnt close an extensions ports when it unloads the extension, so a host would keep running.
+    func closePorts(forExtensionWithIdentifier identifier: String)
+
     /// Sends one message to the named host and returns its answer.
     func sendMessage(_ message: Any,
                      applicationIdentifier: String?,

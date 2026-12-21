@@ -16,9 +16,43 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Onboarding
+import Persistence
 
-/// Keeps the chosen model for the onboarding session only, as on iOS.
-final class OnboardingAIModelAdapter: OnboardingAIModelPersonalizationStore {
-    var selectedAIModel: OnboardingAIModel?
+struct OnboardingAIModelSettings: StoringKeys {
+    /// The model id picked on the AI model step, for the onboarding chat only
+    let aiModel = StorageKey<String>(.onboardingAIModel)
+}
+
+/// Keeps the picked model across a relaunch until onboarding clears it. Stores only the id.
+@MainActor
+final class OnboardingAIModelAdapter: @preconcurrency OnboardingAIModelPersonalizationStore {
+    private let storage: any KeyedStoring<OnboardingAIModelSettings>
+    private let aiModelsPrefetcher: @MainActor () -> OnboardingAIModelsPrefetching
+
+    init(storage: any KeyedStoring<OnboardingAIModelSettings> = UserDefaults.standard.keyedStoring(),
+         aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching) {
+        self.storage = storage
+        self.aiModelsPrefetcher = aiModelsPrefetcher
+    }
+
+    var selectedAIModel: OnboardingAIModel? {
+        get {
+            guard let id = storage.aiModel else { return nil }
+            // Kept when the list no longer has it, as after a relaunch before the models are fetched again.
+            let option = aiModelsPrefetcher().resolvedModel.models.first { $0.id == id }
+            return option.map(OnboardingAIModel.init) ?? OnboardingAIModel(id: id, name: id)
+        }
+        set {
+            storage.aiModel = newValue?.id
+        }
+    }
+}
+
+extension OnboardingAIModel {
+    /// Named as the page names the model's provider.
+    init(_ option: OnboardingAIModelOption) {
+        self.init(id: option.id, name: OnboardingUserScript.AIModel(option.provider).name)
+    }
 }

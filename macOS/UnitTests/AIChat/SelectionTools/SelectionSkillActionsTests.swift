@@ -27,7 +27,7 @@ import Testing
 @Suite("Selection skill actions")
 struct SelectionSkillActionsTests {
 
-    fileprivate static let text = "Some selected text"
+    fileprivate nonisolated static let text = "Some selected text"
 
     private static let summarize = skill("summarize-selection", "Summarize the selected text.")
     private static let translate = skill("translate-selection", "Translate the selected text into {language}.")
@@ -46,7 +46,11 @@ struct SelectionSkillActionsTests {
         config.shouldDisplaySelectionContextMenuItem = true
     }
 
-    private func makeActions(_ skills: [AIChatSkill] = [summarize, translate, tone, explain, pageSkill]) -> SelectionSkillActions {
+    private func makeActions() -> SelectionSkillActions {
+        makeActions([Self.summarize, Self.translate, Self.tone, Self.explain, Self.pageSkill])
+    }
+
+    private func makeActions(_ skills: [AIChatSkill]) -> SelectionSkillActions {
         SelectionSkillActions(skills: skills, userSkills: { [userSkills] in userSkills.skills },
                               aiChatMenuConfiguration: config, userLanguage: { "de-DE" })
     }

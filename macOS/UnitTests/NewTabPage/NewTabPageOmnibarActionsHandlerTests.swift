@@ -49,7 +49,8 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
     }
 
     private func makeSUT(confirmResult: Bool = true,
-                         fireDailyCountPixel: ((PixelKit.Event) -> Void)? = nil) -> NewTabPageOmnibarActionsHandler {
+                         fireDailyCountPixel: ((PixelKit.Event) -> Void)? = nil,
+                         isPageContextErrorsEnabled: Bool = true) -> NewTabPageOmnibarActionsHandler {
         NewTabPageOmnibarActionsHandler(
             windowControllersManager: windowControllersManager,
             tabsPreferences: TabsPreferences(persistor: MockTabsPreferencesPersistor(), windowControllersManager: windowControllersManager),
@@ -60,7 +61,8 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
                 store: DuckAiTermsOfServiceStore(keyValueStore: MockKeyValueStore(), notificationCenter: NotificationCenter())
             ),
             fireDailyCountPixel: fireDailyCountPixel ?? { [weak self] event in self?.firedPixels.append(event.name) },
-            presentDeleteConfirmation: { _, _ in confirmResult }
+            presentDeleteConfirmation: { _, _ in confirmResult },
+            isPageContextErrorsEnabled: { isPageContextErrorsEnabled }
         )
     }
 
@@ -166,6 +168,38 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
 
         XCTAssertEqual(firedEvents.map(\.name), [AIChatPixel.aiChatNtpSuggestedPromptSubmitted(promptId: "summarize").name])
         XCTAssertEqual(firedEvents.first?.parameters, ["promptId": "summarize"])
+    }
+
+    // MARK: - attachmentErrorShown
+
+    func testAttachmentErrorShownFiresPixelWithParametersUnchanged() {
+        var firedEvents: [PixelKit.Event] = []
+        let sut = makeSUT(fireDailyCountPixel: { firedEvents.append($0) })
+
+        sut.attachmentErrorShown(error: "pageRead", reason: "unreadable")
+
+        XCTAssertEqual(firedEvents.map(\.name), ["aichat_ntp_attachment_error_shown"])
+        XCTAssertEqual(firedEvents.first?.parameters, ["error": "pageRead", "reason": "unreadable"])
+    }
+
+    func testAttachmentErrorShownSendsOtherForValuesTheAppDoesNotKnow() {
+        var firedEvents: [PixelKit.Event] = []
+        let sut = makeSUT(fireDailyCountPixel: { firedEvents.append($0) })
+
+        sut.attachmentErrorShown(error: "https://example.com/secret", reason: "brand_new_reason")
+        sut.attachmentErrorShown(error: "tabLimit", reason: "brand_new_reason")
+
+        XCTAssertEqual(firedEvents.map(\.parameters), [["error": "other", "reason": "other"],
+                                                       ["error": "tabLimit", "reason": "other"]])
+    }
+
+    func testAttachmentErrorShownFiresNothingWhenFlagOff() {
+        var firedEvents: [PixelKit.Event] = []
+        let sut = makeSUT(fireDailyCountPixel: { firedEvents.append($0) }, isPageContextErrorsEnabled: false)
+
+        sut.attachmentErrorShown(error: "pageRead", reason: "unreadable")
+
+        XCTAssertTrue(firedEvents.isEmpty)
     }
 
 }

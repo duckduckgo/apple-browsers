@@ -105,12 +105,12 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         }
         let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
                                                          source: .tabPicker, isFromTabSwitcher: true)
-        coordinator.stageTabSwitcherDraft([attachment], for: "disabled")
+        coordinator.stagePageAttachmentDraft([attachment], for: "disabled")
         coordinator.activateForTab("disabled")
         XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty)
 
         flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
-        coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+        coordinator.stagePageAttachmentDraft([attachment], for: "draft")
         coordinator.activateForTab("draft")
         XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
         XCTAssertNotNil(coordinator.takeTabAttachmentRequest())
@@ -131,7 +131,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             }
             let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
                                                              source: .tabPicker, isFromTabSwitcher: true)
-            coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+            coordinator.stagePageAttachmentDraft([attachment], for: "draft")
             coordinator.activateForTab("draft")
             coordinator.setText("retained draft")
             XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
@@ -148,6 +148,35 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             XCTAssertEqual(coordinator.currentText, "retained draft")
             XCTAssertNil(coordinator.takeTabAttachmentRequest())
         }
+    }
+
+    func testLinkPreviewDraftDeliversCapturedPageOnlyAfterSend() async throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                        preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                        featureFlagger: flags)
+        coordinator.delegate = mockDelegate
+        coordinator.viewController.loadViewIfNeeded()
+        let page = AIChatPageContextData(title: "Example", favicon: [], url: "https://example.com/article",
+                                         content: "Article text", truncated: false, fullContentLength: 12, tabId: "preview")
+        coordinator.stagePageAttachmentDraft([try XCTUnwrap(UnifiedToggleInputTabAttachment(linkPreview: page))], for: "draft")
+        coordinator.activateForTab("draft")
+
+        XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
+        XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: " ", mode: .aiChat, trigger: .sendButton)
+        XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
+        XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "Summarize", mode: .aiChat, trigger: .sendButton)
+
+        let request = try XCTUnwrap(mockDelegate.pendingInitialPromptRequest)
+        let contexts = await request.contexts()
+        XCTAssertEqual(request.validate(contexts), [page])
+
+        flags.enabledFeatureFlags = []
+        XCTAssertTrue(request.validate(contexts).isEmpty)
     }
 
     func testAttachmentLayoutUsesAttachMoreTabsFlagOnEveryHost() throws {
@@ -1206,6 +1235,46 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(sut.inputMode, .search)
     }
 
+    func testModePickedOnTheRestingCardIsReportedOnceAndStartsTheSessionInThatMode() {
+        let pixelKit = PixelKitMock()
+        sut = makeVoiceInChatCoordinator(flagOn: false, pixelKit: pixelKit)
+        sut.parkOnNewTabPage(inputMode: .search)
+        var published: [TextEntryMode] = []
+        var userPicks: [TextEntryMode] = []
+        sut.modeChangePublisher.sink { published.append($0) }.store(in: &cancellables)
+        sut.userModeChangePublisher.sink { userPicks.append($0) }.store(in: &cancellables)
+
+        sut.unifiedToggleInputVC(sut.viewController, didChangeMode: .aiChat)
+        sut.activateFromOmnibar(inputMode: sut.inputMode, placement: .top)
+
+        let switches = pixelKit.actualFireCalls.filter { $0.pixel.name == Pixel.Event.aiChatExperimentalOmnibarModeSwitched.name }
+        XCTAssertEqual(switches.count, 1)
+        XCTAssertEqual(switches.first?.additionalParameters?["direction"], "to_duckai")
+        XCTAssertEqual(published, [.aiChat])
+        XCTAssertEqual(userPicks, [.aiChat])
+        XCTAssertEqual(sut.inputMode, .aiChat)
+    }
+
+    func testModePickedOnTheRestingCardIsTheCoordinatorsModeEvenWhenNoSessionStarts() {
+        sut.parkOnNewTabPage(inputMode: .search)
+
+        sut.unifiedToggleInputVC(sut.viewController, didChangeMode: .aiChat)
+
+        XCTAssertTrue(sut.isParkedOnNewTabPage)
+        XCTAssertEqual(sut.inputMode, .aiChat)
+    }
+
+    func testContentKeepsTheSessionsPlacementWhileItFadesAndTakesTheNextSessions() {
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .aboveKeyboardUnderTopBar)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .aboveKeyboardUnderTopBar)
+
+        _ = sut.completeOmnibarDeactivation(resetView: false)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .aboveKeyboardUnderTopBar)
+
+        sut.activateFromOmnibar(inputMode: .search, placement: .top)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .top)
+    }
+
     func testWhenInactiveSearchSwitchesToDuckAIThenOnlyTheDestinationInputGainsFocus() throws {
         func findToggle(in view: UIView) -> UnifiedToggleInputToggleView? {
             if let toggle = view as? UnifiedToggleInputToggleView { return toggle }
@@ -1215,7 +1284,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
         try XCTUnwrap(scheduledFocus.first)()
         sut.viewController.deactivateInput()
         sut.updateOmnibarInputVisibility(false)
@@ -1391,7 +1460,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         showAppOpenInput()
         var intents: [UnifiedToggleInputIntent] = []
         sut.intentPublisher.sink { intents.append($0) }.store(in: &cancellables)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         seedAppOpenDraftAndTool()
         XCTAssertEqual(scheduledFocus.count, 1)
         scheduledFocus.removeFirst()()
@@ -1414,7 +1483,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                 var scheduledFocus: [() -> Void] = []
                 sut = makeAppOpenCoordinator(isFloatingUIEnabled: isFloatingUIEnabled, schedule: { scheduledFocus.append($0) })
                 showAppOpenInput()
-                sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+                sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
                 seedAppOpenDraftAndTool()
                 scheduledFocus.removeFirst()()
                 XCTAssertTrue(sut.viewController.isInputFirstResponder)
@@ -1452,7 +1521,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             if case .showOmnibarEditing = intent { showIntentCount += 1 }
         }.store(in: &cancellables)
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom, onFocus: { completions.append($0) })
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom, onFocus: { completions.append($0) })
         seedAppOpenDraftAndTool()
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
 
@@ -1472,7 +1541,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         seedAppOpenDraftAndTool()
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
         var isRequestValid = true
@@ -1492,7 +1561,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         scheduledFocus.removeFirst()()
         XCTAssertTrue(sut.viewController.isInputFirstResponder)
         sut.viewController.deactivateInput()
@@ -1515,7 +1584,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         seedAppOpenDraftAndTool()
         scheduledFocus.removeFirst()()
         XCTAssertTrue(sut.viewController.isInputFirstResponder)
@@ -1538,7 +1607,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
             showAppOpenInput()
             var completions: [Bool] = []
-            sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom,
+            sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom,
                                     allowsInactiveFocus: allowsInactiveFocus, onFocus: { completions.append($0) })
             XCTAssertTrue(sut.isOmnibarEditing)
             XCTAssertFalse(sut.viewController.isInputFirstResponder)
@@ -1557,7 +1626,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom, onFocus: { completions.append($0) })
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom, onFocus: { completions.append($0) })
         sut.updateOmnibarInputVisibility(false)
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
 
@@ -1574,7 +1643,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             sut = makeAppOpenCoordinator(isFloatingUIEnabled: isFloatingUIEnabled, schedule: { scheduledFocus.append($0) })
             showAppOpenInput()
             var completions: [Bool] = []
-            sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom,
+            sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom,
                                     allowsInactiveFocus: true, onFocus: { completions.append($0) })
             seedAppOpenDraftAndTool()
             sut.updateOmnibarInputVisibility(false)
@@ -1596,7 +1665,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         showAppOpenInput()
         var isRequestValid = true
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom,
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom,
                                 allowsInactiveFocus: true,
                                 isFocusRequestValid: { isRequestValid }, onFocus: { completions.append($0) })
         sut.updateOmnibarInputVisibility(false)
@@ -1614,7 +1683,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom, onFocus: { completions.append($0) })
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom, onFocus: { completions.append($0) })
         sut.restoreOmnibarInputOnAppOpen { completions.append($0) }
 
         sut.completeOmnibarDeactivation()
@@ -2149,13 +2218,13 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_activateFromOmnibar_topPosition_setsVCProperties() {
-        sut.activateFromOmnibar(cardPosition: .top)
+        sut.activateFromOmnibar(placement: .top)
         XCTAssertEqual(sut.viewController.cardPosition, .top)
         XCTAssertTrue(sut.viewController.usesOmnibarMargins)
     }
 
     func test_activateFromOmnibar_bottomPosition_setsVCProperties() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         XCTAssertEqual(sut.viewController.cardPosition, .bottom)
         XCTAssertFalse(sut.viewController.usesOmnibarMargins)
     }
@@ -2163,7 +2232,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchTopPosition_withVoiceSearchDisabled_hidesInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(false)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .top)
+        sut.activateFromOmnibar(inputMode: .search, placement: .top)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .noButtons)
     }
@@ -2171,7 +2240,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchBottomPosition_withVoiceSearchDisabled_hidesInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(false)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .noButtons)
     }
@@ -2179,7 +2248,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchTopPosition_withVoiceSearchEnabled_showsInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(true)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .top)
+        sut.activateFromOmnibar(inputMode: .search, placement: .top)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .voiceOnly)
     }
@@ -2187,7 +2256,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchBottomPosition_withVoiceSearchEnabled_showsInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(true)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .voiceOnly)
     }
@@ -2236,7 +2305,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_activateFromOmnibar_bottomPosition_leavesBarInCollapsedStartPose() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         // Bottom pre-stages to collapsed; the show animation expands it.
         XCTAssertFalse(sut.viewController.isInputExpanded)
     }
@@ -2253,12 +2322,12 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             }
             .store(in: &cancellables)
 
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         waitForExpectations(timeout: 1)
     }
 
     func test_deactivateToOmnibar_resetsVCProperties() {
-        sut.activateFromOmnibar(cardPosition: .top)
+        sut.activateFromOmnibar(placement: .top)
         sut.deactivateToOmnibar()
 
         XCTAssertEqual(sut.viewController.cardPosition, .bottom)
@@ -2337,7 +2406,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     // MARK: - Omnibar Editing Input Visibility
 
     func test_updateOmnibarInputVisibility_activeToInactive() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
 
         sut.updateOmnibarInputVisibility(false)
 
@@ -2345,7 +2414,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func testKeyboardHideDuringOmnibarDismissKeepsDismissalInControl() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         var intents: [UnifiedToggleInputIntent] = []
         sut.intentPublisher.sink { intents.append($0) }.store(in: &cancellables)
 
@@ -2358,7 +2427,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_topOmnibarAwaitFallbackTransitionsToInactive() {
-        sut.activateFromOmnibar(cardPosition: .top)
+        sut.activateFromOmnibar(placement: .top)
 
         sut.updateOmnibarInputVisibility(false)
 
@@ -2374,7 +2443,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_inactiveToActive() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         sut.updateOmnibarInputVisibility(true)
@@ -2383,7 +2452,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_emitsInactiveIntent() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         let exp = expectation(description: "showOmnibarInactive intent emitted")
         sut.intentPublisher
             .sink { if $0 == .showOmnibarInactive { exp.fulfill() } }
@@ -2395,7 +2464,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_emitsActiveIntent() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
         let exp = expectation(description: "showOmnibarActive intent emitted")
         sut.intentPublisher
@@ -2421,7 +2490,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_deactivateToOmnibar_fromInactive_hidesOmnibarEditing() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         sut.deactivateToOmnibar()
@@ -2430,7 +2499,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_isOmnibarSession_trueForInactiveState() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
@@ -2444,14 +2513,14 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_dismissOmnibarKeyboard_guardsWhenOmnibarInactive() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
         sut.dismissOmnibarKeyboard()
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
     }
 
     func test_submitSearch_fromOmnibarInactive_deactivates() {
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "query", mode: .search, trigger: .sendButton)
@@ -2495,7 +2564,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateInputMode_firstModeChangeFromBottomOmnibar_keepsActivePresentation() {
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
 
         sut.updateInputMode(.aiChat, animated: false)
 
@@ -3661,8 +3730,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("plus-model")
@@ -3683,8 +3752,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionPlanChangeFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -3733,8 +3802,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -3770,8 +3839,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
         }
 
         sut.handleModelSelection("plus-model")
@@ -3793,8 +3862,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionPlanChangeFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -4761,7 +4830,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                     label: label)
     }
 
-    private func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
+    private nonisolated static func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
         components?.queryItems?.contains { $0.name == name && $0.value == value } == true
     }
 
@@ -5566,7 +5635,7 @@ private final class VoicePushRecordingWebView: WKWebView {
     var onVoicePush: (([String: Any]) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedVoice = null;
             var navigator = { duckduckgo: { messageHandlers: {

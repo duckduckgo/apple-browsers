@@ -1,0 +1,22 @@
+// Duck.ai chat import entry points, gated by the `aiChatImport` feature flag. The import itself runs on
+// Duck.ai, so native reports only the start; comparing it with the web's completion event per entry point
+// shows the drop-off.
+{
+    "aichat_import_started_macos": {
+        "description": "Fires when the user picks a chat import entry point and the Duck.ai import opens in a new tab. Not fired when the entry point is unavailable. The daily leg counts users per entry point; the count leg counts every start, including retries.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "entry_point",
+                "description": "Which native surface started the import. settings is the Duck.ai Settings row, which ships separately.",
+                "type": "string",
+                "enum": ["main_menu", "more_options_menu", "settings"]
+            }
+        ]
+    }
+}

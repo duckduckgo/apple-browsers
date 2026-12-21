@@ -1365,7 +1365,11 @@ final class MainMenu: NSMenu {
             aiChatSyncCleaner: { Application.appDelegate.aiChatSyncCleaner }
         )
         let featureFlagger = self.featureFlagger
-        return AIChatMenu(suggestionsReader: aiChatSuggestionsReader, actions: actions, maxChatItems: 8, shouldShowAskAboutPage: {
+        return AIChatMenu(suggestionsReader: aiChatSuggestionsReader,
+                          actions: actions,
+                          chatImport: Application.appDelegate.aiChatImportAction,
+                          maxChatItems: 8,
+                          shouldShowAskAboutPage: {
             featureFlagger.isFeatureOn(.aiChatChromeSidebar) && featureFlagger.isFeatureOn(.aiChatChromeMenuButton)
         }, isCurrentPageAttachable: {
             Application.appDelegate.windowControllersManager.lastKeyMainWindowController?.mainViewController.tabBarViewController.isCurrentPageAttachableForAIChat ?? false

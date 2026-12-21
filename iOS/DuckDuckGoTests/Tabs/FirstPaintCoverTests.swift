@@ -24,10 +24,10 @@ import UIKit
 @MainActor
 struct FirstPaintCoverTests {
 
-    private static let firstLayout: UInt = 1 << 0
-    private static let firstVisuallyNonEmptyLayout: UInt = 1 << 1
-    private static let didRenderSignificantAmountOfText: UInt = 1 << 7
-    private static let firstMeaningfulPaint: UInt = 1 << 8
+    private nonisolated static let firstLayout: UInt = 1 << 0
+    private nonisolated static let firstVisuallyNonEmptyLayout: UInt = 1 << 1
+    private nonisolated static let didRenderSignificantAmountOfText: UInt = 1 << 7
+    private nonisolated static let firstMeaningfulPaint: UInt = 1 << 8
 
     /// Holds scheduled timeouts and pending fades so tests decide when each one fires.
     @MainActor

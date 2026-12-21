@@ -35,7 +35,7 @@ import WebKit
 @Suite("Selection toolbar presenter")
 final class SelectionToolbarPresenterTests {
 
-    private static let page = URL(string: "https://example.com/article")!
+    private nonisolated static let page = URL(string: "https://example.com/article")!
 
     private let host = SelectionToolbarHostMock()
     private let tab = SelectionToolsTabExtensionMock()

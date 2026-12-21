@@ -773,7 +773,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
     }
 
     @MainActor
-    func testTabSwitcherDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
+    func testBrowserMenuDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: true)
         aiChatUserScriptHandler = makeAIChatUserScriptHandler()
@@ -787,7 +787,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
 
         XCTAssertFalse(try config().supportsPageContext)
 
-        aiChatUserScriptHandler.isTabSwitcherAttachmentChat = { true }
+        aiChatUserScriptHandler.isBrowserMenuAttachmentChat = { true }
         XCTAssertTrue(try config().supportsPageContext)
         XCTAssertTrue(try config().supportsMultipleContexts)
 
@@ -2121,7 +2121,7 @@ private final class NativeInputFocusedRecordingWebView: WKWebView {
     var onFocused: ((Bool) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedFocused = null;
             var navigator = { duckduckgo: { messageHandlers: {

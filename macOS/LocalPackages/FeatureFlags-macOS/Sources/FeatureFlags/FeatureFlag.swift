@@ -1074,7 +1074,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatHomepageChatSuggestions:
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
         case .aiChatPageContextErrors:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
         case .syncScopedAccessCredentials:
             Config(source: .remoteReleasable(SyncSubfeature.scopedAccessCredentials), category: .sync)
         case .syncCanUseV2ConnectFlow:
@@ -1158,7 +1158,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatSidebarSkills:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarSkills), category: .duckAI)
         case .aiChatImport:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:

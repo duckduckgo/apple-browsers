@@ -267,7 +267,7 @@ final class FailureRecoveryHandlerTests: XCTestCase {
     }
 
     func testAttemptRecovery_configFetchFails_retries() async {
-        let retryConfig = FailureRecoveryHandler.RetryConfig(times: 3, initialDelay: 0.1, maxDelay: 1.0, factor: 2)
+        let retryConfig = FailureRecoveryHandler.RetryConfig(times: 3, initialDelay: .milliseconds(1), maxDelay: .milliseconds(10), factor: 2)
         var failedCount = 0
         failureRecoveryHandler = FailureRecoveryHandler(deviceManager: deviceManager, reassertingControl: reassertingControl, retryConfig: retryConfig, eventHandler: { step in
             if case .failed = step {
@@ -279,7 +279,7 @@ final class FailureRecoveryHandlerTests: XCTestCase {
     }
 
     func testAttemptRecovery_configUpdateFails_retries() async {
-        let retryConfig = FailureRecoveryHandler.RetryConfig(times: 3, initialDelay: 0.1, maxDelay: 1.0, factor: 2)
+        let retryConfig = FailureRecoveryHandler.RetryConfig(times: 3, initialDelay: .milliseconds(1), maxDelay: .milliseconds(10), factor: 2)
         var failedCount = 0
         failureRecoveryHandler = FailureRecoveryHandler(deviceManager: deviceManager, reassertingControl: reassertingControl, retryConfig: retryConfig, eventHandler: { step in
             if case .failed = step {
@@ -291,7 +291,7 @@ final class FailureRecoveryHandlerTests: XCTestCase {
     }
 
     func testAttemptRecovery_configUpdateCancelled_doesNotSendTerminalEventOrRetry() async {
-        let retryConfig = FailureRecoveryHandler.RetryConfig(times: 3, initialDelay: 0.1, maxDelay: 1.0, factor: 2)
+        let retryConfig = FailureRecoveryHandler.RetryConfig(times: 3, initialDelay: .milliseconds(1), maxDelay: .milliseconds(10), factor: 2)
         var failedCount = 0
         var completedCount = 0
         var updateConfigCount = 0

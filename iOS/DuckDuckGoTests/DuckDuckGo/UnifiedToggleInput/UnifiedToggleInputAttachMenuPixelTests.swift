@@ -29,7 +29,7 @@ import UniformTypeIdentifiers
 @Suite("Attach menu pixels")
 struct UnifiedToggleInputAttachMenuPixelTests {
 
-    private static let surfaces: [UnifiedToggleInputPixelSurface] = [.addressBar, .duckAI, .contextualChat]
+    private nonisolated static let surfaces: [UnifiedToggleInputPixelSurface] = [.addressBar, .duckAI, .contextualChat]
 
     // MARK: - Reporter: name, params and frequency
 

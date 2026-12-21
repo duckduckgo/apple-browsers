@@ -19,7 +19,6 @@
 
 import Testing
 import UIKit
-import BrowserServicesKit
 @testable import DuckDuckGo
 
 @MainActor
@@ -33,7 +32,7 @@ struct CrashCollectionOnboardingTests {
         let window = try showWindow(root: root)
         defer { window.isHidden = true }
         let settings = AppSettingsMock()
-        let onboarding = CrashCollectionOnboarding(appSettings: settings, featureFlagger: MockFeatureFlagger())
+        let onboarding = CrashCollectionOnboarding(appSettings: settings)
         let prompt = CrashReportPrompt()
         prompt.anchorProvider = { root }
         var reportsSent = 0
@@ -59,7 +58,7 @@ struct CrashCollectionOnboardingTests {
         defer { window.isHidden = true }
         let screen = UIViewController()
         root.present(screen, animated: false)
-        let onboarding = CrashCollectionOnboarding(appSettings: AppSettingsMock(), featureFlagger: MockFeatureFlagger())
+        let onboarding = CrashCollectionOnboarding(appSettings: AppSettingsMock())
         let prompt = CrashReportPrompt()
         prompt.anchorProvider = { screen }
 
@@ -75,7 +74,7 @@ struct CrashCollectionOnboardingTests {
     @Test("A report waiting for launch prompts isn't shown once the user has decided", .timeLimit(.minutes(1)))
     func waitingReportFollowsDecisionMadeMeanwhile() {
         let settings = AppSettingsMock()
-        let onboarding = CrashCollectionOnboarding(appSettings: settings, featureFlagger: MockFeatureFlagger())
+        let onboarding = CrashCollectionOnboarding(appSettings: settings)
         let anchor = UIViewController()
         var isReady = false
         let prompt = CrashReportPrompt()

@@ -29,12 +29,7 @@ struct AIChatModelsSection: View {
         PreferencePaneSection(UserText.aiChatModelsSectionTitle) {
             if model.shouldShowLocalModelAccess {
                 if let installState = model.downloadableModelState {
-                    DownloadableLocalModelRow(modelName: model.localModelName,
-                                              totalBytes: model.downloadableModelBytes,
-                                              state: installState,
-                                              install: model.installDownloadableModel,
-                                              cancel: model.cancelDownloadableModelInstall,
-                                              uninstall: model.uninstallDownloadableModel)
+                    DownloadableLocalModelRow(model: model, state: installState)
                 } else {
                     SystemAIBox(isOn: model.isLocalModelOn,
                                 connect: { await model.turnOnLocalModel() },
@@ -70,9 +65,7 @@ private struct SystemAIBox: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(nsImage: DesignSystemImages.Color.Size24.platformMacOS)
-                .resizable()
-                .frame(width: 16, height: 16)
+            icon
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(UserText.localModelSettingsSystemAITitle)
@@ -85,10 +78,19 @@ private struct SystemAIBox: View {
             Spacer(minLength: 16)
             button
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color(.surfaceSecondary)))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(color(.containerBorderPrimary), lineWidth: 1))
+        .localModelCard(palette: themeManager.designColorPalette)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if state == .connecting {
+            Image(nsImage: DesignSystemImages.Glyphs.Size16.platformMacOS)
+                .foregroundColor(color(.textSecondary))
+        } else {
+            Image(nsImage: DesignSystemImages.Color.Size24.platformMacOS)
+                .resizable()
+                .frame(width: 16, height: 16)
+        }
     }
 
     @ViewBuilder

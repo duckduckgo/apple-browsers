@@ -23,8 +23,8 @@ import SwiftUI
 struct PromptBarPreferencesView: View {
 
     @ObservedObject var preferences: PromptBarPreferences
-    var menuBarIconLabel = UserText.promptBarMenuBarIconToggle
-    var keyboardShortcutLabel = UserText.promptBarKeyboardShortcutToggle
+    let menuBarIconLabel: String
+    let keyboardShortcutLabel: String
 
     var body: some View {
         ToggleMenuItem(menuBarIconLabel,

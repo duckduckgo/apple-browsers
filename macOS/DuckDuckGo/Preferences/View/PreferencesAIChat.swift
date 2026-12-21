@@ -87,7 +87,7 @@ extension Preferences {
 
                 PreferencePaneSection(UserText.aiChatShortcutsSectionTitle,
                                       spacing: 6) {
-                    AIChatShortcutToggles(model: model, labels: .today)
+                    AIChatShortcutToggles(model: model, labels: .legacy)
                 }
                                       .visibility(model.shouldShowAIFeatures ? .visible : .gone)
 
@@ -104,12 +104,7 @@ extension Preferences {
                             .accessibilityIdentifier("Preferences.AIChat.localModelAccessLearnMore")
                         }
                         if let installState = model.downloadableModelState {
-                            DownloadableLocalModelRow(modelName: model.localModelName,
-                                                      totalBytes: model.downloadableModelBytes,
-                                                      state: installState,
-                                                      install: model.installDownloadableModel,
-                                                      cancel: model.cancelDownloadableModelInstall,
-                                                      uninstall: model.uninstallDownloadableModel)
+                            DownloadableLocalModelRow(model: model, state: installState)
                         } else {
                             LocalModelAccessRow(modelName: model.localModelName,
                                                 isOn: model.isLocalModelOn,
@@ -279,16 +274,16 @@ private struct AIChatShortcutLabels {
     let promptBarMenuBarIcon: String
     let promptBarKeyboardShortcut: String
 
-    static let today = AIChatShortcutLabels(newTabPageSearchBox: UserText.aiChatShowOnNewTabPageSearchBoxToggle,
-                                            searchAndDuckAIToggle: UserText.aiChatShowSearchAndDuckAIToggleLabel,
-                                            duckAIButtonInTabBar: UserText.aiChatShowDuckAIButtonInTabBarLabel,
-                                            askDuckAIButtonInTabBar: UserText.aiChatShowAskDuckAIButtonInTabBarLabel,
-                                            sidebarButtonInTabBar: UserText.aiChatShowSidebarButtonInTabBarLabel,
-                                            shortcutInAddressBar: UserText.aiChatShowShortcutInAddressBarLabel,
-                                            selectionTools: UserText.aiChatShowSelectionToolsToggle,
-                                            selectionToolsExpanded: UserText.aiChatShowSelectionToolsExpandedToggle,
-                                            promptBarMenuBarIcon: UserText.promptBarMenuBarIconToggle,
-                                            promptBarKeyboardShortcut: UserText.promptBarKeyboardShortcutToggle)
+    static let legacy = AIChatShortcutLabels(newTabPageSearchBox: UserText.aiChatShowOnNewTabPageSearchBoxToggle,
+                                             searchAndDuckAIToggle: UserText.aiChatShowSearchAndDuckAIToggleLabel,
+                                             duckAIButtonInTabBar: UserText.aiChatShowDuckAIButtonInTabBarLabel,
+                                             askDuckAIButtonInTabBar: UserText.aiChatShowAskDuckAIButtonInTabBarLabel,
+                                             sidebarButtonInTabBar: UserText.aiChatShowSidebarButtonInTabBarLabel,
+                                             shortcutInAddressBar: UserText.aiChatShowShortcutInAddressBarLabel,
+                                             selectionTools: UserText.aiChatShowSelectionToolsToggle,
+                                             selectionToolsExpanded: UserText.aiChatShowSelectionToolsExpandedToggle,
+                                             promptBarMenuBarIcon: UserText.promptBarMenuBarIconToggle,
+                                             promptBarKeyboardShortcut: UserText.promptBarKeyboardShortcutToggle)
 
     static let short = AIChatShortcutLabels(newTabPageSearchBox: UserText.aiChatShortcutNewTabPageSearchBox,
                                             searchAndDuckAIToggle: UserText.aiChatShortcutAddressBarToggle,
@@ -422,10 +417,7 @@ private struct LocalModelAccessRow: View {
             }
             .accessibilityIdentifier("Preferences.AIChat.localModelAccessButton")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color(.surfaceSecondary)))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(color(.containerBorderPrimary), lineWidth: 1))
+        .localModelCard(palette: themeManager.designColorPalette)
     }
 
     @ViewBuilder
@@ -472,10 +464,7 @@ struct DownloadableLocalModelRow: View {
             Spacer(minLength: 16)
             action
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color(.surfaceSecondary)))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(color(.containerBorderPrimary), lineWidth: 1))
+        .localModelCard(palette: themeManager.designColorPalette)
     }
 
     @ViewBuilder
@@ -545,6 +534,29 @@ struct DownloadableLocalModelRow: View {
 
     private func color(_ color: DesignSystemColor) -> Color {
         Color(designSystemColor: color, palette: themeManager.designColorPalette)
+    }
+}
+
+extension DownloadableLocalModelRow {
+    init(model: AIChatPreferences, state: AIChatLocalModelInstallState) {
+        self.init(modelName: model.localModelName,
+                  totalBytes: model.downloadableModelBytes,
+                  state: state,
+                  install: model.installDownloadableModel,
+                  cancel: model.cancelDownloadableModelInstall,
+                  uninstall: model.uninstallDownloadableModel)
+    }
+}
+
+extension View {
+    func localModelCard(palette: ColorPalette) -> some View {
+        self
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color(designSystemColor: .surfaceSecondary, palette: palette)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
     }
 }
 

@@ -1111,7 +1111,6 @@ class MainViewController: UIViewController {
     }()
 
     /// Creates the voice-session tracker on launch so it catches sessions before the switcher opens.
-    /// Always created — the rich-card flag gates rendering (in the resolver), not tracking.
     private func setUpDuckAIVoiceSessionTracker() {
         duckAIVoiceSessionTracker = DuckAIVoiceSessionTracker(tabForWebView: { [weak self] webView in
             self?.tabManager.controller(forWebView: webView)?.tabModel

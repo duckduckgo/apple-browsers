@@ -173,7 +173,12 @@ extension XCUIApplication {
         }
 
         var summary = "window: ready (frame: \(windowFrame))"
-        for identifier in ["Browser.OmniBar.Button.Dismiss", "UnifiedToggleInput.Button.Dismiss"] {
+        let dismissIdentifiers = [
+            "Browser.OmniBar.Button.Dismiss",
+            "UnifiedToggleInput.Button.Dismiss",
+            "FocusedInput.TopBar.Button.Back",
+        ]
+        for identifier in dismissIdentifiers {
             let button = window.buttons[identifier]
             let result = readiness(of: button)
             summary += "\n\(identifier): \(result.reason)"

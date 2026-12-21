@@ -17,6 +17,7 @@
 //
 
 import AIChat
+import Combine
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import PreferencesUI_macOS
@@ -30,10 +31,18 @@ final class AIChatUsageModel: ObservableObject {
 
     private let usageProvider: AIChatUsageProviding
     private let isSubscriber: () async -> Bool
+    private var signOutCount = 0
+    private var signOutCancellable: AnyCancellable?
 
-    init(usageProvider: AIChatUsageProviding, isSubscriber: @escaping () async -> Bool) {
+    init(usageProvider: AIChatUsageProviding, isSubscriber: @escaping () async -> Bool, notificationCenter: NotificationCenter = .default) {
         self.usageProvider = usageProvider
         self.isSubscriber = isSubscriber
+        signOutCancellable = notificationCenter.publisher(for: .accountDidSignOut)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.signOutCount += 1
+                self?.usage = nil
+            }
     }
 
     convenience init() {
@@ -44,15 +53,17 @@ final class AIChatUsageModel: ObservableObject {
     }
 
     func refresh() async {
-        // A cancelled refresh may finish after a newer one, so it must not overwrite that result.
+        // A cancelled refresh may finish after a newer one, and a refresh may finish after a sign-out,
+        // so neither may overwrite what is shown now.
+        let signOutCount = signOutCount
         let isSubscriber = await isSubscriber()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, signOutCount == self.signOutCount else { return }
         guard isSubscriber else {
             usage = nil
             return
         }
         let usage = try? await usageProvider.fetchUsage()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, signOutCount == self.signOutCount else { return }
         self.usage = usage
     }
 

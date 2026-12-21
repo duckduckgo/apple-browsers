@@ -18,6 +18,7 @@
 
 import AIChat
 import Foundation
+import Subscription
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -93,6 +94,43 @@ final class AIChatUsageModelTests {
         await older.value
 
         #expect(model.usage == usage)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Signing out clears the meters", .timeLimit(.minutes(1)))
+    func signOutClearsUsage() async {
+        let notificationCenter = NotificationCenter()
+        let model = AIChatUsageModel(usageProvider: UsageProviderMock(result: .success(usage)), isSubscriber: { true },
+                                     notificationCenter: notificationCenter)
+        await model.refresh()
+        #expect(model.usage == usage)
+
+        notificationCenter.post(name: .accountDidSignOut, object: nil)
+        await drainMainQueue()
+
+        #expect(model.usage == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A refresh started before signing out doesn't show its meters", .timeLimit(.minutes(1)))
+    func refreshStartedBeforeSignOutIsDropped() async {
+        let notificationCenter = NotificationCenter()
+        let provider = SuspendedUsageProvider()
+        let model = AIChatUsageModel(usageProvider: provider, isSubscriber: { true }, notificationCenter: notificationCenter)
+
+        let refresh = Task { await model.refresh() }
+        await provider.waitForFetches(1)
+        notificationCenter.post(name: .accountDidSignOut, object: nil)
+        await drainMainQueue()
+        provider.complete(fetch: 0, with: usage)
+        await refresh.value
+
+        #expect(model.usage == nil)
+    }
+
+    /// Sign-out is delivered on the main queue, so this returns once it has been handled.
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
     }
 
     @available(iOS 16, macOS 13, *)

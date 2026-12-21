@@ -323,7 +323,9 @@ final class AIChatContextualSheetCoordinator {
         )
         self.floatingInputFeature = floatingInputFeature
         self.isPad = isPad
-        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger,
+                                                                        aiChatSettings: aiChatSettings,
+                                                                        unifiedToggleInputFeature: unifiedToggleInputFeature)
         self.pageContextHandler = pageContextHandler
         self.tabURLPublishers = tabURLPublishers
         self.isFireTab = isFireTab

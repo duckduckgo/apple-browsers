@@ -63,11 +63,11 @@ struct DuckAiSettingsStore {
         return value
     }
 
-    /// Returns whether the value was stored.
+    /// Returns whether the value was stored. Nothing is written while storage is unavailable.
     @discardableResult
     func set<Value>(_ value: Value, for setting: DuckAiSetting<Value>) -> Bool {
         do {
-            guard let storage, let json = String(bytes: try JSONEncoder().encode(value), encoding: .utf8) else { return false }
+            guard isAvailable, let storage, let json = String(bytes: try JSONEncoder().encode(value), encoding: .utf8) else { return false }
             try storage.putEntry(key: setting.key, value: json)
             return true
         } catch {
@@ -121,8 +121,8 @@ final class DuckAiSettingsModel: ObservableObject {
         if !isOn {
             guard await confirmDisableChatHistory() else { return }
         }
-        // Storage can become unavailable while the alert is up; chats are deleted only once Off is stored.
-        let stored = store.isAvailable && store.set(isOn ? .on : .off, for: .chatHistory)
+        // Chats are deleted only once Off is stored, which fails if storage became unavailable during the alert.
+        let stored = store.set(isOn ? .on : .off, for: .chatHistory)
         reload()
         if stored && !isOn {
             await deleteAllChats()

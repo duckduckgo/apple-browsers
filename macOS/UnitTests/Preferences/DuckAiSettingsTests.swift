@@ -121,6 +121,19 @@ final class DuckAiSettingsTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("If native storage turns off while the page is open, a change is not written and the rows hide", .timeLimit(.minutes(1)))
+    func storageTurningOffWhilePageOpenWritesNothing() throws {
+        let model = makeModel(storage: storage)
+        isNativeStorageEnabled = false
+
+        model.setFollowUpSuggestionsOn(false)
+        model.setApproximateLocationOn(true)
+
+        #expect(try storage.getAllEntries().isEmpty)
+        #expect(!model.isAvailable)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("If native storage turns off while the alert is up, Disable deletes nothing", .timeLimit(.minutes(1)))
     func storageTurningOffDuringAlertDeletesNothing() async throws {
         let model = makeModel(storage: storage)

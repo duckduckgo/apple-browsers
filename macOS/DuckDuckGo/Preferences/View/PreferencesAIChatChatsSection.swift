@@ -25,12 +25,14 @@ struct AIChatChatsSection: View {
     var body: some View {
         if settings.isAvailable {
             PreferencePaneSection(UserText.aiChatChatsSectionTitle, spacing: 6) {
-                ToggleMenuItemWithDescription(UserText.aiChatFollowUpSuggestions,
-                                              UserText.aiChatFollowUpSuggestionsCaption,
-                                              isOn: Binding(get: { settings.isFollowUpSuggestionsOn },
-                                                            set: settings.setFollowUpSuggestionsOn),
-                                              spacing: 0)
-                .accessibilityIdentifier("Preferences.AIChat.followUpSuggestionsToggle")
+                VStack(alignment: .leading, spacing: 0) {
+                    ToggleMenuItem(UserText.aiChatFollowUpSuggestions,
+                                   isOn: Binding(get: { settings.isFollowUpSuggestionsOn },
+                                                 set: settings.setFollowUpSuggestionsOn))
+                    .accessibilityIdentifier("Preferences.AIChat.followUpSuggestionsToggle")
+                    TextMenuItemCaption(UserText.aiChatFollowUpSuggestionsCaption)
+                        .padding(.leading, 20)
+                }
 
                 ToggleMenuItem(UserText.aiChatChatHistory,
                                isOn: Binding(get: { settings.isChatHistoryOn },

@@ -23,10 +23,12 @@ extension URL {
     private enum DuckDuckGo {
         static let host = "duckduckgo.com"
         static let aiHost = "duck.ai"
+        static let subdomainSuffix = ".\(host)"
         static let chatQueryName = "ia"
         static let chatQueryValue = "chat"
         static let bangQueryName = "q"
         static let supportedBangs: Set<String> = ["ai", "aichat", "chat", "duckai"]
+        static let bangPrefixes: [String] = supportedBangs.flatMap { ["!\($0)", "\($0)!"] }
         static let revokeAccessPath = "/revoke-duckai-access"
     }
 
@@ -42,11 +44,13 @@ extension URL {
      - Or any URL whose path is exactly `/revoke-duckai-access` (used for revocation flow)
      */
     public var isDuckAIURL: Bool {
+        // Read `host` and the query once: this runs for every tab on main-thread UI refreshes.
+        guard let host else { return false }
         // Entry via duck.ai root
         if host == DuckDuckGo.aiHost { return true }
         // Chat intent on duckduckgo.com (or subdomains) via query or bang
-        if isDuckDuckGoHost { return isDuckAIChatQuery || isDuckAIBang || isRevokeAccessPath }
-        return false
+        guard Self.isDuckDuckGoHost(host) else { return false }
+        return isRevokeAccessPath || queryItems?.contains { Self.isChatQuery($0) || Self.isSupportedBangQuery($0) } == true
     }
 
     public var isStandaloneDuckAIURL: Bool {
@@ -135,35 +139,30 @@ extension URL {
 
     // MARK: - Private methods
 
-    private var isDuckAIChatQuery: Bool {
-        return queryItems?.contains { $0.name == DuckDuckGo.chatQueryName && $0.value == DuckDuckGo.chatQueryValue } == true
-    }
-
     private var isRevokeAccessPath: Bool {
         return path == DuckDuckGo.revokeAccessPath
     }
 
     var isDuckAIBang: Bool {
-        guard isDuckDuckGoHost else { return false }
-        return queryItems?.contains { $0.name == DuckDuckGo.bangQueryName && isSupportedBang(value: $0.value) } == true
+        guard let host, Self.isDuckDuckGoHost(host) else { return false }
+        return queryItems?.contains(where: Self.isSupportedBangQuery) == true
     }
 
-    private var isDuckDuckGoHost: Bool {
-        host == DuckDuckGo.host || host?.hasSuffix(".\(DuckDuckGo.host)") == true
+    private static func isDuckDuckGoHost(_ host: String) -> Bool {
+        host == DuckDuckGo.host || host.hasSuffix(DuckDuckGo.subdomainSuffix)
+    }
+
+    private static func isChatQuery(_ item: URLQueryItem) -> Bool {
+        item.name == DuckDuckGo.chatQueryName && item.value == DuckDuckGo.chatQueryValue
+    }
+
+    private static func isSupportedBangQuery(_ item: URLQueryItem) -> Bool {
+        guard item.name == DuckDuckGo.bangQueryName, let value = item.value else { return false }
+        return DuckDuckGo.bangPrefixes.contains { value.hasPrefix($0) }
     }
 
     private var queryItems: [URLQueryItem]? {
         return URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems
-    }
-
-    private func isSupportedBang(value: String?) -> Bool {
-        guard let value = value else { return false }
-
-        let bangValues = DuckDuckGo.supportedBangs.flatMap { bang in
-            ["!\(bang)", "\(bang)!"]
-        }
-
-        return bangValues.contains { value.hasPrefix($0) }
     }
 }
 

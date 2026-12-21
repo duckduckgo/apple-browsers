@@ -21,7 +21,6 @@ import FoundationExtensions
 import Foundation
 import XCTest
 import BrowserServicesKit
-import FeatureFlags_macOS
 import PrivacyConfig
 import UniformTypeIdentifiers
 import SharedTestUtilities
@@ -485,8 +484,7 @@ final class DataImportViewModelTests: XCTestCase {
     }
 
     @MainActor
-    func testImportButtonPressed_filterOnSafariWithBookmarksOnly_asksForArchiveWithoutPasswordsButWithCreditCards() throws {
-        try enableSafariCreditCardImport()
+    func testImportButtonPressed_filterOnSafariWithBookmarksOnly_asksForArchiveWithoutPasswordsButWithCreditCards() {
         model = sourceFilterModel(importSource: .safari, dataImporterFactory: { _, _, _, _ in ImporterMock(importableTypes: []) })
         model.selectDataTypes([.bookmarks])
 
@@ -2853,14 +2851,6 @@ final class DataImportViewModelTests: XCTestCase {
             openPanelCallback: { self.openPanelCallback!($0) },
             directoryAccessAvailability: .mockUnavailable()
         )
-    }
-
-    private func enableSafariCreditCardImport() throws {
-        let featureFlagger = try XCTUnwrap(Application.appDelegate.featureFlagger as? MockFeatureFlagger)
-        let key = FeatureFlag.dataImportNewSafariFilePicker.rawValue
-        let originalValue = featureFlagger.featuresStub[key]
-        featureFlagger.featuresStub[key] = true
-        addTeardownBlock { featureFlagger.featuresStub[key] = originalValue }
     }
 
     @MainActor

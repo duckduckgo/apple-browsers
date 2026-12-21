@@ -35,20 +35,15 @@ extension MainViewController {
         viewCoordinator.focusedStateBackground.alpha = 0
         contentContainer.alpha = 0
         contentContainer.transform = .identity
-        viewCoordinator.showUnifiedToggleInputOmnibar(expandedHeight: height)
+        viewCoordinator.showUnifiedToggleInputOmnibar(expandedHeight: height, placement: coordinator.placement)
         viewCoordinator.suggestionTrayContainer.isHidden = true
         updateUnifiedInputContentVisibility(for: coordinator)
 
-        // Resolve the editor's layout before starting the transition.
-        coordinator.viewController.applyOmnibarEditingShowPose()
         if coordinator.cardPosition.isBottom {
             applyBottomOmnibarVisibility(.active)
             if isFloatingUIEnabled {
                 viewCoordinator.applyDetachedToolbarHeight()
             }
-        }
-        if let pendingHeight {
-            viewCoordinator.constraints.navigationBarContainerHeight.constant = pendingHeight
         }
         if showsFocusedSurfaceDirectly {
             holdBottomInputForNewTabOpening(coordinator: coordinator)
@@ -57,7 +52,6 @@ extension MainViewController {
         }
         coordinator.viewController.setTextHorizontalShift(0)
         view.layoutIfNeeded()
-        coordinator.pushContentInsets()
         let inputContainer: UIView = viewCoordinator.unifiedToggleInputContainer
         inputContainer.transform = .identity
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
@@ -76,11 +70,14 @@ extension MainViewController {
         let duration = UIAccessibility.isReduceMotionEnabled ? 0 : Constants.omnibarTransitionDuration(
             isBottom: coordinator.cardPosition.isBottom, isFloatingUIEnabled: isFloatingUIEnabled)
         let animations = { [weak self] in
+            guard let self else { return }
             inputContainer.transform = .identity
-            self?.viewCoordinator.focusedStateBackground.alpha = 1
+            // The card left the page in its resting layout and grows into the session's layout as it travels.
+            let settledPose = layOutFocusedCard(coordinator: coordinator, pendingHeight: pendingHeight, transitionSource: transitionSource)
+            viewCoordinator.focusedStateBackground.alpha = 1
             contentContainer.alpha = 1
             contentContainer.transform = .identity
-            transitionSource?.setFocusedPose(focusedPose)
+            transitionSource?.setFocusedPose(settledPose ?? focusedPose)
         }
         if showsFocusedSurfaceDirectly {
             // Automatic new-tab focus and onboarding handoffs must not fade through resting modules.
@@ -99,6 +96,18 @@ extension MainViewController {
             self?.refreshFloatingToolbarBackdrop()
         }
         animator.startAnimation()
+    }
+
+    private func layOutFocusedCard(coordinator: UnifiedToggleInputCoordinator,
+                                   pendingHeight: CGFloat?,
+                                   transitionSource: NewTabPageInputTransitionSource?) -> NewTabPageFocusedPose? {
+        coordinator.viewController.applyOmnibarEditingShowPose()
+        if let pendingHeight {
+            viewCoordinator.constraints.navigationBarContainerHeight.constant = pendingHeight
+        }
+        view.layoutIfNeeded()
+        coordinator.pushContentInsets()
+        return measureFocusedPose(coordinator: coordinator, transitionSource: transitionSource)
     }
 
     func holdBottomInputForNewTabOpening(coordinator: UnifiedToggleInputCoordinator) {
@@ -188,6 +197,9 @@ extension MainViewController {
                                       completion: (() -> Void)? = nil) {
         let inputContainer: UIView = viewCoordinator.unifiedToggleInputContainer
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
+        if animated {
+            viewCoordinator.focusedCardSlot.leaveKeyboardForInlineReturn()
+        }
         let measuredPose = measureFocusedPose(coordinator: coordinator, transitionSource: transitionSource)
         let restingTransform = measuredPose?.focusedInputRestingTransform ?? .identity
         let contentContainer: UIView = viewCoordinator.unifiedInputContentContainer
@@ -348,7 +360,7 @@ extension UIView {
                                    animations: @escaping () -> Void) {
         animate(withDuration: duration,
                 delay: delay,
-                options: options.union([.overrideInheritedDuration, .overrideInheritedCurve]),
+                options: options.union([.overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]),
                 animations: animations)
     }
 

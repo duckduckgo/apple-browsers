@@ -104,13 +104,13 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             documentReadInProgressSubject.send(inProgress)
         }
 
-        private let documentTooLargeSubject = PassthroughSubject<Void, Never>()
-        var documentTooLargePublisher: AnyPublisher<Void, Never> {
-            documentTooLargeSubject.eraseToAnyPublisher()
+        private let userReadFailureSubject = PassthroughSubject<PageContextExtractionOutcome, Never>()
+        var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> {
+            userReadFailureSubject.eraseToAnyPublisher()
         }
 
         func sendDocumentTooLarge() {
-            documentTooLargeSubject.send()
+            userReadFailureSubject.send(.prevented(PageContextExtractionOutcome.documentTooLargeCategory))
         }
 
         var isCurrentPageAttachableReturnValue = true

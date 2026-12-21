@@ -1035,7 +1035,7 @@ final class BrowserToolsBridgeWebView: WKWebView {
     var onTabChanged: (([String: Any]) -> Void)?
     private let context = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         context.evaluateScript("""
             var capturedPermission = null;
             var capturedMetadata = null;

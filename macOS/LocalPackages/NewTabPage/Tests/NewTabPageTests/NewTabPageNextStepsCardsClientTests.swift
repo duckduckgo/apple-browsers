@@ -106,13 +106,13 @@ final class NewTabPageNextStepsCardsClientTests: XCTestCase {
 
     func testThatGetDataAttachesEachCardsReplacementsAndIcon() async throws {
         model.cards = [.passwordManagerInstall, .bringStuff]
-        model.replacements[.passwordManagerInstall] = ["extensionName": "1Password", "browserName": "Chrome"]
+        model.replacements[.passwordManagerInstall] = ["extensionName": "1Password"]
         model.iconUris[.passwordManagerInstall] = "https://example.com/1p.png"
 
         let data: NewTabPageDataModel.NextStepsData = try await messageHelper.handleMessage(named: .getData)
 
         XCTAssertEqual(data, .init(content: [
-            .init(id: .passwordManagerInstall, replacements: ["extensionName": "1Password", "browserName": "Chrome"], iconUri: "https://example.com/1p.png"),
+            .init(id: .passwordManagerInstall, replacements: ["extensionName": "1Password"], iconUri: "https://example.com/1p.png"),
             .init(id: .bringStuff)
         ]))
     }

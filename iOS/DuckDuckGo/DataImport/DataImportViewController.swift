@@ -30,6 +30,7 @@ import PrivacyConfig
 import FeatureFlags_iOS
 import PixelKit
 
+@MainActor
 protocol DataImportViewControllerDelegate: AnyObject {
     func dataImportViewControllerDidFinish(_ controller: DataImportViewController)
 }

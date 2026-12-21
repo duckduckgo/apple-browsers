@@ -319,6 +319,7 @@ class MainViewController: UIViewController {
     var autoClearShouldRefreshUIAfterClear = true
     private var hasLoadedInitialView = false
     private weak var burningOverlayView: UIView?
+    /// While pending, the first visit is deferred. Every startup exit must call completeNewTabPageOnboarding() after dismissal.
     private(set) var isStartupOnboardingPending = false
     /// Emits when the onboarding state changes or the browser first appears, so the main menu is rebuilt with the state it can now read.
     let menuRebuildRequests = PassthroughSubject<Void, Never>()
@@ -539,6 +540,7 @@ class MainViewController: UIViewController {
     private var syncRecoveryPromptService: SyncRecoveryPromptService?
     private var currentNTPEscapeHatch: EscapeHatchModel?
     private var hasCompletedInitialLoad = false
+    var isLoadingInitialView: Bool { hasLoadedInitialView && !hasCompletedInitialLoad }
 
     let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
     let subscriptionDataReporter: SubscriptionDataReporting
@@ -718,10 +720,12 @@ class MainViewController: UIViewController {
     var unifiedInputStateStore: UnifiedInputStateStore?
     var isPaidAIChatEnabledForSwipe = false
     var unifiedToggleInputCancellables = Set<AnyCancellable>()
+    lazy var keyboardSwapMotionHold = KeyboardSwapMotionHold(layer: view.layer)
     var unifiedToggleInputFloatingReturnKeyKeyboardBottomConstraint: NSLayoutConstraint?
     var unifiedToggleInputFloatingReturnKeyInputTopConstraint: NSLayoutConstraint?
     var duckAIKeyboardEdgeSweepView: DuckAIKeyboardEdgeSweepView?
     var aiChatTabChatHeaderView: AIChatTabChatHeaderView?
+    var focusedInputTopBar: FocusedInputTopBarView?
     /// Minimal header shown in place of `aiChatTabChatHeaderView` while editing a message.
     var aiChatEditHeaderView: AIChatEditHeaderView?
     /// The web view whitened for the current edit, so it can be restored even if the tab changes.
@@ -2388,6 +2392,7 @@ class MainViewController: UIViewController {
                  in: animateAccessoryChange ? 0.25 : keyboard.duration,
                  animationCurve: animateAccessoryChange ? .curveEaseInOut : keyboard.animationCurve,
                  keyboardTargetFrame: keyboard.frame)
+        viewCoordinator.focusedCardSlot.keyboardDidChangeFrame()
         findResultVisibilityWorkItem?.cancel()
         if newOverlap > previousOverlap {
             scheduleCurrentFindResultVisibility(after: keyboard.duration + 0.15)
@@ -2478,9 +2483,10 @@ class MainViewController: UIViewController {
         }
 
         if !isNavigationBarEffectivelyAtBottom {
-            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession {
+            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession, coordinator.placement != .aboveKeyboardUnderTopBar {
                 self.viewCoordinator.constraints.navigationBarContainerHeight.constant = baseInputHeight
             }
+            refreshKeyboardCardContentClearance()
             return
         }
 
@@ -2846,9 +2852,7 @@ class MainViewController: UIViewController {
         if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
             recordPendingNewTabPagePresentationIfVisible()
             coordinator.activateInput()
-            if isNewTabPageVisible, isInputFocused {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: newTabPageViewController)
         } else {
             enterSearchAutomatically()
         }
@@ -2934,6 +2938,12 @@ class MainViewController: UIViewController {
         newTabPagePresentation.recordIfVisible()
     }
 
+    private func reportNewTabPageArrivalFocusIfNeeded(for page: (any NewTabPage)?) {
+        recordPendingNewTabPagePresentationIfVisible()
+        guard let page, newTabPageViewController === page, isInputFocused else { return }
+        newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
+    }
+
     func scheduleNewTabPageForegroundVisit(for page: any NewTabPage) {
         newTabPagePresentation.schedule(for: page, visit: { [weak self] in
             self?.startNewTabPageSessionInstrumentation(trigger: .appOpen)
@@ -2965,7 +2975,8 @@ class MainViewController: UIViewController {
                                       previousTab: TabViewController? = nil,
                                       openedAfterIdle: Bool = false,
                                       startsNewTabPageSessionVisit: Bool = true,
-                                      sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen) {
+                                      sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen,
+                                      inputMode: TextEntryMode? = nil) {
         reportDuckAISessionCurrentTab()
         guard !autoClearInProgress else { return }
         interruptToolbarRevealAttempt()
@@ -3045,6 +3056,10 @@ class MainViewController: UIViewController {
         controller.chromeDelegate = self
 
         newTabPageViewController = controller
+        if let inputMode {
+            // The page's input starts in the requested mode, before anything renders the input.
+            redesignedNewTabPage?.selectedInputMode = inputMode
+        }
         updateCompactToolbarForNewTabPage()
 
         controller.setEscapeHatch(hatch)
@@ -3159,6 +3174,9 @@ class MainViewController: UIViewController {
 
     /// Opens a New Tab Page visit for the Starting Experience Success Rate wide event.
     func startNewTabPageSessionInstrumentation(trigger: NewTabPageSessionWideEventData.Trigger) {
+        // The page can appear before startup onboarding covers it. Dismissal schedules a fresh visit.
+        guard !isStartupOnboardingPending else { return }
+
         // A sample belongs to the visit the user left, so a fresh visit never inherits one: the
         // trip to the VPN screen it was taken for ended without coming back here.
         vpnConnectedWhenLeavingNewTabPage = nil
@@ -3646,10 +3664,7 @@ class MainViewController: UIViewController {
                 newTabPageFocusedByAppOpenRequestID = requestID
             }
             recomputeNavigationBarContainerHeightIfNeeded()
-            recordPendingNewTabPagePresentationIfVisible()
-            if onNewTabPage, isNewTabPageVisible {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: onNewTabPage ? newTabPageViewController : nil)
             completion(true)
         }
         if onNewTabPage, let defaultOmniBar = viewCoordinator.omniBar as? DefaultOmniBarViewController {
@@ -3697,10 +3712,7 @@ class MainViewController: UIViewController {
                 completion(false)
                 return
             }
-            recordPendingNewTabPagePresentationIfVisible()
-            if isNewTabPageVisible {
-                newTabPageSessionInstrumentation.keyboardRaisedOnArrival()
-            }
+            reportNewTabPageArrivalFocusIfNeeded(for: page)
             completion(true)
         }
         if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
@@ -4021,6 +4033,7 @@ class MainViewController: UIViewController {
         tabSwitcherButton?.hasUnread = hasUnread
         tabSwitcherButton?.isFireMode = isFireMode
         aiChatTabChatHeaderView?.setTabIconState(count: count, hasUnread: hasUnread, isFireMode: isFireMode)
+        focusedInputTopBar?.setTabIconState(count: count, hasUnread: hasUnread, isFireMode: isFireMode)
         omniBarTabSwitcherButton?.tabCount = count
         omniBarTabSwitcherButton?.hasUnread = hasUnread
         omniBarTabSwitcherButton?.isFireMode = isFireMode
@@ -4297,7 +4310,7 @@ class MainViewController: UIViewController {
         self.showMenuHighlighterIfNeeded()
         updateChromeForDuckPlayer()
 
-        coordinator.animate { _ in
+        coordinator.animate { context in
             toolbarSnapshot?.alpha = 0
             if isShowingToolbar {
                 self.viewCoordinator.toolbar.alpha = 1
@@ -4310,6 +4323,7 @@ class MainViewController: UIViewController {
             self.swipeTabsCoordinator?.invalidateLayout()
             self.deferredFireOrientationPixel()
             self.refreshFocusedNewTabPagePose()
+            self.placeFocusedCardForNewOrientation(alongside: context)
         } completion: { [weak self] _ in
             guard let self else {
                 assertionFailure()
@@ -4909,13 +4923,15 @@ class MainViewController: UIViewController {
                 openedAfterIdle: Bool = false,
                 startsNewTabPageSessionVisit: Bool = true,
                 placement: TabsModel.TabPlacement = .atEnd,
-                entrance: NewTabEntrance = .grows) -> Bool {
+                entrance: NewTabEntrance = .grows,
+                inputMode: TextEntryMode? = nil) -> Bool {
         newTabTransitions.open(entrance: entrance, raisesKeyboard: allowingKeyboard) {
             buildNewTab(reuseExisting: reuseExisting,
                         allowingKeyboard: allowingKeyboard,
                         openedAfterIdle: openedAfterIdle,
                         startsNewTabPageSessionVisit: startsNewTabPageSessionVisit,
-                        placement: placement)
+                        placement: placement,
+                        inputMode: inputMode)
         }
     }
 
@@ -4923,7 +4939,8 @@ class MainViewController: UIViewController {
                              allowingKeyboard: Bool,
                              openedAfterIdle: Bool,
                              startsNewTabPageSessionVisit: Bool,
-                             placement: TabsModel.TabPlacement) {
+                             placement: TabsModel.TabPlacement,
+                             inputMode: TextEntryMode?) {
         if daxDialogsManager.shouldShowFireButtonPulse {
             ViewHighlighter.hideAll()
         }
@@ -4944,7 +4961,8 @@ class MainViewController: UIViewController {
                          previousTab: previousTab,
                          openedAfterIdle: openedAfterIdle,
                          startsNewTabPageSessionVisit: startsNewTabPageSessionVisit,
-                         sessionTrigger: openedAfterIdle ? .appOpen : .newTabOpened)
+                         sessionTrigger: openedAfterIdle ? .appOpen : .newTabOpened,
+                         inputMode: inputMode)
         tabsBarController?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         swipeTabsCoordinator?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         themeColorManager.updateThemeColor()
@@ -7505,6 +7523,10 @@ extension MainViewController: OmniBarDelegate {
             verticalSizeClass: traitCollection.verticalSizeClass
         )
 
+        func belowReservedRegions(_ height: CGFloat) -> CGFloat {
+            min(height, sheetHeightLimitBelowReservedRegions() ?? height)
+        }
+
         func configureSheetPresentationController(_ sheet: UISheetPresentationController) {
             if context == .newTabPage {
                 if #available(iOS 16.0, *) {
@@ -7512,9 +7534,9 @@ extension MainViewController: OmniBarDelegate {
                     sheet.detents = [
                         .custom { context in
                             let mediumHeight = UISheetPresentationController.Detent.medium().resolvedValue(in: context) ?? contentHeight
-                            return min(contentHeight, mediumHeight)
+                            return belowReservedRegions(min(contentHeight, mediumHeight))
                         },
-                        .custom { _ in contentHeight }
+                        .custom { _ in belowReservedRegions(contentHeight) }
                     ]
                 } else {
                     sheet.detents = [.medium()]
@@ -7528,11 +7550,20 @@ extension MainViewController: OmniBarDelegate {
                 }
                 sheet.detents = [
                     .custom { context in
-                        fitsWithinMediumHeight(in: context) ? contentHeight : max(openBookmarksVisibleHeight, mediumHeight(in: context))
+                        belowReservedRegions(fitsWithinMediumHeight(in: context) ? contentHeight : max(openBookmarksVisibleHeight, mediumHeight(in: context)))
                     },
                     .custom { context in
-                        fitsWithinMediumHeight(in: context) ? contentHeight : context.maximumDetentValue
+                        belowReservedRegions(fitsWithinMediumHeight(in: context) ? contentHeight : context.maximumDetentValue)
                     }
+                ]
+            } else if #available(iOS 16.0, *), let limit = sheetHeightLimitBelowReservedRegions(),
+                      limit < view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom {
+                // Only when the large detent could reach a reserved region; otherwise keep the system detents
+                sheet.detents = [
+                    .custom { context in
+                        belowReservedRegions(UISheetPresentationController.Detent.medium().resolvedValue(in: context) ?? context.maximumDetentValue / 2)
+                    },
+                    .custom { context in belowReservedRegions(context.maximumDetentValue) }
                 ]
             } else {
                 sheet.detents = [.medium(), .large()]
@@ -7546,13 +7577,24 @@ extension MainViewController: OmniBarDelegate {
 
         let isiPad = UIDevice.current.userInterfaceIdiom == .pad
         controller.modalPresentationStyle = isiPad ? .popover : .pageSheet
+        let menuSize = CGSize(width: 391, height: contentHeight)
 
         if let popoverController = controller.popoverPresentationController {
             popoverController.sourceView = omniBar.barView.menuButton
-            controller.preferredContentSize = CGSize(width: 391, height: contentHeight)
+            controller.preferredContentSize = menuSize
 
             configureSheetPresentationController(popoverController.adaptiveSheetPresentationController)
         }
+
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *), !isiPad,
+           traitCollection.horizontalSizeClass == .regular, traitCollection.verticalSizeClass == .regular {
+            // On iPhone Duo's inner screen a page sheet spans the whole width; a form sheet keeps the menu at its own width, on the right
+            controller.modalPresentationStyle = .formSheet
+            controller.preferredContentSize = menuSize
+            controller.sheetPresentationController?.preferredPlacement = .trailing
+        }
+#endif
 
         if let sheet = controller.sheetPresentationController {
            configureSheetPresentationController(sheet)
@@ -7561,6 +7603,25 @@ extension MainViewController: OmniBarDelegate {
         present(controller, animated: true) {
             presentationCompleted.send()
         }
+    }
+
+    /// The tallest a sheet can be without its top edge running under a reserved region at the top of the screen,
+    /// such as the status column on iPhone Duo's outer screen, which sheets don't avoid by themselves.
+    private func sheetHeightLimitBelowReservedRegions() -> CGFloat? {
+#if canImport(UIKit, _version: 9127.0.85)
+        guard #available(iOS 27.1, *) else { return nil }
+        let lowestTopRegionEdge = view.reservedRegions(kind: .occlusion)
+            .map(\.frame)
+            .filter { $0.minY < view.bounds.midY }
+            .map(\.maxY)
+            .max()
+        guard let lowestTopRegionEdge else { return nil }
+        // The status items sit at the bottom of the region, so leave a gap rather than letting the sheet touch them
+        let gapBelowRegion: CGFloat = 8
+        return view.bounds.height - view.safeAreaInsets.bottom - lowestTopRegionEdge - gapBelowRegion
+#else
+        return nil
+#endif
     }
 
     @objc func onBookmarksPressed() {
@@ -8658,6 +8719,10 @@ extension MainViewController: EscapeHatchActionRouter {
 }
 
 extension MainViewController: NewTabPageControllerDelegate {
+
+    func newTabPageDidFocusInputAutomatically(_ controller: any NewTabPage) {
+        reportNewTabPageArrivalFocusIfNeeded(for: controller)
+    }
 
     func newTabPageDidOpenDuckAIOnboardingPromo(_ controller: any NewTabPage) {
         onboardingPromoTab = tabManager.currentTabsModel.currentTab
@@ -10252,14 +10317,17 @@ extension MainViewController: TabSwitcherButtonDelegate {
 
         // Opening the switcher hides input programmatically; preserve the focus it had before cancellation.
         rememberNewTabPageInputFocusForTabSwitch()
-        // Snap the UTI away so its collapse doesn't overlap the tab switcher segue (non-animated dismiss restores resting layout synchronously).
-        // Without animations: the input's own resize would otherwise ease the page back into place while the switcher snapshots it.
-        UIView.performWithoutAnimation {
-            performCancel(animated: false)
-        }
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
-        showTabSwitcher()
+        // A card resting above the keyboard under a top bar leaves as Back does; snapping it away would cross the screen.
+        if let coordinator = unifiedToggleInputCoordinator, coordinator.placement == .aboveKeyboardUnderTopBar {
+            leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in self?.showTabSwitcher() }
+        } else {
+            UIView.performWithoutAnimation {
+                performCancel(animated: false)
+            }
+            showTabSwitcher()
+        }
     }
 
     func showTabSwitcher() {
@@ -10883,8 +10951,15 @@ extension MainViewController: OnboardingDelegate {
         (newTabPageViewController as? RedesignedNewTabPageViewController)?.prepareForLinearOnboardingDismissal()
         controller.modalTransitionStyle = .crossDissolve
         controller.dismiss(animated: true) { [weak self] in
-            self?.newTabPageViewController?.onboardingCompleted()
+            self?.completeNewTabPageOnboarding()
         }
+    }
+
+    func completeNewTabPageOnboarding() {
+        guard let page = newTabPageViewController else { return }
+        // Backgrounding during onboarding can drop the original visit request.
+        scheduleNewTabPageForegroundVisit(for: page)
+        page.onboardingCompleted()
     }
 
     func markOnboardingSeen() {

@@ -418,7 +418,6 @@ private extension List {
     func sitePermissionsListLayout() -> some View {
         if #available(iOS 17, *) {
             listSectionSpacing(24)
-                .contentMargins(.horizontal, 16, for: .scrollContent)
         } else {
             self
         }

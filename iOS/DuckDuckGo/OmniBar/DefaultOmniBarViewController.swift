@@ -358,12 +358,15 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         setSelectedTextEntryMode(textEntryMode)
     }
 
-    func beginEditingAutomatically(isRequestValid: @escaping () -> Bool = { true }, completion: @escaping (Bool) -> Void) {
+    func beginEditingAutomatically(animated: Bool = true,
+                                   forTextEntryMode textEntryMode: TextEntryMode? = nil,
+                                   isRequestValid: @escaping () -> Bool = { true },
+                                   completion: @escaping (Bool) -> Void) {
         guard isRequestValid() else {
             completion(false)
             return
         }
-        guard !isInputFirstResponder else {
+        guard !isInputFirstResponder || textEntryMode != nil else {
             completion(true)
             return
         }
@@ -371,12 +374,12 @@ final class DefaultOmniBarViewController: OmniBarViewController {
            unifiedToggleInputOmnibarActivating?.activateFromOmnibarIfNeeded(
             currentText: extractCurrentTextForEditing(omniBarView.textField),
             tapped: false,
-            textEntryMode: nil,
+            textEntryMode: textEntryMode,
             isRequestValid: isRequestValid,
             onFocus: completion) == .intercept {
             return
         }
-        super.beginEditing(animated: true, forTextEntryMode: nil)
+        beginEditing(animated: animated, forTextEntryMode: textEntryMode)
         completion(isInputFirstResponder)
     }
 

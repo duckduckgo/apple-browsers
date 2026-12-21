@@ -20,7 +20,7 @@ import Foundation
 
 // MARK: - Model
 
-public enum OnboardingAIProvider: String, CaseIterable {
+public enum OnboardingAIProvider: String, CaseIterable, Sendable {
     case anthropic
     case openai
     case tinfoil
@@ -34,7 +34,7 @@ public enum OnboardingAIProvider: String, CaseIterable {
     }
 }
 
-public struct OnboardingAIModelOption: Identifiable, Equatable {
+public struct OnboardingAIModelOption: Identifiable, Equatable, Sendable {
     public let id: String
     public let provider: OnboardingAIProvider
     public let modelShortName: String?
@@ -46,7 +46,7 @@ public struct OnboardingAIModelOption: Identifiable, Equatable {
     }
 }
 
-public struct OnboardingAIModelResponse: Equatable {
+public struct OnboardingAIModelResponse: Equatable, Sendable {
     public let models: [OnboardingAIModelOption]
     public let defaultModelId: String?
 

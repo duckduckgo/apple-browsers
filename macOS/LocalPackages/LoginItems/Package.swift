@@ -20,6 +20,7 @@ let package = Package(
             dependencies: [
             ],
             swiftSettings: [
+                .enableExperimentalFeature("StrictConcurrency"),
                 .define("DEBUG", .when(configuration: .debug))
             ]
         ),

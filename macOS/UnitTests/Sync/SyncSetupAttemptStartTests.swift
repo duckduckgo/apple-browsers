@@ -56,7 +56,7 @@ final class SyncSetupAttemptStartTests {
         startedAttempts.map(\.contextData.name)
     }
 
-    private static let touchpointEntryPoints: [(SyncDeviceButtonTouchpoint, String)] = [
+    private nonisolated static let touchpointEntryPoints: [(SyncDeviceButtonTouchpoint, String)] = [
         (.moreMenu, "more_menu"),
         (.bookmarkAdded, "bookmark_new"),
         (.bookmarksListEmpty, "bookmark_popup_empty"),

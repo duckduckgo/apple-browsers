@@ -104,7 +104,7 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     @MainActor
     func recoverEmbeddedBackgroundAfterNetworkProcessReplacement()
 
-    /// Reloads the extensions removed by the most recent `unloadAllExtensions()` using the parsed
+    /// Reloads the extensions removed by the most recent unload for data clearing using the parsed
     /// extensions captured at unload time, skipping the disk re-parsing, installed-store reads and
     /// orphaned-file cleanup performed by `loadInstalledExtensions()`. Falls back to
     /// `loadInstalledExtensions()` when nothing is cached. Intended for the data-clearing (fire)
@@ -163,6 +163,12 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     /// This is useful when clearing browser data to ensure extensions don't interfere.
     @available(macOS 15.4, iOS 18.4, *)
     func unloadAllExtensions()
+
+    /// Unloads DuckDuckGo's own extensions from memory, so clearing browser data resets their state.
+    /// Extensions installed from a store stay loaded, as they would in other browsers.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func unloadEmbeddedExtensions()
 
     /// Reloads an extension by unloading it from memory and loading it again from disk.
     /// Useful when extension files have been modified on disk.

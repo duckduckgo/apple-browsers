@@ -111,6 +111,8 @@ public final class AIChatUsageService: AIChatUsageProviding {
 
     public func fetchUsage() async throws -> AIChatUsage? {
         var request = await requestBuilder.request(path: "duckchat/v1/status")
+        // Usage is per subscriber, so an anonymous request has nothing to show.
+        guard request.value(forHTTPHeaderField: "Authorization") != nil else { return nil }
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
 
         let (data, response) = try await session.data(for: request)

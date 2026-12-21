@@ -117,6 +117,20 @@ final class AIChatUsageServiceTests: XCTestCase {
         XCTAssertEqual(usage?.daily?.percentUsed, 5)
     }
 
+    func testWhenTokenIsUnavailableThenFetchUsageReturnsNilWithoutRequest() async throws {
+        var requestCount = 0
+        let service = makeService(statusCode: 200,
+                                  body: status(#"{"id":"day","percentUsed":5,"resetAt":"2026-12-22T00:00:00Z","isBlocked":false}"#),
+                                  token: .failure(URLError(.userAuthenticationRequired))) { _ in
+            requestCount += 1
+        }
+
+        let usage = try await service.fetchUsage()
+
+        XCTAssertNil(usage)
+        XCTAssertEqual(requestCount, 0)
+    }
+
     func testWhenStatusRespondsWithErrorThenFetchUsageThrows() async {
         let service = makeService(statusCode: 500, body: "")
 
@@ -140,7 +154,10 @@ final class AIChatUsageServiceTests: XCTestCase {
         #"{"fixedCostWindowUsage":{"windows":["# + window + "]}}"
     }
 
-    private func makeService(statusCode: Int, body: String, onRequest: @escaping (URLRequest) -> Void = { _ in }) -> AIChatUsageService {
+    private func makeService(statusCode: Int,
+                             body: String,
+                             token: Result<String, Error> = .success("plus-token"),
+                             onRequest: @escaping (URLRequest) -> Void = { _ in }) -> AIChatUsageService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
         MockURLProtocol.requestHandler = { request in
@@ -150,7 +167,7 @@ final class AIChatUsageServiceTests: XCTestCase {
         }
         return AIChatUsageService(session: URLSession(configuration: configuration),
                                   cookieProvider: NoCookies(),
-                                  accessTokenProvider: StaticTokenProvider(token: "plus-token"))
+                                  accessTokenProvider: StaticTokenProvider(token: token))
     }
 }
 
@@ -160,6 +177,6 @@ private struct NoCookies: AIChatCookieProviding {
 }
 
 private struct StaticTokenProvider: SubscriptionTokenProvider {
-    let token: String
-    func getAccessToken() async throws -> String { token }
+    let token: Result<String, Error>
+    func getAccessToken() async throws -> String { try token.get() }
 }

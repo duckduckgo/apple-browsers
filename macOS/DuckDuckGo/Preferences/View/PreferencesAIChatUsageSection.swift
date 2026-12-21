@@ -44,11 +44,16 @@ final class AIChatUsageModel: ObservableObject {
     }
 
     func refresh() async {
-        guard await isSubscriber() else {
+        // A cancelled refresh may finish after a newer one, so it must not overwrite that result.
+        let isSubscriber = await isSubscriber()
+        guard !Task.isCancelled else { return }
+        guard isSubscriber else {
             usage = nil
             return
         }
-        usage = try? await usageProvider.fetchUsage()
+        let usage = try? await usageProvider.fetchUsage()
+        guard !Task.isCancelled else { return }
+        self.usage = usage
     }
 
     static func isDuckAISubscriber(_ subscriptionManager: any SubscriptionManager) async -> Bool {
@@ -57,9 +62,10 @@ final class AIChatUsageModel: ObservableObject {
     }
 
     /// Rounds like Duck.ai: up to whole days from one day on, otherwise up to whole hours (at least 1h until it resets).
-    static func resetsInText(resetsAt: Date, now: Date = Date()) -> String {
+    static func resetsInText(resetsAt: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         let remaining = resetsAt.timeIntervalSince(now)
         let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
         formatter.unitsStyle = .abbreviated
         let duration: DateComponents
         if remaining <= 0 {

@@ -76,11 +76,33 @@ final class AIChatUsageModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A cancelled refresh that finishes last keeps the newer usage", .timeLimit(.minutes(1)))
+    func cancelledRefreshDoesNotOverwriteNewerUsage() async {
+        let provider = SuspendedUsageProvider()
+        let model = AIChatUsageModel(usageProvider: provider, isSubscriber: { true })
+
+        let older = Task { await model.refresh() }
+        await provider.waitForFetches(1)
+        let newer = Task { await model.refresh() }
+        await provider.waitForFetches(2)
+        older.cancel()
+
+        provider.complete(fetch: 1, with: usage)
+        await newer.value
+        provider.complete(fetch: 0, with: nil)
+        await older.value
+
+        #expect(model.usage == usage)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Reset time rounds up to hours or days like Duck.ai", .timeLimit(.minutes(1)))
     func resetText() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         func text(after interval: TimeInterval) -> String {
-            AIChatUsageModel.resetsInText(resetsAt: now.addingTimeInterval(interval), now: now)
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = Locale(identifier: "en_US_POSIX")
+            return AIChatUsageModel.resetsInText(resetsAt: now.addingTimeInterval(interval), now: now, calendar: calendar)
         }
 
         #expect(text(after: 14.5 * 3600) == "Resets in 15h")
@@ -102,5 +124,22 @@ private final class UsageProviderMock: AIChatUsageProviding {
     func fetchUsage() async throws -> AIChatUsage? {
         fetchCount += 1
         return try result.get()
+    }
+}
+
+@MainActor
+private final class SuspendedUsageProvider: AIChatUsageProviding {
+    private var fetches: [CheckedContinuation<AIChatUsage?, Error>] = []
+
+    func fetchUsage() async throws -> AIChatUsage? {
+        try await withCheckedThrowingContinuation { fetches.append($0) }
+    }
+
+    func waitForFetches(_ count: Int) async {
+        while fetches.count < count { await Task.yield() }
+    }
+
+    func complete(fetch index: Int, with usage: AIChatUsage?) {
+        fetches[index].resume(returning: usage)
     }
 }

@@ -43,6 +43,13 @@ struct AIChatChatsSection: View {
                     }
                 }
 
+                if settings.dictationConsent != nil {
+                    ToggleMenuItem(UserText.aiChatDictation,
+                                   isOn: Binding(get: { settings.dictationConsent == true },
+                                                 set: { settings.setDictationOn($0) }))
+                    .accessibilityIdentifier("Preferences.AIChat.dictationToggle")
+                }
+
                 VStack(alignment: .leading, spacing: 0) {
                     ToggleMenuItem(UserText.aiChatFollowUpSuggestions,
                                    isOn: Binding(get: { settings.isFollowUpSuggestionsOn },

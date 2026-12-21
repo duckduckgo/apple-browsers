@@ -73,6 +73,18 @@
         }
       }
     },
+    "duckai.settings.chats.dictation" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai dictation on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dictation"
+          }
+        }
+      }
+    },
     "duckai.settings.chats.disable-chat-history.button" : {
       "comment" : "Destructive button in the Disable chat history alert: turns Chat History off and deletes all Duck.ai chats",
       "extractionState" : "extracted_with_value",

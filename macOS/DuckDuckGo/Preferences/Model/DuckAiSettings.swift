@@ -44,6 +44,7 @@ extension DuckAiSetting<DuckAiChatHistoryState> {
 
 extension DuckAiSetting<Bool?> {
     static var voiceModeConsent: Self { .init(key: "hasVoiceModeConsent", defaultValue: nil) }
+    static var dictationConsent: Self { .init(key: "hasDictationConsent", defaultValue: nil) }
 }
 
 /// Duck.ai's voice ids.
@@ -110,6 +111,8 @@ final class DuckAiSettingsModel: ObservableObject {
     /// nil until the user accepts voice consent in Duck.ai, which hides the voice rows.
     @Published private(set) var voiceModeConsent = DuckAiSetting.voiceModeConsent.defaultValue
     @Published private(set) var voice = DuckAiSetting.voice.defaultValue
+    /// nil until the user accepts dictation consent in Duck.ai, which hides the dictation row.
+    @Published private(set) var dictationConsent = DuckAiSetting.dictationConsent.defaultValue
 
     private let store: DuckAiSettingsStore
     private let historyCleaner: AIChatHistoryCleaning?
@@ -134,6 +137,7 @@ final class DuckAiSettingsModel: ObservableObject {
         isApproximateLocationOn = store.value(of: .approximateLocation)
         voiceModeConsent = store.value(of: .voiceModeConsent)
         voice = store.value(of: .voice)
+        dictationConsent = store.value(of: .dictationConsent)
     }
 
     func setFollowUpSuggestionsOn(_ isOn: Bool) {
@@ -153,6 +157,16 @@ final class DuckAiSettingsModel: ObservableObject {
             openDuckAiForConsent()
         } else {
             store.set(false, for: .voiceModeConsent)
+        }
+        reload()
+    }
+
+    @MainActor
+    func setDictationOn(_ isOn: Bool) {
+        if isOn {
+            openDuckAiForConsent()
+        } else {
+            store.set(false, for: .dictationConsent)
         }
         reload()
     }

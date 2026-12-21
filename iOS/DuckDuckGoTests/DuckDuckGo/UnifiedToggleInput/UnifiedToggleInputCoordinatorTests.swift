@@ -4772,7 +4772,6 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         coordinator.modelStore.models.append(
             makeModel(id: "paid-edit", access: false, supportsImageUpload: true, supportedTools: [.imageGeneration])
         )
-        coordinator.handleModelsUpdated()
 
         XCTAssertFalse(coordinator.canEditAttachedImage)
     }

@@ -52,10 +52,9 @@ struct AIChatChatsSection: View {
                 }
 
                 ChatsActionRow(title: UserText.aiChatSharedChatLinks,
-                               learnMoreTitle: UserText.aiChatSharedChatLinksLearnMore,
+                               learnMore: (UserText.aiChatSharedChatLinksLearnMore, openSharedChatsLearnMore),
                                buttonTitle: UserText.aiChatSharedChatLinksButton,
-                               action: openDuckAiSettings,
-                               learnMore: openSharedChatsLearnMore)
+                               action: openDuckAiSettings)
                 .accessibilityIdentifier("Preferences.AIChat.sharedChatLinksRow")
             }
         }
@@ -65,10 +64,9 @@ struct AIChatChatsSection: View {
 private struct ChatsActionRow: View {
     let title: String
     var caption: String?
-    var learnMoreTitle: String?
+    var learnMore: (title: String, action: () -> Void)?
     let buttonTitle: String
     let action: () -> Void
-    var learnMore: () -> Void = {}
 
     var body: some View {
         HStack(alignment: .top) {
@@ -77,8 +75,8 @@ private struct ChatsActionRow: View {
                 if let caption {
                     TextMenuItemCaption(caption)
                 }
-                if let learnMoreTitle {
-                    TextButton(learnMoreTitle, action: learnMore)
+                if let learnMore {
+                    TextButton(learnMore.title, action: learnMore.action)
                 }
             }
             Spacer()

@@ -455,7 +455,7 @@ final class AIChatPreferences: ObservableObject {
     }
 
     @MainActor func openSharedChatsLearnMore() {
-        windowControllersManager.show(url: URL.aiChatHelpPages, source: .ui, newTab: true, selected: true)
+        windowControllersManager.show(url: URL.aiChatSharingChatsHelp, source: .ui, newTab: true, selected: true)
     }
 
     @MainActor func openHideAIGeneratedImagesLearnMore() {

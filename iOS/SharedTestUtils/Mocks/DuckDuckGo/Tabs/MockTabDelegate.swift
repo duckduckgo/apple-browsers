@@ -34,7 +34,7 @@ import MaliciousSiteProtection
 import SitePermissions
 @testable import DuckDuckGo
 import Combine
-@testable import Core
+@testable import AppStatistics
 
 final class MockTabDelegate: TabDelegate {
     private(set) var contentProcessTerminationCount = 0

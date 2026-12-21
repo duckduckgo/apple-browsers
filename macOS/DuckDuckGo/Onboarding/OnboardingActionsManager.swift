@@ -66,6 +66,10 @@ enum OnboardingRow: String, Decodable {
     case dock
     case dockInstructions = "dock-instructions"
     case dataImport = "import"
+    case theme
+    case bookmarks
+    case sessionRestore = "session-restore"
+    case homeShortcut = "home-shortcut"
 }
 
 enum OnboardingOption: String {
@@ -77,6 +81,7 @@ protocol OnboardingActionsManaging {
     var configuration: OnboardingConfiguration { get }
 
     /// Used for any setup necessary for during the onboarding
+    @MainActor
     func onboardingStarted()
 
     /// At the end of the onboarding the user will be taken to the DuckDuckGo search page
@@ -102,6 +107,10 @@ protocol OnboardingActionsManaging {
 
     /// At user imput set the session restoration on startup
     func setHomeButtonPosition(enabled: Bool)
+
+    /// Applies and persists the browser colour picked by the onboarding page.
+    @MainActor
+    func setThemeVariant(_ themeVariant: ThemeName)
 
     /// At user input set the Duck.ai toggle visibility in the address bar
     func setDuckAiInAddressBar(enabled: Bool)
@@ -150,6 +159,7 @@ protocol OnboardingActionsManaging {
     func reportException(with param: [String: String])
 
     /// Used for any event sent exclusively for telemetry
+    @MainActor
     func reportTelemetryEvent(_ event: OnboardingUserScript.TelemetryEvent)
 
     /// At the end of the onboarding the user submits a search or a Duck.ai prompt
@@ -187,6 +197,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let featureFlagger: FeatureFlagger
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
     private let segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics
+    private let themeVariantExperiment: ThemeVariantExperimentInstrumentation
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
@@ -208,6 +219,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @UserDefaultsWrapper(key: .onboardingFinished, defaultValue: false)
     static var isOnboardingFinished: Bool
+
+    // Skip arrives before the page restores the starting color. Both script managers need the same snapshot.
+    @MainActor private static var themeVariantAtRowStart: ThemeName?
 
     /// Keys written by the retired non-blocking onboarding experiment.
     static let retiredNonBlockingOnboardingKeys = ["onboarding-experiment.outcome", "onboarding-experiment.contextual-initialized"]
@@ -241,7 +255,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
         let stepDefinitions = StepDefinitions(
             systemSettings: systemSettings,
-            getStarted: GetStarted(options: getStartedOptions)
+            getStarted: GetStarted(options: getStartedOptions),
+            themeVariantCustomization: themeVariantCustomization()
         )
         let preferredLocale = Bundle.main.preferredLocalizations.first ?? "en"
         var env: String
@@ -285,6 +300,18 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         onMainThreadIfNeeded { [self] in
             MainActor.assumeMainThread { personalizationManager.clearAIChatModel() }
         }
+    }
+
+    /// Enrols unfinished onboarding when the page asks for `init`; the framework reuses an existing cohort on resume.
+    private func themeVariantCustomization() -> Customize? {
+        guard !Self.isOnboardingFinished else { return nil }
+        let cohort = themeVariantExperiment.resolveCohort(initialThemeVariant: appearancePreferences.themeName)
+        guard cohort == .treatment else { return nil }
+
+        return Customize(
+            rows: [OnboardingRow.theme, .bookmarks, .sessionRestore, .homeShortcut].map(\.rawValue),
+            themeVariant: appearancePreferences.themeName.rawValue
+        )
     }
 
     /// The steps and paths the page gets for the segmented onboarding cohort.
@@ -434,6 +461,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(),
         featureFlagger: FeatureFlagger,
         topSitesPickerExperiment: TopSitesPickerExperimentProtocol,
+        themeVariantExperiment: ThemeVariantExperimentInstrumentation? = nil,
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics = .live,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
@@ -457,6 +485,10 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
         self.topSitesPickerExperiment = topSitesPickerExperiment
+        self.themeVariantExperiment = themeVariantExperiment ?? ThemeVariantExperiment(
+            featureFlagger: featureFlagger,
+            keyValueStore: Application.appDelegate.keyValueStore
+        )
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.segmentedExperimentMetrics = segmentedExperimentMetrics
         self.regionCode = regionCode
@@ -469,6 +501,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func onboardingStarted() {
+        Self.themeVariantAtRowStart = nil
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
@@ -607,6 +640,12 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
     }
 
+    @MainActor
+    func setThemeVariant(_ themeVariant: ThemeName) {
+        appearancePreferences.themeName = themeVariant
+        themeVariantExperiment.record(.themeVariantChanged)
+    }
+
     func setDuckAiInAddressBar(enabled: Bool) {
         aiChatPreferencesStorage.showSearchAndDuckAIToggle = enabled
         aiChatPreferencesStorage.showShortcutOnNewTabPage = enabled
@@ -707,6 +746,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func stepCompleted(step: OnboardingSteps) {
+        if step == .customize {
+            themeVariantExperiment.record(.customizeStepCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
+        }
         Logger.general.debug("Onboarding step completed: \("\(step)", privacy: .public)")
         fireStepCompletedPixel(for: step)
         fireSharedPixelOnStepCompletion(for: step)
@@ -800,6 +842,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func stepShown(step: OnboardingSteps) {
+        if step == .customize { themeVariantExperiment.record(.customizeStepShown) }
         let pixel: OnboardingSharedPixelEvent?
         switch step {
         case .welcome:
@@ -881,13 +924,33 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 onboardingSharedPixelHandler.fire(.addToDock(.shown))
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.shown))
+            case .theme:
+                if Self.themeVariantAtRowStart == nil {
+                    Self.themeVariantAtRowStart = appearancePreferences.themeName
+                }
+                themeVariantExperiment.record(.themeRowShown)
+            case .bookmarks, .sessionRestore, .homeShortcut:
+                break
             }
+        case .rowCompleted(let row):
+            guard row == .theme else { return }
+            Self.themeVariantAtRowStart = nil
+            let theme = appearancePreferences.themeName
+            if theme != .default && !appearancePreferences.syncAppIconWithTheme {
+                appearancePreferences.syncAppIconWithTheme = true
+            }
+            themeVariantExperiment.record(.themeRowCompleted(currentThemeVariant: theme.rawValue))
         case .rowSkipped(let row):
             switch row {
             case .dock, .dockInstructions:
                 onboardingSharedPixelHandler.fire(.addToDock(.clicked(.dismiss)))
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.clicked(.dismiss)))
+            case .theme:
+                themeVariantExperiment.record(.themeRowSkipped(themeVariantAtRowStart: Self.themeVariantAtRowStart?.rawValue))
+                Self.themeVariantAtRowStart = nil
+            case .bookmarks, .sessionRestore, .homeShortcut:
+                break
             }
         }
     }
@@ -924,6 +987,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
         topSitesPickerExperiment.fireOnboardingCompletedMetric()
         segmentedExperimentMetrics.fire(.onboardingCompleted)
+        themeVariantExperiment.record(.onboardingCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

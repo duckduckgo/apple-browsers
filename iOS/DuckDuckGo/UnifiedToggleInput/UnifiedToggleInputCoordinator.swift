@@ -20,7 +20,7 @@
 import AIChat
 import BrowserServicesKit
 import Combine
-import Core
+import BrowserUtilities
 import DDGSync
 import FeatureFlags_iOS
 import os.log
@@ -2640,6 +2640,13 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var attachmentCount: Int {
         attachmentController.attachmentCount
+    }
+
+    var singleImageAttachmentID: UUID? {
+        let attachments = viewController.currentAttachments
+        guard attachments.count == 1, let attachment = attachments.first,
+              case .image(let image) = attachment else { return nil }
+        return image.id
     }
 
     var hasAttachedTabs: Bool {

@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import BrowserUtilities
 
 enum DownloadListRepresentableType {
     case ongoing

@@ -19,7 +19,7 @@
 
 import Foundation
 @testable import DuckDuckGo
-import Core
+import AppStatistics
 import WebKit
 
 class MockTextZoomCoordinator: TextZoomCoordinating {

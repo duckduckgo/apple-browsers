@@ -19,7 +19,9 @@
 
 import UIKit
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
 import Bookmarks
 import Suggestions
 import Persistence

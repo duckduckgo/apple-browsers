@@ -86,32 +86,7 @@ class OnboardingManagerTests: XCTestCase {
         aiModelsPrefetcher = MockOnboardingAIModelsPrefetcher()
         nativePrompts = []
         segmentedExperimentMetricsFired = []
-        manager = OnboardingActionsManager(
-            navigationDelegate: navigationDelegate,
-            pathStarter: { [unowned self] in self.pathStarter },
-            dockCustomization: dockCustomization,
-            defaultBrowserProvider: defaultBrowserProvider,
-            appearancePreferences: appearancePreferences,
-            startupPreferences: startupPreferences,
-            dataImportProvider: importProvider,
-            bookmarkManager: MockBookmarkManager(),
-            aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
-            featureFlagger: featureFlagger,
-            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
-            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
-            segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics(
-                downloadReason: { nil },
-                fireExperimentPixel: { [unowned self] _, metric, _, _ in self.segmentedExperimentMetricsFired.append(metric) },
-                fireExperimentPixelIfThresholdReached: { _, _, _, _ in }
-            ),
-            regionCode: { "GB" },
-            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
-            chromeExtensionInstaller: chromeExtensionInstaller,
-            resumeStorage: resumeStore.keyedStoring(),
-            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
-            setNativePrompt: { [unowned self] in self.nativePrompts.append($0) },
-            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
-        )
+        manager = makeManager(featureFlagger: featureFlagger)
     }
 
     override func tearDown() {
@@ -171,7 +146,104 @@ class OnboardingManagerTests: XCTestCase {
     func testConfiguration_EnrolsInSegmentedExperiment() {
         _ = manager.configuration
 
-        XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
+        XCTAssertTrue(featureFlagger.resolveCohortFlagRawValues.contains(FeatureFlag.onboardingSegmentedExperiment.rawValue))
+    }
+
+    @MainActor
+    func testConfiguration_WhenThemeVariantFlagOff_OmitsCustomizeAndDoesNotEnroll() throws {
+        let (manager, _, store) = try makeThemeVariantManager(isEnabled: false)
+
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
+    }
+
+    @MainActor
+    func testConfiguration_WhenThemeVariantControl_EnrollsAndOmitsCustomize() throws {
+        let (manager, _, store) = try makeThemeVariantManager(cohort: .control)
+
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "control")
+    }
+
+    @MainActor
+    func testConfiguration_WhenThemeVariantCohortIsUnavailable_OmitsCustomize() throws {
+        let (manager, _, store) = try makeThemeVariantManager(cohort: nil)
+
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
+    }
+
+    @MainActor
+    func testConfiguration_WhenThemeVariantTreatment_SendsRowsAndCurrentColorWithoutChangingAppearance() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingThemeVariantCohort.treatment
+        let appearance = appearancePreferences.themeAppearance
+        let colors: [(ThemeName, String)] = [
+            (.default, "default"), (.coolGray, "coolGray"), (.slateBlue, "slateBlue"), (.green, "green"),
+            (.violet, "violet"), (.rose, "rose"), (.orange, "orange"), (.desert, "desert")
+        ]
+
+        for (color, expectedVariant) in colors {
+            appearancePreferences.themeName = color
+
+            XCTAssertEqual(manager.configuration.stepDefinitions.themeVariantCustomization, Customize(
+                rows: ["theme", "bookmarks", "session-restore", "home-shortcut"],
+                themeVariant: expectedVariant
+            ))
+            XCTAssertEqual(appearancePreferences.themeName, color)
+            XCTAssertEqual(appearancePreferences.themeAppearance, appearance)
+        }
+    }
+
+    @MainActor
+    func testConfiguration_WhenThemeVariantFlagChanges_OnlyShowsCustomizeWhileEnabled() throws {
+        let (manager, configManager, store) = try makeThemeVariantManager(isEnabled: false)
+
+        for isEnabled in [false, true, false] {
+            configManager.privacyConfig = try browserColorPrivacyConfig(isEnabled: isEnabled)
+
+            XCTAssertEqual(manager.configuration.stepDefinitions.themeVariantCustomization != nil, isEnabled)
+        }
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "treatment")
+    }
+
+    @MainActor
+    func testConfiguration_WhenOnboardingFinished_DoesNotEnrollInThemeVariantExperiment() throws {
+        let (manager, _, store) = try makeThemeVariantManager()
+        OnboardingActionsManager.isOnboardingFinished = true
+
+        XCTAssertNil(manager.configuration.stepDefinitions.themeVariantCustomization)
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
+    }
+
+    @MainActor
+    func testConfiguration_WhenThemeVariantTreatmentResumes_KeepsAssignment() throws {
+        let (manager, _, store) = try makeThemeVariantManager()
+        XCTAssertNil(store.experiments)
+        let firstConfiguration = manager.configuration
+        let firstAssignment = store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]
+        let resumedConfiguration = manager.configuration
+
+        XCTAssertNotNil(firstConfiguration.stepDefinitions.themeVariantCustomization)
+        XCTAssertEqual(resumedConfiguration, firstConfiguration)
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue], firstAssignment)
+    }
+
+    @MainActor
+    func testConfiguration_WhenSegmentedTreatment_AlsoSendsThemeVariantCustomization() throws {
+        let (manager, _, _) = try makeThemeVariantManager(segmentedCohort: .treatment)
+
+        let configuration = manager.configuration
+
+        XCTAssertNotNil(configuration.paths)
+        XCTAssertTrue(configuration.paths?.downloadReason.values.allSatisfy { $0.steps.contains("customize") } == true)
+        XCTAssertEqual(configuration.stepDefinitions.themeVariantCustomization?.rows, ["theme", "bookmarks", "session-restore", "home-shortcut"])
+    }
+
+    @MainActor
+    func testConfiguration_WhenTreatmentIsLocallyOverridden_ShowsCustomizeWhileRemoteFlagIsOff() throws {
+        let (manager, _, _) = try makeThemeVariantManager(isEnabled: false, cohortOverride: "treatment")
+
+        XCTAssertNotNil(manager.configuration.stepDefinitions.themeVariantCustomization)
     }
 
     func testConfiguration_WhenSegmentedControl_SendsDefaultStepsWithoutPaths() {
@@ -283,6 +355,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(appStoreManager.configuration, expectedConfig)
     }
 
+    @MainActor
     func testOnOnboardingStarted_UserInteractionIsPrevented() {
         // Given
         navigationDelegate.preventUserInteraction = false
@@ -507,8 +580,163 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(self.appearancePersistor.homeButtonPosition, .hidden)
     }
 
+    @MainActor
+    func testSetThemeVariant_PersistsEveryColorWithoutChangingAppearanceMode() {
+        for appearance in ThemeAppearance.allCases {
+            appearancePreferences.themeAppearance = appearance
+
+            for color in ThemeName.allCasesSorted {
+                manager.setThemeVariant(color)
+
+                XCTAssertEqual(appearancePreferences.themeName, color)
+                XCTAssertEqual(appearancePersistor.themeName, color.rawValue)
+                XCTAssertEqual(appearancePreferences.themeAppearance, appearance)
+                XCTAssertEqual(appearancePersistor.themeAppearance, appearance.rawValue)
+            }
+        }
+    }
+
+    @MainActor
+    func testSetThemeVariant_SkipRestoresTheOriginalColorFromThePage() {
+        let originalColor = ThemeName.coolGray
+        appearancePreferences.themeName = originalColor
+        manager.reportTelemetryEvent(.rowShown(.theme))
+        manager.setThemeVariant(.violet)
+        manager.setThemeVariant(.orange)
+        XCTAssertEqual(appearancePreferences.themeName, .orange)
+
+        manager.reportTelemetryEvent(.rowSkipped(.theme))
+        manager.setThemeVariant(originalColor)
+
+        XCTAssertEqual(appearancePreferences.themeName, originalColor)
+        XCTAssertEqual(appearancePersistor.themeName, originalColor.rawValue)
+    }
+
+    @MainActor
+    func testSetThemeVariant_CompletingCustomizationKeepsTheLastColor() {
+        manager.setThemeVariant(.violet)
+        manager.setThemeVariant(.orange)
+
+        manager.stepCompleted(step: .customize)
+
+        XCTAssertEqual(appearancePreferences.themeName, .orange)
+        XCTAssertEqual(appearancePersistor.themeName, "orange")
+    }
+
+    @MainActor
+    func testSetThemeVariant_SelectionIsLoadedByOtherAppearancePreferencesInstances() {
+        manager.setThemeVariant(.violet)
+
+        let reloadedPreferences = AppearancePreferences(
+            persistor: appearancePersistor,
+            privacyConfigurationManager: MockPrivacyConfigurationManager(),
+            featureFlagger: MockFeatureFlagger(),
+            aiChatMenuConfig: MockAIChatConfig()
+        )
+
+        XCTAssertEqual(reloadedPreferences.themeName, .violet)
+        XCTAssertEqual(reloadedPreferences.themeAppearance, appearancePreferences.themeAppearance)
+    }
+
+    @MainActor
+    func testCompletingThemeRowEnablesIconSyncOnlyAfterConfirmingANonDefaultColor() {
+        manager.setThemeVariant(.violet)
+        XCTAssertFalse(appearancePreferences.syncAppIconWithTheme)
+
+        manager.reportTelemetryEvent(.rowCompleted(.theme))
+
+        XCTAssertTrue(appearancePreferences.syncAppIconWithTheme)
+        XCTAssertTrue(appearancePersistor.syncAppIconWithTheme)
+    }
+
+    @MainActor
+    func testCompletingThemeRowWithDefaultColorPreservesIconSyncPreference() {
+        for enabled in [false, true] {
+            appearancePreferences.syncAppIconWithTheme = enabled
+            manager.setThemeVariant(.default)
+
+            manager.reportTelemetryEvent(.rowCompleted(.theme))
+
+            XCTAssertEqual(appearancePreferences.syncAppIconWithTheme, enabled)
+        }
+    }
+
+    @MainActor
+    func testThemeSelectionIsRecordedOnThemeCompletionOnly() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        manager.onboardingStarted()
+        manager.stepShown(step: .customize)
+        manager.reportTelemetryEvent(.rowShown(.theme))
+        manager.setThemeVariant(.orange)
+        manager.setThemeVariant(.violet)
+        XCTAssertEqual(instrumentation.events, [.customizeStepShown, .themeRowShown, .themeVariantChanged, .themeVariantChanged])
+
+        manager.reportTelemetryEvent(.rowCompleted(.theme))
+        XCTAssertEqual(instrumentation.events.last, .themeRowCompleted(currentThemeVariant: ThemeName.violet.rawValue))
+
+        let eventsAfterNext = instrumentation.events
+        for row in [OnboardingRow.bookmarks, .sessionRestore, .homeShortcut] {
+            manager.reportTelemetryEvent(.rowShown(row))
+            manager.reportTelemetryEvent(.rowCompleted(row))
+        }
+        XCTAssertEqual(instrumentation.events, eventsAfterNext)
+
+        manager.stepCompleted(step: .customize)
+        XCTAssertEqual(instrumentation.events.last, .customizeStepCompleted(currentThemeVariant: ThemeName.violet.rawValue))
+    }
+
+    @MainActor
+    func testThemeSkipUsesTheRowStartingColorBeforeThePageRevertsThePreview() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let early = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        let installed = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        early.onboardingStarted()
+        appearancePreferences.themeName = .violet
+        early.reportTelemetryEvent(.rowShown(.theme))
+        early.setThemeVariant(.orange)
+
+        installed.reportTelemetryEvent(.rowSkipped(.theme))
+
+        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(themeVariantAtRowStart: ThemeName.violet.rawValue))
+        XCTAssertEqual(appearancePreferences.themeName, .orange)
+        XCTAssertFalse(appearancePreferences.syncAppIconWithTheme)
+    }
+
+    @MainActor
+    func testThemeSkipReportsTheStartingColorAfterThePageRevertsThePreview() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        manager.onboardingStarted()
+        appearancePreferences.themeName = .violet
+        manager.reportTelemetryEvent(.rowShown(.theme))
+        manager.setThemeVariant(.orange)
+
+        manager.setThemeVariant(.violet)
+        manager.reportTelemetryEvent(.rowSkipped(.theme))
+
+        XCTAssertEqual(instrumentation.events, [
+            .themeRowShown, .themeVariantChanged, .themeVariantChanged,
+            .themeRowSkipped(themeVariantAtRowStart: ThemeName.violet.rawValue)
+        ])
+        XCTAssertEqual(appearancePreferences.themeName, .violet)
+    }
+
+    @MainActor
+    func testThemeSkipDoesNotUseTheStartingColorFromAPreviousOnboarding() {
+        let instrumentation = CapturingThemeVariantExperiment()
+        let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
+        manager.reportTelemetryEvent(.rowShown(.theme))
+
+        manager.onboardingStarted()
+        manager.reportTelemetryEvent(.rowSkipped(.theme))
+
+        XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(themeVariantAtRowStart: nil))
+    }
+
     // MARK: Shared pixels
 
+    @MainActor
     func testWelcomeShownPixelFired_WhenOnboardingStarted() {
         // When
         manager.onboardingStarted()
@@ -561,6 +789,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
+    @MainActor
     func testWhenFlagTurnsOffWhileRunningThenChromeExtensionInstallOptionDisappears() {
         // Given
         let featureFlagger = makeFeatureFlagger(flagOn: true)
@@ -615,6 +844,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
+    @MainActor
     func testExpectedShownPixelsFired_WhenRowShownTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.rowShown(.dock))
@@ -629,6 +859,7 @@ class OnboardingManagerTests: XCTestCase {
         ])
     }
 
+    @MainActor
     func testExpectedDismissPixelsFired_WhenRowSkippedTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.rowSkipped(.dock))
@@ -725,6 +956,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.chromeExtensionInstall(.clicked(.engage))])
     }
 
+    @MainActor
     func testAddToDockEngagePixelFired_WhenDockInstructionsShownTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.dockInstructionsShown)
@@ -751,6 +983,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.importData(.clicked(.engage))])
     }
 
+    @MainActor
     func testDuckPlayerEngagePixelFired_WhenDuckPlayerToggledTelemetryEventReported() {
         // When
         manager.reportTelemetryEvent(.duckPlayerToggled)
@@ -1517,6 +1750,130 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertNil(bookmarkManager.updateBookmarkCalled)
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
     }
+}
+
+@MainActor
+private extension OnboardingManagerTests {
+
+    func makeManager(featureFlagger: FeatureFlagger, themeVariantExperiment: ThemeVariantExperimentInstrumentation? = nil) -> OnboardingActionsManager {
+        OnboardingActionsManager(
+            navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
+            dockCustomization: dockCustomization,
+            defaultBrowserProvider: defaultBrowserProvider,
+            appearancePreferences: appearancePreferences,
+            startupPreferences: startupPreferences,
+            dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
+            aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
+            featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            themeVariantExperiment: themeVariantExperiment ?? ThemeVariantExperiment(
+                featureFlagger: featureFlagger, keyValueStore: MockKeyValueStore(), fireExperimentPixel: { _, _, _, _ in }
+            ),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics(
+                downloadReason: { nil },
+                fireExperimentPixel: { [unowned self] _, metric, _, _ in self.segmentedExperimentMetricsFired.append(metric) },
+                fireExperimentPixelIfThresholdReached: { _, _, _, _ in }
+            ),
+            regionCode: { "GB" },
+            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
+            chromeExtensionInstaller: chromeExtensionInstaller,
+            resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
+            setNativePrompt: { [unowned self] in self.nativePrompts.append($0) },
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
+        )
+    }
+
+    func makeThemeVariantManager(
+        isEnabled: Bool = true,
+        cohort: FeatureFlag.OnboardingThemeVariantCohort? = .treatment,
+        segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil,
+        cohortOverride: String? = nil
+    ) throws -> (OnboardingActionsManager, MockPrivacyConfigurationManager, ThemeVariantExperimentStore) {
+        let config = try browserColorPrivacyConfig(isEnabled: isEnabled, cohort: cohort, segmentedCohort: segmentedCohort)
+        let configManager = MockPrivacyConfigurationManager(privacyConfig: config)
+        let store = ThemeVariantExperimentStore()
+        let experimentManager = ExperimentCohortsManager(store: store, randomizer: { _ in 0 }, fireCohortAssigned: { _, _ in })
+        let overrides = FeatureFlagLocalOverrides(
+            keyValueStore: MockKeyValueStore(),
+            actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
+        )
+        if let cohortOverride {
+            overrides.setExperimentCohortOverride(for: FeatureFlag.onboardingThemeVariantExperiment, cohort: cohortOverride)
+        }
+
+        let previousMode = ProcessInfo.processInfo.environment["TESTS_FEATUREFLAGGER_MODE"]
+        setenv("TESTS_FEATUREFLAGGER_MODE", "1", 1)
+        defer {
+            if let previousMode {
+                setenv("TESTS_FEATUREFLAGGER_MODE", previousMode, 1)
+            } else {
+                unsetenv("TESTS_FEATUREFLAGGER_MODE")
+            }
+        }
+        let flagger = DefaultFeatureFlagger(
+            internalUserDecider: MockInternalUserDecider(),
+            privacyConfigManager: configManager,
+            localOverrides: overrides,
+            allowOverrides: { true },
+            experimentManager: experimentManager,
+            for: FeatureFlag.self,
+            clearOverridesForNonInternalUser: false
+        )
+        return (makeManager(featureFlagger: flagger), configManager, store)
+    }
+
+    func browserColorPrivacyConfig(
+        isEnabled: Bool,
+        cohort: FeatureFlag.OnboardingThemeVariantCohort? = .treatment,
+        segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil
+    ) throws -> AppPrivacyConfiguration {
+        let json = """
+        {
+            "features": {
+                "macOSBrowserConfig": {
+                    "state": "enabled",
+                    "features": {
+                        "onboardingThemeVariantExperiment": {
+                            "state": "\(isEnabled ? "enabled" : "disabled")",
+                            "cohorts": [
+                                {"name": "control", "weight": \(cohort == .control ? 1 : 0)},
+                                {"name": "treatment", "weight": \(cohort == .treatment ? 1 : 0)}
+                            ]
+                        },
+                        "onboardingSegmentedExperiment": {
+                            "state": "\(segmentedCohort == nil ? "disabled" : "enabled")",
+                            "cohorts": [
+                                {"name": "control", "weight": \(segmentedCohort == .control ? 1 : 0)},
+                                {"name": "treatment", "weight": \(segmentedCohort == .treatment ? 1 : 0)}
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+        """
+        return AppPrivacyConfiguration(
+            data: try PrivacyConfigurationData(data: Data(json.utf8)),
+            identifier: "onboarding-browser-color-tests",
+            localProtection: MockDomainsProtectionStore(),
+            internalUserDecider: MockInternalUserDecider()
+        )
+    }
+}
+
+private final class CapturingThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
+    var events: [ThemeVariantExperimentMetrics.Event] = []
+
+    func resolveCohort(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort? { nil }
+    func record(_ event: ThemeVariantExperimentMetrics.Event) { events.append(event) }
+}
+
+private final class ThemeVariantExperimentStore: ExperimentsDataStoring {
+    var experiments: Experiments?
 }
 
 // MARK: - Chrome extension install test helpers

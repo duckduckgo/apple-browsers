@@ -19,7 +19,7 @@
 
 import UIKit
 import SwiftUI
-import Core
+import AppTelemetry
 import PixelKit
 
 @MainActor

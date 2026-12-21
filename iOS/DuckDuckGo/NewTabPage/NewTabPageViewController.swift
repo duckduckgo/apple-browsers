@@ -21,7 +21,6 @@ import SwiftUI
 import DDGSync
 import Bookmarks
 import BrowserServicesKit
-import Core
 import DesignResourcesKit
 import Onboarding
 import RemoteMessaging

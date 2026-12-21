@@ -2,6 +2,47 @@
     // This file will define pixels sent by the native experiments framework
     "defaultSuffixes": [],
     "activeExperiments": {
+        "onboardingThemeVariantExperiment": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "app_use_days": {
+                    "description": "Number of distinct days with at least one app use in the conversion window (1-14: up to 14; 1-7 and 8-14: up to 7)",
+                    "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]
+                },
+                "onboarding_completed": {
+                    "description": "Onboarding completed within D0-1 or D0-7, in either cohort",
+                    "enum": ["true"]
+                },
+                "non_default_theme": {
+                    "description": "An active user has a non-default browser theme in D5-7 or D8-14, in either cohort",
+                    "enum": ["true"]
+                },
+                "customize_step_shown": {
+                    "description": "The customization step was shown in D0-14, including control users who would have seen the theme row",
+                    "enum": ["true"]
+                },
+                "theme_row_shown": {
+                    "description": "The theme row was shown to a treatment user in D0-14",
+                    "enum": ["true"]
+                },
+                "theme_row_skipped": {
+                    "description": "A treatment user skipped the theme row in D0-14",
+                    "enum": ["true"]
+                },
+                "theme_selected": {
+                    "description": "A treatment user picked and kept a non-default theme different from the one they started onboarding with. Recorded at most once in D0-14.",
+                    "enum": ["coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"]
+                },
+                "theme_selected_active": {
+                    "description": "A treatment user was active in D8-14 after selecting a theme in onboarding (theme_selected)",
+                    "enum": ["true"]
+                },
+                "theme_selected_kept": {
+                    "description": "A treatment user was active with any non-default theme in D8-14 after selecting a theme in onboarding (theme_selected)",
+                    "enum": ["true"]
+                }
+            }
+        },
         "onboardingFavoritesStepExperiment": {
             "cohorts": ["control", "treatment"],
             "metrics": {

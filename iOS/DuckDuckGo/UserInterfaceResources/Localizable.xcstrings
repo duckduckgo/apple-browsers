@@ -150457,6 +150457,30 @@
         }
       }
     },
+    "duckai.suggestion.describe-image.label" : {
+      "comment" : "Suggested prompt chip: describe the attached image",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe this image"
+          }
+        }
+      }
+    },
+    "duckai.suggestion.describe-image.prompt" : {
+      "comment" : "Suggested prompt submitted text: describe the attached image",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe this image in detail."
+          }
+        }
+      }
+    },
     "duckai.suggestion.event-details.label" : {
       "comment" : "Suggested prompt chip: event details",
       "extractionState" : "extracted_with_value",

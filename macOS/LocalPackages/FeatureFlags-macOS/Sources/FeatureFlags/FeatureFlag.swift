@@ -41,7 +41,7 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// Shows the browser colour picker in the onboarding customization step.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
-    case onboardingBrowserColorExperiment
+    case onboardingThemeVariantExperiment
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
@@ -722,8 +722,8 @@ public enum FeatureFlag: String, CaseIterable {
 
 extension FeatureFlag: FeatureFlagDescribing {
 
-    /// Cohorts for the onboarding browser colour experiment: only treatment sees the colour picker.
-    public enum OnboardingBrowserColorCohort: String, FeatureFlagCohortDescribing {
+    /// Cohorts for the onboarding theme variant experiment. Only treatment sees the colour picker.
+    public enum OnboardingThemeVariantCohort: String, FeatureFlagCohortDescribing {
         case control
         case treatment
     }
@@ -776,11 +776,11 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appRebranding))
         case .onboardingChromeExtension:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension))
-        case .onboardingBrowserColorExperiment:
+        case .onboardingThemeVariantExperiment:
             Config(
                 defaultValue: .disabled,
-                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingBrowserColorExperiment),
-                cohortType: OnboardingBrowserColorCohort.self,
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingThemeVariantExperiment),
+                cohortType: OnboardingThemeVariantCohort.self,
                 category: .other
             )
         case .onboardingSearchOrChat:

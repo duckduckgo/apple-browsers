@@ -19,7 +19,6 @@
 
 import XCTest
 @testable import DuckDuckGo
-import Core
 import BrowserServicesKit
 import Common
 import FoundationExtensions

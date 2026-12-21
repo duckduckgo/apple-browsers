@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import AppTelemetry
 import Common
 import FoundationExtensions
 import GRDB

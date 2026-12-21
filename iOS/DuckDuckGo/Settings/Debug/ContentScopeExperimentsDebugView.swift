@@ -19,7 +19,7 @@
 
 import SwiftUI
 import PrivacyConfig
-import Core
+import BrowserPrivacy
 
 public struct ContentScopeExperimentsDebugView: View {
     @StateObject private var viewModel = ContentScopeExperimentsDebugViewModel()

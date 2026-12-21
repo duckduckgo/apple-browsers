@@ -21,7 +21,6 @@ import AIChat
 import BrowserServicesKit
 import Combine
 import Common
-import Core
 import Foundation
 import os.log
 import PrivacyConfig
@@ -118,6 +117,7 @@ final class AIChatContextualChatSessionState {
 
     /// Supplied from outside because the host that answers it is created after this object.
     var inputAttachmentCount: () -> Int = { 0 }
+    var inputSingleImageAttachmentID: () -> UUID? = { nil }
     var inputHasAttachedTabs: () -> Bool = { false }
 
     // MARK: - Core State (private(set) - mutations happen via methods)
@@ -543,6 +543,16 @@ final class AIChatContextualChatSessionState {
         guard !hasActiveChat else { return }
         beginLoadingSuggestions()
         resolveSuggestionsIfLoading(from: lastCollectedContext)
+    }
+
+    var standaloneImageAttachmentID: UUID? {
+        guard !hasActiveChat,
+              intendedAttachedContext == nil,
+              attachedSelections.isEmpty,
+              !isDocumentChipLoading,
+              let attachmentID = inputSingleImageAttachmentID(),
+              featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus) else { return nil }
+        return attachmentID
     }
 
     func refreshForAttachmentChange() {
@@ -1006,18 +1016,19 @@ private extension AIChatContextualChatSessionState {
         }
 
         let hidePageContextSuggestions = shouldHidePageContextSuggestions
-        let quickActions = hidePageContextSuggestions ? [] : resolveQuickActions()
+        let imageSuggestions = standaloneImageAttachmentID.map(ContextualSuggestedPrompt.imageSuggestions(for:))
+        let quickActions = hidePageContextSuggestions || imageSuggestions != nil ? [] : resolveQuickActions()
         viewState = SheetViewState(
             content: content,
             isExpandButtonEnabled: frontendState == .noChat || contextualChatURL != nil,
             shouldShowNewChatButton: frontendState != .noChat,
             chipState: chipState,
             quickActions: quickActions,
-            suggestions: hidePageContextSuggestions || shouldHideSuggestions ? [] : visibleSuggestions(reserving: quickActions.count),
-            suggestionsLoadState: hidePageContextSuggestions || isDocumentChipLoading ? .loaded : suggestionsLoadState,
-            suggestionsAreSmart: suggestionsAreSmart,
-            suggestionsPageType: suggestionsPageType,
-            suggestionsScope: suggestionsScope
+            suggestions: imageSuggestions ?? (hidePageContextSuggestions || shouldHideSuggestions ? [] : visibleSuggestions(reserving: quickActions.count)),
+            suggestionsLoadState: imageSuggestions != nil || hidePageContextSuggestions || isDocumentChipLoading ? .loaded : suggestionsLoadState,
+            suggestionsAreSmart: imageSuggestions == nil && suggestionsAreSmart,
+            suggestionsPageType: imageSuggestions == nil ? suggestionsPageType : .none,
+            suggestionsScope: imageSuggestions == nil ? suggestionsScope : .image
         )
     }
 

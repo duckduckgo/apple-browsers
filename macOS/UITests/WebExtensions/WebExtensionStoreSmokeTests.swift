@@ -1,0 +1,201 @@
+//
+//  WebExtensionStoreSmokeTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import XCTest
+
+/// Installs the Chrome Web Store's current version of each catalog extension and opens its popup, so the nightly
+/// run shows when a new release of an extension stops working in the browser.
+final class WebExtensionStoreSmokeTests: UITestCase {
+    private struct StoreExtension {
+        let name: String
+        let storeID: String
+        /// The catalog offers the extension only to internal users.
+        let isInternalOnly: Bool
+        /// Compatibility log entries, as `<kind> <api>`, that the current version is known to produce. Any other
+        /// entry, except calls to our stubs, fails the test.
+        var knownAPIGaps: Set<String> = []
+
+        var storeURL: URL { URL(string: "https://chromewebstore.google.com/detail/\(storeID)")! }
+    }
+
+    private enum Constants {
+        static let addToBrowserButtonTitle = "Add to DuckDuckGo"
+        static let confirmInstallationButtonTitle = "Add Extension"
+        static let consentRejectButtonTitle = "Reject all"
+        static let toolbarButtonIdentifierPrefix = "NavigationBar.webExtensionButton"
+        static let popupContentTimeout: TimeInterval = 15
+        static let compatibilityLogWindowTitle = "Extension Compatibility Log"
+        static let compatibilityLogEntryIdentifier = "WebExtensionAPICompatibilityLog.entry"
+        static let compatibilityLogEntryCountIdentifier = "WebExtensionAPICompatibilityLog.entryCount"
+        static let stubbedEntryPrefix = "stubbed "
+        /// Extensions keep calling APIs for a moment after their popup appears.
+        static let apiCallsSettleDelay: TimeInterval = 3
+    }
+
+    private static let bitwarden = StoreExtension(
+        name: "Bitwarden",
+        storeID: "nngceckbapebfimnlniiiahkandclblb",
+        isInternalOnly: false,
+        // The manifest asks for a permission WebKit doesn't know, reported at load time. Bitwarden only uses the
+        // side panel for developer-build tools, so store users lose nothing (checked against 2026.11.2).
+        knownAPIGaps: ["missing permission:sidePanel"]
+    )
+    private static let onePassword = StoreExtension(name: "1Password", storeID: "aeblfdkhhhdcdjpifhhbdiojplfjncoa", isInternalOnly: false)
+    private static let lastPass = StoreExtension(name: "LastPass", storeID: "hdokiejnpimakedhajhdlcegeplioahd", isInternalOnly: false)
+    private static let iCloudPasswords = StoreExtension(name: "iCloud Passwords", storeID: "pejdijmoenmkgeppbflobdenhhabjlaj", isInternalOnly: false)
+    private static let protonPass = StoreExtension(name: "Proton Pass", storeID: "ghmbeldphafepmbegfdlkpapadhbakde", isInternalOnly: true)
+    private static let dashlane = StoreExtension(name: "Dashlane", storeID: "fdjamakpfbbddfjaooikfcpapjohcfmg", isInternalOnly: true)
+    private static let nordPass = StoreExtension(name: "NordPass", storeID: "eiaeiblijfjekdanodkjadfinkhbfgcd", isInternalOnly: true)
+    private static let roboForm = StoreExtension(name: "RoboForm", storeID: "pnlccmojcmeohlpggmfnbbiapkmbliob", isInternalOnly: true)
+    private static let darkReader = StoreExtension(name: "Dark Reader", storeID: "eimadpbcbfnmbkopoojfekhnkhdbieeh", isInternalOnly: true)
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        guard #available(macOS 15.4, *) else {
+            throw XCTSkip("Web extensions require macOS 15.4+")
+        }
+
+        app = XCUIApplication.setUp(featureFlags: ["webExtensions": true])
+        app.enforceSingleWindow()
+        uninstallAllExtensions()
+    }
+
+    override func tearDownWithError() throws {
+        if let app, app.state == .runningForeground {
+            uninstallAllExtensions()
+        }
+        try super.tearDownWithError()
+    }
+
+    func testBitwarden() throws { try smokeTest(Self.bitwarden) }
+    func testOnePassword() throws { try smokeTest(Self.onePassword) }
+    func testLastPass() throws { try smokeTest(Self.lastPass) }
+    func testICloudPasswords() throws { try smokeTest(Self.iCloudPasswords) }
+    func testProtonPass() throws { try smokeTest(Self.protonPass) }
+    func testDashlane() throws { try smokeTest(Self.dashlane) }
+    func testNordPass() throws { try smokeTest(Self.nordPass) }
+    func testRoboForm() throws { try smokeTest(Self.roboForm) }
+    func testDarkReader() throws { try smokeTest(Self.darkReader) }
+
+    private func smokeTest(_ storeExtension: StoreExtension) throws {
+        if storeExtension.isInternalOnly && ProcessInfo.processInfo.environment["INTERNAL_USER_MODE"] != "true" {
+            throw XCTSkip("\(storeExtension.name) is in the catalog only for internal users")
+        }
+        install(storeExtension)
+
+        let toolbarButton = app.buttons["\(Constants.toolbarButtonIdentifierPrefix).\(storeExtension.storeID)"]
+        toolbarButton.clickAfterExistenceTestSucceeds()
+
+        let popup = app.popovers.webViews.firstMatch
+        XCTAssertTrue(popup.waitForExistence(timeout: UITests.Timeouts.elementExistence), "\(storeExtension.name) opened no popup")
+        XCTAssertTrue(waitForContent(in: popup), "\(storeExtension.name)'s popup stayed empty")
+
+        let newGaps = apiGaps().filter { !$0.hasPrefix(Constants.stubbedEntryPrefix) && !storeExtension.knownAPIGaps.contains($0) }
+        XCTAssertTrue(newGaps.isEmpty, "\(storeExtension.name) uses APIs the browser doesn't support: \(newGaps.sorted())")
+    }
+
+    /// Reads the Debug menu's compatibility log, which lists every unsupported API the extension touched since launch.
+    private func apiGaps() -> [String] {
+        Thread.sleep(forTimeInterval: Constants.apiCallsSettleDelay)
+        app.typeKey(.escape, modifierFlags: [])
+        let webExtensionsMenu = app.debugMenu.menuItems["Web Extensions"].firstMatch
+        app.debugMenu.clickAfterExistenceTestSucceeds()
+        webExtensionsMenu.hoverAfterExistenceTestSucceeds()
+        webExtensionsMenu.menuItems["Extension Compatibility Log…"].firstMatch.clickAfterExistenceTestSucceeds()
+
+        let logWindow = app.windows[Constants.compatibilityLogWindowTitle]
+        // The window reads the log in the background and shows the count once it has.
+        let entryCount = logWindow.staticTexts[Constants.compatibilityLogEntryCountIdentifier]
+        XCTAssertTrue(entryCount.waitForExistence(timeout: UITests.Timeouts.navigation), "The compatibility log didn't load")
+        let entries = logWindow.descendants(matching: .any)
+            .matching(identifier: Constants.compatibilityLogEntryIdentifier)
+            .allElementsBoundByIndex
+            .map(\.label)
+        let shownCount = (entryCount.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? entryCount.label
+        XCTAssertEqual("\(entries.count) entries", shownCount, "Not every log entry could be read")
+
+        let attachment = XCTAttachment(string: entries.joined(separator: "\n"))
+        attachment.name = "API compatibility log"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        return entries
+    }
+
+    private func install(_ storeExtension: StoreExtension) {
+        app.addressBar.pasteURL(storeExtension.storeURL)
+
+        let addButton = app.webViews.buttons[Constants.addToBrowserButtonTitle].firstMatch
+        let rejectButton = consentRejectButton
+        if waitForFirst(of: [addButton, rejectButton], timeout: UITests.Timeouts.navigation) === rejectButton {
+            rejectButton.click()
+        }
+        XCTAssertTrue(
+            addButton.waitForExistence(timeout: UITests.Timeouts.navigation),
+            "The store page of \(storeExtension.name) shows no \"\(Constants.addToBrowserButtonTitle)\" button"
+        )
+        addButton.click()
+
+        app.buttons[Constants.confirmInstallationButtonTitle].firstMatch.clickAfterExistenceTestSucceeds()
+        dismissAddedPopover()
+    }
+
+    /// Google sends visitors from some regions, such as the EU, to a cookie consent page before the store.
+    private var consentRejectButton: XCUIElement {
+        app.webViews.buttons[Constants.consentRejectButtonTitle].firstMatch
+    }
+
+    private func waitForFirst(of elements: [XCUIElement], timeout: TimeInterval) -> XCUIElement? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let element = elements.first(where: \.exists) {
+                return element
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return nil
+    }
+
+    /// The "added" popover sits on the new toolbar button, so it goes before the test clicks that button.
+    private func dismissAddedPopover() {
+        let addedPopover = app.popovers.firstMatch
+        guard addedPopover.waitForExistence(timeout: UITests.Timeouts.navigation) else {
+            return XCTFail("The extension wasn't added")
+        }
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(addedPopover.waitForNonExistence(timeout: UITests.Timeouts.elementExistence), "The added popover stayed open")
+    }
+
+    /// Extensions draw their popups differently, so any text, button or field counts as content.
+    private func waitForContent(in webView: XCUIElement) -> Bool {
+        let content = webView.descendants(matching: .any).matching(
+            NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.staticText, .button, .textField, .secureTextField].map(\.rawValue))
+        ).firstMatch
+        return content.waitForExistence(timeout: Constants.popupContentTimeout)
+    }
+
+    private func uninstallAllExtensions() {
+        // The debug menu's custom rows repeat the native items' labels, so each query takes the first match.
+        let webExtensionsMenu = app.debugMenu.menuItems["Web Extensions"].firstMatch
+        app.debugMenu.clickAfterExistenceTestSucceeds()
+        webExtensionsMenu.hoverAfterExistenceTestSucceeds()
+        webExtensionsMenu.menuItems["Uninstall all extensions"].firstMatch.clickAfterExistenceTestSucceeds()
+
+        let anyToolbarButton = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", Constants.toolbarButtonIdentifierPrefix)).firstMatch
+        XCTAssertTrue(anyToolbarButton.waitForNonExistence(timeout: UITests.Timeouts.elementExistence), "Extensions were still installed")
+    }
+}

@@ -43,6 +43,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         static let updateDisabledIconOpacity: CGFloat = 0.4
         static let updateDisabledBadgeText = "!"
         static let checkForUpdatesMenuTitle = "Check for Updates…"
+        static let accessibilityIdentifierPrefix = "NavigationBar.webExtensionButton"
     }
 
     var themeManager: ThemeManaging { appThemeManager }
@@ -273,6 +274,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
         // `presentPopup(_:for:)` looks the button up by this identifier.
         button.identifier = NSUserInterfaceItemIdentifier(identifier)
+        // UI tests find a store extension's button by its Chrome Web Store ID, which, unlike `identifier`, is stable.
+        let storeID = webExtensionManagerProvider()?.installedExtension(identifier: identifier)?.storeIdentity?.id
+        button.setAccessibilityIdentifier(storeID.map { "\(Constants.accessibilityIdentifierPrefix).\($0)" } ?? Constants.accessibilityIdentifierPrefix)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.bezelStyle = .shadowlessSquare
         button.isBordered = false

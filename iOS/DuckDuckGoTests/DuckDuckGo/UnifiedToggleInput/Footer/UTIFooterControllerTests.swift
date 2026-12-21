@@ -2396,8 +2396,14 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
 
     private var shownIDs: [UTIFooterItem.ID] { sut.currentMessages.map(\.id) }
 
+    /// Raises the failure and reports what the view then puts on screen, as the input view does.
+    private func showFailure(_ message: String = UserText.imageMenuAttachFailed) {
+        sut.showLongPressAttachmentFailure(message)
+        sut.footerVisibilityChanged(visible: shownIDs)
+    }
+
     func testFailureIsATemporaryErrorWithoutCloseButton() {
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+        showFailure()
 
         XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
         XCTAssertEqual(sut.currentMessages.first?.type, .error(.temporary))
@@ -2406,7 +2412,7 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
     }
 
     func testFailureHidesOnItsOwnAfterSixSeconds() {
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+        showFailure()
 
         XCTAssertEqual(scheduledHides.map(\.delay), [6])
 
@@ -2416,8 +2422,7 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
     }
 
     func testCloseRequestDoesNotEndTheFailure() {
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
-        sut.footerVisibilityChanged(visible: [.longPressAttachmentFailure])
+        showFailure()
 
         sut.dismiss(.longPressAttachmentFailure)
 
@@ -2425,8 +2430,8 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
     }
 
     func testNewestFailureReplacesTheShownOneAndRestartsTheTime() {
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
-        sut.showLongPressAttachmentFailure(UserText.linkMenuAttachmentFailed)
+        showFailure(UserText.imageMenuAttachFailed)
+        showFailure(UserText.linkMenuAttachmentFailed)
 
         XCTAssertEqual(sut.currentMessage?.title, UserText.linkMenuAttachmentFailed)
         XCTAssertEqual(scheduledHides.count, 2)
@@ -2437,25 +2442,43 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
         XCTAssertTrue(shownIDs.isEmpty)
     }
 
-    func testFailureDoesNotReplaceTermsOfService() {
+    func testFailureRaisedUnderTermsOfServiceIsDroppedAndNeverShowsLater() {
         sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults))
         sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
 
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+        showFailure()
 
         XCTAssertEqual(shownIDs, [.termsConsent])
-        XCTAssertTrue(scheduledHides.isEmpty, "The time starts only once the error shows")
+
+        XCTAssertTrue(sut.acceptTermsIfDisclaimerShown())
+        sut.footerVisibilityChanged(visible: shownIDs)
+
+        XCTAssertFalse(shownIDs.contains(.longPressAttachmentFailure), "An old failure must not show after an unrelated send")
+        XCTAssertTrue(scheduledHides.isEmpty)
     }
 
-    func testFailureRaisedWhileTypingWaitsUntilTypingEnds() {
+    func testTimeStartsOnlyOnceTheErrorIsOnScreen() {
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+        XCTAssertTrue(scheduledHides.isEmpty, "A collapsed input draws no footer, so the time must not run yet")
+
+        sut.footerVisibilityChanged(visible: [.longPressAttachmentFailure])
+
+        XCTAssertEqual(scheduledHides.map(\.delay), [6])
+    }
+
+    func testFailureRaisedWhileEditingAPromptWaitsUntilEditingEnds() {
         sut.setEditing(true)
 
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+        showFailure()
 
         XCTAssertTrue(shownIDs.isEmpty)
         XCTAssertTrue(scheduledHides.isEmpty, "A hidden error must not run out unseen")
 
         sut.setEditing(false)
+        sut.footerVisibilityChanged(visible: shownIDs)
 
         XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
         XCTAssertEqual(scheduledHides.map(\.delay), [6])
@@ -2466,7 +2489,7 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
     }
 
     func testClearingTheFailureCancelsItsHide() {
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+        showFailure()
 
         sut.clearLongPressAttachmentFailure()
 

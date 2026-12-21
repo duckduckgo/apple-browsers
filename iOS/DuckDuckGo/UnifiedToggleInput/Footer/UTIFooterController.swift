@@ -305,20 +305,27 @@ final class UTIFooterController {
     }
 
     /// A temporary error: nothing was attached, so it ends on its own and the newest failure restarts the time.
-    /// The time starts only once the error shows, so a failure raised while typing is not lost unseen.
+    /// A required notice always wins over it, so a failure raised under one is dropped rather than shown later.
+    /// The time starts once the error is on screen, so it does not run out while hidden.
     func showLongPressAttachmentFailure(_ message: String) {
         longPressAttachmentFailureHide?.cancel()
         longPressAttachmentFailureHide = nil
+        let requiredNoticeHoldsFooter = applicableMessages().contains { if case .required = $0.type { true } else { false } }
+        guard !requiredNoticeHoldsFooter else {
+            clearLongPressAttachmentFailure()
+            return
+        }
         if longPressAttachmentFailure != message {
             longPressAttachmentFailure = message
             applyCurrentState()
         }
-        startLongPressAttachmentFailureHideIfShown()
+        if visibleIDs.contains(.longPressAttachmentFailure) {
+            startLongPressAttachmentFailureHide()
+        }
     }
 
-    private func startLongPressAttachmentFailureHideIfShown() {
-        guard longPressAttachmentFailure != nil, longPressAttachmentFailureHide == nil,
-              currentMessages.contains(where: { $0.id == .longPressAttachmentFailure }) else { return }
+    private func startLongPressAttachmentFailureHide() {
+        guard longPressAttachmentFailure != nil, longPressAttachmentFailureHide == nil else { return }
         let hide = DispatchWorkItem { [weak self] in self?.clearLongPressAttachmentFailure() }
         longPressAttachmentFailureHide = hide
         scheduleVoiceUnavailableHide(UTIAttachmentErrorSlot.temporaryDisplayDuration, hide)
@@ -373,6 +380,7 @@ final class UTIFooterController {
             UIAccessibility.post(notification: .announcement, argument: sharedFilesNotAttached)
         }
         if entered.contains(.longPressAttachmentFailure), let longPressAttachmentFailure {
+            startLongPressAttachmentFailureHide()
             UIAccessibility.post(notification: .announcement, argument: longPressAttachmentFailure)
         }
         if entered.contains(.attachmentPrivacy), attachmentPrivacyNotice?.recordDisplay() == true {
@@ -500,7 +508,6 @@ final class UTIFooterController {
         currentMessages = messages
         visibleIDs.formIntersection(messages.map(\.id))
         startSharedFilesNotAttachedHideIfShown()
-        startLongPressAttachmentFailureHideIfShown()
         onMessagesChanged?()
         let isPrivacyHiddenByError = nextIDs.contains(.attachmentPrivacy)
             && messages.contains { $0.type == .error(.persistent) }

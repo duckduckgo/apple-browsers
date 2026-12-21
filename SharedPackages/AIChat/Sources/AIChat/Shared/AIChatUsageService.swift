@@ -47,8 +47,21 @@ extension AIChatUsage {
 
     private struct Status: Decodable {
         struct Usage: Decodable {
-            let windows: [Window]
+            let windows: Windows
         }
+        /// Skips malformed elements, so one bad window (e.g. an ignored `six_hours`) can't hide the valid ones.
+        struct Windows: Decodable {
+            let values: [Window]
+            init(from decoder: Decoder) throws {
+                var container = try decoder.unkeyedContainer()
+                var values: [Window] = []
+                while !container.isAtEnd {
+                    if let window = try? container.decode(Window.self) { values.append(window) } else { _ = try container.decode(Skip.self) }
+                }
+                self.values = values
+            }
+        }
+        struct Skip: Decodable {}
         struct Window: Decodable {
             let id: String
             let percentUsed: Double?
@@ -60,7 +73,7 @@ extension AIChatUsage {
 
     /// Parses the Duck.ai status response. Returns `nil` when it has neither a daily nor a weekly window.
     static func fromStatusResponse(_ data: Data) throws -> AIChatUsage? {
-        let windows = try JSONDecoder().decode(Status.self, from: data).fixedCostWindowUsage?.windows ?? []
+        let windows = try JSONDecoder().decode(Status.self, from: data).fixedCostWindowUsage?.windows.values ?? []
         func meter(_ id: String) -> Meter? {
             guard let window = windows.first(where: { $0.id == id }),
                   let percentUsed = window.percentUsed,

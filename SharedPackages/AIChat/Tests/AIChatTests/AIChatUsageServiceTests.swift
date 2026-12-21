@@ -168,7 +168,15 @@ final class AIChatUsageServiceTests: XCTestCase {
         XCTAssertNil(AIChatUsageService.ServiceError.httpError(statusCode: 500).underlyingError)
     }
 
+    func testMalformedWindowDoesNotHideValidOnes() throws {
+        let usage = try parse(status(#"{"id":"six_hours","percentUsed":"x"},{"percentUsed":1},"# + dayWindow))
+        XCTAssertEqual(usage?.daily?.percentUsed, 40)
+    }
+
     // MARK: - Helpers
+
+    private let dayWindow = #"{"id":"day","percentUsed":40,"resetAt":"2026-12-22T00:00:00Z"}"#
+
 
     private func parse(_ json: String) throws -> AIChatUsage? {
         try AIChatUsage.fromStatusResponse(Data(json.utf8))

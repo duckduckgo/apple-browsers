@@ -155,7 +155,7 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         let result = await tool.execute(arguments: nil, context: context)
         guard case .success(let pagePayload) = result else { return XCTFail("expected success, got \(result)") }
 
-        XCTAssertEqual(tool.clientToolResult(from: pagePayload), .failure(.unavailable))
+        XCTAssertEqual(tool.clientToolResult(from: pagePayload), .failure(.unavailableBecause(.excludedPage)))
     }
 
     func testWhenTabIdNamesAnotherTabInTheWindowThenThatTabIsRead() async {

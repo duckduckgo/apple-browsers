@@ -38,7 +38,7 @@ enum BrowserToolPageControlTarget {
                 Logger.aiChat.error("Page control: the tab is not a web page the tools can act on")
                 return .failure(.unavailable)
             }
-            guard tab.webView.window != nil, !tab.webView.isHiddenOrHasHiddenAncestor else {
+            guard tab.webView.window != nil else {
                 Logger.aiChat.error("Page control: the tab is not the one the window shows")
                 return .failure(.unavailable)
             }
@@ -101,17 +101,12 @@ final class CaptureTabBrowserTool: BrowserTool {
             webView = target.webView
         }
 
-        let configuration = WKSnapshotConfiguration()
-        configuration.afterScreenUpdates = true
         let pointWidth = min(webView.bounds.width, Self.maxImageWidth)
-        configuration.snapshotWidth = NSNumber(value: Double(pointWidth))
-        let snapshot: NSImage
-        do {
-            snapshot = try await webView.takeSnapshot(configuration: configuration)
-        } catch {
-            Logger.aiChat.error("captureTab: snapshot failed: \(error.localizedDescription, privacy: .public)")
+        guard pointWidth > 0, webView.bounds.height > 0 else {
+            Logger.aiChat.error("captureTab: the web view has no size: \(webView.bounds.debugDescription, privacy: .public)")
             return .failure(.unavailable)
         }
+        guard let snapshot = await Self.snapshot(of: webView, width: pointWidth) else { return .failure(.unavailable) }
         guard !Task.isCancelled else { return .failure(.cancelled) }
 
         let pixelWidth = Int(pointWidth.rounded())
@@ -130,19 +125,41 @@ final class CaptureTabBrowserTool: BrowserTool {
         ])
     }
 
-    /// Drawn at one pixel per snapshot point, so image coordinates scale to the web view by width alone.
+    /// WebKit's snapshot can fail in some window states, so a failed attempt is retried with simpler settings.
+    private static func snapshot(of webView: WKWebView, width: CGFloat) async -> NSImage? {
+        let attempts: [(afterScreenUpdates: Bool, width: CGFloat?)] = [(true, width), (false, width), (false, nil)]
+        for attempt in attempts {
+            let configuration = WKSnapshotConfiguration()
+            configuration.afterScreenUpdates = attempt.afterScreenUpdates
+            if let width = attempt.width {
+                configuration.snapshotWidth = NSNumber(value: Double(width))
+            }
+            do {
+                return try await webView.takeSnapshot(configuration: configuration)
+            } catch {
+                Logger.aiChat.error("captureTab: snapshot failed (afterScreenUpdates \(attempt.afterScreenUpdates), width \(attempt.width.map { "\($0)" } ?? "full", privacy: .public)): \(String(describing: error), privacy: .public)")
+            }
+        }
+        return nil
+    }
+
+    /// Drawn at one pixel per snapshot point, so image coordinates scale to the web view by width alone. The bitmap is
+    /// opaque: JPEG has no alpha channel.
     private static func jpeg(from image: NSImage, pixelWidth: Int, pixelHeight: Int) -> Data? {
         guard pixelWidth > 0, pixelHeight > 0,
-              let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixelWidth, pixelsHigh: pixelHeight,
-                                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-        bitmap.size = NSSize(width: pixelWidth, height: pixelHeight)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-        NSColor.white.setFill()
-        NSRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight).fill()
-        image.draw(in: NSRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
-        NSGraphicsContext.restoreGraphicsState()
+              let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            Logger.aiChat.error("captureTab: can't draw the snapshot into a \(pixelWidth)x\(pixelHeight) bitmap")
+            return nil
+        }
+        let bounds = CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight)
+        context.setFillColor(NSColor.white.cgColor)
+        context.fill(bounds)
+        context.interpolationQuality = .high
+        context.draw(source, in: bounds)
+        guard let scaled = context.makeImage() else { return nil }
+        let bitmap = NSBitmapImageRep(cgImage: scaled)
 
         // Base64 grows the bytes by a third; lower the quality until it fits.
         for quality in [0.7, 0.5, 0.35, 0.2] {

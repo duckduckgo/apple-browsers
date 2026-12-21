@@ -132,6 +132,9 @@ private final class MockNextStepsCardsProvider: NewTabPageNextStepsCardsProvidin
     var isViewExpanded: Bool = false
     var isViewExpandedPublisher: AnyPublisher<Bool, Never> { Just(isViewExpanded).eraseToAnyPublisher() }
 
+    func replacements(for card: NewTabPageDataModel.CardID) -> [String: String]? { nil }
+    func iconUri(for card: NewTabPageDataModel.CardID) -> String? { nil }
+
     init(cardsSubject: CurrentValueSubject<[NewTabPageDataModel.CardID], Never>) {
         self.cardsSubject = cardsSubject
     }

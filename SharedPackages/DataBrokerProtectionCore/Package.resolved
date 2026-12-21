@@ -1,12 +1,13 @@
 {
-  "originHash" : "0b0e4e0aa3394149920bc6582951835f2ccb47f28f2245819c69b1e2e9d725f8",
+  "originHash" : "0a860e63d50fdbb22a9f7ad921ea09e9afe35ce142413bb4d386e5dbf001cd09",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "f756b6442f6d2d2a6e6263690d386f98fc0401b8"
+        "revision" : "2a2b1a500f49473f6af252d097581687bea41828",
+        "version" : "26.3.0"
       }
     },
     {
@@ -14,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "064b1f4075d3655e526e2a68de664f41feb72a3a",
-        "version" : "19.3.0"
+        "revision" : "88c67549b4d4bcaa41d395f0db5beaf90b2666cc",
+        "version" : "19.4.0"
       }
     },
     {
@@ -104,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/TrackerRadarKit.git",
       "state" : {
-        "revision" : "6ae7e79e77a4deb03fb5f21a73d701cae4132281",
-        "version" : "4.0.0"
+        "revision" : "5f10f47bafb944a9e81f0ea67d6e7981267de827",
+        "version" : "4.1.0"
       }
     },
     {
@@ -113,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/weichsel/ZIPFoundation.git",
       "state" : {
-        "revision" : "22787ffb59de99e5dc1fbfe80b19c97a904ad48d",
-        "version" : "0.9.20"
+        "revision" : "e7048f0569f0ba37df26f8357f560b9d25e9a284",
+        "version" : "0.9.21"
       }
     }
   ],

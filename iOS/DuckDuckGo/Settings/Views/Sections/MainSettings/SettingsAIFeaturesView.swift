@@ -57,6 +57,7 @@ struct SettingsAIFeaturesView: View {
                           frequency: .dailyAndCount,
                           options: .parameters(viewModel.featureDiscovery.addToParams([:], forFeature: .aiChat)))
         }
+        .accessibilityIdentifier("Settings.AIFeatures.List")
     }
 
     private var header: some View {
@@ -215,7 +216,8 @@ private extension AIFeaturesSettingsRowProviding {
         if viewModel.experimentalAIChatManager.isContextualDuckAIModeEnabled {
             SettingsCellView(label: UserText.settingsAutomaticPageContextTitle,
                              subtitle: UserText.settingsAutomaticPageContextSubtitle,
-                             accessory: .toggle(isOn: viewModel.isAutomaticContextAttachmentEnabled))
+                             accessory: .toggle(isOn: viewModel.isAutomaticContextAttachmentEnabled),
+                             accessoryAccessibilityIdentifier: "Settings.AIFeatures.AutomaticPageContextToggle")
         }
     }
 
@@ -234,6 +236,7 @@ private extension AIFeaturesSettingsRowProviding {
         NavigationLink(destination: SettingsAIChatShortcutsView().environmentObject(viewModel)) {
             SettingsCellView(label: UserText.settingsManageAIChatShortcuts)
         }
+        .accessibilityIdentifier("Settings.AIFeatures.ManageShortcuts")
     }
 
     @ViewBuilder

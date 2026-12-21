@@ -169,16 +169,14 @@ final class PrefixListUpdaterTests {
     @available(iOS 16, macOS 13, *)
     @Test("A request that fails because the check was cancelled fires no pixel", .timeLimit(.minutes(1)))
     func cancelledCheck() async {
-        revisionStatus = 500
-        let updater = updater
-
-        let result = await Task {
+        await Task {
+            let fixture = PrefixListUpdaterTests()
+            fixture.revisionStatus = 500
             withUnsafeCurrentTask { $0?.cancel() }
-            return try await updater.check()
-        }.result
 
-        #expect(throws: PrefixListUpdater.CheckError.self) { try result.get() }
-        #expect(pixelKit.actualFireCalls.isEmpty)
+            await #expect(throws: PrefixListUpdater.CheckError.self) { try await fixture.updater.check() }
+            #expect(fixture.pixelKit.actualFireCalls.isEmpty)
+        }.value
     }
 
     @available(iOS 16, macOS 13, *)

@@ -44,18 +44,10 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    string in `SharedPackages`: both platforms read that catalog, so search `iOS`, `macOS` and
    `SharedPackages`. A key that is the English text itself can also be reached through interpolation
    (`"Select \(name) Folder…"` resolves `Select %@ Folder…`), so search for its fixed parts too.
-   - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`, a package's
-     `Resources/` or a `SharedPackages` package): delete the key's entry, translations included.
-     Builds never remove catalog entries and CI doesn't flag the leftovers.
-   - **Legacy `.strings`/`.stringsdict`** (most of iOS): `iOS/scripts/loc_update.sh` regenerates
-     only the English `Localizable.strings` of the trees it lists, so run it for those, check it deleted
-     only the keys you removed (a package can read the app's table through `Bundle.main`), and
-     delete the English entry by hand everywhere else, including every `.stringsdict`. Then delete
-     the same keys from every other `<lang>.lproj` file next to each English one (`.strings` and
-     `.stringsdict`). Then run
-     `python3 scripts/translation-pr-checks/check_deleted_string_translations.py --platform iOS` (or
-     `macOS`): it diffs against `origin/main`, CI runs it as "Check for orphaned translations", and it
-     must print "No orphaned translations found".
+   - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`,
+     `iOS/DuckDuckGo/UserInterfaceResources/`, a package's `Resources/` or a `SharedPackages`
+     package): delete the key's entry, translations included. Builds never remove catalog entries
+     and CI doesn't flag the leftovers.
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both
    paths often fire the same pixel).
@@ -91,7 +83,6 @@ Title the PR `iOS: Remove <flag> feature flag` or `macOS: Remove <flag> feature 
 in one line: the flag was approved (or rejected) and its conditional code is removed.
 
 Done when the flag no longer appears in the target platform's code and tests (the embedded
-configuration JSON and the other platform's own flags don't count), no string catalog or
-`.strings`/`.stringsdict` file in any language keeps a key that nothing in its target uses any more,
-the snapshot references match the kept UI, every touched platform builds, and the tests cover only the
-kept behaviour.
+configuration JSON and the other platform's own flags don't count), no string catalog keeps a key
+that nothing in its target uses any more, the snapshot references match the kept UI, every touched
+platform builds, and the tests cover only the kept behaviour.

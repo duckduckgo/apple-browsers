@@ -39,7 +39,7 @@ struct NSObjectExtensionTests {
             privateIvar
         }
 
-        var onDeinitCalled: (() -> Void)?
+        var onDeinitCalled: (@MainActor @Sendable () -> Void)?
 
         deinit {
             if let callback = onDeinitCalled {

@@ -26,17 +26,6 @@ extension OnboardingView {
         @Environment(\.onboardingTheme) private var onboardingTheme
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-        private static let videoURL = Bundle.main.url(forResource: "Rebranded-AddToDock-tutorial", withExtension: "mp4")
-
-        private enum Design {
-            static let borderWidth: CGFloat = 321
-            static let borderHeight: CGFloat = 239
-            static let videoWidth: CGFloat = 300
-            static let videoHeight: CGFloat = 231
-            static let borderHorizontalPadding: CGFloat = -8
-            static let borderVerticalPadding: CGFloat = -1
-        }
-
         @State private var shouldStartTyping = false
         @State private var showContent = false
 
@@ -73,7 +62,7 @@ extension OnboardingView {
                         .multilineTextAlignment(.center)
                 ),
                 content: AnyView(
-                    videoContent
+                    AddToDockTutorialVideo()
                 ),
                 showContent: $showContent,
                 title: {
@@ -99,8 +88,25 @@ extension OnboardingView {
             .environment(\.typingAnimationSkip, false)
         }
 
-        /// Scales the border image and video proportionally to fill the available width.
-        private var videoContent: some View {
+    }
+
+    /// Scales the border image and video proportionally to the width it's given.
+    struct AddToDockTutorialVideo: View {
+
+        static let designWidth: CGFloat = Design.borderWidth
+
+        private static let videoURL = Bundle.main.url(forResource: "Rebranded-AddToDock-tutorial", withExtension: "mp4")
+
+        private enum Design {
+            static let borderWidth: CGFloat = 321
+            static let borderHeight: CGFloat = 239
+            static let videoWidth: CGFloat = 300
+            static let videoHeight: CGFloat = 231
+            static let borderHorizontalPadding: CGFloat = -8
+            static let borderVerticalPadding: CGFloat = -1
+        }
+
+        var body: some View {
             GeometryReader { geometry in
                 let width = geometry.size.width
                 let ratio = width / Design.borderWidth

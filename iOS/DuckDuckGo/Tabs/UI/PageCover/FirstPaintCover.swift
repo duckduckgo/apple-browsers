@@ -132,9 +132,11 @@ final class FirstPaintCover {
         case started(ObjectIdentifier?)
     }
 
-    init(scheduler: @escaping Scheduler = FirstPaintCover.mainQueueScheduler,
-         fadeOut: @escaping FadeOut = FirstPaintCover.defaultFadeOut,
-         animateHandoff: @escaping AnimateHandoff = FirstPaintCover.defaultHandoff) {
+    convenience init() {
+        self.init(scheduler: Self.mainQueueScheduler, fadeOut: Self.defaultFadeOut, animateHandoff: Self.defaultHandoff)
+    }
+
+    init(scheduler: @escaping Scheduler, fadeOut: @escaping FadeOut, animateHandoff: @escaping AnimateHandoff) {
         self.scheduler = scheduler
         self.fadeOut = fadeOut
         self.animateHandoff = animateHandoff

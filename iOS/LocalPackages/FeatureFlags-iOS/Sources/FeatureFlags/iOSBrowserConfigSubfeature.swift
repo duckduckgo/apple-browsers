@@ -43,9 +43,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1211003501974970?focus=true
     case inactivityNotification
 
-    /// https://app.asana.com/1/137249556945/project/715106103902962/task/1210997282929955?focus=true
-    case unifiedURLPredictor
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220345796572420
     case debounceLogic2026
 
@@ -97,8 +94,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Skips launch modals when the user comes back soon after leaving. Setting: `minTimeAwaySeconds`.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221393140624580
     case skipPromosOnQuickReturn
-
-    case crashReportOptInStatusResetting
 
     case screenTimeCleaning
 
@@ -181,7 +176,7 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesign
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221637719725638
     case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219073365875860

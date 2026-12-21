@@ -45,11 +45,10 @@ tags:
 - assertVisible: "Protections are OFF for this site"
 - tapOn: "Done"
 
-- tapOn: "Browsing menu"
-- scrollUntilVisible:
-    element:
-      text: "Enable Privacy Protection"
-- tapOn: "Enable Privacy Protection"
+- runFlow:
+    file: ../shared/open_browsing_menu_item.yaml
+    env:
+      ITEM: "Enable Privacy Protection"
 - assertVisible: ".*Privacy Protection enabled for.*"
 - assertVisible: "Undo"
 - extendedWaitUntil:
@@ -60,11 +59,10 @@ tags:
 - assertVisible: "We blocked Google Ads (Google) from loading tracking requests on this page."
 - tapOn: "Done"
 
-- tapOn: "Browsing menu"
-- scrollUntilVisible:
-    element:
-      text: "Disable Privacy Protection"
-- tapOn: "Disable Privacy Protection"
+- runFlow:
+    file: ../shared/open_browsing_menu_item.yaml
+    env:
+      ITEM: "Disable Privacy Protection"
 - assertVisible: ".*Privacy Protection disabled for.*"
 - assertVisible: "Undo"
 - extendedWaitUntil:
@@ -75,11 +73,10 @@ tags:
 - assertNotVisible: "We blocked Google Ads (Google) from loading tracking requests on this page."
 - tapOn: "Done"
 
-- tapOn: "Browsing menu"
-- scrollUntilVisible:
-    element:
-      text: "Enable Privacy Protection"
-- tapOn: "Enable Privacy Protection"
+- runFlow:
+    file: ../shared/open_browsing_menu_item.yaml
+    env:
+      ITEM: "Enable Privacy Protection"
 - assertVisible: ".*Privacy Protection enabled for.*"
 - tapOn: "Undo"
 - extendedWaitUntil:

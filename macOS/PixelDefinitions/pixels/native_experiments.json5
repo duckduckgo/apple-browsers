@@ -32,6 +32,14 @@
                 "theme_selected": {
                     "description": "A treatment user picked and kept a non-default theme different from the one they started onboarding with. Recorded at most once in D0-14.",
                     "enum": ["coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"]
+                },
+                "theme_selected_active": {
+                    "description": "A treatment user was active in D8-14 after selecting a theme in onboarding (theme_selected)",
+                    "enum": ["true"]
+                },
+                "theme_selected_kept": {
+                    "description": "A treatment user was active with any non-default theme in D8-14 after selecting a theme in onboarding (theme_selected)",
+                    "enum": ["true"]
                 }
             }
         },

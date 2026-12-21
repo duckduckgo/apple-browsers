@@ -29,6 +29,8 @@ public final class ThemeVariantExperimentMetrics {
         case themeRowShown = "theme_row_shown"
         case themeRowSkipped = "theme_row_skipped"
         case themeSelected = "theme_selected"
+        case themeSelectedActive = "theme_selected_active"
+        case themeSelectedKept = "theme_selected_kept"
     }
 
     public enum Event: Equatable {
@@ -43,7 +45,8 @@ public final class ThemeVariantExperimentMetrics {
         case appBecameActive(currentThemeVariant: String)
     }
 
-    public static let nonDefaultThemeWindows = [5...7, 8...14]
+    private static let secondWeekWindow = 8...14
+    public static let nonDefaultThemeWindows = [5...7, secondWeekWindow]
     public static let completionWindows = [0...1, 0...7]
     public static let interactionWindow = 0...14
     private static let occurrenceValue = "true"
@@ -51,7 +54,7 @@ public final class ThemeVariantExperimentMetrics {
     private enum SelectionState: Codable {
         case started(initialThemeVariant: String)
         case interacted(initialThemeVariant: String)
-        case finalized
+        case finalized(selected: Bool)
     }
 
     private enum Key: String, StorageKeyDescribing {
@@ -96,8 +99,7 @@ public final class ThemeVariantExperimentMetrics {
         case .customizeStepShown:
             fireMetric(.customizeStepShown, Self.interactionWindow, Self.occurrenceValue)
         case .appBecameActive(let variant):
-            guard variant != defaultThemeVariant else { return }
-            Self.nonDefaultThemeWindows.forEach { fireMetric(.nonDefaultTheme, $0, Self.occurrenceValue) }
+            recordThemeRetention(currentThemeVariant: variant)
         case .onboardingStarted(let initial):
             try? Self.selectionLock.withLock {
                 guard try settings.selection == nil else { return }
@@ -119,15 +121,35 @@ public final class ThemeVariantExperimentMetrics {
         }
     }
 
+    private func recordThemeRetention(currentThemeVariant: String) {
+        let hasNonDefaultTheme = currentThemeVariant != defaultThemeVariant
+        if hasNonDefaultTheme {
+            Self.nonDefaultThemeWindows.forEach { fireMetric(.nonDefaultTheme, $0, Self.occurrenceValue) }
+        }
+
+        let selection = try? Self.selectionLock.withLock { try settings.selection }
+        guard case .finalized(selected: true) = selection else { return }
+        fireMetric(.themeSelectedActive, Self.secondWeekWindow, Self.occurrenceValue)
+        if hasNonDefaultTheme {
+            fireMetric(.themeSelectedKept, Self.secondWeekWindow, Self.occurrenceValue)
+        }
+    }
+
     private func finalizeSelection(currentThemeVariant: String?) {
         guard let currentThemeVariant, isSelectionTrackingEnabled() else { return }
         // The first pass is final, even when the user skipped or returned to the starting colour.
         let shouldReport = try? Self.selectionLock.withLock {
-            guard let selection = try settings.selection else { return false }
-            if case .finalized = selection { return false }
-            try settings.set(.finalized, for: \.selection)
-            guard case .interacted(let initial) = selection else { return false }
-            return currentThemeVariant != defaultThemeVariant && currentThemeVariant != initial
+            let selected: Bool
+            switch try settings.selection {
+            case .interacted(let initial):
+                selected = currentThemeVariant != defaultThemeVariant && currentThemeVariant != initial
+            case .started:
+                selected = false
+            case .finalized, nil:
+                return false
+            }
+            try settings.set(.finalized(selected: selected), for: \.selection)
+            return selected
         }
         if shouldReport == true { fireMetric(.themeSelected, Self.interactionWindow, currentThemeVariant) }
     }

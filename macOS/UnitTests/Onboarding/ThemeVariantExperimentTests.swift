@@ -65,17 +65,20 @@ final class ThemeVariantExperimentTests: XCTestCase {
         for cohort: FeatureFlag.OnboardingThemeVariantCohort? in [nil, .control, .treatment] {
             let flagger = MockFeatureFlagger(resolveCohortStub: cohort)
             let store = InMemoryThrowingKeyValueStore()
-            var selections: [String] = []
+            var selectionMetrics: [String: String] = [:]
             let experiment = ThemeVariantExperiment(featureFlagger: flagger, keyValueStore: store) { _, metric, _, value in
-                if metric == "theme_selected" { selections.append(value) }
+                if metric != "non_default_theme" { selectionMetrics[metric] = value }
             }
 
             _ = experiment.resolveCohort(initialThemeVariant: .default)
             experiment.record(.themeVariantChanged)
             experiment.record(.themeRowCompleted(currentThemeVariant: "rose"))
+            experiment.record(.appBecameActive(currentThemeVariant: "rose"))
 
             XCTAssertEqual(store.underlyingDict.isEmpty, cohort != .treatment)
-            XCTAssertEqual(selections, cohort == .treatment ? ["rose"] : [])
+            XCTAssertEqual(selectionMetrics, cohort == .treatment ? [
+                "theme_selected": "rose", "theme_selected_active": "true", "theme_selected_kept": "true"
+            ] : [:])
         }
     }
 }

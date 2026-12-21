@@ -47,6 +47,51 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         XCTAssertTrue(fixture.sent.isEmpty)
     }
 
+    func testSelectionSurvivesRelaunchAndAnyNonDefaultThemeCountsAsKept() {
+        let fixture = Fixture()
+        let metrics = fixture.makeMetrics()
+        metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+        metrics.record(.themeVariantChanged)
+        metrics.record(.themeRowCompleted(currentThemeVariant: "violet"))
+
+        fixture.makeMetrics().record(.appBecameActive(currentThemeVariant: "green"))
+
+        XCTAssertEqual(fixture.sent, [
+            Sent(.themeSelected, 0...14, "violet"),
+            Sent(.nonDefaultTheme, 5...7), Sent(.nonDefaultTheme, 8...14),
+            Sent(.themeSelectedActive, 8...14), Sent(.themeSelectedKept, 8...14)
+        ])
+    }
+
+    func testReturningToDefaultAfterSelectionCountsAsActiveOnly() {
+        let fixture = Fixture()
+        let metrics = fixture.makeMetrics()
+        metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+        metrics.record(.themeVariantChanged)
+        metrics.record(.themeRowCompleted(currentThemeVariant: "violet"))
+
+        metrics.record(.appBecameActive(currentThemeVariant: "default"))
+
+        XCTAssertEqual(fixture.sent, [
+            Sent(.themeSelected, 0...14, "violet"), Sent(.themeSelectedActive, 8...14)
+        ])
+    }
+
+    func testSkippingOrKeepingDefaultDoesNotAttributeALaterThemeChangeToOnboarding() {
+        for event in [Policy.Event.themeRowSkipped(themeVariantAtRowStart: "default"), .themeRowCompleted(currentThemeVariant: "default")] {
+            let fixture = Fixture()
+            let metrics = fixture.makeMetrics()
+            metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+            metrics.record(.themeVariantChanged)
+            metrics.record(event)
+            fixture.sent.removeAll()
+
+            metrics.record(.appBecameActive(currentThemeVariant: "violet"))
+
+            XCTAssertEqual(fixture.sent, [Sent(.nonDefaultTheme, 5...7), Sent(.nonDefaultTheme, 8...14)])
+        }
+    }
+
     func testThemeRowSignalsUseTheInteractionWindow() {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()

@@ -636,6 +636,29 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testCompletingThemeRowEnablesIconSyncOnlyAfterConfirmingANonDefaultColor() {
+        manager.setThemeVariant(.violet)
+        XCTAssertFalse(appearancePreferences.syncAppIconWithTheme)
+
+        manager.reportTelemetryEvent(.rowCompleted(.theme))
+
+        XCTAssertTrue(appearancePreferences.syncAppIconWithTheme)
+        XCTAssertTrue(appearancePersistor.syncAppIconWithTheme)
+    }
+
+    @MainActor
+    func testCompletingThemeRowWithDefaultColorPreservesIconSyncPreference() {
+        for enabled in [false, true] {
+            appearancePreferences.syncAppIconWithTheme = enabled
+            manager.setThemeVariant(.default)
+
+            manager.reportTelemetryEvent(.rowCompleted(.theme))
+
+            XCTAssertEqual(appearancePreferences.syncAppIconWithTheme, enabled)
+        }
+    }
+
+    @MainActor
     func testThemeSelectionIsRecordedOnThemeCompletionOnly() {
         let instrumentation = CapturingThemeVariantExperiment()
         let manager = makeManager(featureFlagger: featureFlagger, themeVariantExperiment: instrumentation)
@@ -674,6 +697,7 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertEqual(instrumentation.events.last, .themeRowSkipped(themeVariantAtRowStart: ThemeName.violet.rawValue))
         XCTAssertEqual(appearancePreferences.themeName, .orange)
+        XCTAssertFalse(appearancePreferences.syncAppIconWithTheme)
     }
 
     @MainActor

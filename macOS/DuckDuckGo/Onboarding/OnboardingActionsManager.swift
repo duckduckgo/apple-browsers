@@ -894,7 +894,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .rowCompleted(let row):
             guard row == .theme else { return }
             Self.themeVariantAtRowStart = nil
-            themeVariantExperiment.record(.themeRowCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
+            let theme = appearancePreferences.themeName
+            if theme != .default && !appearancePreferences.syncAppIconWithTheme {
+                appearancePreferences.syncAppIconWithTheme = true
+            }
+            themeVariantExperiment.record(.themeRowCompleted(currentThemeVariant: theme.rawValue))
         case .rowSkipped(let row):
             switch row {
             case .dock, .dockInstructions:

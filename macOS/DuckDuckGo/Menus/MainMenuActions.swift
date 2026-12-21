@@ -882,6 +882,7 @@ extension AppDelegate {
          UserDefaultsWrapper<Any>.Key.restorePreviousSession.rawValue,
          UserDefaultsWrapper<Any>.Key.homeButtonPosition.rawValue,
          UserDefaultsWrapper<Any>.Key.themeName.rawValue,
+         UserDefaultsWrapper<Any>.Key.syncAppIconWithTheme.rawValue,
          UserDefaultsWrapper<Any>.Key.duckPlayerMode.rawValue,
          UserDefaultsKeys.contextualOnboardingBlockedTrackers.rawValue,
          "onboarding.website-visited"].forEach(UserDefaults.standard.removeObject(forKey:))

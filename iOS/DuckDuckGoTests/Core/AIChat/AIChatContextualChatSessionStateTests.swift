@@ -2010,6 +2010,12 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         sessionState.inputSingleImageAttachmentID = { imageID }
         sessionState.refreshForAttachmentChange()
 
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
+
+        var canEditImage = true
+        sessionState.inputCanEditAttachedImage = { canEditImage }
+        sessionState.refreshForModelChange()
+
         XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply", "edit-image"])
         XCTAssertEqual(sessionState.viewState.suggestions.map(\.imageAttachmentID), [imageID, imageID, imageID])
         if let imageID {
@@ -2019,6 +2025,10 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         }
         XCTAssertTrue(sessionState.viewState.quickActions.isEmpty)
         XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
+
+        canEditImage = false
+        sessionState.refreshForModelChange()
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
 
         mockFeatureFlagger.enabledFeatureFlags = []
         sessionState.refreshForAttachmentChange()

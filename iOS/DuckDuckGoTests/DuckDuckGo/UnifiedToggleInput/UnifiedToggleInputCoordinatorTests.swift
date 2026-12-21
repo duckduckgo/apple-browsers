@@ -4730,6 +4730,53 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
     }
 
+    func testSubmittingImageDescriptionDuringImageEditSendsTheImageWithoutTools() throws {
+        let coordinator = makeContextualImageEditCoordinator()
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        guard case .image(let attachment)? = coordinator.viewController.currentAttachments.first else {
+            return XCTFail("Expected an attached image")
+        }
+        let imageData = try XCTUnwrap(attachment.image.jpegData(compressionQuality: 0.85))
+        let prompt = UserText.aiChatSuggestionDescribeImagePrompt
+
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        XCTAssertEqual(coordinator.selectedTool, .imageGeneration)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+
+        coordinator.submitProgrammatic(text: prompt, trigger: .suggestedPrompt)
+
+        XCTAssertEqual(mockDelegate.submittedPrompt, prompt)
+        XCTAssertEqual(mockDelegate.submittedAttachments?.images, [.init(data: imageData.base64EncodedString(), format: "jpeg")])
+        XCTAssertNil(mockDelegate.submittedTools)
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+    }
+
+    func testContextualImageEditWithLegacyCreateImageRequiresCompatibleSelection() throws {
+        let coordinator = makeContextualImageEditCoordinator(isUpdatedCreateImageEnabled: false)
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        XCTAssertFalse(coordinator.canEditAttachedImage)
+
+        coordinator.updateSelectedModel("edit-capable")
+
+        XCTAssertTrue(coordinator.canEditAttachedImage)
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+    }
+
+    func testContextualImageEditRequiresAnAccessibleFallbackWithBothCapabilities() {
+        let coordinator = makeContextualImageEditCoordinator()
+        XCTAssertTrue(coordinator.canEditAttachedImage)
+
+        coordinator.modelStore.models.removeAll { $0.id == "edit-capable" }
+        coordinator.modelStore.models.append(
+            makeModel(id: "paid-edit", access: false, supportsImageUpload: true, supportedTools: [.imageGeneration])
+        )
+        coordinator.handleModelsUpdated()
+
+        XCTAssertFalse(coordinator.canEditAttachedImage)
+    }
+
     func testRemovingImageOrToolClearsEditingPlaceholder() throws {
         let coordinator = makeContextualImageEditCoordinator()
         let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
@@ -4749,14 +4796,14 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertNil(coordinator.singleImageAttachmentID)
     }
 
-    private func makeContextualImageEditCoordinator() -> UnifiedToggleInputCoordinator {
+    private func makeContextualImageEditCoordinator(isUpdatedCreateImageEnabled: Bool = true) -> UnifiedToggleInputCoordinator {
         let coordinator = UnifiedToggleInputCoordinator(
             host: .contextualChat,
             isToggleEnabled: false,
             preferences: MockAIChatPreferences(),
             toggleModeStorage: mockToggleModeStorage,
             contextualStart: .expandedPreSubmit,
-            updatedCreateImageFeature: MockUpdatedCreateImageFeature(isAvailable: true)
+            updatedCreateImageFeature: MockUpdatedCreateImageFeature(isAvailable: isUpdatedCreateImageEnabled)
         )
         coordinator.delegate = mockDelegate
         coordinator.modelStore.models = [

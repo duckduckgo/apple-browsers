@@ -253,6 +253,15 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.singleImageAttachmentID
     }
 
+    var canEditAttachedImage: Bool {
+        coordinator.canEditAttachedImage
+    }
+
+    var onModelsUpdated: (() -> Void)? {
+        get { coordinator.onModelsUpdated }
+        set { coordinator.onModelsUpdated = newValue }
+    }
+
     var hasAttachedTabs: Bool {
         coordinator.hasAttachedTabs
     }

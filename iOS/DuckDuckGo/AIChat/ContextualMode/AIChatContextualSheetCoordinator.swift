@@ -349,6 +349,7 @@ final class AIChatContextualSheetCoordinator {
         self.sessionState.updateUnifiedToggleInputActive(isWebUTIEnabled, isImmediateContextual: isImmediateContextualUTIEnabled)
         self.sessionState.inputAttachmentCount = { [weak self] in self?.persistentUTIHost?.attachmentCount ?? 0 }
         self.sessionState.inputSingleImageAttachmentID = { [weak self] in self?.persistentUTIHost?.singleImageAttachmentID }
+        self.sessionState.inputCanEditAttachedImage = { [weak self] in self?.persistentUTIHost?.canEditAttachedImage ?? false }
         self.sessionState.inputHasAttachedTabs = { [weak self] in self?.persistentUTIHost?.hasAttachedTabs ?? false }
         self.sessionEffectCancellable = self.sessionState.effects
             .sink { [weak self] effect in
@@ -1289,6 +1290,9 @@ private extension AIChatContextualSheetCoordinator {
         host.onDuckAIPromptSubmitted = { [weak self] origin in
             guard let self else { return }
             self.delegate?.aiChatContextualSheetCoordinator(self, didSubmitDuckAIPromptWithOrigin: origin)
+        }
+        host.onModelsUpdated = { [weak self] in
+            self?.sessionState.refreshForModelChange()
         }
         host.onAttachmentsChanged = { [weak self, weak host] in
             guard let self, let host else { return }

@@ -505,6 +505,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private let userDefaultModelStorage: (_ isFireTab: Bool) -> DuckAiNativeStorageHandling?
     private let subscriptionUpsellPresenter: DuckAISubscriptionUpselling
     var onSubscriptionUpsellAvailabilityChanged: (() -> Void)?
+    var onModelsUpdated: (() -> Void)?
     var onFloatingReturnKeyAvailabilityChanged: (() -> Void)?
 
     var subscriptionUpsellPolicy: DuckAISubscriptionUpsellPolicy { modelStore.upsellPolicy }
@@ -2795,9 +2796,17 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         recordUserChoiceToStore()
     }
 
+    var canEditAttachedImage: Bool {
+        canPrepareImageEdit
+            && createImageModelSwitcher.canEditAttachedImage(modelStore: modelStore, canSwitchModel: canSwitchModelForImageGeneration)
+    }
+
+    private var canPrepareImageEdit: Bool {
+        isContextualChatState && !hasSubmittedPrompt && !isOnboardingLocked
+    }
+
     func prepareImageEdit(attachmentID: UUID) {
-        guard isContextualChatState, !hasSubmittedPrompt, !isOnboardingLocked,
-              !modelStore.models.isEmpty, singleImageAttachmentID == attachmentID else { return }
+        guard canPrepareImageEdit, !modelStore.models.isEmpty, singleImageAttachmentID == attachmentID else { return }
 
         let previousTool = toolsController.selectedTool
         selectImageGeneration(entryPoint: .contextualSuggestion)
@@ -3402,7 +3411,6 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         }
         guard !promptLengthGate.blocksSubmission(of: text) else { return }
         let userScript = boundUserScript
-        let tools = toolsController.selectedToolsForSubmission()
 
         if let validationMessage = attachmentController.submissionValidationMessage(mode: .aiChat) {
             attachmentController.presentValidationError(validationMessage)
@@ -3420,6 +3428,11 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             exitEditMode(reply: .submit(prompt: text, attachments: attachments))
             return
         }
+
+        if trigger == .suggestedPrompt, imageEditAttachmentID != nil {
+            clearSelectedTool()
+        }
+        let tools = toolsController.selectedToolsForSubmission()
 
         switchBarSubmissionMetrics.process(text, for: .aiChat)
         sessionMonitor.recordActivity(mode: .aiChat)
@@ -3950,6 +3963,7 @@ private extension UnifiedToggleInputCoordinator {
     // MARK: Tools
 
     func handleModelsUpdated() {
+        defer { onModelsUpdated?() }
         onSubscriptionUpsellAvailabilityChanged?()
         applyPendingImageGenerationIfPossible()
         toolsController.clearSelectionIfUnsupported(for: modelStore)

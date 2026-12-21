@@ -48,8 +48,8 @@ struct ContextualSuggestedPrompt: Equatable, Codable {
         self.icon = icon
     }
 
-    static func imageSuggestions(for attachmentID: UUID) -> [Self] {
-        [
+    static func imageSuggestions(for attachmentID: UUID, canEdit: Bool) -> [Self] {
+        var suggestions = [
             Self(id: "describe-image",
                  label: UserText.aiChatSuggestionDescribeImageLabel,
                  prompt: UserText.aiChatSuggestionDescribeImagePrompt,
@@ -59,11 +59,14 @@ struct ContextualSuggestedPrompt: Equatable, Codable {
                  label: UserText.aiChatSuggestionExplainSimplyLabel,
                  prompt: UserText.aiChatSuggestionExplainSimplyPrompt,
                  icon: nil,
-                 imageAttachmentID: attachmentID),
-            Self(id: "edit-image",
-                 label: UserText.aiChatSuggestionEditImageLabel,
-                 action: .editImage(attachmentID: attachmentID),
-                 icon: nil)
+                 imageAttachmentID: attachmentID)
         ]
+        if canEdit {
+            suggestions.append(Self(id: "edit-image",
+                                    label: UserText.aiChatSuggestionEditImageLabel,
+                                    action: .editImage(attachmentID: attachmentID),
+                                    icon: nil))
+        }
+        return suggestions
     }
 }

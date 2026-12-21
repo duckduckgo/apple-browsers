@@ -105,7 +105,7 @@ Keep implementation details out; name user paths, stable handles, required state
     `t10_cws_install`, `t11_cws_update`).
 - [Web permissions](./web-permissions.md): a site's camera, microphone, location, notification, pop-up, external-app
   and autoplay requests, the address bar's prompt and permission center, and Settings → Website Permissions (example
-  `t17_web_permissions`).
+  `t19_web_permissions`).
 
 ## Not verifiable yet
 

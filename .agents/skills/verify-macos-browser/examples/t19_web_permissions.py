@@ -1,21 +1,18 @@
-"""A site's location request shows the permission prompt and the address bar's permission button; Allow this visit moves it to its System Settings step (Location is off in the VM; run it only in a VM, as on a Mac with Location it shares the real location), and Never allow, after a reload, is saved: the permission center lists Location as "Never allow", and Settings → Website Permissions, opened from the address bar's suggestion, lists it under Recents and in the Location detail."""
+"""A page's location request shows the permission prompt and the address bar's permission button; Allow this visit moves it to its System Settings step (Location is off in the VM; run it only in a VM, as on a Mac with Location it shares the real location), and Never allow, after a reload, is saved: the permission center lists Location as "Never allow", and Settings → Website Permissions, opened from the address bar's suggestion, lists it under Recents and in the Location detail. The page is the skill's fixture/permissions.html on 127.0.0.1, so no live site."""
 FLAGS = {"websitePermissionsPrompts": True}   # Allow this visit / Always allow / Never allow; off shows the legacy prompt
-LIVE = ["permission.site"]   # the public test page with one button per permission; no local page can ask for one
 AUTOMATION = True            # for navigate() and url()
 
-SITE = "https://permission.site"
-RECENT = "WebsitePermissions.Recent.permission.site|geolocation"   # <domain>|<PermissionType rawValue>
+RECENT = "WebsitePermissions.Recent.127.0.0.1|geolocation"   # <domain>|<PermissionType rawValue>; the port isn't in it
 
 
 def request_location(mac):
-    mac.click("Location", nth=0)   # the page's button; nth=1 would be "Location (approximate)"
+    mac.click("request location")   # the page's button
     mac.eventually("the permission prompt shows", lambda: mac.find("PermissionAuthorizationView.neverAllowButton"))
 
 
 def run(mac):
-    mac.navigate(SITE)   # setup; the request comes from the page's own button
-    mac.expect_url_contains("permission.site")
-    mac.eventually("the page shows its buttons", lambda: mac.find("Location (approximate)"), timeout=20)
+    mac.navigate(mac.fixture_url(mac.token("t19"), page="permissions.html"))   # setup; the page's button asks
+    mac.eventually("the page shows its buttons", lambda: mac.find("request location"), timeout=20)
 
     # web-permissions-prompt: the request opens our prompt and shows the permission button (its anchor isn't checked)
     request_location(mac)
@@ -39,7 +36,7 @@ def run(mac):
 
     # web-permissions-prompt: Never allow is saved for the site (needs a fresh page: one prompt per request)
     mac.key("cmd+r")
-    mac.eventually("the page reloaded", lambda: mac.find("Location (approximate)"), timeout=20)
+    mac.eventually("the page reloaded", lambda: mac.find("request location"), timeout=20)
     request_location(mac)
     mac.mark()
     mac.press("PermissionAuthorizationView.neverAllowButton")
@@ -64,7 +61,7 @@ def run(mac):
     mac.eventually("the address bar suggests the Website Permissions pane",
                    lambda: mac.find("Settings → Website Permissions"))
     mac.click("Settings → Website Permissions")
-    mac.eventually("Recents lists permission.site's Location", lambda: mac.find(RECENT))
+    mac.eventually("Recents lists 127.0.0.1's Location", lambda: mac.find(RECENT))
     # the row's id covers its children, so the picker's own `.Decision` id never reaches the AX tree: read the row's pop-up
     mac.check("its decision reads Never allow",
               any("AXPopUpButton" in line and 'value="Never allow"' in line for line in mac.find(RECENT)))
@@ -75,5 +72,5 @@ def run(mac):
     # `WebsitePermissions.Detail` covers every child but the default radios: find the row's pop-up by its description
     mac.check("the Location detail lists the site as Never allow",
               any("AXPopUpButton" in line and 'value="Never allow"' in line
-                  for line in mac.find("Permission for permission.site, Location")))
+                  for line in mac.find("Permission for 127.0.0.1, Location")))
     mac.shot("settings-location")

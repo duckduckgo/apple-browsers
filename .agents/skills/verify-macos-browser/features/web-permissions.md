@@ -84,40 +84,41 @@ Preconditions:
 - `FLAGS = {"websitePermissionsPrompts": True}`; add `webNotifications` for notifications and `popupBlocking` for
   the pop-up heuristics. Pop-up blocking needs `AUTOMATION = False`: an automation port makes the app a WebDriver
   session, which lets every pop-up through (`PopupHandlingTabExtension.swift`); load the page through the address bar.
-- `LIVE = ["permission.site"]`: the requests need a secure-context page that calls the APIs. A `data:` page's
-  request shows no prompt (opaque origin), and the fixture page has no such buttons. permission.site (the page
-  `macOS/UITests/NewPermissionViewTests.swift` uses) has one button per permission ("Location", "Camera",
-  "Notifications", "Pop-up"…). `AUTOMATION = True` for `navigate()`.
-- A VM run starts with no saved permission and Location Services off system-wide. Run `t17` only there: on a Mac
-  where DuckDuckGo has Location, Allow this visit gives permission.site the Mac's real location.
+- The page: `mac.navigate(mac.fixture_url(mac.token("x"), page="permissions.html"))` (`AUTOMATION = True`), no
+  `LIVE`. It is served on 127.0.0.1, a secure context, and has one button per API: "request location", "request
+  microphone", "request camera", "request notifications". Its "result" text reads the outcome, e.g. "microphone
+  NotAllowedError". Decisions are saved for `127.0.0.1`, without the port, so they carry across a run's pages. A
+  `data:` page's request shows no prompt (opaque origin).
+- A VM run starts with no saved permission and Location Services off system-wide. Run `t19` only there: on a Mac
+  where DuckDuckGo has Location, Allow this visit gives the page the Mac's real location.
 
 Per sub-feature:
 
-- `web-permissions-prompt`: on permission.site, `click("Location", nth=0)`; the popover's three buttons show
-  (driven live in vm-1 and vm-2, macOS 27.3). Never allow, then the permission center's Location pop-up reads "Never
-  allow": `examples/t17_web_permissions.py`. Microphone: drivable like Location (driven by hand in a VM, not in a
-  proof yet): both VMs have one (Apple Virtual Sound Device), and which step Allow this visit shows depends on macOS's
-  microphone permission for the app (Gotchas). Camera: not drivable in a VM, which has none; use `--target mac`.
+- `web-permissions-prompt`: on the permissions page, `click("request location")`; the popover's three buttons show
+  (driven in vm-2, macOS 27.3). Never allow, then the permission center's Location pop-up reads "Never allow":
+  `examples/t19_web_permissions.py`. Microphone: drivable like Location (driven by hand in a VM, not in a proof yet):
+  both VMs have one (Apple Virtual Sound Device), and which step Allow this visit shows depends on macOS's microphone
+  permission for the app (Gotchas). Camera: not drivable in a VM, which has none; use `--target mac`.
 - `web-permissions-system-step`: Allow this visit for Location in the VM shows "Location is turned off for
-  DuckDuckGo in System Settings." and "Open Settings" (driven live; `examples/t17_web_permissions.py`). Don't press
+  DuckDuckGo in System Settings." and "Open Settings" (driven live; `examples/t19_web_permissions.py`). Don't press
   it: it opens System Settings, another app. "Request Permission" isn't reachable for Location while the service is
   off; use the microphone: while macOS hasn't decided, Allow this visit shows "Request Permission" and macOS asks
   nothing until it is pressed. Don't press it: that shows the macOS (TCC) prompt, which the agent must not answer.
 - `web-permissions-external-app`: not driven. Clicking a `mailto:` link in the VM is expected to show the prompt
-  (Mail is installed); permission.site has no such link, and a `data:` page wasn't tried for it.
+  (Mail is installed); the fixture pages have no such link yet.
   `NewPermissionViewTests.test_externalSchemePermissions_whenDenied_doesNotOpenExternalApp` covers Never allow.
-- `web-permissions-popups`: not driven. permission.site's "Pop-up" button is a user gesture (allowed). A delayed
-  `window.open` page is what `NewPermissionViewPopupTests` use (a local test page), with automation off (above).
+- `web-permissions-popups`: not driven. The fixture pages have no pop-up yet. A delayed `window.open` page is what
+  `NewPermissionViewPopupTests` use (a local test page), with automation off (above).
   The pop-up counts as user-initiated until 6 s after the click (`userInitiatedPopupThreshold`); those tests lower it
   to 2 s with `POPUP_TIMEOUT_OVERRIDE`, an app environment variable the harness doesn't set, so the page must wait
   longer than 6 s (`popup-delayed.html` waits 3).
 - `web-permissions-autoplay`: not driven: needs a page with autoplaying video; the promo needs a pre-existing
   profile, which a wiped VM isn't.
-- `web-permissions-center`: driven by `examples/t17_web_permissions.py` (open, read the Location row, close by clicking
+- `web-permissions-center`: driven by `examples/t19_web_permissions.py` (open, read the Location row, close by clicking
   the button again). Changing a decision through the pop-up and Remove: not driven.
 - `web-permissions-settings`: Cmd+L, `type("Website Permissions")`, then `click("Settings → Website Permissions")`
   (the address bar's pane suggestion, below the search suggestions: Down + Return picks a search). Then the Recents
-  row's pop-up, `press("WebsitePermissions.location")` and the detail's row pop-up: `examples/t17_web_permissions.py`.
+  row's pop-up, `press("WebsitePermissions.location")` and the detail's row pop-up: `examples/t19_web_permissions.py`.
   The sidebar button and General's link: not driven, OFF WINDOW (Gotchas). Defaults, search and Remove: not driven.
 - Notifications: not driven. After an allow, the app asks macOS for notification authorization, a system prompt.
 - Pixels, the second read for each decision (`<type>` is `camera`, `microphone`, `geolocation`, `notification`,
@@ -132,7 +133,7 @@ Per sub-feature:
   prompt, and changing its pop-up in the permission center fires nothing (`setAutoplayDecision`); removing it fires
   `m_mac_permission_center_reset_autoplay-policy`. Changing Autoplay's default in Settings also fires
   `m_mac_autoplay_setting_<allow-all|block-audio|block-all>`, and the promo fires `autoplay-promo_shown`, `_engaged`,
-  `_auto-dismissed` and `_settings-click`. `t17` checks the `cancel`, `never` and `detail` ones.
+  `_auto-dismissed` and `_settings-click`. `t19` checks the `cancel`, `never` and `detail` ones.
 
 ## Gotchas
 
@@ -163,8 +164,8 @@ Per sub-feature:
 - The prompt is an application-defined popover: clicking the page doesn't close it; use its close button.
 - The permission center's decision pop-ups have no ids (except External apps): match the `AXPopUpButton` by its
   value inside the open popover.
-- `find("Location")` also matches "Location (approximate)" and the menu's "Open Location…": pass `nth=` after reading
-  `find`.
+- `find("Location")` also matches the File menu's "Open Location…": the permissions page's buttons are labelled
+  "request <permission>" so a proof's `click` names one element.
 - On duck.ai the button is hidden for the microphone (Duck.ai's voice chat owns it), and Settings hides duck.ai's
   microphone row. Exception: while macOS denies the microphone and the address bar isn't in chat mode, the button
   shows so the user can reach the "turn it on in System Settings" popover.

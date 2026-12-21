@@ -32,13 +32,13 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
     private let autoconsentDelegate: IOSAutoconsentMessageHandlerDelegate
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
-    private let surrogateTrackerDataProvider: SurrogateTrackerDataProviding?
+    private let surrogateTrackerDataProvider: SurrogateTrackerDataProviding
 
     init(
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring,
-        surrogateTrackerDataProvider: SurrogateTrackerDataProviding? = nil,
+        surrogateTrackerDataProvider: SurrogateTrackerDataProviding,
         darkReaderExcludedDomainsProvider: DarkReaderExcludedDomainsProviding? = nil,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool

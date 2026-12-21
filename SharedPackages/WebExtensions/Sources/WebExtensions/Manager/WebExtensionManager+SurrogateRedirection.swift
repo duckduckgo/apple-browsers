@@ -17,13 +17,15 @@
 //
 
 import Combine
+import ConcurrencyExtensions
 import Foundation
 import os.log
+import PrivacyConfig
 
 /// Names shared with the embedded extension's `SurrogateRedirectionSetting` component.
 public enum SurrogateRedirectionSync {
     /// The native messaging feature the subscription belongs to.
-    public static let featureName = "trackerProtection"
+    public static let featureName = PrivacyFeature.trackerProtection.rawValue
     /// The subscription event native sends, with `enabled`, when surrogate redirection turns on or off.
     public static let changedSubscriptionName = "onSurrogateRedirectionChanged"
 }
@@ -33,7 +35,7 @@ public enum SurrogateRedirectionSync {
 @MainActor
 public final class SurrogateRedirectionObserver {
 
-    public private(set) var isEnabled: Bool
+    private(set) var isEnabled: Bool
     private var cancellable: AnyCancellable?
 
     /// - Parameters:
@@ -45,17 +47,15 @@ public final class SurrogateRedirectionObserver {
                 onChange: @escaping @MainActor (Bool) -> Void) {
         self.isEnabled = isEnabled()
         onChange(self.isEnabled)
-        cancellable = changes
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] in
-                Task { @MainActor in
-                    guard let self else { return }
-                    let newValue = isEnabled()
-                    guard newValue != self.isEnabled else { return }
-                    self.isEnabled = newValue
-                    onChange(newValue)
-                }
+        cancellable = changes.sink { [weak self] in
+            DispatchQueue.main.asyncOrNow {
+                guard let self else { return }
+                let newValue = isEnabled()
+                guard newValue != self.isEnabled else { return }
+                self.isEnabled = newValue
+                onChange(newValue)
             }
+        }
     }
 }
 

@@ -40,7 +40,7 @@ public class ContentBlockerRulesSourceIdentifiers {
 
     public let unblockSurrogateRules: Bool
 
-    init(name: String, tdsIdentfier: String, unblockSurrogateRules: Bool = false) {
+    init(name: String, tdsIdentfier: String, unblockSurrogateRules: Bool) {
         self.name = name
         self.tdsIdentifier = tdsIdentfier
         self.unblockSurrogateRules = unblockSurrogateRules
@@ -69,7 +69,7 @@ public class ContentBlockerRulesSourceModel: ContentBlockerRulesSourceIdentifier
 
     var unprotectedSites = [String]()
 
-    init(name: String, tdsIdentfier: String, tds: TrackerData, unblockSurrogateRules: Bool = false) {
+    init(name: String, tdsIdentfier: String, tds: TrackerData, unblockSurrogateRules: Bool) {
         self.tds = tds
         super.init(name: name, tdsIdentfier: tdsIdentfier, unblockSurrogateRules: unblockSurrogateRules)
     }

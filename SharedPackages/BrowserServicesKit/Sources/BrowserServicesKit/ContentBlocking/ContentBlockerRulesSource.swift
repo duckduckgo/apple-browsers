@@ -85,11 +85,21 @@ open class DefaultContentBlockerRulesListsSource: ContentBlockerRulesListsSource
         self.trackerDataManager = trackerDataManager
     }
 
-    /// Whether the tracker data set rules leave surrogate rules unblocked. Set it when surrogates are served by the
-    /// embedded web extension, then schedule a compilation for it to take effect. Read on the compilation queue.
+    /// Whether the tracker data set rules leave surrogate rules unblocked, because the embedded web extension serves
+    /// the surrogates. Read on the compilation queue.
     public var unblockSurrogateRules: Bool {
-        get { unblockSurrogateRulesLock.withLock { _unblockSurrogateRules } }
-        set { unblockSurrogateRulesLock.withLock { _unblockSurrogateRules = newValue } }
+        unblockSurrogateRulesLock.withLock { _unblockSurrogateRules }
+    }
+
+    /// Sets `unblockSurrogateRules`. Returns whether it changed, in which case a compilation must be scheduled for it to
+    /// take effect.
+    @discardableResult
+    public func updateUnblockSurrogateRules(_ unblock: Bool) -> Bool {
+        unblockSurrogateRulesLock.withLock {
+            guard _unblockSurrogateRules != unblock else { return false }
+            _unblockSurrogateRules = unblock
+            return true
+        }
     }
 
     open var contentBlockerRulesLists: [ContentBlockerRulesList] {

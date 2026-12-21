@@ -44,14 +44,9 @@ final class SurrogateRedirectionObserverTests: XCTestCase {
         super.tearDown()
     }
 
-    /// Fires `changes` and waits for the observer's main-actor update to run.
-    private func fireChange() async {
+    /// Fires `changes` on the main thread, where the observer handles it straight away.
+    private func fireChange() {
         changes.send()
-        await Task.yield()
-        let flushed = expectation(description: "main queue flushed")
-        DispatchQueue.main.async { flushed.fulfill() }
-        await fulfillment(of: [flushed], timeout: 1)
-        await Task.yield()
     }
 
     func testWhenCreatedThenReportsInitialValue() {
@@ -59,21 +54,21 @@ final class SurrogateRedirectionObserverTests: XCTestCase {
         XCTAssertFalse(observer.isEnabled)
     }
 
-    func testWhenRedirectionTurnsOnAndOffWhileRunningThenEachChangeIsReported() async {
+    func testWhenRedirectionTurnsOnAndOffWhileRunningThenEachChangeIsReported() {
         isEnabled = true
-        await fireChange()
+        fireChange()
         XCTAssertEqual(reported, [false, true])
         XCTAssertTrue(observer.isEnabled)
 
         isEnabled = false
-        await fireChange()
+        fireChange()
         XCTAssertEqual(reported, [false, true, false])
         XCTAssertFalse(observer.isEnabled)
     }
 
-    func testWhenValueIsUnchangedThenNothingIsReported() async {
-        await fireChange()
-        await fireChange()
+    func testWhenValueIsUnchangedThenNothingIsReported() {
+        fireChange()
+        fireChange()
         XCTAssertEqual(reported, [false])
     }
 }

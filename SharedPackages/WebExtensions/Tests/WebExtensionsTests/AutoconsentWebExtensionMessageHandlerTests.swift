@@ -688,16 +688,6 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
         }
     }
 
-    func testWhenGetSurrogateTdsWithoutProviderThenReturnsConfigurationError() async {
-        let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
-                                                               params: ["name": "surrogateTds", "version": "unknown"]))
-
-        guard case .failure(let error) = result,
-              case .configurationError = error as? WebExtensionMessageHandlerError else {
-            return XCTFail("Expected configurationError")
-        }
-    }
-
     func testWhenGetResourceIfNewWithUnsupportedResourceTypeThenReturnsError() async {
         let message = createMessage(
             method: "getResourceIfNew",

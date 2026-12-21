@@ -74,7 +74,7 @@ public final class ReadTabContentBrowserTool: BrowserTool {
         guard let tabID = value["tabId"]?.stringValue, let content = value["content"]?.stringValue else { return .failure(.unavailable) }
         // Documents (PDF) carry bytes, which the contract has no field for.
         if let mimeType = value["mimeType"]?.stringValue, mimeType != AIChatPageContextData.htmlMIMEType {
-            return .failure(.unavailable)
+            return .failure(.unavailableBecause(.excludedPage))
         }
         let clippedContent = BrowserToolOutputLimits.clip(content, to: BrowserToolOutputLimits.content)
         let fullContentLength = value["fullContentLength"]?.intValue ?? 0

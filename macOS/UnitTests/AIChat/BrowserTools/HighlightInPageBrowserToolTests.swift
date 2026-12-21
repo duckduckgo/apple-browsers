@@ -84,7 +84,7 @@ final class HighlightInPageBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["quotes": ["x"]], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.duckAITab)))
     }
 
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {

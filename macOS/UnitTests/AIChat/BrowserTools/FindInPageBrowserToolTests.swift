@@ -142,7 +142,7 @@ final class FindInPageBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["query": "a"], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)))
     }
 
     /// Indexes come from extracted text, never the DOM, so the FE is told to highlight by quotes.

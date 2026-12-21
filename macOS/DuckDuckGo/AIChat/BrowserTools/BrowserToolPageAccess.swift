@@ -62,9 +62,17 @@ enum BrowserToolTargetTab {
         }
         // The chat's own tab too: the sidebar can sit beside Settings or another browser page.
         guard isListed(tab) else {
-            return .failure(.unavailable)
+            return .failure(.unavailableBecause(isDuckAI(tab) ? .duckAITab : .nonWebTab))
         }
         return .resolved(tabID: tabID, collection: collection)
+    }
+
+    private static func isDuckAI(_ tab: AnyTab) -> Bool {
+        switch tab.content {
+        case .aiChat: true
+        case .url(let url, _, _): url.isDuckAIURL
+        default: false
+        }
     }
 
     /// The tabs every tool may act on: web pages other than Duck.ai. Browser pages such as

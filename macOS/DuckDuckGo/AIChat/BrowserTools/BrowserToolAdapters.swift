@@ -128,7 +128,9 @@ private func pageLoader(windowControllersManager: WindowControllersManagerProtoc
             return .failure(failure)
         case .resolved(let tabID, let collection):
             guard let page = await reader.pageContext(forTabID: tabID, in: collection) else {
-                return .failure(.unavailable)
+                let url = BrowserToolTargetTab.actionableTab(withID: tabID, in: collection)?.content.urlForWebView
+                let isExcluded = url.map(AIChatTabMetadata.shouldExcludeFromTabPicker) ?? false
+                return .failure(.unavailableBecause(isExcluded ? .excludedPage : .pageUnreadable))
             }
             return .success(page.withTabId(tabID))
         }

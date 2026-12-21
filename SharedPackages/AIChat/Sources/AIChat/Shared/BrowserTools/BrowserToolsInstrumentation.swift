@@ -34,6 +34,21 @@ public enum BrowserToolPermissionPath: String, Equatable, Sendable {
     case beforePermission = "none"
 }
 
+/// Why a call ended `unavailable`. Raw values are the `unavailable_reason` pixel values.
+public enum BrowserToolUnavailableReason: String, Equatable, Sendable {
+    /// The target tab is Duck.ai.
+    case duckAITab = "duckai_tab"
+    /// The target tab isn't an http(s) page, e.g. Settings or a file.
+    case nonWebTab = "non_web_tab"
+    /// A web page that page context leaves out, e.g. the DuckDuckGo homepage or a PDF.
+    case excludedPage = "excluded_page"
+    /// The page could not be read: no web view, a load or collect timeout, or a script error.
+    case pageUnreadable = "page_unreadable"
+    /// The tool or its parent feature was off, or turned off during the call.
+    case featureOff = "feature_off"
+    case other
+}
+
 /// How a tool call went through the invoker, for instrumentation.
 public struct BrowserToolCallTrace: Equatable, Sendable {
     public var permissionPath: BrowserToolPermissionPath
@@ -41,11 +56,15 @@ public struct BrowserToolCallTrace: Equatable, Sendable {
     public var executionDuration: TimeInterval?
     /// Items in a successful search or list result. Nil for other tools and failed calls.
     public var resultCount: Int?
+    /// Set when the call failed as `unavailable` for a known reason.
+    public var unavailableReason: BrowserToolUnavailableReason?
 
-    public init(permissionPath: BrowserToolPermissionPath = .beforePermission, executionDuration: TimeInterval? = nil, resultCount: Int? = nil) {
+    public init(permissionPath: BrowserToolPermissionPath = .beforePermission, executionDuration: TimeInterval? = nil, resultCount: Int? = nil,
+                unavailableReason: BrowserToolUnavailableReason? = nil) {
         self.permissionPath = permissionPath
         self.executionDuration = executionDuration
         self.resultCount = resultCount
+        self.unavailableReason = unavailableReason
     }
 }
 

@@ -164,7 +164,7 @@
     "m_mac_direct_subscription_tier-options_success": {
         "description": "Fired when subscription tier options are successfully retrieved (direct distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["user_interaction"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "channel", "subscriptionPageOrigin"]
     },
@@ -211,7 +211,7 @@
     "m_mac_store_subscription_tier-options_success": {
         "description": "Fired when subscription tier options are successfully retrieved (App Store distribution)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["user_interaction"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "channel", "subscriptionPageOrigin"]
     },

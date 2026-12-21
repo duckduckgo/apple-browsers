@@ -21,7 +21,6 @@ import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import UIComponents
-import Core
 
 struct SettingsAIExperimentalPickerView: View {
     @Binding var isDuckAISelected: Bool

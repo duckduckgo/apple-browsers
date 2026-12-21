@@ -18,8 +18,8 @@
 //
 
 import AIChat
+import AppTelemetry
 import Combine
-import Core
 import UIKit
 import UniformTypeIdentifiers
 import PixelKit

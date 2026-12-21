@@ -20,7 +20,6 @@
 import Foundation
 import Testing
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 import UIKit
 @testable import DuckDuckGo
 

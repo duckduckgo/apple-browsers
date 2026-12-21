@@ -19,7 +19,7 @@
 
 import UIKit
 import Bookmarks
-import Core
+import AppStatistics
 import Suggestions
 
 extension MainViewController {

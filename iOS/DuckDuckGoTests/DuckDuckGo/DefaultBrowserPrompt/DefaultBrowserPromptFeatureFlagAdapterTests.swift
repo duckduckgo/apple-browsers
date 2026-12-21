@@ -18,7 +18,7 @@
 //
 
 import Testing
-import Core
+import EmbeddedPrivacyConfiguration
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 @testable import DuckDuckGo

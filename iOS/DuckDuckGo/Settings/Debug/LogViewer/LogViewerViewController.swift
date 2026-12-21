@@ -19,7 +19,6 @@
 
 import UIKit
 import OSLog
-import Core
 
 final class LogViewerViewController: UIViewController {
 

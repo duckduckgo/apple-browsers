@@ -19,7 +19,6 @@
 
 import Foundation
 import SwiftUI
-import Core
 import PrivacyConfig
 
 struct ExperimentCohortView: View {

@@ -23,7 +23,9 @@ import FoundationExtensions
 import SwiftUI
 import StoreKit
 import Subscription
-import Core
+import AppEnvironment
+import AppRouting
+import AppTelemetry
 import os.log
 import PrivacyConfig
 import Networking

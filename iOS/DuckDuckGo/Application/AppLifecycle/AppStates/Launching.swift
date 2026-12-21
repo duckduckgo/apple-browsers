@@ -17,8 +17,14 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import AIChat
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserData
+import BrowserPrivacy
+import InstallStatistics
 import DuckAiDataStore
 import HangMetrics
 import Persistence

@@ -21,7 +21,6 @@ import SwiftUI
 import Combine
 import SyncUI_iOS
 import DDGSync
-import Core
 import UniformTypeIdentifiers
 
 extension SyncSettingsViewController {

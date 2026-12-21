@@ -23,7 +23,6 @@ import BrowserServicesKit
 import Bookmarks
 import DDGSync
 @_spi(Testing) import Persistence
-@testable import Core
 import Common
 import FoundationExtensions
 @testable import BrowserServicesKitTestsUtils

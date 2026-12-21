@@ -20,7 +20,7 @@
 import XCTest
 import CoreData
 import Bookmarks
-@testable import Core
+@testable import BrowserDataMigration
 @testable import DuckDuckGo
 
 @MainActor

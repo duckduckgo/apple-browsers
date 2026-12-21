@@ -17,7 +17,10 @@
 //  limitations under the License.
 //
 
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import EmbeddedPrivacyConfiguration
 import XCTest
 @_spi(Testing) import PixelKit
 

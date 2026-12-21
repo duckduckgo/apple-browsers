@@ -20,7 +20,7 @@
 import Foundation
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppStatistics
 
 @MainActor
 final class TabViewModelTests: XCTestCase {

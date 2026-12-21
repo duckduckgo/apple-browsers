@@ -586,6 +586,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case homepageChatSuggestions
 
+    /// Native macOS Settings pages for Duck.ai (Chats, Models, Usage, Shortcuts, Browser Access).
+    case nativeSettings
+
     /// Single Duck.ai menu button in the iPad tabs bar.
     case iPadChromeMenuButton
 

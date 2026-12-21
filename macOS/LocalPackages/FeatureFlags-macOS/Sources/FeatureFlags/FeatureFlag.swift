@@ -541,6 +541,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case aiChatHomepageChatSuggestions
 
+    /// Native macOS Settings pages for Duck.ai (Chats, Models, Usage, Shortcuts, Browser Access).
+    case aiChatNativeSettings
+
     /// Surfaces page read failures to the user instead of attaching nothing silently.
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
     case aiChatPageContextErrors
@@ -1073,6 +1076,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AIChatSubfeature.nativeDataAccess), category: .duckAI)
         case .aiChatHomepageChatSuggestions:
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
+        case .aiChatNativeSettings:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.nativeSettings), category: .duckAI)
         case .aiChatPageContextErrors:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
         case .syncScopedAccessCredentials:

@@ -173,18 +173,6 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertFalse(privacyDisplayStore.hasShown)
     }
 
-    func testLongPressImageFailureRemainsVisibleWhileEditingAndCanBeDismissed() {
-        sut.setEditing(true)
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
-
-        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuAttachFailed)
-        sut.footerVisibilityChanged(visible: [.longPressAttachmentFailure])
-        sut.dismiss(.longPressAttachmentFailure)
-        sut.refresh()
-
-        XCTAssertNil(sut.currentMessage)
-    }
-
     func testEndingVisibleMessageImmediatelyFillsItsSlot() {
         limitsProvider.limits = weeklyUsage(75)
         selectedModel = (id: "claude-opus-4-8", shortName: "Opus 4.8")
@@ -2371,5 +2359,99 @@ final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
         sut.syncVoiceUnavailable(nil)
 
         XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
+    }
+}
+
+@MainActor
+final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
+
+    private var scheduledHides: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+    private var termsUserDefaults: UserDefaults!
+    private var termsSuiteName: String { String(describing: self) + ".terms" }
+    private var sut: UTIFooterController!
+
+    override func setUp() {
+        super.setUp()
+        scheduledHides = []
+        termsUserDefaults = UserDefaults(suiteName: termsSuiteName)
+        termsUserDefaults.removePersistentDomain(forName: termsSuiteName)
+        sut = makeSUT(termsOfServiceStore: nil)
+    }
+
+    override func tearDown() {
+        termsUserDefaults.removePersistentDomain(forName: termsSuiteName)
+        termsUserDefaults = nil
+        sut = nil
+        scheduledHides = []
+        super.tearDown()
+    }
+
+    private func makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore?) -> UTIFooterController {
+        UTIFooterController(viewModel: nil,
+                            termsOfServiceStore: termsOfServiceStore,
+                            createImagePixelFiring: MockCreateImagePixelFiring(),
+                            animator: { $0() },
+                            scheduleVoiceUnavailableHide: { [unowned self] in scheduledHides.append(($0, $1)) })
+    }
+
+    private var shownIDs: [UTIFooterItem.ID] { sut.currentMessages.map(\.id) }
+
+    func testFailureIsATemporaryErrorWithoutCloseButton() {
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+        XCTAssertEqual(sut.currentMessages.first?.type, .error(.temporary))
+        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuAttachFailed)
+        XCTAssertEqual(sut.currentMessage?.isDismissible, false)
+    }
+
+    func testFailureHidesOnItsOwnAfterSixSeconds() {
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+
+        XCTAssertEqual(scheduledHides.map(\.delay), [6])
+
+        scheduledHides.last?.work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testCloseRequestDoesNotEndTheFailure() {
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+        sut.footerVisibilityChanged(visible: [.longPressAttachmentFailure])
+
+        sut.dismiss(.longPressAttachmentFailure)
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+    }
+
+    func testNewestFailureReplacesTheShownOneAndRestartsTheTime() {
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+        sut.showLongPressAttachmentFailure(UserText.linkMenuAttachmentFailed)
+
+        XCTAssertEqual(sut.currentMessage?.title, UserText.linkMenuAttachmentFailed)
+        XCTAssertEqual(scheduledHides.count, 2)
+        XCTAssertTrue(scheduledHides[0].work.isCancelled, "The first hide no longer applies")
+
+        scheduledHides[1].work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testFailureDoesNotReplaceTermsOfService() {
+        sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults))
+        sut.refresh()
+
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+
+        XCTAssertEqual(shownIDs, [.termsConsent])
+    }
+
+    func testClearingTheFailureCancelsItsHide() {
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+
+        sut.clearLongPressAttachmentFailure()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+        XCTAssertTrue(scheduledHides[0].work.isCancelled)
     }
 }

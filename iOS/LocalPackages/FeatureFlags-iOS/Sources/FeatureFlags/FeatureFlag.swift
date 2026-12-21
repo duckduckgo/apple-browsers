@@ -482,9 +482,6 @@ public enum FeatureFlag: String, Sendable {
     /// Used in Debug > UI Test Overrides screen.
     case uiTestExperiment
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1212875994217788?focus=true
-    case genericBackgroundTask
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217244101759199?focus=true
     case tabEvictionOnMemoryWarning
 
@@ -1206,8 +1203,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(PrivacyProSubfeature.onboardingVPNDownloadReasonExperiment), cohortType: OnboardingVPNDownloadReasonExperimentCohort.self)
         case .monthlyFreeTrialExperiment2:
             Config(source: .remoteReleasable(PrivacyProSubfeature.monthlyFreeTrialExperiment2), cohortType: MonthlyFreeTrialExperimentCohort.self)
-        case .genericBackgroundTask:
-            Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.genericBackgroundTask))
         case .tabEvictionOnMemoryWarning:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.tabEvictionOnMemoryWarning), supportsLocalOverriding: true)
         case .webContentFreezeTelemetry:

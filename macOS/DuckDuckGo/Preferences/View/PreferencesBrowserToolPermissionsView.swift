@@ -137,16 +137,7 @@ struct PreferencesBrowserToolPermissionsView: View {
                     TextMenuItemCaption(UserText.browserToolSettingsCaption)
                 }
 
-                PreferencesWebsitePermissionListContainer {
-                    VStack(spacing: 0) {
-                        ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
-                            if index > 0 {
-                                WebsitePermissionListSeparator()
-                            }
-                            BrowserToolPermissionRow(row: row, model: model)
-                        }
-                    }
-                }
+                BrowserToolPermissionList(model: model)
             }
             .id(PreferencesScrollAnchor.browserToolPermissions)
             .onAppear(perform: model.reload)
@@ -156,31 +147,53 @@ struct PreferencesBrowserToolPermissionsView: View {
 
 struct BrowserAccessSection: View {
 
-    @ObservedObject var model: AIChatPreferences
+    @EnvironmentObject var sidebar: PreferencesSidebarModel
+    @StateObject private var model = BrowserToolPermissionsPreferences()
 
     var body: some View {
-        PreferencePaneSection(spacing: 6) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    TextMenuItemHeader(UserText.browserToolSettingsTitle)
-                    TextMenuItemCaption(UserText.browserToolSettingsRowCaption)
+        if !model.rows.isEmpty {
+            PreferencePaneSection(spacing: 6) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextMenuItemHeader(UserText.browserToolSettingsTitle)
+                        TextMenuItemCaption(UserText.browserToolSettingsRowCaption)
+                    }
+                    Spacer()
+                    Button(UserText.browserToolSettingsManage) {
+                        sidebar.isBrowserAccessWindowPresented = true
+                    }
+                    .accessibilityIdentifier("Preferences.AIChat.browserAccess.manage")
                 }
-                Spacer()
-                Button(UserText.browserToolSettingsManage) {
-                    model.isBrowserAccessWindowPresented = true
-                }
-                .accessibilityIdentifier("Preferences.AIChat.browserAccess.manage")
+            }
+            .onAppear(perform: model.reload)
+            .sheet(isPresented: $sidebar.isBrowserAccessWindowPresented) {
+                BrowserAccessWindowView(model: model) { sidebar.isBrowserAccessWindowPresented = false }
             }
         }
-        .sheet(isPresented: $model.isBrowserAccessWindowPresented) {
-            BrowserAccessWindowView { model.isBrowserAccessWindowPresented = false }
+    }
+}
+
+struct BrowserToolPermissionList: View {
+
+    @ObservedObject var model: BrowserToolPermissionsPreferences
+
+    var body: some View {
+        PreferencesWebsitePermissionListContainer {
+            VStack(spacing: 0) {
+                ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 {
+                        WebsitePermissionListSeparator()
+                    }
+                    BrowserToolPermissionRow(row: row, model: model)
+                }
+            }
         }
     }
 }
 
 struct BrowserAccessWindowView: View {
 
-    @StateObject private var model = BrowserToolPermissionsPreferences()
+    @ObservedObject var model: BrowserToolPermissionsPreferences
     let close: () -> Void
 
     var body: some View {
@@ -193,16 +206,7 @@ struct BrowserAccessWindowView: View {
                     .disabled(!model.canResetAll)
                     .accessibilityIdentifier("Preferences.AIChat.browserAccess.resetAll")
             }
-            PreferencesWebsitePermissionListContainer {
-                VStack(spacing: 0) {
-                    ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 {
-                            WebsitePermissionListSeparator()
-                        }
-                        BrowserToolPermissionRow(row: row, model: model)
-                    }
-                }
-            }
+            BrowserToolPermissionList(model: model)
             HStack {
                 Spacer()
                 Button(UserText.doneDialog, action: close)

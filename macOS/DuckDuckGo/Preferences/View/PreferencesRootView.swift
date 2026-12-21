@@ -173,11 +173,6 @@ enum Preferences {
                     // evaluation, so it's already the current value and `onChange` never fires for it.
                     .onReceive(model.$scrollTarget) { anchor in
                         guard let anchor else { return }
-                        if anchor == .browserToolPermissions, model.aiChatPreferences.isNativeSettingsLayout {
-                            model.aiChatPreferences.isBrowserAccessWindowPresented = true
-                            model.resetScrollRequest()
-                            return
-                        }
                         scroll(proxy, to: anchor)
                     }
                 }

@@ -66,7 +66,7 @@ extension Preferences {
                         TextMenuItemCaption(UserText.aiChatShortcutsSectionCaption)
                         AIChatShortcutToggles(model: model, labels: .short)
                     }
-                    BrowserAccessSection(model: model)
+                    BrowserAccessSection()
                 }
                 .visibility(model.shouldShowAIFeatures ? .visible : .gone)
 

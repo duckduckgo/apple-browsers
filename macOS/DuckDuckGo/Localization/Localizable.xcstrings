@@ -30804,6 +30804,30 @@
         }
       }
     },
+    "browser-tool.settings.manage" : {
+      "comment" : "Button in Settings > AI Features that opens the Browser Access window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Manage…"
+          }
+        }
+      }
+    },
+    "browser-tool.settings.row-caption" : {
+      "comment" : "Caption of the Browser Access row in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose what actions Duck.ai can take in the browser."
+          }
+        }
+      }
+    },
     "burn.fireproofing.explanation.message" : {
       "comment" : "Explanation of what Fireproofing site cookies and data means.",
       "localizations" : {

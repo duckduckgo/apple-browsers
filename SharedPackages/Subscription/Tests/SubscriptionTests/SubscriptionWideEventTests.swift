@@ -33,10 +33,11 @@ final class SubscriptionWideEventTests: XCTestCase {
 
         testSuiteName = "\(type(of: self))-\(UUID().uuidString)"
         testDefaults = UserDefaults(suiteName: testSuiteName) ?? .standard
-        setupMockPixelKit()
+        let pixelKit = makeMockPixelKit()
+        let storage = WideEventUserDefaultsStorage(userDefaults: testDefaults)
         wideEvent = WideEvent(
-            useMockRequests: true,
-            storage: WideEventUserDefaultsStorage(userDefaults: testDefaults),
+            storage: storage,
+            sender: DefaultWideEventSender(useMockRequests: true, pixelKitProvider: { pixelKit }, storage: storage),
             featureFlagProvider: MockWideEventFeatureFlagProvider()
         )
         firedPixels.removeAll()
@@ -44,21 +45,19 @@ final class SubscriptionWideEventTests: XCTestCase {
 
     override func tearDown() {
         testDefaults?.removePersistentDomain(forName: testSuiteName)
-        PixelKit.tearDown()
+        wideEvent = nil
 
         super.tearDown()
     }
 
-    private func setupMockPixelKit() {
-        let mockFireRequest: PixelKit.FireRequest = { pixelName, headers, parameters, allowedQueryReservedCharacters, callBackOnMainThread, onComplete in
-            self.firedPixels.append((name: pixelName, parameters: parameters))
-            DispatchQueue.main.async {
-                onComplete(true, nil)
-            }
+    private func makeMockPixelKit() -> PixelKit {
+        let mockFireRequest: PixelKit.FireRequest = { [weak self] pixelName, _, parameters, _, _, onComplete in
+            self?.firedPixels.append((name: pixelName, parameters: parameters))
+            onComplete(true, nil)
         }
 
-        PixelKit.setUp(
-            dryRun: false, // We set a mock `fireRequest` value to ensure no network requests are actually sent
+        return PixelKit(
+            dryRun: false,
             appVersion: "1.0.0",
             source: "test",
             session: "test",
@@ -78,17 +77,9 @@ final class SubscriptionWideEventTests: XCTestCase {
         ])
     }
 
-    private func waitForPixelFired(timeout: TimeInterval = 1.0) {
-        let expectation = XCTestExpectation(description: "Pixel fired")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: timeout)
-    }
-
     // MARK: - Successful Subscription Flow Tests
 
-    func testSuccessfulAppStoreSubscriptionFlow() throws {
+    func testSuccessfulAppStoreSubscriptionFlow() async throws {
         XCTAssertEqual(SubscriptionPurchaseWideEventData.metadata.version, "1.2.0")
 
         let subscriptionData = SubscriptionPurchaseWideEventData(
@@ -126,18 +117,12 @@ final class SubscriptionWideEventTests: XCTestCase {
         wideEvent.updateFlow(flow2)
 
         // Complete the flow successfully
-        let expectation = XCTestExpectation(description: "Pixel fired")
-        let finalData = wideEvent.getFlowData(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id)!
-        wideEvent.completeFlow(finalData, status: .success) { success, error in
-            XCTAssertTrue(success)
-            XCTAssertNil(error)
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
+        let finalData = try XCTUnwrap(wideEvent.getFlowData(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id))
+        let success = try await wideEvent.completeFlow(finalData, status: .success)
+        XCTAssertTrue(success)
 
         XCTAssert(firedPixels.count >= 1 && firedPixels.count <= 2)
-        let firedPixel = firedPixels[0]
+        let firedPixel = try XCTUnwrap(firedPixels.first)
         XCTAssertTrue(firedPixel.name.contains("wide_subscription_purchase"))
 
         let params = firedPixel.parameters
@@ -161,7 +146,7 @@ final class SubscriptionWideEventTests: XCTestCase {
         XCTAssertEqual(wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self).count, 0)
     }
 
-    func testSuccessfulStripeSubscriptionFlow() throws {
+    func testSuccessfulStripeSubscriptionFlow() async throws {
         let subscriptionData = SubscriptionPurchaseWideEventData(
             purchasePlatform: .stripe,
             subscriptionIdentifier: "ddg.privacy.pro.yearly.renews.us",
@@ -182,17 +167,12 @@ final class SubscriptionWideEventTests: XCTestCase {
         flow.activateAccountDuration = WideEvent.MeasuredInterval(start: Date(), end: Date())
         wideEvent.updateFlow(flow)
 
-        let expectation = XCTestExpectation(description: "Pixel fired")
-        wideEvent.completeFlow(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id, status: .success) { success, error in
-            XCTAssertTrue(success)
-            XCTAssertNil(error)
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
+        let finalData = try XCTUnwrap(wideEvent.getFlowData(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id))
+        let success = try await wideEvent.completeFlow(finalData, status: .success)
+        XCTAssertTrue(success)
 
         XCTAssert(firedPixels.count >= 1 && firedPixels.count <= 2)
-        let params = firedPixels[0].parameters
+        let params = try XCTUnwrap(firedPixels.first).parameters
         XCTAssertEqual(params["feature.data.ext.purchase_platform"], "stripe")
         XCTAssertEqual(params["feature.data.ext.free_trial_eligible"], "false")
         XCTAssertEqual(params["feature.data.ext.entry_point"], "duck_ai")
@@ -202,7 +182,7 @@ final class SubscriptionWideEventTests: XCTestCase {
 
     // MARK: - Failed Subscription Flow Tests
 
-    func testFailedSubscriptionFlowAccountCreation() throws {
+    func testFailedSubscriptionFlowAccountCreation() async throws {
         let subscriptionData = SubscriptionPurchaseWideEventData(
             purchasePlatform: .appStore,
             subscriptionIdentifier: "ddg.privacy.pro.monthly.renews.us",
@@ -226,17 +206,12 @@ final class SubscriptionWideEventTests: XCTestCase {
         wideEvent.updateFlow(f1) // 8s -> 10000 bucket
 
         // Complete the failed flow
-        let expectation = XCTestExpectation(description: "Pixel fired")
-        wideEvent.completeFlow(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id, status: .failure) { success, error in
-            XCTAssertTrue(success)
-            XCTAssertNil(error)
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
+        let finalData = try XCTUnwrap(wideEvent.getFlowData(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id))
+        let success = try await wideEvent.completeFlow(finalData, status: .failure)
+        XCTAssertTrue(success)
 
         XCTAssert(firedPixels.count >= 1 && firedPixels.count <= 2)
-        let params = firedPixels[0].parameters
+        let params = try XCTUnwrap(firedPixels.first).parameters
 
         XCTAssertEqual(params["feature.status"], "FAILURE")
         XCTAssertEqual(params["feature.data.ext.failing_step"], "ACCOUNT_CREATE")
@@ -251,7 +226,7 @@ final class SubscriptionWideEventTests: XCTestCase {
         XCTAssertEqual(params["feature.data.ext.account_creation_latency_ms_bucketed"], "10000") // Bucketed from 8000
     }
 
-    func testFailedSubscriptionFlowStoreKitPurchase() throws {
+    func testFailedSubscriptionFlowStoreKitPurchase() async throws {
         let subscriptionData = SubscriptionPurchaseWideEventData(
             purchasePlatform: .appStore,
             subscriptionIdentifier: "ddg.privacy.pro.monthly.renews.us",
@@ -274,17 +249,12 @@ final class SubscriptionWideEventTests: XCTestCase {
         f2.completePurchaseDuration = WideEvent.MeasuredInterval(start: Date(timeIntervalSince1970: 0), end: Date(timeIntervalSince1970: 15))
         wideEvent.updateFlow(f2) // 15s -> 30000
 
-        let expectation = XCTestExpectation(description: "Pixel fired")
-        wideEvent.completeFlow(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id, status: .failure) { success, error in
-            XCTAssertTrue(success)
-            XCTAssertNil(error)
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
+        let finalData = try XCTUnwrap(wideEvent.getFlowData(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id))
+        let success = try await wideEvent.completeFlow(finalData, status: .failure)
+        XCTAssertTrue(success)
 
         XCTAssert(firedPixels.count >= 1 && firedPixels.count <= 2)
-        let params = firedPixels[0].parameters
+        let params = try XCTUnwrap(firedPixels.first).parameters
 
         XCTAssertEqual(params["feature.status"], "FAILURE")
         XCTAssertEqual(params["feature.data.ext.failing_step"], "ACCOUNT_PAYMENT")
@@ -298,7 +268,7 @@ final class SubscriptionWideEventTests: XCTestCase {
 
     // MARK: - Cancelled/Timeout Flow Tests
 
-    func testCancelledSubscriptionFlow() throws {
+    func testCancelledSubscriptionFlow() async throws {
         let subscriptionData = SubscriptionPurchaseWideEventData(
             purchasePlatform: .appStore,
             subscriptionIdentifier: "ddg.privacy.pro.monthly.renews.us",
@@ -312,17 +282,12 @@ final class SubscriptionWideEventTests: XCTestCase {
         c1.createAccountDuration = WideEvent.MeasuredInterval(start: Date(timeIntervalSince1970: 0), end: Date(timeIntervalSince1970: 2)) // 2s -> 5000
         wideEvent.updateFlow(c1)
 
-        let expectation = XCTestExpectation(description: "Pixel fired")
-        wideEvent.completeFlow(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id, status: .cancelled) { success, error in
-            XCTAssertTrue(success)
-            XCTAssertNil(error)
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
+        let finalData = try XCTUnwrap(wideEvent.getFlowData(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id))
+        let success = try await wideEvent.completeFlow(finalData, status: .cancelled)
+        XCTAssertTrue(success)
 
         XCTAssert(firedPixels.count >= 1 && firedPixels.count <= 2)
-        let params = firedPixels[0].parameters
+        let params = try XCTUnwrap(firedPixels.first).parameters
         XCTAssertEqual(params["feature.status"], "CANCELLED")
         XCTAssertEqual(params["feature.data.ext.purchase_platform"], "app_store")
         XCTAssertEqual(params["feature.data.ext.account_creation_latency_ms_bucketed"], "5000")
@@ -330,7 +295,7 @@ final class SubscriptionWideEventTests: XCTestCase {
         XCTAssertNil(params["feature.data.ext.failing_step"])
     }
 
-    func testTimeoutSubscriptionFlow() throws {
+    func testTimeoutSubscriptionFlow() async throws {
         let subscriptionData = SubscriptionPurchaseWideEventData(
             purchasePlatform: .stripe,
             subscriptionIdentifier: "ddg.privacy.pro.yearly.renews.us",
@@ -346,17 +311,12 @@ final class SubscriptionWideEventTests: XCTestCase {
         t.activateAccountDuration = WideEvent.MeasuredInterval(start: Date(timeIntervalSince1970: 20), end: Date(timeIntervalSince1970: 85)) // 65s -> 60000
         wideEvent.updateFlow(t)
 
-        let expectation = XCTestExpectation(description: "Pixel fired")
-        wideEvent.completeFlow(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id, status: .unknown(reason: "activation_timeout")) { success, error in
-            XCTAssertTrue(success)
-            XCTAssertNil(error)
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
+        let finalData = try XCTUnwrap(wideEvent.getFlowData(SubscriptionPurchaseWideEventData.self, globalID: subscriptionData.globalData.id))
+        let success = try await wideEvent.completeFlow(finalData, status: .unknown(reason: "activation_timeout"))
+        XCTAssertTrue(success)
 
         XCTAssert(firedPixels.count >= 1 && firedPixels.count <= 2)
-        let params = firedPixels[0].parameters
+        let params = try XCTUnwrap(firedPixels.first).parameters
         XCTAssertEqual(params["feature.status"], "UNKNOWN")
         XCTAssertEqual(params["feature.data.ext.status_reason"], "activation_timeout")
         XCTAssertEqual(params["feature.data.ext.account_activation_latency_ms_bucketed"], "300000") // Max bucket

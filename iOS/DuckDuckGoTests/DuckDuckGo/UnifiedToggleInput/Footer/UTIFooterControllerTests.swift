@@ -2442,20 +2442,20 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
         XCTAssertTrue(shownIDs.isEmpty)
     }
 
-    func testFailureRaisedUnderTermsOfServiceIsDroppedAndNeverShowsLater() {
+    func testFailureStacksUnderTermsOfServiceWithoutReplacingIt() {
         sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults))
         sut.refresh()
         sut.footerVisibilityChanged(visible: shownIDs)
 
         showFailure()
 
+        XCTAssertEqual(shownIDs, [.termsConsent, .longPressAttachmentFailure])
+        XCTAssertEqual(sut.currentMessages.last?.message.isDismissible, false)
+        XCTAssertEqual(scheduledHides.map(\.delay), [6], "The time starts once the error is on screen")
+
+        scheduledHides[0].work.perform()
+
         XCTAssertEqual(shownIDs, [.termsConsent])
-
-        XCTAssertTrue(sut.acceptTermsIfDisclaimerShown())
-        sut.footerVisibilityChanged(visible: shownIDs)
-
-        XCTAssertFalse(shownIDs.contains(.longPressAttachmentFailure), "An old failure must not show after an unrelated send")
-        XCTAssertTrue(scheduledHides.isEmpty)
     }
 
     func testTimeStartsOnlyOnceTheErrorIsOnScreen() {

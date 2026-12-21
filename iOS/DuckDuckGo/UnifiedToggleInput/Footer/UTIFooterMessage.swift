@@ -50,6 +50,7 @@ struct UTIFooterItem: Equatable, Identifiable {
     enum ID: Int, CaseIterable {
         case termsConsent
         case attachmentError
+        case longPressAttachmentFailure
         case outOfUsage
         case attachmentPrivacy
         case promptTooLong
@@ -60,7 +61,6 @@ struct UTIFooterItem: Equatable, Identifiable {
         case highUsage
         case defaultModelNudge
         case multiTabPromotion
-        case longPressAttachmentFailure
 
         var type: MessageType {
             switch self {

@@ -305,16 +305,11 @@ final class UTIFooterController {
     }
 
     /// A temporary error: nothing was attached, so it ends on its own and the newest failure restarts the time.
-    /// A required notice always wins over it, so a failure raised under one is dropped rather than shown later.
+    /// It never replaces a required notice: it stacks under it instead, like the attachment error slot.
     /// The time starts once the error is on screen, so it does not run out while hidden.
     func showLongPressAttachmentFailure(_ message: String) {
         longPressAttachmentFailureHide?.cancel()
         longPressAttachmentFailureHide = nil
-        let requiredNoticeHoldsFooter = applicableMessages().contains { if case .required = $0.type { true } else { false } }
-        guard !requiredNoticeHoldsFooter else {
-            clearLongPressAttachmentFailure()
-            return
-        }
         if longPressAttachmentFailure != message {
             longPressAttachmentFailure = message
             applyCurrentState()
@@ -575,7 +570,16 @@ final class UTIFooterController {
         if multiTabPromotion?.isPresented == true {
             items.append(.init(id: .multiTabPromotion, message: mapper.multiTabPromotionMessage()))
         }
-        return appendingAttachmentError(to: items)
+        return appendingAttachmentError(to: stackingLongPressAttachmentFailure(in: items))
+    }
+
+    /// The long-press failure stacks under a required notice instead of being hidden by it.
+    private func stackingLongPressAttachmentFailure(in items: [UTIFooterItem]) -> [UTIFooterItem] {
+        guard items.contains(where: { if case .required = $0.type { true } else { false } }) else { return items }
+        return items.map { item in
+            guard item.id == .longPressAttachmentFailure else { return item }
+            return UTIFooterItem(id: item.id, message: item.message, type: .required(blocksSend: false))
+        }
     }
 
     private func appendingAttachmentError(to items: [UTIFooterItem]) -> [UTIFooterItem] {

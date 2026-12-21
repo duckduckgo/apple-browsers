@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppTelemetry
 import PixelKit
 
 enum AppEvent {

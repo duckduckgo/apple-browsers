@@ -22,7 +22,8 @@ import Common
 import FoundationExtensions
 import DataBrokerProtectionCore
 import DataBrokerProtection_iOS
-import Core
+import AppStatistics
+import BrowserPrivacy
 import Subscription
 import PixelKit
 import BrowserServicesKit

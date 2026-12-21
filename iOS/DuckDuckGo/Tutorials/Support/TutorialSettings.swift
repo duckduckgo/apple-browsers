@@ -18,7 +18,8 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
+import AppStatistics
 import Onboarding
 
 protocol TutorialSettings: AnyObject {

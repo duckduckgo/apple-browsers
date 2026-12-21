@@ -853,7 +853,8 @@
                 "type": "string",
                 "description": "The funnel that led to the plan change flow",
                 "pattern": "^funnel_"
-            }
+            },
+            "channel"
         ]
     },
     // Defined in https://app.asana.com/1/137249556945/project/72649045549333/task/1211468169482228?focus=true

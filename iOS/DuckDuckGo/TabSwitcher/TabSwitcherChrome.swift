@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 
 /// Callbacks the tab switcher chrome invokes in response to user interaction.
 /// The view controller owns the behaviour; the chrome only owns presentation.

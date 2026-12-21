@@ -18,7 +18,7 @@
 //
 
 import Combine
-import Core
+import BrowserUtilities
 import Foundation
 
 /// Bridges `UnifiedToggleInput` state to `SwitchBarHandling` so `SwitchBarTextEntryView`

@@ -18,8 +18,9 @@
 //
 
 import AIChat
+import AppTelemetry
+import BrowserPrivacy
 import Combine
-import Core
 @_spi(Testing) import PixelKit
 import UIKit
 import XCTest

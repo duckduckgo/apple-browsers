@@ -18,7 +18,12 @@
 //
 
 
-import Core
+import UIKit
+import Foundation
+import AppEnvironment
+import AppStatistics
+import BrowserDataMigration
+import BrowserUtilities
 import Subscription
 import Common
 import FoundationExtensions

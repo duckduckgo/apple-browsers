@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 
 protocol BookmarkDetailsCellDelegate: AnyObject {
     func bookmarkDetailsCellDelegate(_ cell: BookmarkDetailsCell, textFieldDidChangeWithTitleText titleText: String?, urlText: String?)

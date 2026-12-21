@@ -22,7 +22,10 @@ import AIChat
 import class UIKit.UIDevice
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import Foundation
 import Onboarding
 import Persistence
@@ -292,6 +295,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     func continueAfterRestoreAction() {
         switch returningUserIntroRouting() {
         case .quickSetup:
+            pixelReporter.measureStartOnboardingCTAAction()
             showQuickSetupAction()
         case .legacy:
             startOnboardingAction(isResumingOnboarding: false)
@@ -299,6 +303,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func confirmQuickSetupAction() {
+        pixelReporter.measureQuickSetupStartBrowsing(quickSetupViewModel.startBrowsingSelection)
         onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: quickSetupViewModel.enablesAIChatSearchInput)
         tutorialSettings.hasSkippedOnboarding = true
         OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
@@ -866,7 +871,7 @@ private extension OnboardingIntroViewModel {
         case .subscriptionReminderDialog:
             pixelReporter.measureSubscriptionReminderImpression()
         case .quickSetupDialog:
-            break
+            pixelReporter.measureQuickSetupImpression()
         }
     }
 

@@ -21,7 +21,7 @@ import XCTest
 import DDGSync
 import Combine
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppEnvironment
 
 final class SyncErrorHandlerTests: XCTestCase {
 

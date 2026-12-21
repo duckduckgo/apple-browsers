@@ -18,7 +18,8 @@
 //
 
 import SwiftUI
-import Core
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import FeatureFlags_iOS
 

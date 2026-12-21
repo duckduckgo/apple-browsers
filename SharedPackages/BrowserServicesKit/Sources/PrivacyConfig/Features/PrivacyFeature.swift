@@ -224,7 +224,7 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// Shows the browser colour picker in the onboarding customization step.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
-    case onboardingBrowserColorExperiment
+    case onboardingThemeVariantExperiment
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat

@@ -92,13 +92,6 @@
     {
       "target" : {
         "containerPath" : "container:",
-        "identifier" : "SyncDataProvidersTests",
-        "name" : "SyncDataProvidersTests"
-      }
-    },
-    {
-      "target" : {
-        "containerPath" : "container:",
         "identifier" : "DuckPlayerTests",
         "name" : "DuckPlayerTests"
       }

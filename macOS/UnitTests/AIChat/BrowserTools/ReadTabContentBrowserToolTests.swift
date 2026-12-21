@@ -142,13 +142,40 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         XCTAssertEqual(badTabID, .failure(.invalidArguments))
     }
 
-    func testWhenNoPageContextCanBeReadThenCallIsUnavailableAsPageUnreadable() async {
-        let (tool, context, _) = make()
-        reader.pageContext = nil
+    func testWhenThePageCannotBeReadThenCallIsUnavailableWithTheExtractionReason() async {
+        let expected: [(PageContextExtractionOutcome.FailureReason, BrowserToolUnavailableReason)] = [
+            (.noWebView, .suspended),
+            (.tabEvicted, .suspended),
+            (.timeout, .pageTimeout),
+            (.scriptError, .scriptError),
+            (.deserializeFailed, .scriptError),
+            (.documentUnavailable, .pageUnreadable)
+        ]
+        for (failure, reason) in expected {
+            let (tool, context, _) = make()
+            reader.pageContext = nil
+            reader.failure = failure
 
-        let result = await tool.execute(arguments: [:], context: context)
+            let result = await tool.execute(arguments: [:], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)))
+            XCTAssertEqual(result, .failure(.unavailableBecause(reason)), "\(failure)")
+        }
+    }
+
+    func testWhenTheChatsWindowIsGoneThenCallIsUnavailableAsNoWindow() async {
+        let (tool, ownerContext, _) = make()
+        let context = BrowserToolCallContext(ownerTabID: ownerContext.ownerTabID, ownerWindowToken: nil, isBurner: false)
+
+        let result = await tool.execute(arguments: nil, context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
+        XCTAssertNil(reader.requestedTabID)
+    }
+
+    func testWhenTheResultLacksContentThenTheClientResultIsUnavailableAsInvalidOutput() {
+        let (tool, _, _) = make()
+
+        XCTAssertEqual(tool.clientToolResult(from: ["tabId": "t"]), .failure(.unavailableBecause(.invalidOutput)))
     }
 
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {

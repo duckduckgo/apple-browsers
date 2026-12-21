@@ -113,8 +113,10 @@ struct BrowserToolsPixelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("An unavailable call carries its reason, other when none was traced", .timeLimit(.minutes(1)),
-          arguments: zip([BrowserToolUnavailableReason.duckAITab, .nonWebTab, .excludedPage, .pageUnreadable, .featureOff, .other, nil],
-                         ["duckai_tab", "non_web_tab", "excluded_page", "page_unreadable", "feature_off", "other", "other"]))
+          arguments: zip([BrowserToolUnavailableReason.duckAITab, .nonWebTab, .excludedPage, .suspended, .pageTimeout, .scriptError, .pageUnreadable,
+                          .featureOff, .noWindow, .storeUnavailable, .openFailed, .findBarOpen, .ownTab, .invalidOutput, .other, nil],
+                         ["duckai_tab", "non_web_tab", "excluded_page", "suspended", "page_timeout", "script_error", "page_unreadable",
+                          "feature_off", "no_window", "store_unavailable", "open_failed", "find_bar_open", "own_tab", "invalid_output", "other", "other"]))
     func unavailableCallCarriesItsReason(reason: BrowserToolUnavailableReason?, expected: String) {
         instrumentation.toolCallDidFinish(tool: "readTabContent", response: .failure(callId: "call", error: .unavailable),
                                           trace: BrowserToolCallTrace(permissionPath: .chat, executionDuration: 0.01, unavailableReason: reason))

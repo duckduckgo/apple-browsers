@@ -85,7 +85,7 @@ extension CloseTabsBrowserTool {
         self.init(prepareBatch: { requestedIDs, context in
             guard let token = context.ownerWindowToken,
                   let collection = AIChatTabPickerSource.tabCollectionViewModel(forWindowToken: token, in: windowControllersManager) else {
-                return .failure(.unavailable)
+                return .failure(.unavailableBecause(.noWindow))
             }
             guard let tabs = BrowserToolTargetTab.actionableTabs(withIDs: requestedIDs, ownerTabID: context.ownerTabID, in: collection) else {
                 return .failure(.notFound)
@@ -127,13 +127,26 @@ private func pageLoader(windowControllersManager: WindowControllersManagerProtoc
         case .failure(let failure):
             return .failure(failure)
         case .resolved(let tabID, let collection):
-            guard let page = await reader.pageContext(forTabID: tabID, in: collection) else {
+            switch await reader.pageContext(forTabID: tabID, in: collection) {
+            case .read(let page), .tooLarge(let page):
+                return .success(page.withTabId(tabID))
+            case .failed(let reason):
                 let url = BrowserToolTargetTab.actionableTab(withID: tabID, in: collection)?.content.urlForWebView
+                // An excluded page fails as `tabEvicted`, so the URL decides first.
                 let isExcluded = url.map(AIChatTabMetadata.shouldExcludeFromTabPicker) ?? false
-                return .failure(.unavailableBecause(isExcluded ? .excludedPage : .pageUnreadable))
+                return .failure(.unavailableBecause(isExcluded ? .excludedPage : unavailableReason(for: reason)))
             }
-            return .success(page.withTabId(tabID))
         }
+    }
+}
+
+private func unavailableReason(for failure: PageContextExtractionOutcome.FailureReason) -> BrowserToolUnavailableReason {
+    switch failure {
+    case .noWebView, .tabEvicted: .suspended
+    // shortcut: one value for the load wait and the collect, which both fail as `.timeout`; split it there to tell them apart.
+    case .timeout: .pageTimeout
+    case .scriptError, .deserializeFailed: .scriptError
+    default: .pageUnreadable
     }
 }
 

@@ -42,10 +42,28 @@ public enum BrowserToolUnavailableReason: String, Equatable, Sendable {
     case nonWebTab = "non_web_tab"
     /// A web page that page context leaves out, e.g. the DuckDuckGo homepage or a PDF.
     case excludedPage = "excluded_page"
-    /// The page could not be read: no web view, a load or collect timeout, or a script error.
+    /// The tab has no live web view: suspended, or released before it could be read.
+    case suspended
+    /// The page didn't finish loading, or its content wasn't collected, in time.
+    case pageTimeout = "page_timeout"
+    /// The page-context script failed or returned content that didn't decode.
+    case scriptError = "script_error"
+    /// The page could not be read for any other reason.
     case pageUnreadable = "page_unreadable"
     /// The tool or its parent feature was off, or turned off during the call.
     case featureOff = "feature_off"
+    /// The chat's window was not found.
+    case noWindow = "no_window"
+    /// History, bookmarks or downloads could not be read.
+    case storeUnavailable = "store_unavailable"
+    /// The new tab could not be opened.
+    case openFailed = "open_failed"
+    /// The find bar is open in the tab, so highlighting would take over the user's search.
+    case findBarOpen = "find_bar_open"
+    /// The call would close the chat's own tab.
+    case ownTab = "own_tab"
+    /// The tool's result was missing fields or could not be encoded.
+    case invalidOutput = "invalid_output"
     case other
 }
 

@@ -136,13 +136,14 @@ final class FindInPageBrowserToolTests: XCTestCase {
         XCTAssertEqual(result, .failure(.notFound))
     }
 
-    func testWhenNoPageContextCanBeReadThenCallIsUnavailable() async {
+    func testWhenThePageTimesOutThenCallIsUnavailableAsPageTimeout() async {
         let (tool, context) = make()
         reader.pageContext = nil
+        reader.failure = .timeout
 
         let result = await tool.execute(arguments: ["query": "a"], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.pageTimeout)))
     }
 
     /// Indexes come from extracted text, never the DOM, so the FE is told to highlight by quotes.
@@ -198,10 +199,12 @@ final class FindInPageBrowserToolTests: XCTestCase {
 
 final class StubPageContentReader: BrowserToolPageContentReading {
     var pageContext: AIChatPageContextData?
+    /// Why the read fails when `pageContext` is nil.
+    var failure: PageContextExtractionOutcome.FailureReason = .tabEvicted
     private(set) var requestedTabID: TabIdentifier?
 
-    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextData? {
+    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextRead {
         requestedTabID = tabID
-        return pageContext
+        return pageContext.map { .read($0) } ?? .failed(failure)
     }
 }

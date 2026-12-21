@@ -55,7 +55,7 @@ enum BrowserToolTargetTab {
         guard let token = context.ownerWindowToken,
               let collection = AIChatTabPickerSource.tabCollectionViewModel(forWindowToken: token,
                                                                            in: windowControllersManager) else {
-            return .failure(.unavailable)
+            return .failure(.unavailableBecause(.noWindow))
         }
         guard let tab = tab(withID: tabID, in: collection) else {
             return .failure(.notFound)
@@ -117,7 +117,7 @@ enum BrowserToolTargetTab {
 /// Page text for the read and find tools, behind a seam so the tools are testable without a web view.
 @MainActor
 protocol BrowserToolPageContentReading: AnyObject {
-    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextData?
+    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextRead
 }
 
 @MainActor
@@ -129,8 +129,8 @@ final class BrowserToolPageContentReader: BrowserToolPageContentReading {
         self.windowControllersManager = windowControllersManager
     }
 
-    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextData? {
-        await AIChatUserScriptHandler.extractPageContext(forTabId: tabID, origin: collection, in: windowControllersManager)
+    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextRead {
+        await AIChatUserScriptHandler.readPageContext(forTabId: tabID, origin: collection, in: windowControllersManager)
     }
 }
 

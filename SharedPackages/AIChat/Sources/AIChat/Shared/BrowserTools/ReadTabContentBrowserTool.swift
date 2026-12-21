@@ -59,7 +59,7 @@ public final class ReadTabContentBrowserTool: BrowserTool {
         }
 
         guard let payload = Self.jsonValue(for: pageContext) else {
-            return .failure(.unavailable)
+            return .failure(.unavailableBecause(.invalidOutput))
         }
         return .success(payload)
     }
@@ -71,7 +71,7 @@ public final class ReadTabContentBrowserTool: BrowserTool {
     }
 
     public func clientToolResult(from value: JSONValue) -> BrowserToolResult {
-        guard let tabID = value["tabId"]?.stringValue, let content = value["content"]?.stringValue else { return .failure(.unavailable) }
+        guard let tabID = value["tabId"]?.stringValue, let content = value["content"]?.stringValue else { return .failure(.unavailableBecause(.invalidOutput)) }
         // Documents (PDF) carry bytes, which the contract has no field for.
         if let mimeType = value["mimeType"]?.stringValue, mimeType != AIChatPageContextData.htmlMIMEType {
             return .failure(.unavailableBecause(.excludedPage))

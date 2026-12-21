@@ -99,7 +99,6 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          downloadManager: DownloadManaging = AppDependencyProvider.shared.downloadManager,
          keyValueStore: KeyValueStoring = UserDefaults.standard,
          appSettings: AppSettings = AppDependencyProvider.shared.appSettings,
-         dataClearingCapability: DataClearingCapable = DataClearingCapability.create(using: AppDependencyProvider.shared.featureFlagger),
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          pixelFiring: PixelFiring? = PixelKit.shared,
          browsingMode: BrowsingMode,
@@ -120,21 +119,18 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
             self.onOpenSettings = nil
         }
 
-        let isRefinementsEnabled = dataClearingCapability.isFireButtonRefinementsEnabled
         let isSingleChatConfirmation = Self.isSingleChatConfirmation(fireContext: fireContext,
-                                                                     isRefinementsEnabled: isRefinementsEnabled,
                                                                      tabViewModel: tabViewModel)
         let showDeleteAllOnlyForSingleTab = Self.showDeleteAllOnlyForSingleTab(fireContext: fireContext,
                                                                                isSingleTab: isSingleTab,
-                                                                               isSingleChatConfirmation: isSingleChatConfirmation,
-                                                                               tabViewModel: tabViewModel)
+                                                                               isSingleChatConfirmation: isSingleChatConfirmation)
 
         self.headerTitle = Self.computeHeaderTitle(fireContext: fireContext,
                                                    isSingleChatConfirmation: isSingleChatConfirmation,
                                                    showDeleteAllOnlyForSingleTab: showDeleteAllOnlyForSingleTab,
                                                    browsingMode: browsingMode,
                                                    appSettings: appSettings)
-        self.showAnimation = !(isRefinementsEnabled && appSettings.currentFireButtonAnimation == .none)
+        self.showAnimation = appSettings.currentFireButtonAnimation != .none
         let confirmationUI: FireRequest.ConfirmationUI?
         let startsBeforeDismissal: Bool
         switch fireContext {
@@ -162,7 +158,6 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                         tabViewModel: tabViewModel,
                                         browsingMode: browsingMode,
                                         source: source,
-                                        isRefinementsEnabled: isRefinementsEnabled,
                                         isSingleChatConfirmation: isSingleChatConfirmation,
                                         showDeleteAllOnlyForSingleTab: showDeleteAllOnlyForSingleTab,
                                         onConfirm: onButtonConfirm,
@@ -188,10 +183,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                              source: source,
                                              browsingMode: browsingMode,
                                              showsChatsNotDeletedNotice: showsChatsNotDeletedNotice,
-                                             isSingleChatConfirmation: isSingleChatConfirmation,
                                              downloadManager: downloadManager,
-                                             keyValueStore: keyValueStore,
-                                             appSettings: appSettings)
+                                             keyValueStore: keyValueStore)
     }
 
     // MARK: - Public Functions
@@ -215,9 +208,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     }
 
     /// Returns `true` when the dialog should show only a single chat-delete button
-    /// (contextual chat deletion, or AI tab with refinements enabled).
+    /// (contextual chat deletion, or an AI tab).
     private static func isSingleChatConfirmation(fireContext: FireContext,
-                                                 isRefinementsEnabled: Bool,
                                                  tabViewModel: TabViewModel?) -> Bool {
         switch fireContext {
         case .contextualChat:
@@ -226,10 +218,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
             return true
         case .deleteChats:
             return true
-        case .singleTab:
+        case .singleTab, .duckAIOnboarding, .default:
             return tabViewModel?.tab.isAITab == true
-        case .duckAIOnboarding, .default:
-            return isRefinementsEnabled && tabViewModel?.tab.isAITab == true
         }
     }
 
@@ -238,26 +228,24 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     /// only "Delete All" is shown.
     private static func showDeleteAllOnlyForSingleTab(fireContext: FireContext,
                                                       isSingleTab: Bool,
-                                                      isSingleChatConfirmation: Bool,
-                                                      tabViewModel: TabViewModel?) -> Bool {
+                                                      isSingleChatConfirmation: Bool) -> Bool {
         guard case .default = fireContext else { return false }
         guard isSingleTab else { return false }
         // Never override the Duck.ai single-chat confirmation.
-        return !isSingleChatConfirmation && tabViewModel?.tab.isAITab != true
+        return !isSingleChatConfirmation
     }
 
     /// Builds the ordered list of action buttons for the confirmation sheet.
     ///
     /// - Contextual chat: single "Delete Chat" button
     /// - Duck.ai fire onboarding: single "Delete Chat" button (primary) for AI tabs only
-    /// - AI tab + refinements: single "Delete This Chat" (tab-scoped)
-    /// - Normal tab + refinements: "Delete This Tab" (primary) then "Delete All" (secondary)
-    /// - Default: "Delete All" (primary), optionally "Delete This Tab" (secondary) if tab supports history
+    /// - AI tab: single "Delete This Chat" (tab-scoped)
+    /// - Tab that supports history: "Delete This Tab" (primary) then "Delete All" (secondary)
+    /// - Otherwise: "Delete All" only
     private static func makeButtons(fireContext: FireContext,
                                     tabViewModel: TabViewModel?,
                                     browsingMode: BrowsingMode,
                                     source: FireRequest.Source,
-                                    isRefinementsEnabled: Bool,
                                     isSingleChatConfirmation: Bool,
                                     showDeleteAllOnlyForSingleTab: Bool,
                                     onConfirm: @escaping (FireRequest) -> Void,
@@ -309,7 +297,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
             break
         }
 
-        // AI tab + refinements: single "Delete This Chat" (tab-scoped burn)
+        // AI tab: single "Delete This Chat" (tab-scoped burn)
         if isSingleChatConfirmation {
             return [FireConfirmationButton(title: UserText.scopedFireConfirmationDeleteThisChatButton,
                                style: .primary,
@@ -329,8 +317,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
         let canBurnTab = tabViewModel?.tab.supportsTabHistory == true
 
-        // Refinements enabled: "Delete This Tab" (primary) then "Delete All" (secondary)
-        if isRefinementsEnabled && canBurnTab {
+        // "Delete This Tab" (primary) then "Delete All" (secondary)
+        if canBurnTab {
             return [
                 FireConfirmationButton(title: UserText.scopedFireConfirmationDeleteThisTabButton,
                            style: .primary,
@@ -343,18 +331,10 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
             ]
         }
 
-        // Default: "Delete All" (primary), optionally "Delete This Tab" (secondary)
-        var buttons = [FireConfirmationButton(title: UserText.scopedFireConfirmationDeleteAllButton,
-                                  style: .primary,
-                                  action: deleteAllAction,
-                                  accessibilityIdentifier: AccessibilityIdentifiers.deleteAll)]
-        if canBurnTab {
-            buttons.append(FireConfirmationButton(title: UserText.scopedFireConfirmationDeleteThisTabButton,
-                                      style: .secondary,
-                                      action: { burnTab(tabViewModel: tabViewModel, source: source, onConfirm: onConfirm) },
-                                      accessibilityIdentifier: AccessibilityIdentifiers.thisTab))
-        }
-        return buttons
+        return [FireConfirmationButton(title: UserText.scopedFireConfirmationDeleteAllButton,
+                                       style: .primary,
+                                       action: deleteAllAction,
+                                       accessibilityIdentifier: AccessibilityIdentifiers.deleteAll)]
     }
 
     private static func burnAll(browsingMode: BrowsingMode, source: FireRequest.Source, onConfirm: (FireRequest) -> Void) {
@@ -424,7 +404,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     /// 3. If no tab view model → chats-not-deleted notice in the tab switcher (up to 3 times), otherwise nil
     /// 4. If tab doesn't support tab history → show new tabs info
     /// 4a. If in fire mode → return nil (skip explanatory subtitles)
-    /// 5. For AI tabs → show AI-specific description (up to 2 times)
+    /// 5. For AI tabs → return nil (the sheet is a single-chat confirmation)
     /// 6. For normal web tabs → show sign out warning (up to 2 times)
     /// 7. Otherwise → chats-not-deleted notice (up to 3 times), or nil
     private static func computeSubtitle(fireContext: FireContext,
@@ -432,10 +412,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                         source: FireRequest.Source,
                                         browsingMode: BrowsingMode,
                                         showsChatsNotDeletedNotice: Bool,
-                                        isSingleChatConfirmation: Bool,
                                         downloadManager: DownloadManaging,
-                                        keyValueStore: KeyValueStoring,
-                                        appSettings: AppSettings) -> String? {
+                                        keyValueStore: KeyValueStoring) -> String? {
         switch fireContext {
         case .duckAIOnboarding, .contextualChat, .singleTab:
             return nil
@@ -473,7 +451,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
         // Check tab type and show count
         if tabViewModel.tab.isAITab {
-            return aiTabSubtitle(isSingleChatConfirmation: isSingleChatConfirmation, appSettings: appSettings)
+            return nil
         }
         if let signOutWarning = webTabSubtitle(keyValueStore: keyValueStore) {
             return signOutWarning
@@ -506,10 +484,5 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
         keyValueStore.set(showCount + 1, forKey: Keys.chatsNotDeletedHintShowCount)
         return UserText.scopedFireConfirmationChatsNotDeletedHint
-    }
-
-    private static func aiTabSubtitle(isSingleChatConfirmation: Bool, appSettings: AppSettings) -> String? {
-        if isSingleChatConfirmation { return nil }
-        return appSettings.autoClearAIChatHistory ? nil : UserText.scopedFireConfirmationDeleteThisChatDescription
     }
 }

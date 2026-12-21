@@ -18,7 +18,7 @@
 
 import Foundation
 
-public struct APIResponseRequirements: OptionSet {
+public struct APIResponseRequirements: OptionSet, Sendable {
 
     public let rawValue: Int
     public init(rawValue: Int) {

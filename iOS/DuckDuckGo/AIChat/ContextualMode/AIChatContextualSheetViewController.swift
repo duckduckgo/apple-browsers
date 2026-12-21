@@ -1075,7 +1075,10 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
             }
             return
         }
-        if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID { return }
+        if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID {
+            abandonAwaitedSubmittedChat()
+            return
+        }
         cancelSuggestionSubmission()
         pixelHandler.fireSuggestionSelected(suggestionId: suggestion.id, pageType: sessionState.viewState.suggestionsPageType)
 
@@ -1186,7 +1189,7 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         guard isFrontendReady else { return false }
         guard !Task.isCancelled, canProcessSuggestionSubmission else { return true }
 
-        if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID { return true }
+        if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID { return false }
         submitting(suggestionId: suggestion.id) { submitSuggestionPrompt(prompt) }
         return true
     }
@@ -1443,7 +1446,8 @@ private extension AIChatContextualSheetViewController {
 
         let scope = isVisible ? viewState.suggestionsScope : nil
         defer { visibleSuggestionsScope = scope }
-        guard let scope, visibleSuggestionsScope != scope else { return }
+        let isFirstImageAppearance = scope == .image && visibleSuggestionsScope != .image
+        guard let scope, visibleSuggestionsScope == nil || isFirstImageAppearance else { return }
         pixelHandler.fireSuggestionsViewed(
             isSmart: viewState.suggestionsAreSmart,
             pageType: viewState.suggestionsPageType,

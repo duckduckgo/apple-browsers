@@ -44,5 +44,17 @@ class RequiresTranslationsTests(unittest.TestCase):
         self.assertEqual(results, [False] * len(bases))
 
 
+class MissingTranslationsTests(unittest.TestCase):
+
+    def test_a_string_whose_english_is_blank_needs_no_translations(self):
+        data = {'sourceLanguage': 'en', 'strings': {
+            'title': {'localizations': {'en': {'stringUnit': {'state': 'translated', 'value': ' '}}}},
+            'done': {'localizations': {'en': {'stringUnit': {'state': 'translated', 'value': 'Done'}}}}}}
+
+        issues = CHECK.check_xcstrings_strings_missing_translations('Localizable.xcstrings', data, {'de', 'fr'},
+                                                                    {'title', 'done'})
+
+        self.assertEqual([(key, missing) for _, key, missing, _ in issues], [('done', {'de', 'fr'})])
+
 if __name__ == '__main__':
     unittest.main()

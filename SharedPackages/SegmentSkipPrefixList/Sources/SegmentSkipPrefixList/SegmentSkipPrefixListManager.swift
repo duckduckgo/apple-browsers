@@ -58,19 +58,21 @@ public actor SegmentSkipPrefixListManager {
     ///   - directory: where the list file lives; it is created on first download.
     ///   - keyValueStore: keeps the check dates.
     ///   - isEnabled: feature flag on and the user setting is not Off.
-    ///   - pixelFiring: fires the update check pixels.
+    ///   - pixelFiring: provides the pixel reporter for each update check.
     public init(directory: URL,
                 keyValueStore: ThrowingKeyValueStoring,
                 isEnabled: @escaping @Sendable () -> Bool,
-                pixelFiring: PixelFiring? = PixelKit.shared) {
+                pixelFiring: @escaping @Sendable () -> PixelFiring? = { PixelKit.shared }) {
         let store = PrefixListStore(directory: directory)
-        let updater = PrefixListUpdater(service: DefaultAPIService(urlSession: Self.makeURLSession()),
-                                        store: store,
-                                        pixelFiring: pixelFiring)
+        let session = Self.makeURLSession()
         self.init(store: store,
                   keyValueStore: keyValueStore,
-                  isEnabled: isEnabled,
-                  runCheck: { try await updater.check() })
+                  isEnabled: isEnabled) {
+            let updater = PrefixListUpdater(service: DefaultAPIService(urlSession: session),
+                                            store: store,
+                                            pixelFiring: pixelFiring())
+            try await updater.check()
+        }
     }
 
     init(store: PrefixListStore,

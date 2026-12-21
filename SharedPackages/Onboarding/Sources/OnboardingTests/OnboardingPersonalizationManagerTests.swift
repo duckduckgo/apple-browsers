@@ -54,6 +54,20 @@ struct OnboardingPersonalizationManagerTests {
         #expect(store.selectedAIModel == model)
     }
 
+    @available(macOS 13, iOS 16, *)
+    @Test("Clearing the model forgets the selection", .timeLimit(.minutes(1)))
+    func clearAIModel() {
+        // GIVEN
+        let manager = makeManager()
+        manager.setAIChatModel(OnboardingAIModel(id: "mistral", name: "Mistral"))
+
+        // WHEN
+        manager.clearAIChatModel()
+
+        // THEN
+        #expect(manager.selectedAIChatModelID == nil)
+    }
+
     // MARK: - AI Chat new-tab step
 
     @Test("New-tab-opens-with-AI-chat reads and writes the AI chat store")

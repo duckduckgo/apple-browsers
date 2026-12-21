@@ -68,7 +68,8 @@ had set for the key is gone after the run.
 never in the repo (only `examples/` are kept).
 
 What `mac` gives you (`scripts/harness.py`):
-- **Act:** `press(target)` (AX press), `click(target)` (real click), `type(text)`, `key("cmd+t")`. A target is an AX
+- **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`
+  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
 - **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.
@@ -88,7 +89,6 @@ Proof rules:
   stands in for the action under proof. Never debug setters or internal URLs.
 - Pin every flag the behavior depends on. Never rely on the live privacy configuration.
 - Select pixels by name and order, never by the params you expect. `Skipped` is not `Fired`.
-- Shortcuts inside an `NSPopover` (Esc, Return) only fire when its window is key: test them explicitly.
 
 **Fixture pages and LIVE.** Prefer a local page to a live site: `mac.navigate(mac.fixture_url(mac.token("x")))`
 (`AUTOMATION = True`) opens `fixture/index.html`, served for this run only on 127.0.0.1 (in a VM, via an ssh tunnel to
@@ -162,7 +162,7 @@ The low-level layer `prove` calls, for finding ids and trying steps before writi
 ```
 S=.agents/skills/verify-macos-browser/scripts/verify.sh
 $S vm <topic> [vm-1|vm-2|auto]; $S flag <topic> <Case> on|off; $S build <topic> . [--automation]
-$S relaunch <topic> [--force]; $S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|type|key …; $S shot <topic> <name>; $S record <topic> start|stop
+$S relaunch <topic> [--force]; $S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|drag|type|key …; $S shot <topic> <name>; $S record <topic> start|stop
 $S mark|expect-pixel|expect-no-pixel|expect-wide-event <topic> …; $S web <topic> url; $S cleanup <topic>
 ```
 
@@ -176,8 +176,8 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 ## Trust guarantees (keep them)
 
 - The build is this source: `doctor` refuses a changed source or binary, or an older process.
-- Missing, ambiguous (unless `nth=`), disabled and off-window targets are refused; typing with nothing focused that
-  takes text is refused; a refused action changes nothing.
+- Missing, ambiguous (unless `nth=`), disabled, off-window and covered targets are refused; typing with nothing
+  focused that takes text is refused; a refused action changes nothing.
 - Nothing is read or acted on while the app isn't running and in front (`APP NOT RUNNING`, `NOT FRONTMOST`), so
   "gone" can't pass on a crashed app or a popover closed by losing the front.
 - Every action reports whether it changed the accessibility tree; no-ops are listed under Warnings.

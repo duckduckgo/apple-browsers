@@ -3991,6 +3991,54 @@
         }
       }
     },
+    "aichat.attachment.unsupported.model.attachments" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attachments not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.files" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Files not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.images" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Images not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.pdfs" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "PDFs not supported"
+          }
+        }
+      }
+    },
     "aichat.attachments.limit-error" : {
       "comment" : "Error message shown when the user tries to add more than 3 images in AI chat",
       "extractionState" : "extracted_with_value",
@@ -33494,6 +33542,18 @@
         }
       }
     },
+    "contextual.onboarding.subscription-upsell.duckai.message" : {
+      "comment" : "Message of the onboarding screen promoting the optional paid subscription, shown after the user tried Duck.ai. GPT and Claude are brand names and must not be translated.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "We also offer a paid subscription featuring advanced AI models with higher chat limits from GPT and Claude, a secure VPN, and more."
+          }
+        }
+      }
+    },
     "contextual.onboarding.subscription-upsell.message" : {
       "comment" : "Message of the onboarding screen promoting the optional paid subscription. Text between single asterisks is rendered in bold; keep the asterisks in the translation.",
       "extractionState" : "extracted_with_value",
@@ -43421,6 +43481,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить чаты"
+          }
+        }
+      }
+    },
+    "duckai.menu.import-chats" : {
+      "comment" : "Duck.ai menu item that opens Duck.ai's import of chats from other AI assistants",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import Chats…"
           }
         }
       }
@@ -103798,126 +103870,6 @@
         }
       }
     },
-    "preferences.appearance.force-dark-mode-on-websites" : {
-      "comment" : "Toggle to force dark mode on websites using DarkReader",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erzwinge den Dunkelmodus für Webseiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Force dark mode for websites"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forzar Modo Oscuro para sitios web"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forcer le mode sombre pour les sites web"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forzare la modalità scura sui siti web"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donkere modus forceren voor websites"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wymuszaj tryb ciemny witryn internetowych"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forçar o Modo Escuro para Websites"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переводить сайты на темный режим"
-          }
-        }
-      }
-    },
-    "preferences.appearance.force-dark-mode-on-websites.footer" : {
-      "comment" : "Footer shown below the force dark mode toggle explaining its behavior",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verleiht Webseiten ein dunkles Aussehen, wenn du ein dunkles Design verwendest."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Gives websites a dark appearance if you're using dark theme."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Da a los sitios web un aspecto oscuro si utilizas un tema oscuro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donne aux sites Web une apparence sombre si vous utilisez le thème sombre."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea un effetto scuro sui siti web se stai usando un tema scuro"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geeft websites een donker uiterlijk als je een donker thema gebruikt."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nadaje witrynom ciemny wygląd, jeśli używasz ciemnego motywu."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dá aos sites um aspeto escuro se estiveres a usar um tema escuro."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если у вас включена темная тема, она применится к сайтам."
-          }
-        }
-      }
-    },
     "preferences.appearance.show-aichat" : {
       "comment" : "Option to show AI Chat the address bar",
       "extractionState" : "extracted_with_value",
@@ -137433,14 +137385,26 @@
         }
       }
     },
-    "webExtensions.promo.discover.button" : {
-      "comment" : "Button in the extensions promo that opens the Extensions settings pane",
+    "webExtensions.promo.addressBar.subtitle" : {
+      "comment" : "Subtitle of the promo row above the address bar suggestions that offers to add a password manager extension",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "View Extensions"
+            "value" : "DuckDuckGo now supports password manager extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.addressBar.title" : {
+      "comment" : "Title of the promo row above the address bar suggestions that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add the %@ Extension"
           }
         }
       }
@@ -137457,50 +137421,110 @@
         }
       }
     },
-    "webExtensions.promo.discover.title" : {
-      "comment" : "Title of the promo that points to the password manager extensions DuckDuckGo supports",
+    "webExtensions.promo.emptyState.button" : {
+      "comment" : "Button under the Passwords panel empty state for adding a password manager extension",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Add your password manager"
+            "value" : "Add a Password Manager"
           }
         }
       }
     },
-    "webExtensions.promo.install.button" : {
-      "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
+    "webExtensions.promo.emptyState.install.caption" : {
+      "comment" : "Caption under the Passwords panel empty state. %@ is the name of the detected password manager, e.g. 1Password",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Add Extension"
+            "value" : "Extensions like %@ now work in DuckDuckGo."
           }
         }
       }
     },
-    "webExtensions.promo.install.message" : {
-      "comment" : "Body of the promo that offers to add the password manager extension the user had in another browser",
+    "webExtensions.promo.importSummary.message" : {
+      "comment" : "Body of the Import Summary promo that links to the detected password manager’s install page",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Want to install it here too?"
+            "value" : "DuckDuckGo now supports password manager extensions."
           }
         }
       }
     },
-    "webExtensions.promo.install.title" : {
-      "comment" : "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+    "webExtensions.promo.importSummary.title" : {
+      "comment" : "Title of the Import Summary promo. %@ is the password manager detected in the imported browser, e.g. 1Password",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You used %1$@ in %2$@"
+            "value" : "Keep using %@ in DuckDuckGo?"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.button" : {
+      "comment" : "Primary button in the password manager extension promo in Passwords & Autofill settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View Extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.discover.message" : {
+      "comment" : "Body of the discovery promo in Passwords & Autofill settings. 1Password is a product name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like 1Password now work in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.dismissButton" : {
+      "comment" : "Button that dismisses the password manager extension promo in Passwords & Autofill settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No thanks"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.install.message" : {
+      "comment" : "Body of the promo in Passwords & Autofill settings. %@ is the name of a password manager, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like %@ now work in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.title" : {
+      "comment" : "Title of the password manager extension promo in Passwords & Autofill settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add a password manager"
           }
         }
       }

@@ -18,7 +18,7 @@
 
 import Foundation
 
-public enum HTTPStatusCode: Int, CustomDebugStringConvertible {
+public enum HTTPStatusCode: Int, CustomDebugStringConvertible, Sendable {
 
     case unknown = 0
 

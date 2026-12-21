@@ -28,7 +28,8 @@ let package = Package(
             dependencies: [
                 "AddressBarPerformance",
                 .product(name: "PixelKit", package: "PixelKit")
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         )
     ]
 )

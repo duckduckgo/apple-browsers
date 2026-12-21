@@ -49,6 +49,7 @@ struct CreateImageModelSwitchNotice: Equatable {
 struct UTIFooterItem: Equatable, Identifiable {
     enum ID: Int, CaseIterable {
         case termsConsent
+        case attachmentError
         case outOfUsage
         case attachmentPrivacy
         case promptTooLong
@@ -65,7 +66,7 @@ struct UTIFooterItem: Equatable, Identifiable {
             switch self {
             case .termsConsent, .attachmentPrivacy: return .required(blocksSend: false)
             case .outOfUsage: return .required(blocksSend: true)
-            case .promptTooLong, .longPressAttachmentFailure: return .error(.persistent)
+            case .promptTooLong, .longPressAttachmentFailure, .attachmentError: return .error(.persistent)
             case .voiceUnavailable, .sharedFilesNotAttached: return .error(.temporary)
             case .modelSwitch: return .action
             case .usageWarning, .highUsage, .defaultModelNudge, .multiTabPromotion: return .informational

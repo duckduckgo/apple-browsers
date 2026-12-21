@@ -18,7 +18,9 @@
 
 import AIChat
 import AppKit
+import FeatureFlags_macOS
 import NewTabPage
+import PrivacyConfig
 import WebKit
 
 /// Backs the NTP omnibar's attach-tabs picker. Sources tabs across windows (excluding Fire Windows)
@@ -27,9 +29,11 @@ import WebKit
 final class NewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
 
     private let windowControllersManager: WindowControllersManagerProtocol
+    private let featureFlagger: FeatureFlagger
 
-    init(windowControllersManager: WindowControllersManagerProtocol) {
+    init(windowControllersManager: WindowControllersManagerProtocol, featureFlagger: FeatureFlagger) {
         self.windowControllersManager = windowControllersManager
+        self.featureFlagger = featureFlagger
     }
 
     @MainActor
@@ -54,25 +58,40 @@ final class NewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
 
             return NewTabPageDataModel.OmnibarTabMetadata(
                 tabId: tab.uuid,
-                title: tab.title ?? url.host ?? "",
+                title: Self.displayTitle(tab.title, url: url),
                 url: url.absoluteString,
                 favicon: favicon
             )
         }
     }
 
+    /// A PDF tab's title is empty, not nil, and a `file://` URL has no host. Same fallback as the address bar's tab picker.
+    static func displayTitle(_ title: String?, url: URL) -> String {
+        guard let title, !title.isEmpty else { return url.host ?? url.absoluteString }
+        return title
+    }
+
     @MainActor
-    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarPageContext? {
+    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarGetTabContentResponse {
         // Wakes the tab if it's suspended so its content can be extracted instead of being dropped.
         guard let origin = AIChatTabPickerSource.originTabCollectionViewModel(for: requestingWebView, in: windowControllersManager) else {
-            return nil
+            return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
         }
-        // A too-large document has no bytes; the NTP has no error channel, so drop it rather than send an empty PDF.
-        guard case .read(let pageContext) = await AIChatUserScriptHandler.readPageContext(forTabId: tabId, origin: origin, in: windowControllersManager) else {
-            return nil
-        }
+        let read = await AIChatUserScriptHandler.readPageContext(forTabId: tabId, origin: origin, in: windowControllersManager)
+        return Self.response(for: read, tabId: tabId, reportsErrors: featureFlagger.isFeatureOn(.aiChatPageContextErrors))
+    }
 
-        return NewTabPageDataModel.OmnibarPageContext(
+    /// With errors off the reply stays as before: a PDF over the limit replies nothing, an empty read its empty context.
+    static func response(for read: AIChatPageContextRead, tabId: String, reportsErrors: Bool) -> NewTabPageDataModel.OmnibarGetTabContentResponse {
+        // A too-large document has no bytes, so the page gets the error or nothing, never an empty PDF.
+        if case .tooLarge = read {
+            return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil, error: reportsErrors ? .fileTooLarge : nil)
+        }
+        // An empty read isn't an attached page: the page would draw a chip for it.
+        guard let pageContext = read.pageContext, !reportsErrors || pageContext.hasAttachedPage else {
+            return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
+        }
+        return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: NewTabPageDataModel.OmnibarPageContext(
             tabId: tabId,
             title: pageContext.title,
             url: pageContext.url,
@@ -82,6 +101,6 @@ final class NewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
             fullContentLength: pageContext.fullContentLength,
             mimeType: pageContext.mimeType,
             data: pageContext.data
-        )
+        ))
     }
 }

@@ -693,12 +693,19 @@ final class AIChatPageContextHandlerTests: XCTestCase {
                 .tooLarge(DocumentPageContextProvider.metadataContext(url: url, title: title, attachable: false))
             }
         )
+        var failures: [PageContextExtractionOutcome] = []
+        var failuresWhenContextArrived: [PageContextExtractionOutcome]?
+        let failureSink = handler.userReadFailurePublisher.sink { failures.append($0) }
+        let contextSink = handler.contextPublisher.dropFirst().sink { _ in failuresWhenContextArrived = failures }
 
         let received = await waitForNextPublishedContext(from: handler) {
             XCTAssertTrue(handler.triggerContextCollection(trigger: .userRequest))
         }
 
         XCTAssertNil(received)
+        XCTAssertEqual(failuresWhenContextArrived, [.prevented(PageContextExtractionOutcome.documentTooLargeCategory)])
+        failureSink.cancel()
+        contextSink.cancel()
         XCTAssertEqual(extractionPixels.calls.first?.outcome, .prevented(PageContextExtractionOutcome.documentTooLargeCategory))
     }
 
@@ -713,12 +720,19 @@ final class AIChatPageContextHandlerTests: XCTestCase {
             extractionPixelHandler: extractionPixels,
             makeDocumentContext: { _, _, _ in .unavailable }
         )
+        var failures: [PageContextExtractionOutcome] = []
+        var failuresWhenContextArrived: [PageContextExtractionOutcome]?
+        let failureSink = handler.userReadFailurePublisher.sink { failures.append($0) }
+        let contextSink = handler.contextPublisher.dropFirst().sink { _ in failuresWhenContextArrived = failures }
 
         let received = await waitForNextPublishedContext(from: handler) {
             XCTAssertTrue(handler.triggerContextCollection(trigger: .userRequest))
         }
 
         XCTAssertNil(received)
+        XCTAssertEqual(failuresWhenContextArrived, [.failure(.documentUnavailable)])
+        failureSink.cancel()
+        contextSink.cancel()
         XCTAssertEqual(extractionPixels.calls.first?.outcome, .failure(.documentUnavailable))
         XCTAssertEqual(extractionPixels.calls.first?.contextType, .pdf)
     }
@@ -1017,11 +1031,11 @@ private final class MockContextualModePixelHandler: AIChatContextualModePixelFir
     func fireViewAllChatsTapped() {}
     func fireFireButtonTapped() {}
     func fireFireButtonConfirmed() {}
-    func fireAddressBarMenuShown(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource) {}
+    func fireAddressBarMenuShown(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext) {}
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool) {}
     func fireFloatingInputPromotedToSheet() {}
     func firePageContextAutoAttached() {}

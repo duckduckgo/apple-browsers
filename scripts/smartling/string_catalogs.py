@@ -10,6 +10,11 @@ import: merges each locale's translated entries from the catalogs Smartling retu
         are skipped, so they never overwrite a translation. So are entries whose English has changed since the
         job was submitted, translations that lack a plural form their language uses, or one the catalog's
         translation has and the English still uses, and files that don't name a catalog in the repo.
+sync-storyboards: brings each Base.lproj storyboard's catalog in line with the storyboard's text, creating the
+        catalog of a storyboard with text that has none.
+        The export leaves out, with a warning, a catalog that is out of date with its storyboard.
+check-storyboards: fails when a storyboard's catalog is out of date with the storyboard, or missing while the
+        storyboard has text, so a pull request catches it before the release export does.
 check-extraction: fails when a build extracted a string from code that its target's catalog doesn't have, has
         marked stale, or has with other English, so a string is never left out of an export, or sent with old
         English, because its catalog wasn't synced.
@@ -19,13 +24,16 @@ Licensed under the Apache License, Version 2.0
 """
 
 import argparse
+import copy
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional
+from typing import Dict, Iterator, List, Optional, Tuple
 
 SEARCH_PATHS = {
     'iOS': ['iOS', 'SharedPackages'],
@@ -34,6 +42,8 @@ SEARCH_PATHS = {
 
 PATH_SEPARATOR = '~'
 POSITIONAL = re.compile(r'%(\d+)\$')
+INCOMPLETE_EXIT_CODE = 3
+SUBSTITUTION_NAME = re.compile(r'%(?:(\d+)\$)?#@([^@]*)@')
 SPECIFIER = re.compile(r'%(?:(\d+)\$)?([-+ #0\'.\d]*(?:hh|h|ll|l|q|L|z|t|j)?[@dDiuUxXoOfFeEgGcCsSpaA%])')
 SUBSTITUTION = re.compile(r'%(?:\d+\$)?#@[^@]*@')
 
@@ -83,6 +93,8 @@ def source_catalog(catalog: Dict) -> Dict:
     for key, entry in catalog.get('strings', {}).items():
         if entry.get('shouldTranslate') is False or entry.get('extractionState') == 'stale':
             continue
+        if not string_units_text(source_localization(entry, key, source)).strip():
+            continue
         exported = {}
         if entry.get('comment'):
             exported['comment'] = entry['comment']
@@ -91,13 +103,23 @@ def source_catalog(catalog: Dict) -> Dict:
     return {'sourceLanguage': 'en', 'strings': strings, 'version': catalog.get('version', '1.0')}
 
 
-def export(root: Path, platform: str, out_dir: Path) -> List[Path]:
-    """Write one source catalog per platform catalog into out_dir, replacing what an earlier export left there."""
+def export(root: Path, platform: str, out_dir: Path, complete: bool = False) -> List[Path]:
+    """Write one source catalog per platform catalog into out_dir, replacing what an earlier export left there.
+    With complete, a catalog out of date with its storyboard fails the export instead of being left out."""
+    outdated = outdated_storyboard_catalogs(root, platform) if platform_storyboards(root, platform) else []
+    if outdated and complete:
+        raise SystemExit('Out of date with their storyboards: ' + ', '.join(outdated) + '. Run: '
+                         f'python3 scripts/smartling/string_catalogs.py sync-storyboards --platform {platform}')
+    for path in outdated:
+        print(f'::warning::Not exporting {path}: it is out of date with its storyboard. Run: '
+              f'python3 scripts/smartling/string_catalogs.py sync-storyboards --platform {platform}', file=sys.stderr)
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob('*.xcstrings'):
         old.unlink()
     files = []
     for path in platform_catalogs(root, platform):
+        if path in outdated:
+            continue
         catalog = source_catalog(load(root / path))
         if not catalog['strings']:
             continue
@@ -105,6 +127,101 @@ def export(root: Path, platform: str, out_dir: Path) -> List[Path]:
         file.write_text(dumps(catalog), encoding='utf-8')
         files.append(file)
     return files
+
+
+def platform_storyboards(root: Path, platform: str) -> List[str]:
+    """The repo-relative paths of a platform's Base.lproj storyboards and xibs, which Xcode localizes with the catalog
+    of the same name next to their Base.lproj folder."""
+    paths = subprocess.check_output(
+        ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--',
+         *[f':(glob){p}/**/Base.lproj/*.{suffix}' for p in SEARCH_PATHS[platform] for suffix in ('storyboard', 'xib')]],
+        cwd=root, text=True,
+    ).split('\0')
+    return sorted(p for p in paths if p and (root / p).exists())
+
+
+def storyboard_catalog(path: str) -> str:
+    """The repo-relative path of the catalog that holds the strings of a Base.lproj storyboard or xib."""
+    file = Path(path)
+    return str(file.parent.parent / f'{file.stem}.xcstrings')
+
+
+STRINGS_COMMENT = re.compile(r'/\*\s*(.*?)\s*\*/\s*"((?:[^"\\]|\\.)*)"\s*=', re.DOTALL)
+
+
+def storyboard_strings(file: Path) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """A storyboard's English by key, and the comment ibtool gives each, which carries its Note for translators."""
+    with tempfile.TemporaryDirectory() as tmp:
+        strings = Path(tmp) / 'storyboard.strings'
+        subprocess.run(['ibtool', '--export-strings-file', str(strings), str(file)], check=True,
+                       capture_output=True)
+        text = json.loads(subprocess.check_output(['plutil', '-convert', 'json', '-o', '-', str(strings)]))
+        raw = strings.read_bytes()
+        decoded = raw.decode('utf-16') if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else raw.decode('utf-8')
+    comments = {json.loads(f'"{key}"'): comment for comment, key in STRINGS_COMMENT.findall(decoded)}
+    return text, comments
+
+
+def storyboard_text(file: Path) -> Dict[str, str]:
+    return storyboard_strings(file)[0]
+
+
+EMPTY_CATALOG = {'sourceLanguage': 'en', 'strings': {}, 'version': '1.0'}
+
+
+def synced_storyboard_catalogs(root: Path, platform: str) -> Iterator[tuple]:
+    """Each storyboard catalog's path, its current content, or None when it's missing, and its content in line with
+    its storyboard, or None for a storyboard without text that has no catalog."""
+    if not shutil.which('ibtool'):
+        raise RuntimeError('ibtool, from Xcode, is needed to read the storyboards')
+    for file in platform_storyboards(root, platform):
+        path = storyboard_catalog(file)
+        text, comments = storyboard_strings(root / file)
+        current = load(root / path) if (root / path).exists() else None
+        if current is None and not text:
+            continue
+        yield path, current, synced_with_storyboard(current or EMPTY_CATALOG, text, comments)
+
+
+def synced_with_storyboard(catalog: Dict, text: Dict[str, str], comments: Optional[Dict[str, str]] = None) -> Dict:
+    """The catalog with the storyboard's English: new strings added, changed ones updated with their translations
+    marked for review, and removed ones dropped, since the app would still show a stale string's translations. A
+    string whose English becomes blank loses its translations too, since Smartling isn't sent it to replace them.
+    With comments, each string's comment becomes the storyboard's, so translators get its current Note."""
+    source = catalog.get('sourceLanguage', 'en')
+    strings = {key: entry for key, entry in json.loads(json.dumps(catalog.get('strings', {}))).items() if key in text}
+    for key, value in text.items():
+        entry = strings.setdefault(key, {'extractionState': 'extracted_with_value', 'localizations': {}})
+        if entry.get('extractionState') == 'stale':
+            entry['extractionState'] = 'extracted_with_value'
+        if comments is not None and comments.get(key):
+            entry['comment'] = comments[key]
+        elif comments is not None:
+            entry.pop('comment', None)
+        localizations = entry.setdefault('localizations', {})
+        if localizations.get(source, {}).get('stringUnit', {}).get('value') != value:
+            if source in localizations:
+                for locale, localization in localizations.items():
+                    for unit in string_units(localization) if locale != source else []:
+                        unit['state'] = 'needs_review'
+            localizations[source] = {'stringUnit': {'state': 'translated', 'value': value}}
+        if not value.strip():
+            localizations = {source: localizations[source]}
+        entry['localizations'] = {k: localizations[k] for k in sorted(localizations)}
+    return {**catalog, 'strings': {k: strings[k] for k in sorted(strings)}}
+
+
+def outdated_storyboard_catalogs(root: Path, platform: str) -> List[str]:
+    return [path for path, current, synced in synced_storyboard_catalogs(root, platform) if synced != current]
+
+
+def sync_storyboards(root: Path, platform: str) -> List[str]:
+    changed = []
+    for path, current, synced in synced_storyboard_catalogs(root, platform):
+        if synced != current:
+            (root / path).write_text(dumps(synced), encoding='utf-8')
+            changed.append(path)
+    return changed
 
 
 def string_units(localization: Dict) -> Iterator[Dict]:
@@ -118,9 +235,17 @@ def string_units(localization: Dict) -> Iterator[Dict]:
                 yield from string_units(case)
 
 
+def string_units_text(localization: Dict) -> str:
+    return ''.join(unit.get('value', '') for unit in string_units(localization))
+
+
 def is_translated(localization: Dict) -> bool:
+    """Whether every string of a localization is translated, and not blank. A localization with substitutions also
+    needs the format string that places them."""
+    if 'substitutions' in localization and 'stringUnit' not in localization:
+        return False
     units = list(string_units(localization))
-    return bool(units) and all(unit.get('state') == 'translated' for unit in units)
+    return bool(units) and all(unit.get('state') == 'translated' and unit.get('value', '').strip() for unit in units)
 
 
 def variation_cases(localization: Dict, prefix: tuple = ()) -> set:
@@ -143,6 +268,7 @@ PLURAL_FORMS = {
     **{locale: {'one', 'other'} for locale in 'bg da de el en es et fi fr hu it nb nl pt sv tr'.split()},
     **{locale: {'one', 'few', 'other'} for locale in 'cs hr lt ro sk'.split()},
     **{locale: {'one', 'few', 'many', 'other'} for locale in 'pl ru uk'.split()},
+    'ja': {'other'},
     'lv': {'zero', 'one', 'other'},
     'sl': {'one', 'two', 'few', 'other'},
 }
@@ -167,6 +293,58 @@ def required_cases(existing: Dict, source: Dict, locale: str) -> set:
     forms = PLURAL_FORMS.get(locale)
     return {case for case in variation_cases(existing) if case[:-1] in source_variations and (
         forms is None or all(case[i + 1] in forms for i in range(len(case) - 1) if case[i] == 'plural'))}
+
+
+def variation_parent(localization: Dict, case: tuple) -> Optional[Dict]:
+    """The variations of a kind that hold a variation case, such as localization['variations']['plural'] for
+    ('plural', 'zero'), or None when the localization doesn't vary that way."""
+    node, index = localization, 0
+    while node is not None and index < len(case) - 1:
+        if case[index] in node.get('substitutions', {}):
+            node = node['substitutions'][case[index]]
+            index += 1
+        kind_cases = node.get('variations', {}).get(case[index])
+        if kind_cases is None or index + 2 == len(case):
+            return kind_cases
+        node = kind_cases.get(case[index + 1])
+        index += 2
+    return None
+
+
+def with_explicit_forms(localization: Dict, existing: Optional[Dict], source: Dict, locale: str,
+                        dropped: Optional[List[tuple]] = None) -> Dict:
+    """A downloaded translation with the plural forms the English gives explicitly but the language doesn't use for
+    whole numbers, such as zero, taken from the existing translation. Smartling only returns the forms a language
+    uses, so without them an import would turn "No other websites" into "0 other websites". A form that isn't
+    reviewed, reads an argument the English no longer gives or as another type, or reads a substitution the
+    translation no longer has or at another argument, is left out and added to dropped, since the app would show
+    unreviewed text, format it with an argument the code doesn't pass, or fail to compile the catalog."""
+    forms = PLURAL_FORMS.get(locale)
+    if existing is None or forms is None:
+        return localization
+    present, english = variation_cases(localization), variation_cases(source)
+    missing = sorted((case for case in variation_cases(existing)
+                      if case not in present and case in english and case[-2] == 'plural' and case[-1] not in forms),
+                     key=len)
+    if not missing:
+        return localization
+    merged, source_arguments = copy.deepcopy(localization), localization_arguments(source)
+    for case in missing:
+        if variation_parent(merged, case) is None:
+            continue
+        trial = copy.deepcopy(merged)
+        variation_parent(trial, case)[case[-1]] = copy.deepcopy(variation_parent(existing, case)[case[-1]])
+        form = variation_parent(existing, case)[case[-1]]
+        substitutions = {**merged.get('substitutions', {}), **form.get('substitutions', {})}
+        bindings_hold = all(
+            name in substitutions and (not position or int(position) == substitutions[name].get('argNum', 1))
+            for unit in string_units(form) for position, name in SUBSTITUTION_NAME.findall(unit.get('value', '')))
+        if is_translated(form) and bindings_hold \
+                and localization_arguments(trial) - localization_arguments(merged) <= source_arguments:
+            merged = trial
+        elif dropped is not None:
+            dropped.append(case)
+    return merged
 
 
 def sequential_positions(value: str) -> bool:
@@ -270,12 +448,13 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         localization = find_localization(entry, smartling_locale, locale)
         if localization is None:
             continue
-        if not is_translated(localization):
-            stats['skipped'] += 1
-            continue
         if path not in catalogs:
             catalogs[path] = load(root / path)
         target = catalogs[path].get('strings', {}).get(key)
+        source = catalogs[path].get('sourceLanguage', 'en')
+        if target is not None and not string_units_text(source_localization(target, key, source)).strip():
+            stats['skipped'] += 1
+            continue
         if target is None or target.get('shouldTranslate') is False or target.get('extractionState') == 'stale':
             stats['missing'] += 1
             continue
@@ -284,12 +463,23 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         if submitted is not None and normalized(submitted) != normalized(current):
             stats['outdated'] += 1
             continue
+        if not is_translated(localization):
+            stats['skipped'] += 1
+            if any(unit.get('state') == 'translated' for unit in string_units(localization)):
+                stats['incomplete_strings'].append((path, key, locale))
+            continue
         localizations = target.setdefault('localizations', {})
         existing = localizations.get(locale)
+        dropped: List[tuple] = []
+        localization = with_explicit_forms(localization, existing, current, locale, dropped)
+        stats['dropped_forms'] += len(dropped)
+        incomplete = lacks_plural_forms(localization, current, locale) or (
+            existing is not None and not required_cases(existing, current, locale) <= variation_cases(localization))
+        if incomplete:
+            stats['incomplete_strings'].append((path, key, locale))
         if existing is not None and same_format(existing, localization):
             continue
-        if lacks_plural_forms(localization, current, locale) or (
-                existing is not None and not required_cases(existing, current, locale) <= variation_cases(localization)):
+        if incomplete:
             stats['incomplete'] += 1
             continue
         localizations[locale] = sorted_keys(localization)
@@ -301,7 +491,8 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
 def import_dir(root: Path, import_dir: Path) -> Dict:
     """Merge every <import_dir>/<locale>/*.xcstrings that Smartling returned into the repo's catalogs."""
     catalogs: Dict[str, Dict] = {}
-    stats = {'imported': 0, 'skipped': 0, 'missing': 0, 'outdated': 0, 'incomplete': 0, 'unknown': set(), 'changed': set()}
+    stats = {'imported': 0, 'skipped': 0, 'missing': 0, 'outdated': 0, 'incomplete': 0, 'incomplete_strings': [],
+             'dropped_forms': 0, 'unknown': set(), 'changed': set()}
     known = {export_name(path): path for platform in SEARCH_PATHS for path in platform_catalogs(root, platform)}
     for file in sorted(import_dir.glob('*/*.xcstrings')):
         if file.name not in known:
@@ -356,9 +547,12 @@ def extracted_strings(derived_data: Path) -> Iterator[Dict]:
 
 
 def compiled_catalogs(derived_data: Path) -> Dict[Path, set]:
-    """The catalogs each target's build folder compiles, read from the build's manifests."""
+    """The catalogs each target's build folder compiles, read from the build's manifests. An archive writes them
+    under ArchiveIntermediates/<scheme>/IntermediateBuildFilesPath/XCBuildData instead of XCBuildData."""
     catalogs: Dict[Path, set] = {}
-    for manifest in (derived_data / 'Build' / 'Intermediates.noindex' / 'XCBuildData').glob('*.xcbuilddata/manifest.json'):
+    for manifest in sorted((derived_data / 'Build' / 'Intermediates.noindex').rglob('manifest.json')):
+        if manifest.parent.suffix != '.xcbuilddata' or manifest.parent.parent.name != 'XCBuildData':
+            continue
         for command in load(manifest).get('commands', {}).values():
             args = command.get('args') or []
             if len(args) > 3 and args[0].endswith('xcstringstool') and args[1] == 'compile' \
@@ -435,7 +629,17 @@ def main(argv=None) -> int:
     export_parser = sub.add_parser('export', help="Write the English of a platform's catalogs for Smartling")
     export_parser.add_argument('--platform', required=True, choices=sorted(SEARCH_PATHS))
     export_parser.add_argument('--out-dir', required=True, type=Path)
+    export_parser.add_argument('--complete', action='store_true',
+                               help='Fail instead of leaving out a catalog out of date with its storyboard')
+    sync_parser = sub.add_parser('sync-storyboards', help="Update storyboard catalogs from the storyboards' text")
+    sync_parser.add_argument('--platform', required=True, choices=sorted(SEARCH_PATHS))
+    storyboards_parser = sub.add_parser('check-storyboards',
+                                        help="Fail when a storyboard's catalog is out of date with the storyboard")
+    storyboards_parser.add_argument('--platform', required=True, choices=sorted(SEARCH_PATHS))
     import_parser = sub.add_parser('import', help="Merge Smartling's translated catalogs into the platform's catalogs")
+    import_parser.add_argument('--require-complete', action='store_true',
+                               help=f'Exit with {INCOMPLETE_EXIT_CODE} when a translation lacks a plural form its '
+                                    'language uses, or has a form that is not translated')
     import_parser.add_argument('import_dir', type=Path,
                                help='A folder with <locale>/<exported file name> for each catalog and locale')
     check_parser = sub.add_parser('check-extraction',
@@ -458,18 +662,34 @@ def main(argv=None) -> int:
                   f"Build the target in Xcode to sync the catalog, then commit it.")
         print(f'{len(unsynced)} strings in code are missing from the {args.platform} String Catalogs')
         return 1 if unsynced else 0
+    if args.command == 'check-storyboards':
+        outdated = outdated_storyboard_catalogs(root, args.platform)
+        for path in outdated:
+            problem = 'is out of date with its storyboard' if (root / path).exists() else 'is missing for its storyboard'
+            print(f'::error file={path}::{path} {problem}. Run: '
+                  f'python3 scripts/smartling/string_catalogs.py sync-storyboards --platform {args.platform}')
+        return 1 if outdated else 0
     if args.command == 'export':
-        files = export(root, args.platform, args.out_dir)
+        files = export(root, args.platform, args.out_dir, complete=args.complete)
         strings = sum(len(load(file)['strings']) for file in files)
         print(f'Exported {strings} strings from {len(files)} catalogs to {args.out_dir}')
+    elif args.command == 'sync-storyboards':
+        for path in sync_storyboards(root, args.platform):
+            print(f'Updated {path}')
     else:
         stats = import_dir(root, args.import_dir)
         print(f'Imported {stats["imported"]} translations into {len(stats["changed"])} catalogs; '
               f'skipped {stats["skipped"]} not translated, {stats["outdated"]} with changed English, '
               f'{stats["missing"]} no longer in the catalogs, '
-              f'{stats["incomplete"]} missing plural forms the catalog has')
+              f'{stats["incomplete"]} missing plural forms the catalog has; '
+              f'left out {stats["dropped_forms"]} kept plural forms that read arguments the English no longer has')
         for name in sorted(stats['unknown']):
             print(f'Skipped {name}: no catalog in the repo has this name', file=sys.stderr)
+        if args.require_complete and stats['incomplete_strings']:
+            for path, key, locale in stats['incomplete_strings']:
+                print(f'::error file={path}::{locale} translation of "{key}" lacks a plural form or a translated one',
+                      file=sys.stderr)
+            return INCOMPLETE_EXIT_CODE
     return 0
 
 

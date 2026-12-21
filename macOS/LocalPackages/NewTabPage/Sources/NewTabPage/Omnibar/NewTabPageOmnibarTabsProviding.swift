@@ -30,8 +30,9 @@ public protocol NewTabPageOmnibarTabsProviding: AnyObject {
     @MainActor
     func openTabs(requestingWebView: WKWebView?) async -> [NewTabPageDataModel.OmnibarTabMetadata]
 
-    /// Extracted page content for the given tab, or `nil` if the tab can't be found or content
-    /// can't be extracted (closed, restricted page, extraction failure, etc).
+    /// Extracted page content for the given tab. A `nil` page context means the tab can't be found or
+    /// content can't be extracted (closed, restricted page, extraction failure, etc); `error` says why
+    /// when the page should show it.
     @MainActor
-    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarPageContext?
+    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarGetTabContentResponse
 }

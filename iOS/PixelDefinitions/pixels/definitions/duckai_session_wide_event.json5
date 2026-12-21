@@ -2,7 +2,7 @@
     "m_ios_wide_duckai_session": {
         "description": "Wide pixel sent at the end of a Duck.ai session on iOS: one visit to a full Duck.ai tab, from the tab becoming visible until Duck.ai is left, the app is backgrounded, or the process ends. Opening the tab switcher does not end the session.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             // Standard wide event parameters

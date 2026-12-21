@@ -17,18 +17,9 @@
 //
 
 import Testing
-import PrivacyConfig
 @testable import DuckDuckGo_Privacy_Browser
 
 struct SuggestionLoadingDeciderTests {
-
-    let featureFlagger: MockFeatureFlagger
-    let decider: SuggestionLoadingDecider
-
-    init() {
-        featureFlagger = MockFeatureFlagger()
-        decider = SuggestionLoadingDecider(featureFlagger: featureFlagger)
-    }
 
     static let suggestionLoadingArgs: [(String, Bool, Int)] = [
         ("duckduckgo", true, #line),
@@ -42,14 +33,7 @@ struct SuggestionLoadingDeciderTests {
 
     @Test("Suggestion loading deciding for various inputs", arguments: suggestionLoadingArgs)
     func suggestionLoading(input: String, expectation: Bool, line: Int) throws {
-        let decision = decider.shouldLoadSuggestions(for: input)
-        #expect(decision == expectation, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
-    }
-
-    @Test("Suggestion loading deciding for various inputs with unified URL prediction", arguments: suggestionLoadingArgs)
-    func suggestionLoadingWithUnifiedURLPrediction(input: String, expectation: Bool, line: Int) throws {
-        featureFlagger.enabledFeatureFlags = [.unifiedURLPredictor]
-        let decision = decider.shouldLoadSuggestions(for: input)
+        let decision = SuggestionLoadingDecider.shouldLoadSuggestions(for: input)
         #expect(decision == expectation, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
     }
 }

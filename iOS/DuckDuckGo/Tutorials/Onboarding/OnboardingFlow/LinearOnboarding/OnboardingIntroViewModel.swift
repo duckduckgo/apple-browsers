@@ -18,6 +18,7 @@
 //
 
 import class UIKit.UIApplication
+import AIChat
 import class UIKit.UIDevice
 import Common
 import FoundationExtensions
@@ -113,7 +114,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     private let systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging
     private let onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider
     private let appIconProvider: () -> AppIcon
-    private let addressBarPositionProvider: () -> AddressBarPosition
+    private let addressBarPositionStore: AddressBarPositionManaging
     private let featureFlagger: FeatureFlagger
     private let restorePromptHandler: OnboardingRestorePromptHandling
     private let tutorialSettings: TutorialSettings
@@ -135,11 +136,12 @@ final class OnboardingIntroViewModel: ObservableObject {
             selectsSearchAndAI: onboardingManager.selectsSearchAndAI,
             isDuckAIAvailable: personalizationManager.isDuckAIEnabled
         ),
-        addressBarPositionProvider: addressBarPositionProvider,
+        addressBarPositionStore: addressBarPositionStore,
         searchExperienceProvider: onboardingSearchExperienceProvider,
         defaultBrowserManager: defaultBrowserManager,
         store: onboardingResumeStepStore,
         nextStepsItems: nextStepsItems,
+        tutorialSettings: tutorialSettings,
         openDefaultBrowserSettings: { [systemSettingsPiPTutorialManager] in
             systemSettingsPiPTutorialManager.playPiPTutorialAndNavigateTo(destination: .defaultBrowser)
         }
@@ -171,7 +173,7 @@ final class OnboardingIntroViewModel: ObservableObject {
             currentOnboardingStep: onboardingManager.onboardingSteps.first ?? .introDialog(isReturningUser: false),
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: { AppIconManager.shared.appIcon },
-            addressBarPositionProvider: { AppUserDefaults().currentAddressBarPosition },
+            addressBarPositionStore: AppUserDefaults(),
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettings,
@@ -183,7 +185,12 @@ final class OnboardingIntroViewModel: ObservableObject {
                 onboardingSourceProvider: { tutorialSettings.onboardingSource }
             ),
             personalizationManager: personalizationManager,
-            aiModelsPrefetcher: OnboardingAIModelsPrefetcher(),
+            aiModelsPrefetcher: OnboardingAIModelsPrefetcher(
+                service: OnboardingAIChatModelsFetcher(service: AIChatModelsService()),
+                fallback: OnboardingAIModelsFallback(remoteSettings: {
+                    ContentBlocking.shared.privacyConfigurationManager.privacyConfig.settings(for: .iOSBrowserConfig)
+                })
+            ),
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
             nextStepsItems: nextStepsItems,
             onboardingResumeStepStore: onboardingResumeStepStore
@@ -199,7 +206,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         currentOnboardingStep: OnboardingIntroStep,
         onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider,
         appIconProvider: @escaping () -> AppIcon,
-        addressBarPositionProvider: @escaping () -> AddressBarPosition,
+        addressBarPositionStore: AddressBarPositionManaging,
         featureFlagger: FeatureFlagger,
         restorePromptHandler: OnboardingRestorePromptHandling,
         tutorialSettings: TutorialSettings,
@@ -218,7 +225,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.systemSettingsPiPTutorialManager = systemSettingsPiPTutorialManager
         self.onboardingSearchExperienceProvider = onboardingSearchExperienceProvider
         self.appIconProvider = appIconProvider
-        self.addressBarPositionProvider = addressBarPositionProvider
+        self.addressBarPositionStore = addressBarPositionStore
         self.featureFlagger = featureFlagger
         self.restorePromptHandler = restorePromptHandler
         self.tutorialSettings = tutorialSettings
@@ -292,7 +299,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func confirmQuickSetupAction() {
-        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: true)
+        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: quickSetupViewModel.enablesAIChatSearchInput)
         tutorialSettings.hasSkippedOnboarding = true
         OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
         contextualDaxDialogs.disableContextualDaxDialogs()
@@ -335,7 +342,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func selectAddressBarPositionAction() {
-        pixelReporter.measureChooseAddressBarPosition(addressBarPositionProvider())
+        pixelReporter.measureChooseAddressBarPosition(addressBarPositionStore.currentAddressBarPosition)
         makeNextViewState()
     }
 
@@ -908,4 +915,15 @@ private extension OnboardingIntroViewModel {
         }
     }
 
+}
+
+/// Feeds the onboarding AI model picker from the AI Chat `/models` API.
+private struct OnboardingAIChatModelsFetcher: OnboardingAIModelsFetching {
+    let service: AIChatModelsProviding
+
+    func fetchModels() async throws -> [OnboardingRemoteAIModel] {
+        try await service.fetchModels().models.map {
+            OnboardingRemoteAIModel(id: $0.id, provider: $0.provider, modelShortName: $0.modelShortName, hasAccess: $0.entityHasAccess)
+        }
+    }
 }

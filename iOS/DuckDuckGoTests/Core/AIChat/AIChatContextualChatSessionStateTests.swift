@@ -2011,6 +2011,7 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         sessionState.refreshForAttachmentChange()
 
         XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply", "edit-image"])
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.imageAttachmentID), [imageID, imageID, imageID])
         if let imageID {
             XCTAssertEqual(sessionState.viewState.suggestions.last?.action, .editImage(attachmentID: imageID))
         } else {
@@ -2019,8 +2020,13 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         XCTAssertTrue(sessionState.viewState.quickActions.isEmpty)
         XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
 
-        sessionState.attachContextFromSuggestionTap(makeTestContext())
+        mockFeatureFlagger.enabledFeatureFlags = []
+        sessionState.refreshForAttachmentChange()
         XCTAssertEqual(sessionState.viewState.suggestions, pageSuggestions)
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        sessionState.attachContextFromSuggestionTap(makeTestContext())
+        XCTAssertTrue(sessionState.viewState.suggestions.isEmpty)
 
         XCTAssertTrue(sessionState.handleChipRemoval())
         XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
@@ -2874,11 +2880,11 @@ private final class MockContextualModePixelHandler: AIChatContextualModePixelFir
     func fireViewAllChatsTapped() {}
     func fireFireButtonTapped() { fireButtonTappedFired = true }
     func fireFireButtonConfirmed() { fireButtonConfirmedFired = true }
-    func fireAddressBarMenuShown(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource) {}
+    func fireAddressBarMenuShown(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext) {}
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool) {}
     func fireFloatingInputPromotedToSheet() {}
     func firePageContextAutoAttached() { pageContextAutoAttachedFired = true }

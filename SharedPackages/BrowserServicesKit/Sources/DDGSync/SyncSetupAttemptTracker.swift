@@ -26,7 +26,7 @@ public final class SyncSetupAttemptTracker {
     public typealias SetupMode = SyncSetupWideEventData.SetupMode
     public typealias Step = SyncSetupWideEventData.Step
 
-    public enum SuccessStep: CaseIterable {
+    public enum SuccessStep: CaseIterable, Sendable {
         case recoveryCodeShown
         case successScreenShown
 

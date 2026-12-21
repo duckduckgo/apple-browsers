@@ -9528,6 +9528,12 @@ extension MainViewController: TabDelegate {
                 return tab === self.currentTab && !self.clearInProgress && isCurrentDocument()
             }
             guard canPresent() else { return }
+            await withCheckedContinuation { continuation in
+                toolbarRevealTipPresenter.dismissMenuButtonTip {
+                    continuation.resume()
+                }
+            }
+            guard canPresent() else { return }
             if await tab.presentContextualAIChat(withLongPressImage: load, from: self, canPresent: canPresent) {
                 return
             }

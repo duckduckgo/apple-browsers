@@ -279,6 +279,31 @@ final class UnifiedToggleInputModelMenuTests: XCTestCase {
         }
     }
 
+    // MARK: - Attachments the model can't take
+
+    @available(iOS 16, *)
+    func testWhenAModelCannotTakeTheAttachmentsThenItsRowIsDisabledWithTheNoticeInBothMenuVariants() {
+        let models = [
+            makeFakeModel(id: "selected", accessTier: ["free"], hasAccess: true, label: .everydayUse),
+            makeFakeModel(id: "capable", accessTier: ["free"], hasAccess: true, label: .everydayUse),
+            makeFakeModel(id: "text-only", accessTier: ["free"], hasAccess: true, label: .everydayUse),
+            makeFakeModel(id: "gated", accessTier: ["plus"], hasAccess: false)
+        ]
+        let notice: (AIChatModel) -> String? = { $0.id == "capable" ? nil : UserText.aiChatModelPDFsNotSupported }
+        for updated in [true, false] {
+            let menu = UnifiedToggleInputModelMenuFactory(isUpdatedModelPickerEnabled: updated).makeMenu(
+                models: models, selectedId: "selected", userTier: .free, unsupportedAttachmentsNotice: notice, onSelect: { _ in })
+            let rows = Dictionary(uniqueKeysWithValues: (availableActions(in: menu) + actions(in: menu)).map { ($0.title.trimmingCharacters(in: ["…"]), $0) })
+
+            XCTAssertEqual(rows["text-only"]?.attributes, .disabled)
+            XCTAssertEqual(rows["text-only"]?.subtitle, UserText.aiChatModelPDFsNotSupported)
+            XCTAssertEqual(rows["capable"]?.attributes, [])
+            XCTAssertEqual(rows["selected"]?.attributes, [], "The selected model is never disabled")
+            XCTAssertEqual(rows["gated"]?.attributes, [], "A gated model keeps leading to its upsell")
+            XCTAssertNotEqual(rows["gated"]?.subtitle, UserText.aiChatModelPDFsNotSupported)
+        }
+    }
+
     // MARK: - Helpers
 
     private func buildMenu(models: [AIChatModel], selectedId: String? = nil) -> UnifiedToggleInputModelMenu {

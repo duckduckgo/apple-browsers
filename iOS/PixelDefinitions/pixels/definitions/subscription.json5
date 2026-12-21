@@ -172,21 +172,21 @@
     "m_subscription_tier-options_requested": {
         "description": "Fired when subscription tier options are requested from the purchase page",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_subscription_tier-options_success": {
         "description": "Fired when subscription tier options are successfully retrieved",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_subscription_tier-options_failure": {
         "description": "Fired when subscription tier options fail to be retrieved",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -719,7 +719,7 @@
     "m_ios_wide_subscription_plan_change": {
         "description": "Wide pixel sent at the end of a subscription plan change flow (upgrade/downgrade/crossgrade)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",
@@ -1458,7 +1458,7 @@
     },
     // Stripe
     "subscription_stripe-purchase_success": {
-        "description": "Fired when the subscription page reports that a Stripe checkout for a new purchase completed, including purchases through the win-back offer. Plan changes fire subscription_stripe-plan-change_success instead.",
+        "description": "Fired once per completed new Stripe purchase, including win-back offers, when the subscription page hands the app the new account's tokens. Not fired if the app fails to adopt the tokens (or for later checkouts on the same screen), or if the subscription isn't active yet; the subscription-purchase wide event tracks those. Plan changes fire subscription_stripe-plan-change_success instead.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -1468,6 +1468,13 @@
         "description": "Fired when the subscription page reports that a Stripe checkout for a plan change (upgrade or downgrade) completed.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "pixelSource"]
+    },
+    "subscription_stripe-checkout_opened": {
+        "description": "Fired once per Stripe Checkout opened for a new purchase, including win-back offers, even if Checkout fails to render. Not fired for plan changes, or for later checkouts on the same screen after the app fails to adopt the tokens. Denominator for subscription_stripe-purchase_success.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },

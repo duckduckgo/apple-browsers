@@ -59,4 +59,5 @@ appId: com.duckduckgo.mobile.ios
     timeout: 5000
 - tapOn: "Debug"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"

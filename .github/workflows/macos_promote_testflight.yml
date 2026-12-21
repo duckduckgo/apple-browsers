@@ -34,6 +34,12 @@ jobs:
         working-directory: macOS
         cache-key-prefix: macos-ruby
 
+    - name: Assert no internal release bump in progress
+      uses: ./.github/actions/assert-no-release-bump-in-progress
+      with:
+        workflow: macos_bump_internal_release.yml
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
     - name: Promote TestFlight to App Store
       env:
         APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
@@ -43,6 +49,16 @@ jobs:
         git config --global user.name "Dax the Duck"
         git config --global user.email "dax@duckduckgo.com"
         bundle exec fastlane promote_latest_testflight_to_appstore
+
+    # Check again: a bump can start while the promotion runs. If it did, the build is promoted
+    # but the branch is not frozen. Run this workflow again when the bump finishes:
+    # it promotes the new build and freezes the branch.
+    - name: Assert no internal release bump started during promotion
+      if: ${{ github.event.inputs.freeze-release == 'true' }}
+      uses: ./.github/actions/assert-no-release-bump-in-progress
+      with:
+        workflow: macos_bump_internal_release.yml
+        github-token: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Freeze the release branch
       if: ${{ github.event.inputs.freeze-release == 'true'}}

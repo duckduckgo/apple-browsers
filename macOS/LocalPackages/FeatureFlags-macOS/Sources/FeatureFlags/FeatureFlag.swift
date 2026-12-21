@@ -26,7 +26,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866473245911
     case scamSiteProtection
 
-    // https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614987519
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614987519
     case freemiumDBP
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866470686549
@@ -57,7 +57,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216512684334175
     case fireDialogSimplified
 
-    // https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866715698981
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866715698981
     case unknownUsernameCategorization
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866614369626
@@ -184,6 +184,7 @@ public enum FeatureFlag: String, CaseIterable {
     case dbpCustomWebViewUserAgent
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1212843034975366
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221377105402435
     case dbpOptOutRetryError96Hours
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217396600005661
@@ -276,9 +277,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Makes updates more prominent, such as in the address bar and browser menu
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219579052808597?focus=true
     case moreProminentUpdates
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866720696560
-    case unifiedURLPredictor
 
     /// Address-bar render-performance instrumentation kill switch.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214767817210667?focus=true
@@ -699,6 +697,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1216952547341829/task/1216952663396294
     case aiChatSidebarSkills
 
+    /// Entry points that open Duck.ai's import of chats from other AI chat apps.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221422775645423
+    case aiChatImport
+
     /// Removes tracking parameters without `URLComponents`, which is slow and memory-hungry on very large URLs.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220580902953934
     case fastTrackingParameterFilter
@@ -921,8 +923,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.skipReleaseNotesUpdateCheck), category: .updates)
         case .moreProminentUpdates:
             Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.moreProminentUpdates), category: .updates)
-        case .unifiedURLPredictor:
-            Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.unifiedURLPredictor))
         case .addressBarPerformanceInstrumentation:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.addressBarPerformanceInstrumentation))
         case .startupFailureMetrics:
@@ -1074,7 +1074,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatHomepageChatSuggestions:
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
         case .aiChatPageContextErrors:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
         case .syncScopedAccessCredentials:
             Config(source: .remoteReleasable(SyncSubfeature.scopedAccessCredentials), category: .sync)
         case .syncCanUseV2ConnectFlow:
@@ -1157,6 +1157,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.selectionTools), category: .duckAI)
         case .aiChatSidebarSkills:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarSkills), category: .duckAI)
+        case .aiChatImport:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:

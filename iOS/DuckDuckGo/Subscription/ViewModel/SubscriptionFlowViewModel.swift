@@ -346,8 +346,9 @@ final class SubscriptionFlowViewModel: ObservableObject {
             Task { await strongSelf.requestOnboardingIfNeeded() }
         }
 
-         subFeature.onFeatureSelected = { feature in
+         subFeature.onFeatureSelected = { [weak self] feature in
              DispatchQueue.main.async {
+                 guard let self else { return }
                  switch feature {
                  case .networkProtection:
                      PixelKit.fire(Pixel.Event.subscriptionWelcomeVPN, frequency: .uniqueByName)
@@ -462,10 +463,13 @@ final class SubscriptionFlowViewModel: ObservableObject {
         
         urlCancellable = webViewModel.$url
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+            .sink { [weak self] url in
                 guard let strongSelf = self else { return }
                 strongSelf.state.canNavigateBack = false
                 Task { await strongSelf.setTransactionStatus(.idle) }
+                if let url, strongSelf.flowType == .firstPurchase {
+                    Task { await strongSelf.subFeature.webViewDidNavigate(to: url) }
+                }
 
                 if strongSelf.flowType == .firstPurchase && strongSelf.isCurrentURLMatchingPostPurchaseAddEmailFlow() {
                     strongSelf.state.viewTitle = UserText.subscriptionRestoreAddEmailTitle
@@ -519,6 +523,7 @@ final class SubscriptionFlowViewModel: ObservableObject {
     }
     
     deinit {
+        Task { [subFeature] in await subFeature.cancelUnpaidStripePurchaseWideEvent() }
         cleanUp()
         transactionStatusTimer = nil
         canGoBackCancellable = nil

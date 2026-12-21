@@ -97,12 +97,13 @@ final class AIChatInitialPromptSession {
         preparation != nil || delivery?.protectsRecipientFromEviction == true
     }
 
+    @discardableResult
     func prepare(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
-                 completion: @escaping (AIChatInitialPromptDelivery?) -> Void) {
+                 completion: @escaping (AIChatInitialPromptDelivery?) -> Void) -> Bool {
         guard preparation == nil else {
             request.cancel()
             completion(nil)
-            return
+            return false
         }
         let id = UUID()
         preparationID = id
@@ -113,6 +114,7 @@ final class AIChatInitialPromptSession {
             }
             completion(delivery)
         }
+        return true
     }
 
     func install(_ delivery: AIChatInitialPromptDelivery) {

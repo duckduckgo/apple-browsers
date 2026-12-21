@@ -73,7 +73,7 @@ final class MemoryCacheCleaner: MemoryCacheCleaning {
     static let memoryCacheDataTypes: Set<String> = [WKWebsiteDataTypeMemoryCache]
 
     /// The Fire tabs are closed by the time their data store is removed, so a started removal ends quickly.
-    static let runningRemovalWaitTimeout: TimeInterval = 3
+    nonisolated static let runningRemovalWaitTimeout: TimeInterval = 3
 
     private struct RunningRemoval {
         let task: Task<Void, Never>

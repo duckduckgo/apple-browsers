@@ -22,10 +22,10 @@ import SwiftUI
 public extension OnboardingTheme {
 
     /// Typography tokens used by onboarding content.
-    struct Typography: Equatable {
+    struct Typography: Equatable, Sendable {
         /// Contextual-specific typography extension point.
         /// Intentionally empty for now while contextual flow continues using shared tokens.
-        public struct Contextual: Equatable {
+        public struct Contextual: Equatable, Sendable {
             /// Standard title style for contextual Flow.
             public let title: Font
             /// Standard body style for contextual Flow.
@@ -45,7 +45,7 @@ public extension OnboardingTheme {
         }
 
         /// Typography tokens used by linear onboarding flow.
-        public struct Linear: Equatable {
+        public struct Linear: Equatable, Sendable {
             /// Largest display title style for linear flow.
             public let largeTitle: Font
             /// Standard title style for linear flow.

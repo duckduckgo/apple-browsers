@@ -66,8 +66,8 @@ struct NewImportSummaryView: View {
                 }
                 .borderedBackground()
             }
-            if case .install(let listing, let browser) = viewModel.extensionsPromoOffer {
-                ExtensionsImportFlowPromoView(listing: listing, browser: browser) { onAddExtension(listing) }
+            if case .install(let listing, _) = viewModel.extensionsPromoOffer {
+                ExtensionsImportFlowPromoView(listing: listing) { onAddExtension(listing) }
             }
             if viewModel.shouldShowFeedbackView {
                 NewReportFeedbackView(model: $reportModel)

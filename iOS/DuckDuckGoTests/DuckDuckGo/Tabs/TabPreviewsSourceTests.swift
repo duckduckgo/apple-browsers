@@ -17,6 +17,8 @@
 //  limitations under the License.
 //
 
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import DuckDuckGo
 
@@ -239,6 +241,30 @@ class TabPreviewsSourceTests: XCTestCase {
         XCTAssertEqual(newContents.contains("v2.png"), true)
     }
 
+    func testWhenCacheIsColdThenNewJPEGAndLegacyPNGPreviewsLoadFromDisk() throws {
+        let storeURL = try XCTUnwrap(containerUrl)
+        let writer = DefaultTabPreviewsSource(storeDir: storeURL, legacyDir: nil)
+        let newTab = Tab(uid: "new", fireTab: false)
+        let legacyTab = Tab(uid: "legacy", fireTab: false)
+        let preview = makeSolidColorImage()
+        let legacyPreview = makeSolidColorImage(size: CGSize(width: 8, height: 4))
+        try XCTUnwrap(legacyPreview.pngData()).write(to: storeURL.appendingPathComponent("legacy.png"))
+
+        writer.update(preview: preview, forTab: newTab)
+
+        // The thumbnail keeps its .png filename even though the asynchronous write now stores JPEG.
+        let url = storeURL.appendingPathComponent("new.png")
+        let jpegWritten = expectation(for: NSPredicate { _, _ in
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return false }
+            return CGImageSourceGetStatus(source) == .statusComplete && CGImageSourceGetType(source) as String? == UTType.jpeg.identifier
+        }, evaluatedWith: nil)
+        wait(for: [jpegWritten], timeout: 5)
+
+        let reader = DefaultTabPreviewsSource(storeDir: storeURL, legacyDir: nil)
+        XCTAssertEqual(reader.preview(for: newTab)?.cgImage?.width, preview.cgImage?.width)
+        XCTAssertEqual(reader.preview(for: legacyTab)?.cgImage?.width, legacyPreview.cgImage?.width)
+    }
+
     // MARK: - Full-screen snapshot lifecycle
 
     func testWhenRemovePreviewForTabThenFullScreenSnapshotAlsoRemoved() {
@@ -397,8 +423,7 @@ class TabPreviewsSourceTests: XCTestCase {
         }
     }
 
-    private func makeSolidColorImage() -> UIImage {
-        let size = CGSize(width: 4, height: 4)
+    private func makeSolidColorImage(size: CGSize = CGSize(width: 4, height: 4)) -> UIImage {
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { ctx in
             UIColor.red.setFill()

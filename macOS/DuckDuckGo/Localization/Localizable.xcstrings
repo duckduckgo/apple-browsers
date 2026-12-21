@@ -3991,6 +3991,54 @@
         }
       }
     },
+    "aichat.attachment.unsupported.model.attachments" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attachments not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.files" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Files not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.images" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Images not supported"
+          }
+        }
+      }
+    },
+    "aichat.attachment.unsupported.model.pdfs" : {
+      "comment" : "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "PDFs not supported"
+          }
+        }
+      }
+    },
     "aichat.attachments.limit-error" : {
       "comment" : "Error message shown when the user tries to add more than 3 images in AI chat",
       "extractionState" : "extracted_with_value",
@@ -43433,6 +43481,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить чаты"
+          }
+        }
+      }
+    },
+    "duckai.menu.import-chats" : {
+      "comment" : "Duck.ai menu item that opens Duck.ai's import of chats from other AI assistants",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import Chats…"
           }
         }
       }
@@ -137325,14 +137385,26 @@
         }
       }
     },
-    "webExtensions.promo.discover.button" : {
-      "comment" : "Button in the extensions promo that opens the Extensions settings pane",
+    "webExtensions.promo.addressBar.subtitle" : {
+      "comment" : "Subtitle of the promo row above the address bar suggestions that offers to add a password manager extension",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "View Extensions"
+            "value" : "DuckDuckGo now supports password manager extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.addressBar.title" : {
+      "comment" : "Title of the promo row above the address bar suggestions that opens the Chrome Web Store page of a password manager extension. %@ is the extension name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add the %@ Extension"
           }
         }
       }
@@ -137345,18 +137417,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Extensions like 1Password now work in DuckDuckGo."
-          }
-        }
-      }
-    },
-    "webExtensions.promo.discover.title" : {
-      "comment" : "Title of the promo that points to the password manager extensions DuckDuckGo supports",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Add your password manager"
           }
         }
       }
@@ -137385,38 +137445,86 @@
         }
       }
     },
-    "webExtensions.promo.install.button" : {
-      "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
+    "webExtensions.promo.importSummary.message" : {
+      "comment" : "Body of the Import Summary promo that links to the detected password manager’s install page",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Add Extension"
+            "value" : "DuckDuckGo now supports password manager extensions."
           }
         }
       }
     },
-    "webExtensions.promo.install.message" : {
-      "comment" : "Body of the promo that offers to add the password manager extension the user had in another browser",
+    "webExtensions.promo.importSummary.title" : {
+      "comment" : "Title of the Import Summary promo. %@ is the password manager detected in the imported browser, e.g. 1Password",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Want to install it here too?"
+            "value" : "Keep using %@ in DuckDuckGo?"
           }
         }
       }
     },
-    "webExtensions.promo.install.title" : {
-      "comment" : "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+    "webExtensions.promo.passwordSettings.button" : {
+      "comment" : "Primary button in the password manager extension promo in Passwords & Autofill settings",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You used %1$@ in %2$@"
+            "value" : "View Extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.discover.message" : {
+      "comment" : "Body of the discovery promo in Passwords & Autofill settings. 1Password is a product name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like 1Password now work in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.dismissButton" : {
+      "comment" : "Button that dismisses the password manager extension promo in Passwords & Autofill settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No thanks"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.install.message" : {
+      "comment" : "Body of the promo in Passwords & Autofill settings. %@ is the name of a password manager, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like %@ now work in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.passwordSettings.title" : {
+      "comment" : "Title of the password manager extension promo in Passwords & Autofill settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add a password manager"
           }
         }
       }

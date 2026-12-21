@@ -138,8 +138,15 @@ private extension XCUIApplication {
     }
 
     func closePromoIfNeeded() {
-        guard sheets.firstMatch.exists else { return }
-        sheets.firstMatch.noneButton.click()
+        let sheet = sheets.firstMatch
+        guard sheet.exists else { return }
+        // Advancing the simulated date in an earlier test can show the real inactive user prompt at launch
+        let inactiveUserDismissButton = sheet.buttons[Utilities.AccessibilityIdentifiers.DefaultBrowserAndDockPrompts.dismissButton]
+        if inactiveUserDismissButton.exists {
+            inactiveUserDismissButton.click()
+        } else {
+            sheet.noneButton.click()
+        }
     }
 
     func resetPromoState() {

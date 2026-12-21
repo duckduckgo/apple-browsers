@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import Combine
 import Core
 import UIKit
 import UniformTypeIdentifiers
@@ -27,6 +28,8 @@ import PixelKit
 final class IPadOmnibarDraft {
     var text = ""
     var attachments: [UnifiedToggleInputAttachment] = []
+    /// Off the bar while the selected model can't take them; never sent or counted.
+    var hiddenAttachments: [UnifiedToggleInputAttachment] = []
     /// The unsent model pick on this tab; `nil` means the new-chat default.
     var modelSelection = UTIModelSelection()
     private(set) var generation = UUID()
@@ -35,6 +38,7 @@ final class IPadOmnibarDraft {
     func clear() {
         text = ""
         attachments = []
+        hiddenAttachments = []
         modelSelection = UTIModelSelection()
         generation = UUID()
     }
@@ -51,10 +55,20 @@ final class IPadOmnibarAttachmentController {
     private let store: UTIModelStore
     private let keepsUnavailableAttachmentButtonVisible: Bool
     private let pixelFiring: PixelFiring?
+    private let isErrorFooterEnabled: () -> Bool
+    /// The footer's attachment error for this input.
+    let attachmentErrors: UTIAttachmentErrorSlot
     private let presenter = UnifiedToggleInputAttachmentPresenter()
     private let fallbackDraft = IPadOmnibarDraft()
     private weak var boundDraft: IPadOmnibarDraft?
     private var isRenderingDraft = false
+    private let tabAttachmentFeature: AIChatContextualAttachMoreTabsFeatureProviding?
+    private var tabAttachmentSource: MultiTabAttachmentSource?
+    private var tabCandidatesCancellable: AnyCancellable?
+    private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
+
+    var isTabSelectionAllowed: (() -> Bool)?
+    var onTabCandidatesChanged: (() -> Void)?
 
     private var currentDraft: IPadOmnibarDraft { boundDraft ?? fallbackDraft }
 
@@ -88,28 +102,77 @@ final class IPadOmnibarAttachmentController {
 
     private(set) var isPresentingPastedTextSheet = false
 
-    init(store: UTIModelStore, keepsUnavailableAttachmentButtonVisible: Bool = false, pixelFiring: PixelFiring? = PixelKit.shared) {
+    init(store: UTIModelStore,
+         keepsUnavailableAttachmentButtonVisible: Bool = false,
+         pixelFiring: PixelFiring? = PixelKit.shared,
+         attachmentErrors: UTIAttachmentErrorSlot? = nil,
+         isErrorFooterEnabled: @escaping () -> Bool = { false },
+         tabAttachmentFeature: AIChatContextualAttachMoreTabsFeatureProviding? = nil) {
         self.store = store
+        self.tabAttachmentFeature = tabAttachmentFeature
         self.keepsUnavailableAttachmentButtonVisible = keepsUnavailableAttachmentButtonVisible
         self.pixelFiring = pixelFiring
+        self.attachmentErrors = attachmentErrors ?? UTIAttachmentErrorSlot()
+        self.isErrorFooterEnabled = isErrorFooterEnabled
 
         presenter.pickerCallbacksProvider = { [weak self] in
             self?.makePickerCallbacks() ?? .init()
         }
+        presenter.isFireTabProvider = { [weak self] in self?.tabAttachmentSource?.mode == .fire }
     }
 
-    func bindDraft(_ draft: IPadOmnibarDraft) {
+    func bindDraft(_ draft: IPadOmnibarDraft, tabAttachmentSource: MultiTabAttachmentSource? = nil) {
+        cancelTabAttachmentPreparations()
         boundDraft = draft
+        self.tabAttachmentSource = tabAttachmentSource
+        tabCandidatesCancellable = tabAttachmentSource?.tabsPublisher?
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak draft] _ in
+                guard let self, let draft, draft.isValid, self.boundDraft === draft else { return }
+                self.pruneUnavailableTabs()
+                self.onTabCandidatesChanged?()
+            }
+        if let tabAttachmentSource {
+            let eligibleIDs = Set(tabAttachmentSource.candidates().map(\.tabId))
+            draft.attachments.removeAll { $0.tabAttachment.map { !eligibleIDs.contains($0.tabId) } ?? false }
+        }
         if store.selectedModel != nil {
-            let policy = attachmentPolicy
-            draft.attachments.removeAll { !policy.isAttachmentSupported($0) }
+            if isErrorFooterEnabled() {
+                partitionHiddenAttachments(in: draft)
+            } else {
+                let policy = attachmentPolicy
+                draft.attachments.removeAll { !policy.isAttachmentSupported($0) }
+            }
         }
         renderDraft()
+        for attachment in draft.attachments.compactMap(\.tabAttachment) {
+            prepareTabAttachment(attachment, in: draft)
+        }
+        attachmentErrors.clearTemporary()
+        refreshPersistentError()
     }
 
     func handleAttachmentsChanged() {
         guard !isRenderingDraft, currentDraft.isValid else { return }
         currentDraft.attachments = attachmentsStripView?.attachments ?? []
+        let attachmentIDs = Set(currentDraft.attachments.map(\.id))
+        for id in Array(tabAttachmentPreparations.keys) where !attachmentIDs.contains(id) {
+            tabAttachmentPreparations.removeValue(forKey: id)?.cancel()
+        }
+        refreshPersistentError()
+    }
+
+    /// First match wins: an invalid chip, then attachments the selected model can't take.
+    func refreshPersistentError() {
+        guard isErrorFooterEnabled() else { return attachmentErrors.reset() }
+        let hiddenMessage = currentDraft.hiddenAttachments.isEmpty ? nil : UserText.aiChatAttachmentUnsupportedForSelectedModel
+        attachmentErrors.setPersistent(currentAttachments.compactMap(\.validationMessage).first ?? hiddenMessage)
+    }
+
+    /// Why the model picker disables `model`; nil while attachment errors are off.
+    func unsupportedAttachmentsNotice(for model: AIChatModel) -> String? {
+        guard isErrorFooterEnabled() else { return nil }
+        return UTIAttachmentPolicy.unsupportedAttachmentsNotice(for: model, attachments: currentAttachments)
     }
 
     func makePickerCallbacks() -> UnifiedToggleInputAttachmentPresenter.PickerCallbacks {
@@ -162,6 +225,14 @@ final class IPadOmnibarAttachmentController {
         isRenderingDraft = true
         defer { isRenderingDraft = false }
         attachmentsStripView?.addAttachment(attachment)
+        refreshPersistentError()
+    }
+
+    /// Limits not loaded yet: nothing to validate the file against, so it's not added and the footer says so briefly.
+    private func showsUnavailableInsteadOfChip(_ message: String, for draft: IPadOmnibarDraft) -> Bool {
+        guard isErrorFooterEnabled(), message == UserText.aiChatAttachmentUnavailable else { return false }
+        if currentDraft === draft { attachmentErrors.showTemporary(message) }
+        return true
     }
 
     // MARK: - Pasted text
@@ -212,22 +283,30 @@ final class IPadOmnibarAttachmentController {
 
     // MARK: - Availability
 
-    /// Whether the selected model accepts any attachment kind (so the button should be shown at all).
+    /// Whether the selected model accepts uploads or the draft can choose tabs.
     var isAttachButtonAvailable: Bool {
-        store.selectedModelSupportsImageUpload || !allowedFileUTTypes.isEmpty
+        store.selectedModelSupportsImageUpload || !allowedFileUTTypes.isEmpty || !tabAttachmentCandidates.isEmpty
     }
 
     var isAttachButtonVisible: Bool {
         isAttachButtonAvailable || (store.selectedModel != nil && keepsUnavailableAttachmentButtonVisible)
     }
 
-    /// Whether the current selection still allows attaching more (so the button should be enabled).
+    /// Whether the menu offers an upload or lets the user change the tab selection.
     var canAttachMore: Bool {
-        attachmentPolicy.canAttachImages || canPresentFilePicker
+        attachmentPolicy.canAttachImages || canPresentFilePicker || !tabAttachmentCandidates.isEmpty
     }
 
     func makeMenu() -> UIMenu? {
-        guard isAttachButtonAvailable, canAttachMore else { return nil }
+        let draft = currentDraft
+        let generation = draft.generation
+        let isTabSelectionAvailable = { [weak self, weak draft] in
+            guard let self, let draft else { return false }
+            return draft.isValid && self.currentDraft === draft && draft.generation == generation
+                && self.maximumTabAttachmentCount != nil
+        }
+        let candidates = tabAttachmentCandidates
+
         return presenter.makeAttachmentMenu(
             presenterProvider: { [weak self] in self?.presenterProvider?() },
             onItemSelected: { [weak self] in
@@ -236,8 +315,96 @@ final class IPadOmnibarAttachmentController {
             },
             photoSelectionLimit: attachmentPolicy.canAttachImages ? attachmentPolicy.remainingImagesForPicker : 0,
             canAttachFile: canPresentFilePicker,
-            allowedFileTypes: allowedFileUTTypes
+            allowedFileTypes: allowedFileUTTypes,
+            attachableTabs: candidates,
+            attachedTabIds: attachmentPolicy.selectedTabIDs,
+            tabAttachmentLimit: maximumTabAttachmentCount ?? 0,
+            isTabSelectionAvailable: isTabSelectionAvailable,
+            tabActionHandler: { [weak self] candidate, isAttached, origin in
+                guard isTabSelectionAvailable(), let self else { return .rejected }
+                return self.setTabAttachment(candidate, isAttached: isAttached, origin: origin)
+            },
+            showsRecentTabs: false
         )
+    }
+
+    private var maximumTabAttachmentCount: Int? {
+        guard tabAttachmentSource != nil, isTabSelectionAllowed?() == true,
+              case .available(let count) = tabAttachmentFeature?.state else { return nil }
+        return count
+    }
+
+    private var tabAttachmentCandidates: [MultiTabAttachmentCandidate] {
+        guard let maximumTabAttachmentCount, maximumTabAttachmentCount > 0 else { return [] }
+        return tabAttachmentSource?.candidates().filter { !$0.isCurrentTab } ?? []
+    }
+
+    private func pruneUnavailableTabs() {
+        let eligibleIDs = Set(tabAttachmentSource?.candidates().map(\.tabId) ?? [])
+        for attachment in currentAttachments.compactMap(\.tabAttachment) where !eligibleIDs.contains(attachment.tabId) {
+            removeTabAttachment(attachment)
+        }
+    }
+
+    private func removeTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, isUserInitiated: Bool = false) {
+        tabAttachmentPreparations.removeValue(forKey: attachment.id)?.cancel()
+        currentDraft.attachments.removeAll { $0.id == attachment.id }
+        attachmentsStripView?.removeAttachment(id: attachment.id, isUserInitiated: isUserInitiated)
+    }
+
+    private func setTabAttachment(_ candidate: MultiTabAttachmentCandidate, isAttached: Bool,
+                                  origin: TabAttachmentOrigin) -> TabAttachmentSelectionResult {
+        let existing = currentAttachments.compactMap(\.tabAttachment).first { $0.tabId == candidate.tabId }
+        if !isAttached, let existing {
+            removeTabAttachment(existing, isUserInitiated: true)
+        } else if isAttached, existing == nil {
+            guard attachmentPolicy.canAttachTab(withID: candidate.tabId),
+                  let candidate = tabAttachmentCandidates.first(where: { $0.tabId == candidate.tabId }) else { return .rejected }
+            let favicon = FaviconsHelper.loadFaviconSync(forDomain: candidate.url.host, usingCache: .tabs, useFakeFavicon: false).image
+            let draft = currentDraft
+            let attachment = UnifiedToggleInputTabAttachment(tabId: candidate.tabId, title: candidate.title, url: candidate.url,
+                                                             favicon: favicon, source: origin)
+            addAttachment(.tab(attachment), to: draft)
+            prepareTabAttachment(attachment, in: draft)
+            guard tabAttachmentPreparations[attachment.id] != nil else { return .rejected }
+        } else {
+            return .unchanged
+        }
+        onExpandRequested?()
+        return .changed
+    }
+
+    private var tabAttachmentContext: MultiTabAttachmentContext? {
+        guard let tabAttachmentFeature, let tabAttachmentSource else { return nil }
+        return MultiTabAttachmentContext(source: tabAttachmentSource, feature: tabAttachmentFeature)
+    }
+
+    private func prepareTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, in draft: IPadOmnibarDraft) {
+        let generation = draft.generation
+        let preparation = tabAttachmentContext?.prepare(attachment) { [weak self, weak draft] updated in
+            guard let self, let draft, self.currentDraft === draft, draft.isValid, draft.generation == generation,
+                  let index = draft.attachments.firstIndex(where: { $0.id == attachment.id }) else { return }
+            if let updated {
+                draft.attachments[index] = .tab(updated)
+                self.attachmentsStripView?.replaceAttachment(id: attachment.id, with: .tab(updated))
+            } else {
+                self.removeTabAttachment(attachment)
+            }
+        }
+        guard let preparation else {
+            removeTabAttachment(attachment)
+            return
+        }
+        guard draft.attachments.contains(where: { $0.id == attachment.id }) else {
+            preparation.cancel()
+            return
+        }
+        tabAttachmentPreparations[attachment.id] = preparation
+    }
+
+    private func cancelTabAttachmentPreparations() {
+        tabAttachmentPreparations.values.forEach { $0.cancel() }
+        tabAttachmentPreparations.removeAll()
     }
 
     // MARK: - Model change
@@ -259,10 +426,33 @@ final class IPadOmnibarAttachmentController {
         currentAttachments
     }
 
-    /// Whether at least one pending attachment is valid (submittable). Mirrors the iPhone unified
-    /// toggle rule that lets a valid attachment stand in for prompt text.
+    /// Tab context needs a prompt or another valid attachment.
     var hasValidAttachment: Bool {
-        currentAttachments.contains { !$0.isInvalid }
+        currentAttachments.contains { !$0.isInvalid && !$0.isTab }
+    }
+
+    func takeTabAttachmentRequest() -> MultiTabAttachmentRequest? {
+        let attachments = currentAttachments.compactMap(\.tabAttachment)
+        guard !attachments.isEmpty else { return nil }
+        guard maximumTabAttachmentCount != nil, let tabAttachmentContext else {
+            attachments.forEach { removeTabAttachment($0) }
+            return nil
+        }
+
+        let preparations = attachments.compactMap { attachment -> MultiTabAttachmentPreparation? in
+            let preparation = tabAttachmentPreparations[attachment.id]
+            preparation?.refresh()
+            guard let preparation, preparation.canDeliverPreparedContext else {
+                removeTabAttachment(attachment)
+                return nil
+            }
+            return preparation
+        }
+        guard let request = tabAttachmentContext.makeRequest(preparations: preparations) else {
+            return nil
+        }
+        tabAttachmentPreparations.removeAll()
+        return request
     }
 
     /// Whether any pending attachment failed validation. The iPhone flow blocks submission while
@@ -276,8 +466,11 @@ final class IPadOmnibarAttachmentController {
     }
 
     func resetSelection() {
+        cancelTabAttachmentPreparations()
         currentDraft.clear()
         renderDraft()
+        attachmentErrors.clearTemporary()
+        refreshPersistentError()
     }
 
     // MARK: - Private
@@ -296,7 +489,8 @@ final class IPadOmnibarAttachmentController {
             attachmentLimits: store.attachmentLimits,
             attachmentUsage: nil,
             pendingAttachments: currentAttachments,
-            model: store.selectedModel
+            model: store.selectedModel,
+            maximumTabAttachmentCount: maximumTabAttachmentCount
         )
     }
 
@@ -313,6 +507,7 @@ final class IPadOmnibarAttachmentController {
             PixelKit.fire(Pixel.Event.unifiedToggleInputFileValidationFailed,
                           frequency: .dailyAndCount,
                           options: .parameters(["reason": validationError.reason.rawValue, "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue, "source": "file_picker"]))
+            if showsUnavailableInsteadOfChip(validationError.message, for: draft) { return }
             addAttachment(.invalidFile(
                 UnifiedToggleInputInvalidFileAttachment(
                     id: fileAttachment.id,
@@ -354,6 +549,7 @@ final class IPadOmnibarAttachmentController {
         PixelKit.fire(Pixel.Event.unifiedToggleInputFileValidationFailed,
                       frequency: .dailyAndCount,
                       options: .parameters(["reason": reason.rawValue, "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue, "source": "file_picker"]))
+        if showsUnavailableInsteadOfChip(validationMessage, for: draft) { return }
         addAttachment(.invalidFile(
             UnifiedToggleInputInvalidFileAttachment(
                 fileName: metadata.fileName,
@@ -367,11 +563,33 @@ final class IPadOmnibarAttachmentController {
 
     private func removeUnsupportedAttachmentsForSelectedModel() {
         guard store.selectedModel != nil else { return }
+        if isErrorFooterEnabled() {
+            if partitionHiddenAttachments(in: currentDraft) { renderDraft() }
+            refreshPersistentError()
+            return
+        }
+        if !currentDraft.hiddenAttachments.isEmpty {
+            currentDraft.attachments += currentDraft.hiddenAttachments
+            currentDraft.hiddenAttachments = []
+            renderDraft()
+        }
         let policy = attachmentPolicy
         let unsupported = currentAttachments.filter { policy.isAttachmentSupported($0) == false }
         currentDraft.attachments.removeAll { attachment in unsupported.contains { $0.id == attachment.id } }
         isRenderingDraft = true
         defer { isRenderingDraft = false }
         unsupported.forEach { attachmentsStripView?.removeAttachment(id: $0.id) }
+    }
+
+    /// Keeps unsupported attachments in the draft but off the bar, and brings back the ones the model now takes.
+    @discardableResult
+    private func partitionHiddenAttachments(in draft: IPadOmnibarDraft) -> Bool {
+        let policy = attachmentPolicy
+        let all = draft.attachments + draft.hiddenAttachments
+        let visible = all.filter { policy.isAttachmentSupported($0) }
+        guard visible.map(\.id) != draft.attachments.map(\.id) else { return false }
+        draft.attachments = visible
+        draft.hiddenAttachments = all.filter { !policy.isAttachmentSupported($0) }
+        return true
     }
 }

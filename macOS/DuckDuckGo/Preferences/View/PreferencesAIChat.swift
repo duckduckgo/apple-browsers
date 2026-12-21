@@ -35,10 +35,43 @@ extension Preferences {
         }
 
         var body: some View {
-            legacyBody
-                .onAppear {
-                    model.observeLocalModelAvailability()
+            Group {
+                if model.isNativeSettingsLayout {
+                    nativeSettingsBody
+                } else {
+                    legacyBody
                 }
+            }
+            .onAppear {
+                model.observeLocalModelAvailability()
+            }
+        }
+
+        private var nativeSettingsBody: some View {
+            PreferencePane {
+                AIFeaturesIntro(model: model)
+
+                Divider()
+                    .padding(.vertical, 8)
+
+                DuckAIRow(model: model, showsSettingsLink: false)
+                SearchAssistRow(model: model)
+                HideAIImagesRow(model: model)
+
+                Group {
+                    AIChatChatsSection()
+                    AIChatModelsSection(model: model)
+                    AIChatUsageSection()
+                    PreferencePaneSection(UserText.aiChatShortcutsSectionShortTitle, spacing: 6) {
+                        TextMenuItemCaption(UserText.aiChatShortcutsSectionCaption)
+                        AIChatShortcutToggles(model: model, labels: .short)
+                    }
+                    PreferencesBrowserToolPermissionsView()
+                }
+                .visibility(model.shouldShowAIFeatures ? .visible : .gone)
+
+                DisableAllAISection(model: model)
+            }
         }
 
         private var legacyBody: some View {
@@ -256,6 +289,17 @@ private struct AIChatShortcutLabels {
                                             selectionToolsExpanded: UserText.aiChatShowSelectionToolsExpandedToggle,
                                             promptBarMenuBarIcon: UserText.promptBarMenuBarIconToggle,
                                             promptBarKeyboardShortcut: UserText.promptBarKeyboardShortcutToggle)
+
+    static let short = AIChatShortcutLabels(newTabPageSearchBox: UserText.aiChatShortcutNewTabPageSearchBox,
+                                            searchAndDuckAIToggle: UserText.aiChatShortcutAddressBarToggle,
+                                            duckAIButtonInTabBar: UserText.aiChatShortcutDuckAIButtonInTabBar,
+                                            askDuckAIButtonInTabBar: UserText.aiChatShortcutAskDuckAIButtonInTabBar,
+                                            sidebarButtonInTabBar: UserText.aiChatShortcutSidebarButtonInTabBar,
+                                            shortcutInAddressBar: UserText.aiChatShortcutInAddressBar,
+                                            selectionTools: UserText.aiChatShortcutSelectionTools,
+                                            selectionToolsExpanded: UserText.aiChatShortcutSelectionToolsExpanded,
+                                            promptBarMenuBarIcon: UserText.aiChatShortcutMenuBar,
+                                            promptBarKeyboardShortcut: UserText.aiChatShortcutFloatingWindowKeyboardShortcut)
 }
 
 private struct AIChatShortcutToggles: View {
@@ -400,7 +444,7 @@ private struct LocalModelAccessRow: View {
 }
 
 /// The model for Macs without Apple Intelligence: Install, then progress with a stop button, then Uninstall.
-private struct DownloadableLocalModelRow: View {
+struct DownloadableLocalModelRow: View {
 
     @ObservedObject private var themeManager: ThemeManager = NSApp.delegateTyped.themeManager
     let modelName: String

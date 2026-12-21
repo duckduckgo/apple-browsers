@@ -173,6 +173,11 @@ final class AIChatPreferences: ObservableObject {
         aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
     }
 
+    // Read on each render so a flag change shows the next time the pane appears.
+    var isNativeSettingsLayout: Bool {
+        featureFlagger.isFeatureOn(.aiChatNativeSettings)
+    }
+
     var shouldShowSelectionToolsToggles: Bool {
         featureFlagger.isFeatureOn(.aiChatSelectionTools) && shouldShowAIFeatures
     }

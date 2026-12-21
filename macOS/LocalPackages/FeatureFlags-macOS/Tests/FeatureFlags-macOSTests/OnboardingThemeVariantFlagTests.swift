@@ -1,5 +1,5 @@
 //
-//  OnboardingBrowserColorFlagTests.swift
+//  OnboardingThemeVariantFlagTests.swift
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -21,7 +21,7 @@ import PrivacyConfig
 import PrivacyConfigTestsUtils
 import XCTest
 
-final class OnboardingBrowserColorFlagTests: XCTestCase {
+final class OnboardingThemeVariantFlagTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
@@ -37,7 +37,7 @@ final class OnboardingBrowserColorFlagTests: XCTestCase {
         for isInternalUser in [false, true] {
             let flagger = makeFlagger(config: MockPrivacyConfiguration(), isInternalUser: isInternalUser)
 
-            XCTAssertFalse(flagger.isFeatureOn(.onboardingBrowserColorExperiment))
+            XCTAssertFalse(flagger.isFeatureOn(.onboardingThemeVariantExperiment))
         }
     }
 
@@ -48,19 +48,19 @@ final class OnboardingBrowserColorFlagTests: XCTestCase {
         for isEnabled in [false, true, false] {
             config.isSubfeatureEnabledCheck = { subfeature, _ in
                 XCTAssertEqual(subfeature.parent, .macOSBrowserConfig)
-                XCTAssertEqual(subfeature.rawValue, "onboardingBrowserColorExperiment")
+                XCTAssertEqual(subfeature.rawValue, "onboardingThemeVariantExperiment")
                 return isEnabled
             }
 
-            XCTAssertEqual(flagger.isFeatureOn(.onboardingBrowserColorExperiment), isEnabled)
+            XCTAssertEqual(flagger.isFeatureOn(.onboardingThemeVariantExperiment), isEnabled)
         }
     }
 
     func testExperimentFlagRecognizesControlAndTreatmentCohorts() throws {
-        let cohortType = try XCTUnwrap(FeatureFlag.onboardingBrowserColorExperiment.cohortType)
+        let cohortType = try XCTUnwrap(FeatureFlag.onboardingThemeVariantExperiment.cohortType)
 
-        XCTAssertEqual(cohortType.cohort(for: "control") as? FeatureFlag.OnboardingBrowserColorCohort, .control)
-        XCTAssertEqual(cohortType.cohort(for: "treatment") as? FeatureFlag.OnboardingBrowserColorCohort, .treatment)
+        XCTAssertEqual(cohortType.cohort(for: "control") as? FeatureFlag.OnboardingThemeVariantCohort, .control)
+        XCTAssertEqual(cohortType.cohort(for: "treatment") as? FeatureFlag.OnboardingThemeVariantCohort, .treatment)
         XCTAssertNil(cohortType.cohort(for: "unknown"))
     }
 

@@ -932,9 +932,8 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(mockTabManager.closeTabAndNavigateToHomepageClearTabHistory, false)
     }
 
-    func testWhenRefinementsEnabledAndAITabBurnedThenOpensNewChat() async {
+    func testWhenAITabBurnedThenOpensNewChat() async {
         // Given
-        FireModeCapability.resolve()
         let executor = makeFireExecutor()
         let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn")
 
@@ -947,23 +946,8 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertFalse(mockTabManager.closeTabAndNavigateToHomepageCalled)
     }
 
-    func testWhenRefinementsDisabledAndAITabBurnedThenNavigatesToHomepage() async {
-        // Given
-        let executor = makeFireExecutor()
-        let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn")
-
-        // When
-        await executor.burn(request: makeFireRequest(options: .tabs, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
-
-        // Then - Without refinements, AI tab still navigates to homepage
-        XCTAssertTrue(mockTabManager.closeTabAndNavigateToHomepageCalled)
-        XCTAssertFalse(mockTabManager.closeTabAndOpenNewChatCalled)
-    }
-
-    func testWhenSourceIsEscapeHatchAndAITabBurnedWithRefinementsThenNavigatesToHomepage() async {
-        // Given - the conditions that would normally trigger open-new-chat:
-        // refinements on + AI tab. Escape hatch must override that.
-        FireModeCapability.resolve()
+    func testWhenSourceIsEscapeHatchAndAITabBurnedThenNavigatesToHomepage() async {
+        // Given - an AI tab would normally open a new chat. Escape hatch must override that.
         let executor = makeFireExecutor()
         let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn-from-hatch")
 
@@ -975,7 +959,7 @@ final class FireExecutorTests: XCTestCase {
             applicationState: .unknown
         )
 
-        // Then - Escape hatch short-circuits the AI+refinements path; no new chat.
+        // Then - Escape hatch short-circuits the AI tab path; no new chat.
         XCTAssertTrue(mockTabManager.closeTabAndNavigateToHomepageCalled)
         XCTAssertEqual(mockTabManager.closeTabAndNavigateToHomepageCalledWith, tabViewModel.tab)
         XCTAssertEqual(mockTabManager.closeTabAndNavigateToHomepageClearTabHistory, false)

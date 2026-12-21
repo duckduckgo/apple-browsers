@@ -378,6 +378,8 @@ final class AIChatPreferences: ObservableObject {
 
     // Properties for managing the current state of AI Chat preference options
 
+    @Published var isBrowserAccessWindowPresented = false
+
     @Published var isAIFeaturesEnabled: Bool {
         didSet { storage.isAIFeaturesEnabled = isAIFeaturesEnabled }
     }

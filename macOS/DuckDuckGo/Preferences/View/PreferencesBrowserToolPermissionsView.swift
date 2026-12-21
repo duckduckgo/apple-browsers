@@ -154,6 +154,68 @@ struct PreferencesBrowserToolPermissionsView: View {
     }
 }
 
+struct BrowserAccessSection: View {
+
+    @ObservedObject var model: AIChatPreferences
+
+    var body: some View {
+        PreferencePaneSection(spacing: 6) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    TextMenuItemHeader(UserText.browserToolSettingsTitle)
+                    TextMenuItemCaption(UserText.browserToolSettingsRowCaption)
+                }
+                Spacer()
+                Button(UserText.browserToolSettingsManage) {
+                    model.isBrowserAccessWindowPresented = true
+                }
+                .accessibilityIdentifier("Preferences.AIChat.browserAccess.manage")
+            }
+        }
+        .sheet(isPresented: $model.isBrowserAccessWindowPresented) {
+            BrowserAccessWindowView { model.isBrowserAccessWindowPresented = false }
+        }
+    }
+}
+
+struct BrowserAccessWindowView: View {
+
+    @StateObject private var model = BrowserToolPermissionsPreferences()
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(UserText.browserToolSettingsTitle)
+                .font(.system(size: 15, weight: .semibold))
+            HStack(alignment: .top, spacing: 12) {
+                TextMenuItemCaption(UserText.browserToolSettingsCaption)
+                Button(UserText.browserToolSettingsResetAll, action: model.resetAll)
+                    .disabled(!model.canResetAll)
+                    .accessibilityIdentifier("Preferences.AIChat.browserAccess.resetAll")
+            }
+            PreferencesWebsitePermissionListContainer {
+                VStack(spacing: 0) {
+                    ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                        if index > 0 {
+                            WebsitePermissionListSeparator()
+                        }
+                        BrowserToolPermissionRow(row: row, model: model)
+                    }
+                }
+            }
+            HStack {
+                Spacer()
+                Button(UserText.doneDialog, action: close)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("Preferences.AIChat.browserAccess.done")
+            }
+        }
+        .padding(24)
+        .onExitCommand(perform: close)
+        .frame(width: 520)
+    }
+}
+
 struct BrowserToolPermissionsPanelView: View {
 
     @StateObject private var model: BrowserToolPermissionsPreferences

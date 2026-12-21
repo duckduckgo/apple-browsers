@@ -63,6 +63,7 @@ struct AIChatVoicePopUpButton: NSViewRepresentable {
         private var barsTabLocation: CGFloat = 0
 
         @objc func itemSelected(_ sender: NSPopUpButton) {
+            stopPreview()
             guard let voice = sender.selectedItem?.representedObject as? DuckAiVoice else { return }
             onSelect(voice)
         }

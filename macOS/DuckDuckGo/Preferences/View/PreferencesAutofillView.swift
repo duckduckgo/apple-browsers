@@ -76,10 +76,6 @@ extension Preferences {
                                                             model.reportExtensionsPromoClicked()
                                                             showExtensions()
                                                         },
-                                                        onAddExtension: { listing in
-                                                            model.reportExtensionsPromoClicked()
-                                                            model.addPromotedExtension(listing)
-                                                        },
                                                         onDismiss: model.dismissExtensionsPromo)
                     .onAppear(perform: model.reportExtensionsPromoShown)
                 } else if model.isManagedByExtension {

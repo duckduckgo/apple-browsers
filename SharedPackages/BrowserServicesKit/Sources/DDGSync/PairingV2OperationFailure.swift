@@ -18,7 +18,7 @@
 
 import Foundation
 
-public enum PairingV2FailureStage: String, Equatable {
+public enum PairingV2FailureStage: String, Equatable, Sendable {
     case presenterGenerateCode = "presenter_generate_code"
     case presenterOpenOwnChannel = "presenter_open_own_channel"
     case presenterPollOwnChannel = "presenter_poll_own_channel"
@@ -39,14 +39,14 @@ public enum PairingV2FailureStage: String, Equatable {
     case scannerSendRecoveryUnavailable = "scanner_send_recovery_unavailable"
 }
 
-public enum PairingV2FailureKind: String, Equatable {
+public enum PairingV2FailureKind: String, Equatable, Sendable {
     case unavailable
     case expired
     case httpError = "http_error"
     case networkError = "network_error"
 }
 
-public struct PairingV2FailureContext: Equatable {
+public struct PairingV2FailureContext: Equatable, Sendable {
     public let stage: PairingV2FailureStage
     public let kind: PairingV2FailureKind?
 }

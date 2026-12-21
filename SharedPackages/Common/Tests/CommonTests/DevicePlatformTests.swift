@@ -31,6 +31,7 @@ final class DevicePlatformTests: XCTestCase {
         #endif
     }
 
+    @MainActor
     func testWhenDeviceIsPhone_ThenIsIphoneIsTrue() {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
@@ -39,6 +40,7 @@ final class DevicePlatformTests: XCTestCase {
         #endif
     }
 
+    @MainActor
     func testWhenDeviceIsTablet_ThenIsIpadIsTrue() {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .pad {

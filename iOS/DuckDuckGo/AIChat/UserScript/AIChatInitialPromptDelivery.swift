@@ -68,6 +68,15 @@ final class AIChatInitialPromptDelivery {
         prompt != nil && now() < evictionProtectionDeadline
     }
 
+    func notifyOnConsumption(_ callback: @escaping () -> Void) {
+        guard hasPendingPrompt else { return }
+        let previous = onConsumed
+        onConsumed = {
+            previous?()
+            callback()
+        }
+    }
+
     func consume() -> AIChatNativePrompt? {
         guard let prompt else { return nil }
         self.prompt = nil

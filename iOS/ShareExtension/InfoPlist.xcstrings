@@ -3,7 +3,6 @@
   "strings" : {
     "CFBundleDisplayName" : {
       "comment" : "Bundle display name",
-      "extractionState" : "migrated",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -164,7 +163,7 @@
       }
     },
     "CFBundleName" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Bundle name",
       "localizations" : {
         "en" : {
           "stringUnit" : {

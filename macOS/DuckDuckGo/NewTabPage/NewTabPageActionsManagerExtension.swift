@@ -128,7 +128,8 @@ extension NewTabPageActionsManager {
                 nativeStorageHandler: NSApp.delegateTyped.duckAiNativeStorageHandler,
                 featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger)
             )),
-            termsOfServiceDisclaimer: DuckAiTermsOfServiceDisclaimer(featureFlagger: featureFlagger, store: termsOfServiceStore)
+            termsOfServiceDisclaimer: DuckAiTermsOfServiceDisclaimer(featureFlagger: featureFlagger, store: termsOfServiceStore),
+            isPageContextErrorsEnabled: { featureFlagger.isFeatureOn(.aiChatPageContextErrors) }
         )
         let omnibarModelsProvider = NewTabPageOmnibarModelsProvider(featureFlagger: featureFlagger)
         let omnibarConfigProvider = NewTabPageOmnibarConfigProvider(
@@ -200,7 +201,6 @@ extension NewTabPageActionsManager {
                 newTabPageNavigator: DefaultNewTabPageNavigator(),
                 featureFlagger: featureFlagger,
                 videoPresenter: addToDockVideoPresenter,
-                passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
                 windowControllersManager: windowControllersManager
             ),
             pixelHandler: nextStepsPixelHandler,
@@ -275,7 +275,7 @@ extension NewTabPageActionsManager {
                                     aiChatsProvider: aiChatsProvider,
                                     modelsProvider: omnibarModelsProvider,
                                     actionHandler: omnibarActionHandler,
-                                    tabsProvider: NewTabPageOmnibarTabsProvider(windowControllersManager: windowControllersManager),
+                                    tabsProvider: NewTabPageOmnibarTabsProvider(windowControllersManager: windowControllersManager, featureFlagger: featureFlagger),
                                     subscriptionDialogPresenter: NewTabPageOmnibarSubscriptionDialogPresenter(
                                         coordinator: Application.appDelegate.subscriptionNavigationCoordinator,
                                         subscriptionManager: Application.appDelegate.subscriptionManager

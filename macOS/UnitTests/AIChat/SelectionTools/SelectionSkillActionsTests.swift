@@ -27,7 +27,7 @@ import Testing
 @Suite("Selection skill actions")
 struct SelectionSkillActionsTests {
 
-    fileprivate static let text = "Some selected text"
+    fileprivate nonisolated static let text = "Some selected text"
 
     private static let summarize = skill("summarize-selection", "Summarize the selected text.")
     private static let translate = skill("translate-selection", "Translate the selected text into {language}.")
@@ -46,7 +46,11 @@ struct SelectionSkillActionsTests {
         config.shouldDisplaySelectionContextMenuItem = true
     }
 
-    private func makeActions(_ skills: [AIChatSkill] = [summarize, translate, tone, explain, pageSkill]) -> SelectionSkillActions {
+    private func makeActions() -> SelectionSkillActions {
+        makeActions([Self.summarize, Self.translate, Self.tone, Self.explain, Self.pageSkill])
+    }
+
+    private func makeActions(_ skills: [AIChatSkill]) -> SelectionSkillActions {
         SelectionSkillActions(skills: skills, userSkills: { [userSkills] in userSkills.skills },
                               aiChatMenuConfiguration: config, userLanguage: { "de-DE" })
     }
@@ -289,10 +293,19 @@ struct SelectionSkillActionsTests {
 
     private struct Timeout: Error {}
 
-    private func waitUntil(timeout: TimeInterval = 3, _ condition: () -> Bool) async throws {
-        let deadline = Date().addingTimeInterval(timeout)
+    // Generous, because other tests on the main actor can delay the store's reloads; a passing wait returns as soon
+    // as the condition holds. A timeout is reported at the caller's line.
+    @available(macOS 13, *)
+    private func waitUntil(timeout: Duration = .seconds(20),
+                           sourceLocation: SourceLocation = #_sourceLocation,
+                           _ condition: () -> Bool) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
         while !condition() {
-            guard Date() < deadline else { throw Timeout() }
+            guard clock.now < deadline else {
+                Issue.record("waitUntil timed out after \(timeout)", sourceLocation: sourceLocation)
+                throw Timeout()
+            }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
     }

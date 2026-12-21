@@ -30,6 +30,7 @@ import XCTest
 final class MockWebNotificationService: WebNotificationService {
 
     var authorizationStatusToReturn: UNAuthorizationStatus = .authorized
+    var soundSettingToReturn: UNNotificationSetting = .enabled
     var requestAuthorizationResult: Bool = true
     var requestAuthorizationError: Error?
     var addNotificationError: Error?
@@ -49,6 +50,10 @@ final class MockWebNotificationService: WebNotificationService {
 
     func authorizationStatus() async -> UNAuthorizationStatus {
         return authorizationStatusToReturn
+    }
+
+    func soundSetting() async -> UNNotificationSetting {
+        return soundSettingToReturn
     }
 
     func add(_ request: UNNotificationRequest) async throws {
@@ -414,6 +419,44 @@ final class WebNotificationsHandlerTests: XCTestCase {
 
         XCTAssertEqual(mockNotificationService.addedRequests.count, 1)
         XCTAssertEqual(mockNotificationService.addedRequests.first?.identifier, "test-provisional")
+    }
+
+    func testWhenAuthorizedWithoutSoundSupportThenShowNotificationRegistersSoundAndPosts() async {
+        mockNotificationService.authorizationStatusToReturn = .authorized
+        mockNotificationService.soundSettingToReturn = .notSupported
+        let params: [String: Any] = ["id": "test-sound", "title": "Sound Test"]
+        let mockMessage = await WebNotificationMockScriptMessage(name: "webCompat", body: params)
+
+        _ = try? await handler.handler(forMethodNamed: "showNotification")?(params, mockMessage)
+
+        XCTAssertEqual(mockNotificationService.requestAuthorizationOptions, [.alert, .sound])
+        XCTAssertEqual(mockNotificationService.addedRequests.first?.content.sound, .default)
+    }
+
+    func testWhenProvisionallyAuthorizedWithoutSoundSupportThenShowNotificationDoesNotRequestAuthorization() async {
+        mockNotificationService.authorizationStatusToReturn = .provisional
+        mockNotificationService.soundSettingToReturn = .notSupported
+        let params: [String: Any] = ["id": "test-provisional-sound", "title": "Sound Test"]
+        let mockMessage = await WebNotificationMockScriptMessage(name: "webCompat", body: params)
+
+        _ = try? await handler.handler(forMethodNamed: "showNotification")?(params, mockMessage)
+
+        XCTAssertFalse(mockNotificationService.requestAuthorizationCalled)
+        XCTAssertEqual(mockNotificationService.addedRequests.count, 1)
+    }
+
+    func testWhenSoundSettingIsEnabledOrDisabledThenShowNotificationDoesNotRequestAuthorization() async {
+        for setting in [UNNotificationSetting.enabled, .disabled] {
+            mockNotificationService.authorizationStatusToReturn = .authorized
+            mockNotificationService.soundSettingToReturn = setting
+            let params: [String: Any] = ["id": "test-sound-\(setting.rawValue)", "title": "Sound Test"]
+            let mockMessage = await WebNotificationMockScriptMessage(name: "webCompat", body: params)
+
+            _ = try? await handler.handler(forMethodNamed: "showNotification")?(params, mockMessage)
+
+            XCTAssertFalse(mockNotificationService.requestAuthorizationCalled, "soundSetting \(setting.rawValue)")
+        }
+        XCTAssertEqual(mockNotificationService.addedRequests.count, 2)
     }
 
     func testWhenNotDeterminedThenShowNotificationDoesNotPostOrPrompt() async {

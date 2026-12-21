@@ -125,9 +125,9 @@ final class AIChatContextualSheetCoordinator {
     let pageContextHandler: AIChatPageContextHandling
     private let tabURLPublishers: AIChatTabURLPublishers
     private var contextUpdateCancellable: AnyCancellable?
-    private var documentTooLargeCancellable: AnyCancellable?
+    private var userReadFailureCancellable: AnyCancellable?
     /// A user-requested page attach whose result hasn't arrived yet; automatic collection never sets it.
-    private var pendingUserPageRead: (isAwaiting: Bool, isTooLarge: Bool) = (false, false)
+    private var pendingUserPageRead: (isAwaiting: Bool, failure: PageContextExtractionOutcome?) = (false, nil)
     private var pendingUserPageReadExpiry: DispatchWorkItem?
     private let schedulePageReadExpiry: UTIAttachmentErrorSlot.Scheduler
     private var sessionEffectCancellable: AnyCancellable?
@@ -323,7 +323,9 @@ final class AIChatContextualSheetCoordinator {
         )
         self.floatingInputFeature = floatingInputFeature
         self.isPad = isPad
-        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger,
+                                                                        aiChatSettings: aiChatSettings,
+                                                                        unifiedToggleInputFeature: unifiedToggleInputFeature)
         self.pageContextHandler = pageContextHandler
         self.tabURLPublishers = tabURLPublishers
         self.isFireTab = isFireTab
@@ -693,7 +695,7 @@ final class AIChatContextualSheetCoordinator {
 
     /// The handler doesn't say which update a read produced, so the pending read expires once collection has timed out.
     private func startUserPageRead() {
-        pendingUserPageRead = (true, false)
+        pendingUserPageRead = (true, nil)
         pendingUserPageReadExpiry?.cancel()
         let expiry = DispatchWorkItem { [weak self] in self?.endUserPageRead() }
         pendingUserPageReadExpiry = expiry
@@ -701,22 +703,20 @@ final class AIChatContextualSheetCoordinator {
     }
 
     private func endUserPageRead() {
-        pendingUserPageRead = (false, false)
+        pendingUserPageRead = (false, nil)
         pendingUserPageReadExpiry?.cancel()
         pendingUserPageReadExpiry = nil
     }
 
     /// Only a read the user asked for explains a failure; any attached page ends a too-large error.
     private func finishUserPageRead(with context: AIChatPageContext?) {
-        let (isAwaiting, isTooLarge) = pendingUserPageRead
+        let (isAwaiting, failure) = pendingUserPageRead
         endUserPageRead()
         guard let host = persistentUTIHost else { return }
         if context?.contextData.hasAttachedPage == true {
             host.setPageTooLargeErrorShown(false)
-        } else if isAwaiting, isTooLarge {
-            host.setPageTooLargeErrorShown(true)
         } else if isAwaiting {
-            host.presentTemporaryAttachmentError(UserText.aiChatAttachPageUnreadable)
+            host.showPageReadError(PageContextAttachFailure(failure))
         }
     }
 
@@ -1334,11 +1334,11 @@ private extension AIChatContextualSheetCoordinator {
     func startObservingContextUpdates() {
         guard contextUpdateCancellable == nil else { return }
 
-        documentTooLargeCancellable = pageContextHandler.documentTooLargePublisher
+        userReadFailureCancellable = pageContextHandler.userReadFailurePublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in
+            .sink { [weak self] failure in
                 guard self?.pendingUserPageRead.isAwaiting == true else { return }
-                self?.pendingUserPageRead.isTooLarge = true
+                self?.pendingUserPageRead.failure = failure
             }
 
         contextUpdateCancellable = pageContextHandler.contextPublisher
@@ -1353,7 +1353,7 @@ private extension AIChatContextualSheetCoordinator {
     func stopObservingContextUpdates() {
         contextUpdateCancellable?.cancel()
         contextUpdateCancellable = nil
-        documentTooLargeCancellable = nil
+        userReadFailureCancellable = nil
         endUserPageRead()
     }
 

@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import os
 @_spi(Testing) import Persistence
 import Testing
 @testable import SegmentSkipPrefixList
@@ -24,7 +25,7 @@ import Testing
 final class SegmentSkipPrefixListManagerTests {
 
     /// Mutable test state shared with the manager's `@Sendable` closures.
-    private final class Environment: @unchecked Sendable {
+    private struct Environment: Sendable {
         var now = Date(timeIntervalSince1970: 1_000_000)
         var isEnabled = true
         var checkCount = 0
@@ -36,36 +37,49 @@ final class SegmentSkipPrefixListManagerTests {
 
     private typealias Fixtures = PrefixListFixtures
 
-    private let environment = Environment()
-    private let keyValueStore = InMemoryThrowingKeyValueStore()
+    @available(iOS 16, macOS 13, *)
+    private lazy var state = OSAllocatedUnfairLock(initialState: Environment())
+    private var initialDates: [String: Date] = [:]
     private let store = PrefixListStore(directory: Fixtures.temporaryDirectory())
     private let jitter: TimeInterval = 10
 
-    private lazy var manager: SegmentSkipPrefixListManager = { [environment, jitter] in
+    @available(iOS 16, macOS 13, *)
+    private lazy var manager = makeManager(store: store)
+
+    @available(iOS 16, macOS 13, *)
+    private func makeManager(store: PrefixListStore) -> SegmentSkipPrefixListManager {
         SegmentSkipPrefixListManager(
             store: store,
-            keyValueStore: keyValueStore,
-            isEnabled: { environment.isEnabled },
-            runCheck: {
-                environment.checkCount += 1
-                if environment.checkCount == 1 {
-                    while environment.firstCheckBlocks { await Task.yield() }
+            keyValueStore: InMemoryThrowingKeyValueStore(underlyingDict: initialDates),
+            isEnabled: { [state] in state.withLock { $0.isEnabled } },
+            runCheck: { [state] in
+                let check = state.withLock { environment in
+                    environment.checkCount += 1
+                    return environment
                 }
-                if environment.checkWaitsForCancellation { try await Task.sleep(nanoseconds: 3_600_000_000_000) }
-                if let error = environment.checkError { throw error }
+                if check.checkCount == 1 {
+                    while state.withLock({ $0.firstCheckBlocks }) { await Task.yield() }
+                }
+                if check.checkWaitsForCancellation { try await Task.sleep(nanoseconds: 3_600_000_000_000) }
+                if let error = check.checkError { throw error }
             },
-            now: { environment.now },
-            jitter: { jitter },
+            now: { [state] in state.withLock { $0.now } },
+            jitter: { [jitter] in jitter },
             // Due timers fire right away; others never fire on their own.
             sleep: { delay in try await Task.sleep(nanoseconds: delay > 0 ? 3_600_000_000_000 : 0) })
-    }()
+    }
 
+    @available(iOS 16, macOS 13, *)
     private var now: Date { environment.now }
 
+    @available(iOS 16, macOS 13, *)
+    private var environment: Environment { state.withLock { $0 } }
+
+    @available(iOS 16, macOS 13, *)
     private func setLastChecks(minutesAgo: Double) {
         let date = now - minutesAgo * 60
-        keyValueStore.underlyingDict[PrefixListStorageKey.lastCheckAttemptDate.rawValue] = date
-        keyValueStore.underlyingDict[PrefixListStorageKey.lastSuccessfulCheckDate.rawValue] = date
+        initialDates[PrefixListStorageKey.lastCheckAttemptDate.rawValue] = date
+        initialDates[PrefixListStorageKey.lastSuccessfulCheckDate.rawValue] = date
     }
 
     // MARK: - Launch
@@ -92,7 +106,7 @@ final class SegmentSkipPrefixListManagerTests {
     @available(iOS 16, macOS 13, *)
     @Test("Launch with the feature off does nothing", .timeLimit(.minutes(1)))
     func launchDisabled() async {
-        environment.isEnabled = false
+        state.withLock { $0.isEnabled = false }
         await manager.start()
         #expect(environment.checkCount == 0)
         #expect(await manager.schedule.nextFireDate == nil)
@@ -117,16 +131,18 @@ final class SegmentSkipPrefixListManagerTests {
         await manager.start()
         #expect(environment.checkCount == 0)
 
-        environment.now += 3600
+        state.withLock { $0.now += 3600 }
         await manager.systemDidWake()
-        while environment.checkCount == 0 { await Task.yield() }
+        let deadline = Date() + 2
+        while await manager.lastSuccessfulCheckDate != now, Date() < deadline { await Task.yield() }
         #expect(await manager.lastSuccessfulCheckDate == now)
+        #expect(environment.checkCount == 1)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Cancelling a background check stops the download without counting a failure", .timeLimit(.minutes(1)))
     func backgroundCheckCancelled() async {
-        environment.checkWaitsForCancellation = true
+        state.withLock { $0.checkWaitsForCancellation = true }
         let manager = self.manager
         let backgroundCheck = Task { await manager.performBackgroundCheck() }
         while environment.checkCount == 0 { await Task.yield() }
@@ -150,11 +166,7 @@ final class SegmentSkipPrefixListManagerTests {
     func foregroundBeforeStart() async throws {
         try store.commitFullList(Fixtures.fullList([1], revision: 6))
         let freshStore = PrefixListStore(directory: store.fileURL.deletingLastPathComponent())
-        let manager = SegmentSkipPrefixListManager(store: freshStore, keyValueStore: keyValueStore, isEnabled: { true },
-                                                   runCheck: { [environment] in environment.checkCount += 1 },
-                                                   now: { [environment] in environment.now }, jitter: { 0 },
-                                                   // Due timers fire right away; others never fire on their own.
-            sleep: { delay in try await Task.sleep(nanoseconds: delay > 0 ? 3_600_000_000_000 : 0) })
+        let manager = makeManager(store: freshStore)
         await manager.appDidBecomeActive()
         #expect(manager.revision == 6)
         #expect(environment.checkCount == 1)
@@ -167,7 +179,7 @@ final class SegmentSkipPrefixListManagerTests {
     func foregroundCatchUp(minutesAgo: Double) async {
         setLastChecks(minutesAgo: 30)
         await manager.start()
-        environment.now += (minutesAgo - 30) * 60
+        state.withLock { $0.now += (minutesAgo - 30) * 60 }
 
         await manager.appDidBecomeActive()
         let isDue = minutesAgo > 60
@@ -183,7 +195,7 @@ final class SegmentSkipPrefixListManagerTests {
         await manager.performBackgroundCheck()
         #expect(environment.checkCount == 0)
 
-        environment.now += 31 * 60
+        state.withLock { $0.now += 31 * 60 }
         await manager.performBackgroundCheck()
         #expect(environment.checkCount == 1)
     }
@@ -193,11 +205,11 @@ final class SegmentSkipPrefixListManagerTests {
     @available(iOS 16, macOS 13, *)
     @Test("Turning the feature on downloads right away, even within the hour", .timeLimit(.minutes(1)))
     func enabling() async {
-        environment.isEnabled = false
+        state.withLock { $0.isEnabled = false }
         setLastChecks(minutesAgo: 5)
         await manager.start()
 
-        environment.isEnabled = true
+        state.withLock { $0.isEnabled = true }
         await manager.enabledStateDidChange()
         #expect(environment.checkCount == 1)
         #expect(await manager.schedule.nextFireDate == now + 3600 + jitter)
@@ -207,11 +219,11 @@ final class SegmentSkipPrefixListManagerTests {
     @Test("Turning the feature off cancels the schedule and retries but keeps the stored list", .timeLimit(.minutes(1)))
     func disabling() async throws {
         try store.commitFullList(Fixtures.fullList([1]))
-        environment.checkError = URLError(.notConnectedToInternet)
+        state.withLock { $0.checkError = URLError(.notConnectedToInternet) }
         await manager.start()
         #expect(await manager.schedule.nextRetry != nil)
 
-        environment.isEnabled = false
+        state.withLock { $0.isEnabled = false }
         await manager.enabledStateDidChange()
         #expect(await manager.schedule.nextFireDate == nil)
         #expect(store.current != nil)
@@ -224,19 +236,19 @@ final class SegmentSkipPrefixListManagerTests {
     @available(iOS 16, macOS 13, *)
     @Test("Turning the feature off and on again while a check runs starts a new check", .timeLimit(.minutes(1)))
     func reenablingDuringCheck() async {
-        environment.firstCheckBlocks = true
+        state.withLock { $0.firstCheckBlocks = true }
         let manager = self.manager
         let launch = Task { await manager.start() }
         while environment.checkCount == 0 { await Task.yield() }
 
-        environment.isEnabled = false
+        state.withLock { $0.isEnabled = false }
         await manager.enabledStateDidChange()
-        environment.isEnabled = true
+        state.withLock { $0.isEnabled = true }
         let reenable = Task { await manager.enabledStateDidChange() }
         // Joining the blocked check would never start a second one; give up waiting and fail instead of hanging.
         let deadline = Date() + 2
         while environment.checkCount < 2, Date() < deadline { await Task.yield() }
-        environment.firstCheckBlocks = false
+        state.withLock { $0.firstCheckBlocks = false }
         await reenable.value
         await launch.value
 
@@ -249,8 +261,10 @@ final class SegmentSkipPrefixListManagerTests {
     @Test("A timer firing after the remote flag turned the feature off checks nothing and cancels the schedule", .timeLimit(.minutes(1)))
     func timerAfterRemoteDisable() async {
         await manager.start()
-        environment.isEnabled = false
-        environment.now += 3600 + jitter
+        state.withLock { [jitter] in
+            $0.isEnabled = false
+            $0.now += 3600 + jitter
+        }
 
         await manager.timerFired()
         #expect(environment.checkCount == 1)
@@ -262,14 +276,16 @@ final class SegmentSkipPrefixListManagerTests {
     @available(iOS 16, macOS 13, *)
     @Test("A failed check schedules a retry that keeps the hourly schedule and the last attempt date", .timeLimit(.minutes(1)))
     func retry() async {
-        environment.checkError = URLError(.notConnectedToInternet)
+        state.withLock { $0.checkError = URLError(.notConnectedToInternet) }
         await manager.start()
         let firstAttempt = now
         #expect(await manager.schedule.nextRetry == now + 60)
         #expect(await manager.lastSuccessfulCheckDate == nil)
 
-        environment.now += 60
-        environment.checkError = nil
+        state.withLock {
+            $0.now += 60
+            $0.checkError = nil
+        }
         await manager.timerFired()
         #expect(environment.checkCount == 2)
         #expect(await manager.lastCheckAttemptDate == firstAttempt)
@@ -281,7 +297,7 @@ final class SegmentSkipPrefixListManagerTests {
     @Test("The hourly timer runs a scheduled check", .timeLimit(.minutes(1)))
     func hourlyCheck() async {
         await manager.start()
-        environment.now += 3600 + jitter
+        state.withLock { [jitter] in $0.now += 3600 + jitter }
         await manager.timerFired()
         #expect(environment.checkCount == 2)
         #expect(await manager.lastCheckAttemptDate == now)
@@ -291,7 +307,7 @@ final class SegmentSkipPrefixListManagerTests {
     @Test("A timer that fires early checks nothing", .timeLimit(.minutes(1)))
     func earlyTimer() async {
         await manager.start()
-        environment.now += 60
+        state.withLock { $0.now += 60 }
         await manager.timerFired()
         #expect(environment.checkCount == 1)
     }
@@ -299,7 +315,7 @@ final class SegmentSkipPrefixListManagerTests {
     @available(iOS 16, macOS 13, *)
     @Test("An unsupported version is not retried and counts as a finished check", .timeLimit(.minutes(1)))
     func unsupportedVersion() async {
-        environment.checkError = PrefixListUpdater.CheckError.unsupportedVersion
+        state.withLock { $0.checkError = PrefixListUpdater.CheckError.unsupportedVersion }
         await manager.start()
         #expect(await manager.schedule.nextRetry == nil)
         #expect(await manager.lastSuccessfulCheckDate == now)

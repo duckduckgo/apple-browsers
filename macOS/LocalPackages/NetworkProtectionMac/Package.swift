@@ -165,7 +165,8 @@ let package = Package(
                 .product(name: "VPNTestUtils", package: "VPN"),
                 .product(name: "LoginItems", package: "LoginItems"),
                 .product(name: "PixelKit", package: "PixelKit"),
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
     ]
 )

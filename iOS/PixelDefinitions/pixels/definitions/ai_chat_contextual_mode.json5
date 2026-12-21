@@ -158,28 +158,28 @@
         "owners": ["jaceklyp"],
         "triggers": ["other"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion", "aichat_menu_source"]
+        "parameters": ["appVersion", "aichat_menu_source", "address_bar_position", "aichat_menu_page_type"]
     },
     "aichat_contextual_address_bar_menu_new_chat_selected": {
         "description": "Fired when the user selects New Chat in the Duck.ai menu (address bar or iPad tabs-bar button, see source)",
         "owners": ["jaceklyp"],
         "triggers": ["other"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion", "aichat_menu_source"]
+        "parameters": ["appVersion", "aichat_menu_source", "address_bar_position", "aichat_menu_page_type"]
     },
     "aichat_contextual_address_bar_menu_ask_about_page_selected": {
         "description": "Fired when the user selects Ask About Page in the Duck.ai menu (address bar or iPad tabs-bar button, see source)",
         "owners": ["jaceklyp"],
         "triggers": ["other"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion", "aichat_menu_source"]
+        "parameters": ["appVersion", "aichat_menu_source", "address_bar_position"]
     },
     "aichat_contextual_address_bar_menu_all_chats_selected": {
         "description": "Fired when the user selects All Chats in the Duck.ai menu (address bar or iPad tabs-bar button, see source)",
         "owners": ["aataraxiaa"],
         "triggers": ["other"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion", "aichat_menu_source"]
+        "parameters": ["appVersion", "aichat_menu_source", "address_bar_position", "aichat_menu_page_type"]
     },
     "aichat_tab_switcher_menu_shown": {
         "description": "Fired when the user taps the Duck.ai button in the tab switcher and its recent chats menu opens",
@@ -226,28 +226,28 @@
     "m_aichat_contextual_quick_action_ask_about_page_selected": {
         "description": "Fired when the user selects the Ask about page quick action chip in the contextual sheet",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_recent_chats_popup_displayed": {
         "description": "Fired when the recent chats popup is displayed in the contextual sheet",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_recent_chat_selected": {
         "description": "Fired when the user selects a chat from the recent chats popup in the contextual sheet",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_view_all_chats_tapped": {
         "description": "Fired when the user taps View all chats in the recent chats popup to open duck.ai in a new tab",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
@@ -389,35 +389,35 @@
     "aichat_contextual_page_context_offer_shown": {
         "description": "Fired when Duck.ai offers the current page for attachment: after the user navigates during an active chat, or as soon as the user detaches the page, which also happens before a chat has started",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "aiChatPageContextOfferReason"]
     },
     "aichat_contextual_page_context_offer_accepted": {
         "description": "Fired when the user accepts the offer to attach the current page, in a contextual chat",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "aiChatPageContextOfferReason"]
     },
     "aichat_contextual_address_bar_menu_ask_about_search_selected": {
         "description": "Fired when the user selects Ask About Search in the Duck.ai menu (address bar or iPad tabs-bar button, see source)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion", "aichat_menu_source"]
+        "parameters": ["appVersion", "aichat_menu_source", "address_bar_position"]
     },
     "aichat_contextual_prompt_depth": {
         "description": "Fired on every prompt sent to a Duck.ai contextual chat, carrying how many prompts deep into that chat it is. Counting restarts on a new chat and on a restored one",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "aiChatPromptDepthBucket"]
     },
     "aichat_contextual_sheet_opened_on_deleted_chat": {
         "description": "Fired when the contextual sheet is opened on a chat that has since been deleted elsewhere, so the chat is discarded",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "expires": "2027-04-30",
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]

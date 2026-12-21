@@ -2067,6 +2067,48 @@ final class WebExtensionManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenFireUnloadsAndReloadsExtensions_ThenOnlyEmbeddedExtensionIsReloaded() async throws {
+        let manager = makeManager()
+        installedExtensionStoringMock.installedExtensions = [
+            makeInstalledWebExtension(uniqueIdentifier: "embedded", embeddedType: .embedded),
+            storeInstalledWebExtension(uniqueIdentifier: "store")
+        ]
+        try await loadRealContext(identifier: "embedded", into: manager.controller, embeddedType: .embedded)
+        let storeContext = try await loadRealContext(identifier: "store", into: manager.controller)
+        defer { manager.unloadAllExtensions() }
+        manager.unloadEmbeddedExtensions()
+
+        await manager.reloadInstalledExtensions()
+
+        XCTAssertEqual(webExtensionLoadingMock.loadedIdentifiers, ["embedded"])
+        XCTAssertTrue(manager.context(for: "store") === storeContext)
+    }
+
+    @MainActor
+    func testWhenFireReloadsWithOnlyStoreExtensionsLoaded_ThenNothingIsLoadedAgain() async throws {
+        let manager = makeManager()
+        installedExtensionStoringMock.installedExtensions = [storeInstalledWebExtension(uniqueIdentifier: "store")]
+        let storeContext = try await loadRealContext(identifier: "store", into: manager.controller)
+        defer { manager.unloadAllExtensions() }
+        manager.unloadEmbeddedExtensions()
+
+        await manager.reloadInstalledExtensions()
+
+        XCTAssertTrue(manager.context(for: "store") === storeContext)
+        XCTAssertTrue(webExtensionLoadingMock.loadedIdentifiers.isEmpty)
+        XCTAssertFalse(webExtensionLoadingMock.loadWebExtensionsCalled)
+        XCTAssertFalse(storageProvidingMock.cleanupOrphanedExtensionsCalled)
+    }
+
+    private func storeInstalledWebExtension(uniqueIdentifier: String) -> InstalledWebExtension {
+        InstalledWebExtension(uniqueIdentifier: uniqueIdentifier,
+                              filename: "extension.zip",
+                              name: nil,
+                              version: nil,
+                              storeIdentity: .init(store: .chromeWebStore, id: String(repeating: "a", count: 32)))
+    }
+
+    @MainActor
     func testWhenReloadInstalledExtensionsCalledAfterUnload_ThenUsesLightweightReloadAndSkipsFullLoad() async throws {
         let manager = makeManager()
         installedExtensionStoringMock.installedExtensions = [makeInstalledWebExtension(uniqueIdentifier: "extension1")]

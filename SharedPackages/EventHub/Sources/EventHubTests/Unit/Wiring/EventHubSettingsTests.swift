@@ -23,7 +23,7 @@ import Combine
 
 @Suite("EventHubSettings")
 struct EventHubSettingsTests {
-    static let settings = settingsDictionary("""
+    let settings = settingsDictionary("""
     { "telemetry": {
         "gated_pixel":   { "state": "enabled", "trigger": { "type": "period", "period": { "seconds": 60 } } },
         "ungated_pixel": { "state": "enabled", "trigger": { "type": "period", "period": { "seconds": 60 } } }
@@ -32,7 +32,7 @@ struct EventHubSettingsTests {
 
     /// Two separately-gated pixels plus an ungated one, so each requirement's gate can be observed
     /// independently of the other's.
-    static let twoGatedSettings = settingsDictionary("""
+    let twoGatedSettings = settingsDictionary("""
     { "telemetry": {
         "gated_a":       { "state": "enabled", "trigger": { "type": "period", "period": { "seconds": 60 } } },
         "gated_b":       { "state": "enabled", "trigger": { "type": "period", "period": { "seconds": 60 } } },
@@ -61,7 +61,7 @@ struct EventHubSettingsTests {
         let requirement = FakeConsentRequirement()
         let subject = EventHubSettings(
             featureEnabledPublisher: Just(true).eraseToAnyPublisher(),
-            featureSettingsPublisher: Just(Self.settings as [String: Any]?).eraseToAnyPublisher(),
+            featureSettingsPublisher: Just(settings as [String: Any]?).eraseToAnyPublisher(),
             consentRequirements: [requirement])
 
         var latest: [String: Any]?
@@ -83,7 +83,7 @@ struct EventHubSettingsTests {
         let second = FakeConsentRequirement(configNames: ["gated_b"])
         let subject = EventHubSettings(
             featureEnabledPublisher: Just(true).eraseToAnyPublisher(),
-            featureSettingsPublisher: Just(Self.twoGatedSettings as [String: Any]?).eraseToAnyPublisher(),
+            featureSettingsPublisher: Just(twoGatedSettings as [String: Any]?).eraseToAnyPublisher(),
             consentRequirements: [first, second])
 
         var latest: [String: Any]?

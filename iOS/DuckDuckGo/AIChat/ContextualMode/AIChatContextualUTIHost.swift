@@ -276,8 +276,8 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
     }
 
     /// Footer errors only; a no-op while the flag is off.
-    func presentTemporaryAttachmentError(_ message: String) {
-        coordinator.presentTemporaryAttachmentError(message)
+    func showPageReadError(_ failure: PageContextAttachFailure) {
+        coordinator.showPageReadError(failure)
     }
 
     /// Footer errors only; a no-op while the flag is off.

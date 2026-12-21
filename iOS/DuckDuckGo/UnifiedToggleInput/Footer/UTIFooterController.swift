@@ -66,6 +66,7 @@ final class UTIFooterController {
     private var promptOverLimit: AIChatPromptLength?
     private var voiceUnavailableReason: String?
     private var longPressAttachmentFailure: String?
+    private var longPressAttachmentFailureHide: DispatchWorkItem?
     static let voiceUnavailableDisplayDuration: TimeInterval = 4
     private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
     private var voiceUnavailableHide: DispatchWorkItem?
@@ -170,6 +171,8 @@ final class UTIFooterController {
         sharedFilesNotAttachedHide?.cancel()
         sharedFilesNotAttachedHide = nil
         longPressAttachmentFailure = nil
+        longPressAttachmentFailureHide?.cancel()
+        longPressAttachmentFailureHide = nil
         attachmentErrors.dropTemporary()
         currentMessages = []
         applicableIDs = []
@@ -301,12 +304,20 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    /// A temporary error: nothing was attached, so it ends on its own and the newest failure restarts the time.
     func showLongPressAttachmentFailure(_ message: String) {
+        longPressAttachmentFailureHide?.cancel()
+        let hide = DispatchWorkItem { [weak self] in self?.clearLongPressAttachmentFailure() }
+        longPressAttachmentFailureHide = hide
+        scheduleVoiceUnavailableHide(UTIAttachmentErrorSlot.temporaryDisplayDuration, hide)
+        guard longPressAttachmentFailure != message else { return }
         longPressAttachmentFailure = message
         applyCurrentState()
     }
 
     func clearLongPressAttachmentFailure() {
+        longPressAttachmentFailureHide?.cancel()
+        longPressAttachmentFailureHide = nil
         guard longPressAttachmentFailure != nil else { return }
         longPressAttachmentFailure = nil
         applyCurrentState()
@@ -318,9 +329,8 @@ final class UTIFooterController {
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .longPressAttachmentFailure:
-            longPressAttachmentFailure = nil
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached, .attachmentError: return
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached, .attachmentError,
+             .longPressAttachmentFailure: return
         case .modelSwitch:
             if modelSwitchNotice?.reason == .imageCreation {
                 createImagePixelFiring.modelSwitchNoticeDismissed()
@@ -509,6 +519,9 @@ final class UTIFooterController {
         if let sharedFilesNotAttached {
             items.append(.init(id: .sharedFilesNotAttached, message: mapper.temporaryErrorMessage(sharedFilesNotAttached)))
         }
+        if let longPressAttachmentFailure {
+            items.append(.init(id: .longPressAttachmentFailure, message: mapper.temporaryErrorMessage(longPressAttachmentFailure)))
+        }
         return items
     }
 
@@ -523,11 +536,6 @@ final class UTIFooterController {
         if let promptOverLimit {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
-        }
-        if let longPressAttachmentFailure {
-            let message = UTIFooterMessage(icon: .alert, title: longPressAttachmentFailure, subtitle: nil,
-                                           primaryAction: nil, isDismissible: true, titleStyle: .error)
-            items.append(.init(id: .longPressAttachmentFailure, message: message))
         }
         items += temporaryErrors()
         if let modelSwitchNotice {

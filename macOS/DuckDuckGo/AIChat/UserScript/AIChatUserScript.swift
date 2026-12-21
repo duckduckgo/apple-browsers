@@ -80,7 +80,7 @@ final class AIChatUserScript: NSObject, Subfeature {
     /// Pushes the open-settings action straight away when the page is a loaded Duck.ai page, which has
     /// wired its subscriptions long ago, and returns whether it did. A page still loading needs the handshake.
     @discardableResult
-    func submitOpenSettingsActionIfPageIsLoaded(params: AIChatOpenSettingsParams) -> Bool {
+    func submitOpenSettingsActionIfPageIsLoaded(params: AIChatOpenSettingsParams?) -> Bool {
         guard let webView, !webView.isLoading, let host = webView.url?.host, messageDestinationPolicy.isAllowed(host) else {
             return false
         }

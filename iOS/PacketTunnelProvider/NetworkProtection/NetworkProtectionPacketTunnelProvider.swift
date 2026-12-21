@@ -529,7 +529,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
             let parameters = [PixelParameters.subscriptionKeychainAccessType: accessType.rawValue,
                               PixelParameters.subscriptionKeychainError: error.localizedDescription,
                               PixelParameters.source: KeychainErrorSource.vpn.rawValue,
-                              PixelParameters.authVersion: "v2"]
+                              PixelParameters.authVersion: SubscriptionAuthVersion.current]
             PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
                           frequency: .legacyDailyAndCount,
                           options: .parameters(parameters))
@@ -577,7 +577,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                 Logger.networkProtection.log("NetworkProtectionEnabled if: \( isNetworkProtectionEnabled ? "Enabled" : "Disabled", privacy: .public)")
                 return .success(isNetworkProtectionEnabled)
             } catch {
-                Logger.networkProtection.error("Subscription Entitlements check failed: \(error.localizedDescription)")
+                Logger.networkProtection.error("Subscription Entitlements check failed: \(String(describing: error))")
                 return .failure(error)
             }
         }

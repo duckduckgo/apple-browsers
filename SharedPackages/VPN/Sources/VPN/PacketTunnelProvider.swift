@@ -1042,7 +1042,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
                 let outcome = await tunnelShutdownCoordinator.handleFailedStart(dueTo: error)
                 needsBackoff = outcome == .onDemandDisableFailed
-            case SubscriptionManagerError.noTokenAvailable:
+            case SubscriptionTokenError.noTokenAvailable:
                 error = TunnelError.startingTunnelWithoutAuthToken(internalError: internalError)
 
                 switch startupOptions.startupMethod {

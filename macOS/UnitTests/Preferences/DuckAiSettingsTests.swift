@@ -167,8 +167,14 @@ final class DuckAiDefaultCloudModelTests {
                           supportedTools: [], accessTier: tiers, label: label)
     }
 
-    private func makeModel(tier: AIChatUserTier, planDefault: String) async -> DuckAiDefaultCloudModel {
-        modelsService.response = AIChatModelsResponse(models: Self.models, newChatDefault: .model(id: planDefault, reasoningEffort: nil))
+    /// The response Duck.ai sends for `responseTier`: it grants only the models of that plan.
+    private func makeModel(tier: AIChatUserTier, planDefault: String, responseTier: AIChatUserTier? = nil) async -> DuckAiDefaultCloudModel {
+        let responseTier = responseTier ?? tier
+        let models = Self.models.map {
+            AIChatRemoteModel(id: $0.id, name: $0.name, provider: $0.provider, entityHasAccess: $0.accessTier.contains(responseTier.rawValue),
+                              supportsImageUpload: false, supportedTools: [], accessTier: $0.accessTier, label: $0.label)
+        }
+        modelsService.response = AIChatModelsResponse(models: models, newChatDefault: .model(id: planDefault, reasoningEffort: nil))
         let model = DuckAiDefaultCloudModel(store: DuckAiSettingsStore(storage: storage), modelsProvider: modelsService, userTier: { tier })
         await model.refresh()
         return model
@@ -265,6 +271,18 @@ final class DuckAiDefaultCloudModelTests {
         modelsService.error = nil
         await model.refresh()
         #expect(model.selectedModelId == "gpt-6-luna")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A subscriber's row stays hidden while the models response is anonymous, keeping their pick", .timeLimit(.minutes(1)))
+    func subscriberWithAnonymousResponse() async throws {
+        try storage.putEntry(key: "defaultDuckaiModel", value: #""gpt-6-luna""#)
+
+        let model = await makeModel(tier: .plus, planDefault: "gpt-6-luna", responseTier: .free)
+
+        #expect(model.menu == nil)
+        model.select("gpt-6-luna")
+        #expect(try storage.getEntry(key: "defaultDuckaiModel") as? String == #""gpt-6-luna""#)
     }
 
     @available(iOS 16, macOS 13, *)

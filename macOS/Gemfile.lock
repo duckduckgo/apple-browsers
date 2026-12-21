@@ -1,9 +1,9 @@
 GIT
   remote: https://github.com/duckduckgo/fastlane-plugin-ddg_apple_automation
-  revision: b1352c74afe3cfac679d72170a9b266299ad818a
-  tag: 4.4.2
+  revision: 2c0cbce3184ca3655324d5f14f383ebd475a67a9
+  tag: 4.4.3
   specs:
-    fastlane-plugin-ddg_apple_automation (4.4.2)
+    fastlane-plugin-ddg_apple_automation (4.4.3)
       asana
       climate_control
       httpparty
@@ -337,6 +337,7 @@ CHECKSUMS
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   benchmark (0.5.0) sha256=465df122341aedcb81a2a24b4d3bd19b6c67c1530713fd533f3ff034e419236c
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
+  bundler (4.0.16) sha256=d6ca5dd440c24f9abce9844cf44cc8e18c6a553de65a47efb4544137af92c47d
   cgi (0.5.2) sha256=61ca30298171190fd4fa0d8018e57ada456eae9b7a2b78526debf7f0a0e6f8bb
   claide (1.1.0) sha256=6d3c5c089dde904d96aa30e73306d0d4bd444b1accb9b3125ce14a3c0183f82e
   climate_control (1.2.0) sha256=36b21896193fa8c8536fa1cd843a07cf8ddbd03aaba43665e26c53ec1bd70aa5
@@ -359,7 +360,7 @@ CHECKSUMS
   faraday-retry (2.4.0) sha256=7b79c48fb7e56526faf247b12d94a680071ff40c9fda7cf1ec1549439ad11ebe
   fastimage (2.4.3) sha256=304457e3c35bfdaefda3f1dacab2222a96b230b8ce6977b6b54748c1cc7ec539
   fastlane (2.242.0) sha256=c1df04d5ba83049b239c9979727c2adf05f19e8bd8ad9e183a3df27029d16d2e
-  fastlane-plugin-ddg_apple_automation (4.4.2)
+  fastlane-plugin-ddg_apple_automation (4.4.3)
   fastlane-sirp (1.1.0) sha256=10bc94f9682efd8e1badfb31452a76dd8981f1f3a33717c765fde6d75b54d847
   gh_inspector (1.1.3) sha256=04cca7171b87164e053aa43147971d3b7f500fcb58177698886b48a9fc4a1939
   google-apis-androidpublisher_v3 (0.113.0) sha256=fac40abd295217141d2cdc71375a919557a49fdf55946afb6934f1cd712f9f7f

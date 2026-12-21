@@ -68,6 +68,7 @@ enum AIChatOpenTrigger {
     /// Duck.ai Settings at the default model picker, for the default model nudge. Always in a regular
     /// window the user can see, and in the current tab when that is a loaded Duck.ai page.
     case defaultModelSettings
+    case voiceConsentSettings
 }
 
 /// Protocol defining the interface for opening AI chat tabs.
@@ -210,6 +211,9 @@ struct AIChatTabOpener: AIChatTabOpening {
 
         case .defaultModelSettings:
             target = aiChatTabManaging.showAIChatSettingsInRegularWindow(with: aiChatRemoteSettings.aiChatURL, params: .defaultModelPicker)
+
+        case .voiceConsentSettings:
+            target = aiChatTabManaging.showAIChatSettingsInRegularWindow(with: aiChatRemoteSettings.aiChatURL, params: nil)
         }
         entryPointReporter.reportEntry(to: target)
     }
@@ -296,7 +300,7 @@ protocol AIChatTabManaging {
     /// when that is a loaded Duck.ai page, otherwise in a new tab. Opens a new window when there is no
     /// such window.
     @MainActor @discardableResult
-    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget?
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget?
 
     /// If a tab in `sourceCollection`'s window currently hosts an active Duck.ai voice session,
     /// focuses that window and selects the tab. When the original session was hosted in a Duck.ai
@@ -391,7 +395,7 @@ extension WindowControllersManager: AIChatTabManaging {
     }
 
     @discardableResult
-    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget? {
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget? {
         // The prompt bar runs outside any browser window, so the app has to come forward.
         NSApp.activate(ignoringOtherApps: true)
         // Duck.ai settings belong to the regular session, never a Fire window's isolated one. A full
@@ -415,7 +419,7 @@ extension WindowControllersManager: AIChatTabManaging {
         return .newTab
     }
 
-    private static func aiChatTabOpeningSettings(_ url: URL, params: AIChatOpenSettingsParams) -> Tab {
+    private static func aiChatTabOpeningSettings(_ url: URL, params: AIChatOpenSettingsParams?) -> Tab {
         let tab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: .regular)
         tab.aiChat?.requestOpenSettings(params: params)
         return tab

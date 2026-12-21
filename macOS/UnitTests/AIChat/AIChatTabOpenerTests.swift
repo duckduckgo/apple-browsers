@@ -93,6 +93,17 @@ final class AIChatTabOpenerTests: XCTestCase {
         XCTAssertTrue(mockManager.insertAIChatTabRequestingOpenSettingsCalls.isEmpty, "Preferences keep their own route")
     }
 
+    @MainActor
+    func testVoiceConsentTriggerShowsSettingsInARegularWindow() {
+        let mockManager = WindowControllersManagerMock()
+        let opener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared, aiChatTabManaging: mockManager)
+
+        opener.openAIChatTab(with: .voiceConsentSettings, behavior: .newTab(selected: true))
+
+        XCTAssertEqual(mockManager.showAIChatSettingsInRegularWindowCalls, [nil])
+        XCTAssertTrue(mockManager.insertAIChatTabRequestingOpenSettingsCalls.isEmpty)
+    }
+
     // MARK: - Entry point pixel
 
     private func makeOpener(_ mockManager: WindowControllersManagerMock, pixelFiring: PixelKitMock? = nil) -> AIChatTabOpener {

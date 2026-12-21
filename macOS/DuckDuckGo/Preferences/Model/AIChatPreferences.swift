@@ -43,7 +43,7 @@ final class AIChatPreferences: ObservableObject {
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
     lazy var duckAiSettings = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler),
                                                   historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner,
-                                                  openDuckAiForConsent: { [weak self] in self?.openDuckAiSettings() })
+                                                  openDuckAiForConsent: { [weak self] in self?.openDuckAiForVoiceConsent() })
 
     init(storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,
@@ -464,6 +464,12 @@ final class AIChatPreferences: ObservableObject {
     @MainActor func openDuckAiSettings() {
         NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
         NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .openSettings, behavior: .newTab(selected: true))
+    }
+
+    /// Consent given in a Fire window stays in its in-memory store, so Settings would never see it.
+    @MainActor private func openDuckAiForVoiceConsent() {
+        NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
+        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .voiceConsentSettings, behavior: .newTab(selected: true))
     }
 
     private func subscribeToDuckAIChromeButtonsVisibilityChanges() {

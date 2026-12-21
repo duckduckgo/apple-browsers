@@ -262,10 +262,6 @@ final class AIChatPreferences: ObservableObject {
         shouldShowTabBarButtonVisibilityOptions && !isMenuButtonLayout
     }
 
-    var tabBarButtonVisibilityLabel: String {
-        isMenuButtonLayout ? UserText.aiChatShowAskDuckAIButtonInTabBarLabel : UserText.aiChatShowDuckAIButtonInTabBarLabel
-    }
-
     var automaticallySendPageContentLabel: String {
         isMenuButtonLayout ? UserText.aiChatAutomaticallySendPageContentWhenNavigatingToggle : UserText.aiChatAutomaticallySendPageContentToggle
     }

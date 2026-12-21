@@ -286,6 +286,18 @@ final class DuckAiDefaultCloudModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The row stays hidden while a subscriber's lookup fails but the models response is theirs, keeping their pick", .timeLimit(.minutes(1)))
+    func failedSubscriptionLookupWithPaidResponse() async throws {
+        try storage.putEntry(key: "defaultDuckaiModel", value: #""mistral-small-2603""#)
+
+        let model = await makeModel(tier: .free, planDefault: "gpt-6.1-terra", responseTier: .plus)
+
+        #expect(model.menu == nil)
+        model.select("gpt-6-luna")
+        #expect(try storage.getEntry(key: "defaultDuckaiModel") as? String == #""mistral-small-2603""#)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Only an active subscription with a Duck.ai plan counts as a subscriber", .timeLimit(.minutes(1)))
     func userTierFromSubscription() async {
         let subscriptionManager = SubscriptionManagerMock()

@@ -160,12 +160,11 @@ struct DuckAiCloudModelMenu: Hashable {
     /// What new chats start on while the user has no pick.
     let planDefaultId: String
 
-    /// `nil` when the plan can use none of the models, or the response wasn't made for a paid plan.
+    /// `nil` when the plan can use none of the models, or the response was made for another plan.
     init?(response: AIChatModelsResponse, userTier: AIChatUserTier) {
-        // An anonymous response, such as after a failed token lookup, carries the free plan's default.
-        guard userTier == .free || response.models.contains(where: { $0.entityHasAccess && !$0.accessTier.contains(AIChatUserTier.free.rawValue) }) else {
-            return nil
-        }
+        // A failed subscription or token lookup can pair a plan with another plan's response, and so with its default.
+        let responseIsPaid = response.models.contains { $0.entityHasAccess && !$0.accessTier.contains(AIChatUserTier.free.rawValue) }
+        guard responseIsPaid == (userTier != .free) else { return nil }
         let models = response.models.map { AIChatModel(remoteModel: $0, userTier: userTier) }
         guard let planDefault = AIChatNewChatDefaultResolver.resolve([.init(response.newChatDefault, origin: .server)],
                                                                      models: models,

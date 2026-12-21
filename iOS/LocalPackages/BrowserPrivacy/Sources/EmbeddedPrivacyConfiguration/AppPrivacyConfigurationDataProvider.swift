@@ -23,8 +23,8 @@ import PrivacyConfig
 final public class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
 
     public struct Constants {
-        public static let embeddedDataETag = "\"739d2336f5a90054c11b3749317a38e8\""
-        public static let embeddedDataSHA = "5f7d49579eb48e36bc86443341187585aebececf3f39dd474ba7382605c8c0c5"
+        public static let embeddedDataETag = "\"7427996c7c15c6f1b304ac76bb1013e1\""
+        public static let embeddedDataSHA = "a5363cab02e1073580a6d35cd25770d49b920db94b12bb8d124361acf19a317a"
     }
 
     /// Set by the `privacyConfig.features` launch profile key, for one launch: a JSON object of feature names to states.

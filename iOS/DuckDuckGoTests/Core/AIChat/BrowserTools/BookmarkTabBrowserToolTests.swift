@@ -18,7 +18,7 @@
 //
 
 import Bookmarks
-import Core
+import AppStatistics
 import CoreData
 import Persistence
 import XCTest

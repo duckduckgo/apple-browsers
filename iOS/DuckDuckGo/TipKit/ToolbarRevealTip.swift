@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppEnvironment
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import FoundationExtensions

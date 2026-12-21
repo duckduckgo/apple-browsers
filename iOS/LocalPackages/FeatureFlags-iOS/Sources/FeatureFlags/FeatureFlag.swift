@@ -20,7 +20,7 @@
 import Foundation
 import PrivacyConfig
 
-public enum FeatureFlag: String {
+public enum FeatureFlag: String, Sendable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866605041091
     case sync
 
@@ -670,9 +670,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220324835587117
     case newTabTransition
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215556988889960?focus=true
-    case aiChatTabSwitcherRichCard
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case aiChatTabHandoffImprovements
 
@@ -881,7 +878,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case treatment
     }
 
-    public static var localOverrideStoreName: String = "com.duckduckgo.app.featureFlag.localOverrides"
+    public static let localOverrideStoreName: String = "com.duckduckgo.app.featureFlag.localOverrides"
 
     private struct Config {
         let defaultValue: FeatureFlagDefaultValue
@@ -1311,8 +1308,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.legacyFindInPageUIWithSystemFindEngine))
         case .newTabTransition:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabTransition))
-        case .aiChatTabSwitcherRichCard:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabSwitcherRichCard))
         case .aiChatTabHandoffImprovements:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabHandoffImprovements))
         case .aiChatTabHomeButton:

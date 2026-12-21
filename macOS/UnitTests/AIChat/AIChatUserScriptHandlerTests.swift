@@ -3085,7 +3085,7 @@ struct AIChatUserScriptAskAboutPageTests {
     private let handler: AIChatUserScriptHandler
     private let senders = SenderLog()
 
-    private static let serp = "https://duckduckgo.com/?q=example"
+    private nonisolated static let serp = "https://duckduckgo.com/?q=example"
 
     init() {
         menuConfig.shouldDisplayAskAboutSERPLinkMenuItem = true

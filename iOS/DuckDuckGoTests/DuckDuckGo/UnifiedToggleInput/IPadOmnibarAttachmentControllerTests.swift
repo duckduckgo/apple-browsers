@@ -868,6 +868,32 @@ final class IPadOmnibarDraftTests: XCTestCase {
         XCTAssertEqual(view.aiChatTextView.text, "Origin draft")
     }
 
+    func testSendWithAStaleTabChipSubmitsThePromptOnce() throws {
+        for prompt in ["Summarize this page", "https://example.com/path"] {
+            let (controller, view, window) = try makeController()
+            defer { window.isHidden = true }
+            let delegate = MockOmniBarDelegate()
+            var submissionCount = 0
+            delegate.onPromptSubmittedAction = { submissionCount += 1 }
+            controller.omniDelegate = delegate
+            expand(controller, view)
+            let staleTab = UnifiedToggleInputTabAttachment(tabId: "closed-tab",
+                                                           title: "Closed tab",
+                                                           url: try XCTUnwrap(URL(string: "https://example.com/closed")),
+                                                           source: .tabPicker)
+            view.attachmentsStripView.addAttachment(.tab(staleTab))
+            enter(prompt, in: controller, view)
+            XCTAssertTrue(view.aiChatSendButton.isEnabled)
+
+            view.aiChatSendButton.sendActions(for: .primaryActionTriggered)
+
+            XCTAssertEqual(submissionCount, 1)
+            XCTAssertEqual(delegate.promptQuery, prompt)
+            XCTAssertFalse(delegate.wasOnOmniQuerySubmittedCalled)
+            XCTAssertTrue(view.attachmentsStripView.attachments.isEmpty)
+        }
+    }
+
     func testSynchronousTabSwitchDuringSubmissionPreservesDestinationAndSubmittedPayload() throws {
         for usesLegacyTextField in [false, true] {
             let (controller, view, window) = try makeController()

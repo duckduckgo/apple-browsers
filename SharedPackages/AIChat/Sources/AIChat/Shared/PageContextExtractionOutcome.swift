@@ -20,7 +20,7 @@ import Foundation
 
 public enum PageContextExtractionOutcome: Equatable {
 
-    public enum FailureReason: String, Equatable {
+    public enum FailureReason: String, Equatable, Sendable {
         case emptyContent = "empty_content"
         case deserializeFailed = "deserialize_failed"
         case scriptError = "script_error"

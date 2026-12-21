@@ -544,9 +544,10 @@ class Mac:
         self.rec.tokens.append((token, prefix))
         return token
 
-    def fixture_url(self, token):
-        """The skill's fixture page showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
-        or in the VM. It links to target.html."""
+    def fixture_url(self, token, page="index.html"):
+        """The skill's fixture `page` showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
+        or in the VM. index.html links to target.html; permissions.html asks for location, microphone, camera and
+        notifications."""
         if not self._fixture:
             vm_file = os.path.join(self.evidence, "vm")
             vm = open(vm_file).read().strip() if os.path.exists(vm_file) else None
@@ -556,7 +557,7 @@ class Mac:
                 raise self._error(f"fixture pages not served: {e}")
             self.rec.notes.append(f"fixture pages served at 127.0.0.1:{self._fixture.port} for this run"
                                   + (f" (in {vm} through an ssh reverse tunnel to its loopback)" if vm else ""))
-        return f"http://127.0.0.1:{self._fixture.port}/index.html?token={urllib.parse.quote(token)}"
+        return f"http://127.0.0.1:{self._fixture.port}/{page}?token={urllib.parse.quote(token)}"
 
     # setup only -------------------------------------------------------------
     def navigate(self, url):

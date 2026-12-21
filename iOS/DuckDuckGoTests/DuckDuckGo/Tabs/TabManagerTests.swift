@@ -24,8 +24,10 @@ import BrowserServicesKitTestsUtils
 import Combine
 import Common
 import ConcurrencyExtensions
+import AppEnvironment
+import AppStatistics
+import EmbeddedPrivacyConfiguration
 import FeatureFlags_iOS
-import Core
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 @testable import PrivacyDashboard
@@ -809,7 +811,7 @@ final class TabManagerTests: XCTestCase {
         let started = expectation(description: "Source preparation started")
         var contextsContinuation: CheckedContinuation<[AIChatPageContextData], Never>?
         var completions = 0
-        source.prepareInitialAIChatPrompt(.queryPrompt("initial", autoSubmit: true), request: .init(contexts: {
+        let didStartPreparation = source.prepareInitialAIChatPrompt(.queryPrompt("initial", autoSubmit: true), request: .init(contexts: {
             await withCheckedContinuation {
                 contextsContinuation = $0
                 started.fulfill()
@@ -818,7 +820,20 @@ final class TabManagerTests: XCTestCase {
             XCTAssertNil($0)
             completions += 1
         }
+        XCTAssertTrue(didStartPreparation)
         await fulfillment(of: [started], timeout: 1)
+
+        var duplicateCompletions = 0
+        let didStartDuplicate = source.prepareInitialAIChatPrompt(.queryPrompt("duplicate", autoSubmit: true), request: .init(contexts: {
+            XCTFail("A duplicate must not collect contexts")
+            return []
+        }, didConsume: { XCTFail("A duplicate must not consume contexts") })) {
+            XCTAssertNil($0)
+            duplicateCompletions += 1
+        }
+        XCTAssertFalse(didStartDuplicate)
+        XCTAssertEqual(duplicateCompletions, 1)
+        XCTAssertEqual(completions, 0)
 
         let later = manager.add(url: nil, inBackground: true, inheritedAttribution: nil)
         XCTAssertNil(manager.controller(for: later.tabModel))

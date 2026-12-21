@@ -30,7 +30,7 @@ import Foundation
 ///
 /// - Note: The raw values are persisted (alongside ``OnboardingFlowType``) so the onboarding
 ///   flow can resume after an app relaunch.
-public enum OnboardingDownloadReason: String, Equatable, CaseIterable {
+public enum OnboardingDownloadReason: String, Equatable, CaseIterable, Sendable {
     /// The user downloaded the app to browse the web more privately.
     case browserPrivately
 

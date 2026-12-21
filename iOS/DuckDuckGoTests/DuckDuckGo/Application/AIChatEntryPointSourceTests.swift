@@ -17,9 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
+import BrowserPrivacy
 import Foundation
 import Testing
-@testable import Core
+import AppRouting
+@testable import AppStatistics
+@testable import AppTelemetry
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 

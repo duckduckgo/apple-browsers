@@ -21,7 +21,8 @@ import Foundation
 import SwiftUI
 import LinkPresentation
 import DuckUI
-import Core
+import AppStatistics
+import AppTelemetry
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import PixelKit

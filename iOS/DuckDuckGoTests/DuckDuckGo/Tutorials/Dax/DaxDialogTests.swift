@@ -30,7 +30,8 @@ import SwiftUI
 import TrackerRadarKit
 import XCTest
 
-@testable import Core
+@testable import AppStatistics
+@testable import EmbeddedPrivacyConfiguration
 @testable import DuckDuckGo
 
 struct MockEntityProvider: EntityProviding {

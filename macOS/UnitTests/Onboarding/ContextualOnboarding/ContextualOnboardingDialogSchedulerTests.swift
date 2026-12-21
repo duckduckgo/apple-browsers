@@ -61,7 +61,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("A finished navigation with no dialog to show hides the one on screen", .timeLimit(.minutes(1)))
     func navigationWithoutDialogHides() async {
         provider.nextDialog = nil
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().navigationDidFinish(in: tab)
 
@@ -102,7 +102,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("A finished navigation in a pop-up window hides the dialog", .timeLimit(.minutes(1)))
     func popUpHides() async {
         provider.nextDialog = .tryASearch
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler(isInPopUpWindow: true).navigationDidFinish(in: tab)
 
@@ -115,7 +115,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     func flagOffTurnsOffOnboarding() async {
         featureFlagger.featuresStub[FeatureFlag.contextualOnboarding.rawValue] = false
         provider.nextDialog = .tryASearch
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().navigationDidFinish(in: tab)
 
@@ -130,7 +130,7 @@ struct ContextualOnboardingDialogSchedulerTests {
           arguments: [ContextualDialogType.highFive, .tryDuckAI])
     func dismissingEndingShowsUpsell(ending: ContextualDialogType) async {
         provider.lastDialog = .subscriptionUpsell(.standard)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().dialogDismissed(ending, in: tab)
 
@@ -143,7 +143,7 @@ struct ContextualOnboardingDialogSchedulerTests {
           arguments: [ContextualDialogType.subscriptionUpsell(.standard), .tryASite])
     func dismissingOtherDialogsShowsNothing(dialog: ContextualDialogType) async {
         provider.lastDialog = .subscriptionUpsell(.standard)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().dialogDismissed(dialog, in: tab)
 
@@ -154,7 +154,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("Got it with nothing left on screen shows the upsell (legacy layout)", .timeLimit(.minutes(1)))
     func gotItWithNothingOnScreenShowsUpsell() async {
         provider.lastDialog = .subscriptionUpsell(.standard)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().gotItPressed(displayed: nil, in: tab)
 
@@ -166,7 +166,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("Got it with High Five still on screen leaves the upsell to the dismiss (rebranded layout)", .timeLimit(.minutes(1)))
     func gotItWithHighFiveOnScreenWaitsForDismiss() async {
         provider.lastDialog = .subscriptionUpsell(.standard)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().gotItPressed(displayed: .highFive, in: tab)
 
@@ -180,7 +180,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("When the window becomes key, the last dialog of the tab comes back", .timeLimit(.minutes(1)))
     func windowKeyShowsLastDialog() async {
         provider.lastDialog = .tryASite
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().windowDidBecomeKey(tab: tab, displayed: nil)
 
@@ -191,7 +191,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("When the window becomes key with the same dialog on screen, it is kept", .timeLimit(.minutes(1)))
     func windowKeyKeepsSameDialog() async {
         provider.lastDialog = .tryASite
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().windowDidBecomeKey(tab: tab, displayed: .tryASite)
 
@@ -202,7 +202,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("When the window becomes key with an outdated dialog on screen, it is replaced", .timeLimit(.minutes(1)))
     func windowKeyReplacesOutdatedDialog() async {
         provider.lastDialog = .tryFireButton
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().windowDidBecomeKey(tab: tab, displayed: .tryASite)
 
@@ -214,7 +214,7 @@ struct ContextualOnboardingDialogSchedulerTests {
           arguments: [true, false])
     func dismissKeepsDialogAway(byTabSwitch: Bool) async {
         provider.lastDialog = .tryASite
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
         let scheduler = makeScheduler()
 
         if byTabSwitch {
@@ -232,7 +232,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     @Test("Showing a dialog again lets the window bring it back after a dismiss", .timeLimit(.minutes(1)))
     func showingResetsDismissed() async {
         provider.lastDialog = .subscriptionUpsell(.standard)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
         let scheduler = makeScheduler()
 
         // Dismissing High Five counts as a dismiss, then shows the upsell.
@@ -247,7 +247,7 @@ struct ContextualOnboardingDialogSchedulerTests {
     func windowKeyAfterCompletion() async {
         provider.state = .onboardingCompleted
         provider.lastDialog = .tryASite
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         makeScheduler().windowDidBecomeKey(tab: tab, displayed: nil)
 
@@ -339,7 +339,7 @@ extension ContextualOnboardingDialogSchedulerTests {
     func leavingStopsWaiting(bySwitchingTabs: Bool) async throws {
         provider.nextDialog = nil
         let tab = try await duckAITab()
-        let otherTab = await Tab(content: .newtab)
+        let otherTab = Tab(content: .newtab)
         let scheduler = makeScheduler()
         scheduler.navigationDidFinish(in: tab)
 

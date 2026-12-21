@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Bookmarks
 import BrowserServicesKit
 import Combine
@@ -27,7 +28,7 @@ import Persistence
 import PrivacyConfig
 import SecureStorage
 import SyncDataProviders
-import Core
+import AppTelemetry
 import FeatureFlags_iOS
 import PixelKit
 

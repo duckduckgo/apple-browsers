@@ -326,7 +326,7 @@
       }
     },
     "setDefaultBrowser.modal.cta.cancel" : {
-      "extractionState" : "migrated",
+      "extractionState" : "manual",
       "localizations" : {
         "bg" : {
           "stringUnit" : {

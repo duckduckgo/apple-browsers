@@ -19,7 +19,6 @@
 
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
 @_spi(Testing) import PixelKit
 import SwiftUI
 import AIChat

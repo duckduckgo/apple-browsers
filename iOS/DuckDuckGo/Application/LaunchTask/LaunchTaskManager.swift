@@ -19,7 +19,7 @@
 
 import Foundation
 import UIKit
-import Core
+import AppEnvironment
 
 protocol LaunchTaskManaging: AnyObject {
 

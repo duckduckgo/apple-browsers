@@ -225,6 +225,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertTrue(mockWideEvent.started.isEmpty)
     }
 
+    @MainActor
     func testWebViewDidNavigate_ToStripeCheckoutDuringStripePlanChange_DoesNotStartPurchase() async throws {
         mockSubscriptionManager.resultSubscription = .success(makeSubscription(platform: .stripe))
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
@@ -614,7 +615,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
 
     func testGetSubscriptionTierOptions_WhenNoOptionsAvailable_ReturnsEmpty() async throws {
         // Given
-        mockSubscriptionManager.subscriptionTierOptionsResult = .failure(StoreError.tieredProductsNoProductsAvailable)
+        mockSubscriptionManager.subscriptionTierOptionsResult = .failure(StoreError.tieredProductsNoProductsAvailable(nil))
 
         // When
         let result = try await sut.getSubscriptionTierOptions(params: "", original: WKScriptMessage.mock())
@@ -676,7 +677,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
 
     func testGetSubscriptionTierOptions_OnFailure_FiresFailurePixel() async throws {
         // Given
-        mockSubscriptionManager.subscriptionTierOptionsResult = .failure(StoreError.tieredProductsNoProductsAvailable)
+        mockSubscriptionManager.subscriptionTierOptionsResult = .failure(StoreError.tieredProductsNoProductsAvailable(nil))
 
         // When
         _ = try await sut.getSubscriptionTierOptions(params: "", original: WKScriptMessage.mock())

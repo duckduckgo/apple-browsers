@@ -22,7 +22,9 @@ import PrivacyConfigTestsUtils
 import WebKit
 import XCTest
 
-@testable import Core
+@testable import AppStatistics
+@testable import BrowserPrivacy
+@testable import EmbeddedPrivacyConfiguration
 
 final class UserAgentTests: XCTestCase {
     

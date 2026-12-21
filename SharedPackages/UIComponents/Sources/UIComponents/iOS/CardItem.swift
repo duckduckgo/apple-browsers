@@ -95,7 +95,7 @@ public enum CardItemAccessory {
 
 /// A design-system font token for a ``CardItem``. Each value maps to a DesignResourcesKit dax font;
 /// the private initializer keeps callers on this curated set rather than arbitrary fonts.
-public struct CardItemFont {
+public struct CardItemFont: Sendable {
     let font: Font
 
     public init(_ font: Font) {

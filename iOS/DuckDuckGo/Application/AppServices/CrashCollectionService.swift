@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppEnvironment
+import AppExtensionTelemetry
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import Crashes
 import PrivacyConfig
 import FeatureFlags_iOS

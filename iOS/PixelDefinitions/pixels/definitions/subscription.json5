@@ -172,21 +172,21 @@
     "m_subscription_tier-options_requested": {
         "description": "Fired when subscription tier options are requested from the purchase page",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_subscription_tier-options_success": {
         "description": "Fired when subscription tier options are successfully retrieved",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_subscription_tier-options_failure": {
         "description": "Fired when subscription tier options fail to be retrieved",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -197,7 +197,7 @@
             },
             {
                 "key": "e",
-                "description": "Error code: 12201, 12202, 12203, 12204, 12205, 12206",
+                "description": "Error code: 12201, 12202, 12203, 12204, 12205",
                 "type": "string"
             },
             {
@@ -719,7 +719,7 @@
     "m_ios_wide_subscription_plan_change": {
         "description": "Wide pixel sent at the end of a subscription plan change flow (upgrade/downgrade/crossgrade)",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",

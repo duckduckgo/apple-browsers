@@ -24,7 +24,6 @@ import FoundationExtensions
 @_spi(Testing) import Persistence
 import UIKit
 import XCTest
-@testable import Core
 @testable import DuckDuckGo
 
 final class BookmarksViewControllerTests: XCTestCase {

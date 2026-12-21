@@ -20,7 +20,8 @@
 import XCTest
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import Core
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 @testable import DuckDuckGo
 
 final class WebPageTranslationSettingsTests: XCTestCase {

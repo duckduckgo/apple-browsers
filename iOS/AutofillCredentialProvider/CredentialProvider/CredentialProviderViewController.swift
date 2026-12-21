@@ -20,9 +20,13 @@
 import AuthenticationServices
 import SwiftUI
 import BrowserServicesKit
-import Core
+import AppAuthentication
+import AppEnvironment
+import AppRouting
+import AppExtensionTelemetry
 import Common
 import FoundationExtensions
+import InstallStatistics
 import Persistence
 import os.log
 import PixelKit
@@ -83,9 +87,9 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
             eventMapping: EventMapping<AutofillPixelEvent> { event, _, params, _ in
                 switch event {
                 case .autofillActiveUser:
-                    PixelKit.fire(Pixel.Event.autofillActiveUser, options: .parameters(params ?? [:]))
+                    PixelKit.fire(LegacyNamedPixel.autofillActiveUser, options: .parameters(params ?? [:]))
                 case .autofillLoginsStacked:
-                    PixelKit.fire(Pixel.Event.autofillLoginsStacked, options: .parameters(params ?? [:]))
+                    PixelKit.fire(LegacyNamedPixel.autofillLoginsStacked, options: .parameters(params ?? [:]))
                 default:
                     break
                 }
@@ -174,7 +178,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
             }
         }
 
-        PixelKit.fire(Pixel.Event.autofillExtensionEnabled)
+        PixelKit.fire(LegacyNamedPixel.autofillExtensionEnabled)
     }
 
     @available(iOSApplicationExtension 18.0, *)
@@ -227,12 +231,12 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
         guard let passwordCredential = vaultCredentialManager.fetchCredential(for: credentialIdentity) else {
             self.extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain,
                                                                    code: ASExtensionError.credentialIdentityNotFound.rawValue))
-            PixelKit.fire(Pixel.Event.autofillExtensionQuickTypeCancelled)
+            PixelKit.fire(LegacyNamedPixel.autofillExtensionQuickTypeCancelled)
             return
         }
 
         self.extensionContext.completeRequest(withSelectedCredential: passwordCredential)
-        PixelKit.fire(Pixel.Event.autofillExtensionQuickTypeConfirmed)
+        PixelKit.fire(LegacyNamedPixel.autofillExtensionQuickTypeConfirmed)
         reportFillEvent()
     }
 
@@ -240,12 +244,12 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
         guard let passwordCredential = vaultCredentialManager.fetchCredential(for: credentialIdentity) else {
             self.extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain,
                                                                    code: ASExtensionError.credentialIdentityNotFound.rawValue))
-            PixelKit.fire(Pixel.Event.autofillExtensionQuickTypeCancelled)
+            PixelKit.fire(LegacyNamedPixel.autofillExtensionQuickTypeCancelled)
             return
         }
 
         self.extensionContext.completeRequest(withSelectedCredential: passwordCredential)
-        PixelKit.fire(Pixel.Event.autofillExtensionQuickTypeConfirmed)
+        PixelKit.fire(LegacyNamedPixel.autofillExtensionQuickTypeConfirmed)
         reportFillEvent()
     }
 

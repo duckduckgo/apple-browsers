@@ -41,6 +41,8 @@ final class AIChatPreferences: ObservableObject {
     private var localModelAvailabilityCancellable: AnyCancellable?
     // Lazy: built on first use, not during early/transient inits when the store isn't ready yet.
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
+    lazy var duckAiSettings = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler),
+                                                  historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner)
 
     init(storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,
@@ -446,6 +448,10 @@ final class AIChatPreferences: ObservableObject {
     /// The Duck.ai help pages until a Local Models page exists.
     @MainActor func openLocalModelLearnMore() {
         windowControllersManager.show(url: URL.aiChatHelpPages, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor func openApproximateLocationLearnMore() {
+        windowControllersManager.show(url: URL.aiChatApproximateLocationLearnMore, source: .ui, newTab: true, selected: true)
     }
 
     @MainActor func openHideAIGeneratedImagesLearnMore() {

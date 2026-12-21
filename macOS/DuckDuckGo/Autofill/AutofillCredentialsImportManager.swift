@@ -175,7 +175,7 @@ private extension AutofillCredentialsImportManager {
     func makePasswordManagerPromo(for offer: PasswordManagerPromoOffer?) -> AutofillUserScript.PasswordManagerPromo? {
         switch offer {
         case .install(let listing, detectedIn: _):
-            let iconUri = listing.iconURL?.absoluteString
+            let iconUri = ExtensionIcon(entry: listing.entry)?.url.absoluteString
             return .init(kind: iconUri == nil ? .discover : .install, extensionName: listing.shortName, iconUri: iconUri)
         case .discover:
             // Names 1Password as the example, as the other extensions promos do.

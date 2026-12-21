@@ -136,7 +136,7 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
 
     func iconUri(for card: NewTabPageDataModel.CardID) -> String? {
         guard card == .passwordManagerInstall, case .install(let listing, _) = passwordManagerOffer else { return nil }
-        return listing.iconURL?.absoluteString
+        return ExtensionIcon(entry: listing.entry)?.url.absoluteString
     }
 
     var isNextStepsCardsComplete: Bool {

@@ -125,20 +125,21 @@ final class DuckAiSettingsTests {
         await model.setChatHistoryOn(false)
 
         #expect(!model.isChatHistoryOn)
-        #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == "false")
+        #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""0""#)
         #expect(historyCleaner.didCleanAIChatHistory)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Turning Chat History back on needs no alert", .timeLimit(.minutes(1)))
     func enablingChatHistoryNeedsNoAlert() async throws {
-        try storage.putEntry(key: "isRecentChatsOn", value: "false")
+        try storage.putEntry(key: "isRecentChatsOn", value: #""0""#)
         let model = makeModel(storage: storage)
+        #expect(!model.isChatHistoryOn)
 
         await model.setChatHistoryOn(true)
 
         #expect(alertCount == 0)
         #expect(model.isChatHistoryOn)
-        #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == "true")
+        #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""1""#)
     }
 }

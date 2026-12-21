@@ -29,8 +29,17 @@ struct DuckAiSetting<Value: Codable> {
 
 extension DuckAiSetting<Bool> {
     static var followUpSuggestions: Self { .init(key: "duckaiReplySuggestionsEnabled", defaultValue: true) }
-    static var chatHistory: Self { .init(key: "isRecentChatsOn", defaultValue: true) }
     static var approximateLocation: Self { .init(key: "duckaiApproxLocationPermitted", defaultValue: false) }
+}
+
+/// Duck.ai stores Chat History as the string "1" or "0", not as a Bool.
+enum DuckAiChatHistoryState: String, Codable {
+    case on = "1"
+    case off = "0"
+}
+
+extension DuckAiSetting<DuckAiChatHistoryState> {
+    static var chatHistory: Self { .init(key: "isRecentChatsOn", defaultValue: .on) }
 }
 
 /// Reads and writes Duck.ai settings in Duck.ai native storage. Its entries mirror Duck.ai's
@@ -67,7 +76,7 @@ final class DuckAiSettingsModel: ObservableObject {
 
     @Published private(set) var isAvailable = false
     @Published private(set) var isFollowUpSuggestionsOn = DuckAiSetting.followUpSuggestions.defaultValue
-    @Published private(set) var isChatHistoryOn = DuckAiSetting.chatHistory.defaultValue
+    @Published private(set) var isChatHistoryOn = DuckAiSetting.chatHistory.defaultValue == .on
     @Published private(set) var isApproximateLocationOn = DuckAiSetting.approximateLocation.defaultValue
 
     private let store: DuckAiSettingsStore
@@ -86,7 +95,7 @@ final class DuckAiSettingsModel: ObservableObject {
     func reload() {
         isAvailable = store.isAvailable
         isFollowUpSuggestionsOn = store.value(of: .followUpSuggestions)
-        isChatHistoryOn = store.value(of: .chatHistory)
+        isChatHistoryOn = store.value(of: .chatHistory) == .on
         isApproximateLocationOn = store.value(of: .approximateLocation)
     }
 
@@ -106,7 +115,7 @@ final class DuckAiSettingsModel: ObservableObject {
         if !isOn {
             guard await confirmDisableChatHistory() else { return }
         }
-        store.set(isOn, for: .chatHistory)
+        store.set(isOn ? .on : .off, for: .chatHistory)
         reload()
         if !isOn {
             _ = await historyCleaner?.cleanAIChatHistory()

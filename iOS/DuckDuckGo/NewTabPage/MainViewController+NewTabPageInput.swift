@@ -67,7 +67,8 @@ extension MainViewController {
         let presentation = newTabPageInputPresentation
         // Update even when chrome is unchanged: the shared controller may now belong to another tab.
         updateUnifiedInputContentPresentation(presentation: presentation, isOnAITab: currentTab?.isAITab == true)
-        guard viewCoordinator.newTabPageInputPresentation != presentation else { return }
+        let previousPresentation = viewCoordinator.newTabPageInputPresentation
+        guard previousPresentation != presentation else { return }
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
         if !presentation.hidesNavigationContainer {
             // Capture the scrolled resting layout before chrome changes the page's viewport.
@@ -76,14 +77,20 @@ extension MainViewController {
         viewCoordinator.setNewTabPageInputPresentation(presentation)
         adjustNewTabPageSafeAreaInsets(for: appSettings.currentAddressBarPosition)
         if presentation.hidesNavigationContainer {
-            // Restore scrolling only after the resting chrome and safe area have settled.
-            view.layoutIfNeeded()
+            // The first page has no editing scroll position to restore. Let UIKit lay it out with the window.
+            if !isLoadingInitialView || previousPresentation != .browser {
+                view.layoutIfNeeded()
+            }
             transitionSource?.setSearchInputEditing(false)
         }
     }
 
     func revealAddressBarForEditing() {
         guard viewCoordinator.newTabPageInputPresentation.hidesNavigationContainer else { return }
+        // Apply the resting page's top anchor before autofocus measures the input in window coordinates.
+        if isLoadingInitialView {
+            view.layoutIfNeeded()
+        }
         isAddressBarHandOffInProgress = true
         updateAddressBarSuppressionForNewTabPage()
         view.layoutIfNeeded()
@@ -176,7 +183,7 @@ extension MainViewController {
 
     /// Moves the input back to the chrome. Runs strictly before focus, because moving a first responder resigns it.
     func placeUnifiedToggleInputInChrome() {
-        placeUnifiedToggleInputInChrome { $0.unparkFromNewTabPage() }
+        placeUnifiedToggleInputInChrome(deferLayoutIfInPlace: isLoadingInitialView) { $0.unparkFromNewTabPage() }
     }
 
     /// Reparents for a session that is about to start, which applies its own pose, so the resting pose never shows.
@@ -193,17 +200,21 @@ extension MainViewController {
         }
     }
 
-    private func placeUnifiedToggleInputInChrome(unpark: (UnifiedToggleInputCoordinator) -> Void) {
+    private func placeUnifiedToggleInputInChrome(deferLayoutIfInPlace: Bool = false,
+                                                 unpark: (UnifiedToggleInputCoordinator) -> Void) {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         let inputViewController = coordinator.viewController
         // The first layout after the reparent can land inside a running animation, which would crossfade the toggle labels.
         UIView.performWithoutAnimation {
-            if inputViewController.parent !== self {
+            let needsReparenting = inputViewController.parent !== self
+            if needsReparenting {
                 inputViewController.removeFromParentKeepingView()
                 installUnifiedToggleInputViewController(inputViewController)
             }
             unpark(coordinator)
-            viewCoordinator.unifiedToggleInputContainer.layoutIfNeeded()
+            if needsReparenting || !deferLayoutIfInPlace {
+                viewCoordinator.unifiedToggleInputContainer.layoutIfNeeded()
+            }
         }
     }
 
@@ -252,7 +263,10 @@ extension MainViewController {
         UIView.performWithoutAnimation {
             coordinator.parkOnNewTabPage(inputMode: mode)
             slot.park(inputViewController)
-            resizeNewTabPageInputSlot()?.view.layoutIfNeeded()
+            let page = resizeNewTabPageInputSlot()
+            if !isLoadingInitialView {
+                page?.view.layoutIfNeeded()
+            }
         }
     }
 

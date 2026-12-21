@@ -1,4 +1,4 @@
-"""Import Chats… shows under Recent Chats in the menu bar's Duck.ai menu and in More options → Duck.ai while aiChatImport is on, and each opens Duck.ai's import link (import=chats) in a new selected tab."""
+"""Import Chats… shows under Recent Chats in the menu bar's Duck.ai menu and in More options → Duck.ai while aiChatImport is on, and each opens Duck.ai's import link (duck.ai/import) in a new selected tab."""
 FLAGS = {"aiChatImport": True}   # the item's flag; Duck.ai itself is on by default
 LIVE = ["duck.ai", "improving.duckduckgo.com"]   # the import link loads the live Duck.ai web app and its telemetry host
 AUTOMATION = True   # for url()
@@ -46,7 +46,7 @@ def run(mac):
     mac.note("menu bar Duck.ai menu open: " + " | ".join(mac.find(IMPORT) + mac.find(DELETE_ALL)))
     mac.press(IMPORT)
     mac.expect_tab_count(tabs + 1)
-    mac.expect_url_contains("import=chats")
+    mac.expect_url_contains("duck.ai/import")
     mac.shot("import-tab-from-menu-bar")
 
     # duckai-tab-import-chats: More options (⋯) → Duck.ai → Import Chats…
@@ -56,5 +56,5 @@ def run(mac):
     mac.note("More options → Duck.ai open: " + " | ".join(mac.find(IMPORT) + mac.find(DELETE_ALL)))
     mac.press(IMPORT, nth=mac.find(IMPORT).index(shown[0]))   # every match is an exact id: find's order is press's
     mac.expect_tab_count(tabs + 2)
-    mac.expect_url_contains("import=chats")
+    mac.expect_url_contains("duck.ai/import")
     mac.shot("import-tab-from-more-options")

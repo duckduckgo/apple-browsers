@@ -43,7 +43,9 @@ let package = Package(
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "PixelKit", package: "PixelKit")
-            ]),
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
         .testTarget(
             name: "SegmentSkipPrefixListTests",
             dependencies: [
@@ -51,6 +53,8 @@ let package = Package(
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "PixelKit", package: "PixelKit")
-            ])
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        )
     ]
 )

@@ -22,12 +22,11 @@ import RemoteMessaging
 import SwiftUI
 import WebExtensions
 
-/// Block under the Passwords panel empty state that offers to add a password manager extension, or points to the ones the catalog has.
+/// Promo in the Passwords panel empty state that links to the Extensions pane.
 struct ExtensionsPasswordsEmptyStatePromoView: View {
 
     let offer: PasswordManagerPromoOffer
     let onViewExtensions: () -> Void
-    let onAddExtension: (ChromeWebStoreListing) -> Void
 
     @EnvironmentObject private var themeManager: ThemeManager
     @State private var imageLoader: RemoteMessagingImageLoading = RemoteMessagingImageLoader(dataProvider: RemoteMessagingImageLoader.defaultDataProvider,
@@ -47,12 +46,7 @@ struct ExtensionsPasswordsEmptyStatePromoView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
-                switch offer {
-                case .install(let listing, _):
-                    button(maxWidth: .infinity) { onAddExtension(listing) }
-                case .discover:
-                    button(maxWidth: nil, action: onViewExtensions)
-                }
+                button
             }
         }
     }
@@ -72,8 +66,8 @@ struct ExtensionsPasswordsEmptyStatePromoView: View {
 
     // MARK: - Button
 
-    private func button(maxWidth: CGFloat?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private var button: some View {
+        Button(action: onViewExtensions) {
             HStack(spacing: Metrics.buttonContentSpacing) {
                 icon
                 Text(UserText.extensionsPromoEmptyStateButton)
@@ -82,7 +76,7 @@ struct ExtensionsPasswordsEmptyStatePromoView: View {
             }
             .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             .padding(.horizontal, Metrics.buttonHorizontalPadding)
-            .frame(maxWidth: maxWidth)
+            .frame(maxWidth: offer == .discover ? nil : .infinity)
             .frame(height: Metrics.buttonHeight)
             .background(buttonShape.fill(Color(designSystemColor: .controlsFillPrimary, palette: palette)))
             .contentShape(buttonShape)

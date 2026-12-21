@@ -17,7 +17,6 @@
 //
 
 import AIChat
-import BrowserServicesKit
 import Combine
 import Common
 import FoundationExtensions
@@ -38,8 +37,8 @@ enum SuggestionListSection: Int, CaseIterable {
 enum SuggestionRowContent: Equatable {
     /// The AI chat cell row (shown when the AI chat toggle and AI features are enabled)
     case aiChatCell
-    /// The password manager promo row, shown above the suggestions, with the imported browser it was detected in, if any
-    case passwordManagerPromo(ChromeWebStoreListing, detectedIn: DataImport.Source?)
+    /// The password manager promo row, shown above the suggestions
+    case passwordManagerPromo(ChromeWebStoreListing)
     /// A divider row between sections
     case sectionDivider
     /// A suggestion item at the given index
@@ -57,8 +56,7 @@ final class SuggestionContainerViewModel {
     private let aiChatPreferencesStorage: AIChatPreferencesStorage
     private let extensionsPromo: ExtensionsPromoDelegate?
     private let passwordManagerMatcher: PasswordManagerSuggestionMatcher?
-    /// The extensions promo's offer while the promo queue is showing it.
-    private var visibleExtensionsPromoOffer: PasswordManagerPromoOffer?
+    private var isExtensionsPromoVisible = false
     private var suggestionResultCancellable: AnyCancellable?
     private var extensionsPromoCancellable: AnyCancellable?
     private var cachedRowContents: [SuggestionRowContent]?
@@ -175,7 +173,7 @@ final class SuggestionContainerViewModel {
     private func subscribeToExtensionsPromo() {
         extensionsPromoCancellable = extensionsPromo?.visibleOfferPublisher
             .sink { [weak self] offer in
-                self?.visibleExtensionsPromoOffer = offer
+                self?.isExtensionsPromoVisible = offer != nil
                 self?.updatePasswordManagerPromoRow()
             }
     }
@@ -189,13 +187,9 @@ final class SuggestionContainerViewModel {
     /// Nil, without matching, unless the extensions promo is showing.
     @MainActor
     private func matchedPasswordManagerPromoRow() -> SuggestionRowContent? {
-        guard let visibleExtensionsPromoOffer, let userStringValue, let result = suggestionContainer.result,
+        guard isExtensionsPromoVisible, let userStringValue, let result = suggestionContainer.result,
               let listing = passwordManagerMatcher?.match(query: userStringValue, in: result) else { return nil }
-
-        if case .install(listing, let browser) = visibleExtensionsPromoOffer {
-            return .passwordManagerPromo(listing, detectedIn: browser)
-        }
-        return .passwordManagerPromo(listing, detectedIn: nil)
+        return .passwordManagerPromo(listing)
     }
 
     private func showPasswordManagerPromo(_ row: SuggestionRowContent?) {

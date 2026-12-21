@@ -1637,7 +1637,7 @@ final class SitePermissionsXCUITests: XCTestCase {
 
     private func closeSettings() {
         tap(app.navigationBars.buttons["Settings"])
-        tap(app.buttons["Done"])
+        tap(app.buttons["Settings.Button.Done"])
         XCTAssertTrue(element("searchEntry").waitForHittable(timeout: timeout))
     }
 

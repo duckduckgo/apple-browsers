@@ -659,13 +659,7 @@ extension DefaultOmniBarViewController {
         if selectedTextEntryMode == .aiChat {
             let opensURL = !hasAttachments && URL.isValidAddressBarURLInput(query)
             guard opensURL || usageWarningController?.isInputBlocked != true else { return }
-            let tabAttachmentRequest: MultiTabAttachmentRequest?
-            if let attachmentController, attachmentController.hasTabAttachments {
-                guard let request = attachmentController.takeTabAttachmentRequest() else { return }
-                tabAttachmentRequest = request
-            } else {
-                tabAttachmentRequest = nil
-            }
+            let tabAttachmentRequest = attachmentController?.takeTabAttachmentRequest()
 
             textView.text = ""
             modeToggleTextModel.updateText("")

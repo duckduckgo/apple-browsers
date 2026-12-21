@@ -18,6 +18,7 @@
 //
 
 /// Receives events from an onboarding section.
+@MainActor
 protocol SubscriptionOnboardingSectionDelegate: AnyObject {
     func sectionDidComplete(_ section: SubscriptionOnboardingSection)
     /// - Returns: whether the chat was actually launched.

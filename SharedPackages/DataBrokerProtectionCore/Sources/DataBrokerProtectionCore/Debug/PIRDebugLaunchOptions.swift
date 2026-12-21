@@ -26,7 +26,7 @@ public struct PIRDebugLaunchOptions {
         public let resetBeforeSeeding: Bool
     }
 
-    public struct DebugScanJob: Codable, Equatable {
+    public struct DebugScanJob: Codable, Equatable, Sendable {
         public let brokerURL: String
         public let profileQueryId: Int64
 

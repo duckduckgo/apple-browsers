@@ -61,7 +61,8 @@ let package = Package(
                 "HistoryView",
                 "Utilities",
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
     ]
 )

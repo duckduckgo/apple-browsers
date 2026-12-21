@@ -74,4 +74,8 @@ public protocol NewTabPageOmnibarActionsHandling: AnyObject {
     @MainActor
     func openAttachmentPrivacyLearnMore(kind: NewTabPageDataModel.OmnibarAttachmentPrivacyKind)
 
+    /// The page showed an attachment error in its drawer. Native fires the pixel with the values as sent.
+    @MainActor
+    func attachmentErrorShown(error: String, reason: String)
+
 }

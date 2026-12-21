@@ -62,7 +62,8 @@ tags:
 - tapOn: "Settings"
 - assertVisible:
     id: "Settings.ListItem.Field_DefaultBrowser"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 
 - assertVisible: "Bookmarks"
 - tapOn: "Bookmarks"

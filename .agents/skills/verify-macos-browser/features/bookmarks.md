@@ -133,8 +133,9 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
 - `bookmarks-add`: `key("cmd+d")`. Proof: `find("AddressBarButtonsViewController.bookmarkButton")` reads
   `value="Bookmarked"` and `bookmark.add.name.textfield` holds the page title. Proved by `examples/t18_bookmarks.py`.
   Also driven: Bookmarks → Bookmark This Page… (press), More options → Bookmarks → Bookmark This Page… (press). The star
-  of an unbookmarked page: not driven by a proof: it shows only on mouse hover, and the Python harness has no hover.
-  By hand, `verify.sh`'s `ax hover` over a navigation-bar control should reveal it (not tried). The page and link
+  of an unbookmarked page: driven in vm-2 (macOS 27.3) with `verify.sh`'s `ax hover
+  NavigationBarViewController.optionsButton`, which reveals it; pressing it then bookmarks the page (value
+  "Bookmarked"). Not in a proof: the Python harness has no `hover()`. The page and link
   context menus and History's Add to Bookmarks: not driven. The star and the page's context menu are covered by
   `macOS/UITests/Bookmarks/BookmarksAndFavoritesTests.swift` (`test_bookmarks_canBeAddedTo_*`). History's Add to
   Bookmarks is unit-tested up to the bookmark handler for one and several rows

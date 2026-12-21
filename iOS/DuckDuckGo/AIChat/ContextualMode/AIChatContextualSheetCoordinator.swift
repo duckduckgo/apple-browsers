@@ -1652,7 +1652,11 @@ extension AIChatContextualSheetCoordinator: AIChatContextualInputViewControllerD
     }
 
     func contextualInputViewController(_ viewController: AIChatContextualInputViewController, didSelectSuggestion suggestion: ContextualSuggestedPrompt) {
-        promoteFloatingInputToSheet()
+        let opensOntoSubmittedChat = switch suggestion.action {
+        case .editImage: false
+        case .submit: true
+        }
+        promoteFloatingInputToSheet(opensOntoSubmittedChat: opensOntoSubmittedChat)
         sheetViewController?.submitSuggestion(suggestion)
     }
 

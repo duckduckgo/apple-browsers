@@ -20,6 +20,7 @@
 import UIKit
 import SwiftUI
 
+@MainActor
 protocol VoiceSearchViewControllerDelegate: AnyObject {
     func voiceSearchViewController(_ controller: VoiceSearchViewController, didFinishQuery query: String?, target: VoiceSearchTarget)
 }

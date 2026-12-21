@@ -163,7 +163,7 @@ private struct ConfettiCanvas: View, Animatable {
     let configuration: ConfettiView.Configuration
     let origin: UnitPoint
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }

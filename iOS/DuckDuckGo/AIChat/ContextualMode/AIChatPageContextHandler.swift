@@ -88,6 +88,7 @@ enum MultiTabAttachmentCollectionResult: Equatable {
 
 /// Interface for page context handling (collection, storage, updates).
 /// Only the coordinator should access this type directly. Other components receive closures.
+@MainActor
 protocol AIChatPageContextHandling: AnyObject {
     /// Publisher for context updates. Subscribe to receive results after triggering collection.
     var contextPublisher: AnyPublisher<AIChatPageContext?, Never> { get }

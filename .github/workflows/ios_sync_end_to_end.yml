@@ -14,6 +14,12 @@ on:
         required: false
         type: boolean
         default: false
+      native_ios_version:
+        description: Native Sync simulator iOS version
+        required: false
+        type: choice
+        options: ["26.5", "27.0"]
+        default: "26.5"
   workflow_call:
     inputs:
       branch:
@@ -25,10 +31,15 @@ on:
         required: false
         type: boolean
         default: false
+      native_ios_version:
+        description: Native Sync simulator iOS version
+        required: false
+        type: string
+        default: "26.5"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-ios-sync-${{ inputs.run_native_sync_migration == true && 'native' || 'maestro' }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-ios-sync-${{ inputs.run_native_sync_migration == true && format('native-{0}', inputs.native_ios_version) || 'maestro' }}
+  cancel-in-progress: ${{ inputs.run_native_sync_migration != true }}
 
 jobs:
   build-for-sync-end-to-end-tests:
@@ -91,7 +102,23 @@ jobs:
       id: select-simulator
       uses: ./.github/actions/select-ios-simulator
       with:
-        preferred-versions: "26.5"
+        preferred-versions: ${{ inputs.run_native_sync_migration == true && inputs.native_ios_version == '27.0' && '27.0' || '26.5' }}
+
+    - name: Validate selected native iOS runtime
+      if: inputs.run_native_sync_migration == true
+      env:
+        REQUESTED_IOS_VERSION: ${{ inputs.native_ios_version }}
+        SELECTED_IOS_VERSION: ${{ steps.select-simulator.outputs.ios-version }}
+      run: |
+        set -euo pipefail
+        case "$REQUESTED_IOS_VERSION" in
+          26.5|27.0) ;;
+          *) echo "::error::Unsupported native iOS version."; exit 1 ;;
+        esac
+        if [[ "$SELECTED_IOS_VERSION" != "$REQUESTED_IOS_VERSION" ]]; then
+          echo "::error::Simulator action selected $SELECTED_IOS_VERSION instead of requested $REQUESTED_IOS_VERSION."
+          exit 1
+        fi
 
     - name: Resolve native Sync migration iOS runtime identifier
       if: inputs.run_native_sync_migration == true
@@ -159,12 +186,12 @@ jobs:
       if: inputs.run_native_sync_migration == true
       uses: actions/upload-artifact@v6
       with:
-        name: duckduckgo-ios-sync-ui-tests
+        name: duckduckgo-ios-sync-ui-tests-${{ inputs.native_ios_version }}
         path: iOS/sync-ui-test-build-products.tar.gz
         retention-days: 1
 
     - name: Compute Compilation Cache hash
-      if: github.ref == 'refs/heads/main'
+      if: github.ref == 'refs/heads/main' && inputs.run_native_sync_migration != true
       id: compilation-cache-hash
       run: |
         if [ -d "DerivedData/CompilationCache.noindex" ]; then
@@ -175,7 +202,7 @@ jobs:
         fi
 
     - name: Save Xcode Compilation Cache
-      if: github.ref == 'refs/heads/main' && steps.compilation-cache-hash.outputs.hash
+      if: github.ref == 'refs/heads/main' && inputs.run_native_sync_migration != true && steps.compilation-cache-hash.outputs.hash
       uses: actions/cache/save@v5
       with:
         path: iOS/DerivedData/CompilationCache.noindex
@@ -203,7 +230,7 @@ jobs:
       uses: actions/upload-artifact@v6
       if: failure() || cancelled()
       with:
-        name: BuildLogs-sync
+        name: BuildLogs-sync${{ inputs.run_native_sync_migration == true && format('-{0}', inputs.native_ios_version) || '' }}
         path: |
           iOS/xcodebuild.log
           iOS/DerivedData/Logs/Test/*.xcresult
@@ -257,7 +284,7 @@ jobs:
       if: inputs.run_native_sync_migration == true
       uses: actions/download-artifact@v7
       with:
-        name: duckduckgo-ios-sync-ui-tests
+        name: duckduckgo-ios-sync-ui-tests-${{ inputs.native_ios_version }}
         path: iOS
 
     - name: Select Xcode for native Sync migration tests
@@ -555,7 +582,7 @@ jobs:
       if: always() && inputs.run_native_sync_migration == true
       uses: actions/upload-artifact@v6
       with:
-        name: duckduckgo-ios-sync-ui-tests-${{ github.run_id }}-${{ matrix.user-mode }}
+        name: duckduckgo-ios-sync-ui-tests-${{ github.run_id }}-${{ inputs.native_ios_version }}-${{ matrix.user-mode }}
         path: |
           iOS/sync-flow-01/reports/*.xml
           iOS/sync-flow-01/reports/*.meta.json

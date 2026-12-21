@@ -94,6 +94,12 @@ def resolve(selection, discovery, phone_plan, ipad_plan):
     if not isinstance(standard, dict):
         raise ValueError("Expected a standard class-to-method map")
 
+    sync_class = selection.get("sync")
+    if sync_class != "SyncEndToEndUITests":
+        raise ValueError("Expected Sync UI test reservation to be SyncEndToEndUITests")
+    if sync_class in standard:
+        raise ValueError(f"{sync_class} is reserved for the dedicated Sync workflow")
+
     compiled = compiled_tests(discovery)
     standard_ids = set()
     for name, methods in standard.items():
@@ -110,7 +116,10 @@ def resolve(selection, discovery, phone_plan, ipad_plan):
     missing = standard_ids - compiled
     if missing:
         raise ValueError(f"Standard iOS UI tests missing from compiled inventory: {', '.join(sorted(missing))}")
-    nightly = compiled - standard_ids
+    nightly = {
+        selector for selector in compiled - standard_ids
+        if selector.partition("/")[0] != sync_class
+    }
     enabled = {
         "iphone": plan_selectors(phone_plan, "iphone", compiled),
         "ipad": plan_selectors(ipad_plan, "ipad", compiled),

@@ -1,13 +1,13 @@
 {
-  "originHash" : "6d91ac473ab86162d99d79b5189099d84b906045950af9e66d78b9501c7dda8b",
+  "originHash" : "445e2c599a6e82af385599fbe6d432b80935e7f755fba3cc5de2f9f43b69a5ff",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "2a2b1a500f49473f6af252d097581687bea41828",
-        "version" : "26.3.0"
+        "branch" : "pr-releases/bartosz/fixed-media-capture-policy-event",
+        "revision" : "efcf2dc4d50d96a2b850b455391dda2a028d5889"
       }
     },
     {

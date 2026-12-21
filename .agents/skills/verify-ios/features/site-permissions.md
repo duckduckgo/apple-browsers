@@ -50,7 +50,8 @@ Preconditions:
   `ios.launch()`. A reinstall forgets the grant, and iOS ends the app when a grant changes. `"revoke"` denies in iOS
   the same way. Each call resets that permission again after the proof.
 - The fixture page asks for each permission: `ask for camera`, `ask for microphone`, `ask for camera and microphone`
-  (result in `#media-result`: `granted:<video>v<audio>a`, `denied`, or `error:<name>`), and `ask for location`
+  (result in `#media-result`: `granted:<video>v<audio>a`, `denied`, or `error:<name>`), `ask for camera in a new frame`
+  (a same-origin iframe made at the tap asks, with the same result), and `ask for location`
   (result in `#geo-result`: `granted`, `denied`, or `error`). Each reads `asking` while it waits.
 - The simulator gives the page a working camera and microphone: a granted camera reads `granted:1v0a`, a
   microphone `granted:0v1a`. A location request needs `steps.set_simulated_location`, then `steps.deliver_location`
@@ -82,6 +83,9 @@ result, the UI, and the pixels.
   emptied the list and kept the global defaults.
 - **Persistence and Fire tabs.** Always Allow held in a new tab and after a relaunch. A Fire tab used the saved
   camera allow, offered only Allow Once and Deny for the microphone, and saved nothing.
+- **Frames after a content-blocking update.** Turning Passwords autofill off, then asking from a new same-origin
+  frame in the tab, showed the sheet, and Allow Once with the iOS Allow gave it a video track. With C-S-S 26.3.0 it
+  got no sheet and `denied`.
 - **Private Voice Search.** With voice search on and the microphone revoked, the address bar's microphone showed
   the reminder. Hide Voice Search removed the button. Turning voice search on in Settings with the microphone denied
   showed the reminder without Hide Voice Search. Cancel closed it. Change Permissions fired its pixel, and the proof
@@ -133,6 +137,9 @@ result, the UI, and the pixels.
   `settings_site_permissions_open`, `settings_site_permissions_global_changed_<type>_to_<ask|deny>`,
   `permission_remove_all`, and `permission_center_changed_*` for a site's own screen. Private Voice Search fires
   `voice_search_permission_prompt_<shown|settings|hide|cancel>`.
+- **Update content blocking without a reload.** `steps.open_settings(ios)`, tap `id=Settings.Main.Passwords`, then
+  tap `role=switch label="Passwords"` at `at=(0.9, 0.5)` and close Settings. Each change builds new user scripts
+  with a new message secret, and open tabs keep their page. Turning protection off for a site reloads every tab.
 - The worked proof `examples/t25_site_permissions.py` asks for the camera, allows it in DuckDuckGo and iOS, checks the
   site's sheet, and reloads without a new prompt.
 
@@ -151,6 +158,8 @@ result, the UI, and the pixels.
   labels the deny button Deny.
 - A Settings row near the bottom can report hittable while it's below the screen. `scroll_to` now waits until the
   row is on screen.
+- A new user script set reaches only documents and frames loaded after it. A frame made after an update runs other
+  scripts than its parent. `examples/t26_site_permissions_frame_after_update.py` proves the camera still asks then.
 - iPad's reload button is `id=Browser.OmniBar.Button.RefreshExternal`. iPhone's is
   `id=Browser.OmniBar.Button.Refresh`. `steps.reload` taps whichever exists.
 - The iOS camera alert's body reads "Allows you to upload photographs and videos". This is the app's

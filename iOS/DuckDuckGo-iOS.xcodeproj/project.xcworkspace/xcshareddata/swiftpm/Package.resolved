@@ -1,5 +1,5 @@
 {
-  "originHash" : "73d93a848c92a69ca4874cf75736a5939a75cf7b3a0cdb6d315efb1e16197c60",
+  "originHash" : "9b83e24959a18b4c416771679140dd13f5c9a70915a2415ea8bf2d5c33922eb5",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "2a2b1a500f49473f6af252d097581687bea41828",
-        "version" : "26.3.0"
+        "branch" : "pr-releases/bartosz/fixed-media-capture-policy-event",
+        "revision" : "efcf2dc4d50d96a2b850b455391dda2a028d5889"
       }
     },
     {

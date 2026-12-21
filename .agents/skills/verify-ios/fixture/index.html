@@ -50,6 +50,7 @@
   <button id="camera" aria-label="ask for camera">ask for camera</button>
   <button id="microphone" aria-label="ask for microphone">ask for microphone</button>
   <button id="camera-microphone" aria-label="ask for camera and microphone">ask for camera and microphone</button>
+  <button id="camera-frame" aria-label="ask for camera in a new frame">ask for camera in a new frame</button>
   <span id="media-result" aria-label="media result">not asked</span>
 </div>
 
@@ -89,13 +90,22 @@
     );
   });
   // granted:<video tracks>v<audio tracks>a, so a proof sees what the page actually got; denied is NotAllowedError.
+  // camera-frame asks from a same-origin iframe made at the tap, so it gets the user scripts installed by then.
+  const newFrameMedia = async () => {
+    const frame = document.createElement("iframe");
+    frame.allow = "camera";
+    frame.src = "/target.html";
+    await new Promise((resolve) => { frame.onload = resolve; document.body.append(frame); });
+    return frame.contentWindow.navigator.mediaDevices;
+  };
   for (const [id, constraints] of [["camera", {video: true}], ["microphone", {audio: true}],
-                                   ["camera-microphone", {video: true, audio: true}]]) {
+                                   ["camera-microphone", {video: true, audio: true}], ["camera-frame", {video: true}]]) {
     document.getElementById(id).addEventListener("click", async () => {
       const out = document.getElementById("media-result");
       out.textContent = "asking";
       try {
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        const media = id === "camera-frame" ? await newFrameMedia() : navigator.mediaDevices;
+        const stream = await media.getUserMedia(constraints);
         out.textContent = `granted:${stream.getVideoTracks().length}v${stream.getAudioTracks().length}a`;
         stream.getTracks().forEach((t) => t.stop());
       } catch (err) {

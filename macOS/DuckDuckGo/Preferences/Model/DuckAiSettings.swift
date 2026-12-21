@@ -221,7 +221,7 @@ final class DuckAiDefaultCloudModel: ObservableObject {
         reloadSelection()
     }
 
-    /// Picking the plan default removes the stored pick, as Duck.ai does.
+    /// Duck.ai web keeps no pick while it equals the plan default, so neither does native.
     func select(_ modelId: String) {
         guard let menu, menu.isEnabled(modelId) else { return }
         if modelId == menu.planDefaultId {

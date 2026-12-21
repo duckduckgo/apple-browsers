@@ -186,6 +186,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
+    private let segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
@@ -434,6 +435,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         featureFlagger: FeatureFlagger,
         topSitesPickerExperiment: TopSitesPickerExperimentProtocol,
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics = .live,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
@@ -456,6 +458,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.featureFlagger = featureFlagger
         self.topSitesPickerExperiment = topSitesPickerExperiment
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
+        self.segmentedExperimentMetrics = segmentedExperimentMetrics
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
         self.chromeExtensionInstaller = chromeExtensionInstaller
@@ -527,6 +530,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func addToDock() {
         dockCustomization.addToDock()
         onboardingSharedPixelHandler.fire(.addToDock(.clicked(.engage)))
+        segmentedExperimentMetrics.fire(.addToDock)
     }
 
     @MainActor
@@ -584,6 +588,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func setAsDefault() {
         try? defaultBrowserProvider.presentDefaultBrowserPrompt()
         onboardingSharedPixelHandler.fire(.setDefault(.clicked(.engage)))
+        segmentedExperimentMetrics.fire(.setAsDefault)
         didRequestDefaultBrowser = true
     }
 
@@ -866,6 +871,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         switch event {
         case .dockInstructionsShown:
             onboardingSharedPixelHandler.fire(.addToDock(.clicked(.engage)))
+            segmentedExperimentMetrics.fire(.addToDock)
         case .duckPlayerToggled:
             onboardingSharedPixelHandler.fire(.duckPlayer(.clicked(.engage)))
         case .rowShown(let row):
@@ -916,6 +922,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
         topSitesPickerExperiment.fireOnboardingCompletedMetric()
+        segmentedExperimentMetrics.fire(.onboardingCompleted)
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

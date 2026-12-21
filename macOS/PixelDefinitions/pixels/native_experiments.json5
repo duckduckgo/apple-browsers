@@ -19,6 +19,27 @@
                 }
             }
         },
+        "onboardingSegmentedExperiment": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "onboarding_completed": {
+                    "description": "The user completed onboarding within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "set_default": {
+                    "description": "The user asked to set DuckDuckGo as the default browser during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "add_to_dock": {
+                    "description": "The user added DuckDuckGo to the Dock, or was shown the Dock instructions, during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "search_only": {
+                    "description": "Number of searches, not counting Duck.ai prompts, reaching the threshold in the conversion window; same thresholds and windows as the standard search metric (D0-D7, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                }
+            }
+        },
         "onboardingNonBlockingV2": {
             "cohorts": ["control", "treatment"],
             "metrics": {

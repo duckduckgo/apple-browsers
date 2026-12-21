@@ -47,6 +47,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
     var isSearchRetentionRequestInProgress = false
     var isDuckAIRetentionRequestInProgress = false
     private let fireSearchExperimentPixels: () -> Void
+    private let fireSearchOnlyExperimentPixels: () -> Void
     private let fireDuckAISearchExperimentPixels: () -> Void
     private let fireAppRetentionExperimentPixels: () -> Void
     private let fireNewAIPromptExperimentPixels: () -> Void
@@ -60,6 +61,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         dockCustomization: DockCustomization = Application.appDelegate.dockCustomization,
         fireAppRetentionExperimentPixels: @escaping () -> Void = PixelKit.fireAppRetentionExperimentPixels,
         fireSearchExperimentPixels: @escaping () -> Void = PixelKit.fireSearchExperimentPixels,
+        fireSearchOnlyExperimentPixels: @escaping () -> Void = OnboardingSegmentedExperimentMetrics.live.fireSearchOnly,
         fireDuckAISearchExperimentPixels: @escaping () -> Void = {
             StatisticsLoader.fireSearchExperimentPixelsForDuckAIEligibleExperiments()
         },
@@ -74,6 +76,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         self.usageSegmentation = usageSegmentation
         self.dockCustomization = dockCustomization
         self.fireSearchExperimentPixels = fireSearchExperimentPixels
+        self.fireSearchOnlyExperimentPixels = fireSearchOnlyExperimentPixels
         self.fireDuckAISearchExperimentPixels = fireDuckAISearchExperimentPixels
         self.fireAppRetentionExperimentPixels = fireAppRetentionExperimentPixels
         self.fireNewAIPromptExperimentPixels = fireNewAIPromptExperimentPixels
@@ -126,6 +129,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
                 PixelKit.fire(GeneralPixel.serp, frequency: .dailyAndStandard)
                 PixelKit.fire(GeneralPixel.serpInitial, frequency: .uniqueByName)
                 self.fireSearchExperimentPixels()
+                self.fireSearchOnlyExperimentPixels()
                 if AppVersion.runType == .normal {
                     self.fireDailyOsVersionCounterPixel()
                 }

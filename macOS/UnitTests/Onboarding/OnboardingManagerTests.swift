@@ -52,6 +52,7 @@ class OnboardingManagerTests: XCTestCase {
     private var resumeStore: MockKeyValueStore!
     private var aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher!
     private var nativePrompts: [AIChatNativePrompt] = []
+    private var segmentedExperimentMetricsFired: [String] = []
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -84,6 +85,7 @@ class OnboardingManagerTests: XCTestCase {
         resumeStore = MockKeyValueStore()
         aiModelsPrefetcher = MockOnboardingAIModelsPrefetcher()
         nativePrompts = []
+        segmentedExperimentMetricsFired = []
         manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -97,6 +99,10 @@ class OnboardingManagerTests: XCTestCase {
             featureFlagger: featureFlagger,
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics(
+                fireExperimentPixel: { [unowned self] _, metric, _, _ in self.segmentedExperimentMetricsFired.append(metric) },
+                fireExperimentPixelIfThresholdReached: { _, _, _, _ in }
+            ),
             regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
@@ -114,6 +120,7 @@ class OnboardingManagerTests: XCTestCase {
         resumeStore = nil
         aiModelsPrefetcher = nil
         nativePrompts = []
+        segmentedExperimentMetricsFired = []
         navigationDelegate = nil
         pathStarter = nil
         dockCustomization = nil
@@ -663,6 +670,41 @@ class OnboardingManagerTests: XCTestCase {
 
         // Then
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.addToDock(.clicked(.engage))])
+    }
+
+    // MARK: - Segmented experiment metrics
+
+    func testSetAsDefault_FiresSegmentedExperimentSetDefaultMetric() {
+        manager.setAsDefault()
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["set_default"])
+    }
+
+    func testAddToDock_FiresSegmentedExperimentAddToDockMetric() {
+        manager.addToDock()
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["add_to_dock"])
+    }
+
+    func testDockInstructionsShown_FiresSegmentedExperimentAddToDockMetric() {
+        manager.reportTelemetryEvent(.dockInstructionsShown)
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["add_to_dock"])
+    }
+
+    func testDockRowShownOrSkipped_DoesNotFireSegmentedExperimentMetric() {
+        manager.reportTelemetryEvent(.rowShown(.dock))
+        manager.reportTelemetryEvent(.rowSkipped(.dock))
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, [])
+    }
+
+    @MainActor
+    func testFinishingOnboarding_FiresSegmentedExperimentOnboardingCompletedMetricOnce() {
+        manager.goToAddressBar()
+        manager.goToAddressBar()
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["onboarding_completed"])
     }
 
     func testChromeExtensionInstallEngagePixelFiredAndExtensionInstallCalled_WhenChromeExtensionInstalled() async {

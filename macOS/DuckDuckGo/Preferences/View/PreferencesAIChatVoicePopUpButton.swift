@@ -89,7 +89,13 @@ struct AIChatVoicePopUpButton: NSViewRepresentable {
         }
 
         func menuDidClose(_ menu: NSMenu) {
-            stopPreview()
+            player.stop()
+            barsTimer?.invalidate()
+            barsTimer = nil
+            guard let item = previewItem else { return }
+            previewItem = nil
+            // NSMenu.h: don't modify menu items from within menuDidClose:.
+            DispatchQueue.main.async { Self.restoreTitle(of: item) }
         }
 
         @objc private func barsTimerFired() {
@@ -104,12 +110,22 @@ struct AIChatVoicePopUpButton: NSViewRepresentable {
             player.stop()
             barsTimer?.invalidate()
             barsTimer = nil
-            previewItem?.attributedTitle = nil
+            if let previewItem {
+                Self.restoreTitle(of: previewItem)
+            }
             previewItem = nil
         }
 
+        /// Setting `attributedTitle` also overwrites `title`, so put the voice's own title back.
+        private static func restoreTitle(of item: NSMenuItem) {
+            item.attributedTitle = nil
+            if let voice = item.representedObject as? DuckAiVoice {
+                item.title = voice.title
+            }
+        }
+
         private func drawBars() {
-            guard let item = previewItem else { return }
+            guard let item = previewItem, let voice = item.representedObject as? DuckAiVoice else { return }
             let font = item.menu?.font ?? .menuFont(ofSize: 0)
             let attachment = NSTextAttachment()
             attachment.image = Self.barsImage()
@@ -117,7 +133,7 @@ struct AIChatVoicePopUpButton: NSViewRepresentable {
 
             let paragraph = NSMutableParagraphStyle()
             paragraph.tabStops = [NSTextTab(textAlignment: .right, location: barsTabLocation)]
-            let title = NSMutableAttributedString(string: item.title + "\t", attributes: [.font: font, .paragraphStyle: paragraph])
+            let title = NSMutableAttributedString(string: voice.title + "\t", attributes: [.font: font, .paragraphStyle: paragraph])
             title.append(NSAttributedString(attachment: attachment))
             item.attributedTitle = title
         }

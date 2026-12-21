@@ -844,7 +844,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .webExtensionICloudPasswords:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionsCatalogSubfeature.iCloudPasswords), category: .webExtensions)
         case .passwordManagerExtensionPromos:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionManagementSubfeature.passwordManagerPromos), category: .webExtensions)
+            Config(defaultValue: .enabled, source: .remoteReleasable(ExtensionManagementSubfeature.passwordManagerPromos), category: .webExtensions)
         case .embeddedExtension:
             Config(source: .remoteReleasable(WebExtensionsSubfeature.embeddedExtension), category: .webExtensions)
         case .appleSurrogateRedirection:

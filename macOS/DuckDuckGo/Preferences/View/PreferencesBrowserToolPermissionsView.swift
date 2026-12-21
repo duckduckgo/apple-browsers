@@ -206,7 +206,10 @@ struct BrowserAccessWindowView: View {
                     .disabled(!model.canResetAll)
                     .accessibilityIdentifier("Preferences.AIChat.browserAccess.resetAll")
             }
-            BrowserToolPermissionList(model: model)
+            ScrollView {
+                BrowserToolPermissionList(model: model)
+            }
+            .frame(maxHeight: 600)
             HStack {
                 Spacer()
                 Button(UserText.doneDialog, action: close)

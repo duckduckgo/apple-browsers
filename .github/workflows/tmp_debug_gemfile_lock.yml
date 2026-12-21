@@ -1,0 +1,23 @@
+name: TMP debug Gemfile.lock
+on: push
+jobs:
+  debug:
+    runs-on: [image:osx-27-edge, m4pro]
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: iOS
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-ruby
+        with:
+          working-directory: iOS
+          cache-key-prefix: ios-ruby
+      - run: |
+          ruby -v; gem -v; bundle -v; which -a bundle
+          gem list bundler
+          bundle config
+          env | grep -i bundle || true
+          asdf current ruby || true
+          git status -s
+          git diff Gemfile.lock

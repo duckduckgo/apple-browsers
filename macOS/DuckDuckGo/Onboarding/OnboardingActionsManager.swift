@@ -489,7 +489,10 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
         self.topSitesPickerExperiment = topSitesPickerExperiment
-        self.themeVariantExperiment = themeVariantExperiment ?? ThemeVariantExperiment(featureFlagger: featureFlagger)
+        self.themeVariantExperiment = themeVariantExperiment ?? ThemeVariantExperiment(
+            featureFlagger: featureFlagger,
+            keyValueStore: Application.appDelegate.keyValueStore
+        )
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler

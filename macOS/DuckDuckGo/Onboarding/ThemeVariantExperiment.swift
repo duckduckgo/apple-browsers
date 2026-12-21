@@ -36,15 +36,15 @@ final class ThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
 
     init(
         featureFlagger: FeatureFlagger,
-        keyValueStore: KeyValueStoring = UserDefaults.standard,
+        keyValueStore: ThrowingKeyValueStoring,
         fireExperimentPixel: @escaping FireExperimentPixel = PixelKit.fireExperimentPixel
     ) {
         self.featureFlagger = featureFlagger
         metrics = ThemeVariantExperimentMetrics(
-            cohort: {
+            isSelectionTrackingEnabled: {
                 let cohort = featureFlagger.assignedCohort(for: FeatureFlag.onboardingThemeVariantExperiment)
                     as? FeatureFlag.OnboardingThemeVariantCohort
-                return cohort.flatMap { ThemeVariantExperimentMetrics.Cohort(rawValue: $0.rawValue) }
+                return cohort == .treatment
             },
             defaultThemeVariant: ThemeName.default.rawValue,
             keyValueStore: keyValueStore,
@@ -57,7 +57,9 @@ final class ThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
     /// The single enrollment entry point; the caller currently invokes it when preparing onboarding's init response.
     func resolveCohort(initialThemeVariant: ThemeName) -> FeatureFlag.OnboardingThemeVariantCohort? {
         let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingThemeVariantExperiment) as? FeatureFlag.OnboardingThemeVariantCohort
-        metrics.record(.onboardingStarted(initialThemeVariant: initialThemeVariant.rawValue))
+        if cohort == .treatment {
+            metrics.record(.onboardingStarted(initialThemeVariant: initialThemeVariant.rawValue))
+        }
         return cohort
     }
 

@@ -47,11 +47,8 @@ final class ThemeVariantExperimentTests: XCTestCase {
         }
     }
 
-    func testMetricsReadAnAssignedCohortWithoutEnrolling() {
-        let flagger = MockFeatureFlagger(
-            featuresStub: [FeatureFlag.onboardingThemeVariantExperiment.rawValue: true],
-            resolveCohortStub: FeatureFlag.OnboardingThemeVariantCohort.control
-        )
+    func testActivationDefersEnrollmentChecksToPixelKit() {
+        let flagger = MockFeatureFlagger()
         var metrics: [String] = []
         let experiment = ThemeVariantExperiment(featureFlagger: flagger, keyValueStore: MockKeyValueStore()) { _, metric, _, _ in
             metrics.append(metric)
@@ -60,20 +57,25 @@ final class ThemeVariantExperimentTests: XCTestCase {
         experiment.record(.appBecameActive(currentThemeVariant: "violet"))
 
         XCTAssertFalse(flagger.didCallResolveCohort)
-        XCTAssertTrue(flagger.didCallAssignedCohort)
+        XCTAssertFalse(flagger.didCallAssignedCohort)
         XCTAssertEqual(metrics, ["non_default_theme", "non_default_theme"])
     }
 
-    func testUnenrolledUsersDoNotSendMetrics() {
-        let flagger = MockFeatureFlagger(featuresStub: [FeatureFlag.onboardingThemeVariantExperiment.rawValue: false])
-        let experiment = ThemeVariantExperiment(featureFlagger: flagger, keyValueStore: MockKeyValueStore()) { _, _, _, _ in
-            XCTFail("Unenrolled users must not emit an experiment metric")
+    func testOnlyTreatmentStoresAndReportsASelection() {
+        for cohort: FeatureFlag.OnboardingThemeVariantCohort? in [nil, .control, .treatment] {
+            let flagger = MockFeatureFlagger(resolveCohortStub: cohort)
+            let store = InMemoryThrowingKeyValueStore()
+            var selections: [String] = []
+            let experiment = ThemeVariantExperiment(featureFlagger: flagger, keyValueStore: store) { _, metric, _, value in
+                if metric == "theme_selected" { selections.append(value) }
+            }
+
+            _ = experiment.resolveCohort(initialThemeVariant: .default)
+            experiment.record(.themeVariantChanged)
+            experiment.record(.themeRowCompleted(currentThemeVariant: "rose"))
+
+            XCTAssertEqual(store.underlyingDict.isEmpty, cohort != .treatment)
+            XCTAssertEqual(selections, cohort == .treatment ? ["rose"] : [])
         }
-
-        experiment.record(.customizeStepShown)
-        experiment.record(.appBecameActive(currentThemeVariant: "violet"))
-        experiment.record(.onboardingCompleted(currentThemeVariant: "violet"))
-
-        XCTAssertFalse(flagger.didCallResolveCohort)
     }
 }

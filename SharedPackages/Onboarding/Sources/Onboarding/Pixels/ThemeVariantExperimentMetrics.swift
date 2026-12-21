@@ -22,11 +22,6 @@ import Persistence
 /// Metric policy shared independently of the app's settings, scripts, and experiment enrollment.
 /// Only macOS currently wires this policy to the experiment framework.
 public final class ThemeVariantExperimentMetrics {
-    public enum Cohort: String, CaseIterable {
-        case control
-        case treatment
-    }
-
     public enum Metric: String, CaseIterable {
         case onboardingCompleted = "onboarding_completed"
         case nonDefaultTheme = "non_default_theme"
@@ -69,60 +64,63 @@ public final class ThemeVariantExperimentMetrics {
 
     // The early and fully installed scripts may own different policy instances sharing the same store.
     private static let selectionLock = NSLock()
-    private let cohort: () -> Cohort?
+    private let isSelectionTrackingEnabled: () -> Bool
     private let defaultThemeVariant: String
     private let settings: any ThrowingKeyedStoring<Settings>
     private let fireMetric: (Metric, ClosedRange<Int>, String) -> Void
 
     public init(
-        cohort: @escaping () -> Cohort?,
+        isSelectionTrackingEnabled: @escaping () -> Bool,
         defaultThemeVariant: String,
         keyValueStore: ThrowingKeyValueStoring,
         fireMetric: @escaping (Metric, ClosedRange<Int>, String) -> Void
     ) {
-        self.cohort = cohort
+        self.isSelectionTrackingEnabled = isSelectionTrackingEnabled
         self.defaultThemeVariant = defaultThemeVariant
         self.settings = keyValueStore.throwingKeyedStoring()
         self.fireMetric = fireMetric
     }
 
+    public static func resetSelection(in store: ThrowingKeyValueStoring) throws {
+        let settings: any ThrowingKeyedStoring<Settings> = store.throwingKeyedStoring()
+        try selectionLock.withLock {
+            try settings.removeValue(for: \.selection)
+        }
+    }
+
     public func record(_ event: Event) {
-        guard let cohort = cohort() else { return }
         switch event {
         case .onboardingCompleted(let variant):
             Self.completionWindows.forEach { fireMetric(.onboardingCompleted, $0, Self.occurrenceValue) }
-            finalizeSelection(for: cohort, currentThemeVariant: variant)
+            finalizeSelection(currentThemeVariant: variant)
         case .customizeStepShown:
             fireMetric(.customizeStepShown, Self.interactionWindow, Self.occurrenceValue)
         case .appBecameActive(let variant):
             guard variant != defaultThemeVariant else { return }
             Self.nonDefaultThemeWindows.forEach { fireMetric(.nonDefaultTheme, $0, Self.occurrenceValue) }
         case .onboardingStarted(let initial):
-            guard cohort == .treatment else { return }
             try? Self.selectionLock.withLock {
                 guard try settings.selection == nil else { return }
                 try settings.set(.started(initialThemeVariant: initial), for: \.selection)
             }
         case .themeVariantChanged:
-            guard cohort == .treatment else { return }
+            guard isSelectionTrackingEnabled() else { return }
             try? Self.selectionLock.withLock {
                 guard case .started(let initial) = try settings.selection else { return }
                 try settings.set(.interacted(initialThemeVariant: initial), for: \.selection)
             }
         case .themeRowCompleted(let variant), .customizeStepCompleted(let variant):
-            finalizeSelection(for: cohort, currentThemeVariant: variant)
+            finalizeSelection(currentThemeVariant: variant)
         case .themeRowShown:
-            guard cohort == .treatment else { return }
             fireMetric(.themeRowShown, Self.interactionWindow, Self.occurrenceValue)
         case .themeRowSkipped(let themeVariantAtRowStart):
-            guard cohort == .treatment else { return }
             fireMetric(.themeRowSkipped, Self.interactionWindow, Self.occurrenceValue)
-            finalizeSelection(for: cohort, currentThemeVariant: themeVariantAtRowStart)
+            finalizeSelection(currentThemeVariant: themeVariantAtRowStart)
         }
     }
 
-    private func finalizeSelection(for cohort: Cohort, currentThemeVariant: String?) {
-        guard cohort == .treatment, let currentThemeVariant else { return }
+    private func finalizeSelection(currentThemeVariant: String?) {
+        guard let currentThemeVariant, isSelectionTrackingEnabled() else { return }
         // The first pass is final, even when the user skipped or returned to the starting colour.
         let shouldReport = try? Self.selectionLock.withLock {
             guard let selection = try settings.selection else { return false }

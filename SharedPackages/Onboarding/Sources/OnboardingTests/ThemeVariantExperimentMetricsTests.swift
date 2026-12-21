@@ -24,64 +24,69 @@ import XCTest
 final class ThemeVariantExperimentMetricsTests: XCTestCase {
     private typealias Policy = ThemeVariantExperimentMetrics
 
-    func testCommonSignalsUseTheAgreedWindowsForBothCohorts() {
-        for cohort: Policy.Cohort? in [nil, .control, .treatment] {
-            let fixture = Fixture(cohort: cohort)
-            let metrics = fixture.makeMetrics()
+    func testCommonSignalsUseTheAgreedWindows() {
+        let fixture = Fixture()
+        let metrics = fixture.makeMetrics()
 
-            metrics.record(.customizeStepShown)
-            metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
-            metrics.record(.appBecameActive(currentThemeVariant: "violet"))
+        metrics.record(.customizeStepShown)
+        metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
+        metrics.record(.appBecameActive(currentThemeVariant: "violet"))
 
-            XCTAssertEqual(fixture.sent, cohort == nil ? [] : [
-                Sent(.customizeStepShown, 0...14),
-                Sent(.onboardingCompleted, 0...1), Sent(.onboardingCompleted, 0...7),
-                Sent(.nonDefaultTheme, 5...7), Sent(.nonDefaultTheme, 8...14)
-            ])
-        }
+        XCTAssertEqual(fixture.sent, [
+            Sent(.customizeStepShown, 0...14),
+            Sent(.onboardingCompleted, 0...1), Sent(.onboardingCompleted, 0...7),
+            Sent(.nonDefaultTheme, 5...7), Sent(.nonDefaultTheme, 8...14)
+        ])
     }
 
     func testDefaultThemeDoesNotSendRetentionSignal() {
-        for cohort in Policy.Cohort.allCases {
-            let fixture = Fixture(cohort: cohort)
+        let fixture = Fixture()
 
-            fixture.makeMetrics().record(.appBecameActive(currentThemeVariant: "default"))
+        fixture.makeMetrics().record(.appBecameActive(currentThemeVariant: "default"))
 
-            XCTAssertTrue(fixture.sent.isEmpty)
-        }
+        XCTAssertTrue(fixture.sent.isEmpty)
     }
 
-    func testThemeRowSignalsAreTreatmentOnly() {
-        for cohort: Policy.Cohort? in [nil, .control, .treatment] {
-            let fixture = Fixture(cohort: cohort)
-            let metrics = fixture.makeMetrics()
+    func testThemeRowSignalsUseTheInteractionWindow() {
+        let fixture = Fixture()
+        let metrics = fixture.makeMetrics()
 
-            metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-            metrics.record(.themeRowShown)
-            metrics.record(.themeRowSkipped(themeVariantAtRowStart: "default"))
-            XCTAssertEqual(fixture.sent, cohort == .treatment ? [
-                Sent(.themeRowShown, 0...14), Sent(.themeRowSkipped, 0...14)
-            ] : [])
-            if cohort != .treatment { XCTAssertTrue(fixture.store.underlyingDict.isEmpty) }
-        }
+        metrics.record(.themeRowShown)
+        metrics.record(.themeRowSkipped(themeVariantAtRowStart: "default"))
+
+        XCTAssertEqual(fixture.sent, [
+            Sent(.themeRowShown, 0...14), Sent(.themeRowSkipped, 0...14)
+        ])
     }
 
-    func testSelectionSignalIsTreatmentOnly() {
-        for cohort: Policy.Cohort? in [nil, .control, .treatment] {
-            let fixture = Fixture(cohort: cohort)
-            let metrics = fixture.makeMetrics()
-            metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-            metrics.record(.themeVariantChanged)
+    func testFirstRowCompletionFinalizesSelection() {
+        let fixture = Fixture()
+        let metrics = fixture.makeMetrics()
+        metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+        metrics.record(.themeVariantChanged)
 
-            metrics.record(.themeRowCompleted(currentThemeVariant: "rose"))
-            XCTAssertEqual(fixture.selections, cohort == .treatment ? [Sent(.themeSelected, 0...14, "rose")] : [])
-            metrics.record(.themeRowCompleted(currentThemeVariant: "green"))
-            metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
-            metrics.record(.onboardingCompleted(currentThemeVariant: "rose"))
+        metrics.record(.themeRowCompleted(currentThemeVariant: "rose"))
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "rose")])
+        metrics.record(.themeRowCompleted(currentThemeVariant: "green"))
+        metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
+        metrics.record(.onboardingCompleted(currentThemeVariant: "rose"))
 
-            XCTAssertEqual(fixture.selections, cohort == .treatment ? [Sent(.themeSelected, 0...14, "rose")] : [])
-            if cohort != .treatment { XCTAssertTrue(fixture.store.underlyingDict.isEmpty) }
-        }
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "rose")])
+    }
+
+    func testResetAllowsASelectionInANewOnboardingRun() throws {
+        let fixture = Fixture()
+        let metrics = fixture.makeMetrics()
+        metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+        metrics.record(.themeRowSkipped(themeVariantAtRowStart: "default"))
+
+        try Policy.resetSelection(in: fixture.store)
+        let restarted = fixture.makeMetrics()
+        restarted.record(.onboardingStarted(initialThemeVariant: "default"))
+        restarted.record(.themeVariantChanged)
+        restarted.record(.themeRowCompleted(currentThemeVariant: "rose"))
+
+        XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "rose")])
     }
 
     func testSwatchTapsAreSilentAndCustomizeCompletionRecordsTheKeptColor() {
@@ -263,16 +268,16 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "violet")])
     }
 
-    func testDisabledCohortDoesNotFinalizeAnInProgressSelection() {
+    func testDisabledTrackingDoesNotFinalizeAnInProgressSelection() {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
         metrics.record(.themeVariantChanged)
-        fixture.cohort = nil
+        fixture.isSelectionTrackingEnabled = false
 
         metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
         XCTAssertTrue(fixture.selections.isEmpty)
-        fixture.cohort = .treatment
+        fixture.isSelectionTrackingEnabled = true
         metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
 
         XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "violet")])
@@ -292,15 +297,13 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
 
     private final class Fixture {
         let store = InMemoryThrowingKeyValueStore()
-        var cohort: Policy.Cohort?
+        var isSelectionTrackingEnabled = true
         var sent: [Sent] = []
         var selections: [Sent] { sent.filter { $0.metric == .themeSelected } }
 
-        init(cohort: Policy.Cohort? = .treatment) { self.cohort = cohort }
-
         func makeMetrics() -> Policy {
             Policy(
-                cohort: { [unowned self] in cohort },
+                isSelectionTrackingEnabled: { [unowned self] in isSelectionTrackingEnabled },
                 defaultThemeVariant: "default",
                 keyValueStore: store,
                 fireMetric: { [unowned self] in sent.append(Sent($0, $1, $2)) }

@@ -30,6 +30,7 @@ import Crashes
 import FeatureFlags_macOS
 import History
 import HistoryView
+import Onboarding
 import os.log
 import Persistence
 import PixelKit
@@ -880,6 +881,7 @@ extension AppDelegate {
          UserDefaultsWrapper<Any>.Key.showBookmarksBar.rawValue,
          UserDefaultsWrapper<Any>.Key.restorePreviousSession.rawValue,
          UserDefaultsWrapper<Any>.Key.homeButtonPosition.rawValue,
+         UserDefaultsWrapper<Any>.Key.themeName.rawValue,
          UserDefaultsWrapper<Any>.Key.duckPlayerMode.rawValue,
          UserDefaultsKeys.contextualOnboardingBlockedTrackers.rawValue,
          "onboarding.website-visited"].forEach(UserDefaults.standard.removeObject(forKey:))
@@ -888,6 +890,7 @@ extension AppDelegate {
         serpSettings.setSERPSetting(nil, forKey: SERPSettingsConstants.searchAssistKey)
         serpSettings.setSERPSetting(nil, forKey: SERPSettingsConstants.hideAIGeneratedImagesKey)
         try? keyValueStore.removeObject(forKey: NewTabPageOmnibarModeStore.key)
+        try? ThemeVariantExperimentMetrics.resetSelection(in: keyValueStore)
         // Turning Duck.ai off hides its New Tab Page shortcut, which counts as a customization and hides the Next Steps card.
         try? keyValueStore.removeObject(forKey: AppearancePreferencesUserDefaultsPersistor.Key.newTabPageDidChangeAnyCustomizationSetting.rawValue)
         // Quits so live settings objects can't write their old values back; onboarding shows on the next launch.

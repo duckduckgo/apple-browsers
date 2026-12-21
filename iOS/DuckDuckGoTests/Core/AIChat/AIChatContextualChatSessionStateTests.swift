@@ -1987,6 +1987,59 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         wait(for: [loaded], timeout: 1.0)
     }
 
+    func testStandaloneImageReplacesPageSuggestionsUntilRemoved() {
+        let pageSuggestions = makeSuggestedPrompts(ids: ["summarize-page"])
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        sessionState = AIChatContextualChatSessionState(
+            aiChatSettings: mockSettings,
+            pixelHandler: mockPixelHandler,
+            featureFlagger: mockFeatureFlagger,
+            suggestedPromptsProvider: MockContextualSuggestedPromptsProvider(suggestions: pageSuggestions)
+        )
+        let loaded = expectation(description: "page suggestions loaded")
+        sessionState.$viewState
+            .first { $0.suggestions == pageSuggestions }
+            .sink { _ in loaded.fulfill() }
+            .store(in: &cancellables)
+        sessionState.beginLoadingSuggestions()
+        sessionState.updateContext(makeTestContext())
+        wait(for: [loaded], timeout: 1.0)
+
+        var imageID: UUID? = UUID()
+        sessionState.inputAttachmentCount = { imageID == nil ? 0 : 1 }
+        sessionState.inputSingleImageAttachmentID = { imageID }
+        sessionState.refreshForAttachmentChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.imageAttachmentID), [imageID, imageID])
+        XCTAssertTrue(sessionState.viewState.quickActions.isEmpty)
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        sessionState.refreshForAttachmentChange()
+        XCTAssertEqual(sessionState.viewState.suggestions, pageSuggestions)
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        sessionState.attachContextFromSuggestionTap(makeTestContext())
+        XCTAssertTrue(sessionState.viewState.suggestions.isEmpty)
+
+        XCTAssertTrue(sessionState.handleChipRemoval())
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
+
+        imageID = nil
+        sessionState.refreshForAttachmentChange()
+        XCTAssertEqual(sessionState.viewState.suggestions, pageSuggestions)
+    }
+
+    func testStandaloneImageUsesPageSuggestionsWhenFeatureIsDisabled() {
+        sessionState.inputAttachmentCount = { 1 }
+        sessionState.inputSingleImageAttachmentID = { UUID() }
+        sessionState.refreshForAttachmentChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .page)
+        XCTAssertFalse(sessionState.viewState.suggestions.contains { $0.id == "describe-image" })
+    }
+
     func testSuggestionsFallBackToDefaultsOnNilContext() {
         // Given
         let defaults = [ContextualSuggestedPrompt(id: "summarize-page", label: "Summarize this page", prompt: "Summarize this page.", icon: "summary")]

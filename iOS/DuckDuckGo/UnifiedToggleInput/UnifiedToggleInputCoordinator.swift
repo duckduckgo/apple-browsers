@@ -2642,6 +2642,13 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentController.attachmentCount
     }
 
+    var singleImageAttachmentID: UUID? {
+        let attachments = viewController.currentAttachments
+        guard attachments.count == 1, let attachment = attachments.first,
+              case .image(let image) = attachment else { return nil }
+        return image.id
+    }
+
     var hasAttachedTabs: Bool {
         viewController.currentAttachments.contains { $0.tabAttachment != nil }
     }

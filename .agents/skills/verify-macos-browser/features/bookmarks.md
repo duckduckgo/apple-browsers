@@ -183,6 +183,17 @@ Per sub-feature (driven by hand in vm-1 with `verify.sh` unless the worked proof
 - Drag and drop (reorder on the bar, in the manager or panel; a link onto the bar; onto the panel button): not driven:
   the bar's items can't be targeted (Gotchas), and `drag` needs AX-targetable ends.
 - Sync of bookmarks: blocked: needs a second device and a sync account.
+- Pixels, the second read. Adding, editing, moving and deleting a bookmark, the bar prompt and the bar itself fire
+  none (none in `Bookmarks/` or `BookmarksBar/`). Opening a bookmark fires `m_mac_navigation_bookmark_<source>`, or
+  `m_mac_navigation_favorite_<source>` for a favorite: `source-menu` (the Bookmarks and Favorites menus),
+  `source-list-interface` (the panel and the manager) and `source-new-tab` (a New Tab Page tile); a bar item fires
+  none. The pinned Bookmarks button fires `m_mac_toolbar_shortcut_bookmarks_daily`; More options → Bookmarks' panel
+  and manager items fire `m_mac_browser_menu_bookmarks_daily` (PixelKit adds `m_mac_` to names without it). Sort and
+  search in the panel and the manager fire `m_mac_sort_bookmarks_button_clicked`,
+  `m_mac_sort_bookmarks_button_dismissed`, `m_mac_sort_bookmarks_by_name`, `m_mac_search_bookmarks_executed_d` (once a
+  day) and `m_mac_search_result_clicked`, each with `origin=panel` or `origin=manager`. Bookmark All Tabs fires
+  `m_mac_bookmarks_save-all-open-tabs_count` (and `_daily` once a day). A bookmark picked from the address bar's
+  suggestions fires `m_mac_autocomplete_click_bookmark`. `t18` checks `m_mac_navigation_bookmark_source-menu`.
 
 ## Gotchas
 

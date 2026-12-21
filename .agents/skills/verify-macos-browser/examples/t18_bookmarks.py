@@ -1,4 +1,4 @@
-"""Bookmarks: Cmd+D bookmarks the page (the star turns Bookmarked), the first bookmark's "Show Bookmarks Bar?" prompt shows the bar with it, the Bookmarks menu lists it, Manage Bookmarks opens the manager with it, and Delete in the manager's context menu removes it everywhere."""
+"""Bookmarks: Cmd+D bookmarks the page (the star turns Bookmarked), the first bookmark's "Show Bookmarks Bar?" prompt shows the bar with it, the Bookmarks menu lists it and opens it (m_mac_navigation_bookmark_source-menu), Manage Bookmarks opens the manager with it, and Delete in the manager's context menu removes it everywhere."""
 # VM only: it needs a profile with no bookmarks that has never seen the bar prompt, which every VM run starts from.
 FLAGS = {"newSyncEntryPoints": False}   # its Sync nudge shares the popover and the promo queue with the bar prompt;
                                         # adding, the bar, the menu and the manager have no feature flag
@@ -72,6 +72,12 @@ def run(mac):
     mac.eventually("the Bookmarks menu lists the bookmark",
                    lambda: any(token in l and visible(l) for l in mac.find("openBookmark:")))
     mac.shot("bookmarks-menu")
+    # opening it from the menu is the one step here that fires a pixel (adding, the bar and delete fire none)
+    items = mac.find("openBookmark:")
+    mac.mark()
+    mac.press("openBookmark:", nth=next(i for i, l in enumerate(items) if token in l))
+    mac.expect_pixel("m_mac_navigation_bookmark_source-menu")
+    mac.expect_url_contains(token)
 
     # bookmarks-manager: Manage Bookmarks opens duck://bookmarks in a new tab
     mac.press("MainMenu.manageBookmarksMenuItem")

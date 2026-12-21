@@ -42,6 +42,35 @@ extension DuckAiSetting<DuckAiChatHistoryState> {
     static var chatHistory: Self { .init(key: "isRecentChatsOn", defaultValue: .on) }
 }
 
+extension DuckAiSetting<Bool?> {
+    static var voiceModeConsent: Self { .init(key: "hasVoiceModeConsent", defaultValue: nil) }
+}
+
+/// Duck.ai's voice ids.
+enum DuckAiVoice: String, Codable, CaseIterable {
+    case voice1 = "voice-1"
+    case voice2 = "voice-2"
+    case voice3 = "voice-3"
+    case voice4 = "voice-4"
+
+    var title: String {
+        switch self {
+        case .voice1: UserText.aiChatVoice1
+        case .voice2: UserText.aiChatVoice2
+        case .voice3: UserText.aiChatVoice3
+        case .voice4: UserText.aiChatVoice4
+        }
+    }
+
+    var previewURL: URL? {
+        Bundle.main.url(forResource: "duckai-\(rawValue)-preview", withExtension: "mp3")
+    }
+}
+
+extension DuckAiSetting<DuckAiVoice> {
+    static var voice: Self { .init(key: "duckaiVoicePreference", defaultValue: .voice1) }
+}
+
 /// Reads and writes Duck.ai settings in Duck.ai native storage. Its entries mirror Duck.ai's
 /// `localStorage`, so each value is stored as a JSON-encoded string.
 struct DuckAiSettingsStore {
@@ -78,16 +107,22 @@ final class DuckAiSettingsModel: ObservableObject {
     @Published private(set) var isFollowUpSuggestionsOn = DuckAiSetting.followUpSuggestions.defaultValue
     @Published private(set) var isChatHistoryOn = DuckAiSetting.chatHistory.defaultValue == .on
     @Published private(set) var isApproximateLocationOn = DuckAiSetting.approximateLocation.defaultValue
+    /// nil until the user accepts voice consent in Duck.ai, which hides the voice rows.
+    @Published private(set) var voiceModeConsent = DuckAiSetting.voiceModeConsent.defaultValue
+    @Published private(set) var voice = DuckAiSetting.voice.defaultValue
 
     private let store: DuckAiSettingsStore
     private let historyCleaner: AIChatHistoryCleaning?
+    private let openDuckAiForConsent: @MainActor () -> Void
     private let confirmDisableChatHistory: @MainActor () async -> Bool
 
     init(store: DuckAiSettingsStore,
          historyCleaner: AIChatHistoryCleaning?,
+         openDuckAiForConsent: @escaping @MainActor () -> Void,
          confirmDisableChatHistory: @escaping @MainActor () async -> Bool = DuckAiSettingsModel.presentDisableChatHistoryAlert) {
         self.store = store
         self.historyCleaner = historyCleaner
+        self.openDuckAiForConsent = openDuckAiForConsent
         self.confirmDisableChatHistory = confirmDisableChatHistory
     }
 
@@ -97,6 +132,8 @@ final class DuckAiSettingsModel: ObservableObject {
         isFollowUpSuggestionsOn = store.value(of: .followUpSuggestions)
         isChatHistoryOn = store.value(of: .chatHistory) == .on
         isApproximateLocationOn = store.value(of: .approximateLocation)
+        voiceModeConsent = store.value(of: .voiceModeConsent)
+        voice = store.value(of: .voice)
     }
 
     func setFollowUpSuggestionsOn(_ isOn: Bool) {
@@ -106,6 +143,22 @@ final class DuckAiSettingsModel: ObservableObject {
 
     func setApproximateLocationOn(_ isOn: Bool) {
         store.set(isOn, for: .approximateLocation)
+        reload()
+    }
+
+    /// Consent can only be given in Duck.ai, so turning voice on opens it there and leaves the row unchecked.
+    @MainActor
+    func setVoiceModeOn(_ isOn: Bool) {
+        if isOn {
+            openDuckAiForConsent()
+        } else {
+            store.set(false, for: .voiceModeConsent)
+        }
+        reload()
+    }
+
+    func setVoice(_ voice: DuckAiVoice) {
+        store.set(voice, for: .voice)
         reload()
     }
 

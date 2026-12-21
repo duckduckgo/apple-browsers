@@ -29,10 +29,12 @@ final class DuckAiSettingsTests {
     private let historyCleaner = MockAIChatHistoryCleaner()
     private var alertAnswers: [Bool] = []
     private var alertCount = 0
+    private var consentOpenCount = 0
 
     private func makeModel(storage: DuckAiNativeStorageHandling?) -> DuckAiSettingsModel {
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage),
                                         historyCleaner: historyCleaner,
+                                        openDuckAiForConsent: { [unowned self] in consentOpenCount += 1 },
                                         confirmDisableChatHistory: { [unowned self] in
             alertCount += 1
             return alertAnswers.removeFirst()
@@ -141,5 +143,82 @@ final class DuckAiSettingsTests {
         #expect(alertCount == 0)
         #expect(model.isChatHistoryOn)
         #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""1""#)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Voice consent is nil when absent or null, and the stored Bool otherwise",
+          .timeLimit(.minutes(1)),
+          arguments: [(String?.none, Bool?.none), ("null", nil), ("false", false), ("true", true)])
+    func voiceModeConsentIsRead(stored: String?, expected: Bool?) throws {
+        if let stored {
+            try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+        }
+
+        let model = makeModel(storage: storage)
+
+        #expect(model.voiceModeConsent == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Unchecking voice writes false", .timeLimit(.minutes(1)))
+    func uncheckingVoiceWritesFalse() throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: "true")
+        let model = makeModel(storage: storage)
+
+        model.setVoiceModeOn(false)
+
+        #expect(model.voiceModeConsent == false)
+        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Checking voice opens Duck.ai for consent and writes nothing", .timeLimit(.minutes(1)))
+    func checkingVoiceOpensDuckAiForConsent() throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+        let model = makeModel(storage: storage)
+
+        model.setVoiceModeOn(true)
+
+        #expect(consentOpenCount == 1)
+        #expect(model.voiceModeConsent == false)
+        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Absent voice shows voice-1 and is not written", .timeLimit(.minutes(1)))
+    func absentVoiceShowsDefault() throws {
+        let model = makeModel(storage: storage)
+
+        #expect(model.voice == .voice1)
+        #expect(try storage.getEntry(key: "duckaiVoicePreference") == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A stored voice id is shown, and an unknown or non-JSON one falls back to voice-1",
+          .timeLimit(.minutes(1)),
+          arguments: [(#""voice-3""#, DuckAiVoice.voice3), (#""voice-9""#, .voice1), ("voice-2", .voice1)])
+    func storedVoiceIsRead(stored: String, expected: DuckAiVoice) throws {
+        try storage.putEntry(key: "duckaiVoicePreference", value: stored)
+
+        let model = makeModel(storage: storage)
+
+        #expect(model.voice == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Choosing a voice writes its id as a JSON string", .timeLimit(.minutes(1)))
+    func choosingVoiceWritesJSONString() throws {
+        let model = makeModel(storage: storage)
+
+        model.setVoice(.voice2)
+
+        #expect(model.voice == .voice2)
+        #expect(try storage.getEntry(key: "duckaiVoicePreference") as? String == #""voice-2""#)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Every voice has a bundled preview clip", .timeLimit(.minutes(1)), arguments: DuckAiVoice.allCases)
+    func everyVoiceHasPreview(voice: DuckAiVoice) {
+        #expect(voice.previewURL != nil)
     }
 }

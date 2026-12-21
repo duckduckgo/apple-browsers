@@ -42,7 +42,8 @@ final class AIChatPreferences: ObservableObject {
     // Lazy: built on first use, not during early/transient inits when the store isn't ready yet.
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
     lazy var duckAiSettings = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler),
-                                                  historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner)
+                                                  historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner,
+                                                  openDuckAiForConsent: { [weak self] in self?.openDuckAiSettings() })
 
     init(storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,

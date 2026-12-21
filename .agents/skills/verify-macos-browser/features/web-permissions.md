@@ -95,12 +95,14 @@ Per sub-feature:
 
 - `web-permissions-prompt`: on permission.site, `click("Location", nth=0)`; the popover's three buttons show
   (driven live in vm-1 and vm-2, macOS 27.3). Never allow, then the permission center's Location pop-up reads "Never
-  allow": `examples/t17_web_permissions.py`. Camera and microphone: not driven; the VM has no
-  camera, and an allow reaches a macOS (TCC) prompt the agent must not answer. Never allow avoids TCC and is the
-  path to drive.
+  allow": `examples/t17_web_permissions.py`. Microphone: drivable like Location (driven by hand in a VM, not in a
+  proof yet): both VMs have one (Apple Virtual Sound Device), and which step Allow this visit shows depends on macOS's
+  microphone permission for the app (Gotchas). Camera: not drivable in a VM, which has none; use `--target mac`.
 - `web-permissions-system-step`: Allow this visit for Location in the VM shows "Location is turned off for
   DuckDuckGo in System Settings." and "Open Settings" (driven live; `examples/t17_web_permissions.py`). Don't press
-  it: it opens System Settings, another app. "Request Permission" isn't reachable while the service is off.
+  it: it opens System Settings, another app. "Request Permission" isn't reachable for Location while the service is
+  off; use the microphone: while macOS hasn't decided, Allow this visit shows "Request Permission" and macOS asks
+  nothing until it is pressed. Don't press it: that shows the macOS (TCC) prompt, which the agent must not answer.
 - `web-permissions-external-app`: not driven. Clicking a `mailto:` link in the VM is expected to show the prompt
   (Mail is installed); permission.site has no such link, and a `data:` page wasn't tried for it.
   `NewPermissionViewTests.test_externalSchemePermissions_whenDenied_doesNotOpenExternalApp` covers Never allow.
@@ -149,6 +151,11 @@ Per sub-feature:
   picker…" came up mid-run and took the front: every action then stops with `NOT FRONTMOST: UserNotificationCenter`.
   It's macOS re-confirming ssh's screen recording grant; the user answers it in the VM window, never the agent. A new
   VM shows the same for "screencapture" on its first proof run.
+- macOS's own microphone decision for the app survives the verify reset. Undecided: Allow this visit shows "Request
+  Permission". Allowed once by a person: Allow this visit gives the page the microphone with no system step. Off in
+  System Settings → Microphone: Allow this visit goes straight to "Open Settings" with no macOS alert, and closing the
+  prompt fires `permission_authorization_microphone_cancel_macos` and the page gets `NotAllowedError`. Read which one
+  the VM is in before writing the expectation.
 - One prompt per request: after close (or Allow this visit), the page must ask again (reload, click again) to show it.
   Never allow is saved: the next request is denied without a prompt, so remove the decision (the permission center's
   remove button) before asking again. A saved Always allow skips the site's choices but, while macOS lacks the

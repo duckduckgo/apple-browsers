@@ -260,8 +260,38 @@ extension MainViewController {
             return
         }
 
-        hideAllHighlightsIfNeeded()
+        guard let controller = await makeTabSwitcher() else { return }
+        presentTabSwitcher(controller)
+    }
 
+    func presentTabSwitcher(_ controller: TabSwitcherViewController) {
+        // Check again after async work in case another presentation started.
+        guard tabSwitcherController == nil, presentedViewController == nil else {
+            Logger.lifecycle.debug("Tab switcher presentation already in progress")
+            return
+        }
+        hideAllHighlightsIfNeeded()
+        tabSwitcherController = controller
+
+        if let selection = pendingTabSwitcherMultiSelection {
+            pendingTabSwitcherMultiSelection = nil
+            if selection.mode == controller.selectedBrowsingMode,
+               AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable {
+                controller.loadViewIfNeeded()
+                controller.restoreMultiSelection(tabIDs: selection.tabIDs)
+            }
+        }
+
+        // Release as All Tabs covers the page so its keyboard stays down on Done.
+        duckAIInputFocus.release()
+        // The swipe preview also receives viewDidAppear, even if the user cancels.
+        present(controller, animated: true) { [productSurfaceTelemetry] in
+            productSurfaceTelemetry.tabManagerUsed()
+        }
+    }
+
+    /// Builds the destination without presenting it, so a swipe can reveal it before committing.
+    func makeTabSwitcher() async -> TabSwitcherViewController? {
         // Calculate the initial tracker count state before creating the view controller
         // to ensure correct header sizing during the transition
         let initialTrackerCountState = await TabSwitcherTrackerCountViewModel.calculateInitialState(
@@ -270,11 +300,7 @@ extension MainViewController {
             privacyStats: privacyStats
         )
 
-        // Check again after async work in case another presentation started
-        guard tabSwitcherController == nil else {
-            Logger.lifecycle.debug("Tab switcher presentation already in progress")
-            return
-        }
+        guard !Task.isCancelled else { return nil }
 
         let duckAIGridContentProvider = DuckAIGridContentResolver(
             featureFlagger: featureFlagger,
@@ -289,7 +315,6 @@ extension MainViewController {
                                                    aiChatSettings: self.aiChatSettings,
                                                    appSettings: self.appSettings,
                                                    privacyStats: self.privacyStats,
-                                                   productSurfaceTelemetry: self.productSurfaceTelemetry,
                                                    historyManager: self.historyManager,
                                                    fireproofing: self.fireproofing,
                                                    keyValueStore: self.keyValueStore,
@@ -307,20 +332,7 @@ extension MainViewController {
         controller.recentChatsReaderProvider = makeTabSwitcherRecentChatsReaderProvider()
         controller.modalPresentationStyle = .overCurrentContext
 
-        tabSwitcherController = controller
-
-        if let selection = pendingTabSwitcherMultiSelection {
-            pendingTabSwitcherMultiSelection = nil
-            if selection.mode == controller.selectedBrowsingMode,
-               AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable {
-                controller.loadViewIfNeeded()
-                controller.restoreMultiSelection(tabIDs: selection.tabIDs)
-            }
-        }
-
-        // Released as the tab manager starts covering the page, so the keyboard leaves with it and stays down on Done.
-        duckAIInputFocus.release()
-        present(controller, animated: true)
+        return controller
     }
 
     func segueToSettings() {

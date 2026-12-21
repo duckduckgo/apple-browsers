@@ -25,6 +25,7 @@ public final class MockProductSurfaceTelemetry: ProductSurfaceTelemetry {
     public init() {}
 
     public var duckAIUsedCallCount = 0
+    public private(set) var tabManagerUsedCallCount = 0
 
     public func menuUsed() {}
     public func dailyActiveUser() {}
@@ -34,7 +35,7 @@ public final class MockProductSurfaceTelemetry: ProductSurfaceTelemetry {
     public func autocompleteUsed() {}
     public func navigationCompleted(url: URL?) {}
     public func duckAIUsed() { duckAIUsedCallCount += 1 }
-    public func tabManagerUsed() {}
+    public func tabManagerUsed() { tabManagerUsedCallCount += 1 }
     public func dataClearingUsed() {}
     public func newTabPageUsed() {}
     public func settingsUsed() {}

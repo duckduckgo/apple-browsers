@@ -161,6 +161,10 @@ final class ToolbarRevealTipPresenter {
 
     var isMenuButtonTipPresented: Bool { presentingKind == .menuButton && popover != nil }
 
+    func isMenuButtonTip(_ controller: UIViewController) -> Bool {
+        presentingKind == .menuButton && popover === controller
+    }
+
     init(hasCompletedOnboarding: @escaping () -> Bool) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
     }

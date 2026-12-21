@@ -2444,6 +2444,25 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
         sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
 
         XCTAssertEqual(shownIDs, [.termsConsent])
+        XCTAssertTrue(scheduledHides.isEmpty, "The time starts only once the error shows")
+    }
+
+    func testFailureRaisedWhileTypingWaitsUntilTypingEnds() {
+        sut.setEditing(true)
+
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+
+        XCTAssertTrue(shownIDs.isEmpty)
+        XCTAssertTrue(scheduledHides.isEmpty, "A hidden error must not run out unseen")
+
+        sut.setEditing(false)
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+        XCTAssertEqual(scheduledHides.map(\.delay), [6])
+
+        scheduledHides[0].work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
     }
 
     func testClearingTheFailureCancelsItsHide() {

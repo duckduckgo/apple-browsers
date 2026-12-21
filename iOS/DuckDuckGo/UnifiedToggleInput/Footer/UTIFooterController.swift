@@ -305,14 +305,23 @@ final class UTIFooterController {
     }
 
     /// A temporary error: nothing was attached, so it ends on its own and the newest failure restarts the time.
+    /// The time starts only once the error shows, so a failure raised while typing is not lost unseen.
     func showLongPressAttachmentFailure(_ message: String) {
         longPressAttachmentFailureHide?.cancel()
+        longPressAttachmentFailureHide = nil
+        if longPressAttachmentFailure != message {
+            longPressAttachmentFailure = message
+            applyCurrentState()
+        }
+        startLongPressAttachmentFailureHideIfShown()
+    }
+
+    private func startLongPressAttachmentFailureHideIfShown() {
+        guard longPressAttachmentFailure != nil, longPressAttachmentFailureHide == nil,
+              currentMessages.contains(where: { $0.id == .longPressAttachmentFailure }) else { return }
         let hide = DispatchWorkItem { [weak self] in self?.clearLongPressAttachmentFailure() }
         longPressAttachmentFailureHide = hide
         scheduleVoiceUnavailableHide(UTIAttachmentErrorSlot.temporaryDisplayDuration, hide)
-        guard longPressAttachmentFailure != message else { return }
-        longPressAttachmentFailure = message
-        applyCurrentState()
     }
 
     func clearLongPressAttachmentFailure() {
@@ -362,6 +371,9 @@ final class UTIFooterController {
         }
         if entered.contains(.sharedFilesNotAttached), let sharedFilesNotAttached {
             UIAccessibility.post(notification: .announcement, argument: sharedFilesNotAttached)
+        }
+        if entered.contains(.longPressAttachmentFailure), let longPressAttachmentFailure {
+            UIAccessibility.post(notification: .announcement, argument: longPressAttachmentFailure)
         }
         if entered.contains(.attachmentPrivacy), attachmentPrivacyNotice?.recordDisplay() == true {
             if let kind = attachmentPrivacyNotice?.kind { onAttachmentPrivacyEvent?(.shown, kind) }
@@ -488,6 +500,7 @@ final class UTIFooterController {
         currentMessages = messages
         visibleIDs.formIntersection(messages.map(\.id))
         startSharedFilesNotAttachedHideIfShown()
+        startLongPressAttachmentFailureHideIfShown()
         onMessagesChanged?()
         let isPrivacyHiddenByError = nextIDs.contains(.attachmentPrivacy)
             && messages.contains { $0.type == .error(.persistent) }

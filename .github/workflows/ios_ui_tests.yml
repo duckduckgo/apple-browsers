@@ -115,7 +115,7 @@ jobs:
               both) modes='["production", "internal"]' ;;
               *) modes='["production"]' ;;
             esac
-          elif [[ "$EVENT_NAME" == schedule ]]; then
+          elif [[ "$EVENT_NAME" == schedule || "$EVENT_NAME" == pull_request ]]; then
             modes='["production", "internal"]'
           else
             modes='["production"]'

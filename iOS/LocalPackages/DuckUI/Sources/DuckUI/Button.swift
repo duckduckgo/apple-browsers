@@ -64,6 +64,7 @@ private func buttonFont(compact: Bool) -> Font {
 
 /// `forcePressed` lets debug/preview surfaces render the pressed appearance without a
 /// live press gesture. Default to false in production.
+@MainActor
 @ViewBuilder
 private func makePrimaryBody(
     configuration: ButtonStyleConfiguration,

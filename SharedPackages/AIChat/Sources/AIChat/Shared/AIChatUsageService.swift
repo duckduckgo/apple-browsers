@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import DDGError
 import Foundation
 import Subscription
 
@@ -89,9 +90,42 @@ public protocol AIChatUsageProviding {
 @MainActor
 public final class AIChatUsageService: AIChatUsageProviding {
 
-    public enum ServiceError: Error {
+    public enum ServiceError: DDGError {
+        case network(Error)
         case invalidResponse
         case httpError(statusCode: Int)
+        case decoding(Error)
+
+        public static let errorDomain = "com.duckduckgo.aiChat.usage"
+
+        public var errorCode: Int {
+            switch self {
+            case .network: return 1
+            case .invalidResponse: return 2
+            case .httpError: return 3
+            case .decoding: return 4
+            }
+        }
+
+        public var underlyingError: Error? {
+            switch self {
+            case .network(let error), .decoding(let error): return error
+            case .invalidResponse, .httpError: return nil
+            }
+        }
+
+        public var description: String {
+            switch self {
+            case .network(let error): return "AIChatUsageService.ServiceError.network(\(error))"
+            case .invalidResponse: return "AIChatUsageService.ServiceError.invalidResponse"
+            case .httpError(let statusCode): return "AIChatUsageService.ServiceError.httpError(\(statusCode))"
+            case .decoding(let error): return "AIChatUsageService.ServiceError.decoding(\(error))"
+            }
+        }
+
+        public static func == (lhs: ServiceError, rhs: ServiceError) -> Bool {
+            lhs.description == rhs.description
+        }
     }
 
     private let session: URLSession
@@ -115,7 +149,12 @@ public final class AIChatUsageService: AIChatUsageProviding {
         guard request.value(forHTTPHeaderField: "Authorization") != nil else { return nil }
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
 
-        let (data, response) = try await session.data(for: request)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw ServiceError.network(error)
+        }
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw ServiceError.invalidResponse
@@ -123,6 +162,10 @@ public final class AIChatUsageService: AIChatUsageProviding {
         guard (200...299).contains(httpResponse.statusCode) else {
             throw ServiceError.httpError(statusCode: httpResponse.statusCode)
         }
-        return try AIChatUsage.fromStatusResponse(data)
+        do {
+            return try AIChatUsage.fromStatusResponse(data)
+        } catch {
+            throw ServiceError.decoding(error)
+        }
     }
 }

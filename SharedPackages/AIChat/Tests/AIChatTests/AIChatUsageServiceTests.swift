@@ -144,6 +144,30 @@ final class AIChatUsageServiceTests: XCTestCase {
         }
     }
 
+    func testWhenStatusBodyIsMalformedThenFetchUsageThrowsDecodingErrorWithUnderlyingError() async {
+        let service = makeService(statusCode: 200, body: "not json")
+
+        do {
+            _ = try await service.fetchUsage()
+            XCTFail("Expected an error")
+        } catch let error as AIChatUsageService.ServiceError {
+            XCTAssertEqual(error.errorCode, 4)
+            XCTAssertTrue(error.underlyingError is DecodingError)
+        } catch {
+            XCTFail("Unexpected error \(error)")
+        }
+    }
+
+    func testServiceErrorsKeepStableDomainAndCodes() {
+        let underlying = URLError(.notConnectedToInternet)
+        XCTAssertEqual(AIChatUsageService.ServiceError.errorDomain, "com.duckduckgo.aiChat.usage")
+        XCTAssertEqual(AIChatUsageService.ServiceError.network(underlying).errorCode, 1)
+        XCTAssertEqual(AIChatUsageService.ServiceError.invalidResponse.errorCode, 2)
+        XCTAssertEqual(AIChatUsageService.ServiceError.httpError(statusCode: 500).errorCode, 3)
+        XCTAssertEqual((AIChatUsageService.ServiceError.network(underlying).underlyingError as? URLError)?.code, .notConnectedToInternet)
+        XCTAssertNil(AIChatUsageService.ServiceError.httpError(statusCode: 500).underlyingError)
+    }
+
     // MARK: - Helpers
 
     private func parse(_ json: String) throws -> AIChatUsage? {

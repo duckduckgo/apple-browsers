@@ -18,6 +18,7 @@
 
 import AIChat
 import AppKit
+import os.log
 import WebKit
 
 /// The on-screen web view a page-control tool acts on. Page control is native input, so the tab has to be the one
@@ -30,10 +31,17 @@ enum BrowserToolPageControlTarget {
                         in windowControllersManager: WindowControllersManagerProtocol) -> Result<(tabID: TabIdentifier, webView: WKWebView), BrowserToolFailure> {
         switch BrowserToolTargetTab.resolve(tabIDArgument: arguments?["tabId"], context: context, in: windowControllersManager) {
         case .failure(let failure):
+            Logger.aiChat.error("Page control: no target tab (\(failure.rawValue, privacy: .public))")
             return .failure(failure)
         case .resolved(let tabID, let collection):
-            guard let tab = BrowserToolTargetTab.attachableTab(withID: tabID, in: collection) else { return .failure(.unavailable) }
-            guard tab.webView.window != nil, !tab.webView.isHiddenOrHasHiddenAncestor else { return .failure(.unavailable) }
+            guard let tab = BrowserToolTargetTab.attachableTab(withID: tabID, in: collection) else {
+                Logger.aiChat.error("Page control: the tab is not a web page the tools can act on")
+                return .failure(.unavailable)
+            }
+            guard tab.webView.window != nil, !tab.webView.isHiddenOrHasHiddenAncestor else {
+                Logger.aiChat.error("Page control: the tab is not the one the window shows")
+                return .failure(.unavailable)
+            }
             return .success((tabID: tabID, webView: tab.webView as WKWebView))
         }
     }
@@ -97,12 +105,22 @@ final class CaptureTabBrowserTool: BrowserTool {
         configuration.afterScreenUpdates = true
         let pointWidth = min(webView.bounds.width, Self.maxImageWidth)
         configuration.snapshotWidth = NSNumber(value: Double(pointWidth))
-        guard let snapshot = try? await webView.takeSnapshot(configuration: configuration) else { return .failure(.unavailable) }
+        let snapshot: NSImage
+        do {
+            snapshot = try await webView.takeSnapshot(configuration: configuration)
+        } catch {
+            Logger.aiChat.error("captureTab: snapshot failed: \(error.localizedDescription, privacy: .public)")
+            return .failure(.unavailable)
+        }
         guard !Task.isCancelled else { return .failure(.cancelled) }
 
         let pixelWidth = Int(pointWidth.rounded())
         let pixelHeight = Int((snapshot.size.height * pointWidth / max(snapshot.size.width, 1)).rounded())
-        guard let data = Self.jpeg(from: snapshot, pixelWidth: pixelWidth, pixelHeight: pixelHeight) else { return .failure(.unavailable) }
+        guard let data = Self.jpeg(from: snapshot, pixelWidth: pixelWidth, pixelHeight: pixelHeight) else {
+            Logger.aiChat.error("captureTab: JPEG encoding failed or stayed over the size limit at \(pixelWidth)x\(pixelHeight)")
+            return .failure(.unavailable)
+        }
+        Logger.aiChat.debug("captureTab: \(pixelWidth)x\(pixelHeight), \(data.count) bytes of JPEG")
 
         return .success([
             "tabId": .string(tabID),

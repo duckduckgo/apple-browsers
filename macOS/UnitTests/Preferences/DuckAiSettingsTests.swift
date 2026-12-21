@@ -33,6 +33,7 @@ final class DuckAiSettingsTests {
     private var didDeleteAllChats = false
 
     private func makeModel(storage: DuckAiNativeStorageHandling?) -> DuckAiSettingsModel {
+        try? storage?.markMigrationDone(key: DuckAiMigrationKey.entries)
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage,
                                                                    isNativeStorageEnabled: { [unowned self] in isNativeStorageEnabled }),
                                         deleteAllChats: { [unowned self] in didDeleteAllChats = true },
@@ -103,6 +104,22 @@ final class DuckAiSettingsTests {
         let model = makeModel(storage: nil)
 
         #expect(!model.isAvailable)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Before the web's entries migration the rows are hidden and nothing is written", .timeLimit(.minutes(1)))
+    func rowsHiddenUntilEntriesMigrationDone() throws {
+        let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage, isNativeStorageEnabled: { true }),
+                                        deleteAllChats: {})
+        model.reload()
+        model.setApproximateLocationOn(true)
+
+        #expect(!model.isAvailable)
+        #expect(try storage.getAllEntries().isEmpty)
+
+        try storage.markMigrationDone(key: DuckAiMigrationKey.entries)
+        model.reload()
+        #expect(model.isAvailable)
     }
 
     @available(iOS 16, macOS 13, *)

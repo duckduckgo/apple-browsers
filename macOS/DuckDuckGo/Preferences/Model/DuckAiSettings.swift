@@ -51,7 +51,9 @@ struct DuckAiSettingsStore {
 
     var isAvailable: Bool {
         guard let storage, isNativeStorageEnabled() else { return false }
-        return storage.setupSucceeded != false
+        // Until the web's one-time entries migration runs, it replaces every entry, so a native write would be lost.
+        guard storage.setupSucceeded != false else { return false }
+        return (try? storage.isMigrationDone(key: DuckAiMigrationKey.entries)) == true
     }
 
     /// The stored value, or the setting's default when it is absent, null or unreadable.

@@ -918,12 +918,14 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(segmentedExperimentMetricsFired, ["add_to_dock"])
     }
 
+    @MainActor
     func testDockInstructionsShown_FiresSegmentedExperimentAddToDockMetric() {
         manager.reportTelemetryEvent(.dockInstructionsShown)
 
         XCTAssertEqual(segmentedExperimentMetricsFired, ["add_to_dock"])
     }
 
+    @MainActor
     func testDockRowShownOrSkipped_DoesNotFireSegmentedExperimentMetric() {
         manager.reportTelemetryEvent(.rowShown(.dock))
         manager.reportTelemetryEvent(.rowSkipped(.dock))

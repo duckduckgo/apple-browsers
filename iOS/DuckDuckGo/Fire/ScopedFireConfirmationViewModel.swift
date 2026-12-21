@@ -124,8 +124,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                                                      tabViewModel: tabViewModel)
         let showDeleteAllOnlyForSingleTab = Self.showDeleteAllOnlyForSingleTab(fireContext: fireContext,
                                                                                isSingleTab: isSingleTab,
-                                                                               isSingleChatConfirmation: isSingleChatConfirmation,
-                                                                               tabViewModel: tabViewModel)
+                                                                               isSingleChatConfirmation: isSingleChatConfirmation)
 
         self.headerTitle = Self.computeHeaderTitle(fireContext: fireContext,
                                                    isSingleChatConfirmation: isSingleChatConfirmation,
@@ -220,9 +219,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
             return true
         case .deleteChats:
             return true
-        case .singleTab:
-            return tabViewModel?.tab.isAITab == true
-        case .duckAIOnboarding, .default:
+        case .singleTab, .duckAIOnboarding, .default:
             return tabViewModel?.tab.isAITab == true
         }
     }
@@ -232,12 +229,11 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     /// only "Delete All" is shown.
     private static func showDeleteAllOnlyForSingleTab(fireContext: FireContext,
                                                       isSingleTab: Bool,
-                                                      isSingleChatConfirmation: Bool,
-                                                      tabViewModel: TabViewModel?) -> Bool {
+                                                      isSingleChatConfirmation: Bool) -> Bool {
         guard case .default = fireContext else { return false }
         guard isSingleTab else { return false }
         // Never override the Duck.ai single-chat confirmation.
-        return !isSingleChatConfirmation && tabViewModel?.tab.isAITab != true
+        return !isSingleChatConfirmation
     }
 
     /// Builds the ordered list of action buttons for the confirmation sheet.

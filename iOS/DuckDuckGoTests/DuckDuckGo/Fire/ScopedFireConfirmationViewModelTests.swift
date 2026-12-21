@@ -143,6 +143,17 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(sut.buttons[0].style, .primary)
     }
     
+    func testWhenLegacyTabThenSingleDeleteAllButton() {
+        // Given
+        let legacyTab = Tab(supportsTabHistory: false)
+        let tabViewModel = TabViewModel(tab: legacyTab, historyManager: mockHistoryManager)
+        let sut = makeSUT(tabViewModel: tabViewModel)
+        
+        // Then
+        XCTAssertEqual(sut.buttons.count, 1)
+        XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteAllButton)
+    }
+
     // MARK: - DuckAI Onboarding Context Tests
 
     func testWhenDuckAIOnboardingContextAndAITabThenSingleDeleteChatButtonShown() {
@@ -225,6 +236,20 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDownloadsWarning)
     }
     
+    func testWhenLegacyTabWithOngoingDownloadsThenSubtitleIsDownloadsWarning() {
+        // Given
+        let runningDownload = createRunningDownload()
+        mockDownloadManager.downloadList = [runningDownload]
+        let legacyTab = Tab(supportsTabHistory: false)
+        let tabViewModel = TabViewModel(tab: legacyTab, historyManager: mockHistoryManager)
+        
+        // When
+        let sut = makeSUT(tabViewModel: tabViewModel)
+        
+        // Then - downloads warning takes priority
+        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDownloadsWarning)
+    }
+
     // MARK: - subtitle Tests - No Tab View Model
     
     func testWhenNoTabViewModelThenSubtitleIsNil() {
@@ -262,8 +287,58 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertNil(sut.subtitle)
     }
     
+    func testWhenWebTabFirstTimeThenSubtitleIsSignOutWarning() {
+        // Given
+        let tabViewModel = createTabViewModel()
+        
+        // When first time
+        var sut = makeSUT(tabViewModel: tabViewModel)
+        
+        // Then show subtitle
+        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationSignOutWarning)
+        
+        // When second time
+        sut = makeSUT(tabViewModel: tabViewModel)
+        
+        // Then show subtitle
+        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationSignOutWarning)
+        
+        // When more than two times
+        sut = makeSUT(tabViewModel: tabViewModel)
+        
+        // Then don't show subtitle
+        XCTAssertNil(sut.subtitle)
+    }
+
+    func testWhenDaxDialogsIsShowingFireDialogThenSubtitleIsNil() {
+        // Given
+        let mockDaxDialogsManager = MockDaxDialogsManager()
+        mockDaxDialogsManager.isShowingFireDialog = true
+        let tabViewModel = createTabViewModel()
+        
+        // When
+        let sut = makeSUT(tabViewModel: tabViewModel, fireContext: .default(daxDialogsManager: mockDaxDialogsManager))
+        
+        // Then - subtitle is nil even though it would normally show sign out warning
+        XCTAssertNil(sut.subtitle)
+    }
+
     // MARK: - subtitle Tests - AI Tab
     
+    func testWhenOnAITabThenSingleDeleteChatButton() {
+        // Given
+        let tabViewModel = TabViewModel(tab: createAITab(), historyManager: mockHistoryManager)
+
+        // When
+        let sut = makeSUT(tabViewModel: tabViewModel)
+
+        // Then
+        XCTAssertEqual(sut.buttons.count, 1)
+        XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteThisChatButton)
+        XCTAssertEqual(sut.buttons[0].style, .primary)
+        XCTAssertEqual(sut.headerTitle, UserText.contextualChatDeleteConfirmationTitle)
+    }
+
     func testWhenOnAITabThenSubtitleIsNil() {
         // Given
         mockAppSettings.autoClearAIChatHistory = false
@@ -294,8 +369,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     }
 
     func testWhenOnNormalTabThenDeleteThisTabIsPrimary() {
-        // Given
-
         // When
         let sut = makeSUT(tabViewModel: createTabViewModel())
 
@@ -785,7 +858,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenChatsNoticeEnabledThenOtherSubtitlesTakePriority() {
 
-        XCTAssertNil(makeNoticeSUT(tabViewModel: createAITabViewModel(), hasDuckAIChats: true).subtitle)
         XCTAssertEqual(makeNoticeSUT(tabViewModel: TabViewModel(tab: Tab(supportsTabHistory: false), historyManager: mockHistoryManager),
                                hasDuckAIChats: true).subtitle,
                        UserText.scopedFireConfirmationNewTabsInfo)

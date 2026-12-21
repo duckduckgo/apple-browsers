@@ -16,11 +16,119 @@
 //  limitations under the License.
 //
 
+import AIChat
+import DesignResourcesKit
+import DesignResourcesKitIcons
+import PreferencesUI_macOS
+import Subscription
 import SwiftUI
+
+@MainActor
+final class AIChatUsageModel: ObservableObject {
+
+    @Published private(set) var usage: AIChatUsage?
+
+    private let usageProvider: AIChatUsageProviding
+    private let isSubscriber: () async -> Bool
+
+    init(usageProvider: AIChatUsageProviding, isSubscriber: @escaping () async -> Bool) {
+        self.usageProvider = usageProvider
+        self.isSubscriber = isSubscriber
+    }
+
+    convenience init() {
+        let subscriptionManager = NSApp.delegateTyped.subscriptionManager
+        self.init(usageProvider: AIChatUsageService(baseURL: AIChatModelsService.baseURL(forChatURL: AIChatRemoteSettings().aiChatURL),
+                                                    accessTokenProvider: subscriptionManager),
+                  isSubscriber: { await Self.isDuckAISubscriber(subscriptionManager) })
+    }
+
+    func refresh() async {
+        guard await isSubscriber() else {
+            usage = nil
+            return
+        }
+        usage = try? await usageProvider.fetchUsage()
+    }
+
+    static func isDuckAISubscriber(_ subscriptionManager: any SubscriptionManager) async -> Bool {
+        guard let subscription = try? await subscriptionManager.getSubscription(), subscription.isActive else { return false }
+        return subscription.tier == .plus || subscription.tier == .pro
+    }
+
+    /// Rounds like Duck.ai: up to whole days from one day on, otherwise up to whole hours (at least 1h until it resets).
+    static func resetsInText(resetsAt: Date, now: Date = Date()) -> String {
+        let remaining = resetsAt.timeIntervalSince(now)
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .abbreviated
+        let duration: DateComponents
+        if remaining <= 0 {
+            formatter.allowedUnits = [.hour]
+            duration = DateComponents(hour: 0)
+        } else if remaining >= 24 * 3600 {
+            formatter.allowedUnits = [.day]
+            duration = DateComponents(day: Int((remaining / (24 * 3600)).rounded(.up)))
+        } else {
+            formatter.allowedUnits = [.hour]
+            duration = DateComponents(hour: max(1, Int((remaining / 3600).rounded(.up))))
+        }
+        return String(format: UserText.aiChatUsageResetsIn, formatter.string(from: duration) ?? "")
+    }
+}
 
 struct AIChatUsageSection: View {
 
+    @ObservedObject private var themeManager: ThemeManager = NSApp.delegateTyped.themeManager
+    let usage: AIChatUsage
+
     var body: some View {
-        EmptyView()
+        PreferencePaneSection(UserText.aiChatUsageSectionTitle) {
+            TextMenuItemCaption(UserText.aiChatUsageSectionCaption)
+            HStack(spacing: 12) {
+                Image(nsImage: DesignSystemImages.Glyphs.Size16.hourglass)
+                    .foregroundColor(color(.iconsPrimary))
+                HStack(alignment: .top, spacing: 24) {
+                    if let daily = usage.daily {
+                        meter(UserText.aiChatUsageDailyLimit, daily, id: "daily")
+                    }
+                    if let weekly = usage.weekly {
+                        meter(UserText.aiChatUsageWeeklyLimit, weekly, id: "weekly")
+                    }
+                }
+            }
+            .localModelCard(palette: themeManager.designColorPalette)
+        }
+    }
+
+    private func meter(_ title: String, _ meter: AIChatUsage.Meter, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 13))
+                    .foregroundColor(color(.textPrimary))
+                Spacer(minLength: 8)
+                Text(String(format: UserText.aiChatUsagePercentUsed, meter.percentUsed.formatted(.percent)))
+                    .font(.system(size: 13))
+                    .foregroundColor(color(.textSecondary))
+            }
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(color(.controlsFillPrimary))
+                    Capsule().fill(color(.accentPrimary))
+                        .frame(width: geometry.size.width * CGFloat(meter.percentUsed) / 100)
+                }
+            }
+            .frame(height: 4)
+            Text(AIChatUsageModel.resetsInText(resetsAt: meter.resetsAt))
+                .font(.system(size: 11))
+                .foregroundColor(color(.textSecondary))
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("Preferences.AIChat.usage.\(id)")
+    }
+
+    private func color(_ color: DesignSystemColor) -> Color {
+        Color(designSystemColor: color, palette: themeManager.designColorPalette)
     }
 }

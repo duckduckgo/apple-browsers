@@ -29,6 +29,7 @@ extension Preferences {
 
     struct AIChatView: View {
         @ObservedObject var model: AIChatPreferences
+        @StateObject private var usageModel = AIChatUsageModel()
 
         private var isLocalModelAccessShown: Bool {
             model.shouldShowAIFeatures && model.shouldShowLocalModelAccess
@@ -61,7 +62,9 @@ extension Preferences {
                 Group {
                     AIChatChatsSection()
                     AIChatModelsSection(model: model)
-                    AIChatUsageSection()
+                    if let usage = usageModel.usage {
+                        AIChatUsageSection(usage: usage)
+                    }
                     PreferencePaneSection(UserText.aiChatShortcutsSectionShortTitle, spacing: 6) {
                         TextMenuItemCaption(UserText.aiChatShortcutsSectionCaption)
                         AIChatShortcutToggles(model: model, labels: .short)
@@ -71,6 +74,11 @@ extension Preferences {
                 .visibility(model.shouldShowAIFeatures ? .visible : .gone)
 
                 DisableAllAISection(model: model)
+            }
+            // The usage section takes no room until it has data, so it can't trigger its own fetch.
+            .task(id: model.shouldShowAIFeatures) {
+                guard model.shouldShowAIFeatures else { return }
+                await usageModel.refresh()
             }
         }
 

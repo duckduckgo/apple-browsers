@@ -142,4 +142,18 @@ final class DuckAiSettingsTests {
         #expect(model.isChatHistoryOn)
         #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""1""#)
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Import Chats shows while Chat History is on and hides when it is off", .timeLimit(.minutes(1)))
+    func importChatsFollowsChatHistory() async throws {
+        let model = makeModel(storage: storage)
+        #expect(model.showsImportChats)
+
+        alertAnswers = [true]
+        await model.setChatHistoryOn(false)
+        #expect(!model.showsImportChats)
+
+        await model.setChatHistoryOn(true)
+        #expect(model.showsImportChats)
+    }
 }

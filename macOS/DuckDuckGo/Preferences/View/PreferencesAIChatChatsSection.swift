@@ -18,9 +18,13 @@
 
 import PreferencesUI_macOS
 import SwiftUI
+import SwiftUIExtensions
 
 struct AIChatChatsSection: View {
     @ObservedObject var settings: DuckAiSettingsModel
+    /// Duck.ai has no URL parameters for Import or Shared Links yet, so both open its settings.
+    let openDuckAiSettings: () -> Void
+    let openSharedChatsLearnMore: () -> Void
 
     var body: some View {
         if settings.isAvailable {
@@ -38,7 +42,48 @@ struct AIChatChatsSection: View {
                                isOn: Binding(get: { settings.isChatHistoryOn },
                                              set: { isOn in Task { await settings.setChatHistoryOn(isOn) } }))
                 .accessibilityIdentifier("Preferences.AIChat.chatHistoryToggle")
+
+                if settings.showsImportChats {
+                    ChatsActionRow(title: UserText.aiChatImportChats,
+                                   caption: UserText.aiChatImportChatsCaption,
+                                   buttonTitle: UserText.aiChatImportChatsButton,
+                                   action: openDuckAiSettings)
+                    .accessibilityIdentifier("Preferences.AIChat.importChatsRow")
+                }
+
+                ChatsActionRow(title: UserText.aiChatSharedChatLinks,
+                               learnMoreTitle: UserText.aiChatSharedChatLinksLearnMore,
+                               buttonTitle: UserText.aiChatSharedChatLinksButton,
+                               action: openDuckAiSettings,
+                               learnMore: openSharedChatsLearnMore)
+                .accessibilityIdentifier("Preferences.AIChat.sharedChatLinksRow")
             }
         }
+    }
+}
+
+private struct ChatsActionRow: View {
+    let title: String
+    var caption: String?
+    var learnMoreTitle: String?
+    let buttonTitle: String
+    let action: () -> Void
+    var learnMore: () -> Void = {}
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                TextMenuItemHeader(title)
+                if let caption {
+                    TextMenuItemCaption(caption)
+                }
+                if let learnMoreTitle {
+                    TextButton(learnMoreTitle, action: learnMore)
+                }
+            }
+            Spacer()
+            Button(buttonTitle, action: action)
+        }
+        .padding(.top, 6)
     }
 }

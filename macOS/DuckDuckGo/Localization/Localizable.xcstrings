@@ -61,6 +61,78 @@
         }
       }
     },
+    "duckai.settings.chats.chat-history" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that keeps Duck.ai chats saved on this device",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Chat History"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.button" : {
+      "comment" : "Destructive button in the Disable chat history alert: turns Chat History off and deletes all Duck.ai chats",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable Chat History"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.message" : {
+      "comment" : "Message of the alert shown when the user unchecks Chat History in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Are you sure you want to disable history? This will delete all chats, including pinned chats."
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.title" : {
+      "comment" : "Title of the alert shown when the user unchecks Chat History in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable chat history?"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.follow-up-suggestions" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai's suggested follow-up prompts on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Follow-Up Suggestions"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.follow-up-suggestions.caption" : {
+      "comment" : "Caption under the Follow-Up Suggestions checkbox in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Get suggestions to help guide your chats. Not supported by some models."
+          }
+        }
+      }
+    },
     "duckai.settings.chats.section.title" : {
       "comment" : "Title of the Chats section in Settings > AI Features",
       "extractionState" : "extracted_with_value",
@@ -81,6 +153,30 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Uses Apple Intelligence to analyze page content privately on your Mac and reduce Duck.ai plan usage."
+          }
+        }
+      }
+    },
+    "duckai.settings.models.approximate-location" : {
+      "comment" : "Checkbox in the Models section of Settings > AI Features that lets Duck.ai share a city-level location with AI models",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Use Approximate Location"
+          }
+        }
+      }
+    },
+    "duckai.settings.models.approximate-location.caption" : {
+      "comment" : "Caption under the Use Approximate Location checkbox in Settings > AI Features, followed by a Learn more link",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Share a city-level location with AI models to improve relevancy."
           }
         }
       }

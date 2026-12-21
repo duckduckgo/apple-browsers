@@ -44,6 +44,9 @@ extension Preferences {
             }
             .onAppear {
                 model.observeLocalModelAvailability()
+                if model.isNativeSettingsLayout {
+                    model.duckAiSettings.reload()
+                }
             }
         }
 
@@ -59,8 +62,8 @@ extension Preferences {
                 HideAIImagesRow(model: model)
 
                 Group {
-                    AIChatChatsSection()
-                    AIChatModelsSection(model: model)
+                    AIChatChatsSection(settings: model.duckAiSettings)
+                    AIChatModelsSection(model: model, settings: model.duckAiSettings)
                     AIChatUsageSection()
                     PreferencePaneSection(UserText.aiChatShortcutsSectionShortTitle, spacing: 6) {
                         TextMenuItemCaption(UserText.aiChatShortcutsSectionCaption)

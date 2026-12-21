@@ -24,9 +24,15 @@ import SwiftUIExtensions
 
 struct AIChatModelsSection: View {
     @ObservedObject var model: AIChatPreferences
+    @ObservedObject var settings: DuckAiSettingsModel
 
     var body: some View {
         PreferencePaneSection(UserText.aiChatModelsSectionTitle) {
+            if settings.isAvailable {
+                ApproximateLocationRow(isOn: Binding(get: { settings.isApproximateLocationOn },
+                                                     set: settings.setApproximateLocationOn),
+                                       learnMore: model.openApproximateLocationLearnMore)
+            }
             if model.shouldShowLocalModelAccess {
                 if let installState = model.downloadableModelState {
                     DownloadableLocalModelRow(model: model, state: installState)
@@ -38,6 +44,36 @@ struct AIChatModelsSection: View {
                 }
             }
         }
+    }
+}
+
+private struct ApproximateLocationRow: View {
+
+    @ObservedObject private var themeManager: ThemeManager = NSApp.delegateTyped.themeManager
+    let isOn: Binding<Bool>
+    let learnMore: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ToggleMenuItem(UserText.aiChatApproximateLocation, isOn: isOn)
+                .accessibilityIdentifier("Preferences.AIChat.approximateLocationToggle")
+            caption
+                .padding(.leading, 20)
+        }
+    }
+
+    private var caption: some View {
+        var link = AttributedString(UserText.learnMore)
+        link.link = URL.aiChatApproximateLocationLearnMore
+        return Text(AttributedString(UserText.aiChatApproximateLocationCaption + " ") + link)
+            .foregroundColor(Color(.greyText))
+            .tint(Color.rebrandableLink(palette: themeManager.designColorPalette))
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.openURL, OpenURLAction { _ in
+                learnMore()
+                return .handled
+            })
+            .accessibilityIdentifier("Preferences.AIChat.approximateLocationLearnMore")
     }
 }
 

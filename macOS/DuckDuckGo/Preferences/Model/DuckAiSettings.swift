@@ -1,0 +1,124 @@
+//
+//  DuckAiSettings.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import AppKit
+import Combine
+import os.log
+
+/// A Duck.ai setting kept in Duck.ai native storage, and the value Duck.ai shows while it is absent.
+struct DuckAiSetting<Value: Codable> {
+    let key: String
+    let defaultValue: Value
+}
+
+extension DuckAiSetting<Bool> {
+    static var followUpSuggestions: Self { .init(key: "duckaiReplySuggestionsEnabled", defaultValue: true) }
+    static var chatHistory: Self { .init(key: "isRecentChatsOn", defaultValue: true) }
+    static var approximateLocation: Self { .init(key: "duckaiApproxLocationPermitted", defaultValue: false) }
+}
+
+/// Reads and writes Duck.ai settings in Duck.ai native storage. Its entries mirror Duck.ai's
+/// `localStorage`, so each value is stored as a JSON-encoded string.
+struct DuckAiSettingsStore {
+    let storage: DuckAiNativeStorageHandling?
+
+    var isAvailable: Bool {
+        guard let storage else { return false }
+        return storage.setupSucceeded != false
+    }
+
+    /// The stored value, or the setting's default when it is absent, null or unreadable.
+    func value<Value>(of setting: DuckAiSetting<Value>) -> Value {
+        guard let json = (try? storage?.getEntry(key: setting.key)) as? String,
+              let value = try? JSONDecoder().decode(Value.self, from: Data(json.utf8)) else {
+            return setting.defaultValue
+        }
+        return value
+    }
+
+    func set<Value>(_ value: Value, for setting: DuckAiSetting<Value>) {
+        do {
+            guard let json = String(bytes: try JSONEncoder().encode(value), encoding: .utf8) else { return }
+            try storage?.putEntry(key: setting.key, value: json)
+        } catch {
+            Logger.aiChat.error("Failed to write Duck.ai setting \(setting.key, privacy: .public): \(error.localizedDescription)")
+        }
+    }
+}
+
+/// The Duck.ai settings rows in Settings > AI Features.
+final class DuckAiSettingsModel: ObservableObject {
+
+    @Published private(set) var isAvailable = false
+    @Published private(set) var isFollowUpSuggestionsOn = DuckAiSetting.followUpSuggestions.defaultValue
+    @Published private(set) var isChatHistoryOn = DuckAiSetting.chatHistory.defaultValue
+    @Published private(set) var isApproximateLocationOn = DuckAiSetting.approximateLocation.defaultValue
+
+    private let store: DuckAiSettingsStore
+    private let historyCleaner: AIChatHistoryCleaning?
+    private let confirmDisableChatHistory: @MainActor () async -> Bool
+
+    init(store: DuckAiSettingsStore,
+         historyCleaner: AIChatHistoryCleaning?,
+         confirmDisableChatHistory: @escaping @MainActor () async -> Bool = DuckAiSettingsModel.presentDisableChatHistoryAlert) {
+        self.store = store
+        self.historyCleaner = historyCleaner
+        self.confirmDisableChatHistory = confirmDisableChatHistory
+    }
+
+    /// Called each time the page appears, so a change made in Duck.ai shows there.
+    func reload() {
+        isAvailable = store.isAvailable
+        isFollowUpSuggestionsOn = store.value(of: .followUpSuggestions)
+        isChatHistoryOn = store.value(of: .chatHistory)
+        isApproximateLocationOn = store.value(of: .approximateLocation)
+    }
+
+    func setFollowUpSuggestionsOn(_ isOn: Bool) {
+        store.set(isOn, for: .followUpSuggestions)
+        reload()
+    }
+
+    func setApproximateLocationOn(_ isOn: Bool) {
+        store.set(isOn, for: .approximateLocation)
+        reload()
+    }
+
+    /// Turning Chat History off deletes every Duck.ai chat, pinned ones included, so it asks first.
+    @MainActor
+    func setChatHistoryOn(_ isOn: Bool) async {
+        if !isOn {
+            guard await confirmDisableChatHistory() else { return }
+        }
+        store.set(isOn, for: .chatHistory)
+        reload()
+        if !isOn {
+            _ = await historyCleaner?.cleanAIChatHistory()
+        }
+    }
+
+    @MainActor
+    static func presentDisableChatHistoryAlert() async -> Bool {
+        let alert = NSAlert.disableChatHistoryConfirmation()
+        guard let window = NSApp.keyWindow else {
+            return await alert.runModal() == .OK
+        }
+        return await alert.beginSheetModal(for: window) == .OK
+    }
+}

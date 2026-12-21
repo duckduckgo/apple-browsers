@@ -48,8 +48,8 @@ struct UnifiedSuggestionsView: View {
             }
             fireLayer
         }
-        // UIKit already bounds this host with its keyboard layout guide. Keep container
-        // safe areas and the input-bar inset, without a second SwiftUI keyboard adjustment.
+        // Native bounds or scroll content clearance handle the keyboard. Keep container
+        // safe areas without a second SwiftUI keyboard adjustment.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .environment(\.followsNewTabPageTheme, usesSuggestionCardSurface)
     }
@@ -67,6 +67,7 @@ struct UnifiedSuggestionsView: View {
                 // Like the other focused content, dragging the Fire screen dismisses the keyboard.
                 .scrollDismissesKeyboardIfAvailable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .background(Color(designSystemColor: .background))
                 .opacity(showsFire ? 1 : 0)
                 .allowsHitTesting(showsFire)

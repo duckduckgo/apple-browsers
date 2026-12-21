@@ -62,6 +62,9 @@ protocol TabSwitcherChrome: AnyObject {
     func layout(addressBarPosition: AddressBarPosition,
                 interfaceMode: TabSwitcherViewController.InterfaceMode)
 
+    /// The detached swipe preview lacks the system insets provided during presentation.
+    func setSwipePreview(_ isPreview: Bool)
+
     /// Updates the bar contents for the current toolbar state.
     func update(state: TabSwitcherToolbarState,
                 tabsStyle: TabSwitcherViewController.TabsStyle,
@@ -96,6 +99,8 @@ protocol TabSwitcherChrome: AnyObject {
 
 extension TabSwitcherChrome {
     var topBarBottomOffset: CGFloat { 0 }
+
+    func setSwipePreview(_ isPreview: Bool) {}
 
     func trackScrollEdge(of scrollView: UIScrollView) {}
 }

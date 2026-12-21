@@ -44,6 +44,11 @@ public struct ClientToolCapability: Codable, Equatable, Sendable {
 
     public static let browserTools: [Self] = [.listOpenTabs, .switchToTab, .searchHistory, .readTabContent, .findInPage, .highlightInPage, .pinTab, .openTab, .closeTabs, .bookmarkTab, .searchDownloads, .searchBookmarks]
 
+    /// Exploration: native page control. Kept out of `browserTools` so pixels and the shared settings don't list them.
+    public static let captureTab = Self(canonicalName: "captureTab", version: 1)
+    public static let pageInput = Self(canonicalName: "pageInput", version: 1)
+    public static let pageControlTools: [Self] = [.captureTab, .pageInput]
+
     public init(name: String, version: Int) throws {
         try ClientToolWireValidation.validateIdentifier(name, maximumLength: ClientToolWireValidation.maximumCapabilityNameLength, field: "name")
         guard (1...ClientToolWireValidation.maximumCapabilityVersion).contains(version) else {

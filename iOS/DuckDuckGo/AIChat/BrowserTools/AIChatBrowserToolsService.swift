@@ -589,7 +589,7 @@ private final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
             .aiChatBrowserToolCloseTabs
         case .bookmarkTab:
             .aiChatBrowserToolBookmarkTab
-        case .featureEnabled, .highlightInPage, .pinTab, .requestAccess:
+        case .featureEnabled, .highlightInPage, .pinTab, .requestAccess, .captureTab, .pageInput:
             nil
         }
     }

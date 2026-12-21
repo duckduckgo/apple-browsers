@@ -741,6 +741,12 @@ public enum AIChatBrowserToolsSubfeature: String, Equatable, PrivacySubfeature {
     /// One prompt for the browser tools a chat expects to use, granted for that chat.
     /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1220527012152895
     case requestAccess
+
+    /// Exploration: captures the visible part of a tab as an image, for pages drawn on a canvas.
+    case captureTab
+
+    /// Exploration: sends native mouse, keyboard, paste and scroll input to a tab.
+    case pageInput
 }
 
 public enum HtmlNewTabPageSubfeature: String, Equatable, PrivacySubfeature {

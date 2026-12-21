@@ -657,6 +657,12 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218321368831117
     case aiChatBrowserToolRequestAccess
 
+    /// Gates the `captureTab` browser tool. Exploration of page control.
+    case aiChatBrowserToolCaptureTab
+
+    /// Gates the `pageInput` browser tool. Exploration of page control.
+    case aiChatBrowserToolPageInput
+
     /// Declared Age Range: age signal request
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
@@ -1136,6 +1142,10 @@ extension FeatureFlag: FeatureFlagDescribing {
 
         case .aiChatBrowserToolRequestAccess:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.requestAccess), category: .duckAI)
+        case .aiChatBrowserToolCaptureTab:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.captureTab), category: .duckAI)
+        case .aiChatBrowserToolPageInput:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.pageInput), category: .duckAI)
 
         case .declaredAgeRange:
             Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRange))

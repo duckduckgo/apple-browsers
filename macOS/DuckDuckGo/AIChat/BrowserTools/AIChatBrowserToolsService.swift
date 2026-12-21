@@ -66,7 +66,8 @@ final class AIChatBrowserToolsService {
         let configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger,
                                                             askToolNames: Set(tools.filter { $0.permissionMode == .ask }.map(\.name)),
                                                             hasSkillStore: skillStore != nil)
-        let catalog = BrowserToolCatalog(tools: tools, configuration: configuration)
+        let catalog = BrowserToolCatalog(tools: tools, configuration: configuration,
+                                         capabilities: ClientToolCapability.browserTools + [.loadUserSkill] + ClientToolCapability.pageControlTools)
         let permissions = BrowserToolSitePermissions(permissionManager: permissionManager)
         let clientToolPermissions = ClientToolPermissionCoordinator(permissions: permissions)
         let instrumentation = BrowserToolsPixelInstrumentation(pixelFiring: PixelKit.shared)
@@ -124,7 +125,9 @@ final class AIChatBrowserToolsService {
             CloseTabsBrowserTool(windowControllersManager: windowControllersManager),
             BookmarkTabBrowserTool(windowControllersManager: windowControllersManager, bookmarkManager: bookmarkManager),
             SearchDownloadsBrowserTool(),
-            SearchBookmarksBrowserTool(bookmarkManager: bookmarkManager)
+            SearchBookmarksBrowserTool(bookmarkManager: bookmarkManager),
+            CaptureTabBrowserTool(windowControllersManager: windowControllersManager),
+            PageInputBrowserTool(windowControllersManager: windowControllersManager)
         ]
         return browserActions + (skillStore.map { [LoadUserSkillBrowserTool(store: $0)] } ?? [])
     }
@@ -266,6 +269,8 @@ final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
         case .searchDownloads: .aiChatBrowserToolSearchDownloads
         case .searchBookmarks: .aiChatBrowserToolSearchBookmarks
         case .requestAccess: nil // Not a tool: see `isRequestAccessEnabled`.
+        case .captureTab: .aiChatBrowserToolCaptureTab
+        case .pageInput: .aiChatBrowserToolPageInput
         }
     }
 }

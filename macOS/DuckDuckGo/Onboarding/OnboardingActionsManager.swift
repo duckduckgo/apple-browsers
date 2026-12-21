@@ -637,6 +637,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @MainActor
     func setDownloadReason(_ reason: OnboardingDownloadReason) {
         onboardingSharedPixelHandler.fire(.downloadChoice(.clicked(.init(reason))))
+        segmentedExperimentMetrics.fireReasonSelected(reason)
         resumeStorage.downloadReason = reason.rawValue
         clearResumeStep()
         personalizationManager.applyDefaults(for: reason)
@@ -977,7 +978,7 @@ private extension OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value
     }
 }
 
-private extension OnboardingSharedPixelEvent.DownloadChoiceEvent.Value {
+extension OnboardingSharedPixelEvent.DownloadChoiceEvent.Value {
     init(_ reason: OnboardingDownloadReason) {
         switch reason {
         case .browserPrivately: self = .search

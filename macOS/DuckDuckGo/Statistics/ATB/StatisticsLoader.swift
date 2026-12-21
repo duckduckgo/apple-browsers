@@ -48,6 +48,9 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
     var isDuckAIRetentionRequestInProgress = false
     private let fireSearchExperimentPixels: () -> Void
     private let fireSearchOnlyExperimentPixels: () -> Void
+    private let fireSearchByReasonExperimentPixels: () -> Void
+    private let fireAppUseByReasonExperimentPixels: () -> Void
+    private let fireAIPromptByReasonExperimentPixels: () -> Void
     private let fireDuckAISearchExperimentPixels: () -> Void
     private let fireAppRetentionExperimentPixels: () -> Void
     private let fireNewAIPromptExperimentPixels: () -> Void
@@ -62,6 +65,9 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         fireAppRetentionExperimentPixels: @escaping () -> Void = PixelKit.fireAppRetentionExperimentPixels,
         fireSearchExperimentPixels: @escaping () -> Void = PixelKit.fireSearchExperimentPixels,
         fireSearchOnlyExperimentPixels: @escaping () -> Void = OnboardingSegmentedExperimentMetrics.live.fireSearchOnly,
+        fireSearchByReasonExperimentPixels: @escaping () -> Void = OnboardingSegmentedExperimentMetrics.live.fireSearch,
+        fireAppUseByReasonExperimentPixels: @escaping () -> Void = OnboardingSegmentedExperimentMetrics.live.fireAppUse,
+        fireAIPromptByReasonExperimentPixels: @escaping () -> Void = OnboardingSegmentedExperimentMetrics.live.fireAIPrompt,
         fireDuckAISearchExperimentPixels: @escaping () -> Void = {
             StatisticsLoader.fireSearchExperimentPixelsForDuckAIEligibleExperiments()
         },
@@ -77,6 +83,9 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         self.dockCustomization = dockCustomization
         self.fireSearchExperimentPixels = fireSearchExperimentPixels
         self.fireSearchOnlyExperimentPixels = fireSearchOnlyExperimentPixels
+        self.fireSearchByReasonExperimentPixels = fireSearchByReasonExperimentPixels
+        self.fireAppUseByReasonExperimentPixels = fireAppUseByReasonExperimentPixels
+        self.fireAIPromptByReasonExperimentPixels = fireAIPromptByReasonExperimentPixels
         self.fireDuckAISearchExperimentPixels = fireDuckAISearchExperimentPixels
         self.fireAppRetentionExperimentPixels = fireAppRetentionExperimentPixels
         self.fireNewAIPromptExperimentPixels = fireNewAIPromptExperimentPixels
@@ -129,6 +138,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
                 PixelKit.fire(GeneralPixel.serp, frequency: .dailyAndStandard)
                 PixelKit.fire(GeneralPixel.serpInitial, frequency: .uniqueByName)
                 self.fireSearchExperimentPixels()
+                self.fireSearchByReasonExperimentPixels()
                 self.fireSearchOnlyExperimentPixels()
                 if AppVersion.runType == .normal {
                     self.fireDailyOsVersionCounterPixel()
@@ -141,9 +151,11 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
             if !self.statisticsStore.isAppRetentionFiredToday {
                 self.refreshAppRetentionAtb(completion: completion)
                 self.fireAppRetentionExperimentPixels()
+                self.fireAppUseByReasonExperimentPixels()
                 self.appUseDaysExperimentMetric.recordAppUse()
             } else {
                 self.fireAppRetentionExperimentPixels()
+                self.fireAppUseByReasonExperimentPixels()
                 self.appUseDaysExperimentMetric.recordAppUse()
                 completion()
             }
@@ -165,6 +177,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
             }
             // Count Duck.ai prompts toward the search experiment metric.
             self.fireDuckAISearchExperimentPixels()
+            self.fireSearchByReasonExperimentPixels()
 
             self.refreshDuckAIRetentionAtb {
                 group.leave()
@@ -339,6 +352,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
     func refreshDuckAIRetentionAtb(completion: @escaping Completion = {}) {
         dispatchPrecondition(condition: .onQueue(.main))
         fireNewAIPromptExperimentPixels()
+        fireAIPromptByReasonExperimentPixels()
 
         guard !isDuckAIRetentionRequestInProgress else {
             completion()

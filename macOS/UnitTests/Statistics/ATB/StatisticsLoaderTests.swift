@@ -33,6 +33,10 @@ class StatisticsLoaderTests: XCTestCase {
     private var fireSearchExperimentPixelsCalled = false
     private var fireDuckAISearchExperimentPixelsCalled = false
     private var fireSearchOnlyExperimentPixelsCallCount = 0
+    private var fireSearchByReasonExperimentPixelsCallCount = 0
+    private var fireAppUseByReasonExperimentPixelsCallCount = 0
+    private var fireAppRetentionExperimentPixelsCallCount = 0
+    private var fireAIPromptByReasonExperimentPixelsCallCount = 0
     private var fireNewAIPromptExperimentPixelsCalled = false
     private var appUseDaysExperimentMetric: AppUseDaysExperimentMetricMock!
     var pixelKit: PixelKit! = PixelKit(dryRun: true,
@@ -50,9 +54,15 @@ class StatisticsLoaderTests: XCTestCase {
         testee = StatisticsLoader(statisticsStore: mockStatisticsStore,
                                   attributionPixelHandler: mockAttributionsPixelHandler,
                                   dockCustomization: DockCustomizerMock(),
-                                  fireAppRetentionExperimentPixels: { self.fireAppRetentionExperimentPixelsCalled = true },
+                                  fireAppRetentionExperimentPixels: {
+                                      self.fireAppRetentionExperimentPixelsCalled = true
+                                      self.fireAppRetentionExperimentPixelsCallCount += 1
+                                  },
                                   fireSearchExperimentPixels: { self.fireSearchExperimentPixelsCalled = true },
                                   fireSearchOnlyExperimentPixels: { self.fireSearchOnlyExperimentPixelsCallCount += 1 },
+                                  fireSearchByReasonExperimentPixels: { self.fireSearchByReasonExperimentPixelsCallCount += 1 },
+                                  fireAppUseByReasonExperimentPixels: { self.fireAppUseByReasonExperimentPixelsCallCount += 1 },
+                                  fireAIPromptByReasonExperimentPixels: { self.fireAIPromptByReasonExperimentPixelsCallCount += 1 },
                                   fireDuckAISearchExperimentPixels: { self.fireDuckAISearchExperimentPixelsCalled = true },
                                   fireNewAIPromptExperimentPixels: { self.fireNewAIPromptExperimentPixelsCalled = true },
                                   appUseDaysExperimentMetric: appUseDaysExperimentMetric)
@@ -69,6 +79,10 @@ class StatisticsLoaderTests: XCTestCase {
         fireSearchExperimentPixelsCalled = false
         fireDuckAISearchExperimentPixelsCalled = false
         fireSearchOnlyExperimentPixelsCallCount = 0
+        fireSearchByReasonExperimentPixelsCallCount = 0
+        fireAppUseByReasonExperimentPixelsCallCount = 0
+        fireAppRetentionExperimentPixelsCallCount = 0
+        fireAIPromptByReasonExperimentPixelsCallCount = 0
         fireNewAIPromptExperimentPixelsCalled = false
         pixelKit = nil
     }
@@ -662,6 +676,57 @@ class StatisticsLoaderTests: XCTestCase {
         waitForExpectations(timeout: 1, handler: nil)
 
         XCTAssertTrue(fireDuckAISearchExperimentPixelsCalled)
+        XCTAssertEqual(fireSearchOnlyExperimentPixelsCallCount, 0)
+    }
+
+    func testWhenSearchNavigation_ThenPerReasonSearchFiredOnce_AndAppUseAlongsideTheDefault() {
+        mockStatisticsStore.atb = "atb"
+        mockStatisticsStore.searchRetentionAtb = "searchRetentionAtb"
+        loadSuccessfulUpdateAtbStub()
+
+        let expect = expectation(description: #function)
+        testee.refreshRetentionAtbOnNavigation(isSearch: true, isDuckAI: false) {
+            expect.fulfill()
+        }
+        waitForExpectations(timeout: 1, handler: nil)
+
+        XCTAssertEqual(fireSearchByReasonExperimentPixelsCallCount, 1)
+        XCTAssertGreaterThan(fireAppRetentionExperimentPixelsCallCount, 0)
+        XCTAssertEqual(fireAppUseByReasonExperimentPixelsCallCount, fireAppRetentionExperimentPixelsCallCount)
+        XCTAssertEqual(fireAIPromptByReasonExperimentPixelsCallCount, 0)
+    }
+
+    func testWhenNonSearchNavigation_ThenPerReasonAppUseFired_AndNoPerReasonSearch() {
+        mockStatisticsStore.atb = "atb"
+        mockStatisticsStore.appRetentionAtb = "appRetentionAtb"
+        loadSuccessfulUpdateAtbStub()
+
+        let expect = expectation(description: #function)
+        testee.refreshRetentionAtbOnNavigation(isSearch: false, isDuckAI: false) {
+            expect.fulfill()
+        }
+        waitForExpectations(timeout: 1, handler: nil)
+
+        XCTAssertEqual(fireAppUseByReasonExperimentPixelsCallCount, 1)
+        XCTAssertEqual(fireAppRetentionExperimentPixelsCallCount, 1)
+        XCTAssertEqual(fireSearchByReasonExperimentPixelsCallCount, 0)
+        XCTAssertEqual(fireSearchOnlyExperimentPixelsCallCount, 0)
+    }
+
+    func testWhenDuckAIPromptSubmitted_ThenPerReasonSearchAndAIPromptFiredOnce() {
+        mockStatisticsStore.atb = "atb"
+        mockStatisticsStore.searchRetentionAtb = "searchRetentionAtb"
+        mockStatisticsStore.duckAIRetentionAtb = "duckAIRetentionAtb"
+        loadSuccessfulUpdateAtbStub()
+
+        let expect = expectation(description: #function)
+        testee.refreshRetentionAtbOnDuckAiPromptSubmition {
+            expect.fulfill()
+        }
+        waitForExpectations(timeout: 1, handler: nil)
+
+        XCTAssertEqual(fireSearchByReasonExperimentPixelsCallCount, 1)
+        XCTAssertEqual(fireAIPromptByReasonExperimentPixelsCallCount, 1)
         XCTAssertEqual(fireSearchOnlyExperimentPixelsCallCount, 0)
     }
 

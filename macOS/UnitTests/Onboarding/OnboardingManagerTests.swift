@@ -100,6 +100,7 @@ class OnboardingManagerTests: XCTestCase {
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics(
+                downloadReason: { nil },
                 fireExperimentPixel: { [unowned self] _, metric, _, _ in self.segmentedExperimentMetricsFired.append(metric) },
                 fireExperimentPixelIfThresholdReached: { _, _, _, _ in }
             ),
@@ -705,6 +706,14 @@ class OnboardingManagerTests: XCTestCase {
         manager.goToAddressBar()
 
         XCTAssertEqual(segmentedExperimentMetricsFired, ["onboarding_completed"])
+    }
+
+    @MainActor
+    func testSetDownloadReason_FiresSegmentedExperimentSelectedMetricForThePickedReason() {
+        manager.setDownloadReason(.noAI)
+        manager.setDownloadReason(.blockAds)
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["download_reason_selected_no-ai", "download_reason_selected_ad-blocking"])
     }
 
     func testChromeExtensionInstallEngagePixelFiredAndExtensionInstallCalled_WhenChromeExtensionInstalled() async {

@@ -86,7 +86,6 @@ public struct ScanQRCodeView: View {
                 .accessibilityIdentifier("SyncEnterCodeTab")
         }
         .pickerStyle(.segmented)
-        .accessibilityIdentifier("SyncScanCodeTabs")
         .fixedSize(horizontal: true, vertical: false)
     }
 

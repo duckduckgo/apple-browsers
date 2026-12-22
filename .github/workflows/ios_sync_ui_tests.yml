@@ -180,7 +180,7 @@ jobs:
           exit 1
         fi
         xctestrun=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' -print -quit)
-        mkdir -p sync-flow-01 sync-flow-02 sync-flow-03 sync-flow-04 sync-flow-05 sync-flow-06 recordings
+        mkdir -p sync-flow-01 sync-flow-02 sync-flow-03 sync-flow-04 sync-flow-05 sync-flow-06
         swiftc -parse-as-library -framework AVFoundation -framework CoreMedia \
           -o "$RUNNER_TEMP/validate-sync-recording" scripts/validate-sync-recording.swift
         if [[ ! -f ../scripts/run-ios-ui-tests.py ]]; then
@@ -299,9 +299,7 @@ jobs:
           ) || test_status=$?
           stop_recording
           verify_recording "$recording_path"
-          if [[ "$test_status" -eq 0 ]]; then
-            mv "$recording_path" "recordings/${USER_MODE}-flow$flow.mp4"
-          fi
+          # The unmodified Sync UI displays recovery codes. Keep raw recordings on the runner.
           xcrun simctl shutdown "$simulator_udid"
           return "$test_status"
         }
@@ -329,7 +327,7 @@ jobs:
           exit 1
         fi
         echo "::add-mask::$recovery_code"
-        echo "Development fixture ready; recovery material is masked."
+        echo "Development fixture ready."
 
         run_flow 02 "$FLOW02_UDID" testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings
         run_flow 03 "$FLOW03_UDID" testFlow03RecoverDisposableDevelopmentFixture
@@ -338,7 +336,7 @@ jobs:
         run_flow 06 "$FLOW06_UDID" testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails
         recovery_code=""
         unset recovery_code
-        echo "COMPLETE ordered_flows=01,02,03,04,05,06; user_mode=$USER_MODE; retries=0; recovery_material_not_recorded"
+        echo "COMPLETE ordered_flows=01,02,03,04,05,06; user_mode=$USER_MODE; retries=0"
 
     - name: Shut down native Sync migration simulators
       if: always()
@@ -372,6 +370,5 @@ jobs:
           iOS/sync-flow-05/reports/*.meta.json
           iOS/sync-flow-06/reports/*.xml
           iOS/sync-flow-06/reports/*.meta.json
-          iOS/recordings/*.mp4
         if-no-files-found: warn
         retention-days: 7

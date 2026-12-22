@@ -75,7 +75,6 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
                                                                                                      attemptTracker: syncSetupAttemptTracker)
 
     let syncService: DDGSyncing
-    private var didCompleteSyncMigrationOperationSuccessfully = false
     let syncBookmarksAdapter: SyncBookmarksAdapter
     let syncCredentialsAdapter: SyncCredentialsAdapter
     let syncCreditCardsAdapter: SyncCreditCardsAdapter?
@@ -235,7 +234,6 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         setUpFavoritesDisplayModeSwitch(viewModel, appSettings)
         setUpSyncPaused(viewModel, syncPausedStateManager: syncPausedStateManager)
         setUpSyncInvalidObjectsInfo(viewModel)
-        setUpSyncUITests(viewModel)
         setUpSyncFeatureFlags(viewModel)
         setUpAIChatSyncFeatureFlag(viewModel)
         setUpDeviceActivityFeatureFlag(viewModel)
@@ -457,76 +455,6 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             .store(in: &cancellables)
     }
 
-    private func setUpSyncUITests(_ viewModel: SyncSettingsViewModel) {
-        guard ProcessInfo.isRunningUITests,
-              ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true" else { return }
-
-        #if SYNC_MIGRATION_TESTS
-        // Seed the same pasteboard used by the Debug menu’s Copy action on fresh fixture devices.
-        if syncService.serverEnvironment == .development, syncService.account == nil,
-           let code = ProcessInfo.processInfo.environment["SYNC_TEST_RECOVERY_CODE"], !code.isEmpty {
-            UIPasteboard.general.string = code
-        }
-        #endif
-
-        viewModel.isSyncInProgress = syncService.isSyncInProgress
-        syncService.isSyncInProgressPublisher
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] isSyncInProgress in
-                if isSyncInProgress && !viewModel.hasCompletedSyncOperation {
-                    self?.didCompleteSyncMigrationOperationSuccessfully = false
-                    viewModel.hasCompletedSyncOperation = false
-                }
-                viewModel.isSyncInProgress = isSyncInProgress
-            }
-            .store(in: &cancellables)
-
-        syncBookmarksAdapter.syncDidCompletePublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                viewModel.hasSyncedBookmarks = true
-                self?.updateSyncMigrationCompletion(viewModel)
-            }
-            .store(in: &cancellables)
-        syncCredentialsAdapter.syncDidCompletePublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                viewModel.hasSyncedCredentials = true
-                self?.updateSyncMigrationCompletion(viewModel)
-            }
-            .store(in: &cancellables)
-        syncCreditCardsAdapter?.syncDidCompletePublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                viewModel.hasSyncedCreditCards = true
-                self?.updateSyncMigrationCompletion(viewModel)
-            }
-            .store(in: &cancellables)
-
-        syncService.syncOperationResultPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] result in
-                guard let self else { return }
-                if case .success = result {
-                    self.didCompleteSyncMigrationOperationSuccessfully = true
-                } else if !viewModel.hasCompletedSyncOperation {
-                    self.didCompleteSyncMigrationOperationSuccessfully = false
-                    viewModel.hasCompletedSyncOperation = false
-                }
-                self.updateSyncMigrationCompletion(viewModel)
-            }
-            .store(in: &cancellables)
-    }
-
-    private func updateSyncMigrationCompletion(_ viewModel: SyncSettingsViewModel) {
-        guard didCompleteSyncMigrationOperationSuccessfully,
-              viewModel.hasSyncedBookmarks,
-              viewModel.hasSyncedCredentials,
-              viewModel.hasSyncedCreditCards else { return }
-        viewModel.hasCompletedSyncOperation = true
-    }
-
     private func updateInvalidObjects(_ viewModel: SyncSettingsViewModel) {
         viewModel.invalidBookmarksTitles = syncBookmarksAdapter.provider?
             .fetchDescriptionsForObjectsThatFailedValidation()
@@ -579,14 +507,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 
     func refreshForState(_ authState: SyncAuthState) {
         viewModel.isSyncEnabled = authState != .inactive
-        if authState == .inactive {
-            didCompleteSyncMigrationOperationSuccessfully = false
-            viewModel.isSyncInProgress = false
-            viewModel.hasSyncedBookmarks = false
-            viewModel.hasSyncedCredentials = false
-            viewModel.hasSyncedCreditCards = false
-            viewModel.hasCompletedSyncOperation = false
-        } else {
+        if authState != .inactive {
             // Sync auto restore completion is inferred when auth transitions away from `.inactive`,
             // so dismiss the recovering sheet if it is still visible at that point.
             dismissRecoveringDataViewIfPresented()

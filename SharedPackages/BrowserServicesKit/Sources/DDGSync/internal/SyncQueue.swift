@@ -60,7 +60,6 @@ final class SyncQueue {
     let storage: SecureStoring
     let isSyncInProgressPublisher: AnyPublisher<Bool, Never>
     let syncDidFinishPublisher: AnyPublisher<Result<Void, Error>, Never>
-    let syncOperationResultPublisher: AnyPublisher<Result<Void, Error>, Never>
     let syncHTTPRequestErrorPublisher: AnyPublisher<Error, Never>
     let crypter: Crypting
     let requestMaker: SyncRequestMaking
@@ -90,7 +89,6 @@ final class SyncQueue {
         self.crypter = crypter
         requestMaker = SyncRequestMaker(storage: storage, api: api, endpoints: endpoints, payloadCompressor: payloadCompressor)
         syncDidFinishPublisher = syncDidFinishSubject.eraseToAnyPublisher()
-        syncOperationResultPublisher = syncOperationResultSubject.eraseToAnyPublisher()
         syncHTTPRequestErrorPublisher = syncHTTPRequestErrorSubject.eraseToAnyPublisher()
         isSyncInProgressPublisher = Publishers
             .Merge(syncDidStartSubject.map({ true }), syncDidFinishSubject.map({ _ in false }))
@@ -166,23 +164,11 @@ final class SyncQueue {
         operation.didStart = { [weak self] in
             self?.syncDidStartSubject.send(())
         }
-        var wasCancelled = false
-        operation.didCancel = { [weak self] in
-            wasCancelled = true
-            self?.syncOperationResultSubject.send(.failure(CancellationError()))
-        }
         operation.didFinish = { [weak self] error in
             if let error {
                 self?.syncDidFinishSubject.send(.failure(error))
             } else {
                 self?.syncDidFinishSubject.send(.success(()))
-            }
-            if !wasCancelled {
-                if let error {
-                    self?.syncOperationResultSubject.send(.failure(error))
-                } else {
-                    self?.syncOperationResultSubject.send(.success(()))
-                }
             }
         }
         operation.didReceiveHTTPRequestError = { [weak self] error in
@@ -201,7 +187,6 @@ final class SyncQueue {
     }()
 
     private let syncDidFinishSubject = PassthroughSubject<Result<Void, Error>, Never>()
-    private let syncOperationResultSubject = PassthroughSubject<Result<Void, Error>, Never>()
     private let syncDidStartSubject = PassthroughSubject<Void, Never>()
     private let syncHTTPRequestErrorSubject = PassthroughSubject<Error, Never>()
 }

@@ -227,11 +227,6 @@ public class SyncSettingsViewModel: ObservableObject {
     @Published public var isFaviconsFetchingEnabled = false
     @Published public var isUnifiedFavoritesEnabled = true
     @Published public var isSyncingDevices = false
-    @Published public var isSyncInProgress = false
-    @Published public var hasSyncedBookmarks = false
-    @Published public var hasSyncedCredentials = false
-    @Published public var hasSyncedCreditCards = false
-    @Published public var hasCompletedSyncOperation = false
     @Published public var isSyncPaused = false
     @Published public var isSyncBookmarksPaused = false
     @Published public var isSyncCredentialsPaused = false

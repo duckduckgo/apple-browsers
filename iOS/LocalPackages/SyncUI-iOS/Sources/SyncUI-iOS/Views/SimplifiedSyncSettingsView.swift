@@ -194,28 +194,10 @@ extension SimplifiedSyncSettingsView {
 
     @ViewBuilder
     var syncStatusIndicator: some View {
-        let indicator = StatusIndicatorView(
+        StatusIndicatorView(
             status: model.isSyncEnabled ? .on : .off,
             text: model.isSyncEnabled ? UserText.simplifiedSyncStatusOn : UserText.simplifiedSyncStatusOff
         )
-
-        if ProcessInfo.processInfo.arguments.contains("isRunningUITests"),
-           ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true" {
-            indicator
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("SyncMigrationSyncStatus")
-                .accessibilityValue(syncMigrationStatusValue)
-        } else {
-            indicator
-        }
-    }
-
-    private var syncMigrationStatusValue: String {
-        guard model.isSyncEnabled else { return "disabled" }
-        if model.isSyncInProgress { return "enabled-syncing" }
-        let hasCompletedMigrationTransfer = model.hasCompletedSyncOperation &&
-            model.hasSyncedBookmarks && model.hasSyncedCredentials && model.hasSyncedCreditCards
-        return hasCompletedMigrationTransfer ? "enabled-complete" : "enabled-idle"
     }
 
     @ViewBuilder
@@ -498,9 +480,7 @@ extension SimplifiedSyncSettingsView {
                 }
             }
             .transition(.opacity)
-            #if !SYNC_MIGRATION_TESTS
-            .accessibility(identifier: "device")
-            #endif
+            .accessibilityIdentifier(device.isThisDevice ? "SyncDeviceRow.ThisDevice" : "device")
             .background(
                 NavigationLink(isActive: manageDeviceBinding(for: device)) {
                     ManageDeviceView(model: model, device: device)
@@ -509,9 +489,7 @@ extension SimplifiedSyncSettingsView {
                 }
                 .accessibilityHidden(true)
             )
-            #if SYNC_MIGRATION_TESTS
-            .accessibilityIdentifier(device.isThisDevice ? "SyncDeviceRow.ThisDevice" : "device")
-            #endif
+
         }
     }
 
@@ -623,7 +601,6 @@ extension SimplifiedSyncSettingsView {
                         .foregroundColor(Color(designSystemColor: .icons))
                 }
             }
-            .accessibilityIdentifier("SyncCopyRecoveryCodeButton")
         } header: {
             Text(UserText.recoverySectionHeader)
         } footer: {

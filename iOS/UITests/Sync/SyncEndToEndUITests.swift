@@ -89,12 +89,6 @@ final class SyncEndToEndUITests: UITestCase {
         false
     }
 
-    override var additionalLaunchEnvironment: [String: String] {
-        var environment = ["SYNC_TEST_ENABLE_MIGRATION_FLOWS": "true"]
-        environment["SYNC_TEST_RECOVERY_CODE"] = fixtureCode
-        return environment
-    }
-
     func testFlow01CreateDevelopmentAccountAndVerifyPersistence() throws {
         executionTimeAllowance = 600
 
@@ -111,15 +105,13 @@ final class SyncEndToEndUITests: UITestCase {
 
     func testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings() throws {
         executionTimeAllowance = 600
-        guard fixtureCode != nil else {
+        guard let fixtureCode else {
             throw XCTSkip("Flow 02 login requires its explicit disposable-fixture opt-in.")
         }
 
-        openSyncSettings()
+        openSyncSettings(copyingFixtureCode: fixtureCode)
         assertDevelopmentAndSignedOut()
-        guard logInUsingCopiedRecoveryCode(waitForTransferCompletion: false, failOnPreservedSession: true) else { return }
-
-        assertDevelopmentAndSyncEnabled()
+        guard logInUsingCopiedRecoveryCode(failOnPreservedSession: true) else { return }
         logOutOfSyncPreservingServerData()
     }
 
@@ -151,7 +143,7 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     func testFlow04SyncDataSetup() throws {
-        guard fixtureCode != nil, allowsOwnedLocalCleanup else {
+        guard let fixtureCode, allowsOwnedLocalCleanup else {
             XCTFail("Flow 04 requires its Development fixture and explicit local-cleanup opt-in.")
             throw XCTSkip("Flow 04 is not armed for its fresh-device local fixture lifecycle.")
         }
@@ -160,7 +152,7 @@ final class SyncEndToEndUITests: UITestCase {
         try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
         try prepareFlow04LocalSyncDataFixture()
-        openSyncSettings()
+        openSyncSettings(copyingFixtureCode: fixtureCode)
         assertDevelopmentAndSignedOut()
         guard logInUsingCopiedRecoveryCode() else { return }
         logOutOfSyncPreservingServerData()
@@ -169,12 +161,12 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     func testFlow05SyncDataCheck() throws {
-        guard fixtureCode != nil else {
+        guard let fixtureCode else {
             throw XCTSkip("Flow 05 requires its ordered Development transfer fixture opt-in.")
         }
         executionTimeAllowance = 600
         assertFlow05TargetStartsWithoutSyncData()
-        openSyncSettings()
+        openSyncSettings(copyingFixtureCode: fixtureCode)
         assertDevelopmentAndSignedOut()
         guard logInUsingCopiedRecoveryCode() else { return }
         assertFlow05SyncedData()
@@ -209,7 +201,6 @@ final class SyncEndToEndUITests: UITestCase {
         authenticateForSyncIfNeeded(required: true, file: file, line: line)
 
         XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
-        assertRecoveryCodeIsMasked()
         copyRecoveryCodeFromSuccessScreen(file: file, line: line)
         app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app, file: file, line: line)
         assertDevelopmentAndSyncEnabled(file: file, line: line)
@@ -258,15 +249,15 @@ final class SyncEndToEndUITests: UITestCase {
             "Refusing a Sync account operation unless the app confirms the Development server.", file: file, line: line)
     }
 
+    private var thisDeviceRows: XCUIElementQuery {
+        // The background navigation link exposes an unlabeled duplicate with this identifier.
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label != %@", "SyncDeviceRow.ThisDevice", ""))
+    }
+
     private func assertDevelopmentAndSyncEnabled(file: StaticString = #filePath, line: UInt = #line) {
         assertDevelopment(file: file, line: line)
-        let status = app.descendants(matching: .any)["SyncMigrationSyncStatus"]
-        XCTAssertTrue(status.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
-        XCTAssertTrue(
-            status.wait(for: NSPredicate(format: "value BEGINSWITH %@", "enabled-"), timeout: UITestTimeouts.navigation),
-            "Expected the Development Sync settings to show this device as signed in.",
-            file: file,
-            line: line)
+        XCTAssertTrue(thisDeviceRows.firstMatch.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
+        XCTAssertEqual(thisDeviceRows.count, 1, "Expected one signed-in device marked as this device.", file: file, line: line)
     }
 
     private func pasteCodeOnConnectScreen(file: StaticString = #filePath, line: UInt = #line) {
@@ -287,7 +278,6 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     private func logInUsingCopiedRecoveryCode(
-        waitForTransferCompletion: Bool = true,
         failOnPreservedSession: Bool = false,
         file: StaticString = #filePath,
         line: UInt = #line
@@ -305,20 +295,8 @@ final class SyncEndToEndUITests: UITestCase {
         pasteCodeOnConnectScreen(file: file, line: line)
         XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app, file: file, line: line)
-        if waitForTransferCompletion {
-            waitForSyncToComplete(file: file, line: line)
-        }
+        assertDevelopmentAndSyncEnabled(file: file, line: line)
         return true
-    }
-
-    private func waitForSyncToComplete(file: StaticString = #filePath, line: UInt = #line) {
-        let status = app.descendants(matching: .any)["SyncMigrationSyncStatus"]
-        XCTAssertTrue(status.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
-        XCTAssertTrue(
-            status.wait(for: NSPredicate(format: "value == %@", "enabled-complete"), timeout: 120),
-            "Sync did not finish its first transfer before the flow continued.",
-            file: file,
-            line: line)
     }
 
     private func copyRecoveryCodeFromSuccessScreen(file: StaticString = #filePath, line: UInt = #line) {
@@ -328,18 +306,8 @@ final class SyncEndToEndUITests: UITestCase {
         authenticateForSyncIfNeeded(file: file, line: line)
     }
 
-    private func assertRecoveryCodeIsMasked(file: StaticString = #filePath, line: UInt = #line) {
-        let displayedRecoveryCode = app.staticTexts["SyncRecoveryCodeValue"]
-        XCTAssertTrue(displayedRecoveryCode.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
-        let recoveryCodeIsMasked = displayedRecoveryCode.label == String(repeating: "•", count: 12)
-        XCTAssertTrue(recoveryCodeIsMasked, "The test account's recovery code must remain masked.", file: file, line: line)
-    }
-
     private func logOutOfSyncPreservingServerData(file: StaticString = #filePath, line: UInt = #line) {
         assertDevelopment(file: file, line: line)
-        // The background navigation link exposes an unlabeled duplicate with this identifier.
-        let thisDeviceRows = app.buttons.matching(
-            NSPredicate(format: "identifier == %@ AND label != %@", "SyncDeviceRow.ThisDevice", ""))
         let thisDevice = thisDeviceRows.firstMatch
         guard thisDevice.waitForExistence(timeout: UITestTimeouts.navigation),
               thisDeviceRows.count == 1 else {
@@ -372,13 +340,38 @@ final class SyncEndToEndUITests: UITestCase {
         assertDevelopmentAndSignedOut(file: file, line: line)
     }
 
-    private func openSyncSettings(file: StaticString = #filePath, line: UInt = #line) {
+    private func openSyncSettings(copyingFixtureCode code: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         app.openBrowsingMenuItem("Browser.Menu.Settings", file: file, line: line)
         let settings = app.descendants(matching: .any)["Settings.List.Main"]
         XCTAssertTrue(settings.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
+        if let code {
+            copyFixtureCodeFromSettings(code, settings: settings, file: file, line: line)
+        }
         let sync = app.descendants(matching: .any)["Settings.Main.Sync"]
-        settings.swipeUpToReveal(sync, timeout: UITestTimeouts.navigation, file: file, line: line)
+        settings.scrollVerticallyToReveal(sync, file: file, line: line)
         sync.tapWhenHittable(in: app, file: file, line: line)
+    }
+
+    private func copyFixtureCodeFromSettings(_ code: String, settings: XCUIElement, file: StaticString, line: UInt) {
+        let options = app.buttons["Settings.Debug.AllOptions"]
+        settings.swipeUpToReveal(options, timeout: UITestTimeouts.navigation, file: file, line: line)
+        options.tapWhenHittable(in: app, file: file, line: line)
+
+        let debug = app.descendants(matching: .any)["Debug.List"]
+        let sync = debug.descendants(matching: .any)["Debug.Screen.Sync"]
+        debug.swipeUpToReveal(sync, timeout: UITestTimeouts.navigation, file: file, line: line)
+        sync.tapWhenHittable(in: app, file: file, line: line)
+        let copy = app.cells["Debug.Sync.CopyRecoveryCode"]
+        app.tables.firstMatch.swipeUpToReveal(copy, timeout: UITestTimeouts.navigation, file: file, line: line)
+        copy.tapWhenHittable(in: app, file: file, line: line)
+
+        let alert = app.alerts.firstMatch
+        alert.textFields["Debug.Sync.RecoveryCode"].enterText(code, file: file, line: line)
+        alert.buttons["Debug.Sync.ConfirmCopy"].tapWhenHittable(in: app, file: file, line: line)
+        let back = app.navigationBars.buttons["BackButton"].firstMatch
+        back.tapWhenHittable(in: app, file: file, line: line)
+        XCTAssertTrue(debug.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
+        back.tapWhenHittable(in: app, file: file, line: line)
     }
 
     private func authenticateForSyncIfNeeded(
@@ -774,7 +767,6 @@ final class SyncEndToEndUITests: UITestCase {
     /// assertions present in Maestro Flow 05 and Flow 04's own uploaded fixture records.
     func assertFlow05SyncedData(file: StaticString = #filePath, line: UInt = #line) {
         assertDevelopment(file: file, line: line)
-        waitForSyncToComplete(file: file, line: line)
         enableUnifiedFavoritesForSync(file: file, line: line)
         relaunchAppPreservingState(file: file, line: line)
         dismissMissingIconsPromptIfPresent()

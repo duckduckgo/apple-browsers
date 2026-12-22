@@ -32,13 +32,8 @@ public class DDGSync: DDGSyncing {
     public static let bundle = Bundle.module
 
     @Published public private(set) var featureFlags: SyncFeatureFlags = .all
-    private let syncOperationResultSubject = PassthroughSubject<Result<Void, Error>, Never>()
     public var featureFlagsPublisher: AnyPublisher<SyncFeatureFlags, Never> {
         $featureFlags.eraseToAnyPublisher()
-    }
-
-    public var syncOperationResultPublisher: AnyPublisher<Result<Void, Error>, Never> {
-        syncOperationResultSubject.eraseToAnyPublisher()
     }
 
     public enum Constants {
@@ -878,11 +873,6 @@ public class DDGSync: DDGSyncing {
                 self?.syncDailyStats.onSyncFinished(with: syncError)
             })
 
-        syncOperationResultCancellable = syncQueue.syncOperationResultPublisher
-            .sink { [weak self] result in
-                self?.syncOperationResultSubject.send(result)
-            }
-
         startSyncCancellable = dependencies.scheduler.startSyncPublisher
             .sink { [weak self] in
                 self?.syncQueue?.startSync()
@@ -1140,7 +1130,6 @@ public class DDGSync: DDGSyncing {
     private var syncQueue: SyncQueue?
     private var syncQueueCancellable: AnyCancellable?
     private var syncDidFinishCancellable: AnyCancellable?
-    private var syncOperationResultCancellable: AnyCancellable?
     private var syncQueueRequestErrorCancellable: AnyCancellable?
     private let deviceInfoUpdateState = DeviceInfoUpdateState()
     private var auditLogPoller: AuditLogPoller?

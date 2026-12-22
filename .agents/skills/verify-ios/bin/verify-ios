@@ -82,6 +82,7 @@ def build_parser():
     a.add_argument("--timeout", type=float, default=5)
     a = sp.add_parser("tap")
     a.add_argument("locator")
+    a.add_argument("--at", help="x,y inside the element, each 0-1 from its top left (default: its centre)")
     a = sp.add_parser("long-press")
     a.add_argument("locator")
     a.add_argument("--ms", type=int, default=800)
@@ -218,7 +219,7 @@ def run_command(args):
     if c == "wait":
         return d.wait(args.locator, args.state, args.timeout)
     if c == "tap":
-        return d.tap(args.locator)
+        return d.tap(args.locator, [float(v) for v in args.at.split(",")] if args.at else None)
     if c == "long-press":
         return d.long_press(args.locator, args.ms)
     if c == "type":

@@ -18,7 +18,7 @@
 //
 
 import XCTest
-@testable import Core
+import AppRouting
 @testable import DuckDuckGo
 
 final class DuckAIVoiceControlWidgetTests: XCTestCase {

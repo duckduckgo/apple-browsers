@@ -247,8 +247,8 @@ class XCUITestRunner:
         return self.act({"op": "wait", "sel": sel, "timeout": timeout, "state": state}, timeout=timeout + 60)
 
     # act -----------------------------------------------------------------------
-    def tap(self, sel):
-        return self.act({"op": "tap", "sel": sel})
+    def tap(self, sel, at=None):
+        return self.act({"op": "tap", "sel": sel} | ({"at": list(at)} if at else {}))
 
     def long_press(self, sel, ms=800):
         return self.act({"op": "longpress", "sel": sel, "ms": ms})

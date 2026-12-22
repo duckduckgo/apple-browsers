@@ -24,7 +24,7 @@ import Common
 import ConcurrencyExtensions
 import DesignResourcesKitIcons
 import FoundationExtensions
-import Core
+import BrowserPrivacy
 import os.log
 import PrivacyConfig
 import UIKit
@@ -175,7 +175,7 @@ final class AIChatContextualSheetCoordinator {
 
     private var floatingChipsCancellable: AnyCancellable?
     private let floatingUIManager: FloatingUIManaging
-    private var areFloatingSuggestionsVisible = false
+    private var floatingSuggestionsScope: ResolvePageSuggestionsInput.Scope?
 
     /// Session timer for auto-resetting the chat after inactivity
     private var sessionTimer: AIChatSessionTimer?
@@ -323,7 +323,9 @@ final class AIChatContextualSheetCoordinator {
         )
         self.floatingInputFeature = floatingInputFeature
         self.isPad = isPad
-        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger,
+                                                                        aiChatSettings: aiChatSettings,
+                                                                        unifiedToggleInputFeature: unifiedToggleInputFeature)
         self.pageContextHandler = pageContextHandler
         self.tabURLPublishers = tabURLPublishers
         self.isFireTab = isFireTab
@@ -346,6 +348,7 @@ final class AIChatContextualSheetCoordinator {
         )
         self.sessionState.updateUnifiedToggleInputActive(isWebUTIEnabled, isImmediateContextual: isImmediateContextualUTIEnabled)
         self.sessionState.inputAttachmentCount = { [weak self] in self?.persistentUTIHost?.attachmentCount ?? 0 }
+        self.sessionState.inputSingleImageAttachmentID = { [weak self] in self?.persistentUTIHost?.singleImageAttachmentID }
         self.sessionState.inputHasAttachedTabs = { [weak self] in self?.persistentUTIHost?.hasAttachedTabs ?? false }
         self.sessionEffectCancellable = self.sessionState.effects
             .sink { [weak self] effect in
@@ -554,7 +557,7 @@ final class AIChatContextualSheetCoordinator {
                     // Loader alone while suggestions resolve. Passing the actions through here would
                     // flash the placeholder "Ask about page" chip beside it, then replace it.
                     floatingInput.showSuggestionsLoading()
-                    self?.areFloatingSuggestionsVisible = false
+                    self?.floatingSuggestionsScope = nil
                     return
                 }
 
@@ -571,8 +574,9 @@ final class AIChatContextualSheetCoordinator {
                 chips.updateSuggestionsLoading(false)
                 floatingInput.showChipsIfNeeded()
 
-                let suggestionsAreVisible = !content.suggestions.isEmpty
-                if suggestionsAreVisible, self?.areFloatingSuggestionsVisible != true {
+                let visibleScope = content.suggestions.isEmpty ? nil : content.suggestionsScope
+                let isFirstImageAppearance = visibleScope == .image && self?.floatingSuggestionsScope != .image
+                if let visibleScope, self?.floatingSuggestionsScope == nil || isFirstImageAppearance {
                     self?.pixelHandler.fireSuggestionsViewed(
                         isSmart: content.suggestionsAreSmart,
                         pageType: content.suggestionsPageType,
@@ -583,7 +587,7 @@ final class AIChatContextualSheetCoordinator {
                         self?.selectionJourneyInstrumentation.selectionSuggestionsViewed()
                     }
                 }
-                self?.areFloatingSuggestionsVisible = suggestionsAreVisible
+                self?.floatingSuggestionsScope = visibleScope
             }
     }
 
@@ -602,7 +606,7 @@ final class AIChatContextualSheetCoordinator {
         // is no longer one to dismiss. `unmount(from:)` keeps a late removal off a newer surface.
         floatingInputViewController = nil
         floatingChipsCancellable = nil
-        areFloatingSuggestionsVisible = false
+        floatingSuggestionsScope = nil
         switch dismissal {
         case .userInitiated:
             pixelHandler.fireFloatingInputDismissedWithoutSubmission(
@@ -633,7 +637,7 @@ final class AIChatContextualSheetCoordinator {
         // would otherwise read as losing the keyboard and dismiss itself over this handover.
         self.floatingInputViewController = nil
         floatingChipsCancellable = nil
-        areFloatingSuggestionsVisible = false
+        floatingSuggestionsScope = nil
         persistentUTIHost?.deactivateInput()
         floatingInputViewController.remove()
         // A retained sheet owns the web view this prompt goes into, so it is the one that comes back.

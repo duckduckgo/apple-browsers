@@ -81,7 +81,7 @@ Preconditions:
 
 - **Return past or below the threshold.** Open a fixture page, then `steps.leave_and_return`. Check the URL and the
   fixture token for a kept page, or `ios.expect_no_web_page()` and the card for a New Tab Page.
-  `examples/t21_return_after_inactivity.py` does both returns on each device's default.
+  `examples/t16_return_after_inactivity.py` does both returns on each device's default.
 - **Choose the option.** Open Settings > General. The closed picker is the button labelled with the current
   option, so read which of `role=button label="Open New Tab"` and `role=button label="Open Last Used Tab"` is
   there with `ios.find`, tap it, then tap the other option in the menu. Check that the picker shows it and that
@@ -123,13 +123,13 @@ Preconditions:
 
 ### Live coverage
 
-All runs used iOS 27.2, on iPhone 17 Pro and iPad Pro 11-inch (M5), with every flag pinned. t21 covers the first
+All runs used iOS 27.2, on iPhone 17 Pro and iPad Pro 11-inch (M5), with every flag pinned. t16 covers the first
 two rows; separate verify-ios runs covered the rest.
 
 | Path | iPhone | iPad |
 | --- | --- | --- |
-| Below the threshold, warm | Kept the page (t21). | Kept the page (t21). |
-| Past the threshold, warm, default | New install: New Tab Page with the card, and the tap returned to the page (t21). | Kept the page (t21). |
+| Below the threshold, warm | Kept the page (t16). | Kept the page (t16). |
+| Past the threshold, warm, default | New install: New Tab Page with the card, and the tap returned to the page (t16). | Kept the page (t16). |
 | Past the threshold, cold | Home then launch showed the New Tab Page with the card. A terminate without Home kept the page. | Home then launch kept the page. A terminate without Home kept the page. |
 | Existing install, default flag off | Kept the page, and nothing was saved. | Kept the page, and nothing was saved. |
 | Existing install, default flag on | New Tab Page with the card, and nothing was saved. | Kept the page. |

@@ -52,7 +52,7 @@
     "aichat_new_image_tapped": {
         "description": "Fires when user taps the New Image option in the Duck.ai tab header Plus (+) menu, starting a Duck.ai chat in image-generation mode",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },

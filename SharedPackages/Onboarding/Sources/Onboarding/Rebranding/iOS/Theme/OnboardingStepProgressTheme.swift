@@ -21,7 +21,7 @@ import SwiftUI
 import DesignResourcesKit
 
 /// iOS-only style tokens for the onboarding step progress component.
-public struct OnboardingStepProgressTheme: Equatable {
+public struct OnboardingStepProgressTheme: Equatable, Sendable {
     /// Layout metrics for the step progress component.
     public let metrics: Metrics
     /// Colors  for the step progress component.
@@ -47,7 +47,7 @@ public struct OnboardingStepProgressTheme: Equatable {
 public extension OnboardingStepProgressTheme {
 
     /// Layout metrics for the step progress component.
-    struct Metrics: Equatable {
+    struct Metrics: Equatable, Sendable {
         public let cornerRadius: CGFloat
         public let contentInsets: EdgeInsets
         public let contentSpacing: CGFloat
@@ -79,7 +79,7 @@ public extension OnboardingStepProgressTheme {
     }
 
     /// Color tokens for the step progress component.
-    struct Colors: Equatable {
+    struct Colors: Equatable, Sendable {
         public let background: Color
         public let border: Color
         public let selectedDot: Color

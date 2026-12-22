@@ -19,7 +19,7 @@
 
 import XCTest
 import UIKit
-import Core
+import AppStatistics
 import Persistence
 import FeatureFlags_iOS
 @_spi(Testing) import PixelKit
@@ -33,7 +33,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     private var mockKeyValueStore: MockKeyValueStore!
     private var mockHistoryManager: MockHistoryManager!
     private var mockAppSettings: AppSettingsMock!
-    private var mockDataClearingCapability: MockDataClearingCapability!
     private var pixelFiring: PixelKitMock!
 
     override func setUp() {
@@ -44,7 +43,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         mockKeyValueStore = MockKeyValueStore()
         mockHistoryManager = MockHistoryManager()
         mockAppSettings = AppSettingsMock()
-        mockDataClearingCapability = MockDataClearingCapability()
     }
     
     override func tearDown() {
@@ -53,7 +51,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         mockKeyValueStore = nil
         mockHistoryManager = nil
         mockAppSettings = nil
-        mockDataClearingCapability = nil
         pixelFiring = nil
         super.tearDown()
     }
@@ -98,7 +95,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         }
     }
     
-    func testWhenNormalTabThenSecondButtonFiresTabScope() {
+    func testWhenNormalTabThenFirstButtonFiresTabScope() {
         // Given
         var capturedRequest: FireRequest?
         let tabViewModel = createTabViewModel()
@@ -108,7 +105,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         
         // When
         XCTAssertEqual(sut.buttons.count, 2)
-        sut.buttons[1].action()
+        sut.buttons[0].action()
         
         // Then
         if case .tab(let vm) = capturedRequest?.scope {
@@ -144,18 +141,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(sut.buttons.count, 1)
         XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteAllButton)
         XCTAssertEqual(sut.buttons[0].style, .primary)
-    }
-    
-    func testWhenNormalTabThenTwoButtonsDeleteAllFirst() {
-        // Given
-        let sut = makeSUT(tabViewModel: createTabViewModel())
-        
-        // Then
-        XCTAssertEqual(sut.buttons.count, 2)
-        XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteAllButton)
-        XCTAssertEqual(sut.buttons[0].style, .primary)
-        XCTAssertEqual(sut.buttons[1].title, UserText.scopedFireConfirmationDeleteThisTabButton)
-        XCTAssertEqual(sut.buttons[1].style, .secondary)
     }
     
     func testWhenLegacyTabThenSingleDeleteAllButton() {
@@ -251,6 +236,20 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDownloadsWarning)
     }
     
+    func testWhenLegacyTabWithOngoingDownloadsThenSubtitleIsDownloadsWarning() {
+        // Given
+        let runningDownload = createRunningDownload()
+        mockDownloadManager.downloadList = [runningDownload]
+        let legacyTab = Tab(supportsTabHistory: false)
+        let tabViewModel = TabViewModel(tab: legacyTab, historyManager: mockHistoryManager)
+        
+        // When
+        let sut = makeSUT(tabViewModel: tabViewModel)
+        
+        // Then - downloads warning takes priority
+        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDownloadsWarning)
+    }
+
     // MARK: - subtitle Tests - No Tab View Model
     
     func testWhenNoTabViewModelThenSubtitleIsNil() {
@@ -288,30 +287,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertNil(sut.subtitle)
     }
     
-    // MARK: - subtitle Tests - AI Tab
-    
-    func testAITabSubtitle() {
-        // Given
-        let aiTab = createAITab()
-        let tabViewModel = TabViewModel(tab: aiTab, historyManager: mockHistoryManager)
-        
-        // When ai clearing enabled
-        mockAppSettings.autoClearAIChatHistory = true
-        var sut = makeSUT(tabViewModel: tabViewModel)
-        
-        // Then don't show subtitle
-        XCTAssertNil(sut.subtitle)
-
-        // When ai clearing disabled
-        mockAppSettings.autoClearAIChatHistory = false
-        sut = makeSUT(tabViewModel: tabViewModel)
-
-        // Then show subtitle
-        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDeleteThisChatDescription)
-    }
-    
-    // MARK: - subtitle Tests - Web Tab
-    
     func testWhenWebTabFirstTimeThenSubtitleIsSignOutWarning() {
         // Given
         let tabViewModel = createTabViewModel()
@@ -334,9 +309,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         // Then don't show subtitle
         XCTAssertNil(sut.subtitle)
     }
-    
-    // MARK: - subtitle Tests - Dax Dialogs (Onboarding)
-    
+
     func testWhenDaxDialogsIsShowingFireDialogThenSubtitleIsNil() {
         // Given
         let mockDaxDialogsManager = MockDaxDialogsManager()
@@ -349,42 +322,11 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         // Then - subtitle is nil even though it would normally show sign out warning
         XCTAssertNil(sut.subtitle)
     }
-    
-    // MARK: - subtitle Tests - Priority
-    
-    func testWhenOngoingDownloadsExistEvenForAITabThenSubtitleIsDownloadsWarning() {
-        // Given
-        let runningDownload = createRunningDownload()
-        mockDownloadManager.downloadList = [runningDownload]
-        let aiTab = createAITab()
-        let tabViewModel = TabViewModel(tab: aiTab, historyManager: mockHistoryManager)
-        
-        // When
-        let sut = makeSUT(tabViewModel: tabViewModel)
-        
-        // Then - downloads warning takes priority over AI description
-        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDownloadsWarning)
-    }
-    
-    func testWhenLegacyTabWithOngoingDownloadsThenSubtitleIsDownloadsWarning() {
-        // Given
-        let runningDownload = createRunningDownload()
-        mockDownloadManager.downloadList = [runningDownload]
-        let legacyTab = Tab(supportsTabHistory: false)
-        let tabViewModel = TabViewModel(tab: legacyTab, historyManager: mockHistoryManager)
-        
-        // When
-        let sut = makeSUT(tabViewModel: tabViewModel)
-        
-        // Then - downloads warning takes priority
-        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDownloadsWarning)
-    }
-    
-    // MARK: - Fire Button Refinements Tests
 
-    func testWhenRefinementsEnabledOnAITabThenSingleDeleteChatButton() {
+    // MARK: - subtitle Tests - AI Tab
+    
+    func testWhenOnAITabThenSingleDeleteChatButton() {
         // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
         let tabViewModel = TabViewModel(tab: createAITab(), historyManager: mockHistoryManager)
 
         // When
@@ -397,23 +339,8 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(sut.headerTitle, UserText.contextualChatDeleteConfirmationTitle)
     }
 
-    func testWhenRefinementsDisabledOnAITabThenTwoButtonsDeleteAllFirst() {
+    func testWhenOnAITabThenSubtitleIsNil() {
         // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = false
-        let tabViewModel = TabViewModel(tab: createAITab(), historyManager: mockHistoryManager)
-
-        // When
-        let sut = makeSUT(tabViewModel: tabViewModel)
-
-        // Then
-        XCTAssertEqual(sut.buttons.count, 2)
-        XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteAllButton)
-        XCTAssertEqual(sut.buttons[0].style, .primary)
-    }
-
-    func testWhenRefinementsEnabledOnAITabThenSubtitleIsNil() {
-        // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
         mockAppSettings.autoClearAIChatHistory = false
         let tabViewModel = TabViewModel(tab: createAITab(), historyManager: mockHistoryManager)
 
@@ -424,9 +351,8 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertNil(sut.subtitle)
     }
 
-    func testWhenRefinementsEnabledOnAITabThenButtonBurnsSingleChat() {
+    func testWhenOnAITabThenButtonBurnsSingleChat() {
         // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
         var capturedRequest: FireRequest?
         let tabViewModel = TabViewModel(tab: createAITab(), historyManager: mockHistoryManager)
         let sut = makeSUT(tabViewModel: tabViewModel, onConfirm: { capturedRequest = $0 })
@@ -442,10 +368,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         }
     }
 
-    func testWhenRefinementsEnabledOnNormalTabThenDeleteThisTabIsPrimary() {
-        // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
-
+    func testWhenOnNormalTabThenDeleteThisTabIsPrimary() {
         // When
         let sut = makeSUT(tabViewModel: createTabViewModel())
 
@@ -454,21 +377,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteThisTabButton)
         XCTAssertEqual(sut.buttons[0].style, .primary)
         XCTAssertEqual(sut.buttons[1].title, UserText.scopedFireConfirmationDeleteAllButton)
-        XCTAssertEqual(sut.buttons[1].style, .secondary)
-    }
-
-    func testWhenRefinementsDisabledOnNormalTabThenDeleteAllIsPrimary() {
-        // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = false
-
-        // When
-        let sut = makeSUT(tabViewModel: createTabViewModel())
-
-        // Then
-        XCTAssertEqual(sut.buttons.count, 2)
-        XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteAllButton)
-        XCTAssertEqual(sut.buttons[0].style, .primary)
-        XCTAssertEqual(sut.buttons[1].title, UserText.scopedFireConfirmationDeleteThisTabButton)
         XCTAssertEqual(sut.buttons[1].style, .secondary)
     }
 
@@ -526,20 +434,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenSingleTabThenOnlyDeleteAllShown() {
         // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
-
-        // When
-        let sut = makeSUT(tabViewModel: createTabViewModel(), isSingleTab: true)
-
-        // Then
-        XCTAssertEqual(sut.buttons.count, 1)
-        XCTAssertEqual(sut.buttons[0].title, UserText.scopedFireConfirmationDeleteAllButton)
-        XCTAssertEqual(sut.buttons[0].style, .primary)
-    }
-
-    func testWhenSingleTabWithRefinementsDisabledThenOnlyDeleteAllShown() {
-        // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = false
 
         // When
         let sut = makeSUT(tabViewModel: createTabViewModel(), isSingleTab: true)
@@ -552,7 +446,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenMultipleTabsThenNormalButtons() {
         // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
 
         // When
         let sut = makeSUT(tabViewModel: createTabViewModel(), isSingleTab: false)
@@ -565,7 +458,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenSingleAITabThenChatConfirmationUnaffected() {
         // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
 
         // When
         let sut = makeSUT(tabViewModel: createAITabViewModel(), isSingleTab: true)
@@ -577,7 +469,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenSingleTabDeleteAllShownThenTitleIsSingular() {
         // Given
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
 
         // When
         let sut = makeSUT(tabViewModel: createTabViewModel(), isSingleTab: true)
@@ -589,7 +480,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     func testWhenSingleTabDeleteAllTappedThenBurnsAll() {
         // Given
         var capturedRequest: FireRequest?
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
         let sut = makeSUT(tabViewModel: createTabViewModel(),
                           isSingleTab: true,
                           onConfirm: { capturedRequest = $0 })
@@ -681,30 +571,27 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     func testThisTabConfirmationTimingFollowsSlideToDeleteFlagOnNextPresentation() throws {
         let tab = createTabViewModel()
         for mode: BrowsingMode in [.normal, .fire] {
-            for refinementsEnabled in [false, true] {
-                mockDataClearingCapability.isFireButtonRefinementsEnabled = refinementsEnabled
-                for slideToDeleteEnabled in [false, true, false] {
-                    mockFeatureFlagger.enabledFeatureFlags = slideToDeleteEnabled ? [.slideToDelete] : []
-                    var request: FireRequest?
-                    var confirmedBeforeDismiss = false
-                    let sut = makeSUT(tabViewModel: tab, source: .tabSwitcher, browsingMode: mode,
-                                      onConfirm: { request = $0 },
-                                      onConfirmBeforeDismiss: {
-                                          request = $0
-                                          confirmedBeforeDismiss = true
-                                      })
+            for slideToDeleteEnabled in [false, true, false] {
+                mockFeatureFlagger.enabledFeatureFlags = slideToDeleteEnabled ? [.slideToDelete] : []
+                var request: FireRequest?
+                var confirmedBeforeDismiss = false
+                let sut = makeSUT(tabViewModel: tab, source: .tabSwitcher, browsingMode: mode,
+                                  onConfirm: { request = $0 },
+                                  onConfirmBeforeDismiss: {
+                                      request = $0
+                                      confirmedBeforeDismiss = true
+                                  })
 
-                    try XCTUnwrap(sut.buttons.first { $0.accessibilityIdentifier == "Fire.Confirmation.Button.ThisTab" }).action()
+                try XCTUnwrap(sut.buttons.first { $0.accessibilityIdentifier == "Fire.Confirmation.Button.ThisTab" }).action()
 
-                    XCTAssertEqual(confirmedBeforeDismiss, slideToDeleteEnabled)
-                    XCTAssertEqual(request?.options, .all)
-                    XCTAssertEqual(request?.trigger, .manualFire)
-                    XCTAssertEqual(request?.source, .tabSwitcher)
-                    if case .tab(let confirmedTab) = request?.scope {
-                        XCTAssertEqual(confirmedTab.tab, tab.tab)
-                    } else {
-                        XCTFail("Expected tab-scoped request")
-                    }
+                XCTAssertEqual(confirmedBeforeDismiss, slideToDeleteEnabled)
+                XCTAssertEqual(request?.options, .all)
+                XCTAssertEqual(request?.trigger, .manualFire)
+                XCTAssertEqual(request?.source, .tabSwitcher)
+                if case .tab(let confirmedTab) = request?.scope {
+                    XCTAssertEqual(confirmedTab.tab, tab.tab)
+                } else {
+                    XCTFail("Expected tab-scoped request")
                 }
             }
         }
@@ -715,33 +602,29 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         mockAppSettings.currentFireButtonAnimation = .none
         let tab = createTabViewModel()
 
-        for refinementsEnabled in [false, true] {
-            mockDataClearingCapability.isFireButtonRefinementsEnabled = refinementsEnabled
-            var requests: [FireRequest] = []
-            let sut = makeSUT(tabViewModel: tab,
-                              onConfirm: { requests.append($0) },
-                              onConfirmBeforeDismiss: { _ in XCTFail("Fire without an animation must wait for dismissal") })
+        var requests: [FireRequest] = []
+        let sut = makeSUT(tabViewModel: tab,
+                          onConfirm: { requests.append($0) },
+                          onConfirmBeforeDismiss: { _ in XCTFail("Fire without an animation must wait for dismissal") })
 
-            try XCTUnwrap(sut.buttons.first { $0.style == .slide }).action()
-            XCTAssertEqual(requests.count, 1)
-            switch requests.first?.scope {
-            case .all: break
-            default: XCTFail("Expected delete-all request")
-            }
-
-            try XCTUnwrap(sut.buttons.first { $0.accessibilityIdentifier == "Fire.Confirmation.Button.ThisTab" }).action()
-            XCTAssertEqual(requests.count, 2)
-            if case .tab(let confirmedTab) = requests.last?.scope {
-                XCTAssertEqual(confirmedTab.tab, tab.tab)
-            } else {
-                XCTFail("Expected tab-scoped request")
-            }
-            XCTAssertEqual(requests.map(\.confirmationUI), [.slide, .slide])
+        try XCTUnwrap(sut.buttons.first { $0.style == .slide }).action()
+        XCTAssertEqual(requests.count, 1)
+        switch requests.first?.scope {
+        case .all: break
+        default: XCTFail("Expected delete-all request")
         }
+
+        try XCTUnwrap(sut.buttons.first { $0.accessibilityIdentifier == "Fire.Confirmation.Button.ThisTab" }).action()
+        XCTAssertEqual(requests.count, 2)
+        if case .tab(let confirmedTab) = requests.last?.scope {
+            XCTAssertEqual(confirmedTab.tab, tab.tab)
+        } else {
+            XCTFail("Expected tab-scoped request")
+        }
+        XCTAssertEqual(requests.map(\.confirmationUI), [.slide, .slide])
     }
 
     func testSingleChatConfirmationStartsBeforeDismissalWhenAnimationIsEnabled() throws {
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
         let tab = createAITabViewModel()
 
         for mode: BrowsingMode in [.normal, .fire] {
@@ -774,7 +657,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenSlideToDeleteEnabledThenOtherScopedConfirmationsKeepExistingHandler() throws {
         mockFeatureFlagger.enabledFeatureFlags = [.slideToDelete]
-        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
         let contexts: [(ScopedFireConfirmationViewModel.FireContext, TabViewModel)] = [
             (.singleTab, createTabViewModel()),
             (.duckAIOnboarding, createAITabViewModel()),
@@ -976,8 +858,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenChatsNoticeEnabledThenOtherSubtitlesTakePriority() {
 
-        XCTAssertEqual(makeNoticeSUT(tabViewModel: createAITabViewModel(), hasDuckAIChats: true).subtitle,
-                       UserText.scopedFireConfirmationDeleteThisChatDescription)
         XCTAssertEqual(makeNoticeSUT(tabViewModel: TabViewModel(tab: Tab(supportsTabHistory: false), historyManager: mockHistoryManager),
                                hasDuckAIChats: true).subtitle,
                        UserText.scopedFireConfirmationNewTabsInfo)
@@ -1033,7 +913,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                                                downloadManager: mockDownloadManager,
                                                keyValueStore: mockKeyValueStore,
                                                appSettings: mockAppSettings,
-                                               dataClearingCapability: mockDataClearingCapability,
                                                featureFlagger: mockFeatureFlagger,
                                                pixelFiring: pixelFiring,
                                                browsingMode: browsingMode,

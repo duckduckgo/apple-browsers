@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppStatistics
 import PrivacyConfig
 import FeatureFlags_iOS
 

@@ -20,7 +20,7 @@
 import UIKit
 import SwiftUI
 import SafariServices
-import Core
+import AppTelemetry
 import Common
 import FoundationExtensions
 import BrowserKit

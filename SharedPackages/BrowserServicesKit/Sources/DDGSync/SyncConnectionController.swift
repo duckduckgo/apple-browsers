@@ -96,7 +96,7 @@ public enum SyncConnectionError: Error, Equatable {
     case invalidCredentials
 }
 
-public enum SyncSetupErrorStage: Equatable {
+public enum SyncSetupErrorStage: Equatable, Sendable {
     case codeRead
     case pairingSession
 }

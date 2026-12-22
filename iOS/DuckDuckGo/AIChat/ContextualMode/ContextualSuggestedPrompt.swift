@@ -24,4 +24,28 @@ struct ContextualSuggestedPrompt: Equatable, Codable {
     let label: String
     let prompt: String
     let icon: String?
+    let imageAttachmentID: UUID?
+
+    init(id: String, label: String, prompt: String, icon: String?, imageAttachmentID: UUID? = nil) {
+        self.id = id
+        self.label = label
+        self.prompt = prompt
+        self.icon = icon
+        self.imageAttachmentID = imageAttachmentID
+    }
+
+    static func imageSuggestions(for attachmentID: UUID) -> [Self] {
+        [
+            Self(id: "describe-image",
+                 label: UserText.aiChatSuggestionDescribeImageLabel,
+                 prompt: UserText.aiChatSuggestionDescribeImagePrompt,
+                 icon: nil,
+                 imageAttachmentID: attachmentID),
+            Self(id: "explain-simply",
+                 label: UserText.aiChatSuggestionExplainSimplyLabel,
+                 prompt: UserText.aiChatSuggestionExplainSimplyPrompt,
+                 icon: nil,
+                 imageAttachmentID: attachmentID)
+        ]
+    }
 }

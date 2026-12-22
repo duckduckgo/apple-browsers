@@ -51,8 +51,8 @@ it says otherwise.
 - `duckai-tab-delete-all`: Duck.ai menu → "Delete All Chats...".
 - `duckai-tab-import-chats`: Duck.ai menu (menu bar) → "Import Chats…", and More options (⋯) → "Duck.ai" →
   "Import Chats…" (`importChatsTapped`), the last item under Recent Chats, after its own separator. Needs
-  `aiChatImport` (internal users only by default); the item and its separator follow the flag each time the menu
-  opens. Until the web team ships the import link, it opens a placeholder: the Duck.ai URL with `import=chats`.
+  `aiChatImport` (off by default, internal users included); the item and its separator follow the flag each time the menu
+  opens. It opens `/import` on the Duck.ai host (`https://duck.ai/import`).
 
 ## Driving it
 
@@ -84,11 +84,11 @@ Per sub-feature:
 - `duckai-tab-import-chats`: `FLAGS = {"aiChatImport": True}`. Menu bar: `click` the Duck.ai `AXMenuBarItem`, then
   `press("importChatsTapped")`. More options: `click("NavigationBarViewController.optionsButton")`,
   `hover("newAiChat:")` to open the Duck.ai submenu, then press the `importChatsTapped` match with a real frame.
-  Proof: one more tab each time, and its `url()` contains `import=chats`. With `FLAGS = {"aiChatImport": False}`, each
+  Proof: one more tab each time, and its `url()` contains `duck.ai/import`. With `FLAGS = {"aiChatImport": False}`, each
   open menu shows `deleteAllChatsTapped` but no `importChatsTapped` with a real frame. Proved by
   `examples/t17_duckai_import_chats.py`. The flag turned off while the app runs is covered by `AIChatMenuTests` and
-  `AIChatImportActionTests`, not driven (Gotchas). Duck.ai ignores the placeholder parameter and opens a new chat, so
-  the import flow itself isn't checked until the web team ships it.
+  `AIChatImportActionTests`, not driven (Gotchas). The import screen is the web team's and behind their own flag, so
+  the proof checks only the link.
 - Paid models: blocked. Debug builds use the staging subscription backend, and this skill has no staging subscription
   account.
 

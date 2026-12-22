@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import AppStatistics
 import XCTest
 @testable import DuckDuckGo
 

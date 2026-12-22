@@ -19,7 +19,8 @@
 
 import Foundation
 import BrowserServicesKit
-import Core
+import AppTelemetry
+import InstallStatistics
 import Common
 import FoundationExtensions
 import Persistence

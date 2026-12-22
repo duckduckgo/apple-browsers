@@ -19,7 +19,7 @@
 
 import XCTest
 import AppIntents
-@testable import Core
+import AppRouting
 @testable import DuckDuckGo
 
 @available(iOS 17.0, *)

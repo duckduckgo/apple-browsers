@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
-import Core
+import AppTelemetry
 import DesignResourcesKitIcons
 import PixelKit
 

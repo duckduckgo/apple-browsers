@@ -25,7 +25,7 @@ import WebKit
 import XCTest
 
 import BrowserServicesKit
-@testable import Core
+@testable import EmbeddedPrivacyConfiguration
 @testable import DuckDuckGo
 
 final class AutoconsentBackgroundTests: XCTestCase {

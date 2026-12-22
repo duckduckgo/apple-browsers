@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Bookmarks
-import Core
+import AppTelemetry
 import Persistence
 import PixelKit
 import UIKit

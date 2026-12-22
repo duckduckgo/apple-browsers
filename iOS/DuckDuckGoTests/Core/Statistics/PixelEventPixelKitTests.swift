@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import XCTest
 import PixelKit
-@testable import Core
+@testable import AppTelemetry
 
 /// Pins the naming contract the migration rests on: a `Pixel.Event` fired through PixelKit must
 /// produce the byte-identical name legacy `Pixel` produced, for every frequency it's assigned.

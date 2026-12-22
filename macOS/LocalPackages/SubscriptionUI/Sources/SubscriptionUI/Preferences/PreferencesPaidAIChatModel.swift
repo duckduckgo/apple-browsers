@@ -33,14 +33,18 @@ public final class PreferencesPaidAIChatModel: ObservableObject {
 
     @Published public var status: StatusIndicator = .off
     @Published public var isAIFeaturesEnabled: Bool = false
+    @Published private(set) var showsAIFeaturesSettingsButton: Bool = false
 
+    private let isNativeSettingsEnabled: () -> Bool
     private let userEventHandler: (PreferencesPaidAIChatModel.UserEvent) -> Void
     private var cancellables = Set<AnyCancellable>()
 
     public init(userEventHandler: @escaping (PreferencesPaidAIChatModel.UserEvent) -> Void,
                 statusUpdates: AnyPublisher<StatusIndicator, Never>,
-                aiFeaturesEnabledUpdates: AnyPublisher<Bool, Never>) {
+                aiFeaturesEnabledUpdates: AnyPublisher<Bool, Never>,
+                isNativeSettingsEnabled: @escaping () -> Bool = { false }) {
         self.userEventHandler = userEventHandler
+        self.isNativeSettingsEnabled = isNativeSettingsEnabled
 
         statusUpdates
             .assign(to: \.status, onWeaklyHeld: self)
@@ -53,6 +57,7 @@ public final class PreferencesPaidAIChatModel: ObservableObject {
 
     @MainActor
     func didAppear() {
+        showsAIFeaturesSettingsButton = isNativeSettingsEnabled()
         userEventHandler(.didOpenAICPreferencePane)
     }
 

@@ -43,6 +43,8 @@ let package = Package(
         ),
         .testTarget(
             name: "SubscriptionUITests",
-            dependencies: ["SubscriptionUI"]),
+            dependencies: ["SubscriptionUI"],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
     ]
 )

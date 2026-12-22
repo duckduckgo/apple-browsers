@@ -25,6 +25,7 @@ import UIKit
 // MARK: - Delegate Protocol
 
 /// Delegate protocol for handling user interactions with the contextual input view controller.
+@MainActor
 protocol AIChatContextualInputViewControllerDelegate: AnyObject {
     func contextualInputViewController(_ viewController: AIChatContextualInputViewController, didSubmitPrompt prompt: String)
     func contextualInputViewController(_ viewController: AIChatContextualInputViewController, didSelectQuickAction action: AIChatContextualQuickAction)

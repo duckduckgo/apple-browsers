@@ -21,12 +21,10 @@ import XCTest
 @testable import DuckDuckGo
 import Bookmarks
 import Combine
-import Core
 import SwiftUI
 @_spi(Testing) import Persistence
 import BrowserServicesKit
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 @_spi(Testing) import Subscription
 import Onboarding
 

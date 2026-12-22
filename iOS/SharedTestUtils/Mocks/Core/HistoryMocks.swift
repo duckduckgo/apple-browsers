@@ -23,7 +23,8 @@ import BrowserServicesKit
 import Persistence
 import PixelKit
 import History
-@testable import Core
+@testable import BrowserDataMigration
+@testable import BrowserUtilities
 
 class MockHistoryManager: HistoryManaging {
     

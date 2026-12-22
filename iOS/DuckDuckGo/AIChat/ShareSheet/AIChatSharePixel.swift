@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import BrowserPrivacy
 import Foundation
 import PixelKit
 

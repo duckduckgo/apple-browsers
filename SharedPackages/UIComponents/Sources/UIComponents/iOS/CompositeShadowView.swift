@@ -119,7 +119,7 @@ public class CompositeShadowView: UIView {
         }
     }
 
-    public struct Shadow {
+    public struct Shadow: Sendable {
         public let id: String
         public let color: UIColor
         public let opacity: Float
@@ -186,6 +186,7 @@ public class CompositeShadowView: UIView {
 }
 
 private extension CALayer {
+    @MainActor
     func applyShadowProperties(_ shadow: CompositeShadowView.Shadow, in view: UIView) {
         shadowColor = shadow.color.resolvedColor(with: view.traitCollection).cgColor
         shadowOpacity = shadow.opacity

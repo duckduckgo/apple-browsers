@@ -287,8 +287,11 @@ class Ios:
         self._log("mark", [], both)
 
     # native UI ---------------------------------------------------------------------
-    def tap(self, locator):
-        return self._log("tap", [locator], lambda: self.d.tap(locator))
+    def tap(self, locator, at=None):
+        """`at=(x, y)` taps that point of the element, each 0–1 from its top left, instead of its centre."""
+        if at is not None and not (len(at) == 2 and all(0 <= v <= 1 for v in at)):
+            raise Failed("at must be (x, y), each between 0 and 1")
+        return self._log("tap", [locator] + ([list(at)] if at else []), lambda: self.d.tap(locator, at) if at else self.d.tap(locator))
 
     def long_press(self, locator, ms=800):
         return self._log("long-press", [locator, ms], lambda: self.d.long_press(locator, ms))

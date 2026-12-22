@@ -19,7 +19,7 @@
 
 import SwiftUI
 import DesignResourcesKit
-import Core
+import AppTelemetry
 import DuckUI
 import PixelKit
 

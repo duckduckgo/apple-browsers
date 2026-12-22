@@ -224,7 +224,7 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// Shows the browser colour picker in the onboarding customization step.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
-    case onboardingBrowserColorExperiment
+    case onboardingThemeVariantExperiment
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
@@ -586,6 +586,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case homepageChatSuggestions
 
+    /// Native macOS Settings pages for Duck.ai (Chats, Models, Usage, Shortcuts, Browser Access).
+    case nativeSettings
+
     /// Single Duck.ai menu button in the iPad tabs bar.
     case iPadChromeMenuButton
 
@@ -600,11 +603,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Group into the app's Application Support directory on iOS. Off keeps the
     /// legacy App Group path.
     case nativeStoragePathMigration
-
-    /// Enables the rich Duck.ai tab grid card in the iOS tab switcher (rendered from
-    /// native-storage chat data). When off, Duck.ai tabs fall back to the standard
-    /// screenshot preview.
-    case tabSwitcherRichCard
 
     /// iPhone: Duck.ai tab ↔ browser handoff improvements (new-tab menus, tab switcher recent chats).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true

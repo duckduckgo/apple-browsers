@@ -17,11 +17,14 @@
 //  limitations under the License.
 //
 
+import UIKit
 import AppIntents
 import NetworkExtension
 import VPN
 import WidgetKit
-import Core
+import AppEnvironment
+import AppRouting
+import AppTelemetry
 import VPNWidgetSupport
 import PixelKit
 

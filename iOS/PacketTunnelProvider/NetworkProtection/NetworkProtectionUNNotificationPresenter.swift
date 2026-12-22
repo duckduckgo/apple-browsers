@@ -19,7 +19,7 @@
 
 import UIKit
 import VPN
-import Core
+import AppEnvironment
 
 /// This class takes care of requesting the presentation of notifications using UNNotificationCenter
 ///

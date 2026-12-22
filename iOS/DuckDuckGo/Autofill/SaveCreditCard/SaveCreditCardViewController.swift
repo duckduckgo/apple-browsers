@@ -19,7 +19,7 @@
 
 import UIKit
 import BrowserServicesKit
-import Core
+import AppTelemetry
 import SwiftUI
 import PixelKit
 

@@ -22,7 +22,8 @@ tags:
     id: "Settings.AIFeatures.EnableToggle"
 - waitForAnimationToEnd
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 - waitForAnimationToEnd:
     timeout: 2000
 
@@ -36,7 +37,8 @@ tags:
     id: "Settings.AIFeatures.EnableToggle"
 - waitForAnimationToEnd
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 - waitForAnimationToEnd:
     timeout: 2000
 

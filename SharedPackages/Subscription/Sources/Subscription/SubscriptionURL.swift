@@ -202,7 +202,7 @@ extension SubscriptionURL {
     }
 }
 
-public enum SubscriptionPurchaseFlowPath: String, CaseIterable {
+public enum SubscriptionPurchaseFlowPath: String, CaseIterable, Sendable {
     case purchase = "/subscriptions"
     case plans = "/subscriptions/plans"
     case pro = "/pro"
@@ -220,6 +220,7 @@ public enum SubscriptionPurchaseFlowPath: String, CaseIterable {
 extension SubscriptionURL {
     public enum FeaturePage {
         public static let winback = "winback"
+        public static let duckai = "duckai"
     }
 
     public enum PlanChangeParameter {

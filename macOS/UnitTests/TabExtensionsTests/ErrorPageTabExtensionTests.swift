@@ -541,6 +541,7 @@ class MockErrorPageWebView: NSObject, ErrorPageTabExtensionNavigationDelegate {
     }
 }
 
+@MainActor
 class MockSpecialErrorPageScriptProvider: SpecialErrorPageScriptProvider {
     var specialErrorPageUserScript: SpecialErrorPageUserScript?
 

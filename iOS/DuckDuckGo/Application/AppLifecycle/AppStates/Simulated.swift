@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import BrowserData
+import BrowserPrivacy
 import UIKit
 
 @MainActor

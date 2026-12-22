@@ -19,8 +19,8 @@
 import Foundation
 import PixelKit
 
-public enum UpdateCycleProgress: CustomStringConvertible {
-    public enum DoneReason: Int {
+public enum UpdateCycleProgress: CustomStringConvertible, Sendable {
+    public enum DoneReason: Int, Sendable {
         case finishedWithNoError = 100
         case finishedWithNoUpdateFound = 101
         case pausedAtDownloadCheckpoint = 102
@@ -41,7 +41,7 @@ public enum UpdateCycleProgress: CustomStringConvertible {
     case installing
     case updaterError(Error)
 
-    public static var `default` = UpdateCycleProgress.updateCycleNotStarted
+    public static let `default` = UpdateCycleProgress.updateCycleNotStarted
 
     public var isDone: Bool {
         switch self {

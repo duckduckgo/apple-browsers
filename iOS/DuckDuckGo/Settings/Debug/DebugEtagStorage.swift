@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import EmbeddedPrivacyConfiguration
 import Configuration
 import os.log
 

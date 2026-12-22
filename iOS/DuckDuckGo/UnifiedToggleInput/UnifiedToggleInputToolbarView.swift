@@ -78,15 +78,24 @@ final class UnifiedToggleInputToolbarView: UIView {
     }
 
     var isSubmitEnabled: Bool = false {
-        didSet { updateSubmitButtonState() }
+        didSet {
+            guard oldValue != isSubmitEnabled else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     var isSubmitBlockedByRecoveryCard: Bool = false {
-        didSet { updateSubmitButtonAppearance() }
+        didSet {
+            guard oldValue != isSubmitBlockedByRecoveryCard else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     var isSubmitBlockedByMissingPromptText = false {
-        didSet { updateSubmitButtonAppearance() }
+        didSet {
+            guard oldValue != isSubmitBlockedByMissingPromptText else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     var isPreparingInitialPrompt = false {
@@ -120,7 +129,10 @@ final class UnifiedToggleInputToolbarView: UIView {
     }
 
     var usesNewPromptSubmitStyle: Bool = false {
-        didSet { updateSubmitButtonAppearance() }
+        didSet {
+            guard oldValue != usesNewPromptSubmitStyle else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     /// Swaps the arrow for the label the Terms of Service disclaimer names ("Ask" or "Create") while it shows.
@@ -156,6 +168,7 @@ final class UnifiedToggleInputToolbarView: UIView {
     private var isImageButtonAvailable = true
 
     func refreshFireMode(fireMode: Bool) {
+        guard isFireTab != fireMode else { return }
         isFireTab = fireMode
         overrideUserInterfaceStyle = fireMode ? .dark : .unspecified
         updateSubmitButtonAppearance()
@@ -377,6 +390,7 @@ final class UnifiedToggleInputToolbarView: UIView {
             button.preferredMenuElementOrder = .fixed
         }
         button.addTarget(self, action: #selector(attachMenuShown), for: .touchDown)
+        button.accessibilityIdentifier = "AIChat.Toolbar.Button.Attach"
         return button
     }()
 
@@ -582,6 +596,7 @@ final class UnifiedToggleInputToolbarView: UIView {
         stack.spacing = Constants.leftGroupSpacing
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
+        toolsButton.accessibilityIdentifier = "AIChat.Toolbar.Button.Tools"
         return stack
     }()
 
@@ -737,7 +752,7 @@ private extension UnifiedToggleInputToolbarView {
         ])
 
         updateChipVisibility()
-        updateSubmitButtonState()
+        updateSubmitButtonAppearance()
         updateToolbarControlsEnabledState()
     }
 
@@ -889,10 +904,6 @@ private extension UnifiedToggleInputToolbarView {
         selectedToolMenuButton.accessibilityValue = selectedTool?.toolbarChipAccessibilityLabel
     }
 
-    func updateSubmitButtonState() {
-        updateSubmitButtonAppearance()
-    }
-
     private var isSubmitBlockedByPreparationOrLoading: Bool {
         isPreparingInitialPrompt || isSubmitBlockedByImageLoading
     }
@@ -935,8 +946,8 @@ private extension UnifiedToggleInputToolbarView {
             || isSubmitBlockedByPromptLength || (labelTitle != nil && !isActive) {
             submitButton.applySubmitStyle(isActive: false, isFireTab: isFireTab, activeForeground: .white)
         } else if labelTitle != nil {
-            // An enabled "Ask" is the disclaimer's call to action, so it keeps the primary fill in every style.
-            submitButton.applyPrimaryButtonStyle()
+            // An enabled "Ask" is the disclaimer's call to action, so it keeps the accent fill in every style.
+            submitButton.applyAccentButtonStyle()
         } else if case .unavailable = voiceButton, showVoice {
             applyAIVoiceChatUnavailableStyle()
         } else if showVoice {

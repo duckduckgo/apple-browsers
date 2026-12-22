@@ -19,7 +19,6 @@
 
 import UIKit
 import AIChat
-import Core
 
 protocol UserInterfaceIdiomProviding {
     var userInterfaceIdiom: UIUserInterfaceIdiom { get }

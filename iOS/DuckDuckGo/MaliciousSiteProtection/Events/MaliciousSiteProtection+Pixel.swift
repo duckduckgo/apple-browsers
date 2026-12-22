@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppTelemetry
 import MaliciousSiteProtection
 import PixelKit
 

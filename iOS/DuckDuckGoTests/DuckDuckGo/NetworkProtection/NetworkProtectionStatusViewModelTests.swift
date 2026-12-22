@@ -19,10 +19,11 @@
 
 import XCTest
 import Combine
-import Core
+import AppEnvironment
 import VPN
 import NetworkExtension
 import VPNTestUtils
+@_spi(Testing) import PixelKit
 @_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
@@ -327,6 +328,31 @@ import VPNTestUtils
             XCTAssertEqual(entryPoint.subscriptionFunnelOrigin, expectedSubscriptionOrigin)
             XCTAssertEqual(entryPoint.screenSource, expectedScreenSource)
         }
+    }
+
+    @MainActor
+    func testVPNSubscriptionClicksIncludeSubscriptionStatusOnlyWhereRequired() async {
+        let pixels = PixelKitMock()
+        let manager = SubscriptionManagerMock()
+        manager.resultSubscription = .success(SubscriptionMockFactory.expiredSubscription)
+        await VPNEntryPoint.toolbar.fireSubscriptionFunnelClick(using: pixels, subscriptionManager: manager)
+        manager.resultSubscription = .success(SubscriptionMockFactory.appleSubscription)
+        await VPNEntryPoint.addressBar.fireSubscriptionFunnelClick(using: pixels, subscriptionManager: manager)
+        manager.resultSubscription = nil
+        await VPNEntryPoint.toolbar.fireSubscriptionFunnelClick(using: pixels, subscriptionManager: manager)
+        await VPNEntryPoint.widget.fireSubscriptionFunnelClick(using: pixels, subscriptionManager: manager)
+        await VPNEntryPoint.shortcut.fireSubscriptionFunnelClick(using: pixels, subscriptionManager: manager)
+        await VPNEntryPoint.notification.fireSubscriptionFunnelClick(using: pixels, subscriptionManager: manager)
+        await VPNEntryPoint.browsingMenu(origin: .newTabMenu).fireSubscriptionFunnelClick(using: pixels, subscriptionManager: manager)
+
+        XCTAssertEqual(pixels.actualFireCalls, [
+            ExpectedFireCall(pixel: SubscriptionPixel.subscriptionVPNToolbarClick(isSubscriptionActive: false), frequency: .dailyAndCount),
+            ExpectedFireCall(pixel: SubscriptionPixel.subscriptionVPNAddressBarClick(isSubscriptionActive: true), frequency: .dailyAndCount),
+            ExpectedFireCall(pixel: SubscriptionPixel.subscriptionVPNToolbarClick(isSubscriptionActive: nil), frequency: .dailyAndCount),
+            ExpectedFireCall(pixel: SubscriptionPixel.subscriptionVPNWidgetClick, frequency: .dailyAndCount),
+            ExpectedFireCall(pixel: SubscriptionPixel.subscriptionVPNShortcutClick, frequency: .dailyAndCount),
+            ExpectedFireCall(pixel: SubscriptionPixel.subscriptionVPNNotificationClick, frequency: .dailyAndCount)
+        ])
     }
 
     // MARK: - Helpers

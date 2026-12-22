@@ -18,7 +18,12 @@
 //
 
 
-import Core
+import UIKit
+import Foundation
+import AppEnvironment
+import AppStatistics
+import BrowserDataMigration
+import BrowserUtilities
 import Subscription
 import Common
 import FoundationExtensions
@@ -72,7 +77,6 @@ public struct UserText {
     public static let scopedFireConfirmationDeleteTabButton = NSLocalizedString("scoped.fire.confirmation.delete.tab.button", value: "Delete Tab", comment: "Button to delete a single tab and its site data in scoped fire confirmation dialog")
     public static let scopedFireConfirmationDeleteThisChatButton = NSLocalizedString("scoped.fire.confirmation.delete.this.chat.button", value: "Delete This Chat", comment: "Button to delete only the current chat in scoped fire confirmation dialog")
     public static let scopedFireConfirmationSignOutWarning = NSLocalizedString("scoped.fire.confirmation.sign.out.warning", value: "Deleting site data can sign you out of accounts.", comment: "Warning message explaining that deleting site data may sign users out of accounts")
-    public static let scopedFireConfirmationDeleteThisChatDescription = NSLocalizedString("scoped.fire.confirmation.delete.this.chat.description", value: "\"Delete All\" will not delete your Duck.ai chat history.", comment: "Description explaining what that Delete All action does not delete chats.")
     public static let scopedFireConfirmationDownloadsWarning = NSLocalizedString("scoped.fire.confirmation.downloads.warning", value: "This will cancel downloads in progress.", comment: "Warning message that deleting will cancel any active downloads")
     public static let scopedFireConfirmationChatsNotDeletedHint = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint", value: "Duck.ai chats won’t be deleted. Tap %@ to change.", comment: "Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings")
     public static let scopedFireConfirmationChatsNotDeletedHintAccessibilityLabel = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint.accessibility", value: "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.", comment: "VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings")
@@ -332,7 +336,7 @@ public struct UserText {
     public static let deleteBookmarkFolderAlertTitle = NSLocalizedString("bookmark.deleteFolderAlert.title", value: "Delete %@?", comment: "Delete bookmark folder alert title")
 
     public static func deleteBookmarkFolderAlertMessage(numberOfChildren: Int) -> String {
-        let message = NSLocalizedString("bookmark.deleteFolderAlert.message", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("bookmark.deleteFolderAlert.message", comment: "Alert message when deleting a bookmark folder. The number is how many items the folder contains.")
         return message.format(arguments: numberOfChildren)
     }
 
@@ -707,8 +711,13 @@ public struct UserText {
     public static let addWidgetTitle = NSLocalizedString("addWidget.title", value: "One tap to your favorite sites.", comment: "")
     public static let addWidgetDescription = NSLocalizedString("addWidget.description", value: "Get quick access to private search and the sites you love.", comment: "")
     public static let addWidgetSettingsFirstParagraph = NSLocalizedString("addWidget.settings.firstParagraph", value: "Long-press anywhere on the Home Screen until the apps jiggle", comment: "")
-    public static let addWidgetSettingsSecondParagraphiOS17 = NSLocalizedString("addWidget.settings.secondParagraph.%@", value: "Tap the plus %@ button.", comment: "Replacement string is a plus button icon.")
-    public static let addWidgetSettingsSecondParagraph = NSLocalizedString("addWidget.settings.secondParagraph", value: "Tap the **Edit** button, then choose **Add Widget**", comment: "")
+    public static var addWidgetSettingsSecondParagraph: String {
+        if #available(iOS 18, *) {
+            return NSLocalizedString("addWidget.settings.secondParagraph", value: "Tap the **Edit** button, then choose **Add Widget**", comment: "")
+        }
+        let format = NSLocalizedString("addWidget.settings.secondParagraph.%@", value: "Tap the plus %@ button.", comment: "The placeholder is the plus sign (+) on the button.")
+        return format.format(arguments: "+")
+    }
     public static let addWidgetSettingsThirdParagraph = NSLocalizedString("addWidget.settings.title", value: "Find and select **DuckDuckGo**. Then choose a widget.", comment: "")
 
     public static let actionSaveToDownloads = NSLocalizedString("downloads.alert.action.save-to-downloads", value: "Save to Downloads", comment: "Alert action for starting a file dowload")
@@ -741,7 +750,7 @@ public struct UserText {
     public static let actionGenericShow = NSLocalizedString("action.generic.show", value: "Show", comment: "Button label for a generic show action")
     public static let actionDownloads = NSLocalizedString("action.title.downloads", value: "Downloads", comment: "Downloads menu item opening the downlods list")
     public static func browsingMenuItemWithNewCount(name: String, count: Int) -> String {
-        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Browsing menu item label with a count of new items, such as Downloads, 2 new. The first argument is the menu item name, the second the number of new items.")
         return message.format(arguments: name, count)
     }
     public static let downloadsScreenTitle = NSLocalizedString("downloads.downloads-list.title", value: "Downloads", comment: "Downloads list screen title")
@@ -1288,19 +1297,19 @@ public struct UserText {
 
     public static let autofillLoginListToolbarDeleteAllButton = NSLocalizedString("autofill.logins.list.delete.all", value: "Delete All", comment: "Title for button to delete all saved autofill passwords")
     public static func autofillLoginListToolbarPasswordsCount(_ count: Int) -> String {
-        let message = NSLocalizedString("autofill.number.of.passwords", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.number.of.passwords", comment: "Number of saved passwords, shown in the toolbar of the passwords list.")
         return message.format(arguments: count)
     }
     public static func autofillDeleteAllPasswordsActionTitle(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.title", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.title", comment: "Title of the confirmation to delete passwords. The number is how many passwords will be deleted.")
         return message.format(arguments: count)
     }
     public static func autofillDeleteAllPasswordsActionMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.body", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.confirmation.body", comment: "Message of the confirmation to delete passwords. Both numbers are how many passwords will be deleted.")
         return message.format(arguments: count, count)
     }
     public static func autofillDeleteAllPasswordsSyncActionMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.sync.confirmation.body", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.sync.confirmation.body", comment: "Message of the confirmation to delete passwords while Sync is on. Both numbers are how many passwords will be deleted.")
         return message.format(arguments: count, count)
     }
 
@@ -1308,7 +1317,7 @@ public struct UserText {
     public static let autofillDeleteAllPasswordsAuthenticationPromptButton = NSLocalizedString("autofill.logins.delete.all.authentication.prompt.button", value: "Authenticate Now", comment: "Title of button in prompt requiring authentication before all passwords are deleted")
     public static let autofillDeleteAllPasswordsAuthenticationReason = NSLocalizedString("autofill.logins.delete.all.authentication.reason", value: "Authenticate to confirm you want to delete all passwords", comment: "Reason for authentication when deleting all logins")
     public static func autofillAllPasswordsDeletedToastMessage(for count: Int) -> String {
-        let message = NSLocalizedString("autofill.delete.all.passwords.completion", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("autofill.delete.all.passwords.completion", comment: "Message shown after passwords are deleted. The number is how many were deleted.")
         return message.format(arguments: count)
     }
 
@@ -1803,7 +1812,7 @@ public struct UserText {
     }()
 
     public static func tabSwitcherTrackerCountTitle(_ count: Int64) -> String {
-        let message = NSLocalizedString("tab.switcher.tracker.count.title", comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("tab.switcher.tracker.count.title", comment: "Tab switcher title with the number of trackers blocked. The first argument selects the plural form; the second is the formatted number shown to the user.")
         let formattedCount = tabSwitcherTrackerCountFormatter.string(from: NSNumber(value: count)) ?? "\(count)"
         return String.localizedStringWithFormat(message, count, formattedCount)
     }
@@ -1841,7 +1850,6 @@ public struct UserText {
 
     public static let settingsDataClearingDescription = NSLocalizedString("settings.data.clearing.description", value: "Deleting your data can help protect your privacy online. Use the Fire Button to clear data manually, or set up automatic clearing.", comment: "Data Clearing settings header description")
     public static let settingsClearBrowsingData = NSLocalizedString("settings.clear.browsing.data", value: "Clear Browsing Data", comment: "Button to clear browsing data")
-    public static let settingsClearAIChatHistoryFooter = NSLocalizedString("settings.clear.aichat.history.footer", value: "Fire Button will also delete Duck.ai history, including pinned chats.", comment: "Settings screen footer text explaining that Fire Button also clears AI chat history")
 
     // MARK: - Auto Clear Settings
     public static let settingsAutoClearToggleFooter = NSLocalizedString("settings.autoclear.toggle.footer", value: "Data will be deleted upon restart of the app.", comment: "Footer text explaining when data will be cleared when auto clear is enabled")
@@ -1855,7 +1863,6 @@ public struct UserText {
 
     // MARK: Scoped Fire Data Clearing Settings
 
-    public static let settingsDeleteDuckAIChats = NSLocalizedString("settings.delete.duckai.chats", value: "Delete Duck.ai Chats", comment: "Settings screen cell text for option to delete Duck.ai chats when using scoped fire")
     public static let settingsDeleteAllIncludesDuckAIChats = NSLocalizedString("settings.delete.all.includes.duckai.chats", value: "Delete All Includes Duck.ai Chats", comment: "Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats")
     public static let settingsDeleteAllIncludesDuckAIChatsFooter = NSLocalizedString("settings.delete.all.includes.duckai.chats.footer", value: "When on, choosing Delete All with the Fire Button also deletes your Duck.ai chats, including pinned chats.", comment: "Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on")
     public static let settingsAutomaticallyDeleteData = NSLocalizedString("settings.automatically.delete.data", value: "Automatically Delete Data", comment: "Settings screen cell text for automatic data deletion option")
@@ -2637,6 +2644,12 @@ public struct UserText {
     public static let aiChatAttachmentFileEncrypted = NSLocalizedString("aichat.attachment.file.encrypted", value: "We can't read the files attached because at least one of them is encrypted.", comment: "Error message displayed when one or more attached files are encrypted and cannot be read")
     public static let aiChatAttachmentFileUnreadable = NSLocalizedString("aichat.attachment.file.unreadable", value: "We can't read one of the files attached. Please check that it isn't corrupted and try again.", comment: "Error message displayed when one or more attached files cannot be read")
     public static let aiChatAttachmentUnavailable = NSLocalizedString("aichat.attachment.unavailable", value: "Attachments are temporarily unavailable. Please try again later.", comment: "Generic fallback error message displayed when attachments cannot be validated because the backend-provided attachment limits are unavailable")
+    public static let aiChatAttachmentUnsupportedForSelectedModel = NSLocalizedString("aichat.attachment.unsupported.file.type.model", value: "This file type is not supported for the selected model.", comment: "Error under the Duck.ai input when the newly selected model can't take an attached file or image. The attachment is kept and returns when a model that supports it is selected.")
+    public static let aiChatModelPDFsNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.pdfs", value: "PDFs not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the PDFs added to the prompt")
+    public static let aiChatModelImagesNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.images", value: "Images not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the images added to the prompt")
+    public static let aiChatModelFilesNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.files", value: "Files not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read the files added to the prompt")
+    public static let aiChatModelAttachmentsNotSupported = NSLocalizedString("aichat.attachment.unsupported.model.attachments", value: "Attachments not supported", comment: "Subtitle under a model in the Duck.ai model picker, which is disabled because it can't read several kinds of attachments added to the prompt, e.g. PDFs and images")
+    public static let aiChatAttachPageUnreadable = NSLocalizedString("aichat.attach-page.unreadable", value: "This page can't be read. Try adding it again.", comment: "Error under the Duck.ai input when a page or tab the user attached couldn't be read, so nothing was attached.")
     public static let aiChatTextSelectionTitle = NSLocalizedString("duckai.text-selection.context-title", value: "Text selection", comment: "Generic title sent to Duck.ai for an attached text selection rather than a full web page")
     public static func aiChatTextSelectionWordCount(_ count: Int) -> String {
         let format = Bundle.main.localizedString(forKey: "duckai.text-selection.word-count", value: nil, table: nil)
@@ -2949,8 +2962,12 @@ public struct UserText {
 
     public static let aiChatImageGenerationPlaceholder = NSLocalizedString("input.field.placeholder.duckai.imageGeneration", value: "Create images privately", comment: "Placeholder text for the duck.ai input field when the image generation tool is selected")
 
+    public static let aiChatImageEditPlaceholder = NSLocalizedString("input.field.placeholder.duckai.imageEdit", value: "Describe the change you want", comment: "Placeholder text when the user has selected the suggestion to edit an attached image")
+
     // MARK: - AI Chat Welcome Message
     public static let aiChatWelcomeMessage = NSLocalizedString("duckai.welcome.message", value: "All chats are %@ private", comment: "Welcome message in Duck.ai contextual sheet. %@ is replaced by a shield icon.")
+    public static let aiChatFocusedWelcomeMessage = NSLocalizedString("duckai.focused-welcome.message", value: "All chats are %@", comment: "Welcome above the Duck.ai input while it waits for a prompt. %@ is the underlined word from duckai.focused-welcome.private.")
+    public static let aiChatFocusedWelcomePrivate = NSLocalizedString("duckai.focused-welcome.private", value: "private", comment: "Underlined word completing duckai.focused-welcome.message: All chats are private.")
 
     // MARK: - AI Chat Quick Actions
     public static let aiChatQuickActionAskAboutPage = NSLocalizedString("duckai.quick.action.ask.about.page", value: "Ask about page", comment: "Title for the ask about page quick action chip in Duck.ai contextual sheet. Tapping attaches the current page content.")
@@ -3117,16 +3134,18 @@ public struct UserText {
             public static let resumeOnboardingCTA = NSLocalizedString("onboarding.skip.cta.resumeOnboarding", value: "Show Tutorial", comment: "The title of the button to resume the onboarding.")
         }
 
-        /// Not localized yet: these strings will be enabled for translation after copy review.
         public enum QuickSetup {
-            public static let title = NotLocalizedString("onboarding.quickSetup.title", value: "Welcome back!", comment: "Title of the onboarding screen for returning users that offers a few settings before they start browsing.")
-            public static let message = NotLocalizedString("onboarding.quickSetup.message", value: "Want to customize anything?", comment: "Message below the title of the onboarding screen for returning users that offers a few settings.")
-            public static let defaultBrowserRow = NotLocalizedString("onboarding.quickSetup.row.defaultBrowser", value: "Set DuckDuckGo as default", comment: "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.")
-            public static let addToDockRow = NotLocalizedString("onboarding.quickSetup.row.addToDock", value: "Add App to Your Dock", comment: "Row on the returning-user onboarding screen that shows how to add the app to the dock.")
-            public static let addressBarPositionRow = NotLocalizedString("onboarding.quickSetup.row.addressBarPosition", value: "Address bar position", comment: "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.")
-            public static let addressBarModeRow = NotLocalizedString("onboarding.quickSetup.row.addressBarMode", value: "Address bar", comment: "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.")
-            public static let addressBarModeSearchAndAI = NotLocalizedString("onboarding.quickSetup.value.searchAndAI", value: "Search & AI", comment: "Value of the Address bar row when the address bar offers both search and Duck.ai.")
-            public static let addressBarModeSearchOnly = NotLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
+            public static let title = NSLocalizedString("onboarding.quickSetup.title", value: "Welcome back!", comment: "Title of the onboarding screen for returning users that offers a few settings before they start browsing.")
+            public static let message = NSLocalizedString("onboarding.quickSetup.message", value: "Want to customize anything?", comment: "Message below the title of the onboarding screen for returning users that offers a few settings.")
+            public static let defaultBrowserRow = NSLocalizedString("onboarding.quickSetup.row.defaultBrowser", value: "Set DuckDuckGo as default", comment: "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.")
+            public static let addToDockRow = NSLocalizedString("onboarding.quickSetup.row.addToDock", value: "Add app to your Dock", comment: "Row on the returning-user onboarding screen that shows how to add the app to the dock.")
+            public static let addressBarPositionRow = NSLocalizedString("onboarding.quickSetup.row.addressBarPosition", value: "Address bar position", comment: "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.")
+            public static let addressBarModeRow = NSLocalizedString("onboarding.quickSetup.row.addressBarMode", value: "Address bar", comment: "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.")
+            public static let addressBarModeSearchAndAI = NSLocalizedString("onboarding.quickSetup.value.searchAndAI", value: "Search & AI", comment: "Value of the Address bar row when the address bar offers both search and Duck.ai.")
+            public static let addressBarModeSearchOnly = NSLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
+            public static let addressBarPositionSheetTitle = NSLocalizedString("onboarding.quickSetup.addressBarPosition.title", value: "Where do you want your address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user picks the address bar position, top or bottom.")
+            public static let addressBarPositionSheetFootnote = NSLocalizedString("onboarding.quickSetup.addressBarPosition.footnote", value: "You can make changes in Settings > Appearance.", comment: "Note below the address bar position choices on the returning-user onboarding screen. Settings > Appearance is where the position can be changed later.")
+            public static let addressBarModeSheetTitle = NSLocalizedString("onboarding.quickSetup.addressBarMode.title", value: "Want Search & AI chat in the address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user chooses between search only and a toggle between search and Duck.ai in the address bar.")
         }
 
         public enum BrowsersComparison {

@@ -18,7 +18,8 @@
 //
 
 import UIKit
-import Core
+import AppEnvironment
+import AppStatistics
 import PixelKit
 import UserNotifications
 

@@ -19,7 +19,7 @@
 
 import AIChat
 import Bookmarks
-import Core
+import AppStatistics
 import CoreData
 import FeatureFlags_iOS
 import Persistence

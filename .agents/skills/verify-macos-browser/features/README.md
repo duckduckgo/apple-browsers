@@ -35,11 +35,15 @@ this skill can't drive yet is under Not verifiable yet instead, with why.
 
 The quirks every proof meets, so the harness steps that handle them have a spec. Change a step, change this list.
 
-- **Skip onboarding.** A wiped container opens the Welcome tab. In a VM, `build` brings the app to the front, presses
-  `MainMenu.skipOnboarding` (Debug → Skip Onboarding) and retries up to five times until a regular tab replaced the
-  Welcome tab and the app is frontmost; otherwise it stops with `ONBOARDING NOT SKIPPED`. `--keep-onboarding` keeps
-  it. To prove onboarding itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this
-  Mac, nothing is wiped or skipped: the proof starts from whatever state the Debug app has.
+- **Skip onboarding.** A wiped container opens the Welcome tab. In a VM, `build` brings the app to the front and
+  presses `MainMenu.skipOnboarding` (Debug → Skip Onboarding) while the main window's selected tab is the Welcome tab
+  (`duck://onboarding`), up to eight tries, until it no longer is and the app is frontmost; otherwise it stops with
+  `ONBOARDING NOT SKIPPED`. A proof that sets `ONBOARDING = True` keeps it (`--keep-onboarding`). To prove onboarding
+  itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this Mac, nothing is wiped: the
+  proof starts from whatever state the Debug app has, and `build` skips onboarding the same way only when the Debug
+  app hasn't finished it (`onboarding.finished` unset after launch) and the selected tab is the Welcome tab, as on a
+  fresh profile such as a Bitrise RDE VM. With vertical tabs the selection can't be read: it stops with
+  `ONBOARDING UNKNOWN` (finish onboarding or switch to horizontal tabs).
 - **Relaunch.** `relaunch()` quits through DuckDuckGo → Quit, not Cmd+Q: with Warn Before Quitting a pressed Cmd+Q
   only quits when held. `relaunch(force=True)` kills the app instead. Either way it opens the same build with the
   same launch settings, keeps the app's data and doesn't skip onboarding (`t15_relaunch`).
@@ -48,7 +52,7 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
 - **Duck.ai terms.** When Duck.ai asks to accept its terms ("Continue"), in a tab or the sidebar, press Continue
   before the next step, unless the terms are what you're proving: until then Duck.ai doesn't answer. A wiped
   container (a VM run) gets them with the first prompt; on this Mac they may not show (Fresh state).
-- **Find across windows.** `find`, `press` and `click` search the whole app: every window, the menu bar, and open
+- **Find across windows.** `find`, `press`, `click` and `drag` search the whole app: every window, the menu bar, and open
   menus and popovers. With a second window (a Duck.ai floating window, Cmd+N) the same id matches once per window
   and an action is refused as ambiguous; `tab_count()` counts only the front window's tabs. Pass `nth=` only after
   reading `find`'s output. A text query also matches by substring, so a short word ("Duck.ai") matches many elements.
@@ -61,7 +65,8 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
   key, and clicking the page takes that away. Press its buttons by AX id, or test the keys explicitly with the
   popover's window key. A popover that also answers keys from the browser window says so in its feature file.
 - **Menus.** `click` the control that opens a menu, then `click` or `press` the item by its AX id. `key` sends the
-  item's key equivalent instead, which is a different entry point: name the one you proved.
+  item's key equivalent instead, which is a different entry point: name the one you proved. A submenu whose item has
+  its own action (More options → Duck.ai) opens on `hover`; a click runs the item's action instead.
 
 ## File contract
 
@@ -82,7 +87,7 @@ Keep implementation details out; name user paths, stable handles, required state
 
 - Duck.ai
   - [Full tab](./duck-ai-tab.md): Duck.ai at duck.ai in a tab, opened from menus, the tab bar or the address bar's
-    Duck.ai mode (example `t6_duckai_tab`).
+    Duck.ai mode, and Import Chats… (examples `t6_duckai_tab`, `t17_duckai_import_chats`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
 - Onboarding
@@ -92,6 +97,9 @@ Keep implementation details out; name user paths, stable handles, required state
     step to High five or Try Duck.ai and the subscription upsell (example `t14_contextual_onboarding`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
+- [Tabs](./tabs.md): the tab bar: open, close, duplicate, pin, mute, overflow, the context menu, dragging a tab
+  along the bar, into a new window or onto another window, and Settings → General → Tabs (examples `t2_tabs`,
+  `t16_tab_pointer`).
 - [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
   builds in a VM set up once for it (example `t12_vpn_toggle`).
 - Web extensions
@@ -100,6 +108,9 @@ Keep implementation details out; name user paths, stable handles, required state
   - [Chrome Web Store](./web-extensions-chrome-web-store.md): extensions the user adds from the store page or
     Settings → Password Manager Extensions, the Internal override, toolbar buttons, removal and updates (examples
     `t10_cws_install`, `t11_cws_update`).
+- [Web permissions](./web-permissions.md): a site's camera, microphone, location, notification, pop-up, external-app
+  and autoplay requests, the address bar's prompt and permission center, and Settings → Website Permissions (example
+  `t19_web_permissions`).
 
 ## Not verifiable yet
 

@@ -564,8 +564,8 @@ class Device:
     def _result(r):
         return dict(matched=r.get("matched"), after=r.get("after"), **{k: r[k] for k in ("valueAfter", "pressed", "alert") if k in r})
 
-    def tap(self, locator):
-        return self._result(self.driver.tap(native(locator)))
+    def tap(self, locator, at=None):
+        return self._result(self.driver.tap(native(locator), at) if at else self.driver.tap(native(locator)))
 
     def long_press(self, locator, ms=800):
         return self._result(self.driver.long_press(native(locator), ms))
@@ -587,10 +587,13 @@ class Device:
         return self._result(self.driver.swipe(direction, native(locator) if locator else None))
 
     def scroll_to(self, locator):
-        sel = native(locator)
+        sel, height = native(locator), None
         for _ in range(12):
-            matches = self.driver.find(sel)
-            if any(m.get("hittable") for m in matches):
+            matches = [m for m in self.driver.find(sel) if m.get("hittable")]
+            if matches and height is None:
+                height = (self.driver.orientation().get("window") or [0, float("inf")])[1]
+            # XCUITest calls a list row hittable while it is still below the window, where a tap does nothing.
+            if any(m["frame"][1] + m["frame"][3] <= height for m in matches):
                 return dict(matched=matches[0])
             self.driver.swipe("up")
         raise Failed("not reachable by scrolling", runner=dict(code="NOT_FOUND"))

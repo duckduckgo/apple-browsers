@@ -355,6 +355,23 @@ class LocatorTests(unittest.TestCase):
         with self.assertRaises(env.Failed):
             scoped({"op": "tap", "sel": {"app": "com.apple.Preferences", "id": "x"}})
 
+    def test_scroll_to_keeps_scrolling_past_a_hittable_row_below_the_window(self):
+        class Driver:   # XCUITest reports the row hittable while it's below the 874-point window
+            swipes = 0
+
+            def find(self, sel):
+                return [{"hittable": True, "frame": [16, 874 - 300 * self.swipes, 370, 56]}]
+
+            def orientation(self):
+                return {"window": [402, 874]}
+
+            def swipe(self, direction, sel=None):
+                self.swipes += 1
+        dev = device.Device.__new__(device.Device)
+        dev._driver = Driver()
+        dev.scroll_to('id="row"')
+        self.assertEqual(dev._driver.swipes, 1)
+
 
 class LaunchProfileTests(unittest.TestCase):
     def test_profile_pins_the_flags_without_internal_user(self):
@@ -1022,6 +1039,18 @@ class HarnessTests(unittest.TestCase):
         with mock.patch.object(harness.Ios, "default_capture_conditions", lambda ios: None):
             return harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={},
                                        device_obj=self.fake, profile=profile or {}, language=language)
+
+    def test_app_string_reads_an_entry_without_english_as_its_key(self):
+        with mock.patch.object(env, "APP", tempfile.mkdtemp(dir=TMP)):
+            self.assertEqual(steps.app_string("Account", "en"), "Account")
+
+    def test_app_string_reads_the_built_app_when_the_checkout_has_no_catalog(self):
+        app = tempfile.mkdtemp(dir=TMP)
+        os.makedirs(f"{app}/fr.lproj")
+        with open(f"{app}/fr.lproj/Localizable.strings", "w", encoding="utf-8") as f:
+            f.write('"onboarding.intro.cta" = "Allons-y";\n')
+        with mock.patch.object(env, "APP", app), mock.patch.object(env, "ROOT", tempfile.mkdtemp(dir=TMP)):
+            self.assertEqual(steps.app_string("onboarding.intro.cta", "fr-CA"), "Allons-y")
 
     def test_onboarding_intro_is_a_button_in_the_proof_language(self):
         english = type("Ios", (), {"language": {"language": "en", "locale": "en_US"}})

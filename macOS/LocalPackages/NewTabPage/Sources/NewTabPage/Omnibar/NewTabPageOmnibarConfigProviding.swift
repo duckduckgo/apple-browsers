@@ -216,6 +216,9 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     /// Fires when `promptSuggestions` may have changed, so every open NTP re-reads the config.
     var promptSuggestionsPublisher: AnyPublisher<Void, Never> { get }
 
+    /// Whether the page may ask native to inspect picked PDFs (`enablePdfInspection`).
+    var isPdfInspectionEnabled: Bool { get }
+
     /// Whether the page turns long text pastes into pasted-text attachments (`enablePastedText`).
     var isPastedTextEnabled: Bool { get }
 

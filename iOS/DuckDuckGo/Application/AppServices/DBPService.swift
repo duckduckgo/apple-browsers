@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import DataBrokerProtectionCore
 import DataBrokerProtection_iOS
-import Core
+import AppRouting
+import BrowserPrivacy
 import Common
 import FoundationExtensions
 import BrowserServicesKit

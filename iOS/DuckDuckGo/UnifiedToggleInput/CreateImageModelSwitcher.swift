@@ -31,6 +31,14 @@ struct CreateImageModelSwitcher {
         self.pixelFiring = pixelFiring
     }
 
+    func canEditAttachedImage(modelStore: UTIModelStore, canSwitchModel: Bool) -> Bool {
+        if selectedModelSupportsImageGeneration(modelStore: modelStore, needsImageUpload: true) {
+            return true
+        }
+        return isFeatureEnabled && canSwitchModel && modelStore.selectedModel != nil
+            && fallbackModel(modelStore: modelStore, needsImageUpload: true) != nil
+    }
+
     /// Selects Create Image, switching the model first when needed.
     @discardableResult
     func select(
@@ -46,7 +54,9 @@ struct CreateImageModelSwitcher {
             entryPoint: entryPoint,
             applyModel: applyModel
         )
-        toolsController.select(.imageGeneration, for: modelStore)
+        if entryPoint != .contextualSuggestion || modelStore.selectedModelSupportsImageUpload {
+            toolsController.select(.imageGeneration, for: modelStore)
+        }
         return notice
     }
 
@@ -80,9 +90,10 @@ struct CreateImageModelSwitcher {
         applyModel: (String) -> Void
     ) -> CreateImageModelSwitchNotice? {
         guard isFeatureEnabled else { return nil }
-        guard !modelStore.selectedModelSupports(tool: .imageGeneration) else { return nil }
+        let needsImageUpload = entryPoint == .contextualSuggestion
+        guard !selectedModelSupportsImageGeneration(modelStore: modelStore, needsImageUpload: needsImageUpload) else { return nil }
 
-        guard let fallbackModel = modelStore.imageGenerationFallbackModel else {
+        guard let fallbackModel = fallbackModel(modelStore: modelStore, needsImageUpload: needsImageUpload) else {
             pixelFiring.createImageUnavailable()
             return nil
         }
@@ -94,6 +105,17 @@ struct CreateImageModelSwitcher {
         let notice = CreateImageModelSwitchNotice(previousModel: previousModel, newModel: fallbackModel)
         reportSwitch(notice: notice, from: previousModel, to: fallbackModel, entryPoint: entryPoint)
         return notice
+    }
+
+    private func selectedModelSupportsImageGeneration(modelStore: UTIModelStore, needsImageUpload: Bool) -> Bool {
+        modelStore.selectedModelSupports(tool: .imageGeneration)
+            && (!needsImageUpload || modelStore.selectedModelSupportsImageUpload)
+    }
+
+    private func fallbackModel(modelStore: UTIModelStore, needsImageUpload: Bool) -> AIChatModel? {
+        needsImageUpload
+            ? AIChatModel.preferredImageGenerationModel(in: modelStore.models.filter(\.supportsImageUpload))
+            : modelStore.imageGenerationFallbackModel
     }
 
     private func reportSwitch(

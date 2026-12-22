@@ -55,6 +55,19 @@ final class AIChatSharedContentStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A search redirect keeps the exact shared text", .timeLimit(.minutes(1)))
+    func searchRedirectKeepsSharedText() throws {
+        let text = "    if ready:\n        process(\(String(repeating: "a", count: 500)))\n"
+        let content = AIChatSharedContent(id: UUID(), createdAt: Date(), files: [], text: text, isSearchRedirect: true)
+
+        try store.write(content)
+
+        let loaded = try store.load(contentID: content.id)
+        #expect(loaded.isSearchRedirect)
+        #expect(loaded.text == text)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Imported files keep their names, made unique and safe", .timeLimit(.minutes(1)))
     func importedFileNames() throws {
         let id = UUID()
@@ -118,6 +131,7 @@ final class AIChatSharedContentStoreTests {
         let content = try JSONDecoder().decode(AIChatSharedContent.self, from: Data(json.utf8))
 
         #expect(content.failedFileCount == 0)
+        #expect(!content.isSearchRedirect)
         #expect(content.text == "hi")
     }
 

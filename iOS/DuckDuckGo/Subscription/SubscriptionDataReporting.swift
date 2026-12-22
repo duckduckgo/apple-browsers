@@ -18,7 +18,11 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import BrowserServicesKit
 import DDGSync
 import PrivacyConfig

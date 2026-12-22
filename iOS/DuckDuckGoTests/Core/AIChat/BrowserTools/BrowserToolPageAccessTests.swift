@@ -19,7 +19,7 @@
 
 import AIChat
 import Combine
-import Core
+import AppStatistics
 import XCTest
 @testable import DuckDuckGo
 

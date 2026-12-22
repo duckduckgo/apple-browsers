@@ -22,12 +22,15 @@
 import AIChat
 import BrowserServicesKit
 import Configuration
-import Core
+import AppEnvironment
+import AppStatistics
+import InstallStatistics
 import DDGSync
 import Foundation
 import LaunchProfile
 import Onboarding
 import Persistence
+import PrivacyConfig
 import Subscription
 
 /// Debug menu options, written through the same stores the Debug menu writes. They persist like a Debug menu change.
@@ -39,7 +42,8 @@ extension IOSLaunchSettings {
                           statistics: StatisticsUserDefaults,
                           customConfigurationURLs urlStore: CustomConfigurationURLStoring,
                           appKeyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
-                          keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+                          keyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
+                          domainsProtectionStore: DomainsProtectionStore) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
          onboardingForceRestorePromptEligible(appSettings),
@@ -47,7 +51,8 @@ extension IOSLaunchSettings {
          idleReturnThreshold(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics),
-         resetToolbarRevealTip(appDefaults)]
+         resetToolbarRevealTip(appDefaults),
+         protectedDomains(domainsProtectionStore)]
         + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
@@ -72,6 +77,15 @@ extension IOSLaunchSettings {
                       summary: "Resets the toolbar reveal tip before the next eligible toolbar hide.") { (shouldReset: Bool) in
             if shouldReset {
                 ToolbarRevealTipPresenter.requestReset(in: appDefaults)
+            }
+        }
+    }
+
+    static func protectedDomains(_ store: DomainsProtectionStore) -> LaunchSetting {
+        LaunchSetting("debug.trackingProtection.protectedDomains",
+                      summary: "Removes the listed domains from the unprotected sites list.") { (domains: [String]) in
+            for domain in domains {
+                store.enableProtection(forDomain: domain)
             }
         }
     }

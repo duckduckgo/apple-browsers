@@ -53,6 +53,8 @@ final class UTIFooterController {
     private let createImagePixelFiring: CreateImagePixelFiring
     private let animator: Animator
     private let allowsSubscriptionUpsell: () -> Bool
+    private let isAttachmentErrorEnabled: () -> Bool
+    let attachmentErrors: UTIAttachmentErrorSlot
 
     private var isSuppressed = false
     private var isEditing = false
@@ -100,6 +102,7 @@ final class UTIFooterController {
          highUsageMeasurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
          createImagePixelFiring: CreateImagePixelFiring,
          allowsSubscriptionUpsell: @escaping () -> Bool = { true },
+         isAttachmentErrorEnabled: @escaping () -> Bool = { false },
          animator: Animator? = nil,
          scheduleVoiceUnavailableHide: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
              DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
@@ -117,6 +120,12 @@ final class UTIFooterController {
         self.createImagePixelFiring = createImagePixelFiring
         self.animator = animator ?? Self.springAnimator
         self.allowsSubscriptionUpsell = allowsSubscriptionUpsell
+        self.isAttachmentErrorEnabled = isAttachmentErrorEnabled
+        self.attachmentErrors = UTIAttachmentErrorSlot(schedule: scheduleVoiceUnavailableHide)
+        attachmentErrors.onChange = { [weak self] in
+            self?.releaseWaitingMessages()
+            self?.applyCurrentState()
+        }
     }
 
     func refresh() {
@@ -143,6 +152,10 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    func refreshAttachmentError() {
+        applyCurrentState()
+    }
+
     func resetForPoseChange() {
         releaseWaitingMessages()
         measurement.inputSessionEnded()
@@ -157,6 +170,7 @@ final class UTIFooterController {
         sharedFilesNotAttachedHide?.cancel()
         sharedFilesNotAttachedHide = nil
         longPressAttachmentFailure = nil
+        attachmentErrors.dropTemporary()
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -306,7 +320,7 @@ final class UTIFooterController {
         case .termsConsent: return
         case .longPressAttachmentFailure:
             longPressAttachmentFailure = nil
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached: return
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached, .attachmentError: return
         case .modelSwitch:
             if modelSwitchNotice?.reason == .imageCreation {
                 createImagePixelFiring.modelSwitchNoticeDismissed()
@@ -533,7 +547,14 @@ final class UTIFooterController {
         if multiTabPromotion?.isPresented == true {
             items.append(.init(id: .multiTabPromotion, message: mapper.multiTabPromotionMessage()))
         }
-        return items
+        return appendingAttachmentError(to: items)
+    }
+
+    private func appendingAttachmentError(to items: [UTIFooterItem]) -> [UTIFooterItem] {
+        guard isAttachmentErrorEnabled(), let attachmentError = attachmentErrors.footerItem(stackingWith: items, mapper: mapper) else {
+            return items
+        }
+        return items + [attachmentError]
     }
 
     static let springAnimator: Animator = { changes in

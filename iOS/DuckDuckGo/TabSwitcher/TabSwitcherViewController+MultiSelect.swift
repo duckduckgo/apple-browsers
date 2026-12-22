@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import BrowserServicesKit
-import Core
+import AppTelemetry
+import BrowserDataMigration
 import Bookmarks
 import Common
 import DesignResourcesKit
@@ -460,7 +462,7 @@ extension TabSwitcherViewController {
 extension TabSwitcherViewController {
 
     private func multiSelectionAIChatTabs(including contextTabs: [Tab]) -> [Tab] {
-        guard isEditing, DevicePlatform.isIphone, aiChatMenusFeature.isAvailable,
+        guard isEditing, aiChatMenusFeature.isAvailable,
               delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
         let selection = selectedTabs
         let orderedTabs = selection.sorted().compactMap { tabsModel.get(tabAt: $0.row) }

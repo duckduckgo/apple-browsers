@@ -166,19 +166,27 @@ final class AutofillCredentialsImportManagerTests: XCTestCase {
     // MARK: - Password manager promo
 
     @MainActor
-    func testWhenAnInstallOfferWithAnIconIsShowing_ThenThePromoIsInstallWithTheIcon() async throws {
+    func testWhenAnInstallOfferHasARemoteIcon_ThenThePromoUsesTheBundledIcon() async throws {
         let listing = try listing(shortName: "1Password", iconUri: "https://example.com/icon.png")
         let promo = await passwordManagerPromo(showing: .install(listing, detectedIn: .chrome))
 
-        XCTAssertEqual(promo, .init(kind: .install, extensionName: "1Password", iconUri: "https://example.com/icon.png"))
+        XCTAssertEqual(promo, .init(kind: .install, extensionName: "1Password", iconUri: "duck://extension-icon/1password.png"))
     }
 
     @MainActor
-    func testWhenAnInstallOfferWithoutAnIconIsShowing_ThenThePromoIsDiscoverNamingTheExtension() async throws {
-        let listing = try listing(shortName: "Bitwarden", iconUri: nil)
+    func testWhenAnInstallOfferHasNoRemoteIcon_ThenThePromoStillUsesTheBundledIcon() async throws {
+        let listing = try listing(entry: .bitwarden, shortName: "Bitwarden", iconUri: nil)
         let promo = await passwordManagerPromo(showing: .install(listing, detectedIn: .chrome))
 
-        XCTAssertEqual(promo, .init(kind: .discover, extensionName: "Bitwarden"))
+        XCTAssertEqual(promo, .init(kind: .install, extensionName: "Bitwarden", iconUri: "duck://extension-icon/bitwarden.png"))
+    }
+
+    @MainActor
+    func testWhenAnInstallOfferHasNoBundledIcon_ThenThePromoUsesTheGenericIcon() async throws {
+        let listing = try listing(entry: .darkReader, shortName: "Dark Reader", iconUri: "https://example.com/icon.png")
+        let promo = await passwordManagerPromo(showing: .install(listing, detectedIn: .chrome))
+
+        XCTAssertEqual(promo, .init(kind: .discover, extensionName: "Dark Reader"))
     }
 
     @available(macOS 15.4, *)
@@ -293,14 +301,14 @@ final class AutofillCredentialsImportManagerTests: XCTestCase {
     }
 
     @MainActor
-    private func listing(shortName: String, iconUri: String?) throws -> ChromeWebStoreListing {
+    private func listing(entry: ExtensionsCatalogSubfeature = .onePassword, shortName: String, iconUri: String?) throws -> ChromeWebStoreListing {
         var settings = ["id": "id", "name": "\(shortName): Password Manager", "shortName": shortName, "cwsUri": "https://chromewebstore.google.com/detail/id"]
         settings["iconUri"] = iconUri
         let configuration = MockPrivacyConfiguration()
         configuration.subfeatureSettings = String(data: try JSONEncoder().encode(settings), encoding: .utf8)
         let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: configuration),
                                             isExtensionsEnabled: { true })
-        return try XCTUnwrap(catalog.listing(of: .onePassword))
+        return try XCTUnwrap(catalog.listing(of: entry))
     }
 
     // Default values here are those that will result in a `true` value for credentialsImport. Override to test `false` case.

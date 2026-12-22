@@ -131,8 +131,10 @@ Steps (in `lib/verify_ios/steps.py`; quirks in [shared steps](./shared-steps.md)
   `role=alert label="Sync new device?"`, each naming the other; answer Sync Now on each (B asks up to a minute after
   A). Unanswered on either side, both stay on "Connecting…". Proof: both show `SyncSuccessTitle`, and A lists two
   `device` rows.
-- **Rename.** Tap `device` (this one), `unlock_device`, tap `deviceName`, `key("cmd+a")`, type the name, `key("return")`.
-  `ios.clear` leaves part of the old name. Proof: the row reads "<name>, This Device".
+- **Rename.** Tap `device` (this one), `unlock_device`, tap `deviceName`, `key("cmd+a")`, then type the name with
+  `submit=True`: the keyboard's Return saves it and closes the device page, so don't tap Back. `key("return")` is a
+  hardware key: on iPad it hides the keyboard but keeps the field focused, and a Back tap then brings the keyboard back
+  and misses. `ios.clear` leaves part of the old name. Proof: the row reads "<name>, This Device".
 - **Remove.** Other device: `device nth=1`, `removeDevice`, Remove. This device: `SyncThisDeviceToggle`, Remove. Both
   alerts are `role=alert contains="from Sync & Backup?"`.
 - **Favorites.** Tap `UnifiedFavoritesToggle`; its value goes "0" to "1". It hides its label (`labelsHidden`), so a tap

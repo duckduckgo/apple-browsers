@@ -26,18 +26,14 @@ import AppStatistics
 final class TabsModelProviderTests: XCTestCase {
 
     private let exampleLink = Link(title: nil, url: URL(string: "https://example.com")!)
-    private var featureFlagger: MockFeatureFlagger!
 
     override func setUp() {
         super.setUp()
-        featureFlagger = MockFeatureFlagger()
-        featureFlagger.enabledFeatureFlags = [.fireMode]
-        FireModeCapability.resolve(using: featureFlagger)
+        FireModeCapability.resolve()
     }
 
     override func tearDown() {
         UserDefaults.app.removeObject(forKey: FireModeCapability.isFireModeEnabledKey)
-        featureFlagger = nil
         super.tearDown()
     }
 
@@ -172,8 +168,7 @@ final class TabsModelProviderTests: XCTestCase {
     // MARK: - Fire Mode Disabled
 
     func testWhenFireModeDisabledThenAggregateCountEqualsNormalModelOnly() {
-        featureFlagger.enabledFeatureFlags = []
-        FireModeCapability.resolve(using: featureFlagger)
+        UserDefaults.app.set(false, forKey: FireModeCapability.isFireModeEnabledKey)
 
         let normalModel = TabsModel(tabs: [
             Tab(link: exampleLink),

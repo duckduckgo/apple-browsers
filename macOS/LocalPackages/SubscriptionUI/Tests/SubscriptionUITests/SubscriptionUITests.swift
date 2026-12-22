@@ -88,6 +88,28 @@ final class SubscriptionUITests: XCTestCase {
 
     }
 
+    @MainActor
+    func testAIFeaturesSettingsButtonFollowsFlagOnEachAppearance() {
+        var flagOn = false
+        let model = PreferencesPaidAIChatModel(
+            userEventHandler: { _ in },
+            statusUpdates: Just(.off).eraseToAnyPublisher(),
+            aiFeaturesEnabledUpdates: Just(true).eraseToAnyPublisher(),
+            isNativeSettingsEnabled: { flagOn }
+        )
+
+        model.didAppear()
+        XCTAssertFalse(model.showsAIFeaturesSettingsButton)
+
+        flagOn = true
+        model.didAppear()
+        XCTAssertTrue(model.showsAIFeaturesSettingsButton)
+
+        flagOn = false
+        model.didAppear()
+        XCTAssertFalse(model.showsAIFeaturesSettingsButton)
+    }
+
     func testPreferencesPaidAIChatModel_StatusUpdates() {
         let statusSubject = CurrentValueSubject<StatusIndicator, Never>(.off)
 

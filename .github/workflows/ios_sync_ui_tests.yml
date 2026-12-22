@@ -66,7 +66,7 @@ jobs:
           exit 1
         fi
 
-    - name: Resolve native Sync migration iOS runtime identifier
+    - name: Resolve Sync simulator runtime
       id: native-sync-runtime
       env:
         IOS_RUNTIME_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
@@ -82,7 +82,7 @@ jobs:
         fi
         echo "runtime-id=$runtime_id" >> "$GITHUB_OUTPUT"
 
-    - name: Build native Sync migration tests
+    - name: Build Sync end-to-end tests
       run: |
         set -o pipefail && xcodebuild build-for-testing \
           -scheme "iOS UI Tests" \
@@ -96,7 +96,7 @@ jobs:
           OTHER_CODE_SIGN_FLAGS=--timestamp=none \
         | tee -a xcodebuild.log
 
-    - name: Create clean Flow 01-06 simulators
+    - name: Create a fresh simulator for each Sync test
       id: native-devices
       env:
         IOS_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
@@ -120,21 +120,20 @@ jobs:
           | if ($matches | length) == 1 then $matches[0].identifier
             else error("Expected one iPhone 17 simulator device type") end')
         simulator_udids=()
-        for flow in 01 02 03 04 05 06; do
-          udid=$(xcrun simctl create "Sync Flow $flow $USER_MODE $GITHUB_RUN_ID" "$device_type_id" "$runtime_id")
+        for scenario in create sign-in recover upload download delete; do
+          udid=$(xcrun simctl create "Sync $scenario $USER_MODE $GITHUB_RUN_ID" "$device_type_id" "$runtime_id")
           if [[ ! "$udid" =~ ^[[:xdigit:]-]{36}$ ]]; then
             echo "::error::Simulator creation returned an invalid device identity."
             exit 1
           fi
-          printf -v "FLOW${flow}_UDID" '%s' "$udid"
           simulator_udids+=("$udid")
-          echo "flow${flow}-udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "${scenario}-udid=$udid" >> "$GITHUB_OUTPUT"
         done
         if [[ $(printf '%s\n' "${simulator_udids[@]}" | sort -u | wc -l | tr -d ' ') != 6 ]]; then
-          echo "::error::Each Sync flow requires a distinct fresh simulator."
+          echo "::error::Each Sync test requires a distinct fresh simulator."
           exit 1
         fi
-        echo "Created six distinct clean simulator destinations for ordered Sync flows."
+        echo "Created six distinct clean simulator destinations for the ordered Sync tests."
 
     - name: Provision Development Sync fixture
       id: sync-fixture
@@ -142,14 +141,14 @@ jobs:
       with:
         no-teardown: true
 
-    - name: Run native Sync migration tests
+    - name: Run Sync end-to-end tests
       env:
-        FLOW01_UDID: ${{ steps.native-devices.outputs.flow01-udid }}
-        FLOW02_UDID: ${{ steps.native-devices.outputs.flow02-udid }}
-        FLOW03_UDID: ${{ steps.native-devices.outputs.flow03-udid }}
-        FLOW04_UDID: ${{ steps.native-devices.outputs.flow04-udid }}
-        FLOW05_UDID: ${{ steps.native-devices.outputs.flow05-udid }}
-        FLOW06_UDID: ${{ steps.native-devices.outputs.flow06-udid }}
+        CREATE_UDID: ${{ steps.native-devices.outputs.create-udid }}
+        SIGN_IN_UDID: ${{ steps.native-devices.outputs.sign-in-udid }}
+        RECOVER_UDID: ${{ steps.native-devices.outputs.recover-udid }}
+        UPLOAD_UDID: ${{ steps.native-devices.outputs.upload-udid }}
+        DOWNLOAD_UDID: ${{ steps.native-devices.outputs.download-udid }}
+        DELETE_UDID: ${{ steps.native-devices.outputs.delete-udid }}
         IOS_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
         IOS_RUNTIME_ID: ${{ steps.native-sync-runtime.outputs.runtime-id }}
         CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
@@ -178,13 +177,13 @@ jobs:
           exit 1
         fi
         xctestrun=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' -print -quit)
-        mkdir -p sync-flow-01 sync-flow-02 sync-flow-03 sync-flow-04 sync-flow-05 sync-flow-06
+        mkdir -p sync-create sync-sign-in sync-recover sync-upload sync-download sync-delete
         if [[ ! -f ../scripts/run-ios-ui-tests.py ]]; then
           echo "::error::The native UI test runner is missing."
           exit 1
         fi
         xcodebuild test-without-building -xctestrun "$xctestrun" \
-          -destination "platform=iOS Simulator,id=$FLOW01_UDID" \
+          -destination "platform=iOS Simulator,id=$CREATE_UDID" \
           -enumerate-tests -test-enumeration-format json -test-enumeration-style flat \
           -test-enumeration-output-path "$RUNNER_TEMP/sync-native-tests.json"
         python3 - "$RUNNER_TEMP/sync-native-tests.json" <<'PY_CHECK'
@@ -194,12 +193,12 @@ jobs:
         if inventory.get("errors"):
             raise SystemExit("Xcode test enumeration failed")
         expected = {
-            "SyncEndToEndUITests/testFlow01CreateDevelopmentAccountAndVerifyPersistence",
-            "SyncEndToEndUITests/testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings",
-            "SyncEndToEndUITests/testFlow03RecoverDisposableDevelopmentFixture",
-            "SyncEndToEndUITests/testFlow04SyncDataSetup",
-            "SyncEndToEndUITests/testFlow05SyncDataCheck",
-            "SyncEndToEndUITests/testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails",
+            "SyncEndToEndUITests/testCreatedAccountPersistsAfterRelaunch",
+            "SyncEndToEndUITests/testSignInWithRecoveryCode",
+            "SyncEndToEndUITests/testRecoverSyncedDataAfterSigningOut",
+            "SyncEndToEndUITests/testUploadLocalData",
+            "SyncEndToEndUITests/testSyncedDataAppearsOnNewDevice",
+            "SyncEndToEndUITests/testDeletedAccountCannotBeRecovered",
         }
         from collections import Counter
         found = Counter()
@@ -211,28 +210,28 @@ jobs:
         missing = expected - found.keys()
         duplicate = [selector for selector in expected if found[selector] != 1 and selector not in missing]
         if missing or duplicate:
-            raise SystemExit("Required Sync flow selectors are not uniquely enabled")
+            raise SystemExit("Required Sync test selectors are not uniquely enabled")
         PY_CHECK
 
         shutdown_simulators() {
-          for simulator_udid in "$FLOW01_UDID" "$FLOW02_UDID" "$FLOW03_UDID" "$FLOW04_UDID" "$FLOW05_UDID" "$FLOW06_UDID"; do
+          for simulator_udid in "$CREATE_UDID" "$SIGN_IN_UDID" "$RECOVER_UDID" "$UPLOAD_UDID" "$DOWNLOAD_UDID" "$DELETE_UDID"; do
             [ -n "$simulator_udid" ] && xcrun simctl shutdown "$simulator_udid" || true
           done
           recovery_code=""
         }
         trap shutdown_simulators EXIT
 
-        run_flow() {
-          local flow="$1" simulator_udid="$2" method="$3" test_status=0
+        run_test() {
+          local scenario="$1" simulator_udid="$2" method="$3" test_status=0
           xcrun simctl boot "$simulator_udid"
           xcrun simctl bootstatus "$simulator_udid" -b
           (
-            cd "sync-flow-$flow"
+            cd "sync-$scenario"
             export TEST_RUNNER_SYNC_TEST_FRESH_DEVICE_UDID="$simulator_udid"
-            case "$flow" in
-              02|04|05) export TEST_RUNNER_SYNC_TEST_RECOVERY_CODE="$recovery_code" ;;
+            case "$scenario" in
+              sign-in|upload|download) export TEST_RUNNER_SYNC_TEST_RECOVERY_CODE="$recovery_code" ;;
             esac
-            if [[ "$flow" == 04 ]]; then
+            if [[ "$scenario" == upload ]]; then
               export TEST_RUNNER_SYNC_TEST_ALLOW_OWNED_LOCAL_CLEANUP=true
             fi
             python3 ../../scripts/run-ios-ui-tests.py \
@@ -247,27 +246,27 @@ jobs:
           return "$test_status"
         }
 
-        run_flow 01 "$FLOW01_UDID" testFlow01CreateDevelopmentAccountAndVerifyPersistence
-        run_flow 02 "$FLOW02_UDID" testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings
-        run_flow 03 "$FLOW03_UDID" testFlow03RecoverDisposableDevelopmentFixture
-        run_flow 04 "$FLOW04_UDID" testFlow04SyncDataSetup
-        run_flow 05 "$FLOW05_UDID" testFlow05SyncDataCheck
-        run_flow 06 "$FLOW06_UDID" testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails
+        run_test create "$CREATE_UDID" testCreatedAccountPersistsAfterRelaunch
+        run_test sign-in "$SIGN_IN_UDID" testSignInWithRecoveryCode
+        run_test recover "$RECOVER_UDID" testRecoverSyncedDataAfterSigningOut
+        run_test upload "$UPLOAD_UDID" testUploadLocalData
+        run_test download "$DOWNLOAD_UDID" testSyncedDataAppearsOnNewDevice
+        run_test delete "$DELETE_UDID" testDeletedAccountCannotBeRecovered
         recovery_code=""
         unset recovery_code
-        echo "COMPLETE ordered_flows=01,02,03,04,05,06; user_mode=$USER_MODE; retries=0"
+        echo "All six Sync tests passed in $USER_MODE mode without retries."
 
-    - name: Shut down native Sync migration simulators
+    - name: Shut down Sync test simulators
       if: always()
       env:
-        FLOW01_UDID: ${{ steps.native-devices.outputs.flow01-udid }}
-        FLOW02_UDID: ${{ steps.native-devices.outputs.flow02-udid }}
-        FLOW03_UDID: ${{ steps.native-devices.outputs.flow03-udid }}
-        FLOW04_UDID: ${{ steps.native-devices.outputs.flow04-udid }}
-        FLOW05_UDID: ${{ steps.native-devices.outputs.flow05-udid }}
-        FLOW06_UDID: ${{ steps.native-devices.outputs.flow06-udid }}
+        CREATE_UDID: ${{ steps.native-devices.outputs.create-udid }}
+        SIGN_IN_UDID: ${{ steps.native-devices.outputs.sign-in-udid }}
+        RECOVER_UDID: ${{ steps.native-devices.outputs.recover-udid }}
+        UPLOAD_UDID: ${{ steps.native-devices.outputs.upload-udid }}
+        DOWNLOAD_UDID: ${{ steps.native-devices.outputs.download-udid }}
+        DELETE_UDID: ${{ steps.native-devices.outputs.delete-udid }}
       run: |
-        for simulator_udid in "$FLOW01_UDID" "$FLOW02_UDID" "$FLOW03_UDID" "$FLOW04_UDID" "$FLOW05_UDID" "$FLOW06_UDID"; do
+        for simulator_udid in "$CREATE_UDID" "$SIGN_IN_UDID" "$RECOVER_UDID" "$UPLOAD_UDID" "$DOWNLOAD_UDID" "$DELETE_UDID"; do
           [ -n "$simulator_udid" ] && xcrun simctl shutdown "$simulator_udid" || true
         done
 
@@ -277,17 +276,17 @@ jobs:
       with:
         name: duckduckgo-ios-sync-ui-tests-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.ios-version }}-${{ matrix.user-mode }}
         path: |
-          iOS/sync-flow-01/reports/*.xml
-          iOS/sync-flow-01/reports/*.meta.json
-          iOS/sync-flow-02/reports/*.xml
-          iOS/sync-flow-02/reports/*.meta.json
-          iOS/sync-flow-03/reports/*.xml
-          iOS/sync-flow-03/reports/*.meta.json
-          iOS/sync-flow-04/reports/*.xml
-          iOS/sync-flow-04/reports/*.meta.json
-          iOS/sync-flow-05/reports/*.xml
-          iOS/sync-flow-05/reports/*.meta.json
-          iOS/sync-flow-06/reports/*.xml
-          iOS/sync-flow-06/reports/*.meta.json
+          iOS/sync-create/reports/*.xml
+          iOS/sync-create/reports/*.meta.json
+          iOS/sync-sign-in/reports/*.xml
+          iOS/sync-sign-in/reports/*.meta.json
+          iOS/sync-recover/reports/*.xml
+          iOS/sync-recover/reports/*.meta.json
+          iOS/sync-upload/reports/*.xml
+          iOS/sync-upload/reports/*.meta.json
+          iOS/sync-download/reports/*.xml
+          iOS/sync-download/reports/*.meta.json
+          iOS/sync-delete/reports/*.xml
+          iOS/sync-delete/reports/*.meta.json
         if-no-files-found: warn
         retention-days: 7

@@ -57,10 +57,14 @@ struct AIChatVoicePopUpButton: NSViewRepresentable {
         private static let barsGap: CGFloat = 24
 
         var onSelect: (DuckAiVoice) -> Void = { _ in }
-        private let player = DuckAiVoicePreviewPlayer()
+        private let player: DuckAiVoicePreviewPlaying
         private var barsTimer: Timer?
         private var previewItem: NSMenuItem?
         private var barsTabLocation: CGFloat = 0
+
+        init(player: DuckAiVoicePreviewPlaying? = nil) {
+            self.player = player ?? DuckAiVoicePreviewPlayer()
+        }
 
         @objc func itemSelected(_ sender: NSPopUpButton) {
             stopPreview()
@@ -156,8 +160,16 @@ struct AIChatVoicePopUpButton: NSViewRepresentable {
     }
 }
 
+/// Lets tests keep off real audio, which blocks the main thread on CI runners.
 @MainActor
-final class DuckAiVoicePreviewPlayer {
+protocol DuckAiVoicePreviewPlaying {
+    var isPlaying: Bool { get }
+    func play(_ voice: DuckAiVoice)
+    func stop()
+}
+
+@MainActor
+final class DuckAiVoicePreviewPlayer: DuckAiVoicePreviewPlaying {
     private var player: AVAudioPlayer?
 
     var isPlaying: Bool { player?.isPlaying ?? false }

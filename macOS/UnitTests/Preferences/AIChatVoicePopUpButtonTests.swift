@@ -26,7 +26,7 @@ import Testing
 final class AIChatVoicePopUpButtonTests {
 
     private let menu = NSMenu()
-    private let coordinator = AIChatVoicePopUpButton.Coordinator()
+    private let coordinator = AIChatVoicePopUpButton.Coordinator(player: SilentPreviewPlayer())
 
     init() {
         for voice in DuckAiVoice.allCases {
@@ -67,4 +67,10 @@ final class AIChatVoicePopUpButtonTests {
             #expect(item.attributedTitle == nil)
         }
     }
+}
+
+private final class SilentPreviewPlayer: DuckAiVoicePreviewPlaying {
+    let isPlaying = false
+    func play(_ voice: DuckAiVoice) {}
+    func stop() {}
 }

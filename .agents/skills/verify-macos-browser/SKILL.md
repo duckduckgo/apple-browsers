@@ -63,14 +63,13 @@ launches it, noted in the report, and deleted at cleanup. On this Mac that is th
 had set for the key is gone after the run.
 
 `prove` reserves the VM, pins `FLAGS`, builds (incremental; uncommitted edits included), launches as an internal user
-(en-US by default), skips onboarding (on this Mac only when its Debug app hasn't finished it, as on a fresh profile;
-`ONBOARDING = True` keeps it), runs `doctor`, runs the proof, takes `final.png`, writes the logs and `report.md`, and always cleans up: on pass, fail
-and Ctrl-C. A proof is throwaway: it stays with its evidence, never in the repo (only `examples/` are kept).
+(en-US by default), skips onboarding (`ONBOARDING = True` keeps it), runs `doctor`, runs the proof, takes
+`final.png`, writes the logs and `report.md`, and always cleans up: on pass, fail and Ctrl-C. A proof is
+throwaway: it stays with its evidence, never in the repo.
 
 What `mac` gives you (`scripts/harness.py`):
 - **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`
-  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX
-  id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
+  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
 - **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.
 - **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `expect_vpn(on)`, `eventually(what, fn)`,
@@ -82,9 +81,8 @@ What `mac` gives you (`scripts/harness.py`):
   data; returns the pid. Pixels (not launch ones) and `app.log` follow it; `mark()` after. Onboarding isn't skipped.
   VM only: on `mac` the recording stops at quit.
 - **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
-  (bring the app back to the front after another app took it, such as a page it opened in the default browser),
-  `end_recording(why)` (end the video here, noted in the report: on `mac`, before a step that puts another app in
-  front, which would otherwise cut it as a Problem).
+  (bring the app back after another app took the front),
+  `end_recording(why)` (end the video early; on `mac`, before another app comes to the front).
 
 Proof rules:
 - Act through the user's path: menus, clicks, shortcuts. `url()` reads back; `navigate` sets up; neither
@@ -197,8 +195,7 @@ then each `examples/*.py` must PASS (t12: `selftest --vpn`).
 - `vm` reserves a free VM (a lock per VM in `~/.ddg-verify-macos/.vm-locks/`), resets the app, its data,
   Downloads, pasteboard (keychain and VPN groups kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
 - `build` compiles here (one build at a time), copies the app with `tar` to `/Applications`, checks its
-  hashes, launches it in the VM and presses Debug → Skip Onboarding (a proof's `ONBOARDING = True` passes
-  `--keep-onboarding` to test onboarding).
+  hashes, launches it in the VM and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding).
   Pixels stream back over ssh.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
 - `NOT LAUNCHED` in a VM is usually AMFI: a signature the VM refuses (see Signing).

@@ -504,7 +504,7 @@ build)
         if [[ "$(defaults read "$BUNDLE_ID" onboarding.finished 2>/dev/null)" != 1 ]]; then
             for _ in 1 2 3 4 5; do
                 ax activate >/dev/null 2>&1 || true
-                if [[ "$(ax maintitle 2>/dev/null || true)" == Welcome ]]; then welcome=1; break; fi
+                if [[ "$(ax selectedurl 2>/dev/null || true)" == duck://onboarding ]]; then welcome=1; break; fi
                 sleep 2
             done
         fi
@@ -512,15 +512,15 @@ build)
     fi
     if (( skip_onboarding )); then
         # A press right after launch can land too early, and a background app gets no key events: bring the app
-        # to the front, press, and confirm the main window's selected tab is no longer the Welcome tab before going on.
+        # to the front, press while the main window's selected tab is the Welcome tab, and confirm it no longer is.
         skipped=0
-        for i in 1 2 3 4 5 6; do
+        for _ in $(seq 8); do
             ax activate >/dev/null 2>&1 || true
-            title=$(ax maintitle 2>/dev/null) || title=""
-            if (( i > 1 )) && [[ -n "$title" && "$title" != Welcome ]]; then
-                [[ "$(ax front)" == yes ]] && { skipped=1; break; }
-            elif (( i < 6 )); then
+            url=$(ax selectedurl 2>/dev/null) || { sleep 2; continue; }
+            if [[ "$url" == duck://onboarding ]]; then
                 ax press MainMenu.skipOnboarding >/dev/null 2>&1 || true
+            elif [[ "$(ax front)" == yes ]]; then
+                skipped=1; break
             fi
             sleep 2
         done

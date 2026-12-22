@@ -35,14 +35,19 @@ struct DisableChatHistoryDialog: ModalView {
 
             VStack(spacing: 8) {
                 Text(UserText.aiChatDisableChatHistoryConfirmationTitle)
+                    .tracking(-0.08)
                     .multilineTextAlignment(.center)
                     .fixMultilineScrollableText()
-                    .font(.system(size: 15).weight(.semibold))
+                    .font(.system(size: 13, weight: .bold))
 
                 Text(UserText.aiChatDisableChatHistoryConfirmationMessage)
+                    .tracking(0.06)
                     .multilineTextAlignment(.center)
                     .fixMultilineScrollableText()
-                    .font(.system(size: 13))
+                    .font(.system(size: 11, weight: .regular))
+                    // 14 pt design line height over the font's natural 13 pt
+                    .lineSpacing(1)
+                    .padding(.vertical, 0.5)
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: themeManager.designColorPalette))
             }
             .padding(.bottom, 8)

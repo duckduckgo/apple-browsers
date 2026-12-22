@@ -20,7 +20,7 @@
 import Foundation
 @testable import DuckDuckGo
 import BrowserServicesKit
-import Core
+import AppStatistics
 import Persistence
 import XCTest
 import WebKit

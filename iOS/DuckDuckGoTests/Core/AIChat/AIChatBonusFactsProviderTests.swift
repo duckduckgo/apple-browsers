@@ -21,7 +21,7 @@ import Foundation
 import Testing
 import AIChat
 import FoundationExtensions
-@testable import Core
+@testable import AppStatistics
 @testable import DuckDuckGo
 
 @Suite("AIChatBonus - Facts Provider Tests")

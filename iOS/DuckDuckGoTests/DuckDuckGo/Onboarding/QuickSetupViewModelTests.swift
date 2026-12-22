@@ -544,6 +544,137 @@ struct QuickSetupAddToDockSheetTests {
     }
 }
 
+@MainActor
+@Suite("Onboarding Quick Setup Start Browsing pixel value")
+struct QuickSetupStartBrowsingValueTests {
+
+    private let checker = CountingDefaultBrowserManager()
+    private let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: false)
+    private let notificationCenter = NotificationCenter()
+
+    enum DefaultBrowserJourney: String, CaseIterable {
+        case neverTapped, checkUnsupported, tappedNotReturned, answeredOn, answeredOff, checkFailed
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("set_as_default is on or off only when a check after a tap answered", .timeLimit(.minutes(1)), arguments: [
+        (DefaultBrowserJourney.neverTapped, "unknown"),
+        (.checkUnsupported, "unknown"),
+        (.tappedNotReturned, "unknown"),
+        (.answeredOn, "on"),
+        (.answeredOff, "off"),
+        (.checkFailed, "unknown")
+    ])
+    func setAsDefault(journey: DefaultBrowserJourney, expected: String) {
+        let sut: QuickSetupViewModel
+        switch journey {
+        case .neverTapped:
+            sut = makeSUT()
+        case .checkUnsupported:
+            checker.result = .failed(reason: .notSupportedOnCurrentOSVersion)
+            sut = makeSUT(isCheckSupported: false)
+            sut.rowTapped(.defaultBrowser)
+            returnToApp()
+        case .tappedNotReturned:
+            sut = makeSUT()
+            sut.rowTapped(.defaultBrowser)
+        case .answeredOn, .answeredOff, .checkFailed:
+            checker.result = switch journey {
+            case .answeredOn: .successful(isDefaultBrowser: true)
+            case .answeredOff: .successful(isDefaultBrowser: false)
+            default: .failed(reason: .rateLimitReached(updatedStoredInfo: nil))
+            }
+            sut = makeSUT()
+            sut.rowTapped(.defaultBrowser)
+            returnToApp()
+        }
+
+        #expect(startBrowsingValue(sut) == "set_as_default:\(expected),add_to_dock:not_tapped,address_bar:top,input_type:search")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("add_to_dock is tapped once the dock sheet opened", .timeLimit(.minutes(1)), arguments: [true, false])
+    func addToDock(isIPhone: Bool) {
+        let sut = makeSUT(context: .init(isIPhone: isIPhone, selectsSearchAndAI: false, isDuckAIAvailable: true))
+        #expect(startBrowsingValue(sut).contains(",add_to_dock:not_tapped,"))
+
+        sut.rowTapped(.addToDock)
+        sut.presentedSheet = nil
+
+        #expect(startBrowsingValue(sut).contains(",add_to_dock:tapped,"))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("address_bar is the position at Start Browsing, including a pick in the sheet", .timeLimit(.minutes(1)))
+    func addressBar() {
+        let positionStore = AddressBarPositionStore(.bottom)
+        let sut = makeSUT(positionStore: positionStore)
+        #expect(startBrowsingValue(sut).contains(",address_bar:bottom,"))
+
+        sut.rowTapped(.addressBarPosition)
+        sut.addressBarPositionPickerViewModel.setAddressBar(position: .top)
+        sut.presentedSheet = nil
+
+        #expect(startBrowsingValue(sut).contains(",address_bar:top,"))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("input_type is the Address bar sheet's choice", .timeLimit(.minutes(1)))
+    func inputTypeFollowsSheet() {
+        let searchExperience = OnboardingSearchExperience(keyValueStore: MockKeyValueStore())
+        let sut = makeSUT(searchExperience: searchExperience)
+        #expect(startBrowsingValue(sut).hasSuffix(",input_type:search_and_duckai"))
+
+        sut.rowTapped(.addressBarMode)
+        sut.searchExperiencePickerViewModel.isSearchAndAIChatEnabled.wrappedValue = false
+        sut.presentedSheet = nil
+
+        #expect(startBrowsingValue(sut).hasSuffix(",input_type:search"))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Duck.ai flows report search_and_duckai, which Start Browsing sets, whatever was stored", .timeLimit(.minutes(1)))
+    func duckAIFlowsSelectSearchAndDuckAI() {
+        let searchExperience = MockOnboardingSearchExperienceProvider()
+        searchExperience.didEnableAIChatSearchInputDuringOnboarding = false
+        let sut = makeSUT(context: .init(isIPhone: true, selectsSearchAndAI: true, isDuckAIAvailable: true), searchExperience: searchExperience)
+
+        #expect(startBrowsingValue(sut).hasSuffix(",input_type:search_and_duckai"))
+    }
+
+    private func startBrowsingValue(_ sut: QuickSetupViewModel) -> String {
+        OnboardingSharedPixelEvent.quickSetup(.clicked(sut.startBrowsingSelection)).parameters?["value"] ?? ""
+    }
+
+    private func returnToApp() {
+        notificationCenter.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    private func makeSUT(
+        context: QuickSetupContext = .iPhone,
+        positionStore: AddressBarPositionManaging = AddressBarPositionStore(.top),
+        searchExperience: OnboardingSearchExperienceProvider? = nil,
+        isCheckSupported: Bool = true
+    ) -> QuickSetupViewModel {
+        QuickSetupViewModel(
+            context: context,
+            addressBarPositionStore: positionStore,
+            searchExperienceProvider: searchExperience ?? {
+                let provider = MockOnboardingSearchExperienceProvider()
+                provider.didEnableAIChatSearchInputDuringOnboarding = false
+                return provider
+            }(),
+            defaultBrowserManager: checker,
+            store: MockKeyValueStore().keyedStoring(),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
+            tutorialSettings: tutorialSettings,
+            openDefaultBrowserSettings: {},
+            isDefaultBrowserCheckSupported: isCheckSupported,
+            notificationCenter: notificationCenter
+        )
+    }
+}
+
 @Suite("Onboarding Manager - Duck.ai flows that select Search & AI")
 struct OnboardingManagerSelectsSearchAndAITests {
 

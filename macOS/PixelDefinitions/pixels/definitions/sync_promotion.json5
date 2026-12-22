@@ -2,7 +2,7 @@
     "sync_promotion_displayed_mac": {
         "description": "Fired when a dismissable Sync promotion is displayed.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -18,7 +18,7 @@
     "sync_promotion_confirmed_mac": {
         "description": "Fired when a user starts Sync setup from a Sync promotion or Sync entry point.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -50,7 +50,7 @@
     "sync_promotion_dismissed_mac": {
         "description": "Fired when a user dismisses a Sync promotion.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",

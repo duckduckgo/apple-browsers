@@ -123,7 +123,7 @@ def run(ios):
     ios.expect_wide_event("data-clearing", status="SUCCESS")
 ```
 
-`examples/` shows how to drive the harness (t1–t14, listed in [features/](features/README.md)); start from the closest.
+`examples/` shows how to drive the harness (listed in [features/](features/README.md)); start from the closest.
 
 **Starting state:** `PROFILE` takes [launch profile keys](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys)
 ([rules](features/shared-steps.md#starting-state-profile)). Prefer a key to tapping through Settings or the Debug menu.
@@ -135,7 +135,8 @@ own steps (stale build, launch, identity check, telemetry capture) is an error (
 What `ios` gives you (`lib/verify_ios/harness.py`):
 - **Target:** `ios.target` is the exact target key. `ios.device` stays `"iphone"` or `"ipad"` for layout checks.
   `ios.form_factor` stays `"phone"` or `"tablet"` for pixel names.
-- **Act:** `tap`, `long_press`, `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
+- **Act:** `tap` (`at=(x, y)`: a point in the element, 0–1 from top left), `long_press`,
+  `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
   `alert("accept", button=)` (an alert with more than two buttons needs `button=`).
 - **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
   `snapshot()`, `focused()`, `url()` (fails when the tab shows no web page), `page_url()` (None then), `eval(js)`,
@@ -185,8 +186,8 @@ plus `nth=<n>` when several match (otherwise the action fails with AMBIGUOUS; it
   (`newTabPageRedesign: true`, which the iPhone ids assume); a proof pins more with `FLAGS`. The manifest records them.
   `check` rejects an unknown flag, and a flag declared `supportsLocalOverriding: false`, which the app wouldn't honour.
 - Use a fresh token per run; the fixture page (`fixture/`) shows it, writes localStorage, and has a link, a disabled
-  button, two buttons sharing one label, a location button and a long list. The simulator reaches the host at
-  `127.0.0.1`.
+  button, two buttons sharing one label, location, camera and microphone buttons, and a long list. The simulator
+  reaches the host at `127.0.0.1`.
 - `navigate` fails on the new-tab page (no web view): load the first page through the address bar.
 - Declare every live service in `LIVE`. The report flags any non-local host the proof saw that `LIVE` doesn't name.
 
@@ -319,8 +320,7 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 
 - On iOS 18.4 and 18.5, the verifier finds the Swift WebKit library in the runtime's cryptex at launch, even when
   the build used a different target.
-- The iOS 27.0 simulator may never deliver a location fix (geolocation error 3). Location proofs cover the
-  permission sheet and the deny path; record the allow path as unverified.
+- Geolocation error 3: the simulator sends a fix only when its location moves. Use `steps.deliver_location`.
 - A heavily loaded Mac (load average far above the core count) makes launches and actions take minutes and can fail
   waits. Check `uptime` before treating a timeout as a product bug.
 - The runner skips XCTest's animation-idle wait through a private swizzle (as WebDriverAgent does). If an Xcode
@@ -335,7 +335,7 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 | `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `steps.py`, `compare.py` (`--base`), `device.py`, `driver.py` |
 | `lib/*.sh` | runner start and running-binary sha256, called by the library |
 | `runner/` | Swift XCUITest runner, XcodeGen spec and generated project; regenerate with `cd runner && xcodegen generate` |
-| `examples/` | worked proofs t1–t14, harness examples |
+| `examples/` | worked proofs, harness examples |
 | `tests/` | `test_*.py` (no simulator), `must_fail.py` (refusals and build identity, as a proof) |
 | `fixture/` | local test pages |
 | `features/` | the feature map |

@@ -20,7 +20,6 @@
 import XCTest
 @testable import DuckDuckGo
 import BrowserServicesKit
-import Core
 
 class ZipContentSelectionViewModelTests: XCTestCase {
     var viewModel: ZipContentSelectionViewModel!

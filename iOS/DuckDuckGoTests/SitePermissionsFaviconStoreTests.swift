@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 @_spi(Testing) import Persistence
-import Core
+import BrowserData
 import Kingfisher
 import SitePermissions
 import UIKit

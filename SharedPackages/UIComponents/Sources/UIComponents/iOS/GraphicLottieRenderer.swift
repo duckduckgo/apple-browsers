@@ -39,7 +39,7 @@ public struct GraphicLottieRenderer {
 }
 
 private struct GraphicLottieRendererKey: EnvironmentKey {
-    static let defaultValue: GraphicLottieRenderer? = nil
+    static var defaultValue: GraphicLottieRenderer? { nil }
 }
 
 public extension EnvironmentValues {

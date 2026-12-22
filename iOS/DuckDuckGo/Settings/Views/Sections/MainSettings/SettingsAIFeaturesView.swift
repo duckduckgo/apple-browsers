@@ -19,7 +19,8 @@
 
 import SwiftUI
 import DesignResourcesKit
-import Core
+import AppStatistics
+import AppTelemetry
 import DesignResourcesKitIcons
 import BrowserServicesKit
 import Common

@@ -329,7 +329,7 @@
     "m_duck-ai_native-storage_last-used-reasoning-mode-parse_error": {
         "description": "Fires when decoding the persisted chat JSON to read the last-used reasoning mode fails",
         "owners": ["pikorddg", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [
             ["daily", "platform", "form_factor"],
             ["platform", "form_factor"]

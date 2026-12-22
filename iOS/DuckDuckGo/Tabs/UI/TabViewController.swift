@@ -17,9 +17,16 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import OfflineGames
 import WebKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserPrivacy
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
 import Combine
 import ConcurrencyExtensions
 import CombineExtensions
@@ -422,7 +429,8 @@ class TabViewController: UIViewController {
     private lazy var aiChatContextualAttachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(
         featureFlagger: featureFlagger,
         aiChatSettings: aiChatSettings,
-        devicePlatform: devicePlatform
+        devicePlatform: devicePlatform,
+        unifiedToggleInputFeature: unifiedToggleInputFeature
     )
     public weak var privacyDashboard: PrivacyDashboardViewController?
     
@@ -620,7 +628,7 @@ class TabViewController: UIViewController {
         return errorMessage.text
     }
     
-    public var link: Core.Link? {
+    public var link: AppStatistics.Link? {
         if isError {
             if let url = url ?? webView.url ?? URL(string: "") {
                 return Link(title: errorText, url: url)
@@ -3240,8 +3248,9 @@ class TabViewController: UIViewController {
         initialAIChatPromptSession.isProtectedFromCacheEviction
     }
 
+    @discardableResult
     func prepareInitialAIChatPrompt(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
-                                    completion: @escaping (AIChatInitialPromptDelivery?) -> Void) {
+                                    completion: @escaping (AIChatInitialPromptDelivery?) -> Void) -> Bool {
         initialAIChatPromptSession.prepare(prompt, request: request, completion: completion)
     }
 

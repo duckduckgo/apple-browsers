@@ -19,7 +19,7 @@
 
 import Foundation
 import WebKit
-import Core
+import BrowserPrivacy
 
 final class HeadlessWebViewNavCoordinator {
     weak var webView: WKWebView?

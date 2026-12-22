@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "CFBundleDisplayName" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Bundle display name",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -163,7 +163,7 @@
       }
     },
     "CFBundleName" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Bundle name",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -175,7 +175,7 @@
       "shouldTranslate" : false
     },
     "NSHumanReadableCopyright" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Copyright (human-readable)",
       "localizations" : {
         "bg" : {
           "stringUnit" : {

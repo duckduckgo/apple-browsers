@@ -385,7 +385,7 @@ extension URL {
     /// - `.fuzzyIdentity` — includes fragment, normalizes trailing '/' in path
     ///
     /// Or build a custom mask: `[.scheme, .host, .query]`
-    public struct EqualityComponents: OptionSet {
+    public struct EqualityComponents: OptionSet, Sendable {
         public init(rawValue: UInt8) { self.rawValue = rawValue }
         public let rawValue: UInt8
         public static let scheme   = Self(rawValue: 1 << 0)

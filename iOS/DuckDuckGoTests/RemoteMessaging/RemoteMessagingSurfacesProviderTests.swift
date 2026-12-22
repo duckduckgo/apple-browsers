@@ -19,7 +19,6 @@
 
 import Testing
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 @testable import DuckDuckGo
 
 @Suite("RMF - Surfaces Provider")

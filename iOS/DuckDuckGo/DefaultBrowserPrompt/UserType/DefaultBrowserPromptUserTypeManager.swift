@@ -18,7 +18,8 @@
 //
 
 import Foundation
-import Core
+import AppStatistics
+import InstallStatistics
 import BrowserServicesKit
 import Persistence
 import class Common.EventMapping

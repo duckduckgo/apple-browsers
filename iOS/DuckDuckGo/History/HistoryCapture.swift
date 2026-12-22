@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppStatistics
+import BrowserDataMigration
 import Foundation
 import History
 

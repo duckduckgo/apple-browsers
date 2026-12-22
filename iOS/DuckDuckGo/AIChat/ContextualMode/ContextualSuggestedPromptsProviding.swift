@@ -26,6 +26,7 @@ struct ResolvePageSuggestionsInput {
     enum Scope: String, Equatable {
         case page
         case selection
+        case image
     }
 
     let pageTypeSignals: AIChatPageTypeSignals?

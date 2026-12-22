@@ -38,6 +38,9 @@ so the steps can be ported to Swift from this map when the app's XCUITest UI tes
 - The app is single-scene (`UIApplicationSupportsMultipleScenes = false`): there is no second iPad window.
 - When a locator is ambiguous, pick with `nth=` only after checking `find` output; the iPad tab bar and switcher
   expose the same tab label twice and one copy is covered.
+- A menu or popover closes without a pick on a tap on `id=PopoverDismissRegion` (pass `at=` for a point outside the
+  menu; on iPhone its frame is three screens wide and tall). XCUITest reports the region as not hittable, and the
+  runner taps it anyway.
 - Pixel names end in `_ios_phone` or `_ios_tablet`: use `ios.form_factor`.
 - The address bar and toolbar are Liquid Glass: they take their tint from the content underneath, so in dark mode
   they only look dark over a dark page. The fixture page follows the system appearance for that reason.
@@ -79,6 +82,8 @@ before a proof uses a step, and update it when you change one.
     input then sheet on iPhone, sheet on iPad (example t11).
 - [Onboarding](./onboarding.md): the intro as a new or returning user, the sync restore prompt, and skipping to the
   "Got it! I’ll skip the other tips." dialog (example t14).
+- [Site permissions](./site-permissions.md): the camera, microphone and location sheet, the iOS alert, the per-site
+  sheet, Settings > Site Permissions, Fire tabs, and the voice search reminder (example t25).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
 - [Toolbar](./toolbar.md) covers navigation, Fire, the tab switcher, the browsing menu, and iPhone customization (example t18).
@@ -93,3 +98,5 @@ reads history and storage before and after. t13 backs up and manages Sync on the
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
+t25 allows the camera in DuckDuckGo's sheet and the iOS alert, then checks the saved choice
+([site permissions](site-permissions.md)).

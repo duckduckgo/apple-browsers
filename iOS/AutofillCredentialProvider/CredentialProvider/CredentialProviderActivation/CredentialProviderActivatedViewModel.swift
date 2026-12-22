@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppExtensionTelemetry
 import PixelKit
 
 struct CredentialProviderActivatedViewModel {
@@ -32,12 +32,12 @@ struct CredentialProviderActivatedViewModel {
     }
 
     func dismiss() {
-        PixelKit.fire(Pixel.Event.autofillExtensionWelcomeDismiss)
+        PixelKit.fire(LegacyNamedPixel.autofillExtensionWelcomeDismiss)
         completion?(false)
     }
 
     func launchDDGApp() {
-        PixelKit.fire(Pixel.Event.autofillExtensionWelcomeLaunchApp)
+        PixelKit.fire(LegacyNamedPixel.autofillExtensionWelcomeLaunchApp)
         completion?(true)
     }
 }

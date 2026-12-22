@@ -67,8 +67,8 @@ private extension UIButton {
             configuration.baseForegroundColor = foreground
             configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var transformed = incoming
-                transformed.font = titleFont
-                transformed.foregroundColor = foreground
+                transformed[AttributeScopes.UIKitAttributes.FontAttribute.self] = titleFont
+                transformed[AttributeScopes.UIKitAttributes.ForegroundColorAttribute.self] = foreground
                 return transformed
             }
 

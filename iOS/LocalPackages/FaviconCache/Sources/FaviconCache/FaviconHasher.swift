@@ -21,7 +21,7 @@ import FoundationExtensions
 
 public struct FaviconHasher {
 
-    static let salt = "DDGSalt:"
+    private static let salt = "DDGSalt:"
 
     public static func createHash(ofDomain domain: String) -> String {
         "\(Self.salt)\(domain)".sha256

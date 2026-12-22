@@ -35,11 +35,15 @@ this skill can't drive yet is under Not verifiable yet instead, with why.
 
 The quirks every proof meets, so the harness steps that handle them have a spec. Change a step, change this list.
 
-- **Skip onboarding.** A wiped container opens the Welcome tab. In a VM, `build` brings the app to the front, presses
-  `MainMenu.skipOnboarding` (Debug → Skip Onboarding) and retries up to five times until a regular tab replaced the
-  Welcome tab and the app is frontmost; otherwise it stops with `ONBOARDING NOT SKIPPED`. `--keep-onboarding` keeps
-  it. To prove onboarding itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this
-  Mac, nothing is wiped or skipped: the proof starts from whatever state the Debug app has.
+- **Skip onboarding.** A wiped container opens the Welcome tab. In a VM, `build` brings the app to the front and
+  presses `MainMenu.skipOnboarding` (Debug → Skip Onboarding) while the main window's selected tab is the Welcome tab
+  (`duck://onboarding`), up to eight tries, until it no longer is and the app is frontmost; otherwise it stops with
+  `ONBOARDING NOT SKIPPED`. A proof that sets `ONBOARDING = True` keeps it (`--keep-onboarding`). To prove onboarding
+  itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this Mac, nothing is wiped: the
+  proof starts from whatever state the Debug app has, and `build` skips onboarding the same way only when the Debug
+  app hasn't finished it (`onboarding.finished` unset after launch) and the selected tab is the Welcome tab, as on a
+  fresh profile such as a Bitrise RDE VM. With vertical tabs the selection can't be read: it stops with
+  `ONBOARDING UNKNOWN` (finish onboarding or switch to horizontal tabs).
 - **Relaunch.** `relaunch()` quits through DuckDuckGo → Quit, not Cmd+Q: with Warn Before Quitting a pressed Cmd+Q
   only quits when held. `relaunch(force=True)` kills the app instead. Either way it opens the same build with the
   same launch settings, keeps the app's data and doesn't skip onboarding (`t15_relaunch`).
@@ -104,6 +108,9 @@ Keep implementation details out; name user paths, stable handles, required state
   - [Chrome Web Store](./web-extensions-chrome-web-store.md): extensions the user adds from the store page or
     Settings → Password Manager Extensions, the Internal override, toolbar buttons, removal and updates (examples
     `t10_cws_install`, `t11_cws_update`).
+- [Web permissions](./web-permissions.md): a site's camera, microphone, location, notification, pop-up, external-app
+  and autoplay requests, the address bar's prompt and permission center, and Settings → Website Permissions (example
+  `t19_web_permissions`).
 
 ## Not verifiable yet
 

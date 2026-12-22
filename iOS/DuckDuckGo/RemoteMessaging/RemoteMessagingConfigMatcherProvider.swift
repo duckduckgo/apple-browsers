@@ -20,7 +20,8 @@
 import AIChat
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
+import InstallStatistics
 import Foundation
 import BrowserServicesKit
 import PrivacyConfig

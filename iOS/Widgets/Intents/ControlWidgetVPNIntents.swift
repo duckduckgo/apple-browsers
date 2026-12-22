@@ -17,11 +17,12 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import AppIntents
+import AppExtensionTelemetry
 import NetworkExtension
 import VPN
 import WidgetKit
-import Core
 import OSLog
 import VPNWidgetSupport
 import PixelKit
@@ -63,7 +64,7 @@ struct ControlWidgetToggleVPNIntent: SetValueIntent {
 
     private func startVPN() async throws {
         do {
-            PixelKit.fire(Pixel.Event.vpnControlCenterConnectAttempt, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.vpnControlCenterConnectAttempt, frequency: .dailyAndCount)
 
             let controller = VPNWidgetTunnelController()
             try await controller.start(settings: VPNSettings(defaults: .networkProtectionGroupDefaults))
@@ -71,7 +72,7 @@ struct ControlWidgetToggleVPNIntent: SetValueIntent {
             await VPNSnoozeLiveActivityManager().endSnoozeActivity()
             VPNReloadStatusWidgets()
 
-            PixelKit.fire(Pixel.Event.vpnControlCenterConnectSuccess, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.vpnControlCenterConnectSuccess, frequency: .dailyAndCount)
         } catch {
             switch error {
             case VPNWidgetTunnelController.StartFailure.vpnNotConfigured,
@@ -79,10 +80,10 @@ struct ControlWidgetToggleVPNIntent: SetValueIntent {
                 // the app.
                 NEVPNError.configurationDisabled:
 
-                PixelKit.fire(Pixel.Event.vpnControlCenterConnectCancelled, frequency: .dailyAndCount)
+                PixelKit.fire(LegacyNamedPixel.vpnControlCenterConnectCancelled, frequency: .dailyAndCount)
                 throw EnableAttemptFailure.cancelled
             default:
-                PixelKit.fire(Pixel.Event.vpnControlCenterConnectFailure.withError(error), frequency: .dailyAndCount)
+                PixelKit.fire(LegacyNamedPixel.vpnControlCenterConnectFailure.withError(error), frequency: .dailyAndCount)
                 throw error
             }
         }
@@ -90,7 +91,7 @@ struct ControlWidgetToggleVPNIntent: SetValueIntent {
 
     private func stopVPN() async throws {
         do {
-            PixelKit.fire(Pixel.Event.vpnControlCenterDisconnectAttempt, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.vpnControlCenterDisconnectAttempt, frequency: .dailyAndCount)
 
             let controller = VPNWidgetTunnelController()
             try await controller.stop()
@@ -98,14 +99,14 @@ struct ControlWidgetToggleVPNIntent: SetValueIntent {
             await VPNSnoozeLiveActivityManager().endSnoozeActivity()
             VPNReloadStatusWidgets()
 
-            PixelKit.fire(Pixel.Event.vpnControlCenterDisconnectSuccess, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.vpnControlCenterDisconnectSuccess, frequency: .dailyAndCount)
         } catch {
             switch error {
             case VPNWidgetTunnelController.StopFailure.vpnNotConfigured:
-                PixelKit.fire(Pixel.Event.vpnControlCenterDisconnectCancelled, frequency: .dailyAndCount)
+                PixelKit.fire(LegacyNamedPixel.vpnControlCenterDisconnectCancelled, frequency: .dailyAndCount)
                 throw error
             default:
-                PixelKit.fire(Pixel.Event.vpnControlCenterDisconnectFailure.withError(error), frequency: .dailyAndCount)
+                PixelKit.fire(LegacyNamedPixel.vpnControlCenterDisconnectFailure.withError(error), frequency: .dailyAndCount)
                 throw error
             }
         }

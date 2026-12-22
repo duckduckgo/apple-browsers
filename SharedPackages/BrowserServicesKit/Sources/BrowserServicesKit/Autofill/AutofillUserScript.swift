@@ -94,12 +94,13 @@ public class AutofillUserScript: NSObject, UserScript, UserScriptMessageEncrypti
         return AutofillDomainNameUrlMatcher()
     }()
 
+    // One UTF-8 pass: each replacingOccurrences built a full UTF-16 copy of the ~800 KB bundle; this lowers the peak when the process is already short on memory.
     public lazy var source: String = {
-        var js = scriptSourceProvider.source
-        js = js.replacingOccurrences(of: "PLACEHOLDER_SECRET", with: generatedSecret)
-        js = js.replacingOccurrences(of: "// INJECT webkitMessageHandlerNames HERE", with: "webkitMessageHandlerNames = \(messageNamesJson);")
-        js = js.replacingOccurrences(of: "// INJECT isTopFrame HERE", with: "isTopFrame = \(isTopAutofillContext ? "true" : "false");")
-        return js
+        scriptSourceProvider.source.applyingReplacements([
+            "PLACEHOLDER_SECRET": generatedSecret,
+            "// INJECT webkitMessageHandlerNames HERE": "webkitMessageHandlerNames = \(messageNamesJson);",
+            "// INJECT isTopFrame HERE": "isTopFrame = \(isTopAutofillContext ? "true" : "false");"
+        ])
     }()
 
     public var injectionTime: WKUserScriptInjectionTime { .atDocumentStart }

@@ -19,7 +19,7 @@
 
 import Foundation
 import UIKit
-import Core
+import BrowserPrivacy
 
 /// Provides header state updates for the browsing menu.
 /// Reads already-computed values from OmniBar and Tab, then updates the data source.

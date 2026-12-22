@@ -17,8 +17,15 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppExtensionTelemetry
 import Foundation
-import Core
+import AppEnvironment
+import AppRouting
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserPrivacy
 import Combine
 import BrowserServicesKit
 import PixelKit
@@ -185,7 +192,7 @@ final class MainCoordinator {
         self.eventHub = eventHub
         self.onboardingManager = onboardingManager
         self.voiceSessionStateManager = VoiceSessionStateManager()
-        FireModeCapability.resolve(using: featureFlagger)
+        FireModeCapability.resolve()
         UnifiedToggleInputFeature.resolve(using: featureFlagger)
         BrowserToolbarView.usesCompactBottomSpacing = featureFlagger.isFeatureOn(.compactBottomAddressBarSpacing)
         let fireModeCapability = FireModeCapability.create()

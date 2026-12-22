@@ -17,9 +17,9 @@
 //  limitations under the License.
 //
 
+import AppStatistics
 import XCTest
 @testable import DuckDuckGo
-import Core
 
 final class TabSwitcherAIChatAttachmentPolicyTests: XCTestCase {
 

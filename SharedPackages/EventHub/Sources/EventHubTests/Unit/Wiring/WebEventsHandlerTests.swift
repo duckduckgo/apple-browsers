@@ -57,11 +57,13 @@ struct WebEventsHandlerTests {
         #expect(manager.handledWebEvents.first?.tabID == tab)
     }
 
-    @Test("handler does not forward when type is missing or empty", arguments: [
-        ["data": [String: Any]()],
-        ["type": "", "data": [String: Any]()],
-    ] as [[String: Any]])
-    func handlerDoesNotForwardWhenTypeMissingOrEmpty(params: [String: Any]) async throws {
+    @Test("handler does not forward when type is missing or empty", arguments: [nil, ""] as [String?])
+    func handlerDoesNotForwardWhenTypeMissingOrEmpty(type: String?) async throws {
+        var params: [String: Any] = ["data": [String: Any]()]
+        if let type {
+            params["type"] = type
+        }
+
         let manager = SpyManager()
         let handler = WebEventsHandler(manager: manager, tabIDProvider: { _ in .new() })
 

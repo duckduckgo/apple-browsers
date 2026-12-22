@@ -17,11 +17,14 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import AIChat
 import Bookmarks
 import Combine
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import Common
-import Core
 import DesignResourcesKit
 import Subscription
 import Suggestions
@@ -114,6 +117,10 @@ extension MainViewController {
         }
         self.unifiedToggleInputCoordinator = coordinator
 
+        let mentions = BrowserTabMentionSuggestionsController(coordinator: coordinator, parentView: view)
+        browserTabMentionSuggestionsController = mentions
+        coordinator.onTabMentionSuggestionsChanged = { [weak mentions] in mentions?.show($0) }
+
         if isIPadFullTabChatInput {
             finishIPadFullTabChatInputSetUp(coordinator)
             return
@@ -154,9 +161,6 @@ extension MainViewController {
             aiChatTabChatHeaderView?.setOnboardingLocked(true)
         }
         installUnifiedInputContentViewController()
-        let mentions = BrowserTabMentionSuggestionsController(coordinator: coordinator, parentView: view)
-        browserTabMentionSuggestionsController = mentions
-        coordinator.onTabMentionSuggestionsChanged = { [weak mentions] in mentions?.show($0) }
         newChatHintsPresenter = NewChatHintsPresenter(coordinator: coordinator,
                                                       parentView: view,
                                                       swipeOverlay: swipeTabsCoordinator?.swipeOverlayView)

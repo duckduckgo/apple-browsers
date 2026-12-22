@@ -609,7 +609,10 @@ final class MockOmniBarDelegate: OmniBarDelegate {
         return nil
     }
 
-    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool) {
+    @MainActor
+    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool,
+                           tabAttachmentRequest: MultiTabAttachmentRequest?) {
+        tabAttachmentRequest?.cancel()
         wasOnPromptSubmittedCalled = true
         promptQuery = query
         promptControlValues = controlValues

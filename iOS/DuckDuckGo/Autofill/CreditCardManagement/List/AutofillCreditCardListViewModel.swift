@@ -17,11 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import BrowserServicesKit
 import SwiftUI
 import Combine
-import Core
+import AppAuthentication
+import AppTelemetry
 import DDGSync
 import PixelKit
 

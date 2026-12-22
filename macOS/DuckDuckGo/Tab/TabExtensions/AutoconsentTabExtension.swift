@@ -22,7 +22,7 @@ import Combine
 import WebKit
 
 protocol AutoconsentUserScriptProvider {
-    var autoconsentUserScript: UserScriptWithAutoconsent { get }
+    @MainActor var autoconsentUserScript: UserScriptWithAutoconsent { get }
 }
 extension UserScripts: AutoconsentUserScriptProvider {}
 

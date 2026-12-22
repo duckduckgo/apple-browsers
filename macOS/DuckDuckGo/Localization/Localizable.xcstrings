@@ -145,6 +145,78 @@
         }
       }
     },
+    "duckai.settings.chats.voice" : {
+      "comment" : "Label of the pop-up in Settings > AI Features that picks the voice Duck.ai speaks with in voice chat",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "AI Voice"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice-mode" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai voice chat on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Speak with Duck.ai using your voice"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-1" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open and upbeat"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-2" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Animated and earnest"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-3" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Confident and optimistic"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-4" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cheerful and candid"
+          }
+        }
+      }
+    },
     "duckai.settings.local-model.system-ai.caption" : {
       "comment" : "Caption under System AI in the Models section of Settings > AI Features, followed by a Learn More link. 'Duck.ai plan usage' is the user's Duck.ai usage allowance",
       "extractionState" : "extracted_with_value",

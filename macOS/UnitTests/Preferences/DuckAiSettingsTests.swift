@@ -19,6 +19,7 @@
 import AIChat
 import DuckAiDataStore
 import Foundation
+@_spi(Testing) import Persistence
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -30,6 +31,7 @@ final class DuckAiSettingsTests {
     private var isNativeStorageEnabled = true
     private var alertAnswers: [Bool] = []
     private var alertCount = 0
+    private let keyValueStore = InMemoryThrowingKeyValueStore()
     private var didDeleteAllChats = false
 
     private func makeModel(storage: DuckAiNativeStorageHandling?) -> DuckAiSettingsModel {
@@ -37,6 +39,7 @@ final class DuckAiSettingsTests {
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage,
                                                                    isNativeStorageEnabled: { [unowned self] in isNativeStorageEnabled }),
                                         deleteAllChats: { [unowned self] in didDeleteAllChats = true },
+                                        keyValueStore: keyValueStore,
                                         confirmDisableChatHistory: { [unowned self] in
             alertCount += 1
             return alertAnswers.removeFirst()
@@ -110,7 +113,8 @@ final class DuckAiSettingsTests {
     @Test("Before the web's entries migration the rows are hidden and nothing is written", .timeLimit(.minutes(1)))
     func rowsHiddenUntilEntriesMigrationDone() throws {
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage, isNativeStorageEnabled: { true }),
-                                        deleteAllChats: {})
+                                        deleteAllChats: {},
+                                        keyValueStore: keyValueStore)
         model.reload()
         model.setApproximateLocationOn(true)
 
@@ -215,6 +219,108 @@ final class DuckAiSettingsTests {
         #expect(alertCount == 0)
         #expect(model.isChatHistoryOn)
         #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""1""#)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Voice consent is nil when absent or null, and the stored Bool otherwise",
+          .timeLimit(.minutes(1)),
+          arguments: [(String?.none, Bool?.none), ("null", nil), ("false", false), ("true", true)])
+    func voiceModeConsentIsRead(stored: String?, expected: Bool?) throws {
+        if let stored {
+            try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+        }
+
+        let model = makeModel(storage: storage)
+
+        #expect(model.voiceModeConsent == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Unchecking voice writes false", .timeLimit(.minutes(1)))
+    func uncheckingVoiceWritesFalse() throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: "true")
+        let model = makeModel(storage: storage)
+
+        model.setVoiceModeOn(false)
+
+        #expect(model.voiceModeConsent == false)
+        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Once a consent value was read, an absent one shows voice checked, also after a relaunch",
+          .timeLimit(.minutes(1)),
+          arguments: ["true", "false"])
+    func absentConsentAfterAnAnswerShowsChecked(stored: String) throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+        _ = makeModel(storage: storage)
+        try storage.deleteEntry(key: "hasVoiceModeConsent")
+
+        let model = makeModel(storage: storage)
+
+        #expect(model.voiceModeConsent == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Checking voice again deletes the entry and leaves the row checked", .timeLimit(.minutes(1)))
+    func checkingVoiceDeletesConsentEntry() throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+        let model = makeModel(storage: storage)
+
+        model.setVoiceModeOn(true)
+
+        #expect(model.voiceModeConsent == true)
+        #expect(try storage.getEntry(key: "hasVoiceModeConsent") == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("If native storage turns off while the page is open, checking voice deletes nothing", .timeLimit(.minutes(1)))
+    func checkingVoiceWithStorageOffDeletesNothing() throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+        let model = makeModel(storage: storage)
+        isNativeStorageEnabled = false
+
+        model.setVoiceModeOn(true)
+
+        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Absent voice shows voice-1 and is not written", .timeLimit(.minutes(1)))
+    func absentVoiceShowsDefault() throws {
+        let model = makeModel(storage: storage)
+
+        #expect(model.voice == .voice1)
+        #expect(try storage.getEntry(key: "duckaiVoicePreference") == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A stored voice id is shown, and an unknown or non-JSON one falls back to voice-1",
+          .timeLimit(.minutes(1)),
+          arguments: [(#""voice-3""#, DuckAiVoice.voice3), (#""voice-9""#, .voice1), ("voice-2", .voice1)])
+    func storedVoiceIsRead(stored: String, expected: DuckAiVoice) throws {
+        try storage.putEntry(key: "duckaiVoicePreference", value: stored)
+
+        let model = makeModel(storage: storage)
+
+        #expect(model.voice == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Choosing a voice writes its id as a JSON string", .timeLimit(.minutes(1)))
+    func choosingVoiceWritesJSONString() throws {
+        let model = makeModel(storage: storage)
+
+        model.setVoice(.voice2)
+
+        #expect(model.voice == .voice2)
+        #expect(try storage.getEntry(key: "duckaiVoicePreference") as? String == #""voice-2""#)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Every voice has a bundled preview clip", .timeLimit(.minutes(1)), arguments: DuckAiVoice.allCases)
+    func everyVoiceHasPreview(voice: DuckAiVoice) {
+        #expect(voice.previewURL != nil)
     }
 }
 

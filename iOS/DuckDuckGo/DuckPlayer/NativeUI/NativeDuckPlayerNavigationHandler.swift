@@ -588,8 +588,9 @@ extension NativeDuckPlayerNavigationHandler: DuckPlayerNavigationHandling {
         guard featureFlagger.isFeatureOn(.duckPlayer) else { return }
         if let url = hostViewController.tabModel.link?.url, url.isYoutubeWatch {
             let videoID = url.youtubeVideoParams?.0 ?? ""
-            // Don't schedule a duplicate present if the pill is already showing/pending for this video.
+            // Only restore the pill for a video this handler already handled; on a first load the URL change decides.
             if !disableDuckPlayerForNextVideo && !isLinkPreview,
+               lastHandledVideoID == videoID,
                presentedPillVideoID != videoID {
                 presentDuckPlayerPill(for: videoID, timestamp: nil)
             }

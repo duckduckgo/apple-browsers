@@ -1,8 +1,6 @@
 name: iOS - Native Sync UI Tests
 
 on:
-  push:
-    branches: [codex/ios-sync-uitests]
   schedule:
     - cron: '0 1 * * *'
   workflow_dispatch:

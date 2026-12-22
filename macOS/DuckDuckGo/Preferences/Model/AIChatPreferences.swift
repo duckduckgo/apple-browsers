@@ -472,10 +472,9 @@ final class AIChatPreferences: ObservableObject {
         NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .openSettings, behavior: .newTab(selected: true))
     }
 
-    /// Consent given in a Fire window stays in its in-memory store, so Settings would never see it.
     @MainActor private func openDuckAiForVoiceConsent() {
         NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
-        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .voiceConsentSettings, behavior: .newTab(selected: true))
+        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .voiceConsent, behavior: .newTab(selected: true))
     }
 
     private func subscribeToDuckAIChromeButtonsVisibilityChanges() {

@@ -68,7 +68,10 @@ enum AIChatOpenTrigger {
     /// Duck.ai Settings at the default model picker, for the default model nudge. Always in a regular
     /// window the user can see, and in the current tab when that is a loaded Duck.ai page.
     case defaultModelSettings
-    case voiceConsentSettings
+
+    /// The voice-mode handoff, so Duck.ai asks for voice consent. Always in a regular window: consent
+    /// given in a Fire window stays in its in-memory store, so Settings would never see it.
+    case voiceConsent
 }
 
 /// Protocol defining the interface for opening AI chat tabs.
@@ -212,8 +215,9 @@ struct AIChatTabOpener: AIChatTabOpening {
         case .defaultModelSettings:
             target = aiChatTabManaging.showAIChatSettingsInRegularWindow(with: aiChatRemoteSettings.aiChatURL, params: .defaultModelPicker)
 
-        case .voiceConsentSettings:
-            target = aiChatTabManaging.showAIChatSettingsInRegularWindow(with: aiChatRemoteSettings.aiChatURL, params: nil)
+        case .voiceConsent:
+            promptHandler.setData(AIChatNativePrompt.queryPrompt("", autoSubmit: false, mode: AIChatNativePrompt.voiceMode))
+            target = aiChatTabManaging.openAIChatInRegularWindow(with: aiChatRemoteSettings.aiChatURL)
         }
         entryPointReporter.reportEntry(to: target)
     }
@@ -300,7 +304,11 @@ protocol AIChatTabManaging {
     /// when that is a loaded Duck.ai page, otherwise in a new tab. Opens a new window when there is no
     /// such window.
     @MainActor @discardableResult
-    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget?
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget?
+
+    /// Opens `url` in a new tab of the last key regular window, or in a new regular window.
+    @MainActor @discardableResult
+    func openAIChatInRegularWindow(with url: URL) -> AIChatEntryPointTarget?
 
     /// If a tab in `sourceCollection`'s window currently hosts an active Duck.ai voice session,
     /// focuses that window and selects the tab. When the original session was hosted in a Duck.ai
@@ -395,16 +403,11 @@ extension WindowControllersManager: AIChatTabManaging {
     }
 
     @discardableResult
-    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget? {
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget? {
         // The prompt bar runs outside any browser window, so the app has to come forward.
         NSApp.activate(ignoringOtherApps: true)
-        // Duck.ai settings belong to the regular session, never a Fire window's isolated one. A full
-        // screen window on another Space would take the tab out of sight, so it counts as no window.
-        let windowController = lastKeyMainWindowController { windowController in
-            guard !windowController.mainViewController.isBurner, let window = windowController.window else { return false }
-            return window.isMiniaturized || (window.isVisible && window.isOnActiveSpace)
-        }
-        guard let windowController else {
+        // Duck.ai settings belong to the regular session, never a Fire window's isolated one.
+        guard let windowController = lastKeyVisibleRegularWindowController() else {
             WindowsManager.openNewWindow(with: Self.aiChatTabOpeningSettings(url, params: params))
             return .newWindow
         }
@@ -419,7 +422,28 @@ extension WindowControllersManager: AIChatTabManaging {
         return .newTab
     }
 
-    private static func aiChatTabOpeningSettings(_ url: URL, params: AIChatOpenSettingsParams?) -> Tab {
+    @discardableResult
+    func openAIChatInRegularWindow(with url: URL) -> AIChatEntryPointTarget? {
+        NSApp.activate(ignoringOtherApps: true)
+        let tab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: .regular)
+        guard let windowController = lastKeyVisibleRegularWindowController() else {
+            WindowsManager.openNewWindow(with: tab)
+            return .newWindow
+        }
+        windowController.window?.makeKeyAndOrderFront(nil)
+        windowController.mainViewController.tabCollectionViewModel.insertOrAppend(tab: tab, selected: true)
+        return .newTab
+    }
+
+    /// A full screen window on another Space would take a new tab out of sight, so it counts as no window.
+    private func lastKeyVisibleRegularWindowController() -> MainWindowController? {
+        lastKeyMainWindowController { windowController in
+            guard !windowController.mainViewController.isBurner, let window = windowController.window else { return false }
+            return window.isMiniaturized || (window.isVisible && window.isOnActiveSpace)
+        }
+    }
+
+    private static func aiChatTabOpeningSettings(_ url: URL, params: AIChatOpenSettingsParams) -> Tab {
         let tab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: .regular)
         tab.aiChat?.requestOpenSettings(params: params)
         return tab

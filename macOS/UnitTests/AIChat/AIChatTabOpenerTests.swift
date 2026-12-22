@@ -94,13 +94,17 @@ final class AIChatTabOpenerTests: XCTestCase {
     }
 
     @MainActor
-    func testVoiceConsentTriggerShowsSettingsInARegularWindow() {
+    func testVoiceConsentTriggerHandsOffVoiceModeInARegularWindow() {
         let mockManager = WindowControllersManagerMock()
         let opener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared, aiChatTabManaging: mockManager)
+        _ = AIChatPromptHandler.shared.consumeData()
 
-        opener.openAIChatTab(with: .voiceConsentSettings, behavior: .newTab(selected: true))
+        opener.openAIChatTab(with: .voiceConsent, behavior: .newTab(selected: true))
 
-        XCTAssertEqual(mockManager.showAIChatSettingsInRegularWindowCalls, [nil])
+        XCTAssertEqual(AIChatPromptHandler.shared.consumeData(),
+                       .queryPrompt("", autoSubmit: false, mode: AIChatNativePrompt.voiceMode))
+        XCTAssertEqual(mockManager.openAIChatInRegularWindowCalls.count, 1)
+        XCTAssertTrue(mockManager.showAIChatSettingsInRegularWindowCalls.isEmpty)
         XCTAssertTrue(mockManager.insertAIChatTabRequestingOpenSettingsCalls.isEmpty)
     }
 

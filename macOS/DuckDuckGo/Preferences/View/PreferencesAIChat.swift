@@ -24,12 +24,18 @@ import SwiftUIExtensions
 import PixelKit
 import DesignResourcesKitIcons
 import SERPSettings
+import Subscription
 
 extension Preferences {
 
     struct AIChatView: View {
         @ObservedObject var model: AIChatPreferences
-        @StateObject private var usageModel = AIChatUsageModel()
+        @StateObject private var usageModel: AIChatUsageModel
+
+        init(model: AIChatPreferences, subscriptionManager: any SubscriptionManager) {
+            self.model = model
+            _usageModel = StateObject(wrappedValue: AIChatUsageModel(subscriptionManager: subscriptionManager))
+        }
 
         private var isLocalModelAccessShown: Bool {
             model.shouldShowAIFeatures && model.shouldShowLocalModelAccess
@@ -75,7 +81,6 @@ extension Preferences {
 
                 DisableAllAISection(model: model)
             }
-            // The usage section takes no room until it has data, so it can't trigger its own fetch.
             .task(id: model.shouldShowAIFeatures) {
                 guard model.shouldShowAIFeatures else { return }
                 await usageModel.refresh()

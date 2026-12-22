@@ -30,13 +30,13 @@ final class AIChatUsageModel: ObservableObject {
     @Published private(set) var usage: AIChatUsage?
 
     private let usageProvider: AIChatUsageProviding
-    private let isSubscriber: () async -> Bool
+    private let subscriptionManager: any SubscriptionManager
     private var signOutCount = 0
     private var signOutCancellable: AnyCancellable?
 
-    init(usageProvider: AIChatUsageProviding, isSubscriber: @escaping () async -> Bool, notificationCenter: NotificationCenter = .default) {
+    init(usageProvider: AIChatUsageProviding, subscriptionManager: any SubscriptionManager, notificationCenter: NotificationCenter = .default) {
         self.usageProvider = usageProvider
-        self.isSubscriber = isSubscriber
+        self.subscriptionManager = subscriptionManager
         signOutCancellable = notificationCenter.publisher(for: .accountDidSignOut)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -45,18 +45,17 @@ final class AIChatUsageModel: ObservableObject {
             }
     }
 
-    convenience init() {
-        let subscriptionManager = NSApp.delegateTyped.subscriptionManager
+    convenience init(subscriptionManager: any SubscriptionManager) {
         self.init(usageProvider: AIChatUsageService(baseURL: AIChatModelsService.baseURL(forChatURL: AIChatRemoteSettings().aiChatURL),
                                                     accessTokenProvider: subscriptionManager),
-                  isSubscriber: { await Self.isDuckAISubscriber(subscriptionManager) })
+                  subscriptionManager: subscriptionManager)
     }
 
     func refresh() async {
         // A cancelled refresh may finish after a newer one, and a refresh may finish after a sign-out,
         // so neither may overwrite what is shown now.
         let signOutCount = signOutCount
-        let isSubscriber = await isSubscriber()
+        let isSubscriber = await isDuckAISubscriber()
         guard !Task.isCancelled, signOutCount == self.signOutCount else { return }
         guard isSubscriber else {
             usage = nil
@@ -67,7 +66,7 @@ final class AIChatUsageModel: ObservableObject {
         self.usage = usage
     }
 
-    static func isDuckAISubscriber(_ subscriptionManager: any SubscriptionManager) async -> Bool {
+    func isDuckAISubscriber() async -> Bool {
         guard let subscription = try? await subscriptionManager.getSubscription(), subscription.isActive else { return false }
         return subscription.tier == .plus || subscription.tier == .pro
     }

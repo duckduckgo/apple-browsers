@@ -18,7 +18,7 @@
 
 import AIChat
 import Foundation
-import Subscription
+@_spi(Testing) @testable import Subscription
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -33,7 +33,7 @@ final class AIChatUsageModelTests {
     @Test("A subscriber gets the meters from Duck.ai", .timeLimit(.minutes(1)))
     func subscriberGetsMeters() async {
         let provider = UsageProviderMock(result: .success(usage))
-        let model = AIChatUsageModel(usageProvider: provider, isSubscriber: { true })
+        let model = AIChatUsageModel(usageProvider: provider, subscriptionManager: subscriber())
 
         await model.refresh()
 
@@ -44,7 +44,19 @@ final class AIChatUsageModelTests {
     @Test("A non-subscriber gets no usage and Duck.ai isn't asked", .timeLimit(.minutes(1)))
     func nonSubscriberIsNotFetched() async {
         let provider = UsageProviderMock(result: .success(usage))
-        let model = AIChatUsageModel(usageProvider: provider, isSubscriber: { false })
+        let model = AIChatUsageModel(usageProvider: provider, subscriptionManager: nonSubscriber())
+
+        await model.refresh()
+
+        #expect(model.usage == nil)
+        #expect(provider.fetchCount == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A subscription without a Plus or Pro tier gets no usage", .timeLimit(.minutes(1)))
+    func untieredSubscriptionIsNotFetched() async {
+        let provider = UsageProviderMock(result: .success(usage))
+        let model = AIChatUsageModel(usageProvider: provider, subscriptionManager: subscriber(tier: nil))
 
         await model.refresh()
 
@@ -55,7 +67,7 @@ final class AIChatUsageModelTests {
     @available(iOS 16, macOS 13, *)
     @Test("No daily or weekly window means no usage", .timeLimit(.minutes(1)))
     func noWindowsMeansNoUsage() async {
-        let model = AIChatUsageModel(usageProvider: UsageProviderMock(result: .success(nil)), isSubscriber: { true })
+        let model = AIChatUsageModel(usageProvider: UsageProviderMock(result: .success(nil)), subscriptionManager: subscriber())
 
         await model.refresh()
 
@@ -66,7 +78,7 @@ final class AIChatUsageModelTests {
     @Test("A failed fetch clears usage shown before", .timeLimit(.minutes(1)))
     func failedFetchClearsUsage() async {
         let provider = UsageProviderMock(result: .success(usage))
-        let model = AIChatUsageModel(usageProvider: provider, isSubscriber: { true })
+        let model = AIChatUsageModel(usageProvider: provider, subscriptionManager: subscriber())
         await model.refresh()
         #expect(model.usage == usage)
 
@@ -80,7 +92,7 @@ final class AIChatUsageModelTests {
     @Test("A cancelled refresh that finishes last keeps the newer usage", .timeLimit(.minutes(1)))
     func cancelledRefreshDoesNotOverwriteNewerUsage() async {
         let provider = SuspendedUsageProvider()
-        let model = AIChatUsageModel(usageProvider: provider, isSubscriber: { true })
+        let model = AIChatUsageModel(usageProvider: provider, subscriptionManager: subscriber())
 
         let older = Task { await model.refresh() }
         await provider.waitForFetches(1)
@@ -100,7 +112,7 @@ final class AIChatUsageModelTests {
     @Test("Signing out clears the meters", .timeLimit(.minutes(1)))
     func signOutClearsUsage() async {
         let notificationCenter = NotificationCenter()
-        let model = AIChatUsageModel(usageProvider: UsageProviderMock(result: .success(usage)), isSubscriber: { true },
+        let model = AIChatUsageModel(usageProvider: UsageProviderMock(result: .success(usage)), subscriptionManager: subscriber(),
                                      notificationCenter: notificationCenter)
         await model.refresh()
         #expect(model.usage == usage)
@@ -116,7 +128,7 @@ final class AIChatUsageModelTests {
     func refreshStartedBeforeSignOutIsDropped() async {
         let notificationCenter = NotificationCenter()
         let provider = SuspendedUsageProvider()
-        let model = AIChatUsageModel(usageProvider: provider, isSubscriber: { true }, notificationCenter: notificationCenter)
+        let model = AIChatUsageModel(usageProvider: provider, subscriptionManager: subscriber(), notificationCenter: notificationCenter)
 
         let refresh = Task { await model.refresh() }
         await provider.waitForFetches(1)
@@ -126,6 +138,22 @@ final class AIChatUsageModelTests {
         await refresh.value
 
         #expect(model.usage == nil)
+    }
+
+    private func subscriber(tier: TierName? = .plus) -> SubscriptionManagerMock {
+        let manager = SubscriptionManagerMock()
+        manager.resultSubscription = .success(DuckDuckGoSubscription(productId: "test", name: "test", billingPeriod: .yearly,
+                                                                     startedAt: Date().addingTimeInterval(-86_400),
+                                                                     expiresOrRenewsAt: Date().addingTimeInterval(86_400 * 10),
+                                                                     platform: .stripe, status: .autoRenewable, activeOffers: [],
+                                                                     tier: tier, availableChanges: nil, pendingPlans: nil, planCountry: nil))
+        return manager
+    }
+
+    private func nonSubscriber() -> SubscriptionManagerMock {
+        let manager = SubscriptionManagerMock()
+        manager.resultSubscription = .failure(SubscriptionManagerError.noTokenAvailable)
+        return manager
     }
 
     /// Sign-out is delivered on the main queue, so this returns once it has been handled.

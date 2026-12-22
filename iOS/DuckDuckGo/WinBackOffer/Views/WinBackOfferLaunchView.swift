@@ -27,26 +27,57 @@ import MetricBuilder
 struct WinBackOfferLaunchView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     let closeAction: () -> Void
     let ctaAction: () -> Void
+    /// Above Extra Large: the height the prompt needs without scrolling.
+    var onFittingHeightChange: (CGFloat) -> Void = { _ in }
 
     var body: some View {
         let horizontalPadding = Metrics.Container.horizontalPadding.build(v: verticalSizeClass, h: horizontalSizeClass)
-        
-        VStack(spacing: Metrics.Container.itemsVerticalSpacing) {
-            Header(action: closeAction)
-                .padding(.top, Metrics.Header.verticalPadding)
-                .padding(.horizontal, Metrics.Header.horizontalPadding)
-            Content()
-                .padding(.horizontal, horizontalPadding)
-                .padding(.bottom, SheetMetrics.contentBottomPadding)
 
-            Footer(ctaAction: ctaAction, dismissAction: closeAction)
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, Metrics.Footer.verticalPadding)
+        // The usual sheet can't fit larger text: the presenter grows the sheet to fit, and the content scrolls if it
+        // still doesn't.
+        if dynamicTypeSize > .xLarge {
+            LaunchPromptScrollingLayout(onFittingHeightChange: onFittingHeightChange) {
+                header
+            } content: {
+                content(horizontalPadding: horizontalPadding)
+            } footer: {
+                footer(horizontalPadding: horizontalPadding)
+            }
+            .frame(maxHeight: .infinity)
+            .background(Color(designSystemColor: .surface))
+        } else {
+            VStack(spacing: Metrics.Container.itemsVerticalSpacing) {
+                header
+                content(horizontalPadding: horizontalPadding)
+
+                footer(horizontalPadding: horizontalPadding)
+            }
+            .background(Color(designSystemColor: .surface))
         }
-        .background(Color(designSystemColor: .surface))
+    }
+
+    private var header: some View {
+        Header(action: closeAction)
+            .padding(.top, Metrics.Header.verticalPadding)
+            .padding(.horizontal, Metrics.Header.horizontalPadding)
+    }
+
+    private func content(horizontalPadding: CGFloat) -> some View {
+        Content()
+            // The DRK text styles read the text size once, so a change while the prompt is up needs a new view.
+            .id(dynamicTypeSize)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.bottom, SheetMetrics.contentBottomPadding)
+    }
+
+    private func footer(horizontalPadding: CGFloat) -> some View {
+        Footer(ctaAction: ctaAction, dismissAction: closeAction)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, Metrics.Footer.verticalPadding)
     }
 }
 

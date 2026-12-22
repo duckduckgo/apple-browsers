@@ -333,10 +333,12 @@ class MainMenuTests: XCTestCase {
     }
 
     @MainActor
-    func testAppStorePictureInPictureMenuFollowsRemoteChanges() async {
+    func testPictureInPictureMenuFollowsRemoteChangesOnlyInAppStoreBuilds() async {
         let flagger = MockFeatureFlagger()
-        let menu = makeMainMenu(dockCustomizer: DockCustomizerMock(), featureFlagger: flagger, isSandboxed: true)
-        XCTAssertTrue(menu.togglePictureInPictureMenuItem.isHidden)
+        let appStore = makeMainMenu(dockCustomizer: DockCustomizerMock(), featureFlagger: flagger, isSandboxed: true)
+        let directDownload = makeMainMenu(dockCustomizer: DockCustomizerMock(), featureFlagger: flagger, isSandboxed: false)
+        XCTAssertTrue(appStore.togglePictureInPictureMenuItem.isHidden)
+        XCTAssertFalse(directDownload.togglePictureInPictureMenuItem.isHidden)
 
         for enabled in [true, false] {
             flagger.featuresStub[FeatureFlag.appStorePictureInPicture.rawValue] = enabled
@@ -344,7 +346,8 @@ class MainMenuTests: XCTestCase {
             await withCheckedContinuation { continuation in
                 DispatchQueue.main.async { continuation.resume() }
             }
-            XCTAssertEqual(menu.togglePictureInPictureMenuItem.isHidden, !enabled)
+            XCTAssertEqual(appStore.togglePictureInPictureMenuItem.isHidden, !enabled)
+            XCTAssertFalse(directDownload.togglePictureInPictureMenuItem.isHidden)
         }
     }
 

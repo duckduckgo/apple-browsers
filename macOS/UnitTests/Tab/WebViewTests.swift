@@ -265,17 +265,22 @@ final class WebViewTests: XCTestCase {
     }
 
     @MainActor
-    func testAppStorePictureInPictureFlagDoesNotChangeDirectDownloadPreference() async {
-        let flagger = MockFeatureFlagger(featuresStub: [FeatureFlag.appStorePictureInPicture.rawValue: true])
+    func testDirectDownloadPictureInPictureStaysEnabledRegardlessOfAppStoreFlag() async {
+        let flagger = MockFeatureFlagger()
         let configuration = WKWebViewConfiguration()
         configuration.preferences[.allowsPictureInPictureMediaPlayback] = true
         let view = WebView(configuration: configuration, featureFlagger: flagger, isSandboxed: false)
-        flagger.featuresStub = [:]
-        flagger.triggerUpdate()
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
+        XCTAssertEqual(view.configuration.userContentController.userScripts.count, 1)
+
+        for enabled in [true, false] {
+            flagger.featuresStub[FeatureFlag.appStorePictureInPicture.rawValue] = enabled
+            flagger.triggerUpdate()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            XCTAssertTrue(view.configuration.preferences[.allowsPictureInPictureMediaPlayback])
+            XCTAssertEqual(view.configuration.userContentController.userScripts.count, 1)
         }
-        XCTAssertTrue(view.configuration.preferences[.allowsPictureInPictureMediaPlayback])
     }
 
     // MARK: - User scripts on deinit

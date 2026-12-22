@@ -562,14 +562,8 @@ struct PictureInPictureAvailability {
     let isSandboxed: Bool
 
     var isEnabled: Bool {
-        if isSandboxed {
-            return featureFlagger.isFeatureOn(for: FeatureFlag.appStorePictureInPicture, allowOverride: false)
-        }
-#if DEBUG && !REVIEW
-        return true
-#else
-        return false
-#endif
+        guard isSandboxed else { return true }
+        return featureFlagger.isFeatureOn(for: FeatureFlag.appStorePictureInPicture, allowOverride: false)
     }
 
     func changes(from initialValue: Bool) -> AnyPublisher<Bool, Never> {

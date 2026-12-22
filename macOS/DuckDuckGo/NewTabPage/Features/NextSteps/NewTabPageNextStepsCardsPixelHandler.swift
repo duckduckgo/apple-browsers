@@ -57,14 +57,17 @@ final class NewTabPageNextStepsCardsPixelHandler: NewTabPageNextStepsCardsPixelH
     private let persistor: NewTabPageNextStepsCardsPersisting
     private let appearancePreferences: AppearancePreferences
     private let daysSinceInstallProvider: () -> Int?
+    private let passwordManagerOfferProvider: () -> PasswordManagerPromoOffer?
 
     init(persistor: NewTabPageNextStepsCardsPersisting,
          appearancePreferences: AppearancePreferences,
          installDateProvider: @escaping () -> Date?,
+         passwordManagerOfferProvider: @escaping () -> PasswordManagerPromoOffer?,
          pixelHandler: @escaping (PixelKit.Event, PixelKit.Frequency, Bool) -> Void = { PixelKit.fire($0, frequency: $1, includeAppVersionParameter: $2) }) {
         self.pixelHandler = pixelHandler
         self.persistor = persistor
         self.appearancePreferences = appearancePreferences
+        self.passwordManagerOfferProvider = passwordManagerOfferProvider
         self.daysSinceInstallProvider = {
             guard let installDate = installDateProvider() else { return nil }
             return Calendar.current.numberOfDaysBetween(installDate, and: Date())
@@ -82,6 +85,7 @@ final class NewTabPageNextStepsCardsPixelHandler: NewTabPageNextStepsCardsPixelH
         for card in cards {
             // Fires once per card (unique by name + key parameter)
             pixelHandler(NewTabPagePixel.nextStepsCardShown(card.rawValue), .uniqueByNameAndParameters, false)
+            reportPromoPixelIfNeeded(for: card) { .promoShown(source: .newTabPage, offer: $0) }
         }
     }
 
@@ -92,6 +96,7 @@ final class NewTabPageNextStepsCardsPixelHandler: NewTabPageNextStepsCardsPixelH
                                                                 daysSinceInstall: daysSinceInstallProvider(),
                                                                 activeUsageDays: appearancePreferences.nextStepsCardsDemonstrationDays)
         pixelHandler(clickedEvent, .standard, true)
+        reportPromoPixelIfNeeded(for: card) { .promoClicked(source: .newTabPage, offer: $0) }
     }
 
     func fireNextStepsCardDismissedPixel(_ card: NewTabPage.NewTabPageDataModel.CardID) {
@@ -101,6 +106,15 @@ final class NewTabPageNextStepsCardsPixelHandler: NewTabPageNextStepsCardsPixelH
                                                                     daysSinceInstall: daysSinceInstallProvider(),
                                                                     activeUsageDays: appearancePreferences.nextStepsCardsDemonstrationDays)
         pixelHandler(dismissedEvent, .standard, true)
+        reportPromoPixelIfNeeded(for: card) { .promoDismissed(source: .newTabPage, offer: $0) }
+    }
+
+    /// The password manager cards also report as an extensions promo, alongside the other surfaces.
+    private func reportPromoPixelIfNeeded(for card: NewTabPageDataModel.CardID, _ pixel: (PasswordManagerPromoOffer) -> WebExtensionPixel) {
+        guard card == .passwordManagerInstall || card == .passwordManagerDiscover else { return }
+        guard let offer = passwordManagerOfferProvider() else { return }
+
+        pixelHandler(pixel(offer), .dailyAndCount, true)
     }
 
     func fireAddedToDockPixel() {

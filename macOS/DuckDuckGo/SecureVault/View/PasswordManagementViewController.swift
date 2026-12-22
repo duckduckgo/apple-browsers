@@ -833,6 +833,7 @@ final class PasswordManagementViewController: NSViewController {
 
     private func onViewExtensionsClicked() {
         self.dismiss()
+        extensionsPromo.reportClicked()
         ensureMainWindowExists()
         Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
     }
@@ -1657,7 +1658,9 @@ final class PasswordManagementViewController: NSViewController {
         emptyStateExtensionsPromoView.rootView = AnyView(ExtensionsPasswordsEmptyStatePromoView(
             offer: offer,
             onViewExtensions: { [weak self] in self?.onViewExtensionsClicked() }
-        ).environmentObject(themeManagerModel))
+        )
+        .onAppear { [weak self] in self?.extensionsPromo.reportShown() }
+        .environmentObject(themeManagerModel))
         emptyStateExtensionsPromoView.isHidden = false
 
         // With its buttons hidden, the buttons stack is empty but still adds the stack's own spacing above the promo.

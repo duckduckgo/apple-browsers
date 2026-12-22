@@ -74,6 +74,12 @@ extension AutofillCredentialsImportManager: AutofillPasswordImportDelegate {
         var credentialsImport: Bool
     }
 
+    /// The dropdown draws the password manager promo row when its context carries one.
+    private struct PasswordManagerPromoInputContext: Decodable {
+        struct Promo: Decodable {}
+        var passwordManagerPromo: Promo?
+    }
+
     public func autofillUserScriptDidRequestPasswordImportFlow(_ completion: @escaping () -> Void) {
         PixelKit.fire(AutofillPixelKitEvent.importCredentialsFlowStarted)
         presentationDelegate?.autofillDidRequestCredentialsImportFlow(
@@ -99,6 +105,18 @@ extension AutofillCredentialsImportManager: AutofillPasswordImportDelegate {
     }
 
     public func autofillUserScriptShouldDisplayOverlay(_ serializedInputContext: String, for domain: String) -> Bool {
+        let shouldDisplay = shouldDisplayOverlay(serializedInputContext)
+        if shouldDisplay, serializedInputContext.data(using: .utf8).flatMap({
+            try? JSONDecoder().decode(PasswordManagerPromoInputContext.self, from: $0)
+        })?.passwordManagerPromo != nil {
+            MainActor.assumeMainThread {
+                extensionsPromo?.reportShown()
+            }
+        }
+        return shouldDisplay
+    }
+
+    private func shouldDisplayOverlay(_ serializedInputContext: String) -> Bool {
         let decoded = serializedInputContext.data(using: .utf8).flatMap {
             try? JSONDecoder().decode(CredentialsImportInputContext.self, from: $0)
         }
@@ -139,6 +157,9 @@ extension AutofillCredentialsImportManager: AutofillPasswordManagerPromoDelegate
     }
 
     public func autofillUserScriptDidOpenPasswordManagerPromo(_: AutofillUserScript) {
+        MainActor.assumeMainThread {
+            extensionsPromo?.reportClicked()
+        }
         presentationDelegate?.autofillDidOpenPasswordManagerPromo()
     }
 

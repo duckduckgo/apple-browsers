@@ -28,7 +28,7 @@ final class MockFeatureFlagger: FeatureFlagger {
 
     var enabledFeatureFlags: [FeatureFlag] = []
 
-    /// Cohorts `resolveCohort(for:allowOverride:)` returns, by flag.
+    /// The cohort `resolveCohort(for:allowOverride:)` enrolls the device in, by flag. Enrolling moves it to `assignedCohorts`.
     var resolvedCohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
 
     private let updatesSubject = PassthroughSubject<Void, Never>()
@@ -75,10 +75,14 @@ final class MockFeatureFlagger: FeatureFlagger {
 
     private(set) var didCallResolveCohort: Bool = false
 
+
     func resolveCohort<Flag>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? where Flag: FeatureFlagDescribing {
         didCallResolveCohort = true
         guard let flag = featureFlag as? FeatureFlag else { return nil }
-        return resolvedCohorts[flag]
+        if let assigned = assignedCohorts[flag] { return assigned }
+        guard let cohort = resolvedCohorts[flag] else { return nil }
+        assignedCohorts[flag] = cohort
+        return cohort
     }
 
     /// Cohorts `assignedCohort(for:allowOverride:)` returns, by flag.

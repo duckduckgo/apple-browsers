@@ -1212,11 +1212,9 @@ extension MainViewController {
         }.store(in: &viewEventsCancellables)
     }
 
-#if DEBUG || REVIEW
-    @objc func debugTogglePictureInPicture(_ sender: Any?) {
-        tabCollectionViewModel.selectedTabViewModel?.tab.webView.probePictureInPicture()
+    @objc func togglePictureInPicture(_ sender: Any?) {
+        tabCollectionViewModel.selectedTabViewModel?.tab.webView.togglePictureInPicture()
     }
-#endif
 
     func customKeyDown(with event: NSEvent) -> Bool {
         guard let locWindow = self.view.window,

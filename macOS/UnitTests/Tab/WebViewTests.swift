@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import FeatureFlags_macOS
 import PrivacyConfig
 import SharedTestUtilities
 import WebKit
@@ -218,6 +219,63 @@ final class WebViewTests: XCTestCase {
 
         // THEN
         XCTAssertEqual(capturingZoomLevelDelegate.setLevel, .percent100)
+    }
+
+    // MARK: - Picture in Picture
+
+    func testAppStorePictureInPictureRequiresRemoteOptIn() {
+        let flag = FeatureFlag.appStorePictureInPicture
+        guard case .disabled = flag.defaultValue, case .remoteReleasable(let subfeature) = flag.source else {
+            return XCTFail("App Store Picture in Picture must default to off and be remotely configurable")
+        }
+        XCTAssertEqual(subfeature.parent, .macOSBrowserConfig)
+        XCTAssertEqual(subfeature.rawValue, "appStorePictureInPicture")
+        XCTAssertFalse(flag.supportsLocalOverriding)
+    }
+
+    @MainActor
+    func testAppStorePictureInPictureChangesInOpenWebView() async {
+        let flagger = MockFeatureFlagger()
+        let view = WebView(featureFlagger: flagger, isSandboxed: true)
+        let configuration = view.configuration
+        XCTAssertFalse(configuration.preferences[.allowsPictureInPictureMediaPlayback])
+        XCTAssertTrue(configuration.userContentController.userScripts.isEmpty)
+
+        for enabled in [true, false, true] {
+            flagger.featuresStub[FeatureFlag.appStorePictureInPicture.rawValue] = enabled
+            flagger.triggerUpdate()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            XCTAssertEqual(view.configuration.preferences[.allowsPictureInPictureMediaPlayback], enabled)
+            XCTAssertEqual(view.configuration.userContentController.userScripts.count, 1)
+        }
+    }
+
+    @MainActor
+    func testAppStorePictureInPictureOnlyConfiguresUnsharedWebViewsWhenEnabled() {
+        let flagger = MockFeatureFlagger(featuresStub: [FeatureFlag.appStorePictureInPicture.rawValue: true])
+        let view = WebView(featureFlagger: flagger, isSandboxed: true)
+        XCTAssertTrue(view.configuration.preferences[.allowsPictureInPictureMediaPlayback])
+        XCTAssertEqual(view.configuration.userContentController.userScripts.count, 1)
+
+        let shared = WebView(featureFlagger: flagger, sharesUserScripts: true, isSandboxed: true)
+        XCTAssertFalse(shared.configuration.preferences[.allowsPictureInPictureMediaPlayback])
+        XCTAssertTrue(shared.configuration.userContentController.userScripts.isEmpty)
+    }
+
+    @MainActor
+    func testAppStorePictureInPictureFlagDoesNotChangeDirectDownloadPreference() async {
+        let flagger = MockFeatureFlagger(featuresStub: [FeatureFlag.appStorePictureInPicture.rawValue: true])
+        let configuration = WKWebViewConfiguration()
+        configuration.preferences[.allowsPictureInPictureMediaPlayback] = true
+        let view = WebView(configuration: configuration, featureFlagger: flagger, isSandboxed: false)
+        flagger.featuresStub = [:]
+        flagger.triggerUpdate()
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        XCTAssertTrue(view.configuration.preferences[.allowsPictureInPictureMediaPlayback])
     }
 
     // MARK: - User scripts on deinit

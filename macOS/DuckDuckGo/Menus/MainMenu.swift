@@ -124,6 +124,10 @@ final class MainMenu: NSMenu {
         .withImage(DesignSystemImages.Glyphs.Size12.reloadSmall)
 
     let toggleFullscreenMenuItem = NSMenuItem(title: UserText.mainMenuViewEnterFullScreen, action: #selector(NSWindow.toggleFullScreen), keyEquivalent: [.control, .command, "f"])
+    let togglePictureInPictureMenuItem = NSMenuItem(title: UserText.mainMenuViewTogglePictureInPicture, action: #selector(MainViewController.togglePictureInPicture(_:)),
+                                                keyEquivalent: [.control, .command, .shift, .option, "p"])
+        .withAccessibilityIdentifier("MainMenu.togglePiP")
+    private var pictureInPictureCancellable: AnyCancellable?
     let actualSizeMenuItem = NSMenuItem(title: UserText.mainMenuViewActualSize, action: #selector(MainViewController.actualSize), keyEquivalent: "0")
         .withImage(DesignSystemImages.Glyphs.Size12.zoomActualSize)
     let zoomInMenuItem = NSMenuItem(title: UserText.mainMenuViewZoomIn, action: #selector(MainViewController.zoomIn), keyEquivalent: "+")
@@ -280,7 +284,8 @@ final class MainMenu: NSMenu {
          quitSurveyPersistor: QuitSurveyPersistor,
          pinningManager: PinningManager,
          subscriptionManager: any SubscriptionManager,
-         duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager()) {
+         duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager(),
+         isSandboxed: Bool? = nil) {
 
         self.featureFlagger = featureFlagger
         self.internalUserDecider = internalUserDecider
@@ -317,6 +322,12 @@ final class MainMenu: NSMenu {
         }
 
         subscribeToBookmarkList(bookmarkManager: bookmarkManager)
+        let pictureInPicture = PictureInPictureAvailability(featureFlagger: featureFlagger, isSandboxed: isSandboxed ?? NSApp.isSandboxed)
+        let initiallyEnabled = pictureInPicture.isEnabled
+        togglePictureInPictureMenuItem.isHidden = !initiallyEnabled
+        pictureInPictureCancellable = pictureInPicture.changes(from: initiallyEnabled).sink { [weak self] enabled in
+            self?.togglePictureInPictureMenuItem.isHidden = !enabled
+        }
         subscribeToFavicons(faviconManager: faviconManager)
         tabSidebarMenuItemCancellable = appearancePreferences.isTabSidebarEnabledPublisher
             .sink { [weak self] isEnabled in self?.toggleTabSidebarMenuItem.isHidden = !isEnabled }
@@ -509,13 +520,7 @@ final class MainMenu: NSMenu {
             NSMenuItem.separator()
 
             toggleFullscreenMenuItem
-#if DEBUG || REVIEW
-            if WebView.isPiPProbeEnabled {
-                NSMenuItem(title: "Toggle Picture in Picture", action: #selector(MainViewController.debugTogglePictureInPicture(_:)),
-                           keyEquivalent: [.control, .command, .shift, .option, "p"])
-                    .withAccessibilityIdentifier("MainMenu.togglePiP")
-            }
-#endif
+            togglePictureInPictureMenuItem
             NSMenuItem.separator()
 
             zoomInMenuItem

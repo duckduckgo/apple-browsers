@@ -332,7 +332,24 @@ class MainMenuTests: XCTestCase {
         XCTAssertTrue(duckDuckGoMenu.items[3].isHidden)
     }
 
-    @MainActor private func makeMainMenu(dockCustomizer: DockCustomization, featureFlagger: MockFeatureFlagger = MockFeatureFlagger()) -> MainMenu {
+    @MainActor
+    func testAppStorePictureInPictureMenuFollowsRemoteChanges() async {
+        let flagger = MockFeatureFlagger()
+        let menu = makeMainMenu(dockCustomizer: DockCustomizerMock(), featureFlagger: flagger, isSandboxed: true)
+        XCTAssertTrue(menu.togglePictureInPictureMenuItem.isHidden)
+
+        for enabled in [true, false] {
+            flagger.featuresStub[FeatureFlag.appStorePictureInPicture.rawValue] = enabled
+            flagger.triggerUpdate()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            XCTAssertEqual(menu.togglePictureInPictureMenuItem.isHidden, !enabled)
+        }
+    }
+
+    @MainActor private func makeMainMenu(dockCustomizer: DockCustomization, featureFlagger: MockFeatureFlagger = MockFeatureFlagger(),
+                                         isSandboxed: Bool? = nil) -> MainMenu {
         MainMenu(
             featureFlagger: featureFlagger,
             bookmarkManager: MockBookmarkManager(),
@@ -353,7 +370,8 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock()
+            subscriptionManager: SubscriptionManagerMock(),
+            isSandboxed: isSandboxed
         )
     }
 

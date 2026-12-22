@@ -65,9 +65,9 @@ final class WebView: WKWebView {
     /// Whether the web view shares its user content controller, and so its user scripts, with other web
     /// views, such as the web extension controller's, which every extension page uses.
     private let sharesUserScripts: Bool
-#if DEBUG || REVIEW
+    private let pictureInPicture: PictureInPictureAvailability?
+    private var pictureInPictureCancellable: AnyCancellable?
     fileprivate var pipFrame: WKFrameInfo?
-#endif
 
     private var isLoadingObserver: Any?
     /// used in tests
@@ -85,30 +85,40 @@ final class WebView: WKWebView {
          configuration: WKWebViewConfiguration = .init(),
          featureFlagger: FeatureFlagger,
          privacyConfig: PrivacyConfiguration = Application.appDelegate.privacyFeatures.contentBlocking.privacyConfigurationManager.privacyConfig,
-         sharesUserScripts: Bool = false) {
+         sharesUserScripts: Bool = false,
+         isSandboxed: Bool = NSApp.isSandboxed) {
         self.featureFlagger = featureFlagger
         self.privacyConfig = privacyConfig
         self.sharesUserScripts = sharesUserScripts
 
         _=Self.swizzleImmediateActionAnimationControllerOnce
 
-#if REVIEW
-        if !sharesUserScripts && Self.isPiPProbeEnabled {
+        pictureInPicture = sharesUserScripts ? nil : PictureInPictureAvailability(featureFlagger: featureFlagger, isSandboxed: isSandboxed)
+        let initiallyEnabled = pictureInPicture?.isEnabled == true
+        if isSandboxed && initiallyEnabled {
             configuration.preferences[.allowsPictureInPictureMediaPlayback] = true
         }
-#endif
         super.init(frame: frame, configuration: configuration)
-#if DEBUG || REVIEW
-        if !sharesUserScripts && Self.isPiPProbeEnabled {
-            PiPProbe.install(in: configuration.userContentController)
+        if initiallyEnabled {
+            PictureInPictureScript.install(in: configuration.userContentController)
         }
-#endif
+        pictureInPictureCancellable = pictureInPicture?.changes(from: initiallyEnabled).sink { [weak self] enabled in
+            guard let self else { return }
+            self.configuration.preferences[.allowsPictureInPictureMediaPlayback] = enabled
+            if enabled {
+                PictureInPictureScript.install(in: self.configuration.userContentController)
+            } else {
+                self.pipFrame = nil
+                PictureInPictureScript.uninstallHandler(in: self.configuration.userContentController)
+            }
+        }
     }
 
     required init?(coder: NSCoder) {
         self.featureFlagger = Application.appDelegate.featureFlagger
         self.privacyConfig = Application.appDelegate.privacyFeatures.contentBlocking.privacyConfigurationManager.privacyConfig
         self.sharesUserScripts = false
+        self.pictureInPicture = nil
 
         _=Self.swizzleImmediateActionAnimationControllerOnce
 
@@ -544,25 +554,56 @@ final class WebView: WKWebView {
     }
 
 }
-#if DEBUG || REVIEW
-// MARK: - Picture in Picture probe
+
+// MARK: - Picture in Picture
+
+struct PictureInPictureAvailability {
+    let featureFlagger: FeatureFlagger
+    let isSandboxed: Bool
+
+    var isEnabled: Bool {
+        if isSandboxed {
+            return featureFlagger.isFeatureOn(for: FeatureFlag.appStorePictureInPicture, allowOverride: false)
+        }
+#if DEBUG && !REVIEW
+        return true
+#else
+        return false
+#endif
+    }
+
+    func changes(from initialValue: Bool) -> AnyPublisher<Bool, Never> {
+        guard isSandboxed else { return Empty().eraseToAnyPublisher() }
+        return featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .map { isEnabled }
+            .prepend(initialValue)
+            .removeDuplicates()
+            .dropFirst()
+            .eraseToAnyPublisher()
+    }
+}
 
 @MainActor
-private final class PiPProbe: NSObject, WKScriptMessageHandler {
-    static let world = WKContentWorld.world(name: "PiPProbe")
+private final class PictureInPictureScript: NSObject, WKScriptMessageHandler {
+    static let world = WKContentWorld.world(name: "PictureInPicture")
 
     static func install(in controller: WKUserContentController) {
         let script = """
         document.addEventListener('playing', event => {
             if (event.isTrusted && event.target instanceof HTMLVideoElement) {
-                window.webkit.messageHandlers.pipProbe.postMessage('playing');
+                window.webkit?.messageHandlers?.pipProbe?.postMessage('playing');
             }
         }, true);
         """
+        uninstallHandler(in: controller)
+        controller.add(PictureInPictureScript(), contentWorld: world, name: "pipProbe")
         guard !controller.userScripts.contains(where: { $0.source == script }) else { return }
-        controller.removeScriptMessageHandler(forName: "pipProbe", contentWorld: world)
-        controller.add(PiPProbe(), contentWorld: world, name: "pipProbe")
         controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world))
+    }
+
+    static func uninstallHandler(in controller: WKUserContentController) {
+        controller.removeScriptMessageHandler(forName: "pipProbe", contentWorld: world)
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -572,15 +613,8 @@ private final class PiPProbe: NSObject, WKScriptMessageHandler {
 }
 
 extension WebView {
-    static var isPiPProbeEnabled: Bool {
-#if REVIEW
-        return NSApp.isSandboxed
-#else
-        return !NSApp.isSandboxed
-#endif
-    }
-
-    func probePictureInPicture() {
+    func togglePictureInPicture() {
+        guard pictureInPicture?.isEnabled == true else { return }
         let script = """
         (() => {
             if (document.pictureInPictureElement) {
@@ -594,10 +628,9 @@ extension WebView {
             video?.requestPictureInPicture().catch(console.warn);
         })()
         """
-        evaluateJavaScript(script, in: pipFrame, in: PiPProbe.world, completionHandler: nil)
+        evaluateJavaScript(script, in: pipFrame, in: PictureInPictureScript.world, completionHandler: nil)
     }
 }
-#endif
 
 // MARK: - Find In Page
 extension WebView /* _WKFindDelegate */ {

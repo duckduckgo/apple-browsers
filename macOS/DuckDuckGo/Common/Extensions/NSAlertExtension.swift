@@ -44,16 +44,6 @@ extension NSAlert {
         return alert
     }
 
-    static func disableChatHistoryConfirmation() -> NSAlert {
-        let alert = NSAlert()
-        alert.messageText = UserText.aiChatDisableChatHistoryConfirmationTitle
-        alert.informativeText = UserText.aiChatDisableChatHistoryConfirmationMessage
-        alert.addButton(withTitle: UserText.aiChatDisableChatHistoryConfirmationButton, response: .OK)
-        alert.buttons.first?.hasDestructiveAction = true
-        alert.addButton(withTitle: UserText.cancel, response: .cancel, keyEquivalent: .escape)
-        return alert
-    }
-
     static func turnOnLocalModelConfirmation() -> NSAlert {
         let alert = NSAlert()
         alert.messageText = UserText.localModelConnectConfirmationTitle

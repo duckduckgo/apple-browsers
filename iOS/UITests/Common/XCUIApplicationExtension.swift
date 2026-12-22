@@ -22,6 +22,12 @@ import UITestingSupport
 
 extension XCUIApplication {
 
+    func waitForFireOverlayToDisappear(file: StaticString = #filePath, line: UInt = #line) {
+        let overlay = otherElements["Browser.Fire.BurningOverlay"]
+        XCTAssertTrue(overlay.waitForNonExistence(timeout: UITestTimeouts.navigation),
+                      "The Fire overlay should disappear when clearing completes.", file: file, line: line)
+    }
+
     var browserWindow: XCUIElement {
         windows["Browser.Window.Main"]
     }

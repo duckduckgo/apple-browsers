@@ -116,7 +116,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
         guard isCurrentDocument(pageURL, id: documentID), let hit = result as? [String: String],
               hit["page"] == pageURL.absoluteString,
               let imageURL = Self.linkedImageURL(from: hit["image"], link: hit["link"], matching: linkURL) else { return nil }
-        return makeAskAction(imageURL: imageURL, pageURL: pageURL, documentID: documentID, isLinked: true)
+        return makeAskAction(imageURL: imageURL, pageURL: pageURL, documentID: documentID)
     }
 
     static func linkedImageURL(from image: String?, link: String?, matching linkURL: URL) -> URL? {
@@ -137,15 +137,14 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
             && webView.url == pageURL && tab.isLongPressAskDuckAIAvailable
     }
 
-    private func makeAskAction(imageURL: URL, pageURL: URL, documentID: UUID, isLinked: Bool) -> UIAction {
+    private func makeAskAction(imageURL: URL, pageURL: URL, documentID: UUID) -> UIAction {
         TabViewController.makeLongPressAskDuckAIAction { [weak self] in
             guard let self, self.isCurrentDocument(pageURL, id: documentID),
                   let tab = self.tab, let webView = self.webView, let main = tab.parent as? MainViewController else { return }
-            let isImageDocument = !isLinked && imageURL == pageURL && tab.isTopLevelImageDocument(at: pageURL)
             let isCurrentDocument: @MainActor () -> Bool = { [weak self] in
                 self?.isCurrentDocument(pageURL, id: documentID) == true
             }
-            main.openChatWithLongPressImage(from: tab, isImageDocument: isImageDocument, isCurrentDocument: isCurrentDocument) { [weak webView] fileLimits in
+            main.openChatWithLongPressImage(from: tab, isCurrentDocument: isCurrentDocument) { [weak webView] fileLimits in
                 guard let webView, isCurrentDocument() else { return nil }
                 let image = await Self.downloadImage(imageURL, from: webView, pageURL: pageURL, fileLimits: fileLimits)
                 return isCurrentDocument() ? image : nil
@@ -186,7 +185,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
             UIAction(title: UserText.actionCopy, image: DesignSystemImages.Glyphs.Size16.copy) { [weak self] _ in
                 self?.performFileAction(.copy, for: hit, at: location, documentID: documentID)
             },
-            makeAskAction(imageURL: hit.imageURL, pageURL: hit.pageURL, documentID: documentID, isLinked: false),
+            makeAskAction(imageURL: hit.imageURL, pageURL: hit.pageURL, documentID: documentID),
             UIAction(title: UserText.actionShare, image: DesignSystemImages.Glyphs.Size16.shareApple) { [weak self] _ in
                 self?.performFileAction(.share, for: hit, at: location, documentID: documentID)
             },

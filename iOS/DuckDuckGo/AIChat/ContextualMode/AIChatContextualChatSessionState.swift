@@ -125,6 +125,7 @@ final class AIChatContextualChatSessionState {
 
     private(set) var frontendState: FrontendChatState = .noChat
     private(set) var chipState: ChipState = .placeholder
+    private var isAttachedContextAutomatic = false
     private(set) var contextualChatURL: URL?
     private(set) var latestContext: AIChatPageContext?
 
@@ -170,7 +171,7 @@ final class AIChatContextualChatSessionState {
     // MARK: - Internal Flags
 
     /// Flag to track a manual attach flow in progress
-    private var isManualAttachInProgress = false
+    private(set) var isManualAttachInProgress = false
     private var isAutomaticAttachInProgress = false
 
     var isPageContextAttachInProgress: Bool {
@@ -188,7 +189,16 @@ final class AIChatContextualChatSessionState {
     private(set) var suggestedContext: AIChatPageContext?
     private var suggestedContextReason: AIChatContextualPageContextOfferReason = .navigation
     private var promptsInChat = 0
-    private var suppressesAutoAttachForSelectionEntry = false
+    private enum AutoAttachSuppression {
+        case untilNavigation
+        case imageDraft
+    }
+
+    private var autoAttachSuppression: AutoAttachSuppression?
+
+    var isAutoAttachSuppressedForImageDraft: Bool {
+        autoAttachSuppression == .imageDraft
+    }
 
     private(set) var suggestionsLoadState: SuggestionsLoadState = .loaded
     private(set) var suggestions: [ContextualSuggestedPrompt] = []
@@ -348,6 +358,7 @@ final class AIChatContextualChatSessionState {
 
     func attachContextFromSuggestionTap(_ context: AIChatPageContext) {
         chipState = .attached(context)
+        isAttachedContextAutomatic = false
         userDowngradedToPlaceholder = false
         emitDeliveryIfNeeded(context.contextData)
         rebuildViewState()
@@ -407,7 +418,7 @@ final class AIChatContextualChatSessionState {
             attachedSelections = []
             submittedSelectionIDs = []
         }
-        suppressesAutoAttachForSelectionEntry = false
+        autoAttachSuppression = nil
         lastCollectedContext = nil
         promptsInChat = 0
         frontendState = .noChat
@@ -508,7 +519,7 @@ final class AIChatContextualChatSessionState {
         cancelAutomaticAttach()
         if wasPending {
             userDowngradedToPlaceholder = true
-            suppressesAutoAttachForSelectionEntry = true
+            suppressAutoAttachForEntry()
         }
         downgradeToPlaceholder()
     }
@@ -516,6 +527,7 @@ final class AIChatContextualChatSessionState {
     /// Begin a manual attach operation (user tapped "Attach Page")
     func beginManualAttach(fromFrontend: Bool = false) {
         Logger.aiChat.debug("[SessionState] Manual attach requested (frontend: \(fromFrontend))")
+        pendingSignalsOnlyCollection = false
         pixelHandler.beginManualAttach()
         isManualAttachInProgress = true
         isManualAttachFromFrontend = fromFrontend
@@ -525,7 +537,9 @@ final class AIChatContextualChatSessionState {
     func notifyPageChanged(pageURL: URL? = nil) {
         Logger.aiChat.debug("[SessionState] Page navigation detected")
         isProcessingNavigation = true
-        suppressesAutoAttachForSelectionEntry = false
+        if autoAttachSuppression == .untilNavigation {
+            autoAttachSuppression = nil
+        }
         // A real navigation means any subsequent context update is fresh, even if it later
         // resolves to a URL that was already submitted (e.g. the user navigated away and back).
         deliveredContextURLWithNoNavigationSince = nil
@@ -587,11 +601,12 @@ final class AIChatContextualChatSessionState {
     }
 
     func shouldTriggerAutoCollect(for pageURL: URL? = nil) -> Bool {
-        shouldAutoCollectContext && shouldCollectPage(for: pageURL)
+        shouldAutoCollectContext && !isAutoAttachSuppressedForImageDraft && shouldCollectPage(for: pageURL)
     }
 
     func shouldOfferPageContext(for pageURL: URL? = nil) -> Bool {
         !shouldAutoCollectContext
+            && !isAutoAttachSuppressedForImageDraft
             && isUnifiedToggleInputActive
             && hasActiveChat
             && shouldCollectPage(for: pageURL)
@@ -627,13 +642,30 @@ final class AIChatContextualChatSessionState {
         beginLoadingSuggestions()
     }
 
-    /// Prevents an in-flight context update from auto-attaching the page when entering from a text selection.
-    func suppressAutoAttachForSelectionEntry() {
-        suppressesAutoAttachForSelectionEntry = true
+    /// Prevents an in-flight update from auto-attaching the page when entry skips auto-attach.
+    func suppressAutoAttachForEntry() {
+        autoAttachSuppression = autoAttachSuppression ?? .untilNavigation
     }
 
-    func allowAutoAttachAgain() {
-        suppressesAutoAttachForSelectionEntry = false
+    /// Returns whether an unsent automatic attachment was cleared and page suggestions need a signals-only read.
+    func beginLongPressImageDraft() -> Bool {
+        // The source page may still be loading when its image menu is used.
+        autoAttachSuppression = .imageDraft
+        cancelAutomaticAttach()
+        guard isAttachedContextAutomatic,
+              let context = intendedAttachedContext,
+              utiChipDeliveryState(forDelivering: context.contextData) == .pendingSubmit else { return false }
+
+        chipState = .placeholder
+        latestContext = nil
+        emit(.deliverPageContext(nil, targets: .utiChip))
+        rebuildViewState()
+        return true
+    }
+
+    func allowAutoAttachForRegularEntry() {
+        guard !isAutoAttachSuppressedForImageDraft || inputAttachmentCount() == 0 else { return }
+        autoAttachSuppression = nil
     }
 
     func setDocumentChipLoading(_ isLoading: Bool) {
@@ -667,7 +699,7 @@ final class AIChatContextualChatSessionState {
                 emit(.deliverPageContext(payload, targets: .frontendBridge))
                 if context.contextData.hasAttachedPage,
                    shouldOfferPageContext(for: URL(string: context.contextData.url)),
-                   !suppressesAutoAttachForSelectionEntry {
+                   autoAttachSuppression == nil {
                     handleOfferedContext(context)
                 }
             } else {
@@ -700,9 +732,9 @@ final class AIChatContextualChatSessionState {
 
         if isManualAttachInProgress {
             handleManualAttach(context)
-        } else if shouldAutoCollectContext, !suppressesAutoAttachForSelectionEntry {
+        } else if shouldAutoCollectContext, autoAttachSuppression == nil {
             handleAutoAttach(context)
-        } else if shouldOfferPageContext(for: URL(string: context.contextData.url)), !suppressesAutoAttachForSelectionEntry {
+        } else if shouldOfferPageContext(for: URL(string: context.contextData.url)), autoAttachSuppression == nil {
             handleOfferedContext(context)
         } else {
             Logger.aiChat.debug("[SessionState] Context updated without chip change (auto-attach OFF)")
@@ -727,6 +759,7 @@ final class AIChatContextualChatSessionState {
 
     /// Ends in-flight attach work when a sheet session ends.
     func handleSheetDismissed() {
+        pendingSignalsOnlyCollection = false
         isAutomaticAttachInProgress = false
         if isManualAttachInProgress {
             isManualAttachInProgress = false
@@ -813,8 +846,11 @@ private extension AIChatContextualChatSessionState {
     func handleManualAttach(_ context: AIChatPageContext) {
         if isShowingNativeInput || isUnifiedToggleInputActive {
             chipState = .attached(context)
+            isAttachedContextAutomatic = false
             userDowngradedToPlaceholder = false
-            suppressesAutoAttachForSelectionEntry = false
+            if autoAttachSuppression == .untilNavigation {
+                autoAttachSuppression = nil
+            }
             // A manual attach is always fresh: clear the delivered marker so it is not read as a stale echo.
             deliveredContextURLWithNoNavigationSince = nil
             Logger.aiChat.debug("[SessionState] Manually attached context")
@@ -855,17 +891,21 @@ private extension AIChatContextualChatSessionState {
             case .placeholder:
                 if shouldAllowAutomaticUpgrade() {
                     chipState = .attached(context)
+                    isAttachedContextAutomatic = true
                     userDowngradedToPlaceholder = false
                     didUpdateAttachment = true
                     Logger.aiChat.debug("[SessionState] Auto-attached context (setting ON)")
                     pixelHandler.firePageContextAutoAttached()
                 }
 
-            case .attached:
+            case .attached(let previousContext):
                 if isStaleEchoOfDeliveredContext(context.contextData) {
                     Logger.aiChat.debug("[SessionState] Ignoring stale auto-attach echo for already-delivered context")
                 } else {
                     chipState = .attached(context)
+                    if previousContext.contextData.url != context.contextData.url {
+                        isAttachedContextAutomatic = true
+                    }
                     didUpdateAttachment = true
                     Logger.aiChat.debug("[SessionState] Updated attached context (setting ON)")
                 }

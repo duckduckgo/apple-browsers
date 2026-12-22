@@ -411,6 +411,9 @@ final class AIChatContextualSheetCoordinator {
 
         presentPreparedSheet(from: presentingViewController, skippingAutoAttach: true, promotingFloatingInput: true)
         guard isSheetPresented, let persistentUTIHost else { return false }
+        if sessionState.beginLongPressImageDraft() {
+            collectContextForNewSession(skippingAutoAttach: true)
+        }
         persistentUTIHost.prepareLongPressImage(load: load)
         persistentUTIHost.activateInput()
         return true
@@ -727,14 +730,14 @@ final class AIChatContextualSheetCoordinator {
     @discardableResult
     private func collectContextForNewSession(skippingAutoAttach: Bool = false, isColdRestore: Bool = false) -> Bool {
         if !skippingAutoAttach {
-            sessionState.allowAutoAttachAgain()
+            sessionState.allowAutoAttachForRegularEntry()
         }
 
-        if skippingAutoAttach {
-            sessionState.suppressAutoAttachForSelectionEntry()
+        if skippingAutoAttach || sessionState.isAutoAttachSuppressedForImageDraft {
+            sessionState.suppressAutoAttachForEntry()
             // An already-attached page keeps its own signals, and pushing the stripped signals-only
             // payload over it would clear the attached context on the frontend.
-            if currentPageURL != nil, sessionState.intendedAttachedContext == nil {
+            if currentPageURL != nil, sessionState.intendedAttachedContext == nil, !sessionState.isManualAttachInProgress {
                 sessionState.markPendingSignalsOnlyCollection()
                 return pageContextHandler.triggerContextCollection(trigger: .tabContent)
             }
@@ -1098,7 +1101,8 @@ final class AIChatContextualSheetCoordinator {
 
     private func shouldCollectSignalsOnly(forColdRestore: Bool = false) -> Bool {
         (forColdRestore || !sessionState.hasActiveChat)
-            && !sessionState.shouldAutoCollectContext
+            && (!sessionState.shouldAutoCollectContext || sessionState.isAutoAttachSuppressedForImageDraft)
+            && !sessionState.isManualAttachInProgress
             && !sessionState.shouldSuspendSuggestionsRefresh
     }
 

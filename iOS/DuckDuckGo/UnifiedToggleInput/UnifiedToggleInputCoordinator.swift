@@ -2879,6 +2879,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         multiTabPromotionSource?.endPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = false
+        longPressImagePreparations.removeValue(forKey: .contextualChat)
         updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
     }

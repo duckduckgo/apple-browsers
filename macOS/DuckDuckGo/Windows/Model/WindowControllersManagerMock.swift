@@ -202,14 +202,6 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
         return aiChatEntryPointTargetToReturn
     }
 
-    var openAIChatInRegularWindowCalls: [URL] = []
-
-    @MainActor
-    func openAIChatInRegularWindow(with url: URL) -> AIChatEntryPointTarget? {
-        openAIChatInRegularWindowCalls.append(url)
-        return aiChatEntryPointTargetToReturn
-    }
-
     var showAIChatSettingsInRegularWindowCalls: [AIChatOpenSettingsParams] = []
 
     @MainActor

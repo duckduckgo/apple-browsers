@@ -48,8 +48,7 @@ final class AIChatPreferences: ObservableObject {
             await AIChatMenu.Actions.deleteAllChats(historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner,
                                                     windowControllersManager: windowControllersManager,
                                                     aiChatSyncCleaner: NSApp.delegateTyped.aiChatSyncCleaner)
-        },
-        openDuckAiForConsent: { [weak self] in self?.openDuckAiForVoiceConsent() })
+        })
 
     init(storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,
@@ -470,11 +469,6 @@ final class AIChatPreferences: ObservableObject {
     @MainActor func openDuckAiSettings() {
         NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
         NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .openSettings, behavior: .newTab(selected: true))
-    }
-
-    @MainActor private func openDuckAiForVoiceConsent() {
-        NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
-        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .voiceConsent, behavior: .newTab(selected: true))
     }
 
     private func subscribeToDuckAIChromeButtonsVisibilityChanges() {

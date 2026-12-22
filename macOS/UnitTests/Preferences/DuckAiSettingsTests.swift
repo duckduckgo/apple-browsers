@@ -19,6 +19,7 @@
 import AIChat
 import DuckAiDataStore
 import Foundation
+@_spi(Testing) import Persistence
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -30,7 +31,7 @@ final class DuckAiSettingsTests {
     private var isNativeStorageEnabled = true
     private var alertAnswers: [Bool] = []
     private var alertCount = 0
-    private var consentOpenCount = 0
+    private let keyValueStore = InMemoryThrowingKeyValueStore()
     private var didDeleteAllChats = false
 
     private func makeModel(storage: DuckAiNativeStorageHandling?) -> DuckAiSettingsModel {
@@ -38,7 +39,7 @@ final class DuckAiSettingsTests {
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage,
                                                                    isNativeStorageEnabled: { [unowned self] in isNativeStorageEnabled }),
                                         deleteAllChats: { [unowned self] in didDeleteAllChats = true },
-                                        openDuckAiForConsent: { [unowned self] in consentOpenCount += 1 },
+                                        keyValueStore: keyValueStore,
                                         confirmDisableChatHistory: { [unowned self] in
             alertCount += 1
             return alertAnswers.removeFirst()
@@ -113,7 +114,7 @@ final class DuckAiSettingsTests {
     func rowsHiddenUntilEntriesMigrationDone() throws {
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage, isNativeStorageEnabled: { true }),
                                         deleteAllChats: {},
-                                        openDuckAiForConsent: {})
+                                        keyValueStore: keyValueStore)
         model.reload()
         model.setApproximateLocationOn(true)
 
@@ -247,15 +248,40 @@ final class DuckAiSettingsTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Checking voice opens Duck.ai for consent and writes nothing", .timeLimit(.minutes(1)))
-    func checkingVoiceOpensDuckAiForConsent() throws {
+    @Test("Once a consent value was read, an absent one shows voice checked, also after a relaunch",
+          .timeLimit(.minutes(1)),
+          arguments: ["true", "false"])
+    func absentConsentAfterAnAnswerShowsChecked(stored: String) throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+        _ = makeModel(storage: storage)
+        try storage.deleteEntry(key: "hasVoiceModeConsent")
+
+        let model = makeModel(storage: storage)
+
+        #expect(model.voiceModeConsent == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Checking voice again deletes the entry and leaves the row checked", .timeLimit(.minutes(1)))
+    func checkingVoiceDeletesConsentEntry() throws {
         try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
         let model = makeModel(storage: storage)
 
         model.setVoiceModeOn(true)
 
-        #expect(consentOpenCount == 1)
-        #expect(model.voiceModeConsent == false)
+        #expect(model.voiceModeConsent == true)
+        #expect(try storage.getEntry(key: "hasVoiceModeConsent") == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("If native storage turns off while the page is open, checking voice deletes nothing", .timeLimit(.minutes(1)))
+    func checkingVoiceWithStorageOffDeletesNothing() throws {
+        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+        let model = makeModel(storage: storage)
+        isNativeStorageEnabled = false
+
+        model.setVoiceModeOn(true)
+
         #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
     }
 

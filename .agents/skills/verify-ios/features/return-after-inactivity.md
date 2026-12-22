@@ -26,7 +26,9 @@ pixels); the app calls it After Inactivity. Both names mean this feature.
 | Return past the threshold, Open Last Used Tab | The tab the user left. | The same. |
 | Default with no choice saved, new install | Open New Tab, saved on the first return that reads it. | Open Last Used Tab, not saved. |
 | Default with no choice saved, existing install | Open New Tab while `defaultExistingIPhoneUsersToNewTabAfterIdle` is on, otherwise Open Last Used Tab. Neither is saved. | Open Last Used Tab, not saved. |
-| Return to card | Tap `id=NewTabPage.escapeHatch.card` (label `Return to <title>, <host>`) to switch to the tab. `id=NewTabPage.escapeHatch.moreButton` opens Last Used Tab, Close Last Used Tab, After Inactivity (opens Settings > General) and Hide ‘Return to’ Shortcut. `id=NewTabPage.escapeHatch.fireButton` deletes the tab. | The same ids. |
+| Return to card | Tap `id=NewTabPage.escapeHatch.card` (label `Return to <title>, <host>`) to switch to the tab. `id=NewTabPage.escapeHatch.moreButton` opens Last Used Tab, Close Last Used Tab, Delete Tab, After Inactivity (opens Settings > General) and Hide ‘Return to’ Shortcut. The card has no Fire button. Swiping the card left closes the tab. | The same card and menu ids, but the menu has no Delete Tab. The card's Fire button, `id=NewTabPage.escapeHatch.fireButton` (label `Delete Tab`), deletes the tab. iPad keeps this older card even with `newTabPageRedesign` pinned on, because the redesign is iPhone only. |
+| Return from a Fire Tab | An empty Fire Tab opens, without the card. | The same. |
+| Leave from an empty tab, past the threshold | A warm return leaves the empty tab as it was. A cold one adds the card for the last tab that had a page, which can be a Fire Tab (the card is then titled Last used Fire Tab). | The same. |
 | Return through a link | The linked page, with no New Tab Page and no card, whatever the option. | The same. |
 | Return with a screen open | Past the threshold with Open New Tab, the app closes the screen (Settings, for example) and shows the New Tab Page. Below the threshold the screen stays. | The same. |
 | Return with App Lock on | The app covers itself and asks for the device passcode. After unlocking, the return goes on as without the lock. | The same. |
@@ -34,8 +36,7 @@ pixels); the app calls it After Inactivity. Both names mean this feature.
 
 The section exists only while `showNTPAfterIdleReturn` is on. The Inactivity Timer offers None, 1 minute, 5, 10 and
 30 minutes, 1 hour and 12 hours. None means every return counts as inactive.
-The New Tab Page's own content is in [Address bar](address-bar.md) and [Toolbar](toolbar.md). The card's Fire button
-and the Fire confirmation it opens are covered by the Fire steps in [Toolbar](toolbar.md). Switching tabs is in
+The New Tab Page's own content is in [Address bar](address-bar.md) and [Toolbar](toolbar.md). Switching tabs is in
 [Toolbar](toolbar.md) too.
 
 The `inactivityNotification` subfeature is not part of this map. It schedules a local notification after days
@@ -95,7 +96,14 @@ Preconditions:
 - **Use the card.** Tap the card and check the fixture URL. For the menu, tap the more button, then an item:
   `role=button contains="After Inactivity"`, `role=button contains="Hide ‘Return to’"` or
   `role=button label="Close Last Used Tab"`. After Close Last Used Tab the card collapses into a tab switcher pill:
-  `id=NewTabPage.escapeHatch.showAll` on iPhone, `id=NewTabPage.escapeHatch.tabSwitcher` on iPad.
+  `id=NewTabPage.escapeHatch.showAll` on iPhone, `id=NewTabPage.escapeHatch.tabSwitcher` on iPad. Both ids are
+  already there next to the card, so prove the close with `steps.expect_tab_count`.
+- **Delete the tab from the card.** On iPhone tap the more button, then `role=button label="Delete Tab"`. On iPad tap
+  `id=NewTabPage.escapeHatch.fireButton`. A regular tab asks first: `id=Fire.Confirmation.Button.ThisTab` deletes, and
+  `id=Fire.Confirmation.Button.Close` keeps the tab. A Fire Tab is deleted without asking. Check the
+  tab count, then wait up to 180 seconds for `id=NewTabPage.escapeHatch.tabSwitcher` to be `visible` (the pill's id on
+  both devices after a delete): the app covers its window until the clearing finishes. To prove the site data went too,
+  open the fixture again and expect `#stored` to be `empty`; after a close it is `present`.
 - **Read what the app saved.** The choice lives in the app's key-value store,
   `<data container>/Library/Application Support/AppKeyValueStore`, a binary plist. Its keys start with
   `idle-return-`. Read it with `plistlib` as read-back only.
@@ -112,6 +120,9 @@ Preconditions:
   `..._close_tab_tapped_from_menu` (`_count_ios_<form factor>`). After Inactivity fires
   `ntp_after_idle_escape_hatch_after_inactivity_settings_tapped_from_menu_count_ios_<form factor>`, with no `m_`
   prefix, as its definition names it.
+- Delete from the card: `m_ntp_after_idle_escape_hatch_burn_with_confirmation_tapped` or `..._burn_immediately_tapped`
+  (Fire Tab), plus where it was tapped: the same name with `_from_menu` on iPhone, `..._burn_tapped_from_button` on
+  iPad. A swipe fires `m_ntp_after_idle_escape_hatch_swipe_action_performed`. All end in `_count_ios_<form factor>`.
 - Settings: `m_ntp_after_idle_setting_changed_to_new_tab` or `..._to_last_used_tab`,
   `m_ntp_after_idle_setting_idle_interval_changed` (`idle_interval_seconds`), and
   `m_ntp_after_idle_last_tab_shortcut_setting_enabled` or `..._disabled`.
@@ -137,6 +148,10 @@ two rows; separate verify-ios runs covered the rest.
 | Open New Tab chosen | New Tab Page with the card after switching back. | Warm and cold returns showed the New Tab Page with the card. |
 | Card hidden by the setting | New Tab Page without the card. | The same. |
 | Card menu | After Inactivity opened Settings > General. Hide ‘Return to’ Shortcut hid the card and turned the setting off. Close Last Used Tab closed the tab, and the card became the Show All Tabs pill. | The same, and the card became the Private Tabs pill. |
+| Delete Tab on the card, regular tab | From the menu. Closing the sheet kept the tab. Confirming deleted the tab and its site data. | From the card's Fire button, with the same results. The menu had no Delete Tab. |
+| Delete Tab on the card, Fire Tab | After a cold return to an empty regular tab, it deleted the Fire Tab without asking. | The same. |
+| Swipe the card | Closed the tab and kept its site data. | Not driven, see below. |
+| Return from a Fire Tab | An empty Fire Tab, without the card. | The same, with Open New Tab chosen. |
 | Inactivity Timer | None: a 2-second return showed the New Tab Page. 1 minute: 3 seconds kept the page, 65 seconds showed the New Tab Page. | The same. |
 | Draw flags off | Warm and cold returns still ended on the New Tab Page with the card. | The same, with Open New Tab chosen. |
 | `showNTPAfterIdleReturn` off | No After Inactivity section, and warm and cold returns kept the page. | The same. |
@@ -148,6 +163,8 @@ two rows; separate verify-ios runs covered the rest.
 
 ### Not driven
 
+- **Swiping the card on iPad.** The runner swipes inside the element's frame. The iPad card's frame stops before its
+  buttons, so the swipe ends short of the distance that closes the tab, and the card springs back.
 - **The first frame of a return.** The draw flags decide whether the New Tab Page is drawn before the first frame or
   replaces the page just after. The checks see only the end state, which is the same either way. The recording
   shows the difference.
@@ -172,8 +189,10 @@ two rows; separate verify-ios runs covered the rest.
 - On iPhone the after-idle New Tab Page opens with the address bar focused and the keyboard up. Dismiss it before
   the toolbar or the tab switcher.
 - On iPad `contains="Hide"` also matches the keyboard's Hide keyboard key.
-- On iPhone the closed card's element stays in the accessibility tree after Close Last Used Tab, so check the pill,
-  not that the card is hidden.
+- On iPhone the closed card's element stays in the accessibility tree after Close Last Used Tab, and Show All Tabs is
+  visible before the close too, so check the tab count.
+- The card's menu has no `id=PopoverDismissRegion` on iPad. Close it with
+  `ios.tap("id=Browser.Window.Main", at=(0.1, 0.5))`.
 - `id=Settings.General.ApplicationLock` matches the row and its switch. Tap the switch with `label=""`.
 - On iPad with Fire Mode on, an empty current tab's accessibility label is "Open new tab". In Polish it is the same
   text as the Open New Tab option, so `role=button label=` for the option also matches the tab bar: a tap fails as

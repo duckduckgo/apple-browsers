@@ -385,7 +385,8 @@ enum Preferences {
 
             return PreferencesPaidAIChatModel(userEventHandler: userEventHandler,
                                               statusUpdates: model.paidAIChatUpdates,
-                                              aiFeaturesEnabledUpdates: model.aiFeaturesEnabledUpdates)
+                                              aiFeaturesEnabledUpdates: model.aiFeaturesEnabledUpdates,
+                                              isNativeSettingsEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatNativeSettings) })
         }
 
         private func makeIdentityTheftRestorationViewModel() -> PreferencesIdentityTheftRestorationModel {

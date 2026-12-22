@@ -32,17 +32,6 @@ import PixelKit
 import Persistence
 
 @MainActor
-enum SyncUITestRecoveryCodeStore {
-    static var isEnabled: Bool {
-        ProcessInfo.isRunningUITests && ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true"
-    }
-
-    static var recoveryCode: String? = isEnabled
-        ? ProcessInfo.processInfo.environment["SYNC_TEST_RECOVERY_CODE"]
-        : nil
-}
-
-@MainActor
 class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView> {
 
     struct SourceConstants {
@@ -246,7 +235,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         setUpFavoritesDisplayModeSwitch(viewModel, appSettings)
         setUpSyncPaused(viewModel, syncPausedStateManager: syncPausedStateManager)
         setUpSyncInvalidObjectsInfo(viewModel)
-        setUpSyncMigrationProgress(viewModel)
+        setUpSyncUITests(viewModel)
         setUpSyncFeatureFlags(viewModel)
         setUpAIChatSyncFeatureFlag(viewModel)
         setUpDeviceActivityFeatureFlag(viewModel)
@@ -468,9 +457,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             .store(in: &cancellables)
     }
 
-    private func setUpSyncMigrationProgress(_ viewModel: SyncSettingsViewModel) {
+    private func setUpSyncUITests(_ viewModel: SyncSettingsViewModel) {
         guard ProcessInfo.isRunningUITests,
               ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true" else { return }
+
+        #if SYNC_MIGRATION_TESTS
+        // Seed the same pasteboard used by the Debug menu’s Copy action on fresh fixture devices.
+        if syncService.serverEnvironment == .development, syncService.account == nil,
+           let code = ProcessInfo.processInfo.environment["SYNC_TEST_RECOVERY_CODE"], !code.isEmpty {
+            UIPasteboard.general.string = code
+        }
+        #endif
 
         viewModel.isSyncInProgress = syncService.isSyncInProgress
         syncService.isSyncInProgressPublisher
@@ -800,7 +797,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 extension SyncSettingsViewController: ScanOrPasteCodeViewModelDelegate {
 
     var pasteboardString: String? {
-        SyncUITestRecoveryCodeStore.isEnabled ? SyncUITestRecoveryCodeStore.recoveryCode : UIPasteboard.general.string
+        UIPasteboard.general.string
     }
 
     func endConnectMode() {

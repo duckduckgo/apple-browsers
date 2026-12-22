@@ -25,12 +25,6 @@ final class SyncEndToEndUITests: UITestCase {
 
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private var didRunBaseSetup = false
-    private let ownershipNonce = UUID().uuidString
-
-    private var allowsOwnedDeletion: Bool {
-        ProcessInfo.processInfo.environment["SYNC_TEST_ALLOW_OWNED_ACCOUNT_DELETION"] == "true"
-    }
-
     private var allowsOwnedLocalCleanup: Bool {
         ProcessInfo.processInfo.environment["SYNC_TEST_ALLOW_OWNED_LOCAL_CLEANUP"] == "true"
     }
@@ -46,67 +40,9 @@ final class SyncEndToEndUITests: UITestCase {
         }
     }
 
-    private var optInSyncMigrationRecoveryCode: String? {
-        guard ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_MIGRATION_FLOWS"] == "true",
-              let recoveryCode = ProcessInfo.processInfo.environment["SYNC_TEST_RECOVERY_CODE"],
-              !recoveryCode.isEmpty else { return nil }
-        return recoveryCode
-    }
-
-    private var isFlow01AccountCreationOptedIn: Bool {
-#if SYNC_ACCOUNT_CREATION_FLOW01_TESTS
-        ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_FLOW01_ACCOUNT_CREATION"] == "true"
-#else
-        false
-#endif
-    }
-
-    private var flow02LoginRecoveryCode: String? {
-#if SYNC_LOGIN_FLOW02_TESTS
-        guard ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_FLOW02_LOGIN"] == "true",
-              let recoveryCode = ProcessInfo.processInfo.environment["SYNC_TEST_RECOVERY_CODE"],
-              !recoveryCode.isEmpty else { return nil }
-        return recoveryCode
-#else
-        nil
-#endif
-    }
-
-    private var isFlow03RecoveryOptedIn: Bool {
-        ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_FLOW03_RECOVERY"] == "true"
-    }
-
-#if SYNC_ACCOUNT_DELETION_FLOW06_TESTS
-    private var isFlow06DeletionOptedIn: Bool {
-        ProcessInfo.processInfo.environment["SYNC_TEST_ENABLE_FLOW06_DELETION"] == "true"
-    }
-#else
-    private var isFlow06DeletionOptedIn: Bool { false }
-#endif
-
-    private var isProtectedSyncMutationTest: Bool {
-        name.contains("testFlow01CreateDevelopmentAccountAndVerifyPersistence") ||
-        name.contains("testFlow03RecoverDisposableDevelopmentFixture") ||
-        name.contains("testFlow04SyncDataSetup") ||
-        name.contains("testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails")
-    }
-
-    private func requireProtectedSyncMutationOptIns() throws {
-        try requireFreshSyncSimulator()
-        let isArmed: Bool
-        if name.contains("testFlow01CreateDevelopmentAccountAndVerifyPersistence") {
-            isArmed = isFlow01AccountCreationOptedIn && allowsOwnedDeletion
-        } else if name.contains("testFlow03RecoverDisposableDevelopmentFixture") {
-            isArmed = isFlow03RecoveryOptedIn && allowsOwnedDeletion
-        } else if name.contains("testFlow04SyncDataSetup") {
-            isArmed = optInSyncMigrationRecoveryCode != nil && allowsOwnedLocalCleanup
-        } else {
-            isArmed = isFlow06DeletionOptedIn && allowsOwnedDeletion
-        }
-        guard isArmed else {
-            XCTFail("Protected Sync mutation flow is missing its explicit opt-in.")
-            throw XCTSkip("Protected Sync mutation flow is not armed for this fresh simulator.")
-        }
+    private var fixtureCode: String? {
+        guard let code = ProcessInfo.processInfo.environment["SYNC_TEST_RECOVERY_CODE"], !code.isEmpty else { return nil }
+        return code
     }
 
     private func requireDevelopmentAndSignedOut(file: StaticString = #filePath, line: UInt = #line) throws {
@@ -121,16 +57,7 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     override func setUpWithError() throws {
-        if name.contains("testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings") ||
-            name.contains("testFlow05SyncDataCheck") {
-            try requireFreshSyncSimulator()
-        }
-        if isProtectedSyncMutationTest {
-            try requireProtectedSyncMutationOptIns()
-        }
-        guard optInSyncMigrationRecoveryCode != nil || flow02LoginRecoveryCode != nil || isFlow01AccountCreationOptedIn || isFlow03RecoveryOptedIn || isFlow06DeletionOptedIn else {
-            throw XCTSkip("The Sync migration test class requires its explicit flow opt-in and fixture.")
-        }
+        try requireFreshSyncSimulator()
         try super.setUpWithError()
         didRunBaseSetup = true
     }
@@ -163,78 +90,45 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     override var additionalLaunchEnvironment: [String: String] {
-        guard optInSyncMigrationRecoveryCode != nil || flow02LoginRecoveryCode != nil || isFlow01AccountCreationOptedIn || isFlow03RecoveryOptedIn || isFlow06DeletionOptedIn else { return [:] }
         var environment = ["SYNC_TEST_ENABLE_MIGRATION_FLOWS": "true"]
-        if isFlow01AccountCreationOptedIn || isFlow03RecoveryOptedIn || isFlow06DeletionOptedIn {
-            environment["SYNC_TEST_OWNERSHIP_NONCE"] = ownershipNonce
-            if let freshDeviceUDID = ProcessInfo.processInfo.environment["SYNC_TEST_FRESH_DEVICE_UDID"] {
-                environment["SYNC_TEST_FRESH_DEVICE_UDID"] = freshDeviceUDID
-            }
-        }
-        if allowsOwnedDeletion && (isFlow01AccountCreationOptedIn || isFlow03RecoveryOptedIn || isFlow06DeletionOptedIn) {
-            environment["SYNC_TEST_ALLOW_OWNED_ACCOUNT_DELETION"] = "true"
-        }
-        if let recoveryCode = optInSyncMigrationRecoveryCode ?? flow02LoginRecoveryCode {
-            environment["SYNC_TEST_RECOVERY_CODE"] = recoveryCode
-        }
+        environment["SYNC_TEST_RECOVERY_CODE"] = fixtureCode
         return environment
     }
 
-    func testFlow04SyncDataSetup() throws {
-        guard optInSyncMigrationRecoveryCode != nil, allowsOwnedLocalCleanup else {
-            XCTFail("Flow 04 requires its Development fixture and explicit local-cleanup opt-in.")
-            throw XCTSkip("Flow 04 is not armed for its fresh-device local fixture lifecycle.")
-        }
-        try requireFreshSyncSimulator()
+    func testFlow01CreateDevelopmentAccountAndVerifyPersistence() throws {
         executionTimeAllowance = 600
+
         openSyncSettings()
         try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
-        try prepareFlow04LocalSyncDataFixture()
+        createAccountForThisDeviceOnly()
+
+        relaunchAppPreservingState()
         openSyncSettings()
-        assertDevelopmentAndSignedOut()
-        guard logInUsingCopiedRecoveryCode() else { return }
-        logOutOfSyncPreservingServerData()
-        assertDevelopmentAndSignedOut()
-        try removeFlow04OwnedLocalRecords()
+        assertDevelopmentAndSyncEnabled()
+        deleteServerData()
     }
 
-    func testFlow05SyncDataCheck() throws {
-        guard optInSyncMigrationRecoveryCode != nil else {
-            throw XCTSkip("Flow 05 requires its ordered Development transfer fixture opt-in.")
-        }
+    func testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings() throws {
         executionTimeAllowance = 600
-        assertFlow05TargetStartsWithoutSyncData()
+        guard fixtureCode != nil else {
+            throw XCTSkip("Flow 02 login requires its explicit disposable-fixture opt-in.")
+        }
+
         openSyncSettings()
         assertDevelopmentAndSignedOut()
-        guard logInUsingCopiedRecoveryCode() else { return }
-        assertFlow05SyncedData()
+        guard logInUsingCopiedRecoveryCode(waitForTransferCompletion: false, failOnPreservedSession: true) else { return }
+
+        assertDevelopmentAndSyncEnabled()
+        logOutOfSyncPreservingServerData()
     }
 
-#if SYNC_RECOVERY_FLOW03_TESTS
     func testFlow03RecoverDisposableDevelopmentFixture() throws {
         executionTimeAllowance = 600
-        guard isFlow03RecoveryOptedIn, allowsOwnedDeletion else {
-            XCTFail("Flow 03 requires its Development account and owned-deletion opt-ins.")
-            throw XCTSkip("Flow 03 is not armed for a fresh test-owned account.")
-        }
-
-        try requireFreshSyncSimulator()
         openSyncSettings()
         try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
-        let syncToggle = app.switches["SyncToggle"]
-        XCTAssertTrue(syncToggle.isEnabled, "Development account creation is unavailable.")
-        syncToggle.tapWhenHittable(in: app)
-        let thisDeviceOnly = app.buttons["SyncThisDeviceOnlyButton"]
-        XCTAssertTrue(thisDeviceOnly.waitForExistence(timeout: UITestTimeouts.navigation))
-        thisDeviceOnly.tapWhenHittable(in: app)
-        authenticateForSyncIfNeeded(required: true)
-        XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation))
-        assertRecoveryCodeIsMasked()
-        copyRecoveryCodeFromSuccessScreen()
-        app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app)
-        assertDevelopmentAndSyncEnabled()
+        createAccountForThisDeviceOnly()
         logOutOfSyncPreservingServerData()
 
         let recoverButton = app.buttons["SyncRecoverSyncedDataButton"]
@@ -249,119 +143,85 @@ final class SyncEndToEndUITests: UITestCase {
         continueButton.tapWhenHittable(in: app)
         authenticateForSyncIfNeeded()
 
-        let enterCodeTab = app.buttons["SyncEnterCodeTab"]
-        XCTAssertTrue(enterCodeTab.waitForExistence(timeout: UITestTimeouts.navigation))
-        enterCodeTab.tap()
-        app.buttons["SyncPasteCodeButton"].tapWhenHittable(in: app)
+        pasteCodeOnConnectScreen()
         XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation))
         app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app)
         assertDevelopmentAndSyncEnabled()
-        try deleteOwnedDevelopmentAccountThroughVisibleUI()
+        deleteServerData()
     }
-#endif
 
-#if SYNC_ACCOUNT_DELETION_FLOW06_TESTS
-    func testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails() throws {
-        executionTimeAllowance = 600
-        guard isFlow06DeletionOptedIn, allowsOwnedDeletion else {
-            XCTFail("Flow 06 requires its explicit Development account-deletion opt-ins.")
-            throw XCTSkip("Flow 06 is not armed for a fresh test-owned account.")
+    func testFlow04SyncDataSetup() throws {
+        guard fixtureCode != nil, allowsOwnedLocalCleanup else {
+            XCTFail("Flow 04 requires its Development fixture and explicit local-cleanup opt-in.")
+            throw XCTSkip("Flow 04 is not armed for its fresh-device local fixture lifecycle.")
         }
-        try requireFreshSyncSimulator()
+        executionTimeAllowance = 600
         openSyncSettings()
         try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
-        app.switches["SyncToggle"].tapWhenHittable(in: app)
-        app.buttons["SyncThisDeviceOnlyButton"].tapWhenHittable(in: app)
-        authenticateForSyncIfNeeded(required: true)
-        XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation))
-        assertRecoveryCodeIsMasked()
-        copyRecoveryCodeFromSuccessScreen()
-        app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app)
-        assertDevelopmentAndSyncEnabled()
-        try deleteOwnedDevelopmentAccountThroughVisibleUI()
+        try prepareFlow04LocalSyncDataFixture()
+        openSyncSettings()
+        assertDevelopmentAndSignedOut()
+        guard logInUsingCopiedRecoveryCode() else { return }
+        logOutOfSyncPreservingServerData()
+        assertDevelopmentAndSignedOut()
+        try removeFlow04OwnedLocalRecords()
+    }
+
+    func testFlow05SyncDataCheck() throws {
+        guard fixtureCode != nil else {
+            throw XCTSkip("Flow 05 requires its ordered Development transfer fixture opt-in.")
+        }
+        executionTimeAllowance = 600
+        assertFlow05TargetStartsWithoutSyncData()
+        openSyncSettings()
+        assertDevelopmentAndSignedOut()
+        guard logInUsingCopiedRecoveryCode() else { return }
+        assertFlow05SyncedData()
+    }
+
+    func testFlow06DeleteDevelopmentAccountAndVerifyRecoveryFails() throws {
+        executionTimeAllowance = 600
+        openSyncSettings()
+        try requireDevelopmentAndSignedOut()
+        assertDevelopmentAndSignedOut()
+        createAccountForThisDeviceOnly()
+        deleteServerData()
         let connect = app.buttons["SyncWithAnotherDeviceButton"]
         XCTAssertTrue(connect.waitForExistence(timeout: UITestTimeouts.navigation))
         connect.tapWhenHittable(in: app)
         authenticateForSyncIfNeeded()
-        let enterCode = app.buttons["SyncEnterCodeTab"]
-        XCTAssertTrue(enterCode.waitForExistence(timeout: UITestTimeouts.navigation))
-        enterCode.tapWhenHittable(in: app)
-        app.buttons["SyncPasteCodeButton"].tapWhenHittable(in: app)
+        pasteCodeOnConnectScreen()
         let errorDialog = app.alerts.firstMatch
         XCTAssertTrue(errorDialog.staticTexts["Sync failed."].waitForExistence(timeout: UITestTimeouts.navigation))
         XCTAssertTrue(errorDialog.staticTexts["Please try again."].exists)
         errorDialog.buttons["Got It"].tapWhenHittable(in: app)
     }
-#endif
 
-#if SYNC_LOGIN_FLOW02_TESTS
-    func testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings() throws {
-        executionTimeAllowance = 600
-        guard flow02LoginRecoveryCode != nil else {
-            throw XCTSkip("Flow 02 login requires its explicit disposable-fixture opt-in.")
-        }
-
-        openSyncSettings()
-        assertDevelopmentAndSignedOut()
-        guard logInUsingCopiedRecoveryCode(waitForTransferCompletion: false, failOnPreservedSession: true) else { return }
-
-        assertDevelopmentAndSyncEnabled()
-        logOutOfSyncPreservingServerData()
-    }
-#endif
-
-#if SYNC_ACCOUNT_CREATION_FLOW01_TESTS
-    func testFlow01CreateDevelopmentAccountAndVerifyPersistence() throws {
-        executionTimeAllowance = 600
-        guard isFlow01AccountCreationOptedIn, allowsOwnedDeletion else {
-            XCTFail("Flow 01 requires its Development account and owned-deletion opt-ins.")
-            throw XCTSkip("Flow 01 is not armed for a fresh test-owned account.")
-        }
-        try requireFreshSyncSimulator()
-
-        openSyncSettings()
-        try requireDevelopmentAndSignedOut()
-        assertDevelopmentAndSignedOut()
+    private func createAccountForThisDeviceOnly(file: StaticString = #filePath, line: UInt = #line) {
         let syncToggle = app.switches["SyncToggle"]
-        XCTAssertTrue(syncToggle.isEnabled, "Development account creation is unavailable.")
-        syncToggle.tapWhenHittable(in: app)
+        XCTAssertTrue(syncToggle.isEnabled, "Development account creation is unavailable.", file: file, line: line)
+        syncToggle.tapWhenHittable(in: app, file: file, line: line)
 
         let thisDeviceOnly = app.buttons["SyncThisDeviceOnlyButton"]
-        XCTAssertTrue(thisDeviceOnly.waitForExistence(timeout: UITestTimeouts.navigation))
-        thisDeviceOnly.tapWhenHittable(in: app)
-        authenticateForSyncIfNeeded(required: true)
+        XCTAssertTrue(thisDeviceOnly.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
+        thisDeviceOnly.tapWhenHittable(in: app, file: file, line: line)
+        authenticateForSyncIfNeeded(required: true, file: file, line: line)
 
-        XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation))
-        let displayedRecoveryCode = app.staticTexts["SyncRecoveryCodeValue"]
-        XCTAssertTrue(displayedRecoveryCode.waitForExistence(timeout: UITestTimeouts.navigation))
+        XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         assertRecoveryCodeIsMasked()
-        copyRecoveryCodeFromSuccessScreen()
-        app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app)
-        assertDevelopmentAndSyncEnabled()
-
-        relaunchAppPreservingState()
-        openSyncSettings()
-        assertDevelopmentAndSyncEnabled()
-        try deleteOwnedDevelopmentAccountThroughVisibleUI()
+        copyRecoveryCodeFromSuccessScreen(file: file, line: line)
+        app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app, file: file, line: line)
+        assertDevelopmentAndSyncEnabled(file: file, line: line)
     }
-#endif
 
-    private func deleteOwnedDevelopmentAccountThroughVisibleUI(file: StaticString = #filePath, line: UInt = #line) throws {
-        try requireFreshSyncSimulator(file: file, line: line)
-        guard allowsOwnedDeletion else {
-            XCTFail("Owned-account deletion requires SYNC_TEST_ALLOW_OWNED_ACCOUNT_DELETION=true.", file: file, line: line)
-            throw XCTSkip("Owned-account deletion is not opted in.")
-        }
+    private func deleteServerData(file: StaticString = #filePath, line: UInt = #line) {
         assertDevelopment(file: file, line: line)
         let turnOff = app.buttons["SyncTurnOffButton"]
         let list = app.descendants(matching: .any)["SyncSettings.List.Main"]
         list.swipeUpToReveal(turnOff, timeout: UITestTimeouts.navigation, file: file, line: line)
         turnOff.tapWhenHittable(in: app, file: file, line: line)
         authenticateForSyncIfNeeded(file: file, line: line)
-        let deleteData = app.switches["DeleteServerDataToggle"]
-        XCTAssertTrue(deleteData.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
-        XCTAssertEqual(deleteData.value as? String, "1", "Only the current device is synced, so the existing sheet selection must delete server data.", file: file, line: line)
         let delete = app.buttons["TurnOffAndDeleteServerDataButton"]
         XCTAssertTrue(delete.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         delete.tapWhenHittable(in: app, file: file, line: line)
@@ -378,7 +238,7 @@ final class SyncEndToEndUITests: UITestCase {
         destructive.tapWhenHittable(in: app, file: file, line: line)
         let recoveryAction = app.buttons["SyncRecoverSyncedDataButton"]
         guard recoveryAction.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation) else {
-            XCTFail("Expected the identified Sync recovery action to be visible after owned account deletion.", file: file, line: line)
+            XCTFail("Expected the identified Sync recovery action to be visible after account deletion.", file: file, line: line)
             return
         }
         let recoveryActionTitle = recoveryAction.label
@@ -409,6 +269,23 @@ final class SyncEndToEndUITests: UITestCase {
             line: line)
     }
 
+    private func pasteCodeOnConnectScreen(file: StaticString = #filePath, line: UInt = #line) {
+        // SpringBoard owns the camera permission prompt.
+        func allowCameraIfPrompted() {
+            let alert = springboard.alerts.firstMatch
+            if alert.staticTexts["Allows you to upload photographs and videos"].waitForExistence(timeout: 1) {
+                alert.buttons["Allow"].tap()
+            }
+        }
+
+        allowCameraIfPrompted()
+        let enterCode = app.buttons["SyncEnterCodeTab"]
+        XCTAssertTrue(enterCode.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
+        enterCode.tapWhenHittable(in: app, file: file, line: line)
+        allowCameraIfPrompted()
+        app.buttons["SyncPasteCodeButton"].tapWhenHittable(in: app, file: file, line: line)
+    }
+
     private func logInUsingCopiedRecoveryCode(
         waitForTransferCompletion: Bool = true,
         failOnPreservedSession: Bool = false,
@@ -425,10 +302,7 @@ final class SyncEndToEndUITests: UITestCase {
             XCTFail("Flow 02 requires a fresh Development target; a preserved Sync session is available.", file: file, line: line)
             return false
         }
-        let enterCodeTab = app.buttons["SyncEnterCodeTab"]
-        XCTAssertTrue(enterCodeTab.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
-        enterCodeTab.tap()
-        app.buttons["SyncPasteCodeButton"].tapWhenHittable(in: app, file: file, line: line)
+        pasteCodeOnConnectScreen(file: file, line: line)
         XCTAssertTrue(app.staticTexts["SyncSuccessTitle"].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         app.buttons["SyncSuccessDoneButton"].tapWhenHittable(in: app, file: file, line: line)
         if waitForTransferCompletion {

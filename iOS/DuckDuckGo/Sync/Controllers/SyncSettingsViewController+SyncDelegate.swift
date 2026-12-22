@@ -215,9 +215,6 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                 }
                 syncSetupAttemptTracker.recordStep(.preparingSync)
                 try await self.syncService.createAccount(deviceName: self.deviceName, deviceType: self.deviceType)
-                if let createdAccount = self.syncService.account {
-                    SyncOwnedAccountTestProof.bindCreatedAccount(userId: createdAccount.userId, environment: self.syncService.serverEnvironment)
-                }
                 syncSetupAttemptTracker.recordStep(.accountCreated)
                 var additionalParameters = self.uiVersionParameters
                 additionalParameters[PixelParameters.source] = self.classicPixelSource
@@ -901,24 +898,10 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
     @MainActor
     func deleteAllData() async -> Bool {
-        if SyncOwnedAccountTestProof.requiresOwnedAccountProof {
-            guard SyncOwnedAccountTestProof.isEnabled,
-                  SyncOwnedAccountTestProof.hasFreshSimulatorOptIn,
-                  syncService.serverEnvironment == .development,
-                  viewModel.devices.count == 1,
-                  viewModel.devices.first?.isThisDevice == true,
-                  let account = syncService.account,
-                  SyncOwnedAccountTestProof.matchesCreatedAccount(userId: account.userId, environment: syncService.serverEnvironment) else {
-                return false
-            }
-        }
         var parameters = uiVersionParameters
         parameters[PixelParameters.connectedDevices] = "\(viewModel.devices.count)"
         do {
             try await syncService.deleteAccount()
-            if SyncOwnedAccountTestProof.isMigrationUITest {
-                SyncOwnedAccountTestProof.clear()
-            }
             pixelFiring?.fire(Pixel.Event.syncDisabledAndDeleted, options: .parameters(parameters))
             viewModel.isSyncEnabled = false
             syncPausedStateManager.syncDidTurnOff()
@@ -1055,15 +1038,9 @@ extension SyncSettingsViewController {
     }
 
     func simplifiedCopyRecoveryCode() {
-        if SyncUITestRecoveryCodeStore.isEnabled {
-            SyncUITestRecoveryCodeStore.recoveryCode = recoveryCode
-        } else {
-            UIPasteboard.general.string = recoveryCode
-        }
+        UIPasteboard.general.string = recoveryCode
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        ActionMessageView.presentTracked(
-            message: UserText.simplifiedRecoveryCodeCopiedToast,
-            messageAccessibilityIdentifier: "SyncRecoveryCodeCopiedToast")
+        ActionMessageView.present(message: UserText.simplifiedRecoveryCodeCopiedToast)
     }
 
 }

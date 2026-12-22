@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import XCTest
-import Core
+import AppTelemetry
 @_spi(Testing) import Persistence
 @testable import DuckDuckGo
 

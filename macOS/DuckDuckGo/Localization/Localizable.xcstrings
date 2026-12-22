@@ -61,6 +61,282 @@
         }
       }
     },
+    "duckai.settings.chats.chat-history" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that keeps Duck.ai chats saved on this device",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Chat History"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.button" : {
+      "comment" : "Destructive button in the Disable chat history alert: turns Chat History off and deletes all Duck.ai chats",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable Chat History"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.message" : {
+      "comment" : "Message of the alert shown when the user unchecks Chat History in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Are you sure you want to disable history? This will delete all chats, including pinned chats."
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.title" : {
+      "comment" : "Title of the alert shown when the user unchecks Chat History in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable chat history?"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.follow-up-suggestions" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai's suggested follow-up prompts on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Follow-Up Suggestions"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.follow-up-suggestions.caption" : {
+      "comment" : "Caption under the Follow-Up Suggestions checkbox in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Get suggestions to help guide your chats. Not supported by some models."
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.section.title" : {
+      "comment" : "Title of the Chats section in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Chats"
+          }
+        }
+      }
+    },
+    "duckai.settings.local-model.system-ai.caption" : {
+      "comment" : "Caption under System AI in the Models section of Settings > AI Features, followed by a Learn More link. 'Duck.ai plan usage' is the user's Duck.ai usage allowance",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Uses Apple Intelligence to analyze page content privately on your Mac and reduce Duck.ai plan usage."
+          }
+        }
+      }
+    },
+    "duckai.settings.models.approximate-location" : {
+      "comment" : "Checkbox in the Models section of Settings > AI Features that lets Duck.ai share a city-level location with AI models",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Use Approximate Location"
+          }
+        }
+      }
+    },
+    "duckai.settings.models.approximate-location.caption" : {
+      "comment" : "Caption under the Use Approximate Location checkbox in Settings > AI Features, followed by a Learn more link",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Share a city-level location with AI models to improve relevancy."
+          }
+        }
+      }
+    },
+    "duckai.settings.models.section.title" : {
+      "comment" : "Title of the Models section in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Models"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.address-bar-shortcut" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai shortcut in the address bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai shortcut in the address bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.address-bar-toggle" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Search and Duck.ai toggle when the address bar is focused",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Address Bar Toggle"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.ask-duckai-button-in-tab-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Ask Duck.ai menu button in the tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ask Duck.ai shortcut in the tab bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.duckai-button-in-tab-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai shortcut in the tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai shortcut in the tab bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.floating-window-keyboard-shortcut" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that enables the system-wide keyboard shortcut for the Duck.ai floating window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keyboard shortcut to open a floating window"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.menu-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai icon in the macOS menu bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Menu bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.new-tab-page-search-box" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai option in the New Tab Page search box",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Tab Page search box"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.section.caption" : {
+      "comment" : "Caption under the Shortcuts title in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose where Duck.ai shows up in the browser and how to open it."
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.section.title" : {
+      "comment" : "Title of the section in Settings > AI Features that controls where Duck.ai shortcuts appear in the browser",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shortcuts"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.selection-tools" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features for the Duck.ai toolbar that appears next to text the user selects on a web page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Text selection tools"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.selection-tools-expanded" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features, nested under Text selection tools: when on, the Duck.ai toolbar on selected text opens with all its actions",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expanded text selection tools"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.sidebar-button-in-tab-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai sidebar button in the tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sidebar button in the tab bar"
+          }
+        }
+      }
+    },
     "tab.context.menu.show.tabs.vertically" : {
       "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
       "extractionState" : "extracted_with_value",
@@ -30620,6 +30896,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Доступ браузера"
+          }
+        }
+      }
+    },
+    "browser-tool.settings.manage" : {
+      "comment" : "Button in Settings > AI Features that opens the Browser Access window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Manage…"
+          }
+        }
+      }
+    },
+    "browser-tool.settings.row-caption" : {
+      "comment" : "Caption of the Browser Access row in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose what actions Duck.ai can take in the browser."
           }
         }
       }

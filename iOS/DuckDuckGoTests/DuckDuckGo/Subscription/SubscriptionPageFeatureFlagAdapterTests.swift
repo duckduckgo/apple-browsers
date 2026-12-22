@@ -20,7 +20,6 @@
 import Testing
 import BrowserServicesKit
 @testable import DuckDuckGo
-import Core
 import FeatureFlags_iOS
 
 @Suite("SubscriptionPageFeatureFlagAdapter Tests")

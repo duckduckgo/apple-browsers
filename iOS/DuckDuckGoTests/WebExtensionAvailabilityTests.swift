@@ -20,7 +20,6 @@
 import XCTest
 @testable import DuckDuckGo
 import BrowserServicesKit
-import Core
 import FeatureFlags_iOS
 import WebExtensions
 import WebExtensionsTestSupport

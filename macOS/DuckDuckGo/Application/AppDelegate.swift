@@ -2108,7 +2108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fireDailyAutoClearOnExitEnabledPixel()
 
         fireAutoconsentDailyPixel()
-        fireThemeDailyPixel()
+        recordThemeMetricsOnActivation()
         fireDailyTabSidebarInUsePixel()
 
         initializeSync()
@@ -2221,8 +2221,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func fireThemeDailyPixel() {
-        PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeManager.theme.name), frequency: .daily)
+    private func recordThemeMetricsOnActivation() {
+        let themeName = themeManager.theme.name
+        PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeName), frequency: .daily)
+        ThemeVariantExperiment(featureFlagger: featureFlagger, keyValueStore: keyValueStore)
+            .record(.appBecameActive(currentThemeVariant: themeName.rawValue))
     }
 
     private func fireDailyTabSidebarInUsePixel() {

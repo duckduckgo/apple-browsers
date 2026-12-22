@@ -101,7 +101,7 @@ extension MainViewController {
         let tabURL = tabManager.controller(for: tab)?.url ?? tab.link?.url
         let selectedTool = unifiedInputStateStore?.state(for: tab.uid).selectedTool
         return AIChatPlaceholderState(hasSubmittedPrompt: tabURL?.duckAIChatID != nil,
-                                      isImageGenerationSelected: selectedTool == .imageGeneration)
+                                      imageMode: selectedTool == .imageGeneration ? .create : .none)
     }
 
     /// The Duck.ai header holds no text, so swiping it can't interfere with editing the focused chat input.

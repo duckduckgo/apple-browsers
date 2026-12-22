@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Testing
 import BrowserServicesKitTestsUtils
-import Core
+import AppTelemetry
 import PixelKit
 @testable import DuckDuckGo
 

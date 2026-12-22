@@ -252,9 +252,9 @@
         "parameters": ["appVersion"]
     },
     "aichat_contextual_suggestion_selected": {
-        "description": "Fired when the user taps a suggested-prompt chip on the contextual sheet start surface. Under contextualSuggestedPrompts this also represents the Ask about page quick action, which additionally fires the legacy m_aichat_contextual_quick_action_ask_about_page_selected pixel.",
+        "description": "Fired when the user taps a contextual suggestion, including suggestions that prepare the input. The Ask about page quick action also fires m_aichat_contextual_quick_action_ask_about_page_selected.",
         "owners": ["pikorddg"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -325,9 +325,9 @@
             },
             {
                 "key": "suggestion_scope",
-                "description": "What the shown suggestions act on. page is the current page; selection is one attached text selection.",
+                "description": "What the shown suggestions act on: the current page, one attached text selection, or one attached image.",
                 "type": "string",
-                "enum": ["page", "selection"]
+                "enum": ["page", "selection", "image"]
             },
             {
                 "key": "surface",

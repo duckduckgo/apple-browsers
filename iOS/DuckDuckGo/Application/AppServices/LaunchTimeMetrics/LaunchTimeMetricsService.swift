@@ -19,7 +19,6 @@
 
 import Foundation
 import MetricKit
-import Core
 import Persistence
 
 /// Owns the MetricKit launch-time subscriber. Registers it with `MXMetricManager`

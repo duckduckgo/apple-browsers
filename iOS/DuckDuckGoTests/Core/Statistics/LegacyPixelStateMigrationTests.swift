@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+@testable import AppExtensionTelemetry
 import XCTest
 import Persistence
-@testable import Core
+@testable import AppTelemetry
 
 final class LegacyPixelStateMigrationTests: XCTestCase {
 

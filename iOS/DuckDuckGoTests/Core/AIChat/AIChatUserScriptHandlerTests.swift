@@ -18,11 +18,12 @@
 //
 
 
+import AppExtensionTelemetry
 import Combine
 import Common
 import FoundationExtensions
 import FeatureFlags_iOS
-import Core
+import AppTelemetry
 import JavaScriptCore
 import DDGSync
 import XCTest

@@ -20,7 +20,9 @@
 import Foundation
 import ContentScopeScripts
 import WebKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import Common
 import FoundationExtensions
 import PrivacyConfig

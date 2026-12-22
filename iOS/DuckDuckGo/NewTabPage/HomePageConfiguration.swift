@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import BrowserServicesKit
 import Combine
 import Common
-import Core
+import AppTelemetry
 import Foundation
 import FoundationExtensions
 import RemoteMessaging

@@ -17,7 +17,14 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppEnvironment
+import AppRouting
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserUtilities
+import InstallStatistics
 import WebExtensions
 import BrowserServicesKit
 import Persistence
@@ -416,7 +423,6 @@ final class SettingsViewModel: ObservableObject {
             appSettings: appSettings,
             aiChatSettings: aiChatSettings,
             fireproofing: legacyViewProvider.fireproofing,
-            featureFlagger: featureFlagger,
             source: opensAtDataClearing ? .deepLink : .settings,
             delegate: self
         )

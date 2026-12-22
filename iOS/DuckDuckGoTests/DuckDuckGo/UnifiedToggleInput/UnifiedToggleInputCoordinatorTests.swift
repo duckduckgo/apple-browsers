@@ -22,7 +22,9 @@ import AIChatTestingUtilities
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import JavaScriptCore
 @_spi(Testing) import PixelKit
 @_spi(Testing) import Subscription
@@ -4705,6 +4707,120 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
 
         XCTAssertNil(coordinator.selectedTool)
         XCTAssertEqual(coordinator.modelStore.persistedModelId, "image-capable")
+    }
+
+    func testPreparingImageEditKeepsImageAndWaitsForTextBeforeSending() throws {
+        let coordinator = makeContextualImageEditCoordinator()
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+
+        coordinator.prepareImageEdit(attachmentID: imageID)
+
+        XCTAssertEqual(coordinator.selectedTool, .imageGeneration)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+        XCTAssertEqual(coordinator.singleImageAttachmentID, imageID)
+        XCTAssertTrue(coordinator.currentText.isEmpty)
+        XCTAssertNil(mockDelegate.submittedPrompt)
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "Make it blue", mode: .aiChat, trigger: .sendButton)
+
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Make it blue")
+        XCTAssertEqual(mockDelegate.submittedTools, [.imageGeneration])
+        XCTAssertEqual(mockDelegate.submittedModelId, "edit-capable")
+        XCTAssertEqual(mockDelegate.submittedAttachments?.images?.count, 1)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+    }
+
+    func testSubmittingImageDescriptionDuringImageEditSendsTheImageWithoutTools() throws {
+        let coordinator = makeContextualImageEditCoordinator()
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        guard case .image(let attachment)? = coordinator.viewController.currentAttachments.first else {
+            return XCTFail("Expected an attached image")
+        }
+        let imageData = try XCTUnwrap(attachment.image.jpegData(compressionQuality: 0.85))
+        let prompt = UserText.aiChatSuggestionDescribeImagePrompt
+
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        XCTAssertEqual(coordinator.selectedTool, .imageGeneration)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+
+        coordinator.submitProgrammatic(text: prompt, trigger: .suggestedPrompt)
+
+        XCTAssertEqual(mockDelegate.submittedPrompt, prompt)
+        XCTAssertEqual(mockDelegate.submittedAttachments?.images, [.init(data: imageData.base64EncodedString(), format: "jpeg")])
+        XCTAssertNil(mockDelegate.submittedTools)
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+    }
+
+    func testContextualImageEditWithLegacyCreateImageRequiresCompatibleSelection() throws {
+        let coordinator = makeContextualImageEditCoordinator(isUpdatedCreateImageEnabled: false)
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        XCTAssertFalse(coordinator.canEditAttachedImage)
+
+        coordinator.updateSelectedModel("edit-capable")
+
+        XCTAssertTrue(coordinator.canEditAttachedImage)
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+    }
+
+    func testContextualImageEditRequiresAnAccessibleFallbackWithBothCapabilities() {
+        let coordinator = makeContextualImageEditCoordinator()
+        XCTAssertTrue(coordinator.canEditAttachedImage)
+
+        coordinator.modelStore.models.removeAll { $0.id == "edit-capable" }
+        coordinator.modelStore.models.append(
+            makeModel(id: "paid-edit", access: false, supportsImageUpload: true, supportedTools: [.imageGeneration])
+        )
+
+        XCTAssertFalse(coordinator.canEditAttachedImage)
+    }
+
+    func testRemovingImageOrToolClearsEditingPlaceholder() throws {
+        let coordinator = makeContextualImageEditCoordinator()
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        coordinator.prepareImageEdit(attachmentID: imageID)
+
+        coordinator.unifiedToggleInputVCDidClearSelectedTool(coordinator.viewController)
+
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+        XCTAssertEqual(coordinator.singleImageAttachmentID, imageID)
+
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        coordinator.removeAttachment(id: imageID)
+
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+        XCTAssertNil(coordinator.singleImageAttachmentID)
+    }
+
+    private func makeContextualImageEditCoordinator(isUpdatedCreateImageEnabled: Bool = true) -> UnifiedToggleInputCoordinator {
+        let coordinator = UnifiedToggleInputCoordinator(
+            host: .contextualChat,
+            isToggleEnabled: false,
+            preferences: MockAIChatPreferences(),
+            toggleModeStorage: mockToggleModeStorage,
+            contextualStart: .expandedPreSubmit,
+            updatedCreateImageFeature: MockUpdatedCreateImageFeature(isAvailable: isUpdatedCreateImageEnabled)
+        )
+        coordinator.delegate = mockDelegate
+        coordinator.modelStore.models = [
+            makeModel(id: "original", access: true, supportsImageUpload: true),
+            makeModel(id: "generation-only", access: true, supportedTools: [.imageGeneration], label: .everydayUse),
+            makeModel(id: "edit-capable", access: true, supportsImageUpload: true, supportedTools: [.imageGeneration])
+        ]
+        coordinator.modelStore.updateSelectedModel("original", isNewChatContext: true)
+        coordinator.modelStore.attachmentLimits = makeLimits()
+        coordinator.viewController.loadViewIfNeeded()
+        coordinator.beginContextualInputPresentation()
+        let bounds = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let image = UIGraphicsImageRenderer(bounds: bounds).image { context in
+            UIColor.red.setFill()
+            context.fill(bounds)
+        }
+        coordinator.addImageAttachment(image: image, fileName: "Image")
+        return coordinator
     }
 
     // MARK: - "New Image" from the chat header

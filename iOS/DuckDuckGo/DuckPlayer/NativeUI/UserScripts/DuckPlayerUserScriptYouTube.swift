@@ -23,7 +23,7 @@ import Common
 import FoundationExtensions
 import UserScript
 import Combine
-import Core
+import AppEnvironment
 import BrowserServicesKit
 import DuckPlayer
 

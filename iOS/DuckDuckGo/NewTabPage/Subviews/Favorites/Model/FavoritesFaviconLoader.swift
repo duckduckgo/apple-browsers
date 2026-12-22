@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppStatistics
 import UIKit
 
 actor FavoritesFaviconLoader: FavoritesFaviconLoading {

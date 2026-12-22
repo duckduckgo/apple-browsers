@@ -23,7 +23,9 @@ import Common
 import FoundationExtensions
 import UIKit
 import Combine
-import Core
+import AppTelemetry
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import DDGSync
 import PrivacyDashboard
 import Persistence

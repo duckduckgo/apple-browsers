@@ -197,7 +197,7 @@
             },
             {
                 "key": "e",
-                "description": "Error code: 12201, 12202, 12203, 12204, 12205, 12206",
+                "description": "Error code: 12201, 12202, 12203, 12204, 12205",
                 "type": "string"
             },
             {
@@ -519,7 +519,7 @@
     "m_ios_wide_subscription_purchase": {
         "description": "Wide pixel sent at the end of a subscription purchase flow",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",
@@ -974,7 +974,7 @@
     "m_ios_wide_auth_v2_token_refresh": {
         "description": "Wide pixel sent after an AuthV2 token refresh",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -1093,7 +1093,7 @@
     "m_ios_wide_auth_v2_token_adoption": {
         "description": "Wide pixel sent after an AuthV2 token adoption event",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",

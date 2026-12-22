@@ -21,7 +21,7 @@ import XCTest
 import FoundationExtensions
 @_spi(Testing) import Persistence
 @testable import DuckDuckGo
-@testable import Core
+@testable import EmbeddedPrivacyConfiguration
 @testable import BrowserServicesKit
 
 final class MockNotificationServiceManager: NSObject, NotificationServiceManaging {}

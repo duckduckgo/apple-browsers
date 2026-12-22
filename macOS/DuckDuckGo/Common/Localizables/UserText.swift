@@ -1907,6 +1907,8 @@ struct UserText {
     static let browserToolPermissionDetailCloseTabs = NSLocalizedString("browser-tool.permission.detail.close-tabs", value: "It will close tabs in this window. Pinned tabs stay open.", comment: "Duck.ai browser tool permission prompt: what the tool will do")
     static let browserToolSettingsTitle = NSLocalizedString("browser-tool.settings.title", value: "Browser Access", comment: "Title of the settings section for what Duck.ai can do in the browser")
     static let browserToolSettingsCaption = NSLocalizedString("browser-tool.settings.caption", value: "Choose what actions Duck.ai can take in the browser, and whether it can act without asking for permission each time. These settings apply to every site and chat.", comment: "Caption of the settings section for what Duck.ai can do in the browser")
+    static let browserToolSettingsManage = NSLocalizedString("browser-tool.settings.manage", value: "Manage…", comment: "Button in Settings > AI Features that opens the Browser Access window")
+    static let browserToolSettingsRowCaption = NSLocalizedString("browser-tool.settings.row-caption", value: "Choose what actions Duck.ai can take in the browser.", comment: "Caption of the Browser Access row in Settings > AI Features")
     static let browserToolSettingsResetAll = NSLocalizedString("browser-tool.settings.reset-all", value: "Reset All", comment: "Button that resets every browser tool permission to its default")
     static let browserToolSettingsReset = NSLocalizedString("browser-tool.settings.reset", value: "Reset to default", comment: "Accessibility label of the button that resets one browser tool permission to its default")
     static func browserToolSettingsReset(toolName: String) -> String {

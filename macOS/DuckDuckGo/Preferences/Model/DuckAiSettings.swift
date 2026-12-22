@@ -75,10 +75,14 @@ extension DuckAiSetting<DuckAiVoice> {
 /// `localStorage`, so each value is stored as a JSON-encoded string.
 struct DuckAiSettingsStore {
     let storage: DuckAiNativeStorageHandling?
+    /// Duck.ai stops using native storage as soon as its flag turns off, even though the handler outlives it.
+    let isNativeStorageEnabled: () -> Bool
 
     var isAvailable: Bool {
-        guard let storage else { return false }
-        return storage.setupSucceeded != false
+        guard let storage, isNativeStorageEnabled() else { return false }
+        // Until the web's one-time entries migration runs, it replaces every entry, so a native write would be lost.
+        guard storage.setupSucceeded != false else { return false }
+        return (try? storage.isMigrationDone(key: DuckAiMigrationKey.entries)) == true
     }
 
     /// The stored value, or the setting's default when it is absent, null or unreadable.
@@ -90,12 +94,16 @@ struct DuckAiSettingsStore {
         return value
     }
 
-    func set<Value>(_ value: Value, for setting: DuckAiSetting<Value>) {
+    /// Returns whether the value was stored. Nothing is written while storage is unavailable.
+    @discardableResult
+    func set<Value>(_ value: Value, for setting: DuckAiSetting<Value>) -> Bool {
         do {
-            guard let json = String(bytes: try JSONEncoder().encode(value), encoding: .utf8) else { return }
-            try storage?.putEntry(key: setting.key, value: json)
+            guard isAvailable, let storage, let json = String(bytes: try JSONEncoder().encode(value), encoding: .utf8) else { return false }
+            try storage.putEntry(key: setting.key, value: json)
+            return true
         } catch {
             Logger.aiChat.error("Failed to write Duck.ai setting \(setting.key, privacy: .public): \(error.localizedDescription)")
+            return false
         }
     }
 }
@@ -112,16 +120,16 @@ final class DuckAiSettingsModel: ObservableObject {
     @Published private(set) var voice = DuckAiSetting.voice.defaultValue
 
     private let store: DuckAiSettingsStore
-    private let historyCleaner: AIChatHistoryCleaning?
+    private let deleteAllChats: @MainActor () async -> Void
     private let openDuckAiForConsent: @MainActor () -> Void
     private let confirmDisableChatHistory: @MainActor () async -> Bool
 
     init(store: DuckAiSettingsStore,
-         historyCleaner: AIChatHistoryCleaning?,
+         deleteAllChats: @escaping @MainActor () async -> Void,
          openDuckAiForConsent: @escaping @MainActor () -> Void,
          confirmDisableChatHistory: @escaping @MainActor () async -> Bool = DuckAiSettingsModel.presentDisableChatHistoryAlert) {
         self.store = store
-        self.historyCleaner = historyCleaner
+        self.deleteAllChats = deleteAllChats
         self.openDuckAiForConsent = openDuckAiForConsent
         self.confirmDisableChatHistory = confirmDisableChatHistory
     }
@@ -168,10 +176,11 @@ final class DuckAiSettingsModel: ObservableObject {
         if !isOn {
             guard await confirmDisableChatHistory() else { return }
         }
-        store.set(isOn ? .on : .off, for: .chatHistory)
+        // Chats are deleted only once Off is stored, which fails if storage became unavailable during the alert.
+        let stored = store.set(isOn ? .on : .off, for: .chatHistory)
         reload()
-        if !isOn {
-            _ = await historyCleaner?.cleanAIChatHistory()
+        if stored && !isOn {
+            await deleteAllChats()
         }
     }
 

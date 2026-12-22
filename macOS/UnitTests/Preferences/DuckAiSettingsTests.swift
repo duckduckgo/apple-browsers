@@ -17,7 +17,8 @@
 //
 
 import AIChat
-@_spi(Testing) import SharedTestUtilities
+import DuckAiDataStore
+import Foundation
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -25,15 +26,18 @@ import Testing
 @Suite("Duck.ai settings in AI Features")
 final class DuckAiSettingsTests {
 
-    private let storage: DuckAiNativeStorageHandling = try! DuckAiNativeStorageHandler(.memory())
-    private let historyCleaner = MockAIChatHistoryCleaner()
+    private let storage = WriteFailingStorage()
+    private var isNativeStorageEnabled = true
     private var alertAnswers: [Bool] = []
     private var alertCount = 0
     private var consentOpenCount = 0
+    private var didDeleteAllChats = false
 
     private func makeModel(storage: DuckAiNativeStorageHandling?) -> DuckAiSettingsModel {
-        let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage),
-                                        historyCleaner: historyCleaner,
+        try? storage?.markMigrationDone(key: DuckAiMigrationKey.entries)
+        let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage,
+                                                                   isNativeStorageEnabled: { [unowned self] in isNativeStorageEnabled }),
+                                        deleteAllChats: { [unowned self] in didDeleteAllChats = true },
                                         openDuckAiForConsent: { [unowned self] in consentOpenCount += 1 },
                                         confirmDisableChatHistory: { [unowned self] in
             alertCount += 1
@@ -105,6 +109,77 @@ final class DuckAiSettingsTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Before the web's entries migration the rows are hidden and nothing is written", .timeLimit(.minutes(1)))
+    func rowsHiddenUntilEntriesMigrationDone() throws {
+        let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage, isNativeStorageEnabled: { true }),
+                                        deleteAllChats: {},
+                                        openDuckAiForConsent: {})
+        model.reload()
+        model.setApproximateLocationOn(true)
+
+        #expect(!model.isAvailable)
+        #expect(try storage.getAllEntries().isEmpty)
+
+        try storage.markMigrationDone(key: DuckAiMigrationKey.entries)
+        model.reload()
+        #expect(model.isAvailable)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning native storage off while the app runs hides the rows on the next appearance", .timeLimit(.minutes(1)))
+    func storageFlagTurningOffHidesRows() {
+        let model = makeModel(storage: storage)
+        #expect(model.isAvailable)
+
+        isNativeStorageEnabled = false
+        model.reload()
+        #expect(!model.isAvailable)
+
+        isNativeStorageEnabled = true
+        model.reload()
+        #expect(model.isAvailable)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("If native storage turns off while the page is open, a change is not written and the rows hide", .timeLimit(.minutes(1)))
+    func storageTurningOffWhilePageOpenWritesNothing() throws {
+        let model = makeModel(storage: storage)
+        isNativeStorageEnabled = false
+
+        model.setFollowUpSuggestionsOn(false)
+        model.setApproximateLocationOn(true)
+
+        #expect(try storage.getAllEntries().isEmpty)
+        #expect(!model.isAvailable)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("If native storage turns off while the alert is up, Disable deletes nothing", .timeLimit(.minutes(1)))
+    func storageTurningOffDuringAlertDeletesNothing() async throws {
+        let model = makeModel(storage: storage)
+        alertAnswers = [true]
+        isNativeStorageEnabled = false
+
+        await model.setChatHistoryOn(false)
+
+        #expect(try storage.getEntry(key: "isRecentChatsOn") == nil)
+        #expect(!didDeleteAllChats)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("If Off can't be stored, Chat History stays on and no chats are deleted", .timeLimit(.minutes(1)))
+    func failedWriteDeletesNothing() async {
+        let model = makeModel(storage: storage)
+        alertAnswers = [true]
+        storage.failsWrites = true
+
+        await model.setChatHistoryOn(false)
+
+        #expect(model.isChatHistoryOn)
+        #expect(!didDeleteAllChats)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Cancelling the Chat History alert keeps it on and deletes nothing", .timeLimit(.minutes(1)))
     func cancellingChatHistoryAlertKeepsItOn() async throws {
         let model = makeModel(storage: storage)
@@ -115,7 +190,7 @@ final class DuckAiSettingsTests {
         #expect(alertCount == 1)
         #expect(model.isChatHistoryOn)
         #expect(try storage.getEntry(key: "isRecentChatsOn") == nil)
-        #expect(!historyCleaner.didCleanAIChatHistory)
+        #expect(!didDeleteAllChats)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -128,7 +203,7 @@ final class DuckAiSettingsTests {
 
         #expect(!model.isChatHistoryOn)
         #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""0""#)
-        #expect(historyCleaner.didCleanAIChatHistory)
+        #expect(didDeleteAllChats)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -221,4 +296,37 @@ final class DuckAiSettingsTests {
     func everyVoiceHasPreview(voice: DuckAiVoice) {
         #expect(voice.previewURL != nil)
     }
+}
+
+/// In-memory Duck.ai storage whose entry writes can be made to fail.
+private final class WriteFailingStorage: DuckAiNativeStorageHandling {
+    struct WriteFailed: Error {}
+
+    var failsWrites = false
+    private let backing: DuckAiNativeStorageHandling = try! DuckAiNativeStorageHandler(.memory())
+
+    func putEntry(key: String, value: Any) throws {
+        if failsWrites { throw WriteFailed() }
+        try backing.putEntry(key: key, value: value)
+    }
+    func getEntry(key: String) throws -> Any? { try backing.getEntry(key: key) }
+    func getAllEntries() throws -> [String: Any] { try backing.getAllEntries() }
+    func deleteEntry(key: String) throws { try backing.deleteEntry(key: key) }
+    func deleteAllEntries() throws { try backing.deleteAllEntries() }
+    func replaceAllEntries(_ entries: [String: Any]) throws { try backing.replaceAllEntries(entries) }
+    func putChat(chatId: String, data: Data) throws { try backing.putChat(chatId: chatId, data: data) }
+    func putChats(_ chats: [DuckAiChatRecord]) throws { try backing.putChats(chats) }
+    func getChat(chatId: String) throws -> DuckAiChatRecord? { try backing.getChat(chatId: chatId) }
+    func getAllChats() throws -> [DuckAiChatRecord] { try backing.getAllChats() }
+    func deleteChat(chatId: String) throws { try backing.deleteChat(chatId: chatId) }
+    func deleteAllChats() throws { try backing.deleteAllChats() }
+    func putFile(uuid: String, chatId: String, data: Data) throws { try backing.putFile(uuid: uuid, chatId: chatId, data: data) }
+    func getFile(uuid: String) throws -> DuckAiFileContent? { try backing.getFile(uuid: uuid) }
+    func listFiles() throws -> [DuckAiFileMetadata] { try backing.listFiles() }
+    func deleteFile(uuid: String) throws { try backing.deleteFile(uuid: uuid) }
+    func deleteFiles(chatId: String) throws { try backing.deleteFiles(chatId: chatId) }
+    func deleteAllFiles() throws { try backing.deleteAllFiles() }
+    func isMigrationDone() throws -> Bool { try backing.isMigrationDone() }
+    func isMigrationDone(key: String) throws -> Bool { try backing.isMigrationDone(key: key) }
+    func markMigrationDone(key: String) throws { try backing.markMigrationDone(key: key) }
 }

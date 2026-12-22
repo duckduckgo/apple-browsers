@@ -46,8 +46,8 @@ extension PromoServiceFactory {
         InternalPromo(
             id: extensionsImportFlowPromoID,
             triggers: [.dataImportStarted, .extensionsPromoBecameEligible],
-            initiated: .app,
-            promoType: PromoType(.inlineTip),
+            initiated: .user,
+            promoType: PromoType(.inlineMessage),
             context: .global,
             delegate: dependencies.extensionsImportFlowPromoDelegate
         )

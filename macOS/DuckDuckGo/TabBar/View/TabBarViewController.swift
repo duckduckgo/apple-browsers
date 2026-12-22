@@ -3474,6 +3474,11 @@ extension TabBarViewController: TabBarViewItemDelegate {
 
         dismissAIChatCloseWarningPresenter()
 
+        let manager = WarnBeforeQuitManager(
+            action: .closeTabWithFloatingAIChat,
+            isWarningEnabled: { true }
+        )
+
         let presenter = WarnBeforeQuitOverlayPresenter(
             action: .closeTabWithFloatingAIChat,
             buttonHandlers: [.closeTab: { [weak self] in
@@ -3483,15 +3488,13 @@ extension TabBarViewController: TabBarViewItemDelegate {
             .dismiss: { [weak self] in
                 self?.dismissAIChatCloseWarningPresenter()
             }],
+            onHoverChange: { [weak manager] isHovering in
+                manager?.setMouseHovering(isHovering)
+            },
             // With tabs in the sidebar there's no cell, and the balloon falls back to the top centre.
             anchorViewProvider: { [weak self] in
                 self?.tabBarViewItem(for: tabIndex)?.view
             }
-        )
-
-        let manager = WarnBeforeQuitManager(
-            action: .closeTabWithFloatingAIChat,
-            isWarningEnabled: { true }
         )
 
         aiChatCloseWarningPresenter = presenter

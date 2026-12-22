@@ -83,7 +83,7 @@
     "m_pixel_fire_suppressed_storage_error": {
         "description": "Fired when a daily or unique pixel is suppressed because the storage write for its last-fire date failed. Indicates a broken pixel store that would otherwise cause repeated firing.",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",

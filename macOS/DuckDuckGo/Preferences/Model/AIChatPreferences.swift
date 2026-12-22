@@ -41,9 +41,15 @@ final class AIChatPreferences: ObservableObject {
     private var localModelAvailabilityCancellable: AnyCancellable?
     // Lazy: built on first use, not during early/transient inits when the store isn't ready yet.
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
-    lazy var duckAiSettings = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler),
-                                                  historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner,
-                                                  openDuckAiForConsent: { [weak self] in self?.openDuckAiForVoiceConsent() })
+    lazy var duckAiSettings = DuckAiSettingsModel(
+        store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler,
+                                   isNativeStorageEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatNativeStorage) }),
+        deleteAllChats: { [windowControllersManager] in
+            await AIChatMenu.Actions.deleteAllChats(historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner,
+                                                    windowControllersManager: windowControllersManager,
+                                                    aiChatSyncCleaner: NSApp.delegateTyped.aiChatSyncCleaner)
+        },
+        openDuckAiForConsent: { [weak self] in self?.openDuckAiForVoiceConsent() })
 
     init(storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,

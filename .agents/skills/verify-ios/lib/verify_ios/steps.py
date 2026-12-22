@@ -674,6 +674,113 @@ def recover_with_code(ios, code):
                  runner=dict(code="TIMEOUT"))
 
 
+# ---------------------------------------------------------------- launch promos (features/launch-promos.md)
+# A relaunch soon after the app last went to the background skips every launch prompt ("quick return", 30 min).
+PROMO_FLAGS = {"skipPromosOnQuickReturn": False}
+# Each launch promo's own flag, for a proof that keeps the others out of the way: pin the ones it doesn't prove off.
+# The default browser prompt and What's New have no flag.
+PROMO_FLAG = {
+    "win-back": "winBackOffer",
+    "subscription-skipped-onboarding": "subscriptionPromoForReinstallers",
+    "subscription-existing-user": "subscriptionPromoForExistingUsers",
+    "address-bar-picker": "showAIChatAddressBarChoiceScreen",
+    "cookie-opt-in": "cookiePopupOptInDialog",
+    "app-rating": "appRatingPromptCoordination",
+}
+
+
+def promo_flags(*keep):
+    """PROMO_FLAGS with every promo flag off except those of the promos named in `keep` (keys of PROMO_FLAG), on."""
+    return {**PROMO_FLAGS, **{flag: promo in keep for promo, flag in PROMO_FLAG.items()}}
+
+
+def expect_no_prompt(ios, prompt, wait=8):
+    """A launch prompt appears a moment after launch, so absence needs a wait, not an immediate hidden check."""
+    ios.check(f"no {prompt} after launch", not ios.exists(prompt, wait))
+KEYBOARD_INTRO = "id=UIContinuousPathIntroductionView"
+
+
+def promo_start(ios):
+    """Known state for a launch prompt proof: reinstall and launch as a new install (PROFILE without
+    debug.daysSinceInstall, so nothing that needs an aged install shows yet), restore default capture conditions and
+    leave the address bar. The age goes back into PROFILE for the next launch: call ios.mark(), then
+    relaunch_for_prompt, so the prompt's pixels count."""
+    aged = {k: ios.profile.pop(k) for k in ("debug.daysSinceInstall",) if k in ios.profile}
+    try:
+        ios.reset()
+    finally:
+        ios.profile.update(aged)
+    ios.default_capture_conditions()
+    dismiss = [m for m in ios.find(ids(ios)["dismiss"]) if m["hittable"]]
+    if dismiss:   # a prompt that needs no age (What's New, win-back) can already cover it
+        leave_address_bar(ios)
+
+
+def leave_address_bar(ios):
+    """After a prompt closes, the new-tab page can focus the address bar, and the first keyboard on a new simulator
+    brings the system's slide-to-type introduction (Continue). Answers that, then dismisses the bar."""
+    if ios.exists(KEYBOARD_INTRO, 1):
+        ios.tap('role=button label="Continue"')
+    dismiss_address_bar(ios)
+
+
+def open_debug_screen(ios, title):
+    """Hold the browsing menu (a Debug build opens the Debug list), type `title` into the list's Filter and open that
+    row. Filter, not scroll: pinned screens appear twice in the list."""
+    leave_address_bar(ios)
+    ios.long_press(BROWSING_MENU[ios.device])
+    ios.wait("id=Debug.List", "exists", 10)
+    ios.tap('label="Filter"')
+    ios.type("-", title)
+    ios.tap(f'role=button label="{title}" nth=0')
+    ios.wait("id=BackButton", "visible", 10)
+
+
+def close_debug(ios):
+    """From a Debug screen one level in (or the list itself): back, then close, to the browser. Back lands on the list
+    with its Filter still active, where `Debug.Close` does nothing: iPhone cancels the filter with the search field's
+    `label="close"` first; iPad taps outside the Debug popover (the hittable `PopoverDismissRegion`)."""
+    if ios.exists("id=BackButton", 1):
+        ios.tap("id=BackButton")
+    if ios.device == "ipad":
+        regions = [i for i, m in enumerate(ios.find("id=PopoverDismissRegion")) if m["hittable"]]
+        ios.tap(f"id=PopoverDismissRegion nth={regions[0]}" if regions else "id=Debug.Close")
+    else:
+        if ios.exists('role=button label="Clear text"', 1):
+            ios.tap('role=button label="close"')
+        ios.tap("id=Debug.Close")
+    ios.wait("id=Debug.List", "hidden", 10)
+
+
+def reset_modal_cooldown(ios):
+    """Debug > Prompt Coordination > Reset Modal Cooldown (Debug Only): the 24 h gap after a launch prompt ends now, so
+    the next launch can show another. Proof: Last Modal Appearance reads "Never" (with Last RMF Appearance, two)."""
+    open_debug_screen(ios, "Prompt Coordination")
+    ios.scroll_to('role=button label="Reset Modal Cooldown (Debug Only)"')
+    ios.tap('role=button label="Reset Modal Cooldown (Debug Only)"')
+    ios.eventually("Last Modal Appearance reads Never", lambda: len(ios.find('label="Never"')) >= 2)
+    close_debug(ios)
+
+
+def debug_action(ios, screen, button):
+    """Open a Debug screen and press one of its buttons, then return to the browser."""
+    open_debug_screen(ios, screen)
+    ios.scroll_to(f'role=button label="{button}"')
+    ios.tap(f'role=button label="{button}"')
+    close_debug(ios)
+
+
+def relaunch_for_prompt(ios, prompt, timeout=15, tries=2):
+    """Relaunch (PROFILE is applied again) until `prompt` shows. A fresh install's first statistics request can reset
+    the install age that debug.daysSinceInstall set, so a prompt that needs an aged install may need a second launch.
+    Returns the attempt it showed on."""
+    for attempt in range(1, tries + 1):
+        ios.launch()
+        if ios.exists(prompt, timeout):
+            return attempt
+    raise Failed(f"{prompt} didn't show after {tries} launches", runner=dict(code="NOT_FOUND"))
+
+
 # ---------------------------------------------------------------- tracing (no effect outside a traced device run)
 NOT_STEPS = {"ids"}   # helpers that take `ios` but aren't a user action
 

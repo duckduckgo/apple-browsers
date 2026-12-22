@@ -277,11 +277,8 @@ final class DuckAiDefaultCloudModel: ObservableObject {
         self.userTier = userTier
     }
 
-    convenience init() {
-        let subscriptionManager = NSApp.delegateTyped.subscriptionManager
-        let featureFlagger = NSApp.delegateTyped.featureFlagger
-        self.init(store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler,
-                                             isNativeStorageEnabled: { featureFlagger.isFeatureOn(.aiChatNativeStorage) }),
+    convenience init(store: DuckAiSettingsStore, subscriptionManager: any SubscriptionManager) {
+        self.init(store: store,
                   modelsProvider: AIChatModelsService(baseURL: AIChatModelsService.baseURL(forChatURL: AIChatRemoteSettings().aiChatURL),
                                                       accessTokenProvider: subscriptionManager),
                   userTier: { await Self.userTier(subscriptionManager) })

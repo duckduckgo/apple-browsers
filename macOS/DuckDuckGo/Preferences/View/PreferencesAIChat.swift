@@ -31,10 +31,13 @@ extension Preferences {
     struct AIChatView: View {
         @ObservedObject var model: AIChatPreferences
         @StateObject private var usageModel: AIChatUsageModel
+        @StateObject private var cloudModel: DuckAiDefaultCloudModel
 
         init(model: AIChatPreferences, subscriptionManager: any SubscriptionManager) {
             self.model = model
             _usageModel = StateObject(wrappedValue: AIChatUsageModel(subscriptionManager: subscriptionManager))
+            _cloudModel = StateObject(wrappedValue: DuckAiDefaultCloudModel(store: model.duckAiSettingsStore,
+                                                                            subscriptionManager: subscriptionManager))
         }
 
         private var isLocalModelAccessShown: Bool {
@@ -70,7 +73,7 @@ extension Preferences {
 
                 Group {
                     AIChatChatsSection(settings: model.duckAiSettings)
-                    AIChatModelsSection(model: model, settings: model.duckAiSettings)
+                    AIChatModelsSection(model: model, settings: model.duckAiSettings, cloudModel: cloudModel)
                     if let usage = usageModel.usage {
                         AIChatUsageSection(usage: usage)
                     }

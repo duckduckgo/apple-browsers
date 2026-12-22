@@ -25,7 +25,7 @@ import SwiftUIExtensions
 struct AIChatModelsSection: View {
     @ObservedObject var model: AIChatPreferences
     @ObservedObject var settings: DuckAiSettingsModel
-    @StateObject private var cloudModel = DuckAiDefaultCloudModel()
+    @ObservedObject var cloudModel: DuckAiDefaultCloudModel
 
     var body: some View {
         PreferencePaneSection(UserText.aiChatModelsSectionTitle) {

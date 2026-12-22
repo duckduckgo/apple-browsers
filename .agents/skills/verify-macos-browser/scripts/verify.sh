@@ -383,6 +383,7 @@ build)
     rm -f "$RUN_DIR"/{launch.json,mark.json,pixels.ndjson,pixels.json,vm-wide.jsonl,wide-events.json,pixel_stream.err}
     # One build at a time: parallel topics share DerivedData. Only the drive in the VMs runs in parallel.
     build_lock="$VERIFY_HOME/.build-lock"
+    mkdir -p "$VERIFY_HOME"
     for i in $(seq 1800); do
         mkdir "$build_lock" 2>/dev/null && break
         holder=$(cat "$build_lock/pid" 2>/dev/null || true)

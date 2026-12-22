@@ -28,7 +28,7 @@ struct DisableChatHistoryDialog: ModalView {
     var confirmed: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 8) {
             Image(.disableChatHistoryPictogram)
                 .resizable()
                 .frame(width: 64, height: 64)

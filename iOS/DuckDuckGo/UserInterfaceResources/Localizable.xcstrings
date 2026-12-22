@@ -150481,6 +150481,18 @@
         }
       }
     },
+    "duckai.suggestion.edit-image.label" : {
+      "comment" : "Suggested action chip: prepare the input to edit the attached image",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a new version of this image"
+          }
+        }
+      }
+    },
     "duckai.suggestion.event-details.label" : {
       "comment" : "Suggested prompt chip: event details",
       "extractionState" : "extracted_with_value",
@@ -205224,6 +205236,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yanıtla..."
+          }
+        }
+      }
+    },
+    "input.field.placeholder.duckai.imageEdit" : {
+      "comment" : "Placeholder text when the user has selected the suggestion to edit an attached image",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe the change you want"
           }
         }
       }

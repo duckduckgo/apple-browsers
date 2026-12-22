@@ -2962,6 +2962,8 @@ public struct UserText {
 
     public static let aiChatImageGenerationPlaceholder = NSLocalizedString("input.field.placeholder.duckai.imageGeneration", value: "Create images privately", comment: "Placeholder text for the duck.ai input field when the image generation tool is selected")
 
+    public static let aiChatImageEditPlaceholder = NSLocalizedString("input.field.placeholder.duckai.imageEdit", value: "Describe the change you want", comment: "Placeholder text when the user has selected the suggestion to edit an attached image")
+
     // MARK: - AI Chat Welcome Message
     public static let aiChatWelcomeMessage = NSLocalizedString("duckai.welcome.message", value: "All chats are %@ private", comment: "Welcome message in Duck.ai contextual sheet. %@ is replaced by a shield icon.")
     public static let aiChatFocusedWelcomeMessage = NSLocalizedString("duckai.focused-welcome.message", value: "All chats are %@", comment: "Welcome above the Duck.ai input while it waits for a prompt. %@ is the underlined word from duckai.focused-welcome.private.")

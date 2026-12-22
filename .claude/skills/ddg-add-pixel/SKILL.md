@@ -52,8 +52,8 @@ These steps cover the usual case. For anything they don't, the Swift API referen
    format. CI also checks `owners` against an internal GitHub user map that local runs skip, so
    use GitHub usernames.
 9. **Check privacy** with the `verify-pixel-privacy` skill. It applies the shared
-   [pixel privacy checklist](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md), writes the self-assessment and decides
-   where the `pixel privacy review required` label goes.
+   [pixel privacy checklist](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md)
+   and decides where the `pixel privacy review required` label goes.
 
 Done when every name the Swift code can send has a definition whose parameters and suffixes match,
 the validators pass, and `verify-pixel-privacy` has run.

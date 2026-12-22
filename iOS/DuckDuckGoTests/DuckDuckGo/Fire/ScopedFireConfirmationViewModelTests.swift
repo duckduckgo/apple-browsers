@@ -770,8 +770,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     // MARK: - Settings Button
 
-    func testWhenSettingsButtonFlagOnThenFireButtonSheetOpensSettingsAndFiresPixel() throws {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetSettingsButton]
+    func testWhenFireButtonSheetSettingsTappedThenOpensSettingsAndFiresPixel() throws {
         var didOpenSettings = false
 
         let sut = makeSUT(tabViewModel: createTabViewModel(), source: .tabSwitcher, onOpenSettings: { didOpenSettings = true })
@@ -785,16 +784,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(fireCall.frequency, .dailyAndCount)
     }
 
-    func testWhenSettingsButtonFlagOffThenSheetHasNoSettingsButton() {
-        mockFeatureFlagger.enabledFeatureFlags = []
-
-        let sut = makeSUT(tabViewModel: createTabViewModel(), onOpenSettings: { })
-
-        XCTAssertNil(sut.onOpenSettings)
-    }
-
     func testWhenSheetIsNotFromFireButtonThenItHasNoSettingsButton() {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetSettingsButton]
 
         let sut = makeSUT(tabViewModel: createTabViewModel(), fireContext: .singleTab, onOpenSettings: { })
 
@@ -802,7 +792,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     }
 
     func testWhenFireOnboardingDialogIsShowingThenSheetHasNoSettingsButton() {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetSettingsButton]
         let daxDialogsManager = MockDaxDialogsManager()
         daxDialogsManager.isShowingFireDialog = true
 
@@ -814,7 +803,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     }
 
     func testWhenChatsSheetsShowSettingsButtonThenPixelNamesTheirSource() throws {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetSettingsButton]
         let cases: [(ScopedFireConfirmationViewModel.FireContext, String)] = [
             (.deleteChats(count: 2, onDelete: { }), "chatHistory"),
             (.contextualChat(onDelete: { }), "contextualChat")
@@ -872,7 +860,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
         XCTAssertNotNil(makeNoticeSUT(tabViewModel: createTabViewModel()).subtitle)
 
-        XCTAssertNil(makeNoticeSUT(tabViewModel: createTabViewModel(), isSettingsButtonFlagOn: false).subtitle)
+        XCTAssertNil(makeNoticeSUT(tabViewModel: createTabViewModel(), hasSettingsButton: false).subtitle)
     }
 
     func testWhenNoTabViewModelThenChatsNoticeShowsOnlyInTabSwitcher() {
@@ -891,9 +879,9 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                                source: FireRequest.Source = .browsing,
                                browsingMode: BrowsingMode = .normal,
                                hasDuckAIChats: Bool = true,
-                               isSettingsButtonFlagOn: Bool = true) -> ScopedFireConfirmationViewModel {
-        mockFeatureFlagger.enabledFeatureFlags = isSettingsButtonFlagOn ? [.fireSheetSettingsButton] : []
-        return makeSUT(tabViewModel: tabViewModel, source: source, browsingMode: browsingMode, hasDuckAIChats: hasDuckAIChats, onOpenSettings: { })
+                               hasSettingsButton: Bool = true) -> ScopedFireConfirmationViewModel {
+        makeSUT(tabViewModel: tabViewModel, source: source, browsingMode: browsingMode, hasDuckAIChats: hasDuckAIChats,
+                onOpenSettings: hasSettingsButton ? { } : nil)
     }
 
     private func makeSUT(tabViewModel: TabViewModel?,

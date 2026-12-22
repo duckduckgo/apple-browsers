@@ -423,7 +423,6 @@ final class SettingsViewModel: ObservableObject {
             appSettings: appSettings,
             aiChatSettings: aiChatSettings,
             fireproofing: legacyViewProvider.fireproofing,
-            featureFlagger: featureFlagger,
             source: opensAtDataClearing ? .deepLink : .settings,
             delegate: self
         )

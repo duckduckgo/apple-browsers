@@ -499,6 +499,7 @@ build)
         fi
     fi
     launch_app
+    is_onboarding() { [[ $1 == duck://onboarding || $1 == label:Welcome || $1 == label:onboarding ]]; }
     if [[ -z "$VM" ]] && (( skip_onboarding )); then
         welcome=0
         if [[ "$(defaults read "$BUNDLE_ID" onboarding.finished 2>/dev/null)" != 1 ]]; then
@@ -506,7 +507,7 @@ build)
             for _ in 1 2 3 4 5; do
                 ax activate >/dev/null 2>&1 || true
                 if url=$(ax selectedurl 2>/dev/null); then
-                    [[ "$url" == duck://onboarding || "$url" == label:Welcome ]] && welcome=1 || welcome=0
+                    is_onboarding "$url" && welcome=1 || welcome=0
                     break
                 fi
                 sleep 2
@@ -522,7 +523,7 @@ build)
         for i in $(seq 9); do
             ax activate >/dev/null 2>&1 || true
             url=$(ax selectedurl 2>/dev/null) || { sleep 2; continue; }
-            if [[ "$url" == duck://onboarding || "$url" == label:Welcome ]]; then
+            if is_onboarding "$url"; then
                 (( i < 9 )) && { ax press MainMenu.skipOnboarding >/dev/null 2>&1 || true; }
             elif [[ "$(ax front)" == yes ]]; then
                 skipped=1; break

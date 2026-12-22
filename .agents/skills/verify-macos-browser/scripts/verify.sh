@@ -502,11 +502,16 @@ build)
     if [[ -z "$VM" ]] && (( skip_onboarding )); then
         welcome=0
         if [[ "$(defaults read "$BUNDLE_ID" onboarding.finished 2>/dev/null)" != 1 ]]; then
+            welcome=unknown
             for _ in 1 2 3 4 5; do
                 ax activate >/dev/null 2>&1 || true
-                if [[ "$(ax selectedurl 2>/dev/null || true)" == duck://onboarding ]]; then welcome=1; break; fi
+                if url=$(ax selectedurl 2>/dev/null); then
+                    [[ "$url" == duck://onboarding ]] && welcome=1 || welcome=0
+                    break
+                fi
                 sleep 2
             done
+            [[ "$welcome" == unknown ]] && { echo "ONBOARDING UNKNOWN: the selected tab couldn't be read"; exit 2; }
         fi
         (( welcome )) || skip_onboarding=0
     fi
@@ -514,11 +519,11 @@ build)
         # A press right after launch can land too early, and a background app gets no key events: bring the app
         # to the front, press while the main window's selected tab is the Welcome tab, and confirm it no longer is.
         skipped=0
-        for _ in $(seq 8); do
+        for i in $(seq 9); do
             ax activate >/dev/null 2>&1 || true
             url=$(ax selectedurl 2>/dev/null) || { sleep 2; continue; }
             if [[ "$url" == duck://onboarding ]]; then
-                ax press MainMenu.skipOnboarding >/dev/null 2>&1 || true
+                (( i < 9 )) && { ax press MainMenu.skipOnboarding >/dev/null 2>&1 || true; }
             elif [[ "$(ax front)" == yes ]]; then
                 skipped=1; break
             fi

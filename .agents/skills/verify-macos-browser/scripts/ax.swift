@@ -386,21 +386,14 @@ case "front":
     print(NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier ? "yes" : "no")
 case "selectedurl":
     guard let w = attr(root, kAXMainWindowAttribute) else { print("NO MAIN WINDOW"); exit(2) }
-    var tab: AXUIElement?, sidebar: AXUIElement?
+    var tab: AXUIElement?
     walk(w as! AXUIElement, depth: 0, max: 60) { e, _ in
-        let id = str(e, "AXIdentifier")
-        if tab == nil, id == "TabBarViewItem", str(e, kAXValueAttribute) == "1" { tab = e }
-        if sidebar == nil, ["TabSidebar.tab", "TabSidebar.pinnedTab"].contains(id), str(e, kAXSelectedAttribute) == "1" { sidebar = e }
+        if tab == nil, str(e, "AXIdentifier") == "TabBarViewItem", str(e, kAXValueAttribute) == "1" { tab = e }
         return tab == nil
     }
-    if let tab {
-        guard let url = attr(tab, kAXURLAttribute) as? URL else { print("NO URL"); exit(2) }
-        print(url.absoluteString)
-    } else if let sidebar, case let label = str(sidebar, kAXDescriptionAttribute), !label.isEmpty {
-        print("label:\(label)")
-    } else {
-        print("NO SELECTED TAB"); exit(2)
-    }
+    guard let tab else { print("NO SELECTED TAB"); exit(2) }
+    guard let url = attr(tab, kAXURLAttribute) as? URL else { print("NO URL"); exit(2) }
+    print(url.absoluteString)
 case "winrect":
     // The first window's frame as x,y,w,h for screencapture -R.
     guard let w = frontWindow() else { print("NO WINDOW"); exit(2) }

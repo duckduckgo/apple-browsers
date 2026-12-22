@@ -42,7 +42,8 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
   itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this Mac, nothing is wiped: the
   proof starts from whatever state the Debug app has, and `build` skips onboarding the same way only when the Debug
   app hasn't finished it (`onboarding.finished` unset after launch) and the selected tab is the Welcome tab, as on a
-  fresh profile such as a Bitrise RDE VM.
+  fresh profile such as a Bitrise RDE VM. With vertical tabs the selection can't be read: it stops with
+  `ONBOARDING UNKNOWN` (finish onboarding or switch to horizontal tabs).
 - **Relaunch.** `relaunch()` quits through DuckDuckGo → Quit, not Cmd+Q: with Warn Before Quitting a pressed Cmd+Q
   only quits when held. `relaunch(force=True)` kills the app instead. Either way it opens the same build with the
   same launch settings, keeps the app's data and doesn't skip onboarding (`t15_relaunch`).

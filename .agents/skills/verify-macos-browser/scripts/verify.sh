@@ -499,7 +499,6 @@ build)
         fi
     fi
     launch_app
-    is_onboarding() { [[ $1 == duck://onboarding || $1 == label:Welcome || $1 == label:onboarding ]]; }
     if [[ -z "$VM" ]] && (( skip_onboarding )); then
         welcome=0
         if [[ "$(defaults read "$BUNDLE_ID" onboarding.finished 2>/dev/null)" != 1 ]]; then
@@ -507,7 +506,7 @@ build)
             for _ in 1 2 3 4 5; do
                 ax activate >/dev/null 2>&1 || true
                 if url=$(ax selectedurl 2>/dev/null); then
-                    is_onboarding "$url" && welcome=1 || welcome=0
+                    [[ "$url" == duck://onboarding ]] && welcome=1 || welcome=0
                     break
                 fi
                 sleep 2
@@ -523,7 +522,7 @@ build)
         for i in $(seq 9); do
             ax activate >/dev/null 2>&1 || true
             url=$(ax selectedurl 2>/dev/null) || { sleep 2; continue; }
-            if is_onboarding "$url"; then
+            if [[ "$url" == duck://onboarding ]]; then
                 (( i < 9 )) && { ax press MainMenu.skipOnboarding >/dev/null 2>&1 || true; }
             elif [[ "$(ax front)" == yes ]]; then
                 skipped=1; break
@@ -678,8 +677,11 @@ record)
         fi
         # Small enough to upload (see shrink.swift), and read through AVFoundation, which proves it plays.
         build_tool shrink
-        if ! err=$("$SKILL_DIR/.bin/shrink" "$mov" "$RUN_DIR/recording.mp4" ${trim[@]+"${trim[@]}"} 2>&1); then
+        err=$(perl -e 'alarm shift; exec @ARGV or die "$!"' 600 "$SKILL_DIR/.bin/shrink" "$mov" "$RUN_DIR/recording.mp4" \
+            ${trim[@]+"${trim[@]}"} 2>&1) && code=0 || code=$?
+        if (( code )); then
             rm -f "$RUN_DIR/recording.mp4"
+            (( code == 142 )) && { echo "UNPLAYABLE: re-encoding didn't finish within 600s"; exit 2; }
             echo "UNPLAYABLE: AVFoundation can't re-encode the movie: $(tail -c 300 <<< "$err")"
             exit 2
         fi

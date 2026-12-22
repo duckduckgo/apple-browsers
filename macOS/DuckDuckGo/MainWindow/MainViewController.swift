@@ -1212,7 +1212,7 @@ extension MainViewController {
         }.store(in: &viewEventsCancellables)
     }
 
-#if DEBUG
+#if DEBUG || REVIEW
     @objc func debugTogglePictureInPicture(_ sender: Any?) {
         tabCollectionViewModel.selectedTabViewModel?.tab.webView.probePictureInPicture()
     }

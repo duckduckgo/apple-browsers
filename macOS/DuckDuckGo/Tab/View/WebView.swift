@@ -65,7 +65,7 @@ final class WebView: WKWebView {
     /// Whether the web view shares its user content controller, and so its user scripts, with other web
     /// views, such as the web extension controller's, which every extension page uses.
     private let sharesUserScripts: Bool
-#if DEBUG
+#if DEBUG || REVIEW
     fileprivate var pipFrame: WKFrameInfo?
 #endif
 
@@ -92,9 +92,14 @@ final class WebView: WKWebView {
 
         _=Self.swizzleImmediateActionAnimationControllerOnce
 
+#if REVIEW
+        if !sharesUserScripts && Self.isPiPProbeEnabled {
+            configuration.preferences[.allowsPictureInPictureMediaPlayback] = true
+        }
+#endif
         super.init(frame: frame, configuration: configuration)
-#if DEBUG
-        if !sharesUserScripts && !NSApp.isSandboxed {
+#if DEBUG || REVIEW
+        if !sharesUserScripts && Self.isPiPProbeEnabled {
             PiPProbe.install(in: configuration.userContentController)
         }
 #endif
@@ -539,7 +544,7 @@ final class WebView: WKWebView {
     }
 
 }
-#if DEBUG
+#if DEBUG || REVIEW
 // MARK: - Picture in Picture probe
 
 @MainActor
@@ -567,6 +572,14 @@ private final class PiPProbe: NSObject, WKScriptMessageHandler {
 }
 
 extension WebView {
+    static var isPiPProbeEnabled: Bool {
+#if REVIEW
+        return NSApp.isSandboxed
+#else
+        return !NSApp.isSandboxed
+#endif
+    }
+
     func probePictureInPicture() {
         let script = """
         (() => {

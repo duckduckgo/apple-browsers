@@ -75,10 +75,10 @@ Permanently" (`bookmarksReorderByName`, on by default).
   `Preferences.AppearanceView.showBookmarksBarPopUp`). Right-click an item: open, edit, favorite, copy, delete, move
   to end; right-click the empty bar: the Bookmarks Bar submenu, Sort by Name Permanently, Add Folder…, Manage
   Bookmarks (`BookmarksBar/View/BookmarksBarMenuFactory.swift`). Clicking a folder opens a menu popover.
-- `bookmarks-bar-prompt`: shows after the first bookmark while the bar is hidden and `bookmarks.bar.prompt.shown`
-  isn't set (`BookmarksBar/View/Prompt/`), and only when that bookmark came from the address bar's bookmark popover
-  closing (Cmd+D, the star, Bookmark This Page…): the Add Bookmark dialog and the manager's New Bookmark save without
-  it. A profile whose bar already shows retires the prompt for good: run on a reset profile (every VM run is). `BookmarksBarPopover.show` ("Show"), `BookmarksBarPopover.hide` ("Hide").
+- `bookmarks-bar-prompt`: shows while the bar is hidden and `bookmarks.bar.prompt.shown` isn't set
+  (`BookmarksBar/View/Prompt/`), after the address bar's bookmark popover closes (Cmd+D, the star, Bookmark This
+  Page…) or after the import dialog closes having imported at least one bookmark: the Add Bookmark dialog and the
+  manager's New Bookmark save without it. A profile whose bar already shows retires the prompt for good: run on a reset profile (every VM run is). `BookmarksBarPopover.show` ("Show"), `BookmarksBarPopover.hide` ("Hide").
 - `bookmarks-menu`: the menu bar item `MainMenu.bookmarks`: "Bookmark This Page…", "Bookmark All Tabs…"
   (`bookmarkAllOpenTabs:`, Shift+Cmd+D), "Manage Bookmarks" (`MainMenu.manageBookmarksMenuItem`, Opt+Cmd+B), Bookmarks
   Bar, "Import Bookmarks" (`openImportBookmarksWindow:`), "Export Bookmarks…" (`openExportBookmarks:`), Favorites,

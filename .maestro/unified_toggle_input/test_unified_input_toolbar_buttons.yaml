@@ -15,15 +15,13 @@ name: test_unified_input_toolbar_buttons
         isOnboardingCompleted: ${ONBOARDING_COMPLETED}
         currentAppVariant: ${APP_VARIANT}
         isRunningUITests: true
-        ff.browsingMenuSheetEnabledByDefault: "true"
+        launchProfile: '{"duckAI":{"enabled":true,"searchInput":true}}'
+        ff.unifiedToggleInputSimplifiedPromptBox: "true"
 - runFlow: ../shared/dismiss_launch_keyboard.yaml
 
-# Dismiss any launch-time modal BEFORE navigating the Browsing Menu.
+# Dismiss launch-time modals before focusing the new-tab input.
 - runFlow:
     file: ../shared/dismiss_chat_open_modals.yaml
-
-- runFlow:
-    file: ../shared/set_search_and_duckai.yaml
 
 # Focus NTP omnibar and switch to Duck.ai mode
 - tapOn:
@@ -33,13 +31,10 @@ name: test_unified_input_toolbar_buttons
 - tapOn:
     id: "AddressBar.Button.DuckAI"
 
-# Verify all toolbar buttons are present in Surface A Duck.ai mode.
-# Note: ModelChip, Reasoning, Tools and Attach are UIButton-backed UIMenus
-# (showsMenuAsPrimaryAction); their menu items are not reachable via Maestro's a11y bridge,
-# so only the buttons themselves are verified here.
+# The simplified prompt box combines attachments and tools under Add.
 - assertVisible:
     id: "AIChat.Toolbar.Button.ModelChip"
 - assertVisible:
     id: "AIChat.Toolbar.Button.Reasoning"
-- assertVisible: "Tools"
-- assertVisible: "Attach"
+- assertVisible: "^Add$"
+- assertNotVisible: "^Tools$"

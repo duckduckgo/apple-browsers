@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppTelemetry
 import Onboarding
 @testable import DuckDuckGo
 
@@ -118,6 +118,16 @@ final class OnboardingPixelReporterMock: OnboardingIntroPixelReporting, Onboardi
 
     func measureSkipOnboardingScreenImpression() {
         didCallMeasureSkipOnboardingScreenImpression = true
+    }
+
+    private(set) var quickSetupEvents: [OnboardingSharedPixelEvent.QuickSetupEvent] = []
+
+    func measureQuickSetupImpression() {
+        quickSetupEvents.append(.shown)
+    }
+
+    func measureQuickSetupStartBrowsing(_ selection: OnboardingSharedPixelEvent.QuickSetupEvent.Selection) {
+        quickSetupEvents.append(.clicked(selection))
     }
 
     func measureSetDefaultBrowserSkipped() {

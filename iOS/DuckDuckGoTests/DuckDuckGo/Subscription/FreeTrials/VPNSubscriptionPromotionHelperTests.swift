@@ -19,7 +19,6 @@
 
 import XCTest
 @_spi(Testing) @testable import Subscription
-import Core
 @_spi(Testing) import Persistence
 @testable import DuckDuckGo
 
@@ -116,15 +115,6 @@ final class VPNSubscriptionPromotionHelperTests: XCTestCase {
 
         // Then
         XCTAssertEqual(sut.subscriptionPromoStatus, .noPromo)
-    }
-
-    func testSubscriptionURLComponents() {
-        // When
-        let components = sut.subscriptionURLComponents()
-
-        // Then
-        XCTAssertNotNil(components)
-        XCTAssertEqual(components?.queryItems?.first(where: { $0.name == "origin" })?.value, SubscriptionFunnelOrigin.newTabMenu.rawValue)
     }
 
     func testSubscriptionPromoWasShown_IncrementsPersistorCount() {

@@ -223,6 +223,37 @@ class ActionEffectTests(unittest.TestCase):
         self.assertNotIn("Warnings:", text)
 
 
+class PointerActionTests(unittest.TestCase):
+    """click's button and modifiers and drag's destination reach ax as the words it parses; bad ones never run."""
+    def ax_args(self, act, refused=False):
+        ran = []
+        mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
+        mac._sh = lambda command, *args: (ran.append(args), (0, "done\nchanged=yes"))[1]
+        if refused:
+            self.assertRaises(harness.ProofError, act, mac)
+        else:
+            act(mac)
+        return ran
+
+    def test_click_passes_button_and_modifiers_after_the_target(self):
+        self.assertEqual(self.ax_args(lambda m: m.click("TabBarViewItem", nth=1, button="right")),
+                         [("clickel", "TabBarViewItem", "nth=1", "button=right")])
+        self.assertEqual(self.ax_args(lambda m: m.click("link", mods="cmd+shift")), [("clickel", "link", "mods=cmd+shift")])
+        self.assertEqual(self.ax_args(lambda m: m.click("link")), [("clickel", "link")])
+
+    def test_drag_passes_an_element_or_an_offset_as_its_destination(self):
+        self.assertEqual(self.ax_args(lambda m: m.drag("TabBarViewItem", nth=2, by=(0, -60))),
+                         [("drag", "TabBarViewItem", "nth=2", "--by", "0", "-60")])
+        self.assertEqual(self.ax_args(lambda m: m.drag("TabBarViewItem", to="Tabs", to_nth=1)),
+                         [("drag", "TabBarViewItem", "--to", "Tabs", "nth=1")])
+
+    def test_a_bad_button_modifier_or_destination_is_refused_before_ax_runs(self):
+        for act in (lambda m: m.click("x", button="back"), lambda m: m.click("x", mods="cmd+fn"),
+                    lambda m: m.drag("x"), lambda m: m.drag("x", to="y", by=(0, 1))):
+            with self.subTest():
+                self.assertEqual(self.ax_args(act, refused=True), [])
+
+
 class ConditionsRunTests(unittest.TestCase):
     """set_conditions and _finish against a fake verify.sh: what is set, read back, recorded and undone."""
     def fake(self, target="vm-1", fail=()):
@@ -535,6 +566,77 @@ class RecordingTests(unittest.TestCase):
         self.assertIn("- screen recording cut short: ", text)
         self.assertNotIn("recording failed", text)
 
+    def test_a_recording_ended_early_is_stopped_once_and_noted_not_a_problem(self):
+        rec = record([("2 tab(s) open", True, None)])
+        rec.phase, rec.video = "proof", {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        ran = []
+        mac._sh = lambda command, *a: ran.append((command, *a)) or (
+            (0, "recording.mp4 seconds=4.0 bytes=10") if command == "record" else (0, "yes"))
+        mac.end_recording("Finder comes to the front next")
+        mac.end_recording("again")
+        harness._finish(mac, rec, mac.evidence)
+        self.assertEqual([c for c in ran if c[0] == "record"], [("record", "stop")])
+        self.assertEqual(rec.video["seconds"], 4.0)
+        self.assertEqual(rec.notes, ["the recording ends early: Finder comes to the front next"])
+        self.assertEqual(rec.problems, [])
+        self.assertEqual(harness.label(rec), ("PASS", 0))
+
+    def test_a_recording_that_fails_to_end_is_a_problem_without_the_callers_reason(self):
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        mac._sh = lambda *a: (1, "recording.mp4 seconds=2.0 bytes=10\nCUT: the app's window moved, resized or closed")
+        mac.end_recording("Finder comes to the front next")
+        self.assertNotIn("ended", rec.video)
+        self.assertEqual(rec.notes, [])
+        self.assertEqual(len(rec.problems), 1)
+        self.assertIn("screen recording cut short", rec.problems[0])
+
+    def test_a_signal_while_ending_a_recording_waits_for_the_stop_then_stops_the_run(self):
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        before = signal.getsignal(signal.SIGTERM)
+
+        def stop(*a):
+            os.kill(os.getpid(), signal.SIGTERM)
+            return 0, "recording.mp4 seconds=2.0 bytes=10"
+        mac._sh = stop
+        with self.assertRaises(harness._Stop):
+            mac.end_recording("why")
+        self.assertEqual(rec.video["ended"], "why")
+        self.assertIs(signal.getsignal(signal.SIGTERM), before)
+
+    def test_the_recording_stop_runs_outside_the_terminals_process_group(self):
+        """Ctrl-C reaches every process in the terminal's foreground group: the stop runs in its own session, so the
+        encoder finishes, while other verify.sh steps stay in the group and stop with the run."""
+        fake = os.path.join(tempfile.mkdtemp(), "verify.sh")
+        with open(fake, "w") as f:
+            f.write("#!/bin/bash\n/usr/bin/python3 -I -c 'import os; print(\"sid=%d\" % os.getsid(0))'\n"
+                    "echo 'recording.mp4 seconds=1.0 bytes=1'\n")
+        os.chmod(fake, 0o755)
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        with mock.patch.object(harness, "VERIFY_SH", fake):
+            mac.end_recording("why")
+            _, other = mac._sh("ax", "front")
+        with open(os.path.join(mac.evidence, "transcript.jsonl")) as f:
+            stop = json.loads(f.readline())["out"]
+        self.assertNotIn(f"sid={os.getsid(0)}\n", stop)
+        self.assertIn(f"sid={os.getsid(0)}", other)
+        self.assertEqual(rec.video["ended"], "why")
+
+    def test_ending_a_recording_that_is_off_or_failed_does_nothing(self):
+        for video in (None, {"error": "screen recording not started: x"}):
+            rec = harness.Record()
+            rec.video = video
+            mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+            mac._sh = lambda *a: self.fail("nothing to stop")
+            mac.end_recording("why")
+            self.assertEqual(rec.notes, [])
+
     def test_no_video_records_nothing_and_says_so(self):
         rec, ran, text = self.finish((0, "recording.mp4 seconds=1 bytes=1"), video=False)
         self.assertNotIn("record", [c for c, *_ in ran])
@@ -762,6 +864,19 @@ class MacGrantTests(unittest.TestCase):
                 self.run_on_mac("accessibility=true screen-recording=true", **proof)
                 build = next(c for c in self.ran if c[0] == "build")
                 self.assertEqual(build[build.index("--configuration") + 1], want)
+
+    def test_onboarding_is_kept_only_when_the_proof_asks(self):
+        for proof, kept in (({}, False), (dict(ONBOARDING=True), True)):
+            with self.subTest(kept=kept):
+                rec, _ = self.run_on_mac("accessibility=true screen-recording=true", **proof)
+                build = next(c for c in self.ran if c[0] == "build")
+                self.assertEqual("--keep-onboarding" in build, kept)
+                self.assertEqual("ONBOARDING: the Welcome flow is kept, not skipped" in rec.notes, kept)
+
+    def test_a_non_bool_onboarding_is_refused_by_check(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+            f.write('"""x"""\nONBOARDING = "yes"\n\n\ndef run(mac):\n    pass\n')
+        self.assertIn("ONBOARDING must be True or False", harness.load(f.name)[1])
 
 
 class DefaultsTests(unittest.TestCase):

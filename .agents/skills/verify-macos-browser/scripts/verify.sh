@@ -138,6 +138,8 @@ sync_ax() {
 
 ax() {
     build_tool ax
+    # ax.swift changed since vm/build shipped it: ship the new binary before using it.
+    [[ "$RUN_DIR/ax.synced" -nt "$AX_BIN" ]] || { sync_ax; touch "$RUN_DIR/ax.synced"; }
     on_target 'cd ~/verify 2>/dev/null || true; t=$1; shift; VERIFY_APP="verify-$t" "${AX:-./ax}" "$@"' "$topic" "$@"
 }
 [[ -z "$VM" ]] && ax() {
@@ -381,6 +383,7 @@ build)
     rm -f "$RUN_DIR"/{launch.json,mark.json,pixels.ndjson,pixels.json,vm-wide.jsonl,wide-events.json,pixel_stream.err}
     # One build at a time: parallel topics share DerivedData. Only the drive in the VMs runs in parallel.
     build_lock="$VERIFY_HOME/.build-lock"
+    mkdir -p "$VERIFY_HOME"
     for i in $(seq 1800); do
         mkdir "$build_lock" 2>/dev/null && break
         holder=$(cat "$build_lock/pid" 2>/dev/null || true)
@@ -496,18 +499,37 @@ build)
         fi
     fi
     launch_app
-    if [[ -n "$VM" ]] && (( skip_onboarding )); then
+    if [[ -z "$VM" ]] && (( skip_onboarding )); then
+        welcome=0
+        if [[ "$(defaults read "$BUNDLE_ID" onboarding.finished 2>/dev/null)" != 1 ]]; then
+            welcome=unknown
+            for _ in 1 2 3 4 5; do
+                ax activate >/dev/null 2>&1 || true
+                if url=$(ax selectedurl 2>/dev/null); then
+                    [[ "$url" == duck://onboarding ]] && welcome=1 || welcome=0
+                    break
+                fi
+                sleep 2
+            done
+            [[ "$welcome" == unknown ]] && { echo "ONBOARDING UNKNOWN: the selected tab couldn't be read"; exit 2; }
+        fi
+        (( welcome )) || skip_onboarding=0
+    fi
+    if (( skip_onboarding )); then
         # A press right after launch can land too early, and a background app gets no key events: bring the app
-        # to the front, press, and confirm a regular tab replaced the onboarding one before going on.
+        # to the front, press while the main window's selected tab is the Welcome tab, and confirm it no longer is.
         skipped=0
-        for _ in 1 2 3 4 5; do
+        for i in $(seq 9); do
             ax activate >/dev/null 2>&1 || true
-            ax press MainMenu.skipOnboarding >/dev/null 2>&1 || true
+            url=$(ax selectedurl 2>/dev/null) || { sleep 2; continue; }
+            if [[ "$url" == duck://onboarding ]]; then
+                (( i < 9 )) && { ax press MainMenu.skipOnboarding >/dev/null 2>&1 || true; }
+            elif [[ "$(ax front)" == yes ]]; then
+                skipped=1; break
+            fi
             sleep 2
-            tabs=$(ax dump 8 | grep 'id=TabBarViewItem title=' || true)
-            if [[ -n "$tabs" && "$tabs" != *'title="Welcome"'* && "$(ax front)" == yes ]]; then skipped=1; break; fi
         done
-        (( skipped )) || { echo "ONBOARDING NOT SKIPPED: no regular tab, a Welcome tab left, or the app isn't frontmost"; exit 2; }
+        (( skipped )) || { echo "ONBOARDING NOT SKIPPED: the selected tab is still Welcome, or the app isn't frontmost"; exit 2; }
         echo "onboarding skipped"
     fi
     if [[ -n "$VM" && "$CONFIGURATION" == Debug ]]; then
@@ -655,8 +677,11 @@ record)
         fi
         # Small enough to upload (see shrink.swift), and read through AVFoundation, which proves it plays.
         build_tool shrink
-        if ! err=$("$SKILL_DIR/.bin/shrink" "$mov" "$RUN_DIR/recording.mp4" ${trim[@]+"${trim[@]}"} 2>&1); then
+        err=$(perl -e 'alarm shift; exec @ARGV or die "$!"' 600 "$SKILL_DIR/.bin/shrink" "$mov" "$RUN_DIR/recording.mp4" \
+            ${trim[@]+"${trim[@]}"} 2>&1) && code=0 || code=$?
+        if (( code )); then
             rm -f "$RUN_DIR/recording.mp4"
+            (( code == 142 )) && { rm -f "$mov"; echo "UNPLAYABLE: re-encoding didn't finish within 600s"; exit 2; }
             echo "UNPLAYABLE: AVFoundation can't re-encode the movie: $(tail -c 300 <<< "$err")"
             exit 2
         fi

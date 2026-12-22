@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import AppTelemetry
 import Foundation
 import PixelKit
 
@@ -221,6 +221,10 @@ final class UTIPixelReporter {
                              attribution: MultiTabPixelAttribution? = nil) {
         guard let attribution = attribution ?? currentTabPixelAttribution() else { return }
         firing.fire(MultiTabAttachmentPixel(action: action, source: source, attribution: attribution), frequency: .dailyAndCount)
+    }
+
+    func reportPageContextErrorShown(_ failure: PageContextAttachFailure, tabCount: Int) {
+        withContext { firing.fire(PageContextErrorShownPixel(failure: failure, tabCount: tabCount, surface: $0.surface), frequency: .dailyAndCount) }
     }
 
     func currentTabPixelAttribution() -> MultiTabPixelAttribution? {

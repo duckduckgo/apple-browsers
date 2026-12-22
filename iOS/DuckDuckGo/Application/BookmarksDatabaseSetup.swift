@@ -17,9 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import CoreData
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserData
+import BrowserDataMigration
 import Bookmarks
 import Persistence
 import Common

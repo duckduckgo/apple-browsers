@@ -17,9 +17,16 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import OfflineGames
 import WebKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserPrivacy
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
 import Combine
 import ConcurrencyExtensions
 import CombineExtensions
@@ -263,8 +270,17 @@ class TabViewController: UIViewController {
     let tabInteractionStateSource: TabInteractionStateSource?
 
     var isLinkPreview = false
+    var isLinkAttachmentPreview = false
+    var isBackgroundLinkAttachment = false
+    private var isLinkAttachmentPageRetired = false
     var imageLongPressMenu: ImageLongPressMenu?
+    var longPressLinkPreview: LongPressLinkPreview?
     var linkPreviewNavigationCancellable: AnyCancellable?
+    private var failedLinkPreviewNavigationID: UUID?
+
+    var hasLinkAttachmentError: Bool {
+        failedLinkPreviewNavigationID == pageContextNavigationID || specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+    }
 
     // A workaround for an issue when in some cases webview reports `isLoading == true` when it was stoppped.
     var isLoading: Bool {
@@ -334,6 +350,7 @@ class TabViewController: UIViewController {
     
     weak var delegate: TabDelegate?
     private(set) var isBrowserUiLocked = false
+    private(set) var showsHideToolbarMenuDot = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -412,7 +429,8 @@ class TabViewController: UIViewController {
     private lazy var aiChatContextualAttachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(
         featureFlagger: featureFlagger,
         aiChatSettings: aiChatSettings,
-        devicePlatform: devicePlatform
+        devicePlatform: devicePlatform,
+        unifiedToggleInputFeature: unifiedToggleInputFeature
     )
     public weak var privacyDashboard: PrivacyDashboardViewController?
     
@@ -610,7 +628,7 @@ class TabViewController: UIViewController {
         return errorMessage.text
     }
     
-    public var link: Core.Link? {
+    public var link: AppStatistics.Link? {
         if isError {
             if let url = url ?? webView.url ?? URL(string: "") {
                 return Link(title: errorText, url: url)
@@ -946,6 +964,7 @@ class TabViewController: UIViewController {
     }
 
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
+    var isTranslationBannerVisible: Bool { translationBannerPresenter.isVisible }
     private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
     private lazy var translationBannerPresenter: TranslationBannerPresenter = {
         let presenter = TranslationBannerPresenter(appSettings: appSettings, autoDismissDelay: { [weak self] in
@@ -961,6 +980,10 @@ class TabViewController: UIViewController {
                 declinedTranslationSite = translationSite(for: pageTranslationOffer.url)
             }
         }
+        presenter.onVisibilityChanged = { [weak self] _ in
+            guard let self else { return }
+            delegate?.tabDidChangeTranslationBannerVisibility(self)
+        }
         return presenter
     }()
     var pageTranslator: PageTranslating?
@@ -968,7 +991,7 @@ class TabViewController: UIViewController {
     /// Made on the first Translate, for the current bridge.
     private var pageTranslationSession: PageTranslationSession?
     /// Counts main-frame loads, so work started on a page can tell the tab has left it; pushState and replaceState don't count.
-    private var pageLoads = 0
+    private(set) var pageLoads = 0
     private(set) var pageTranslationOffer: PageTranslationOffer? {
         // An open menu shows the Translate row only while there's an offer.
         didSet {
@@ -1498,13 +1521,17 @@ class TabViewController: UIViewController {
                                                             barsVisibilityPercent: CGFloat,
                                                             tracksChrome: Bool) {
         let isChromeMidTransition = barsVisibilityPercent > 0 && barsVisibilityPercent < 1
+        let editingLayoutInsets = chromeDelegate?.floatingChromeObscuredInsets(for: barsVisibilityPercent) == nil
+            ? (webView as? WebView)?.floatingChromeInsets : nil
         if tracksChrome {
-            updateWebViewViewportInsetRange()
+            if editingLayoutInsets == nil {
+                updateWebViewViewportInsetRange()
+            }
             if isChromeMidTransition {
                 setInteractiveObscuredInsetsChange(active: true)
             }
         }
-        setWebViewObscuredContentInsetsIfSupported(insets)
+        setWebViewObscuredContentInsetsIfSupported(editingLayoutInsets?.current ?? insets)
         if !isChromeMidTransition {
             setInteractiveObscuredInsetsChange(active: false)
         }
@@ -1540,36 +1567,34 @@ class TabViewController: UIViewController {
                       bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
     }
 
-    /// The range comes from the bars alone, so the keyboard doesn't change `vh`. The layout size only follows the
-    /// chrome once it settles, so the page isn't relaid out on every frame of a collapse.
+    /// Use chrome insets so the keyboard doesn't resize the layout viewport.
     @available(iOS 26, *)
-    private func updateWebViewViewportSizesOverride(obscuredInsets: UIEdgeInsets,
-                                                    contextualOnboardingTopInset: CGFloat,
-                                                    barsVisibilityPercent: CGFloat,
-                                                    tracksChrome: Bool) {
-        guard let webView = webView as? WebView else { return }
-        guard tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
+    private func floatingChromeInsets(contextualOnboardingTopInset: CGFloat,
+                                      barsVisibilityPercent: CGFloat,
+                                      tracksChrome: Bool,
+                                      preparesViewport: Bool) -> WebView.FloatingChromeInsets? {
+        guard let webView = webView as? WebView, tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
               webView.fullscreenState == .notInFullscreen,
               UIDevice.current.userInterfaceIdiom == .phone,
               featureFlagger.isFeatureOn(.floatingUIWebViewportInset),
-              let chromeDelegate else {
-            webView.floatingChromeInsets = nil
-            return
+              let chromeDelegate else { return nil }
+        guard let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
+              let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1),
+              let chrome = chromeDelegate.floatingChromeObscuredInsets(for: barsVisibilityPercent) else {
+            return webView.floatingChromeInsets
         }
-        let range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets)
-        if let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
-           let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1) {
-            // The onboarding dialog moves the web view down, so the bars cover that much less of it.
-            let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
-            range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
-        } else if let previous = webView.floatingChromeInsets {
-            range = (previous.minimum, previous.maximum)
-        } else {
-            return
-        }
+
+        let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
+        let hiddenInsets = Self.inset(hidden, by: onboardingOffset)
+        let range = Self.edgewiseRange(hiddenInsets, Self.inset(shown, by: onboardingOffset))
+        let chromeInsets = Self.inset(chrome, by: onboardingOffset)
         let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
-        let current = isChromeSettled ? obscuredInsets : (webView.floatingChromeInsets?.current ?? obscuredInsets)
-        webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: current)
+        var current = isChromeSettled ? chromeInsets : (webView.floatingChromeInsets?.current ?? chromeInsets)
+        if preparesViewport, chromeDelegate.isToolbarHiddenByUser, barsVisibilityPercent > 0 {
+            // Grow the document before WebKit sends the settled window resize.
+            current = hiddenInsets
+        }
+        return .init(minimum: range.minimum, maximum: range.maximum, current: current)
     }
 
     private static func inset(_ insets: UIEdgeInsets, by offset: UIEdgeInsets) -> UIEdgeInsets {
@@ -1644,14 +1669,25 @@ class TabViewController: UIViewController {
         )
         // Clear before either setter: WebKit can synchronously call back into scrollViewDidScroll.
         hasDeferredFloatingUIInsets = false
-        // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
-        updateWebViewViewportSizesOverride(obscuredInsets: obscuredInsets,
-                                           contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
-                                           barsVisibilityPercent: barsVisibilityPercent,
-                                           tracksChrome: !isUnifiedToggleInputAffectingLayout)
-        updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
-                                                   barsVisibilityPercent: barsVisibilityPercent,
-                                                   tracksChrome: !isUnifiedToggleInputAffectingLayout)
+        let tracksChrome = !isUnifiedToggleInputAffectingLayout
+        let preparesViewport = featureFlagger.isFeatureOn(.hideToolbarsMenuItem) && chromeDelegate?.findInPageObscuredInsets(in: webView) == nil
+        let viewportInsets = floatingChromeInsets(contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
+                                                  barsVisibilityPercent: barsVisibilityPercent,
+                                                  tracksChrome: tracksChrome,
+                                                  preparesViewport: preparesViewport)
+        func updateViewport() {
+            // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
+            (webView as? WebView)?.floatingChromeInsets = viewportInsets
+            updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
+                                                       barsVisibilityPercent: barsVisibilityPercent,
+                                                       tracksChrome: tracksChrome)
+        }
+        if preparesViewport, !forceInsets, barsVisibilityPercent == 0, chromeDelegate?.isToolbarHiddenByUser == true,
+           let viewportInsets, let webView = webView as? WebView {
+            webView.resizeViewportIfExpanding(to: viewportInsets.current, updates: updateViewport)
+        } else {
+            updateViewport()
+        }
         if shouldUpdateScrollInsets {
             WebViewScrollViewInsetUpdater.update(webView.scrollView, insets: obscuredInsets,
                                                isFloatingUIEnabled: true, animated: animateTopAlignment)
@@ -2014,8 +2050,9 @@ class TabViewController: UIViewController {
                 // the check is here to let an (about:blank) popup which has its loading
                 // initiated by its parent to keep its active request, otherwise we would
                 // break a js-initiated popup request such as printing from a popup
-                guard self?.url != cleanURLRequest.url || loadingStopped || !loadingInitiatedByParentTab else { return }
-                self?.load(urlRequest: cleanURLRequest)
+                guard let self, !self.isLinkAttachmentPageRetired,
+                      self.url != cleanURLRequest.url || loadingStopped || !loadingInitiatedByParentTab else { return }
+                self.load(urlRequest: cleanURLRequest)
 
             })
         }
@@ -2209,13 +2246,14 @@ class TabViewController: UIViewController {
                                    onStartExtracting: { showProgressIndicator() },
                                    onFinishExtracting: { },
                                    completion: { [weak self] url in
+            guard let self, !self.isLinkAttachmentPageRetired else { return }
             // Arm the report here, not in `upgradeToHttps`: link protection may have stripped tracking
             // parameters or resolved an AMP link, and the tracker has to hold the URL we actually
             // request or the navigation that follows won't match it.
             if didUpgradeURL {
-                self?.httpsUpgradeTracker.didUpgrade(to: url)
+                self.httpsUpgradeTracker.didUpgrade(to: url)
             }
-            self?.load(urlRequest: .userInitiated(url))
+            self.load(urlRequest: .userInitiated(url))
         })
     }
 
@@ -2246,6 +2284,14 @@ class TabViewController: UIViewController {
         webView.loadHTMLString("", baseURL: nil)
     }
     
+    func retireLinkAttachmentPage() {
+        guard !isLinkAttachmentPageRetired else { return }
+        isLinkAttachmentPageRetired = true
+        prepareForDataClearing()
+        // Cancelling extraction resolves its completion immediately.
+        linkProtection.cancelOngoingExtraction()
+    }
+
     private func load(urlRequest: URLRequest) {
         replaceWebExtensionNavigationWait()
         loadViewIfNeeded()
@@ -2290,7 +2336,6 @@ class TabViewController: UIViewController {
             }
 
         case #keyPath(WKWebView.url):
-            // Cleared here, so we act on same-document navigation too.
             reopenableClosedTabURL = nil
 
             // A short delay is required here, because the URL takes some time
@@ -2750,9 +2795,23 @@ class TabViewController: UIViewController {
             && chromeDelegate?.isChromeScrollInteractionDisabled != true
     }
 
-    func requestHideToolbar() {
-        guard canRequestHideToolbar, delegate?.tabDidRequestHideToolbar(self) == true else { return }
-        pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
+    func toolbarMenuTipDidPresent() {
+        showsHideToolbarMenuDot = true
+        delegate?.tabDidPresentToolbarMenuTip(self)
+    }
+
+    func clearToolbarMenuTip() {
+        let hadDot = showsHideToolbarMenuDot
+        showsHideToolbarMenuDot = false
+        delegate?.tabDidInvalidateToolbarMenuTip(self, hadDot: hadDot)
+    }
+
+    func makeHideToolbarAction(onSuccess: (() -> Void)? = nil) -> (() -> Void)? {
+        guard canRequestHideToolbar else { return nil }
+        return { [weak self] in
+            guard let self, self.canRequestHideToolbar, self.delegate?.tabDidRequestHideToolbar(self) == true else { return }
+            onSuccess?()
+        }
     }
 
     private func hideBars(animated: Bool = true) {
@@ -3189,8 +3248,9 @@ class TabViewController: UIViewController {
         initialAIChatPromptSession.isProtectedFromCacheEviction
     }
 
+    @discardableResult
     func prepareInitialAIChatPrompt(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
-                                    completion: @escaping (AIChatInitialPromptDelivery?) -> Void) {
+                                    completion: @escaping (AIChatInitialPromptDelivery?) -> Void) -> Bool {
         initialAIChatPromptSession.prepare(prompt, request: request, completion: completion)
     }
 
@@ -3278,6 +3338,10 @@ extension TabViewController: WKNavigationDelegate {
 
         switch challenge.protectionSpace.authenticationMethod {
         case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest:
+            guard !isBackgroundLinkAttachment else {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
             performHTTPAuthentication(protectionSpace: challenge.protectionSpace, completionHandler: completionHandler)
 
         case NSURLAuthenticationMethodServerTrust:
@@ -3372,7 +3436,9 @@ extension TabViewController: WKNavigationDelegate {
                 if let event { webExtensionManager.cpmMessagingHealthMonitor.handle(event) }
             }
             let finalURL = duckPlayerNavigationHandler.getDuckURLFor(url)
-            viewModel.captureWebviewDidCommit(finalURL)
+            if !isBackgroundLinkAttachment {
+                viewModel.captureWebviewDidCommit(finalURL)
+            }
             instrumentation.willLoad(url: url)
         }
 
@@ -3501,7 +3567,7 @@ extension TabViewController: WKNavigationDelegate {
                   Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
             // Some pages redirect right after loading; showing the banner at once would flash it.
             let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
-            await Self.waitBeforeTranslationBanner(milliseconds: delay)
+            await WebPageTranslationSettings.waitForBannerDelay(milliseconds: delay)
             // Another page, or a translation started from the menu meanwhile, has its own banner.
             guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
             showTranslationBanner(pageOffer.offer)
@@ -3602,6 +3668,7 @@ extension TabViewController: WKNavigationDelegate {
         if isPageTranslated {
             hasSeenTranslationInMenu = true
         }
+        showsHideToolbarMenuDot = false
     }
 
     func translatePageFromMenu(_ offer: TranslationOffer) {
@@ -3622,12 +3689,6 @@ extension TabViewController: WKNavigationDelegate {
             return true
         }
         return !isSamePage(url, as: reverted)
-    }
-
-    /// 0 shows the banner at once; the sleep helper asserts a positive interval.
-    static func waitBeforeTranslationBanner(milliseconds: Int) async {
-        guard milliseconds > 0 else { return }
-        try? await Task.sleep(interval: TimeInterval(milliseconds) / 1000)
     }
 
     /// Pages share a site when they share a registrable domain, so `espn.es` and `www.espn.es` are one site.
@@ -3761,6 +3822,15 @@ extension TabViewController: WKNavigationDelegate {
 
         let isSuccessfulResponse = httpResponse?.isSuccessfulResponse ?? false
         lastHttpStatusCode = httpResponse?.statusCode
+        if isLinkAttachmentPreview, navigationResponse.isForMainFrame {
+            failedLinkPreviewNavigationID = isSuccessfulResponse ? nil : pageContextNavigationID
+        }
+
+        if isBackgroundLinkAttachment {
+            guard navigationResponse.canShowMIMEType, !shouldTriggerDownloadAction(for: navigationResponse),
+                  !navigationResponse.isForMainFrame || isSuccessfulResponse else { return .cancel }
+            return .allow
+        }
 
         let shape = NavigationResponseRouter.ResponseShape(
             url: navigationResponse.response.url,
@@ -3859,6 +3929,7 @@ extension TabViewController: WKNavigationDelegate {
             chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
+            clearToolbarMenuTip()
             cancelPageTranslation()
             pageTranslationOffer = nil
             translatedPageID = nil
@@ -4110,8 +4181,14 @@ extension TabViewController: WKNavigationDelegate {
         host.insertSubview(webView, at: 0)
 
         // WebKit stops drawing out of a window, so a snapshot taken at once can come back blank.
-        Self.waitForNextFrame(in: webView) { [weak self] in
+        Self.waitForNextFrame(in: webView) { [weak self] didDraw in
             guard let self else { completion(nil); return }
+            // A page that hasn't drawn, such as while a context menu is open, snapshots blank.
+            guard didDraw else {
+                returnWebViewLentForPreview()
+                completion(nil)
+                return
+            }
             preparePreview { [weak self, weak host] image in
                 guard let self else { completion(nil); return }
                 // Dropped if the tab was shown or closed, or the host was cleared, before the capture finished:
@@ -4123,16 +4200,22 @@ extension TabViewController: WKNavigationDelegate {
         }
     }
 
-    private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping () -> Void) {
+    /// `next` gets false if the frame wait fails or times out.
+    private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping (Bool) -> Void) {
         var isDone = false
-        let finish = {
+        let finish = { (didDraw: Bool) in
             guard !isDone else { return }
             isDone = true
-            next()
+            next(didDraw)
         }
         webView.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
-                                    arguments: [:], in: nil, in: .defaultClient) { _ in finish() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: finish)
+                                    arguments: [:], in: nil, in: .defaultClient) { result in
+            switch result {
+            case .success: finish(true)
+            case .failure: finish(false)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
     }
 
     /// Also runs when the tab appears or is dismissed before its preview is taken.
@@ -4637,6 +4720,16 @@ extension TabViewController: WKNavigationDelegate {
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
 
+        if isBackgroundLinkAttachment {
+            let allowedSchemes: [URL.NavigationalScheme] = navigationAction.isTargetingMainFrame
+                ? [.http, .https] : [.http, .https, .about, .data, .blob]
+            guard let scheme = navigationAction.request.url?.navigationalScheme,
+                  allowedSchemes.contains(scheme), !navigationAction.shouldDownload else {
+                decisionHandler(.cancel)
+                return
+            }
+        }
+
         let isSetupWaitCandidate = webView === self.webView && navigationAction.isTargetingMainFrame
             && [.http, .https].contains(navigationAction.request.url?.navigationalScheme)
         let isMainFrameOfThisTab = webView === self.webView && navigationAction.isTargetingMainFrame
@@ -4686,6 +4779,10 @@ extension TabViewController: WKNavigationDelegate {
             }
             if case .allow = decision {
                 self?.navigationPixelResponder.willStart(navigationAction)
+                if self?.isBackgroundLinkAttachment == true {
+                    decisionHandler(TabNavigationDecision.allow(appLinks: .disabled).webKitPolicy)
+                    return
+                }
             }
             decisionHandler(decision.webKitPolicy)
         }
@@ -4771,7 +4868,7 @@ extension TabViewController: WKNavigationDelegate {
         
         if let url = navigationAction.request.url,
            true == shouldWaitUntilContentBlockingIsLoaded({ [weak self, webView /* decision handler must be called */] shouldContinue in
-               guard shouldContinue, let self = self else {
+               guard shouldContinue, let self, !self.isLinkAttachmentPageRetired else {
                    self?.rulesCompilationMonitor.finish(setupWaitID, outcome: .cancelled)
                    wrappedHandler(.cancel)
                    return
@@ -4875,11 +4972,12 @@ extension TabViewController: WKNavigationDelegate {
                                                                            onStartExtracting: { showProgressIndicator() },
                                                                            onFinishExtracting: { },
                                                                            onLinkRewrite: { [weak self] newRequest in
-                guard let self = self else { return }
+                guard let self, !self.isLinkAttachmentPageRetired else { return }
                 self.load(urlRequest: newRequest)
             },
-                                                                           policyDecisionHandler: { shouldAllow in
-                wrappedHandler(shouldAllow ? .allow(appLinks: .enabled) : .cancel)
+                                                                           policyDecisionHandler: { [weak self] shouldAllow in
+                let allowNavigation = shouldAllow && self?.isLinkAttachmentPageRetired != true
+                wrappedHandler(allowNavigation ? .allow(appLinks: .enabled) : .cancel)
             })
 
             if didRewriteLink {
@@ -5220,7 +5318,7 @@ extension TabViewController: WKNavigationDelegate {
                                 completion: @escaping (TabNavigationDecision) -> Void) {
         httpsUpgradeTask = Task {
             let result = await PrivacyFeatures.httpsUpgrade.upgrade(url: url)
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled, !isLinkAttachmentPageRetired else {
                 completion(.cancel)
                 return
             }
@@ -6007,16 +6105,13 @@ extension TabViewController: WKUIDelegate {
 // MARK: - UIGestureRecognizerDelegate
 extension TabViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard isShowBarsTap(gestureRecognizer) else { return false }
-        // The fallback reveal area can overlap page content, so let those taps reach the page.
-        gestureRecognizer.cancelsTouchesInView = isBottom(yPosition: gestureRecognizer.location(in: view).y)
-        return true
+        isShowBarsTap(gestureRecognizer)
     }
 
     private func isShowBarsTap(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === showBarsTapGestureRecogniser, chromeDelegate?.isToolbarHidden == true else { return false }
-        let y = gestureRecognizer.location(in: view).y
-        return isBottom(yPosition: y) || (chromeDelegate?.isToolbarHiddenByUser == true && y > view.bounds.maxY - 44)
+        guard gestureRecognizer === showBarsTapGestureRecogniser,
+              let chromeDelegate, chromeDelegate.isToolbarHidden, !chromeDelegate.isToolbarHiddenByUser else { return false }
+        return isBottom(yPosition: gestureRecognizer.location(in: view).y)
     }
 
     private func isBottom(yPosition y: CGFloat) -> Bool {
@@ -6026,21 +6121,13 @@ extension TabViewController: UIGestureRecognizerDelegate {
         return y > bottomOfWebViewInTabView
     }
 
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherRecognizer: UIGestureRecognizer) -> Bool {
-        isShowBarsTap(gestureRecognizer) && !isBottom(yPosition: gestureRecognizer.location(in: view).y)
-    }
-
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer == showBarsTapGestureRecogniser else {
-            return false
-        }
-
         // Claiming priority inserts this recognizer into the failure graph of every other tap
         // recognizer, including the multi-tap ones WKWebView installs over web content. Those hold
         // the second tap of a quick two-tap sequence back while they arbitrate, and it is dropped
         // rather than delivered - so typing on an on-screen keyboard loses alternate keypresses.
         // Claim nothing unless this tap could actually fire.
-        guard isShowBarsTap(gestureRecognizer), isBottom(yPosition: gestureRecognizer.location(in: view).y) else {
+        guard isShowBarsTap(gestureRecognizer) else {
             return false
         }
 
@@ -6051,12 +6138,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
             return false
         }
 
-        if gestureRecognizer == showBarsTapGestureRecogniser,
-            otherRecognizer is UITapGestureRecognizer {
-            return true
-        }
-
-        return false
+        return otherRecognizer is UITapGestureRecognizer
     }
 
     func requestFindInPage() {
@@ -6209,8 +6291,8 @@ extension TabViewController: UserContentControllerDelegate {
                                                         presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
         }
         userScripts.aiChatUserScript.connectInitialPromptSession(initialAIChatPromptSession)
-        userScripts.aiChatUserScript.setTabSwitcherAttachmentChatProvider { [weak self] in
-            self?.tabModel.startedWithTabSwitcherAttachments == true
+        userScripts.aiChatUserScript.setBrowserMenuAttachmentChatProvider { [weak self] in
+            self?.tabModel.startedWithBrowserMenuAttachments == true
         }
         aiChatContextualSheetCoordinator.pageContextHandler.resubscribe()
 

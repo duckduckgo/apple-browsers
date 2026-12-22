@@ -3,7 +3,7 @@
     "m_aichat_entry_point": {
         "description": "Fires when the user enters Duck.ai, with the entry path as a source param. Threaded through openAIChat(source:) with no default so the compiler enumerates every call site; the per-surface legacy pixels remain as a rollout cross-check.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor", "first_daily_count"],
         "parameters": [
             "appVersion",
@@ -104,7 +104,7 @@
     "m_aichat_duck_ai_direct_navigation": {
         "description": "Fires when the user loads a duck.ai address without using a Duck.ai entry point (via says how), for all users rather than only those who turned Duck.ai off. duckai_enabled=false isolates residual demand among users who disabled it, which is the population the superseded m_aichat_unified_input_duck_ai_direct_navigation reports on; that pixel keeps firing unchanged so its series stays comparable. Does not fire for the in-input Duck.ai shortcut button, other Duck.ai entry points or Duck.ai deep links. Before via existed, only a typed address fired it.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",

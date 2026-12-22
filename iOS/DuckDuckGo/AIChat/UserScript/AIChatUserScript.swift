@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppStatistics
 import Common
 import FoundationExtensions
 import UserScript
@@ -689,8 +690,8 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     @MainActor
-    func setTabSwitcherAttachmentChatProvider(_ provider: @escaping () -> Bool) {
-        handler.isTabSwitcherAttachmentChat = provider
+    func setBrowserMenuAttachmentChatProvider(_ provider: @escaping () -> Bool) {
+        handler.isBrowserMenuAttachmentChat = provider
     }
 
     @MainActor

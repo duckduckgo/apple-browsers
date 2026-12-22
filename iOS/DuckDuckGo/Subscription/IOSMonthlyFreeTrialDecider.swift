@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import Core
 import PrivacyConfig
 import Subscription
 import FeatureFlags_iOS

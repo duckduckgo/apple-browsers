@@ -24,7 +24,7 @@ import DesignResourcesKit
 /// A one-shot confetti burst, deterministically seeded at init so bursts are reproducible. Draws nothing under Reduce Motion.
 public struct ConfettiView: View {
 
-    public struct Configuration {
+    public struct Configuration: Sendable {
         /// How many particles the burst emits.
         public var particleCount: Int
         /// Nominal per-tick travel distance, before decay.
@@ -163,7 +163,7 @@ private struct ConfettiCanvas: View, Animatable {
     let configuration: ConfettiView.Configuration
     let origin: UnitPoint
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }
@@ -348,7 +348,7 @@ private struct SeededGenerator: RandomNumberGenerator {
 
 // MARK: - Particle color
 
-public struct ConfettiColor {
+public struct ConfettiColor: Sendable {
     public let fill: Color
     public let stroke: Color
 

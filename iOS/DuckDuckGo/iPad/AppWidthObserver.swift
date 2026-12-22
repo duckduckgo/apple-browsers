@@ -17,8 +17,8 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
-import Core
 
 public class AppWidthObserver {
     

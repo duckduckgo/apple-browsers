@@ -24,6 +24,7 @@ import Foundation
 import os.log
 import PrivacyConfig
 import Suggestions
+import WebExtensions
 
 /// Represents the sections in the suggestion list
 enum SuggestionListSection: Int, CaseIterable {
@@ -36,6 +37,8 @@ enum SuggestionListSection: Int, CaseIterable {
 enum SuggestionRowContent: Equatable {
     /// The AI chat cell row (shown when the AI chat toggle and AI features are enabled)
     case aiChatCell
+    /// The password manager promo row, shown above the suggestions
+    case passwordManagerPromo(ChromeWebStoreListing)
     /// A divider row between sections
     case sectionDivider
     /// A suggestion item at the given index
@@ -51,7 +54,11 @@ final class SuggestionContainerViewModel {
     private let themeManager: ThemeManaging
     private let featureFlagger: FeatureFlagger
     private let aiChatPreferencesStorage: AIChatPreferencesStorage
+    private let extensionsPromo: ExtensionsPromoDelegate?
+    private let passwordManagerMatcher: PasswordManagerSuggestionMatcher?
+    private var isExtensionsPromoVisible = false
     private var suggestionResultCancellable: AnyCancellable?
+    private var extensionsPromoCancellable: AnyCancellable?
     private var cachedRowContents: [SuggestionRowContent]?
 
     init(isHomePage: Bool,
@@ -60,7 +67,9 @@ final class SuggestionContainerViewModel {
          searchPreferences: SearchPreferences,
          themeManager: ThemeManaging,
          featureFlagger: FeatureFlagger,
-         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage()) {
+         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
+         extensionsPromo: ExtensionsPromoDelegate? = nil,
+         passwordManagerMatcher: PasswordManagerSuggestionMatcher? = nil) {
         self.isHomePage = isHomePage
         self.isBurner = isBurner
         self.suggestionContainer = suggestionContainer
@@ -68,7 +77,10 @@ final class SuggestionContainerViewModel {
         self.themeManager = themeManager
         self.featureFlagger = featureFlagger
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
+        self.extensionsPromo = extensionsPromo
+        self.passwordManagerMatcher = passwordManagerMatcher
         subscribeToSuggestionResult()
+        subscribeToExtensionsPromo()
     }
 
     // MARK: - Section-based API (for TableView)
@@ -92,24 +104,32 @@ final class SuggestionContainerViewModel {
     }
 
     var numberOfRows: Int {
-        numberOfSuggestions
-        + (shouldShowFooterDivider ? 1 : 0)
-        + numberOfFooterRows
+        rowContents.count
+    }
+
+    private var rowContents: [SuggestionRowContent] {
+        if let cachedRowContents {
+            return cachedRowContents
+        }
+
+        let built = buildRowContents()
+        cachedRowContents = built
+        return built
     }
 
     /// Returns the type of content to display for the given row index.
     func rowContent(at row: Int) -> SuggestionRowContent? {
-        let contents = cachedRowContents ?? {
-            let built = buildRowContents()
-            cachedRowContents = built
-            return built
-        }()
+        let contents = rowContents
         guard row >= 0, row < contents.count else { return nil }
         return contents[row]
     }
 
     private func buildRowContents() -> [SuggestionRowContent] {
         var contents: [SuggestionRowContent] = []
+
+        if let passwordManagerPromoRow, numberOfSuggestions > 0 {
+            contents.append(passwordManagerPromoRow)
+        }
 
         for index in 0..<numberOfSuggestions {
             contents.append(.suggestion(index: index))
@@ -122,13 +142,13 @@ final class SuggestionContainerViewModel {
     }
 
     func selectionIndex(forRow row: Int) -> Int? {
-        guard row >= 0, row < numberOfSuggestions else { return nil }
-        return row
+        guard case .suggestion(let index) = rowContent(at: row) else { return nil }
+        return index
     }
 
     func tableRow(forSelectionIndex index: Int?) -> Int? {
-        guard let index, index >= 0, index < numberOfSuggestions else { return nil }
-        return index
+        guard let index else { return nil }
+        return rowContents.firstIndex(of: .suggestion(index: index))
     }
 
     func isDividerRow(_ row: Int) -> Bool {
@@ -139,6 +159,49 @@ final class SuggestionContainerViewModel {
     func isSelectableRow(_ row: Int) -> Bool {
         guard let content = rowContent(at: row) else { return false }
         return content != .sectionDivider
+    }
+
+    // MARK: - Password Manager Promo
+
+    @Published private(set) var passwordManagerPromoRow: SuggestionRowContent?
+
+    @MainActor
+    func dismissPasswordManagerPromo() {
+        extensionsPromo?.dismiss()
+    }
+
+    private func subscribeToExtensionsPromo() {
+        extensionsPromoCancellable = extensionsPromo?.visibleOfferPublisher
+            .sink { [weak self] offer in
+                self?.isExtensionsPromoVisible = offer != nil
+                self?.updatePasswordManagerPromoRow()
+            }
+    }
+
+    private func updatePasswordManagerPromoRow() {
+        MainActor.assumeMainThread {
+            showPasswordManagerPromo(matchedPasswordManagerPromoRow())
+        }
+    }
+
+    /// Nil, without matching, unless the extensions promo is showing.
+    @MainActor
+    private func matchedPasswordManagerPromoRow() -> SuggestionRowContent? {
+        guard isExtensionsPromoVisible, let userStringValue, let result = suggestionContainer.result,
+              let listing = passwordManagerMatcher?.match(query: userStringValue, in: result) else { return nil }
+        return .passwordManagerPromo(listing)
+    }
+
+    private func showPasswordManagerPromo(_ row: SuggestionRowContent?) {
+        guard row != passwordManagerPromoRow else { return }
+
+        let selectedRowContent = selectedRowContent
+        passwordManagerPromoRow = row
+        invalidateRowContentsCache()
+        // The promo row shifts the rows below it, so the selection follows its content, and goes with the promo row.
+        if let selectedRowContent {
+            selectedRowIndex = rowContents.firstIndex(of: selectedRowContent)
+        }
     }
 
     // MARK: - Suggestion Data
@@ -234,6 +297,7 @@ final class SuggestionContainerViewModel {
             .sink { [weak self] result in
                 guard let self else { return }
                 self.invalidateRowContentsCache()
+                self.updatePasswordManagerPromoRow()
                 do {
                     try validateShouldSelectTopSuggestion(from: result)
                 } catch {

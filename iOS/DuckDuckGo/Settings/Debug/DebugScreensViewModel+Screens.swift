@@ -24,7 +24,8 @@ import UIKit
 import WebKit
 import BareBonesBrowserKit
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import BrowserPrivacy
 import DataBrokerProtection_iOS
 import AIChat
 import WebExtensions
@@ -115,7 +116,7 @@ extension DebugScreensViewModel {
             .view(title: "Segment Skip", { d in
                 SegmentSkipPrefixListDebugView(manager: d.segmentSkipPrefixList)
             }),
-            .view(title: "AI Chat", { dependencies in
+            .view(title: "AI Chat", accessibilityIdentifier: "Debug.Screen.AIChat", { dependencies in
                 AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
                                 aiChatBonusMessageLog: dependencies.aiChatBonusMessageLog,
                                 featureFlagger: AppDependencyProvider.shared.featureFlagger,
@@ -131,7 +132,7 @@ extension DebugScreensViewModel {
             .view(title: "Feature Flags", { _ in
                 FeatureFlagsMenuView()
             }),
-            .view(title: "UI Test Overrides", { _ in
+            .view(title: "UI Test Overrides", accessibilityIdentifier: "Debug.Screen.UITestOverrides", { _ in
                 UITestOverridesDebugView()
             }),
             .view(title: "ContentScope Experiments", { _ in
@@ -264,7 +265,7 @@ extension DebugScreensViewModel {
             .controller(title: "Keychain Items", { _ in
                 KeychainItemsDebugViewController()
             }),
-            .controller(title: "Autofill", { d in
+            .controller(title: "Autofill", accessibilityIdentifier: "Debug.Screen.Autofill", { d in
                 AutofillDebugViewController(keyValueStore: d.keyValueStore)
             }),
             .controller(title: "Logging", { _ in

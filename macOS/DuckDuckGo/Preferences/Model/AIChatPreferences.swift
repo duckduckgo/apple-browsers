@@ -173,6 +173,11 @@ final class AIChatPreferences: ObservableObject {
         aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
     }
 
+    // Read on each render so a flag change shows the next time the pane appears.
+    var isNativeSettingsLayout: Bool {
+        featureFlagger.isFeatureOn(.aiChatNativeSettings)
+    }
+
     var shouldShowSelectionToolsToggles: Bool {
         featureFlagger.isFeatureOn(.aiChatSelectionTools) && shouldShowAIFeatures
     }
@@ -260,10 +265,6 @@ final class AIChatPreferences: ObservableObject {
     /// The separate "Show sidebar button" option only applies to the two-part split control.
     var shouldShowSidebarButtonVisibilityOption: Bool {
         shouldShowTabBarButtonVisibilityOptions && !isMenuButtonLayout
-    }
-
-    var tabBarButtonVisibilityLabel: String {
-        isMenuButtonLayout ? UserText.aiChatShowAskDuckAIButtonInTabBarLabel : UserText.aiChatShowDuckAIButtonInTabBarLabel
     }
 
     var automaticallySendPageContentLabel: String {

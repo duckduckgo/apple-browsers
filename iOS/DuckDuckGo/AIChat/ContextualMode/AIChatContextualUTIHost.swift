@@ -19,6 +19,7 @@
 
 import AIChat
 import Combine
+import PrivacyConfig
 import UIKit
 import os.log
 
@@ -97,7 +98,8 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         floatingUIManager: FloatingUIManaging = FloatingUIManager(isFloatingUIFeatureEnabled: false),
         tabAttachmentSource: MultiTabAttachmentSource? = nil,
         duckAIWideEventInstrumentation: DuckAIWideEventInstrumentation? = nil,
-        isCurrentPageAttachInProgress: @escaping () -> Bool = { false }
+        isCurrentPageAttachInProgress: @escaping () -> Bool = { false },
+        featureFlagger: FeatureFlagger
     ) {
         let isFloatingInputAvailable = floatingInputFeature.isAvailable
         self.hasActiveChat = hasActiveChat
@@ -126,6 +128,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
             placesAttachmentsAboveInput: isFloatingInputAvailable,
             usageLimitsStore: usageLimitsStore,
             userDefaultModelStorage: userDefaultModelStorage,
+            featureFlagger: featureFlagger,
             floatingUIManager: floatingUIManager
         )
         self.chipViewModel = UnifiedToggleInputPageContextChipViewModel(
@@ -246,6 +249,19 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.attachmentCount
     }
 
+    var singleImageAttachmentID: UUID? {
+        coordinator.singleImageAttachmentID
+    }
+
+    var canEditAttachedImage: Bool {
+        coordinator.canEditAttachedImage
+    }
+
+    var onModelsUpdated: (() -> Void)? {
+        get { coordinator.onModelsUpdated }
+        set { coordinator.onModelsUpdated = newValue }
+    }
+
     var hasAttachedTabs: Bool {
         coordinator.hasAttachedTabs
     }
@@ -270,6 +286,20 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
 
     func clearRejectionBanner() {
         coordinator.clearRejectionBanner()
+    }
+
+    /// Footer errors only; a no-op while the flag is off.
+    func showPageReadError(_ failure: PageContextAttachFailure) {
+        coordinator.showPageReadError(failure)
+    }
+
+    /// Footer errors only; a no-op while the flag is off.
+    func setPageTooLargeErrorShown(_ shown: Bool) {
+        coordinator.setPageTooLargeErrorShown(shown)
+    }
+
+    var attachmentErrorMessage: String? {
+        coordinator.attachmentErrorMessage
     }
 
     private func takeTabAttachmentRequest() -> MultiTabAttachmentRequest? {
@@ -609,6 +639,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
 
     func submitQuickActionPrompt(_ prompt: String) {
         coordinator.submitProgrammatic(text: prompt)
+    }
+
+    func prepareImageEdit(attachmentID: UUID) {
+        coordinator.prepareImageEdit(attachmentID: attachmentID)
     }
 
     func submitSuggestedPrompt(_ prompt: String) {

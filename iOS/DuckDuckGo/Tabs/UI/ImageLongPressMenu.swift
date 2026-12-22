@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import Common
 import DesignResourcesKitIcons
 import ImageIO
 import os.log

@@ -22,7 +22,8 @@ import SwiftUI
 import WebKit
 import UserScript
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppTelemetry
 
 struct HeadlessWebView: UIViewRepresentable {
     weak var userScript: UserScriptMessaging?
@@ -91,7 +92,7 @@ struct HeadlessWebView: UIViewRepresentable {
             do {
                 let contentScopeUserScript = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
                                                                     properties: sourceProvider.contentScopeProperties,
-                                                                    privacyConfigurationJSONGenerator: ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger, privacyConfigurationManager: sourceProvider.privacyConfigurationManager))
+                                                                    privacyConfigurationJSONGenerator: ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: sourceProvider.privacyConfigurationManager))
                 userContentController.addUserScript(contentScopeUserScript.makeWKUserScriptSync())
             } catch {
                 if let error = error as? UserScriptError {

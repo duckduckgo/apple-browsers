@@ -21,7 +21,7 @@ import WebKit
 import WKAbstractions
 import WideEvent
 
-@testable import Core
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 
 class MockWebsiteDataManager: WebsiteDataManaging {

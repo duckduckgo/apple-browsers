@@ -22,7 +22,7 @@ import Common
 import FoundationExtensions
 import PrivacyConfig
 import SpecialErrorPages
-import Core
+import AppTelemetry
 import PixelKit
 
 protocol SSLSpecialErrorPageNavigationHandling {

@@ -18,7 +18,6 @@
 //
 
 import PrivacyConfig
-import Core
 import Combine
 import FeatureFlags_iOS
 
@@ -28,6 +27,9 @@ final class MockFeatureFlagger: FeatureFlagger {
     var localOverrides: FeatureFlagLocalOverriding?
 
     var enabledFeatureFlags: [FeatureFlag] = []
+
+    /// Cohorts `resolveCohort(for:allowOverride:)` returns, by flag.
+    var resolvedCohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
 
     private let updatesSubject = PassthroughSubject<Void, Never>()
 
@@ -75,7 +77,8 @@ final class MockFeatureFlagger: FeatureFlagger {
 
     func resolveCohort<Flag>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? where Flag: FeatureFlagDescribing {
         didCallResolveCohort = true
-        return nil
+        guard let flag = featureFlag as? FeatureFlag else { return nil }
+        return resolvedCohorts[flag]
     }
 
     /// Cohorts `assignedCohort(for:allowOverride:)` returns, by flag.

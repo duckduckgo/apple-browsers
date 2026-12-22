@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Combine
 import AIChat
-import Core
+import AppTelemetry
 import PixelKit
 
 final class NewAddressBarPickerViewModel: ObservableObject {

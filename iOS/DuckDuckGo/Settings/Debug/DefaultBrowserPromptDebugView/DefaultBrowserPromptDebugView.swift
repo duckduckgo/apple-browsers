@@ -21,7 +21,10 @@ import SwiftUI
 import Persistence
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import BrowserPrivacy
+import BrowserUtilities
+import InstallStatistics
 import PrivacyConfig
 import SetDefaultBrowserCore
 import class UIKit.UIApplication

@@ -23,7 +23,8 @@ from xml.parsers.expat import ExpatError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'translation-pr-checks'))
 from check_marker_consistency import marker_issues
-from translation_rules import SPECIFIER_TYPES, link_problem, placeholder_problem, specifiers, tag_problem
+from translation_rules import (SPECIFIER_TYPES, argument_problem, bind_substitutions, binding_problem, declared_argument,
+                               link_problem, placeholder_problem, specifier_problem, specifiers, tag_problem)
 from localization_utils import get_merge_base
 
 LOCALIZATION_EXTENSIONS = ('.strings', '.stringsdict', '.xcstrings')
@@ -92,20 +93,6 @@ def variable_positions(path: Path_, english: Dict[Path_, str]) -> Set[int]:
     return next((positions for value in english.values() if (positions := specifiers(value)[1].get(variable))), {1})
 
 
-def binding_problem(translation: str, english: List[str], first_position: int = 1) -> Optional[str]:
-    """Describe a plural variable the translation binds to an argument that English doesn't bind it to."""
-    english_variables: Dict[str, Set[int]] = {}
-    for value in english:
-        for variable, positions in specifiers(value, first_position)[1].items():
-            english_variables.setdefault(variable, set()).update(positions)
-    for variable, positions in sorted(specifiers(translation, first_position)[1].items()):
-        extra = positions - english_variables.get(variable, positions)
-        if extra:
-            english_positions = ' or '.join(str(position) for position in sorted(english_variables[variable]))
-            return f"Plural variable {variable} is argument {min(extra)}, English has {english_positions}"
-    return None
-
-
 def english_counterparts(path: Path_, english: Dict[Path_, str]) -> Tuple[List[str], str]:
     """Return the English to compare a translation's specifiers with and its markers with. A plural variant is
     compared with each English variant of the same plural, and its markers with the same or the 'other' variant."""
@@ -169,21 +156,6 @@ def parse_stringsdict(content: Optional[str]) -> Dict[Path_, str]:
     return leaves(data)
 
 
-def bind_substitutions(value: str, localization: dict) -> str:
-    """Number each unnumbered substitution in an xcstrings value with its argNum, which binds it to its argument
-    whatever its order in the text: `%#@total@` with argNum 2 becomes `%2$#@total@`."""
-    substitutions = localization.get('substitutions')
-    if not isinstance(substitutions, dict):
-        return value
-    def bind(match: re.Match) -> str:
-        if match[0] == '%%':
-            return match[0]
-        substitution = substitutions.get(match[1])
-        argument = substitution.get('argNum') if isinstance(substitution, dict) else None
-        return f'%{argument}$#@{match[1]}@' if isinstance(argument, int) else match[0]
-    return re.sub(r'%%|%#@(\w+)@', bind, value)
-
-
 def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple[str, str], Dict[Path_, str]]]:
     """Return the keys and {(key, locale): {path: value}} for every translated value, English included, or nothing for
     a file that doesn't exist. Raises ValueError when the content isn't a string catalog."""
@@ -201,9 +173,23 @@ def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple
         for locale, localization in localizations.items():
             values = {path: bind_substitutions(value, localization) for path, value in leaves(localization).items()
                       if path[-1] == 'value'}
+            substitutions = localization.get('substitutions') if isinstance(localization, dict) else None
+            for name, substitution in (substitutions.items() if isinstance(substitutions, dict) else []):
+                if isinstance(substitution, dict):
+                    values[('substitutions', name, 'argNum')] = str(substitution.get('argNum'))
+                    values[('substitutions', name, 'formatSpecifier')] = str(substitution.get('formatSpecifier', 'd'))
             if values:
                 translations[(key, locale)] = values
     return set(strings), translations
+
+
+def xcstrings_states(content: Optional[str]) -> Dict[Tuple[str, str], Dict[Path_, str]]:
+    """The state of every translated value of a string catalog, by (key, locale) and the value's path."""
+    strings = json.loads(content).get('strings', {}) if content else {}
+    return {(key, locale): {path[:-1] + ('value',): state for path, state in leaves(localization).items()
+                            if path[-1] == 'state'}
+            for key, entry in strings.items() if isinstance(entry, dict)
+            for locale, localization in entry.get('localizations', {}).items()}
 
 
 def check_value(file: str, key: str, locale: str, path: Path_, translation: str, previous: Optional[str],
@@ -213,6 +199,19 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
         return []
     def finding(needs_fix: bool, problem: str) -> Finding:
         return Finding(needs_fix, problem, file, key, locale, translation, english_text)
+
+    if len(path) == 3 and path[0] == 'substitutions' and path[2] in ('argNum', 'formatSpecifier'):
+        english_value = english.get(path)
+        if english_value is None:
+            return []
+        check_field = argument_problem if path[2] == 'argNum' else specifier_problem
+        problem = check_field(path[1], translation, english_value)
+        return [Finding(True, problem, file, key, locale, translation, english_value)] if problem else []
+    if path[:1] == ('substitutions',) and is_plural(path):
+        argument = english.get(('substitutions', path[1], 'argNum'), '')
+        declared = declared_argument(int(argument) if argument.isdigit() else None,
+                                     english.get(('substitutions', path[1], 'formatSpecifier')))
+        english_specifiers = english_specifiers + [declared] if declared else english_specifiers
 
     if path[-1] == 'NSStringFormatValueTypeKey':
         return [] if not english_text or value_type(translation) == value_type(english_text) else [finding(True, 'Plural value type differs from English')]
@@ -305,8 +304,10 @@ def check_xcstrings_file(path: str, read_head: Reader, read_base: Reader) -> Lis
         return [Finding(True, "File doesn't parse", path, '', '')]
     try:
         _, previous = xcstrings_translations(read_base(path))
+        previous_states = xcstrings_states(read_base(path))
     except ValueError:
-        previous = {}
+        previous, previous_states = {}, {}
+    states = xcstrings_states(read_head(path))
 
     findings = []
     if read_base(path) is not None:
@@ -316,9 +317,16 @@ def check_xcstrings_file(path: str, read_head: Reader, read_base: Reader) -> Lis
         if locale == 'en':
             continue
         english = previous.get((key, 'en')) or current.get((key, 'en')) or {('stringUnit', 'value'): key}
+        rebound = {path[1] for path, value in values.items() if len(path) == 3 and path[0] == 'substitutions'
+                   and path[2] in ('argNum', 'formatSpecifier') and previous.get((key, locale), {}).get(path) != value}
+        approved = {value_path for value_path, state in states.get((key, locale), {}).items()
+                    if state == 'translated' and previous_states.get((key, locale), {}).get(value_path) not in (None, 'translated')}
+        if approved or any(previous.get((key, locale), {}).get(value_path) != value for value_path, value in values.items()):
+            rebound |= {value_path[1] for value_path in values if value_path[:1] == ('substitutions',)}
         for value_path, translation in values.items():
             before = previous.get((key, locale), {}).get(value_path)
-            if before != translation:
+            if before != translation or value_path in approved \
+                    or (value_path[:1] == ('substitutions',) and value_path[1] in rebound):
                 findings.extend(check_value(path, key, locale, value_path, translation, before, english))
     for key, locale in previous:
         if locale != 'en' and key in keys and (key, locale) not in current:

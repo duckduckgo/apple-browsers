@@ -21,7 +21,6 @@ import Foundation
 import Bookmarks
 import DDGSync
 import Persistence
-import Core
 @testable import DuckDuckGo
 
 class MockFavoriteDisplayModeStorage: FavoritesDisplayModeStoring {

@@ -225,6 +225,19 @@
                 }
             }
         },
+        "onboardingReinstallerQuickSetup": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "set_as_default_on": {
+                    "description": "Treatment only: the Quick Setup default browser row showed On when the user tapped Start Browsing, on D0-7",
+                    "enum": ["1"]
+                },
+                "set_as_default_search": {
+                    "description": "Treatment only: search retention (searches and Duck.ai prompts) on D1-3 and D5-7, sent only by users whose default browser row showed On at Start Browsing",
+                    "enum": ["1"]
+                }
+            }
+        },
         "blankFrameOptimizations": {
             "cohorts": ["control", "treatment"],
             "metrics": {

@@ -19,6 +19,7 @@
 import AIChat
 import DuckAiDataStore
 import Foundation
+@_spi(Testing) import Persistence
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -30,7 +31,7 @@ final class DuckAiSettingsTests {
     private var isNativeStorageEnabled = true
     private var alertAnswers: [Bool] = []
     private var alertCount = 0
-    private var consentOpenCount = 0
+    private let keyValueStore = InMemoryThrowingKeyValueStore()
     private var didDeleteAllChats = false
 
     private func makeModel(storage: DuckAiNativeStorageHandling?) -> DuckAiSettingsModel {
@@ -38,7 +39,7 @@ final class DuckAiSettingsTests {
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage,
                                                                    isNativeStorageEnabled: { [unowned self] in isNativeStorageEnabled }),
                                         deleteAllChats: { [unowned self] in didDeleteAllChats = true },
-                                        openDuckAiForConsent: { [unowned self] in consentOpenCount += 1 },
+                                        keyValueStore: keyValueStore,
                                         confirmDisableChatHistory: { [unowned self] in
             alertCount += 1
             return alertAnswers.removeFirst()
@@ -113,7 +114,7 @@ final class DuckAiSettingsTests {
     func rowsHiddenUntilEntriesMigrationDone() throws {
         let model = DuckAiSettingsModel(store: DuckAiSettingsStore(storage: storage, isNativeStorageEnabled: { true }),
                                         deleteAllChats: {},
-                                        openDuckAiForConsent: {})
+                                        keyValueStore: keyValueStore)
         model.reload()
         model.setApproximateLocationOn(true)
 
@@ -275,17 +276,40 @@ final class DuckAiSettingsTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Checking a consent row opens Duck.ai for consent and writes nothing",
+    @Test("Once a consent value was read, an absent one shows the row checked, also after a relaunch",
           .timeLimit(.minutes(1)),
-          arguments: ConsentRow.allCases)
-    func checkingConsentOpensDuckAi(row: ConsentRow) throws {
+          arguments: ConsentRow.allCases, ["true", "false"])
+    func absentConsentAfterAnAnswerShowsChecked(row: ConsentRow, stored: String) throws {
+        try storage.putEntry(key: row.key, value: stored)
+        _ = makeModel(storage: storage)
+        try storage.deleteEntry(key: row.key)
+
+        let model = makeModel(storage: storage)
+
+        #expect(row.consent(in: model) == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Checking a consent row again deletes the entry and leaves it checked", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func checkingConsentDeletesEntry(row: ConsentRow) throws {
         try storage.putEntry(key: row.key, value: "false")
         let model = makeModel(storage: storage)
 
         row.setOn(true, in: model)
 
-        #expect(consentOpenCount == 1)
-        #expect(row.consent(in: model) == false)
+        #expect(row.consent(in: model) == true)
+        #expect(try storage.getEntry(key: row.key) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("If native storage turns off while the page is open, checking a consent row deletes nothing", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func checkingConsentWithStorageOffDeletesNothing(row: ConsentRow) throws {
+        try storage.putEntry(key: row.key, value: "false")
+        let model = makeModel(storage: storage)
+        isNativeStorageEnabled = false
+
+        row.setOn(true, in: model)
+
         #expect(try storage.getEntry(key: row.key) as? String == "false")
     }
 

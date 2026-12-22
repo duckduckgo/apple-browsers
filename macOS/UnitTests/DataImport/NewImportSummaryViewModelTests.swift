@@ -46,7 +46,7 @@ final class NewImportSummaryViewModelTests: XCTestCase {
         )
         mockPinningManager = MockPinningManager()
         decider = MockPasswordManagerPromoOfferDecider()
-        extensionsPromo = ExtensionsPromoDelegate(decider: decider, offersDiscovery: false, offerChanges: Empty().eraseToAnyPublisher())
+        extensionsPromo = ExtensionsPromoDelegate(decider: decider, offersDiscovery: false, offerChanges: Empty().eraseToAnyPublisher(), source: .importSummary)
     }
 
     override func tearDown() {

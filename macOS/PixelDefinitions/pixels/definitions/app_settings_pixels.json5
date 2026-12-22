@@ -70,6 +70,13 @@
         "suffixes": ["daily"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
+    "m_mac_browser_menu_extensions": {
+        "description": "Fires when the user clicks the Extensions item in the browser overflow menu. Sent once a day.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
     "m_mac_settings_auto-clear_on": {
         "description": "Fires once per day when the user has the Burn-On-Exit (auto-clear data on quit) setting enabled.",
         "owners": ["alessandroboron"],

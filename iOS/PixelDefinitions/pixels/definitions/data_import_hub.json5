@@ -816,9 +816,9 @@
         "parameters": ["appVersion"]
     },
     "import_hub_credential_exchange_activity_received": {
-        "description": "Fired when DDG receives a credential-exchange hand-off activity",
+        "description": "Fired when DDG receives a credential-exchange hand-off activity. Uses the 'other' trigger because the action that causes it happens in another app",
         "owners": ["amddg44"],
-        "triggers": ["feature_lifecycle"],
+        "triggers": ["other"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",

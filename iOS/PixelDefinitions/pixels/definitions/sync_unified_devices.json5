@@ -9,7 +9,7 @@
     "sync_unified_devices_own_row_resolved_legacy": {
         "description": "Own device row fell back to legacy encrypted fields while unified reads are enabled",
         "owners": ["amddg44"],
-        "triggers": ["feature_lifecycle"],
+        "triggers": ["feature_lifecycle", "exception"],
         "suffixes": ["daily", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -24,7 +24,7 @@
     "sync_unified_devices_own_row_resolved_placeholder": {
         "description": "Own device row fell back to a placeholder while unified reads are enabled",
         "owners": ["amddg44"],
-        "triggers": ["feature_lifecycle"],
+        "triggers": ["feature_lifecycle", "exception"],
         "suffixes": ["daily", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -76,7 +76,7 @@
     "sync_unified_devices_other_row_resolved_placeholder": {
         "description": "At least one other device row in a credential category resolved to a placeholder",
         "owners": ["amddg44"],
-        "triggers": ["feature_lifecycle"],
+        "triggers": ["feature_lifecycle", "exception"],
         "suffixes": ["daily", "platform", "form_factor"],
         "parameters": [
             "appVersion",

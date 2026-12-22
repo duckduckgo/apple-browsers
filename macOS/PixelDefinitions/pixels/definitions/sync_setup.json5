@@ -301,7 +301,7 @@
     "sync_setup_ended_successful_mac": {
         "description": "Fired when Sync setup completes successfully.",
         "owners": ["amddg44"],
-        "triggers": ["feature_lifecycle"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
         "parameters": [
             "appVersion",
             "pixelSource",

@@ -152,6 +152,9 @@ final class DuckAiSettingsModel: ObservableObject {
         self.confirmDisableChatHistory = confirmDisableChatHistory
     }
 
+    /// Duck.ai's import writes into Chat History, so the row has no use while it is off.
+    var showsImportChats: Bool { isChatHistoryOn }
+
     /// Called each time the page appears, so a change made in Duck.ai shows there.
     func reload() {
         isAvailable = store.isAvailable

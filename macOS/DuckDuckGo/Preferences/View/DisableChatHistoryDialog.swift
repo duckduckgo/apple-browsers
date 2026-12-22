@@ -43,7 +43,7 @@ struct DisableChatHistoryDialog: ModalView {
                     .multilineTextAlignment(.center)
                     .fixMultilineScrollableText()
                     .font(.system(size: 13))
-                    .foregroundColor(Color(designSystemColor: .textSecondary))
+                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: themeManager.designColorPalette))
             }
             .padding(.bottom, 8)
 
@@ -54,7 +54,7 @@ struct DisableChatHistoryDialog: ModalView {
                 } label: {
                     Text(UserText.aiChatDisableChatHistoryConfirmationButton)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 28)
+                        .frame(height: 24)
                 }
                 .buttonStyle(DestructiveActionButtonStyle(enabled: true, topPadding: 0, bottomPadding: 0, pillShape: true))
 
@@ -63,13 +63,13 @@ struct DisableChatHistoryDialog: ModalView {
                 } label: {
                     Text(UserText.cancel)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 28)
+                        .frame(height: 24)
                 }
                 .buttonStyle(StandardButtonStyle(topPadding: 0, bottomPadding: 0, pillShape: true))
                 .keyboardShortcut(.cancelAction)
             }
         }
-        .padding(20)
+        .padding(16)
         .frame(width: 260)
         .background(Color(designSystemColor: .surfaceSecondary, palette: themeManager.designColorPalette))
     }

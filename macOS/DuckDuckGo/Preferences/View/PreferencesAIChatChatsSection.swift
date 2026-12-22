@@ -20,8 +20,25 @@ import PreferencesUI_macOS
 import SwiftUI
 
 struct AIChatChatsSection: View {
+    @ObservedObject var settings: DuckAiSettingsModel
 
     var body: some View {
-        PreferencePaneSection(UserText.aiChatChatsSectionTitle) {}
+        if settings.isAvailable {
+            PreferencePaneSection(UserText.aiChatChatsSectionTitle, spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ToggleMenuItem(UserText.aiChatFollowUpSuggestions,
+                                   isOn: Binding(get: { settings.isFollowUpSuggestionsOn },
+                                                 set: settings.setFollowUpSuggestionsOn))
+                    .accessibilityIdentifier("Preferences.AIChat.followUpSuggestionsToggle")
+                    TextMenuItemCaption(UserText.aiChatFollowUpSuggestionsCaption)
+                        .padding(.leading, 20)
+                }
+
+                ToggleMenuItem(UserText.aiChatChatHistory,
+                               isOn: Binding(get: { settings.isChatHistoryOn },
+                                             set: { isOn in Task { await settings.setChatHistoryOn(isOn) } }))
+                .accessibilityIdentifier("Preferences.AIChat.chatHistoryToggle")
+            }
+        }
     }
 }

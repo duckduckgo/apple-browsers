@@ -150481,6 +150481,18 @@
         }
       }
     },
+    "duckai.suggestion.edit-image.label" : {
+      "comment" : "Suggested action chip: prepare the input to edit the attached image",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a new version of this image"
+          }
+        }
+      }
+    },
     "duckai.suggestion.event-details.label" : {
       "comment" : "Suggested prompt chip: event details",
       "extractionState" : "extracted_with_value",
@@ -205224,6 +205236,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yanıtla..."
+          }
+        }
+      }
+    },
+    "input.field.placeholder.duckai.imageEdit" : {
+      "comment" : "Placeholder text when the user has selected the suggestion to edit an attached image",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe the change you want"
           }
         }
       }
@@ -289047,168 +289071,6 @@
         }
       }
     },
-    "scoped.fire.confirmation.delete.this.chat.description" : {
-      "comment" : "Description explaining what that Delete All action does not delete chats.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Изтриване на всички“ няма да изтрие историята на чатовете в Duck.ai."
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Příkaz „Smazat vše“ nesmaže tvoji historii chatu na Duck.ai."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Slet alle\" sletter ikke din Duck.ai-chathistorik."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit „Alle löschen“ wird dein Duck.ai-Chatverlauf nicht gelöscht."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Η επιλογή «Διαγραφή όλων» δεν θα διαγράψει το ιστορικό συνομιλιών σας στο Duck.ai."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "\"Delete All\" will not delete your Duck.ai chat history."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Eliminar todo» no borrará tu historial de chat de Duck.ai."
-          }
-        },
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Kustuta kõik” ei kustuta su Duck.ai vestlusajalugu."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Poista kaikki\" ei poista Duck.ai-keskusteluhistoriaasi."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« Tout supprimer » ne supprimera pas l'historique de vos discussions Duck.ai."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Izbriši sve\" neće izbrisati tvoju Duck.ai povijest čavrljanja."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Az „Összes törlése” lehetőség választása esetén a Duck.ai csevegési előzményei nem törlődnek."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Elimina tutto\" non elimina la cronologia chat di Duck.ai."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「すべて削除」はDuck.aiのチャット履歴を削除しません。"
-          }
-        },
-        "lt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Ištrinti viską“ neištrins tavo „Duck.ai“ pokalbių istorijos."
-          }
-        },
-        "lv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Dzēst visu\" neizdzēsīs tavu Duck.ai tērzēšanas vēsturi."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Slett alt» sletter ikke Duck.ai-chattehistorikken din."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als je 'Alles verwijderen' kiest, wordt je Duck.ai-chatgeschiedenis niet verwijderd."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opcja „Usuń wszystkie” nie usunie Twojej historii czatów Duck.ai."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Apagar tudo” não apagará o histórico de conversas do Duck.ai."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Șterge tot” nu va șterge istoricul chaturilor tale Duck.ai."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Функция «Удалить все» не стирает историю чатов с Duck.ai."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Možnosť „Odstrániť všetko“ neodstráni tvoju históriu četu na Duck.ai."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "»Izbriši vse« ne bo izbrisalo vaše zgodovine klepetov na Duck.ai."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din Duck.ai-chatthistorik raderas inte om du väljer Radera alla."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Tümünü Sil\" seçeneği Duck.ai sohbet geçmişini silmeyecek."
-          }
-        }
-      }
-    },
     "scoped.fire.confirmation.delete.this.tab.button" : {
       "comment" : "Button to delete only the current tab in scoped fire confirmation dialog",
       "extractionState" : "extracted_with_value",
@@ -307275,168 +307137,6 @@
         }
       }
     },
-    "settings.clear.aichat.history.footer" : {
-      "comment" : "Settings screen footer text explaining that Fire Button also clears AI chat history",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button ще изтрие също и историята на Duck.ai, включително закачените чатове."
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tlačítko Fire Button taky smaže historii Duck.ai, včetně připnutých chatů."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button sletter også Duck.ai-historik, inklusive fastgjorte chats."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Fire Button löscht auch den Verlauf von Duck.ai, einschließlich angehefteter Chats."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Το Fire Button θα διαγράψει επίσης το ιστορικό του Duck.ai, συμπεριλαμβανομένων των καρφιτσωμένων συνομιλιών."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Fire Button will also delete Duck.ai history, including pinned chats."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button también eliminará el historial de Duck.ai, incluidos los chats anclados."
-          }
-        },
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button kustutab ka Duck.ai ajaloo, sealhulgas kinnitatud vestlused."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button poistaa myös Duck.ai-historian, mukaan lukien kiinnitetyt keskustelut."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le Fire Button supprimera également l'historique de Duck.ai, y compris les discussions épinglées."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button će također izbrisati povijest Duck.ai, uključujući prikvačene razgovore."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A Fire Button a Duck.ai-előzményeket is törli, a rögzített csevegéseket is beleértve."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button eliminerà anche la cronologia di Duck.ai, incluse le chat fissate."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Buttonを使用すると、ピン留めされたチャットを含む Duck.ai の履歴も削除します。"
-          }
-        },
-        "lt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Fire Button“ taip pat ištrins „Duck.ai“ istoriją, įskaitant prisegtus pokalbius."
-          }
-        },
-        "lv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button izdzēsīs arī Duck.ai vēsturi, ieskaitot piespraustās tērzēšanas."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button sletter også Duck.ai-historikken, inkludert festede chatter."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button verwijdert ook de Duck.ai-geschiedenis, inclusief vastgepinde chats."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przycisk Fire Button usunie także historię Duck.ai, w tym przypięte czaty."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Fire Button também elimina o histórico do Duck.ai, incluindo os chats fixados."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button va șterge și istoricul Duck.ai, inclusiv chaturile fixate."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажатие кнопки Fire Button также сотрет историю Duck.ai, включая закрепленные чаты."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button tiež vymaže históriu Duck.ai vrátane pripnutých rozhovorov."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button bo izbrisal tudi zgodovino Duck.ai, vključno s pripetimi klepeti."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button raderar också Duck.ai-historik, inklusive fästa chattar."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fire Button, sabitlenmiş sohbetler dahil olmak üzere Duck.ai geçmişini de silecektir."
-          }
-        }
-      }
-    },
     "settings.clear.browsing.data" : {
       "comment" : "Button to clear browsing data",
       "extractionState" : "extracted_with_value",
@@ -310835,168 +310535,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık olduğunda, Fire Button'da Tümünü Sil'i seçmek, sabitlenmiş sohbetler dahil Duck.ai sohbetlerini de siler."
-          }
-        }
-      }
-    },
-    "settings.delete.duckai.chats" : {
-      "comment" : "Settings screen cell text for option to delete Duck.ai chats when using scoped fire",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Изтриване на чатове с Duck.ai"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mazání chatů Duck.ai"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slet Duck.ai-chats"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck.ai-Chats löschen"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Διαγραφή συνομιλιών Duck.ai"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Delete Duck.ai Chats"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elimina los chats de Duck.ai"
-          }
-        },
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kustuta Duck.ai vestlused"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poista Duck.ai-keskustelut"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer les chats Duck.ai"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Izbriši Duck.ai čavrljanja"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck.ai csevegések törlése"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elimina le chat di Duck.ai"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck.aiのチャットを削除"
-          }
-        },
-        "lt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ištrinti „Duck.ai“ pokalbius"
-          }
-        },
-        "lv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dzēst Duck.ai tērzēšanas sarunas"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slett Duck.ai-chatter"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck.ai-chats verwijderen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usuń czaty Duck.ai"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar as conversas do Duck.ai"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Șterge chaturile Duck.ai"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить чаты Duck.ai"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odstrániť chaty Duck.ai"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Izbriši klepete Duck.ai"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta bort Duck.ai-chattar"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck.ai Sohbetlerini Sil"
           }
         }
       }

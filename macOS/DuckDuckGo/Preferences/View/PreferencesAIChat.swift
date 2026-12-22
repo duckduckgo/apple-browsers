@@ -51,6 +51,9 @@ extension Preferences {
             }
             .onAppear {
                 model.observeLocalModelAvailability()
+                if model.isNativeSettingsLayout {
+                    model.duckAiSettings.reload()
+                }
             }
         }
 
@@ -66,8 +69,8 @@ extension Preferences {
                 HideAIImagesRow(model: model)
 
                 Group {
-                    AIChatChatsSection()
-                    AIChatModelsSection(model: model)
+                    AIChatChatsSection(settings: model.duckAiSettings)
+                    AIChatModelsSection(model: model, settings: model.duckAiSettings)
                     if let usage = usageModel.usage {
                         AIChatUsageSection(usage: usage)
                     }
@@ -75,7 +78,7 @@ extension Preferences {
                         TextMenuItemCaption(UserText.aiChatShortcutsSectionCaption)
                         AIChatShortcutToggles(model: model, labels: .short)
                     }
-                    PreferencesBrowserToolPermissionsView()
+                    BrowserAccessSection()
                 }
                 .visibility(model.shouldShowAIFeatures ? .visible : .gone)
 

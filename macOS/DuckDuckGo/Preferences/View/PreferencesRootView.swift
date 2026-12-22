@@ -278,6 +278,7 @@ enum Preferences {
                     AboutView(model: model.aboutPreferences)
                 case .aiChat:
                     AIChatView(model: model.aiChatPreferences, subscriptionManager: subscriptionManager)
+                        .environmentObject(model)
                 }
             }
             .frame(maxWidth: Const.paneContentWidth, maxHeight: .infinity, alignment: .topLeading)

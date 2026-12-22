@@ -42,6 +42,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
     private var mockSubscriptionManager: SubscriptionManagerMock!
     private var pixelFiringMock: PixelKitMock!
     private var mockFeatureFlagger: MockFeatureFlagger!
+    private var mockAIChatFlagger: MockFeatureFlagger!
     private var mockPrivacyConfigurationManager: MockPrivacyConfigurationManager!
     private var mockSyncService: MockDDGSyncing!
     private var mockVPNGatekeeper: DefaultVPNFeatureGatekeeper!
@@ -54,11 +55,12 @@ final class PreferencesSidebarModelTests: XCTestCase {
         testNotificationCenter = NotificationCenter()
         mockDefaultBrowserPreferences = DefaultBrowserPreferences(defaultBrowserProvider: DefaultBrowserProviderMock())
         mockSubscriptionManager = SubscriptionManagerMock()
+        mockAIChatFlagger = MockFeatureFlagger(featuresStub: [:])
         mockAIChatPreferences = AIChatPreferences(
             storage: MockAIChatPreferencesStorage(),
             aiChatMenuConfiguration: MockAIChatConfig(),
             windowControllersManager: WindowControllersManagerMock(),
-            featureFlagger: MockFeatureFlagger()
+            featureFlagger: mockAIChatFlagger
         )
         mockWinBackOfferVisibilityManager = MockWinBackOfferVisibilityManager()
         let startedAt = Date().startOfDay
@@ -99,6 +101,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
         mockSyncService = nil
         mockVPNGatekeeper = nil
         mockAIChatPreferences = nil
+        mockAIChatFlagger = nil
         mockWinBackOfferVisibilityManager = nil
         cancellables.removeAll()
         try super.tearDownWithError()
@@ -625,6 +628,22 @@ final class PreferencesSidebarModelTests: XCTestCase {
                 subscriptionState: state
             )
         })
+    }
+
+    func testWhenBrowserToolPermissionsDestinationThenWindowOpensOnlyWithNativeSettingsFlag() {
+        let model = PreferencesSidebarModel(loadSections: PreferencesSection.defaultSections(
+            includingDuckPlayer: false, includingSync: false, includingAIChat: true, includingYouTubeAdBlocking: false,
+            includingWebsitePermissions: false, includingExtensions: false, subscriptionState: PreferencesSidebarSubscriptionState()))
+
+        model.navigate(to: PreferencesDestination.browserToolPermissions)
+        XCTAssertFalse(model.isBrowserAccessWindowPresented)
+        XCTAssertEqual(model.scrollTarget, .browserToolPermissions)
+
+        mockAIChatFlagger.featuresStub = [FeatureFlag.aiChatNativeSettings.rawValue: true]
+        model.resetScrollRequest()
+        model.navigate(to: PreferencesDestination.browserToolPermissions)
+        XCTAssertTrue(model.isBrowserAccessWindowPresented)
+        XCTAssertNil(model.scrollTarget)
     }
 
     func testModelReloadsSectionsWhenRefreshSectionsCalled() async throws {

@@ -290,15 +290,6 @@ extension AutoconsentUserScript {
         return isEnabled
     }
 
-    static let defaultHeuristicPopupSearchTimeout = 100
-
-    static func heuristicPopupSearchTimeout(from settings: PrivacyConfigurationData.PrivacyFeature.FeatureSettings) -> Int {
-        guard let timeout = settings["heuristicPopupSearchTimeout"] as? Int, timeout > 0 else {
-            return defaultHeuristicPopupSearchTimeout
-        }
-        return timeout
-    }
-
     @MainActor
     private func heuristicModeValue() -> String {
         if !(consentHeuristicEnabled ?? false) {
@@ -405,17 +396,12 @@ extension AutoconsentUserScript {
                 "enabled": true,
                 "autoAction": autoAction,
                 "disabledCmps": disabledCMPs,
-                "enablePrehide": true,
-                "enableCosmeticRules": true,
-                "detectRetries": 20,
                 "isMainWorld": false,
-                "enableHeuristicDetection": true,
                 "heuristicMode": consentHeuristicMode ?? "off",
                 "enableHeuristicHitTest": featureFlagger.isFeatureOn(.heuristicHitTest),
                 "enablePopupMutationObserver": featureFlagger.isFeatureOn(.popupMutationObserver),
-                "heuristicPopupSearchTimeout": Self.heuristicPopupSearchTimeout(from: remoteConfig),
-                // compactRuleList is already sent as rules.compact
-                "remoteSettings": remoteConfig.filter { $0.key != "compactRuleList" }
+                // Used for the config keys that are not set above. compactRuleList is already sent as rules.compact.
+                "remoteDefaults": remoteConfig.filter { $0.key != "compactRuleList" }
             ] as [String: Any?]
         ] as [String: Any?]
 

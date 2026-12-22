@@ -170,33 +170,15 @@ class AutoconsentMessageProtocolTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenHeuristicPopupSearchTimeoutIsSetThenInitConfigurationPassesIt() {
-        config.featureSettings = ["heuristicPopupSearchTimeout": 250]
+    func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemAsDefaultsWithoutCompactRuleList() {
+        config.featureSettings = ["heuristicPopupSearchTimeout": 250, "someFutureKey": true, "compactRuleList": ["v": 1]]
 
         let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-        XCTAssertEqual(initConfig?["heuristicPopupSearchTimeout"] as? Int, 250)
-    }
-
-    @MainActor
-    func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemWithoutCompactRuleList() {
-        config.featureSettings = ["detectMultipleCmps": true, "someFutureKey": 1, "compactRuleList": ["v": 1]]
-
-        let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-        let remoteSettings = initConfig?["remoteSettings"] as? [String: Any]
-        XCTAssertEqual(remoteSettings?["detectMultipleCmps"] as? Bool, true)
-        XCTAssertEqual(remoteSettings?["someFutureKey"] as? Int, 1)
-        XCTAssertNil(remoteSettings?["compactRuleList"])
-    }
-
-    @MainActor
-    func testWhenHeuristicPopupSearchTimeoutIsMissingOrInvalidThenInitConfigurationUsesTheDefault() {
-        let invalidSettings: [[String: Any]] = [[:], ["heuristicPopupSearchTimeout": 0], ["heuristicPopupSearchTimeout": "fast"]]
-        for settings in invalidSettings {
-            config.featureSettings = settings
-
-            let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-            XCTAssertEqual(initConfig?["heuristicPopupSearchTimeout"] as? Int, 100, "settings: \(settings)")
-        }
+        let remoteDefaults = initConfig?["remoteDefaults"] as? [String: Any]
+        XCTAssertEqual(remoteDefaults?["heuristicPopupSearchTimeout"] as? Int, 250)
+        XCTAssertEqual(remoteDefaults?["someFutureKey"] as? Bool, true)
+        XCTAssertNil(remoteDefaults?["compactRuleList"])
+        XCTAssertNil(initConfig?["heuristicPopupSearchTimeout"], "an explicit value would override the remote one")
     }
 
     @MainActor

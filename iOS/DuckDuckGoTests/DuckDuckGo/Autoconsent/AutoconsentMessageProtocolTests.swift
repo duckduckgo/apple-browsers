@@ -189,7 +189,7 @@ final class AutoconsentMessageProtocolTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenHeuristicPopupSearchTimeoutSettingChangesThenInitConfigurationFollowsIt() {
+    func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemAsDefaultsWithoutCompactRuleList() {
         let preferences = MockAutoconsentPreferences()
         preferences.cookiePopupPreference = .default
         let config = MockPrivacyConfiguration()
@@ -200,36 +200,13 @@ final class AutoconsentMessageProtocolTests: XCTestCase {
         )
         userScript.management = MockAutoconsentManagement()
 
-        config.featureSettings = ["heuristicPopupSearchTimeout": 250]
-        let configuredConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-        XCTAssertEqual(configuredConfig?["heuristicPopupSearchTimeout"] as? Int, 250)
-
-        let invalidSettings: [[String: Any]] = [[:], ["heuristicPopupSearchTimeout": 0], ["heuristicPopupSearchTimeout": "fast"]]
-        for settings in invalidSettings {
-            config.featureSettings = settings
-            let defaultConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-            XCTAssertEqual(defaultConfig?["heuristicPopupSearchTimeout"] as? Int, 100, "settings: \(settings)")
-        }
-    }
-
-    @MainActor
-    func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemWithoutCompactRuleList() {
-        let preferences = MockAutoconsentPreferences()
-        preferences.cookiePopupPreference = .default
-        let config = MockPrivacyConfiguration()
-        userScript = AutoconsentUserScript(
-            config: config,
-            preferences: preferences,
-            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [])
-        )
-        userScript.management = MockAutoconsentManagement()
-
-        config.featureSettings = ["detectMultipleCmps": true, "someFutureKey": 1, "compactRuleList": ["v": 1]]
+        config.featureSettings = ["heuristicPopupSearchTimeout": 250, "someFutureKey": true, "compactRuleList": ["v": 1]]
         let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-        let remoteSettings = initConfig?["remoteSettings"] as? [String: Any]
-        XCTAssertEqual(remoteSettings?["detectMultipleCmps"] as? Bool, true)
-        XCTAssertEqual(remoteSettings?["someFutureKey"] as? Int, 1)
-        XCTAssertNil(remoteSettings?["compactRuleList"])
+        let remoteDefaults = initConfig?["remoteDefaults"] as? [String: Any]
+        XCTAssertEqual(remoteDefaults?["heuristicPopupSearchTimeout"] as? Int, 250)
+        XCTAssertEqual(remoteDefaults?["someFutureKey"] as? Bool, true)
+        XCTAssertNil(remoteDefaults?["compactRuleList"])
+        XCTAssertNil(initConfig?["heuristicPopupSearchTimeout"], "an explicit value would override the remote one")
     }
 
     @MainActor

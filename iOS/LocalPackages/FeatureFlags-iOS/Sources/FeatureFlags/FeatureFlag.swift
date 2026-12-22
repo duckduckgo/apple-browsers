@@ -560,17 +560,9 @@ public enum FeatureFlag: String, Sendable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215655022971962?focus=true
     case supportsSyncChatsUpdate
 
-    /// https://app.asana.com/1/137249556945/task/1213314048601761
-    case fireMode
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213965646075290
-    case fireButtonRefinements
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220050958443794?focus=true
     case slideToDelete
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220715153853051
-    case fireSheetSettingsButton
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213728968355833?focus=true
     case aiChatOmnibarDefaultPosition
@@ -674,9 +666,6 @@ public enum FeatureFlag: String, Sendable {
     /// Container transform when a new tab opens: the new page grows from a card over the receding old one.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220324835587117
     case newTabTransition
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215556988889960?focus=true
-    case aiChatTabSwitcherRichCard
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case aiChatTabHandoffImprovements
@@ -1250,14 +1239,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AIChatSubfeature.supportsSyncChatsDeletion))
         case .supportsSyncChatsUpdate:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.supportsSyncChatsUpdate))
-        case .fireMode:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.fireMode))
         case .slideToDelete:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.slideToDelete))
-        case .fireSheetSettingsButton:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.fireSheetSettingsButton))
-        case .fireButtonRefinements:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.fireButtonRefinements))
         case .aiChatOmnibarDefaultPosition:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarDefaultPosition))
         case .screenTimeCleaning:
@@ -1320,8 +1303,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.legacyFindInPageUIWithSystemFindEngine))
         case .newTabTransition:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabTransition))
-        case .aiChatTabSwitcherRichCard:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabSwitcherRichCard))
         case .aiChatTabHandoffImprovements:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabHandoffImprovements))
         case .aiChatTabHomeButton:

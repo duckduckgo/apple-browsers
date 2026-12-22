@@ -65,8 +65,6 @@ final class AppLaunchUITests: UITestCase {
         mergeLaunchProfile([
             "featureFlags.floatingUIiOS26": floating,
             "featureFlags.floatingUIiOS27": floating,
-            "featureFlags.fireMode": true,
-            "featureFlags.fireButtonRefinements": true,
             "featureFlags.slideToDelete": false,
             // New tabs open without taking keyboard focus.
             "settings.keyboard.onNewTab": false,
@@ -216,8 +214,6 @@ final class AppLaunchUITests: UITestCase {
     func testSlideToDeleteRequiresCompletedDrag() {
         mergeLaunchProfile([
             "featureFlags.slideToDelete": true,
-            "featureFlags.fireMode": true,
-            "featureFlags.fireButtonRefinements": true,
             "settings.keyboard.onNewTab": false,
             "settings.fireAnimation": "none",
         ])
@@ -332,8 +328,6 @@ final class AppLaunchUITests: UITestCase {
         XCUIDevice.shared.orientation = orientation
         mergeLaunchProfile([
             "featureFlags.slideToDelete": slideToDelete,
-            "featureFlags.fireMode": true,
-            "featureFlags.fireButtonRefinements": true,
         ])
         app.launch()
         let dismissInput = app.buttons.matching(NSPredicate(format: "identifier IN %@", [
@@ -362,7 +356,6 @@ final class AppLaunchUITests: UITestCase {
         mergeLaunchProfile([
             "featureFlags.floatingUIiOS26": true,
             "featureFlags.floatingUIiOS27": true,
-            "featureFlags.fireMode": true,
             "settings.keyboard.onNewTab": false,
             "debug.disableAnimations": true,
         ])

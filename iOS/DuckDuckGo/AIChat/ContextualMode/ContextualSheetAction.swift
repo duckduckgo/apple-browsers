@@ -41,13 +41,6 @@ enum ContextualSheetAction: AIChatQuickActionType {
         }
     }
 
-    var prompt: String {
-        switch self {
-        case .quickAction(let action): return action.prompt
-        case .suggestion(let suggestion): return suggestion.prompt
-        }
-    }
-
     var icon: UIImage? {
         switch self {
         case .quickAction(let action): return action.icon

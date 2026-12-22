@@ -118,6 +118,7 @@ final class AIChatContextualChatSessionState {
     /// Supplied from outside because the host that answers it is created after this object.
     var inputAttachmentCount: () -> Int = { 0 }
     var inputSingleImageAttachmentID: () -> UUID? = { nil }
+    var inputCanEditAttachedImage: () -> Bool = { false }
     var inputHasAttachedTabs: () -> Bool = { false }
 
     // MARK: - Core State (private(set) - mutations happen via methods)
@@ -556,6 +557,11 @@ final class AIChatContextualChatSessionState {
     }
 
     func refreshForAttachmentChange() {
+        rebuildViewState()
+    }
+
+    func refreshForModelChange() {
+        guard standaloneImageAttachmentID != nil else { return }
         rebuildViewState()
     }
 
@@ -1016,7 +1022,9 @@ private extension AIChatContextualChatSessionState {
         }
 
         let hidePageContextSuggestions = shouldHidePageContextSuggestions
-        let imageSuggestions = standaloneImageAttachmentID.map(ContextualSuggestedPrompt.imageSuggestions(for:))
+        let imageSuggestions = standaloneImageAttachmentID.map {
+            ContextualSuggestedPrompt.imageSuggestions(for: $0, canEdit: inputCanEditAttachedImage())
+        }
         let quickActions = hidePageContextSuggestions || imageSuggestions != nil ? [] : resolveQuickActions()
         viewState = SheetViewState(
             content: content,

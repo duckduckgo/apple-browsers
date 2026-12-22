@@ -56,7 +56,7 @@ final class SuggestionContainerViewModel {
     private let aiChatPreferencesStorage: AIChatPreferencesStorage
     private let extensionsPromo: ExtensionsPromoDelegate?
     private let passwordManagerMatcher: PasswordManagerSuggestionMatcher?
-    private var isExtensionsPromoVisible = false
+    private var visibleExtensionsPromoOffer: PasswordManagerPromoOffer?
     private var suggestionResultCancellable: AnyCancellable?
     private var extensionsPromoCancellable: AnyCancellable?
     private var cachedRowContents: [SuggestionRowContent]?
@@ -167,13 +167,27 @@ final class SuggestionContainerViewModel {
 
     @MainActor
     func dismissPasswordManagerPromo() {
-        extensionsPromo?.dismiss()
+        extensionsPromo?.dismiss(passwordManagerPromoOffer)
+    }
+
+    @MainActor
+    func reportPasswordManagerPromoClicked() {
+        extensionsPromo?.reportClicked(passwordManagerPromoOffer)
+    }
+
+    /// Only a suggestion matching the detected password manager counts as an install offer.
+    private var passwordManagerPromoOffer: PasswordManagerPromoOffer? {
+        guard case .passwordManagerPromo(let listing) = passwordManagerPromoRow else { return nil }
+        if case .install(listing, _) = visibleExtensionsPromoOffer {
+            return visibleExtensionsPromoOffer
+        }
+        return .discover
     }
 
     private func subscribeToExtensionsPromo() {
         extensionsPromoCancellable = extensionsPromo?.visibleOfferPublisher
             .sink { [weak self] offer in
-                self?.isExtensionsPromoVisible = offer != nil
+                self?.visibleExtensionsPromoOffer = offer
                 self?.updatePasswordManagerPromoRow()
             }
     }
@@ -187,17 +201,22 @@ final class SuggestionContainerViewModel {
     /// Nil, without matching, unless the extensions promo is showing.
     @MainActor
     private func matchedPasswordManagerPromoRow() -> SuggestionRowContent? {
-        guard isExtensionsPromoVisible, let userStringValue, let result = suggestionContainer.result,
+        guard visibleExtensionsPromoOffer != nil, let userStringValue, let result = suggestionContainer.result,
               let listing = passwordManagerMatcher?.match(query: userStringValue, in: result) else { return nil }
         return .passwordManagerPromo(listing)
     }
 
+    @MainActor
     private func showPasswordManagerPromo(_ row: SuggestionRowContent?) {
         guard row != passwordManagerPromoRow else { return }
 
         let selectedRowContent = selectedRowContent
+        let wasHidden = passwordManagerPromoRow == nil
         passwordManagerPromoRow = row
         invalidateRowContentsCache()
+        if wasHidden, let offer = passwordManagerPromoOffer {
+            extensionsPromo?.reportShown(offer)
+        }
         // The promo row shifts the rows below it, so the selection follows its content, and goes with the promo row.
         if let selectedRowContent {
             selectedRowIndex = rowContents.firstIndex(of: selectedRowContent)

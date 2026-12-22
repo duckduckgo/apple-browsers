@@ -1323,7 +1323,7 @@ private final class AttachmentPreparationFixture {
     var onAcquire: (() -> Void)?
     var onRelease: (() -> Void)?
     var load: (() -> Void)?
-    var collect: ((URL) async -> MultiTabAttachmentCollectionResult)?
+    var collect: (@MainActor (URL) async -> MultiTabAttachmentCollectionResult)?
     var onNavigationSubscription: (() -> Void)?
     var onStateRead: (() -> Void)?
     let mode: BrowsingMode
@@ -1344,7 +1344,7 @@ private final class AttachmentPreparationFixture {
                          hasTerminatedProcess: self.hasTerminatedProcess)
         }, changes: self.changes.handleEvents(receiveSubscription: { [unowned self] _ in
             self.onNavigationSubscription?()
-        }).eraseToAnyPublisher(), collect: { [unowned self] url, isValid in
+        }).eraseToAnyPublisher(), collect: { @MainActor [unowned self] url, isValid in
             guard isValid() else { return .unavailable }
             self.collectionCount += 1
             if let collect = self.collect { return await collect(url) }

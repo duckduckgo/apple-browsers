@@ -609,7 +609,7 @@ final class MockReplyUserScript: MockUserScript, WKScriptMessageHandlerWithReply
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage,
-                               replyHandler: @escaping (Any?, String?) -> Void) {
+                               replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         replyHandler(nil, nil)
     }
 }

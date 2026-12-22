@@ -227,7 +227,7 @@ extension AutofillUserScript: WKScriptMessageHandlerWithReply {
 
     public func userContentController(_ userContentController: WKUserContentController,
                                       didReceive message: WKScriptMessage,
-                                      replyHandler: @escaping (Any?, String?) -> Void) {
+                                      replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         guard let messageHandler = messageHandlerFor(message.name) else {
             assertionFailure("Unsupported message")
             return

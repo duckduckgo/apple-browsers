@@ -22,6 +22,7 @@ import UIKit
 import WebKit
 
 @available(iOS 16.0, *)
+@MainActor
 protocol DelegateFindSession: AnyObject {
     var resultCount: Int { get }
     var highlightedResultIndex: Int { get }
@@ -98,7 +99,7 @@ final class WebKitDelegateFindSession: DelegateFindSession {
         webView?.isFindInteractionEnabled = wasFindInteractionEnabled
     }
 
-    deinit { end() }
+    isolated deinit { end() }
 }
 
 @available(iOS 16.0, *)
@@ -111,7 +112,7 @@ final class DelegateSessionFindInPage: FindInPageSearching {
     private(set) var diagnosticStatus: String?
     private let diagnosticsEnabled: Bool
 
-    static var diagnosticsEnabledByDefault: Bool {
+    nonisolated static var diagnosticsEnabledByDefault: Bool {
         #if DEBUG
         return true
         #else
@@ -128,7 +129,7 @@ final class DelegateSessionFindInPage: FindInPageSearching {
 
     init(webView: WKWebView, query: String, queryChanged: @escaping (String) -> Void,
          diagnosticsEnabled: Bool = DelegateSessionFindInPage.diagnosticsEnabledByDefault,
-         sessionFactory: (WKWebView) throws -> any DelegateFindSession = { try WebKitDelegateFindSession(webView: $0) }) {
+         sessionFactory: @MainActor (WKWebView) throws -> any DelegateFindSession = { try WebKitDelegateFindSession(webView: $0) }) {
         searchTerm = query
         self.diagnosticsEnabled = diagnosticsEnabled
         self.queryChanged = queryChanged
@@ -182,7 +183,9 @@ final class DelegateSessionFindInPage: FindInPageSearching {
         let generation = queryGeneration
         // UIKit exposes no result-change callback for this route.
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            self?.refreshResults(generation: generation)
+            MainActor.assumeIsolated {
+                self?.refreshResults(generation: generation)
+            }
         }
         observationTimer = timer
         RunLoop.main.add(timer, forMode: .common)
@@ -217,5 +220,5 @@ final class DelegateSessionFindInPage: FindInPageSearching {
         session = nil
     }
 
-    deinit { done() }
+    isolated deinit { done() }
 }

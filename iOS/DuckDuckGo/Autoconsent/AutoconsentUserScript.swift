@@ -47,6 +47,8 @@ protocol UserScriptWithAutoconsent: UserScript {
 // @available(macOS 11, *)
 final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, UserScriptWithAutoconsent {
 
+    typealias ReplyHandler = @MainActor @Sendable (Any?, String?) -> Void
+
     struct UserInfoKeys {
         static let topURL = "com.duckduckgo.autoconsent.top-url"
         static let isCosmetic = "com.duckduckgo.autoconsent.is-cosmetic"
@@ -144,7 +146,7 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
     @MainActor
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage,
-                               replyHandler: @escaping (Any?, String?) -> Void) {
+                               replyHandler: @escaping ReplyHandler) {
         return handleMessage(replyHandler: replyHandler, message: message)
     }
 }
@@ -244,7 +246,7 @@ extension AutoconsentUserScript {
 // @available(macOS 11, *)
 extension AutoconsentUserScript {
     @MainActor
-    func handleMessage(replyHandler: @escaping (Any?, String?) -> Void,
+    func handleMessage(replyHandler: @escaping ReplyHandler,
                        message: WKScriptMessage) {
         guard let messageName = MessageName(rawValue: message.name) else {
             replyHandler(nil, "Unknown message type")
@@ -279,7 +281,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    func handleInit(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    func handleInit(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         guard let messageData: InitMessage = decodeMessageBody(from: message.body),
               let url = URL(string: messageData.url) else {
             assertionFailure("Received a malformed message from autoconsent")
@@ -383,7 +385,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    func handleEval(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    func handleEval(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         guard let messageData: EvalMessage = decodeMessageBody(from: message.body) else {
             replyHandler(nil, "cannot decode message")
             return
@@ -421,7 +423,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    func handlePopupFound(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    func handlePopupFound(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         guard let messageData: PopupFoundMessage = decodeMessageBody(from: message.body) else {
             assertionFailure("Received a malformed message from autoconsent")
             replyHandler(nil, "cannot decode message")
@@ -439,7 +441,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    func handleOptOutResult(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    func handleOptOutResult(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         guard let messageData: OptOutResultMessage = decodeMessageBody(from: message.body) else {
             replyHandler(nil, "cannot decode message")
             return
@@ -468,7 +470,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    func handleAutoconsentDone(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    func handleAutoconsentDone(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         // report a managed popup
         guard let messageData: AutoconsentDoneMessage = decodeMessageBody(from: message.body),
               let url = URL(string: messageData.url.replacing(regex: "file://", with: "http://localhost")),
@@ -543,7 +545,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    func handleSelfTestResult(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    func handleSelfTestResult(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         guard let messageData: SelfTestResultMessage = decodeMessageBody(from: message.body) else {
             replyHandler(nil, "cannot decode message")
             return
@@ -564,7 +566,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    private func handleAutoconsentError(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    private func handleAutoconsentError(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         Logger.autoconsent.error("Autoconsent error: \(String(describing: message.body))")
         // Currently the only type of error that can be sent here is due to multiple popups on the page.
         firePixel(pixel: .errorMultiplePopups)
@@ -572,7 +574,7 @@ extension AutoconsentUserScript {
     }
 
     @MainActor
-    private func handleReport(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    private func handleReport(message: WKScriptMessage, replyHandler: @escaping ReplyHandler) {
         guard let report: AutoconsentReportMessage = decodeMessageBody(from: message.body) else {
             replyHandler(nil, "cannot decode message")
             return

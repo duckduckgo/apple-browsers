@@ -45,18 +45,20 @@ enum FindInPageImplementation {
     }
 }
 
+@MainActor
 protocol FindInPageDelegate: NSObjectProtocol {
     
     func updated(findInPage: any FindInPageSearching)
 
 }
 
-protocol FindInPageSearching: AnyObject {
+@MainActor
+protocol FindInPageSearching: AnyObject, Sendable {
     var delegate: FindInPageDelegate? { get set }
     var searchTerm: String { get }
     var current: Int { get }
     var total: Int { get }
-    var isDelegateSessionExperiment: Bool { get }
+    nonisolated var isDelegateSessionExperiment: Bool { get }
     var diagnosticStatus: String? { get }
     func search(forText text: String) -> Bool
     func next()
@@ -66,7 +68,7 @@ protocol FindInPageSearching: AnyObject {
 }
 
 extension FindInPageSearching {
-    var isDelegateSessionExperiment: Bool { false }
+    nonisolated var isDelegateSessionExperiment: Bool { false }
     var diagnosticStatus: String? { nil }
     func keepCurrentResultVisible(visibleBottomFraction: CGFloat) {}
 }

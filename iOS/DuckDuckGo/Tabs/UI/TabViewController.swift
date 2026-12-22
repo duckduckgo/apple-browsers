@@ -850,7 +850,9 @@ class TabViewController: UIViewController {
     /// is all that is needed.
     private let eventHubWebEventsHandler: WebEventsHandler
 
-    private(set) lazy var adBlockingNavigationHandler: AdBlockingNavigationHandling = {
+    private(set) lazy var adBlockingNavigationHandler: AdBlockingNavigationHandling = makeAdBlockingNavigationHandler()
+
+    private func makeAdBlockingNavigationHandler() -> AdBlockingNavigationHandling {
         return AdBlockingNavigationHandler(
             availability: adBlockingAvailability,
             onShouldShowAdBlockingAnimation: { [weak self] in
@@ -869,7 +871,7 @@ class TabViewController: UIViewController {
                 }
             }
         )
-    }()
+    }
 
     private lazy var duckPlayerNavigationHandler: DuckPlayerNavigationHandling = {
         let duckPlayer = DuckPlayer(settings: DuckPlayerSettingsDefault(),
@@ -3221,7 +3223,11 @@ class TabViewController: UIViewController {
         Task { @MainActor [pageTranslationSession] in pageTranslationSession?.cancel() }
         let browserToolsScript = userScripts?.aiChatUserScript
         Task { @MainActor in browserToolsScript?.detachBrowserTools() }
-        delegateSessionFindInPage?.done()
+        if let delegateSessionFindInPage {
+            DispatchQueue.main.asyncOrNow {
+                delegateSessionFindInPage.done()
+            }
+        }
         webExtensionNavigationTask?.cancel()
         // Backstop for a removal path that never reached the extension coordinator's close call: the tab is gone,
         // so its wait for the extension ends.

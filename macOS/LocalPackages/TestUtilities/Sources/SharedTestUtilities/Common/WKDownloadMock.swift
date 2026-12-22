@@ -33,7 +33,7 @@ public final class WKDownloadMock: NSObject, WebKitDownload, ProgressReporting {
     }
 
     public var cancelBlock: (() -> Void)?
-    public func cancel(_ completionHandler: ((Data?) -> Void)?) {
+    @MainActor public func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)?) {
         cancelBlock?()
         completionHandler?(nil)
     }

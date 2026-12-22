@@ -474,7 +474,9 @@ final class PermanentScriptMessageHandler: NSObject, WKScriptMessageHandler, WKS
         handler.userContentController(userContentController, didReceive: message)
     }
 
-    public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    public func userContentController(_ userContentController: WKUserContentController,
+                                      didReceive message: WKScriptMessage,
+                                      replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         guard let box = self.registeredMessageHandlers[message.messageName] else {
             if replyToUnavailableHandlers {
                 replyHandler(nil, "Script message handler is unavailable")

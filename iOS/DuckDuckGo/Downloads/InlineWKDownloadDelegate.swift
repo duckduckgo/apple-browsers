@@ -22,14 +22,16 @@ import WebKit
 
 final class InlineWKDownloadDelegate: NSObject, WKDownloadDelegate {
 
-    var decideDestinationCallback: ((WKDownload, URLResponse, String, @escaping (URL?) -> Void) -> Void)?
+    typealias DestinationHandler = @MainActor @Sendable (URL?) -> Void
+
+    var decideDestinationCallback: (@MainActor (WKDownload, URLResponse, String, @escaping DestinationHandler) -> Void)?
     var downloadDidFinishCallback: ((WKDownload) -> Void)?
     var downloadDidFailCallback: ((WKDownload, Error, Data?) -> Void)?
 
     func download(_ download: WKDownload,
                   decideDestinationUsing response: URLResponse,
                   suggestedFilename: String,
-                  completionHandler: @escaping (URL?) -> Void) {
+                  completionHandler: @escaping DestinationHandler) {
         self.decideDestinationCallback?(download, response, suggestedFilename, completionHandler)
     }
 

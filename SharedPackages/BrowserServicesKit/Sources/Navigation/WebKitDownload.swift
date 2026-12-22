@@ -25,11 +25,11 @@ import WebKit
     /// The WebView that is loading this download
     var targetWebView: WKWebView? { get }
     var delegate: WKDownloadDelegate? { get set }
-    func cancel(_ completionHandler: ((Data?) -> Void)?)
+    @MainActor func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)?)
 }
 
 extension WebKitDownload {
-    public func cancel() {
+    @MainActor public func cancel() {
         cancel(/*completionHandler:*/ nil)
     }
 }

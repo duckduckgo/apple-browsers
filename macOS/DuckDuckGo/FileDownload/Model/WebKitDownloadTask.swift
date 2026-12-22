@@ -470,16 +470,10 @@ final class WebKitDownloadTask: NSObject, ProgressReporting, @unchecked Sendable
     }
 
     func cancel() {
-        guard Thread.isMainThread else {
-            DispatchQueue.main.async {
-                self.cancel()
-            }
-            return
-        }
-        Logger.fileDownload.debug("cancel \(self)")
-        download.cancel { [weak self, taskDescr=self.debugDescription] resumeData in
-            Logger.fileDownload.debug("\(taskDescr): download.cancel callback")
-            DispatchQueue.main.asyncOrNow {
+        DispatchQueue.main.asyncOrNow { [self] in
+            Logger.fileDownload.debug("cancel \(self)")
+            download.cancel { [weak self, taskDescr=self.debugDescription] resumeData in
+                Logger.fileDownload.debug("\(taskDescr): download.cancel callback")
                 self?.downloadDidFail(with: URLError(.cancelled), resumeData: resumeData)
             }
         }

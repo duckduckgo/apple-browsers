@@ -19,7 +19,7 @@
 
 import UIKit
 import Kingfisher
-import Core
+import AppTelemetry
 import DesignResourcesKit
 import PrivacyConfig
 import os.log

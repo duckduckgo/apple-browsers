@@ -507,7 +507,7 @@ final class SitePermissionsXCUITests: XCTestCase {
     }
 
     func testWhenFireTabRequestsPermissionsThenWebsiteAlertOffersExactlyDenyAndAllowOnce() {
-        launchApp(additionalArguments: ["-ff.fireMode", "true"])
+        launchApp()
         openNewPermissionTab(fireMode: true)
 
         for (index, permission) in ["camera", "microphone", "location"].enumerated() {
@@ -527,8 +527,7 @@ final class SitePermissionsXCUITests: XCTestCase {
 
     func testWhenFireTabRemovesPermissionsThenSettingsAndOrdinaryTabsSeeRemoval() {
         let decisions = "{ camera = deny; microphone = deny; geolocation = deny; }"
-        launchApp(seedPermissions: "{ \"127.0.0.1\" = \(decisions); \"other.example\" = \(decisions); }",
-                  additionalArguments: ["-ff.fireMode", "true"])
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = \(decisions); \"other.example\" = \(decisions); }")
         openPermissionPage()
         request("camera and microphone")
         assertResult("NotAllowedError 1")
@@ -557,8 +556,7 @@ final class SitePermissionsXCUITests: XCTestCase {
     }
 
     func testWhenFireSheetHasDurableDecisionsThenEachMenuKeepsPersistentOptionsWithoutChangingStorage() {
-        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = allow; microphone = deny; geolocation = ask; }; }",
-                  additionalArguments: ["-ff.fireMode", "true"])
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = allow; microphone = deny; geolocation = ask; }; }")
         openNewPermissionTab(fireMode: true)
         openPermissionsSheet()
         let options = ["Never Allow", "Always Allow", "Ask Each Time"]
@@ -579,7 +577,7 @@ final class SitePermissionsXCUITests: XCTestCase {
     }
 
     func testWhenFireSheetHasNoDurableDecisionsThenEachMenuOffersOnlyDenyAndAskEachTime() {
-        launchApp(additionalArguments: ["-ff.fireMode", "true"])
+        launchApp()
         openNewPermissionTab(fireMode: true)
         for (index, permission) in ["camera", "microphone", "location"].enumerated() {
             request(permission)
@@ -600,7 +598,7 @@ final class SitePermissionsXCUITests: XCTestCase {
     }
 
     func testWhenFireSheetHasSavedCameraOnlyThenMicrophoneMenuDoesNotInheritPersistentOptions() {
-        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = deny; }; }", additionalArguments: ["-ff.fireMode", "true"])
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = deny; }; }")
         openNewPermissionTab(fireMode: true)
         request("microphone")
         assertSiteDialog(permission: "microphone", fireMode: true)
@@ -625,7 +623,7 @@ final class SitePermissionsXCUITests: XCTestCase {
 
     func testWhenFireTabSetsAlwaysAllowInSheetThenDecisionSurvivesReloadAndStaysInThatTab() throws {
         try simulateLocation(latitude: 37.3317, longitude: -122.0301)
-        launchApp(seedPermissions: "{ \"127.0.0.1\" = { geolocation = ask; }; }", additionalArguments: ["-ff.fireMode", "true"])
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = { geolocation = ask; }; }")
         openNewPermissionTab(fireMode: true)
         request("location")
         assertSiteDialog(permission: "location", fireMode: true)
@@ -667,7 +665,7 @@ final class SitePermissionsXCUITests: XCTestCase {
 
     func testWhenFireTabSetsAlwaysAllowInSheetThenReloadAndRemovalUndoKeepSessionDecision() throws {
         try simulateLocation(latitude: 37.3317, longitude: -122.0301)
-        launchApp(seedPermissions: "{ \"127.0.0.1\" = { geolocation = ask; }; }", additionalArguments: ["-ff.fireMode", "true"])
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = { geolocation = ask; }; }")
         openNewPermissionTab(fireMode: true)
         request("location")
         assertSiteDialog(permission: "location", fireMode: true)
@@ -1363,7 +1361,7 @@ final class SitePermissionsXCUITests: XCTestCase {
 
     private func assertLocationAllowOnceLastsUntilNewDocument(fireMode: Bool) throws {
         try simulateLocation(latitude: 37.3317, longitude: -122.0301)
-        launchApp(additionalArguments: ["-ff.fireMode", String(fireMode)])
+        launchApp()
         if fireMode {
             openNewPermissionTab(fireMode: true, path: "/history")
         } else {
@@ -1592,8 +1590,7 @@ final class SitePermissionsXCUITests: XCTestCase {
         if #available(iOS 16.0, *) {
             throw XCTSkip("Legacy permissions require iOS 15")
         }
-        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = ask; }; }",
-                  additionalArguments: ["-ff.fireMode", String(fireMode)])
+        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = ask; }; }")
         if fireMode {
             openNewPermissionTab(fireMode: true)
         } else {
@@ -1637,7 +1634,7 @@ final class SitePermissionsXCUITests: XCTestCase {
 
     private func closeSettings() {
         tap(app.navigationBars.buttons["Settings"])
-        tap(app.buttons["Done"])
+        tap(app.buttons["Settings.Button.Done"])
         XCTAssertTrue(element("searchEntry").waitForHittable(timeout: timeout))
     }
 

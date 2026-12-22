@@ -6,8 +6,9 @@ claim; it defines `run(mac)` and may set `FLAGS = {"caseName": True}` (FeatureFl
 `AUTOMATION = True` (start the AutomationServer for `url()` and `navigate()`, and collect the hosts the app loaded;
 it turns off popup blocking and the quit survey, so never use it to verify either), `CONDITIONS` (what screenshots
 depend on: set before the proof, undone after it; see CONDITION_KEYS), `CONFIGURATION = "Debug"` (build Debug, not
-CI, for a feature whose map asks for it; see SKILL.md, Signing) and `DEFAULTS = {"key": True}` (app user defaults
-written before launch, for state the app reads only at launch and no flag or setting reaches).
+CI, for a feature whose map asks for it; see SKILL.md, Signing), `DEFAULTS = {"key": True}` (app user defaults
+written before launch, for state the app reads only at launch and no flag or setting reaches) and `ONBOARDING = True`
+(keep the Welcome flow a fresh profile opens with, instead of skipping it before the proof).
 
 Every action goes through verify.sh, the low-level layer. The harness keeps one run record (the checks in the order
 they ran, problems, warnings, notes, unverified items, the phase reached); the verdict and report.md come from it alone.
@@ -304,6 +305,7 @@ class Mac:
         self._marked = False
         self._fixture = None
         self.undo = []           # (what, verify.sh args) per condition set: run last first after the proof, always
+        self._shielded = False
         if automation:
             rec.hosts = set()
 
@@ -311,7 +313,7 @@ class Mac:
         """Run `verify.sh <command> <topic> args`; return (exit code, output). Logged to transcript.jsonl."""
         t0 = time.time()
         p = subprocess.run([VERIFY_SH, command, self.topic, *map(str, args)], cwd=self.checkout, text=True,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=self._shielded,
                            env={**os.environ, "VERIFY_WORKTREE": self.checkout, "VERIFY_RUN_DIR": self.evidence,
                                 "VERIFY_OWNER_PID": str(os.getpid())})
         with open(os.path.join(self.evidence, "transcript.jsonl"), "a") as f:
@@ -376,6 +378,24 @@ class Mac:
         """Setup only: bring the app back to the front after another app took it (a page the app opened in the default
         browser, say), as a user clicking its window would. It never stands in for the action under proof."""
         return self._act("activate()", "activate")
+
+    def end_recording(self, why):
+        if self.rec.video is None or "error" in self.rec.video or "ended" in self.rec.video:
+            return
+        pending = []
+        old = {s: signal.signal(s, lambda signum, _frame: pending.append(signum)) for s in (signal.SIGINT, signal.SIGTERM)}
+        self._shielded = True
+        try:
+            _record(self, self.rec, "stop")
+        finally:
+            self._shielded = False
+            for s, h in old.items():
+                signal.signal(s, h)
+        if "error" not in self.rec.video:
+            self.rec.video["ended"] = why
+            self.rec.notes.append(f"the recording ends early: {why}")
+        if pending:
+            raise _Stop(signal.Signals(pending[0]).name)
 
     def type(self, text):
         """Typed into the focused text element; refused when nothing that takes text has keyboard focus."""
@@ -544,9 +564,10 @@ class Mac:
         self.rec.tokens.append((token, prefix))
         return token
 
-    def fixture_url(self, token):
-        """The skill's fixture page showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
-        or in the VM. It links to target.html."""
+    def fixture_url(self, token, page="index.html"):
+        """The skill's fixture `page` showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
+        or in the VM. index.html links to target.html; permissions.html asks for location, microphone, camera and
+        notifications."""
         if not self._fixture:
             vm_file = os.path.join(self.evidence, "vm")
             vm = open(vm_file).read().strip() if os.path.exists(vm_file) else None
@@ -556,7 +577,7 @@ class Mac:
                 raise self._error(f"fixture pages not served: {e}")
             self.rec.notes.append(f"fixture pages served at 127.0.0.1:{self._fixture.port} for this run"
                                   + (f" (in {vm} through an ssh reverse tunnel to its loopback)" if vm else ""))
-        return f"http://127.0.0.1:{self._fixture.port}/index.html?token={urllib.parse.quote(token)}"
+        return f"http://127.0.0.1:{self._fixture.port}/{page}?token={urllib.parse.quote(token)}"
 
     # setup only -------------------------------------------------------------
     def navigate(self, url):
@@ -666,6 +687,8 @@ def load(path, checkout=ROOT):
         problems.append("LIVE must be a list of service names")
     if not isinstance(getattr(mod, "AUTOMATION", False), bool):
         problems.append("AUTOMATION must be True or False")
+    if not isinstance(getattr(mod, "ONBOARDING", False), bool):
+        problems.append("ONBOARDING must be True or False")
     if getattr(mod, "CONFIGURATION", "CI") not in ("CI", "Debug"):
         problems.append('CONFIGURATION must be "CI" or "Debug"')
     problems += condition_problems(getattr(mod, "CONDITIONS", {}))
@@ -833,7 +856,10 @@ def run_one(mod, proof, evidence, topic, target, video, checkout, rerun, shown_d
         for key, value in getattr(mod, "DEFAULTS", {}).items():   # verify.sh remembers each one for cleanup
             mac._do("set-default", key, DEFAULT_TYPES[type(value)], str(value).lower() if type(value) is bool else value)
             rec.notes.append(f"DEFAULTS: {key} = {value!r}, written before launch")
+        if getattr(mod, "ONBOARDING", False):
+            rec.notes.append("ONBOARDING: the Welcome flow is kept, not skipped")
         mac._do("build", checkout, *(["--automation"] if mac.automation else []),
+                *(["--keep-onboarding"] if getattr(mod, "ONBOARDING", False) else []),
                 "--configuration", getattr(mod, "CONFIGURATION", "CI"),
                 "--language", conditions.get("language", "en"), "--locale", conditions.get("locale", "en_US"))
         doctor = mac._do("doctor")
@@ -964,7 +990,7 @@ def _finish(mac, rec, evidence):
         code, out = mac._sh("shot", "final") if rec.app_running else (1, "app not running")
         if code:
             rec.problems.append(f"final screenshot not taken: {out[-300:]}")
-        if rec.video is not None and "error" not in rec.video:
+        if rec.video is not None and "error" not in rec.video and "ended" not in rec.video:
             _record(mac, rec, "stop")   # after the final screenshot, so the video ends on the final state
         if rec.hosts is not None and rec.app_running:
             mac._sweep_hosts()

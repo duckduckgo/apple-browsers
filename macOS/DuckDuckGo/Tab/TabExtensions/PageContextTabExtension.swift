@@ -25,7 +25,7 @@ import PrivacyConfig
 import WebKit
 
 protocol PageContextUserScriptProvider {
-    var pageContextUserScript: PageContextUserScript? { get }
+    @MainActor var pageContextUserScript: PageContextUserScript? { get }
 }
 extension UserScripts: PageContextUserScriptProvider {}
 

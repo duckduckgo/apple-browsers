@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import BrowserServicesKit
 import DDGSync
-import Core
+import AppTelemetry
 import PrivacyConfig
 import FeatureFlags_iOS
 import PixelKit

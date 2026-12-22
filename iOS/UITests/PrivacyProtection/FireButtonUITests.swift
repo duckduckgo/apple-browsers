@@ -99,7 +99,7 @@ final class FireButtonUITests: UITestCase {
             app.buttons["Settings.DataClearing.Button.ForgetAll"].tapWhenHittable(in: app)
             app.buttons["alert.forget-data.confirm"].tapWhenHittable(in: app)
             app.navigationBars["Data Clearing"].buttons["Settings"].tapWhenHittable(in: app)
-            app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
+            app.navigationBars["Settings"].buttons["Settings.Button.Done"].tapWhenHittable(in: app)
             assertBlankAddressBar(excluding: fixtureURL)
         }
     }

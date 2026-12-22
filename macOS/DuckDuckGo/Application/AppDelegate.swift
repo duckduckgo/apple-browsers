@@ -585,6 +585,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private(set) lazy var extensionsAddressBarPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
 
+    @MainActor
+    private(set) lazy var extensionsAutofillDropdownPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
+
     /// Each extensions promo needs its own: an instance tracks a single showing.
     @MainActor
     private func makeExtensionsPromoDelegate(offersDiscovery: Bool = true) -> ExtensionsPromoDelegate {
@@ -1920,7 +1923,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             extensionsPasswordSettingsPromoDelegate: extensionsPasswordSettingsPromoDelegate,
             extensionsImportFlowPromoDelegate: extensionsImportFlowPromoDelegate,
             extensionsPasswordsEmptyStatePromoDelegate: extensionsPasswordsEmptyStatePromoDelegate,
-            extensionsAddressBarPromoDelegate: extensionsAddressBarPromoDelegate
+            extensionsAddressBarPromoDelegate: extensionsAddressBarPromoDelegate,
+            extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate
         )
         promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)
         NotificationCenter.default.post(name: .promoServiceAppLaunched, object: nil)
@@ -2103,7 +2107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fireDailyAutoClearOnExitEnabledPixel()
 
         fireAutoconsentDailyPixel()
-        fireThemeDailyPixel()
+        recordThemeMetricsOnActivation()
         fireDailyTabSidebarInUsePixel()
 
         initializeSync()
@@ -2216,8 +2220,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func fireThemeDailyPixel() {
-        PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeManager.theme.name), frequency: .daily)
+    private func recordThemeMetricsOnActivation() {
+        let themeName = themeManager.theme.name
+        PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeName), frequency: .daily)
+        ThemeVariantExperiment(featureFlagger: featureFlagger, keyValueStore: keyValueStore)
+            .record(.appBecameActive(currentThemeVariant: themeName.rawValue))
     }
 
     private func fireDailyTabSidebarInUsePixel() {

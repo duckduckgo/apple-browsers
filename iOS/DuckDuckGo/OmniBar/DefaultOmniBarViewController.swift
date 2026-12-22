@@ -17,13 +17,15 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import BrowserServicesKit
 import Combine
 import Common
 import PrivacyDashboard
 import AIChat
-import Core
+import AppTelemetry
+import BrowserUtilities
 import FeatureFlags_iOS
 import PixelKit
 
@@ -34,8 +36,8 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     }
 
     private let isFloatingUIEnabled: Bool
+    private lazy var attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: dependencies.featureFlagger)
     private lazy var omniBarView: DefaultOmniBarView = {
-        let attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: dependencies.featureFlagger)
         return DefaultOmniBarView.create(
             isFloatingUIEnabled: isFloatingUIEnabled,
             usesCompactAttachmentLayout: attachMoreTabsFeature.usesCompactAttachmentLayout)
@@ -43,6 +45,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     private var isSuppressingKeyboardTransfer = false
     private let unboundIPadDraft = IPadOmnibarDraft()
     private lazy var iPadDraft = unboundIPadDraft
+    private weak var iPadDraftTab: Tab?
     private var isBindingIPadDraft = false
     private let promptLimits = AIChatPromptLimits.current
     private var promptLengthGate: UTIPromptLengthGate?
@@ -435,10 +438,11 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         endEditing()
         moveModelSelection(from: iPadDraft, to: draft)
         iPadDraft = draft
+        iPadDraftTab = tab
         omniBarView.aiChatTextView.text = ""
         modeToggleTextModel.updateText("")
         modeToggleTextModel.invalidateSearchTextToRestore()
-        attachmentController?.bindDraft(draft)
+        attachmentController?.bindDraft(draft, tabAttachmentSource: tab.flatMap { omniDelegate?.omnibarTabAttachmentSource(for: $0) })
     }
 
     override func onClearButtonPressed() {
@@ -456,11 +460,14 @@ final class DefaultOmniBarViewController: OmniBarViewController {
 
     override func consumeAIChatControlValues() -> IPadDuckAIControlValues {
         let values = iPadDuckAIControlValues
-        iPadDraft.clear()
         omniBarView.aiChatTextView.text = ""
         omniBarView.textField.text = ""
         modeToggleTextModel.updateText("")
-        attachmentController?.bindDraft(iPadDraft)
+        if let attachmentController {
+            attachmentController.resetSelection()
+        } else {
+            iPadDraft.clear()
+        }
         toolPickerController?.resetSelection()
         resetModelPickerToNewChatDefaultIfNeeded()
         omniBarView.updateTextFieldPlaceholderVisibility(hasText: false)
@@ -652,18 +659,21 @@ extension DefaultOmniBarViewController {
         guard !hasInvalidAttachment, promptLengthGate?.blocksSubmission(of: query) != true, !query.isEmpty || hasValidAttachment else { return }
 
         if selectedTextEntryMode == .aiChat {
+            let opensURL = !hasAttachments && URL.isValidAddressBarURLInput(query)
+            guard opensURL || usageWarningController?.isInputBlocked != true else { return }
+            let tabAttachmentRequest = attachmentController?.takeTabAttachmentRequest()
+
             textView.text = ""
             modeToggleTextModel.updateText("")
             omniBarView.updateTextFieldPlaceholderVisibility(hasText: false)
             omniBarView.updateAIChatSendButton(hasText: false)
 
             // A URL only navigates when nothing is attached; attachments make it a Duck.ai prompt.
-            if !hasAttachments, URL.isValidAddressBarURLInput(query) {
+            if opensURL {
                 PixelKit.fire(Pixel.Event.aiChatIPadToggleURLSubmitted, frequency: .dailyAndCount)
                 dismissIPadDuckAIMode()
                 omniDelegate?.onOmniQuerySubmitted(query)
             } else {
-                guard usageWarningController?.isInputBlocked != true else { return }
                 // Before the collapse below takes the disclaimer off screen.
                 inputOutcomeMeasurement.record(.promptSubmitted(sentWithAsk ? .button : .enter))
                 usageWarningController?.recordPromptSubmitted()
@@ -682,7 +692,12 @@ extension DefaultOmniBarViewController {
                 /// https://app.asana.com/1/137249556945/project/1201011656765697/task/1215084286493408?focus=true
                 omniBarView.setSearchAreaExpanded(false, animated: false)
                 omniBarView.aiChatTextView.resignFirstResponder()
-                omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: controlValues, termsAccepted: termsAccepted)
+                if let omniDelegate {
+                    omniDelegate.onPromptSubmitted(query, tools: nil, controlValues: controlValues, termsAccepted: termsAccepted,
+                                                   tabAttachmentRequest: tabAttachmentRequest)
+                } else {
+                    tabAttachmentRequest?.cancel()
+                }
             }
         } else {
             omniDelegate?.onOmniQuerySubmitted(query)
@@ -832,19 +847,25 @@ extension DefaultOmniBarViewController {
             self?.toolPickerController?.dismissModelSwitchNotice()
         }
 
-        // The attach button shares the same store so its limits and accepted types track the selected
-        // model. The strip view owns the pending attachments; the controller reads and mutates it.
+        // The attach button shares the picker store for the selected model's limits and accepted types.
         let attachmentControllerInstance = IPadOmnibarAttachmentController(
             store: controller.modelStore,
             keepsUnavailableAttachmentButtonVisible: isUpdatedCreateImageEnabled,
-            isErrorFooterEnabled: { [weak self] in self?.isAttachmentErrorFooterEnabled ?? false }
+            isErrorFooterEnabled: { [weak self] in self?.isAttachmentErrorFooterEnabled ?? false },
+            tabAttachmentFeature: attachMoreTabsFeature
         )
         attachmentControllerInstance.attachmentErrors.onChange = { [weak self] in
             self?.refreshFooterMessage(animated: true)
         }
         attachmentController = attachmentControllerInstance
         attachmentControllerInstance.attachmentsStripView = omniBarView.attachmentsStripView
-        attachmentControllerInstance.bindDraft(iPadDraft)
+        attachmentControllerInstance.isTabSelectionAllowed = { [weak self] in
+            self?.iPadDraftTab?.isHomeTab == true && self?.selectedTextEntryMode == .aiChat
+        }
+        attachmentControllerInstance.onTabCandidatesChanged = { [weak self] in
+            self?.refreshAttachButton()
+        }
+        attachmentControllerInstance.bindDraft(iPadDraft, tabAttachmentSource: iPadDraftTab.flatMap { omniDelegate?.omnibarTabAttachmentSource(for: $0) })
         attachmentControllerInstance.presenterProvider = { [weak self] in
             self?.view.window?.windowScene?.keyWindow?.rootViewController
         }
@@ -1148,8 +1169,17 @@ extension DefaultOmniBarViewController {
     }
 
     private func refreshAttachButton() {
-        omniBarView.aiChatAttachmentMenu = menuFiringShownPixel(attachmentController?.makeMenu()) { [weak self] in
-            self?.attachmentController?.reportMenuShown()
+        if let attachmentController, attachmentController.canAttachMore {
+            let deferred = UIDeferredMenuElement.uncached { [weak attachmentController] completion in
+                let children = attachmentController?.makeMenu()?.children ?? []
+                if !children.isEmpty {
+                    attachmentController?.reportMenuShown()
+                }
+                completion(children)
+            }
+            omniBarView.aiChatAttachmentMenu = UIMenu(children: [deferred])
+        } else {
+            omniBarView.aiChatAttachmentMenu = nil
         }
         omniBarView.isAIChatAttachmentButtonVisible = attachmentController?.isAttachButtonVisible ?? false
     }

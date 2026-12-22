@@ -18,7 +18,7 @@
 //
 
 import BrowserServicesKit
-import Core
+import AppEnvironment
 import Persistence
 import PrivacyConfig
 import SwiftUI

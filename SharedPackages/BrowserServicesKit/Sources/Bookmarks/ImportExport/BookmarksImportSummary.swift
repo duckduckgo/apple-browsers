@@ -18,7 +18,7 @@
 
 import Foundation
 
-public struct BookmarksImportSummary: Equatable {
+public struct BookmarksImportSummary: Equatable, Sendable {
     public var successful: Int
     public var duplicates: Int
     public var failed: Int

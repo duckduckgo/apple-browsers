@@ -17,11 +17,13 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import Foundation
 import Bookmarks
 import Combine
 import SwiftUI
-import Core
+import AppTelemetry
+import BrowserData
 import FaviconCache
 import PixelKit
 import WidgetKit

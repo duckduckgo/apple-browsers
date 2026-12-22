@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppEnvironment
 import Persistence
 import ScreenTimeDataCleaner
 import WebKit

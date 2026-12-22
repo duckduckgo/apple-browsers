@@ -249,6 +249,19 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.attachmentCount
     }
 
+    var singleImageAttachmentID: UUID? {
+        coordinator.singleImageAttachmentID
+    }
+
+    var canEditAttachedImage: Bool {
+        coordinator.canEditAttachedImage
+    }
+
+    var onModelsUpdated: (() -> Void)? {
+        get { coordinator.onModelsUpdated }
+        set { coordinator.onModelsUpdated = newValue }
+    }
+
     var hasAttachedTabs: Bool {
         coordinator.hasAttachedTabs
     }
@@ -276,8 +289,8 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
     }
 
     /// Footer errors only; a no-op while the flag is off.
-    func presentTemporaryAttachmentError(_ message: String) {
-        coordinator.presentTemporaryAttachmentError(message)
+    func showPageReadError(_ failure: PageContextAttachFailure) {
+        coordinator.showPageReadError(failure)
     }
 
     /// Footer errors only; a no-op while the flag is off.
@@ -626,6 +639,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
 
     func submitQuickActionPrompt(_ prompt: String) {
         coordinator.submitProgrammatic(text: prompt)
+    }
+
+    func prepareImageEdit(attachmentID: UUID) {
+        coordinator.prepareImageEdit(attachmentID: attachmentID)
     }
 
     func submitSuggestedPrompt(_ prompt: String) {

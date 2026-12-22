@@ -128,7 +128,8 @@ extension NewTabPageActionsManager {
                 nativeStorageHandler: NSApp.delegateTyped.duckAiNativeStorageHandler,
                 featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger)
             )),
-            termsOfServiceDisclaimer: DuckAiTermsOfServiceDisclaimer(featureFlagger: featureFlagger, store: termsOfServiceStore)
+            termsOfServiceDisclaimer: DuckAiTermsOfServiceDisclaimer(featureFlagger: featureFlagger, store: termsOfServiceStore),
+            isPageContextErrorsEnabled: { featureFlagger.isFeatureOn(.aiChatPageContextErrors) }
         )
         let omnibarModelsProvider = NewTabPageOmnibarModelsProvider(featureFlagger: featureFlagger)
         let omnibarConfigProvider = NewTabPageOmnibarConfigProvider(
@@ -187,7 +188,6 @@ extension NewTabPageActionsManager {
             appearancePreferences: appearancePreferences,
             installDateProvider: { LocalStatisticsStore().installDate }
         )
-        let passwordManagerPromoOfferDecider = NSApp.delegateTyped.makePasswordManagerPromoOfferDecider()
         let nextStepsCardsProvider = NewTabPageNextStepsSingleCardProvider(
             cardActionHandler: NewTabPageNextStepsCardsActionHandler(
                 defaultBrowserProvider: SystemDefaultBrowserProvider(),
@@ -199,7 +199,6 @@ extension NewTabPageActionsManager {
                 newTabPageNavigator: DefaultNewTabPageNavigator(),
                 featureFlagger: featureFlagger,
                 videoPresenter: addToDockVideoPresenter,
-                passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
                 windowControllersManager: windowControllersManager
             ),
             pixelHandler: nextStepsPixelHandler,
@@ -215,7 +214,7 @@ extension NewTabPageActionsManager {
             subscriptionCardVisibilityManager: subscriptionCardVisibilityManager,
             syncService: syncService,
             adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability,
-            passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
+            passwordManagerPromoOfferDecider: NSApp.delegateTyped.makePasswordManagerPromoOfferDecider(),
             passwordManagerPromoOfferChanges: NSApp.delegateTyped.passwordManagerPromoOfferChanges
         )
         let buildType = StandardApplicationBuildType()
@@ -274,7 +273,7 @@ extension NewTabPageActionsManager {
                                     aiChatsProvider: aiChatsProvider,
                                     modelsProvider: omnibarModelsProvider,
                                     actionHandler: omnibarActionHandler,
-                                    tabsProvider: NewTabPageOmnibarTabsProvider(windowControllersManager: windowControllersManager),
+                                    tabsProvider: NewTabPageOmnibarTabsProvider(windowControllersManager: windowControllersManager, featureFlagger: featureFlagger),
                                     subscriptionDialogPresenter: NewTabPageOmnibarSubscriptionDialogPresenter(
                                         coordinator: Application.appDelegate.subscriptionNavigationCoordinator,
                                         subscriptionManager: Application.appDelegate.subscriptionManager

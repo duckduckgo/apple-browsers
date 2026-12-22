@@ -63,7 +63,7 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     private let aiChatFeatureFlagProvider: AIChatFeatureFlagProviding
 
     /// - Parameters:
-    ///   - featureFlagger: Used to read `FeatureFlag.aiChatTabSwitcherRichCard`, and
+    ///   - featureFlagger: Used to read `FeatureFlag.aiChatVoiceInExistingChat`, and
     ///     internally as the source for `AIChatFeatureFlagProvider` (which gates the
     ///     `aiChatNativeDataAccess` flag).
     ///   - storageHandler: The native storage handler, or `nil` when native storage is disabled.
@@ -74,15 +74,13 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
         self.aiChatFeatureFlagProvider = AIChatFeatureFlagProvider(featureFlagger: featureFlagger)
     }
 
-    /// `DuckAIGridItemProviding` entry point. Applies the outer feature-flag gate, the live-voice
-    /// override, and the no-chat-ID case, then defers to `gridItem(forChatID:)`. Returns `nil` only
-    /// when the rich card can't be shown at all (flag off) — the caller falls back to the screenshot.
     var showsTypeChips: Bool {
         !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
     }
 
+    /// `DuckAIGridItemProviding` entry point. Applies the live-voice override and the no-chat-ID
+    /// case, then defers to `gridItem(forChatID:)`.
     func gridItem(for tab: Tab, liveVoiceActive: Bool) -> DuckAIGridItem? {
-        guard featureFlagger.isFeatureOn(.aiChatTabSwitcherRichCard) else { return nil }
         // A live voice session overrides any persisted classification
         if liveVoiceActive {
             return .voice
@@ -93,8 +91,7 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     }
 
     /// Returns the grid item for the given chat id, or `nil` when native data is
-    /// unavailable, incomplete, or the chat has no meaningful content. Caller is
-    /// responsible for the outer feature-flag gate; see `gridItem(for:)`.
+    /// unavailable, incomplete, or the chat has no meaningful content.
     func gridItem(forChatID chatID: String) -> DuckAIGridItem? {
         guard let storageHandler, aiChatFeatureFlagProvider.isNativeDataAccessEnabled() else {
             return nil

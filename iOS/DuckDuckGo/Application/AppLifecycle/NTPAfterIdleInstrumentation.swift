@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
 import PixelKit
 
 /// Domain-event hooks for the NTP-after-idle feature.

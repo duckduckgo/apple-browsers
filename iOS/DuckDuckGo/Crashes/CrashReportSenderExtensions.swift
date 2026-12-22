@@ -20,7 +20,7 @@
 import Crashes
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import PixelKit
 
 extension CrashReportSender {

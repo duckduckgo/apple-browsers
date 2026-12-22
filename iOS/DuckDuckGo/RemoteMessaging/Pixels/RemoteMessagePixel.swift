@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppTelemetry
 import PixelKit
 
 enum RemoteMessagePixel: PixelKit.Event {

@@ -22,7 +22,7 @@ import os.log
 import BrowserServicesKit
 import OHHTTPStubs
 import OHHTTPStubsSwift
-@testable import Core
+@testable import AppStatistics
 import PrivacyDashboard
 import FeatureFlags_iOS
 @testable import DuckDuckGo

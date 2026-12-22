@@ -19,7 +19,9 @@
 
 import AIChat
 import Combine
-import Core
+import AppStatistics
+import BrowserPrivacy
+@_spi(Testing) import PixelKit
 import FeatureFlags_iOS
 import UIKit
 import XCTest
@@ -358,6 +360,86 @@ final class MultiTabAttachmentPreparationTests: XCTestCase {
         XCTAssertEqual(coordinator.attachmentErrorMessage, UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: 30))
     }
 
+    func testWhenAnAttachedTabCannotBeReadThenTheErrorIsMeasuredOnce() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .failed }
+        let pixels = PixelKitMock()
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors], pixels: pixels)
+
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await yieldUntil { coordinator.viewController.currentAttachments.isEmpty }
+
+        let errorPixels = pixels.actualFireCalls.filter { $0.pixel.name == "aichat_unified_input_page_context_error_shown" }
+        XCTAssertEqual(errorPixels.map(\.pixel.parameters), [
+            ["surface": "contextual_chat", "error": "cant_read_page", "reason": "deserialize_failed", "tab_count": "one"]
+        ])
+    }
+
+    func testWhenAnAttachedTabDocumentIsTooLargeThenTheSizeErrorIsMeasured() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .tooLarge }
+        let pixels = PixelKitMock()
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors], pixels: pixels)
+
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await yieldUntil { coordinator.viewController.currentAttachments.isEmpty }
+
+        let errorPixels = pixels.actualFireCalls.filter { $0.pixel.name == "aichat_unified_input_page_context_error_shown" }
+        XCTAssertEqual(errorPixels.map(\.pixel.parameters), [
+            ["surface": "contextual_chat", "error": "file_too_large", "reason": "document_too_large", "tab_count": "one"]
+        ])
+    }
+
+    func testWhenATabDocumentFailsTheFileChecksThenNoPageErrorIsMeasured() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .failed }
+        let pixels = PixelKitMock()
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors], pixels: pixels)
+        coordinator.evaluateTabRead = { _, _ in .reject(message: UserText.aiChatAttachmentFileUnreadable) }
+
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await yieldUntil { coordinator.viewController.currentAttachments.isEmpty }
+
+        XCTAssertEqual(coordinator.attachmentErrorMessage, UserText.aiChatAttachmentFileUnreadable)
+        XCTAssertFalse(pixels.actualFireCalls.contains { $0.pixel.name == "aichat_unified_input_page_context_error_shown" })
+    }
+
+    func testWhenAPageReadFailsThenItsErrorShowsAndCountsAsOneMoreTab() {
+        let pixels = PixelKitMock()
+        let coordinator = makeCoordinator(fixture: AttachmentPreparationFixture(), flags: [.aiChatPageContextErrors], pixels: pixels)
+
+        coordinator.showPageReadError(.unreadable(.timeout))
+
+        XCTAssertEqual(coordinator.attachmentErrorMessage, UserText.aiChatAttachPageUnreadable)
+        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.parameters), [
+            ["surface": "contextual_chat", "error": "cant_read_page", "reason": "timeout", "tab_count": "one"]
+        ])
+    }
+
+    func testWhenATabFailsBesideTheAttachedPageThenBothCountAsTabs() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .failed }
+        let pixels = PixelKitMock()
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors], pixels: pixels)
+        coordinator.hasPendingPageContextProvider = { true }
+
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await yieldUntil { coordinator.viewController.currentAttachments.isEmpty }
+
+        let errorPixels = pixels.actualFireCalls.filter { $0.pixel.name == "aichat_unified_input_page_context_error_shown" }
+        XCTAssertEqual(errorPixels.map { $0.pixel.parameters?["tab_count"] }, ["some"])
+    }
+
+    func testWhenFooterErrorsAreOffThenAPageReadErrorIsNotMeasured() {
+        let pixels = PixelKitMock()
+        let coordinator = makeCoordinator(fixture: AttachmentPreparationFixture(), flags: [], pixels: pixels)
+
+        coordinator.showPageReadError(.tooLarge)
+
+        XCTAssertNil(coordinator.attachmentErrorMessage)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+    }
+
     func testWhenSendTakesTheTabWhileItsVerdictIsPendingThenTheVerdictIsCancelled() async throws {
         let fixture = AttachmentPreparationFixture()
         fixture.collect = { _ in .failed }
@@ -404,9 +486,12 @@ final class MultiTabAttachmentPreparationTests: XCTestCase {
         XCTAssertNil(coordinator.attachmentErrorMessage)
     }
 
-    private func makeCoordinator(fixture: AttachmentPreparationFixture, flags: [FeatureFlag]) -> UnifiedToggleInputCoordinator {
+    private func makeCoordinator(fixture: AttachmentPreparationFixture, flags: [FeatureFlag],
+                                 pixels: PixelKitMock? = nil) -> UnifiedToggleInputCoordinator {
         let coordinator = UnifiedToggleInputCoordinator(host: .contextualChat, isToggleEnabled: false,
-                                                        preferences: AttachedTabPreferences(), contextualStart: .expandedPreSubmit,
+                                                        preferences: AttachedTabPreferences(),
+                                                        pixelFiring: UTIPixelFiring(pixelKit: { pixels }),
+                                                        contextualStart: .expandedPreSubmit,
                                                         featureFlagger: MockFeatureFlagger(enabledFeatureFlags: flags))
         coordinator.configureTabAttachments(source: fixture.source, feature: fixture.feature)
         return coordinator

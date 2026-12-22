@@ -55,7 +55,7 @@ class ContextualDialogsManagerTests {
     func testCachedSearchPromptAfterLeavingNewTab() async {
         manager.state = .notStarted
         let schemeHandler = TestSchemeHandler { _ in .ok(.html("test")) }
-        let tab = await Tab(content: .newtab, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let tab = Tab(content: .newtab, webViewConfiguration: schemeHandler.webViewConfiguration())
         #expect(manager.dialogTypeForTab(tab) == .tryASearch)
 
         tab.setContent(.url(URL(string: "https://example.com")!, source: .ui))
@@ -72,7 +72,7 @@ class ContextualDialogsManagerTests {
         subscriptionManager.hasAppStoreProductsAvailable = true
         manager.state = .ongoing
         stateStorage.contextualDialogsSeen = combinationDictionary[contextualDialogsSeenKey]!
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         #expect(manager.dialogTypeForTab(tab) == .highFive)
         #expect(manager.dialogTypeForTab(tab) == .subscriptionUpsell(.standard))
@@ -124,7 +124,7 @@ class ContextualDialogsManagerTests {
 
         manager.gotItPressed()
 
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
         #expect(manager.dialogTypeForTab(tab) == nil)
         #expect(manager.state == .onboardingCompleted)
         #expect(manager.lastDialog == nil)
@@ -137,7 +137,7 @@ class ContextualDialogsManagerTests {
         manager.state = .ongoing
         manager.lastDialog = .highFive
         manager.gotItPressed()
-        let otherTab = await Tab(content: .newtab)
+        let otherTab = Tab(content: .newtab)
 
         #expect(manager.dialogTypeForTab(otherTab) == nil)
         #expect(manager.state == .onboardingCompleted)
@@ -153,7 +153,7 @@ class ContextualDialogsManagerTests {
         manager.gotItPressed()
 
         let relaunched = makeManager()
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         #expect(relaunched.dialogTypeForTab(tab) == nil)
         #expect(relaunched.state == .onboardingCompleted)
@@ -186,7 +186,7 @@ class ContextualDialogsManagerTests {
     @Test("The first time New Tab is shown will show tryASearch dialog", .timeLimit(.minutes(1)))
     func testNewTabInitialShowsTryASearch() async {
         manager.state = .notStarted
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         let dialog = manager.dialogTypeForTab(tab)
 
@@ -197,7 +197,7 @@ class ContextualDialogsManagerTests {
     @Test("New Tab Page show TryASearch dialog when expected", .timeLimit(.minutes(1)), arguments: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31])
     func testOnNewTabPageShowsTryASearch2(contextualDialogsSeenKey: Int) async throws {
         manager.state = .notStarted
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
         stateStorage.contextualDialogsSeen = combinationDictionary[contextualDialogsSeenKey]!
         let dialog = manager.dialogTypeForTab(tab)
         #expect(dialog == .tryASearch)
@@ -207,7 +207,7 @@ class ContextualDialogsManagerTests {
     @Test("New Tab Page show TryASite dialog when expected", .timeLimit(.minutes(1)), arguments: [2, 4, 18, 20])
     func testOnNewTabPageShowsTryASite(contextualDialogsSeenKey: Int) async {
         manager.state = .ongoing
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
         stateStorage.contextualDialogsSeen = combinationDictionary[contextualDialogsSeenKey]!
         let dialog = manager.dialogTypeForTab(tab)
         #expect(dialog == .tryASite)
@@ -217,7 +217,7 @@ class ContextualDialogsManagerTests {
     @Test("New Tab Page show HighFive dialog when expected", .timeLimit(.minutes(1)), arguments: [26, 28, 30, 32])
     func testOnNewTabPageShowsHighFive(contextualDialogsSeenKey: Int) async {
         manager.state = .ongoing
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
         stateStorage.contextualDialogsSeen = combinationDictionary[contextualDialogsSeenKey]!
         let dialog = manager.dialogTypeForTab(tab)
         #expect(dialog == .highFive)
@@ -227,7 +227,7 @@ class ContextualDialogsManagerTests {
     @Test("New Tab Page show no dialog when expected", .timeLimit(.minutes(1)), arguments: [6, 8, 10, 12, 14, 16, 22, 24, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64])
     func testOnNewTabPageShowsNothing(contextualDialogsSeenKey: Int) async {
         manager.state = .ongoing
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
         stateStorage.contextualDialogsSeen = combinationDictionary[contextualDialogsSeenKey]!
         let dialog = manager.dialogTypeForTab(tab)
         #expect(dialog == nil)

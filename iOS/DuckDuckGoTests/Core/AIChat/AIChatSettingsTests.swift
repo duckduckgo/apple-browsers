@@ -18,7 +18,8 @@
 //
 
 import XCTest
-@testable import Core
+@testable import AppTelemetry
+@testable import EmbeddedPrivacyConfiguration
 @testable import DuckDuckGo
 import PrivacyConfig
 import Combine

@@ -24,7 +24,7 @@ import Common
 import ConcurrencyExtensions
 import DesignResourcesKitIcons
 import FoundationExtensions
-import Core
+import BrowserPrivacy
 import os.log
 import PrivacyConfig
 import UIKit
@@ -125,9 +125,9 @@ final class AIChatContextualSheetCoordinator {
     let pageContextHandler: AIChatPageContextHandling
     private let tabURLPublishers: AIChatTabURLPublishers
     private var contextUpdateCancellable: AnyCancellable?
-    private var documentTooLargeCancellable: AnyCancellable?
+    private var userReadFailureCancellable: AnyCancellable?
     /// A user-requested page attach whose result hasn't arrived yet; automatic collection never sets it.
-    private var pendingUserPageRead: (isAwaiting: Bool, isTooLarge: Bool) = (false, false)
+    private var pendingUserPageRead: (isAwaiting: Bool, failure: PageContextExtractionOutcome?) = (false, nil)
     private var pendingUserPageReadExpiry: DispatchWorkItem?
     private let schedulePageReadExpiry: UTIAttachmentErrorSlot.Scheduler
     private var sessionEffectCancellable: AnyCancellable?
@@ -175,7 +175,7 @@ final class AIChatContextualSheetCoordinator {
 
     private var floatingChipsCancellable: AnyCancellable?
     private let floatingUIManager: FloatingUIManaging
-    private var areFloatingSuggestionsVisible = false
+    private var floatingSuggestionsScope: ResolvePageSuggestionsInput.Scope?
 
     /// Session timer for auto-resetting the chat after inactivity
     private var sessionTimer: AIChatSessionTimer?
@@ -323,7 +323,9 @@ final class AIChatContextualSheetCoordinator {
         )
         self.floatingInputFeature = floatingInputFeature
         self.isPad = isPad
-        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
+        self.attachMoreTabsFeature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger,
+                                                                        aiChatSettings: aiChatSettings,
+                                                                        unifiedToggleInputFeature: unifiedToggleInputFeature)
         self.pageContextHandler = pageContextHandler
         self.tabURLPublishers = tabURLPublishers
         self.isFireTab = isFireTab
@@ -346,6 +348,8 @@ final class AIChatContextualSheetCoordinator {
         )
         self.sessionState.updateUnifiedToggleInputActive(isWebUTIEnabled, isImmediateContextual: isImmediateContextualUTIEnabled)
         self.sessionState.inputAttachmentCount = { [weak self] in self?.persistentUTIHost?.attachmentCount ?? 0 }
+        self.sessionState.inputSingleImageAttachmentID = { [weak self] in self?.persistentUTIHost?.singleImageAttachmentID }
+        self.sessionState.inputCanEditAttachedImage = { [weak self] in self?.persistentUTIHost?.canEditAttachedImage ?? false }
         self.sessionState.inputHasAttachedTabs = { [weak self] in self?.persistentUTIHost?.hasAttachedTabs ?? false }
         self.sessionEffectCancellable = self.sessionState.effects
             .sink { [weak self] effect in
@@ -554,7 +558,7 @@ final class AIChatContextualSheetCoordinator {
                     // Loader alone while suggestions resolve. Passing the actions through here would
                     // flash the placeholder "Ask about page" chip beside it, then replace it.
                     floatingInput.showSuggestionsLoading()
-                    self?.areFloatingSuggestionsVisible = false
+                    self?.floatingSuggestionsScope = nil
                     return
                 }
 
@@ -571,8 +575,9 @@ final class AIChatContextualSheetCoordinator {
                 chips.updateSuggestionsLoading(false)
                 floatingInput.showChipsIfNeeded()
 
-                let suggestionsAreVisible = !content.suggestions.isEmpty
-                if suggestionsAreVisible, self?.areFloatingSuggestionsVisible != true {
+                let visibleScope = content.suggestions.isEmpty ? nil : content.suggestionsScope
+                let isFirstImageAppearance = visibleScope == .image && self?.floatingSuggestionsScope != .image
+                if let visibleScope, self?.floatingSuggestionsScope == nil || isFirstImageAppearance {
                     self?.pixelHandler.fireSuggestionsViewed(
                         isSmart: content.suggestionsAreSmart,
                         pageType: content.suggestionsPageType,
@@ -583,7 +588,7 @@ final class AIChatContextualSheetCoordinator {
                         self?.selectionJourneyInstrumentation.selectionSuggestionsViewed()
                     }
                 }
-                self?.areFloatingSuggestionsVisible = suggestionsAreVisible
+                self?.floatingSuggestionsScope = visibleScope
             }
     }
 
@@ -602,7 +607,7 @@ final class AIChatContextualSheetCoordinator {
         // is no longer one to dismiss. `unmount(from:)` keeps a late removal off a newer surface.
         floatingInputViewController = nil
         floatingChipsCancellable = nil
-        areFloatingSuggestionsVisible = false
+        floatingSuggestionsScope = nil
         switch dismissal {
         case .userInitiated:
             pixelHandler.fireFloatingInputDismissedWithoutSubmission(
@@ -633,7 +638,7 @@ final class AIChatContextualSheetCoordinator {
         // would otherwise read as losing the keyboard and dismiss itself over this handover.
         self.floatingInputViewController = nil
         floatingChipsCancellable = nil
-        areFloatingSuggestionsVisible = false
+        floatingSuggestionsScope = nil
         persistentUTIHost?.deactivateInput()
         floatingInputViewController.remove()
         // A retained sheet owns the web view this prompt goes into, so it is the one that comes back.
@@ -693,7 +698,7 @@ final class AIChatContextualSheetCoordinator {
 
     /// The handler doesn't say which update a read produced, so the pending read expires once collection has timed out.
     private func startUserPageRead() {
-        pendingUserPageRead = (true, false)
+        pendingUserPageRead = (true, nil)
         pendingUserPageReadExpiry?.cancel()
         let expiry = DispatchWorkItem { [weak self] in self?.endUserPageRead() }
         pendingUserPageReadExpiry = expiry
@@ -701,22 +706,20 @@ final class AIChatContextualSheetCoordinator {
     }
 
     private func endUserPageRead() {
-        pendingUserPageRead = (false, false)
+        pendingUserPageRead = (false, nil)
         pendingUserPageReadExpiry?.cancel()
         pendingUserPageReadExpiry = nil
     }
 
     /// Only a read the user asked for explains a failure; any attached page ends a too-large error.
     private func finishUserPageRead(with context: AIChatPageContext?) {
-        let (isAwaiting, isTooLarge) = pendingUserPageRead
+        let (isAwaiting, failure) = pendingUserPageRead
         endUserPageRead()
         guard let host = persistentUTIHost else { return }
         if context?.contextData.hasAttachedPage == true {
             host.setPageTooLargeErrorShown(false)
-        } else if isAwaiting, isTooLarge {
-            host.setPageTooLargeErrorShown(true)
         } else if isAwaiting {
-            host.presentTemporaryAttachmentError(UserText.aiChatAttachPageUnreadable)
+            host.showPageReadError(PageContextAttachFailure(failure))
         }
     }
 
@@ -1288,6 +1291,9 @@ private extension AIChatContextualSheetCoordinator {
             guard let self else { return }
             self.delegate?.aiChatContextualSheetCoordinator(self, didSubmitDuckAIPromptWithOrigin: origin)
         }
+        host.onModelsUpdated = { [weak self] in
+            self?.sessionState.refreshForModelChange()
+        }
         host.onAttachmentsChanged = { [weak self, weak host] in
             guard let self, let host else { return }
             self.sessionState.refreshForAttachmentChange()
@@ -1334,11 +1340,11 @@ private extension AIChatContextualSheetCoordinator {
     func startObservingContextUpdates() {
         guard contextUpdateCancellable == nil else { return }
 
-        documentTooLargeCancellable = pageContextHandler.documentTooLargePublisher
+        userReadFailureCancellable = pageContextHandler.userReadFailurePublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in
+            .sink { [weak self] failure in
                 guard self?.pendingUserPageRead.isAwaiting == true else { return }
-                self?.pendingUserPageRead.isTooLarge = true
+                self?.pendingUserPageRead.failure = failure
             }
 
         contextUpdateCancellable = pageContextHandler.contextPublisher
@@ -1353,7 +1359,7 @@ private extension AIChatContextualSheetCoordinator {
     func stopObservingContextUpdates() {
         contextUpdateCancellable?.cancel()
         contextUpdateCancellable = nil
-        documentTooLargeCancellable = nil
+        userReadFailureCancellable = nil
         endUserPageRead()
     }
 
@@ -1650,7 +1656,11 @@ extension AIChatContextualSheetCoordinator: AIChatContextualInputViewControllerD
     }
 
     func contextualInputViewController(_ viewController: AIChatContextualInputViewController, didSelectSuggestion suggestion: ContextualSuggestedPrompt) {
-        promoteFloatingInputToSheet()
+        let opensOntoSubmittedChat = switch suggestion.action {
+        case .editImage: false
+        case .submit: true
+        }
+        promoteFloatingInputToSheet(opensOntoSubmittedChat: opensOntoSubmittedChat)
         sheetViewController?.submitSuggestion(suggestion)
     }
 

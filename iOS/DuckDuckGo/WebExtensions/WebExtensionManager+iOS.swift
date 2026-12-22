@@ -17,8 +17,8 @@
 //  limitations under the License.
 //
 
+import BrowserPrivacy
 import Combine
-import Core
 import DuckPlayer
 import EventHub
 import FeatureFlags_iOS

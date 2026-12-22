@@ -26,7 +26,9 @@ import JavaScriptCore
 import UserScript
 import WebKit
 @_spi(Testing) import WideEvent
-@testable import Core
+@testable import AppEnvironment
+@testable import BrowserPrivacy
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 
 final class AIChatContextualWebViewControllerTests: XCTestCase {
@@ -868,7 +870,7 @@ private final class LocalTaskRecordingWebView: WKWebView {
         }
     }
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedPrompt = null;
             var navigator = { duckduckgo: { messageHandlers: {
@@ -949,11 +951,11 @@ private final class StubContextualModePixelHandler: AIChatContextualModePixelFir
     func fireViewAllChatsTapped() {}
     func fireFireButtonTapped() {}
     func fireFireButtonConfirmed() {}
-    func fireAddressBarMenuShown(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource) {}
+    func fireAddressBarMenuShown(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext) {}
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool) {}
     func fireFloatingInputPromotedToSheet() {}
     func firePageContextAutoAttached() {}

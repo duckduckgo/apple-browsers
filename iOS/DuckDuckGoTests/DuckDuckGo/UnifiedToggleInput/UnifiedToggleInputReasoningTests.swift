@@ -190,8 +190,8 @@ final class UnifiedToggleInputReasoningTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__reasoningdropdown")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__reasoningdropdown")
         }
 
         sut.handleReasoningModeSelection(.extendedReasoning)
@@ -216,8 +216,8 @@ final class UnifiedToggleInputReasoningTests: XCTestCase {
                   case .subscriptionPlanChangeFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__reasoningdropdown")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__reasoningdropdown")
         }
 
         sut.handleReasoningModeSelection(.extendedReasoning)
@@ -521,7 +521,7 @@ final class UnifiedToggleInputReasoningTests: XCTestCase {
 }
 
 private extension UnifiedToggleInputReasoningTests {
-    func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
+    nonisolated static func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
         components?.queryItems?.contains { $0.name == name && $0.value == value } == true
     }
 

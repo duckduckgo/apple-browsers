@@ -9,7 +9,7 @@
     "aichat_input_outcome": {
         "description": "Fires once per opening of a Duck.ai input: on its first prompt, when it starts a voice chat, or when the input closes, switches to search or the app goes to the background without either. Collapsing closes the address bar and Duck.ai tab input, but not the contextual sheet's, whose suggested prompts stay tappable.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",

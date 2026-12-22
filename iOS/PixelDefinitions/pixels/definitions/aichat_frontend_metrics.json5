@@ -4,7 +4,7 @@
     "m_aichat_sent_prompt_ongoing_chat": {
         "description": "Fires when the duck.ai frontend reports a prompt submission in an ongoing chat (the frontend's userDidSubmitPrompt metric). Covers submissions made directly in the page composer, which fire no native prompt-submission pixel. source and surface tell page prompts from address-bar hand-overs and Ask about page prompts.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -23,7 +23,7 @@
     "m_aichat_start_new_conversation": {
         "description": "Fires when the duck.ai frontend reports the first prompt of a new conversation (the frontend's userDidSubmitFirstPrompt metric). Covers submissions made directly in the page composer, which fire no native prompt-submission pixel. source and surface tell page prompts from address-bar hand-overs and Ask about page prompts.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -42,7 +42,7 @@
     "m_aichat_start_new_conversation_button_clicked": {
         "description": "Fires when the duck.ai frontend reports that the user started a new chat with its new-chat button (the frontend's userDidCreateNewChat metric).",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",

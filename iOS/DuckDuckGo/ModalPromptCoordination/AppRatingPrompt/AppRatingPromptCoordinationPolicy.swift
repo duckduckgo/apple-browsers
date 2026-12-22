@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import EmbeddedPrivacyConfiguration
 import FeatureFlags_iOS
 import Foundation
 import PrivacyConfig

@@ -21,7 +21,7 @@ import XCTest
 import UserNotifications
 @_spi(Testing) import PixelKit
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppTelemetry
 
 final class NotificationServiceManagerInactivityTests: XCTestCase {
 

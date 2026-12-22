@@ -20,7 +20,7 @@
 import Foundation
 import UIKit
 import Testing
-import Core
+import AppTelemetry
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 

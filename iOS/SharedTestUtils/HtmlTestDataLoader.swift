@@ -18,7 +18,6 @@
 //
 
 import Foundation
-@testable import Core
 
 final class HtmlTestDataLoader: TestDataLoader {
 

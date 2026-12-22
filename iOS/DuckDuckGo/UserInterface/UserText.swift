@@ -18,7 +18,12 @@
 //
 
 
-import Core
+import UIKit
+import Foundation
+import AppEnvironment
+import AppStatistics
+import BrowserDataMigration
+import BrowserUtilities
 import Subscription
 import Common
 import FoundationExtensions
@@ -72,7 +77,6 @@ public struct UserText {
     public static let scopedFireConfirmationDeleteTabButton = NSLocalizedString("scoped.fire.confirmation.delete.tab.button", value: "Delete Tab", comment: "Button to delete a single tab and its site data in scoped fire confirmation dialog")
     public static let scopedFireConfirmationDeleteThisChatButton = NSLocalizedString("scoped.fire.confirmation.delete.this.chat.button", value: "Delete This Chat", comment: "Button to delete only the current chat in scoped fire confirmation dialog")
     public static let scopedFireConfirmationSignOutWarning = NSLocalizedString("scoped.fire.confirmation.sign.out.warning", value: "Deleting site data can sign you out of accounts.", comment: "Warning message explaining that deleting site data may sign users out of accounts")
-    public static let scopedFireConfirmationDeleteThisChatDescription = NSLocalizedString("scoped.fire.confirmation.delete.this.chat.description", value: "\"Delete All\" will not delete your Duck.ai chat history.", comment: "Description explaining what that Delete All action does not delete chats.")
     public static let scopedFireConfirmationDownloadsWarning = NSLocalizedString("scoped.fire.confirmation.downloads.warning", value: "This will cancel downloads in progress.", comment: "Warning message that deleting will cancel any active downloads")
     public static let scopedFireConfirmationChatsNotDeletedHint = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint", value: "Duck.ai chats won’t be deleted. Tap %@ to change.", comment: "Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings")
     public static let scopedFireConfirmationChatsNotDeletedHintAccessibilityLabel = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint.accessibility", value: "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.", comment: "VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings")
@@ -1846,7 +1850,6 @@ public struct UserText {
 
     public static let settingsDataClearingDescription = NSLocalizedString("settings.data.clearing.description", value: "Deleting your data can help protect your privacy online. Use the Fire Button to clear data manually, or set up automatic clearing.", comment: "Data Clearing settings header description")
     public static let settingsClearBrowsingData = NSLocalizedString("settings.clear.browsing.data", value: "Clear Browsing Data", comment: "Button to clear browsing data")
-    public static let settingsClearAIChatHistoryFooter = NSLocalizedString("settings.clear.aichat.history.footer", value: "Fire Button will also delete Duck.ai history, including pinned chats.", comment: "Settings screen footer text explaining that Fire Button also clears AI chat history")
 
     // MARK: - Auto Clear Settings
     public static let settingsAutoClearToggleFooter = NSLocalizedString("settings.autoclear.toggle.footer", value: "Data will be deleted upon restart of the app.", comment: "Footer text explaining when data will be cleared when auto clear is enabled")
@@ -1860,7 +1863,6 @@ public struct UserText {
 
     // MARK: Scoped Fire Data Clearing Settings
 
-    public static let settingsDeleteDuckAIChats = NSLocalizedString("settings.delete.duckai.chats", value: "Delete Duck.ai Chats", comment: "Settings screen cell text for option to delete Duck.ai chats when using scoped fire")
     public static let settingsDeleteAllIncludesDuckAIChats = NSLocalizedString("settings.delete.all.includes.duckai.chats", value: "Delete All Includes Duck.ai Chats", comment: "Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats")
     public static let settingsDeleteAllIncludesDuckAIChatsFooter = NSLocalizedString("settings.delete.all.includes.duckai.chats.footer", value: "When on, choosing Delete All with the Fire Button also deletes your Duck.ai chats, including pinned chats.", comment: "Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on")
     public static let settingsAutomaticallyDeleteData = NSLocalizedString("settings.automatically.delete.data", value: "Automatically Delete Data", comment: "Settings screen cell text for automatic data deletion option")
@@ -2960,6 +2962,8 @@ public struct UserText {
 
     public static let aiChatImageGenerationPlaceholder = NSLocalizedString("input.field.placeholder.duckai.imageGeneration", value: "Create images privately", comment: "Placeholder text for the duck.ai input field when the image generation tool is selected")
 
+    public static let aiChatImageEditPlaceholder = NSLocalizedString("input.field.placeholder.duckai.imageEdit", value: "Describe the change you want", comment: "Placeholder text when the user has selected the suggestion to edit an attached image")
+
     // MARK: - AI Chat Welcome Message
     public static let aiChatWelcomeMessage = NSLocalizedString("duckai.welcome.message", value: "All chats are %@ private", comment: "Welcome message in Duck.ai contextual sheet. %@ is replaced by a shield icon.")
     public static let aiChatFocusedWelcomeMessage = NSLocalizedString("duckai.focused-welcome.message", value: "All chats are %@", comment: "Welcome above the Duck.ai input while it waits for a prompt. %@ is the underlined word from duckai.focused-welcome.private.")
@@ -3130,19 +3134,18 @@ public struct UserText {
             public static let resumeOnboardingCTA = NSLocalizedString("onboarding.skip.cta.resumeOnboarding", value: "Show Tutorial", comment: "The title of the button to resume the onboarding.")
         }
 
-        /// Not localized yet: these strings will be enabled for translation after copy review.
         public enum QuickSetup {
-            public static let title = NotLocalizedString("onboarding.quickSetup.title", value: "Welcome back!", comment: "Title of the onboarding screen for returning users that offers a few settings before they start browsing.")
-            public static let message = NotLocalizedString("onboarding.quickSetup.message", value: "Want to customize anything?", comment: "Message below the title of the onboarding screen for returning users that offers a few settings.")
-            public static let defaultBrowserRow = NotLocalizedString("onboarding.quickSetup.row.defaultBrowser", value: "Set DuckDuckGo as default", comment: "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.")
-            public static let addToDockRow = NotLocalizedString("onboarding.quickSetup.row.addToDock", value: "Add App to Your Dock", comment: "Row on the returning-user onboarding screen that shows how to add the app to the dock.")
-            public static let addressBarPositionRow = NotLocalizedString("onboarding.quickSetup.row.addressBarPosition", value: "Address bar position", comment: "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.")
-            public static let addressBarModeRow = NotLocalizedString("onboarding.quickSetup.row.addressBarMode", value: "Address bar", comment: "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.")
-            public static let addressBarModeSearchAndAI = NotLocalizedString("onboarding.quickSetup.value.searchAndAI", value: "Search & AI", comment: "Value of the Address bar row when the address bar offers both search and Duck.ai.")
-            public static let addressBarModeSearchOnly = NotLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
-            public static let addressBarPositionSheetTitle = NotLocalizedString("onboarding.quickSetup.addressBarPosition.title", value: "Where do you want your address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user picks the address bar position, top or bottom.")
-            public static let addressBarPositionSheetFootnote = NotLocalizedString("onboarding.quickSetup.addressBarPosition.footnote", value: "You can make changes in Settings > Appearance.", comment: "Note below the address bar position choices on the returning-user onboarding screen. Settings > Appearance is where the position can be changed later.")
-            public static let addressBarModeSheetTitle = NotLocalizedString("onboarding.quickSetup.addressBarMode.title", value: "Want Search & AI chat in the address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user chooses between search only and a toggle between search and Duck.ai in the address bar.")
+            public static let title = NSLocalizedString("onboarding.quickSetup.title", value: "Welcome back!", comment: "Title of the onboarding screen for returning users that offers a few settings before they start browsing.")
+            public static let message = NSLocalizedString("onboarding.quickSetup.message", value: "Want to customize anything?", comment: "Message below the title of the onboarding screen for returning users that offers a few settings.")
+            public static let defaultBrowserRow = NSLocalizedString("onboarding.quickSetup.row.defaultBrowser", value: "Set DuckDuckGo as default", comment: "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.")
+            public static let addToDockRow = NSLocalizedString("onboarding.quickSetup.row.addToDock", value: "Add app to your Dock", comment: "Row on the returning-user onboarding screen that shows how to add the app to the dock.")
+            public static let addressBarPositionRow = NSLocalizedString("onboarding.quickSetup.row.addressBarPosition", value: "Address bar position", comment: "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.")
+            public static let addressBarModeRow = NSLocalizedString("onboarding.quickSetup.row.addressBarMode", value: "Address bar", comment: "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.")
+            public static let addressBarModeSearchAndAI = NSLocalizedString("onboarding.quickSetup.value.searchAndAI", value: "Search & AI", comment: "Value of the Address bar row when the address bar offers both search and Duck.ai.")
+            public static let addressBarModeSearchOnly = NSLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
+            public static let addressBarPositionSheetTitle = NSLocalizedString("onboarding.quickSetup.addressBarPosition.title", value: "Where do you want your address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user picks the address bar position, top or bottom.")
+            public static let addressBarPositionSheetFootnote = NSLocalizedString("onboarding.quickSetup.addressBarPosition.footnote", value: "You can make changes in Settings > Appearance.", comment: "Note below the address bar position choices on the returning-user onboarding screen. Settings > Appearance is where the position can be changed later.")
+            public static let addressBarModeSheetTitle = NSLocalizedString("onboarding.quickSetup.addressBarMode.title", value: "Want Search & AI chat in the address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user chooses between search only and a toggle between search and Duck.ai in the address bar.")
         }
 
         public enum BrowsersComparison {

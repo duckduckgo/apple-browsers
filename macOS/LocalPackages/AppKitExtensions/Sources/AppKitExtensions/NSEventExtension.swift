@@ -23,7 +23,7 @@ import FoundationExtensions
 
 public extension NSEvent {
 
-    struct EventMonitorType: OptionSet {
+    struct EventMonitorType: OptionSet, Sendable {
         public let rawValue: UInt8
 
         public init(rawValue: UInt8) {
@@ -182,7 +182,7 @@ public extension NSEvent.ModifierFlags {
     }
 }
 
-public enum KeyEquivalentElement: ExpressibleByStringLiteral, Hashable {
+public enum KeyEquivalentElement: ExpressibleByStringLiteral, Hashable, Sendable {
     public typealias StringLiteralType = String
 
     case charCode(String)

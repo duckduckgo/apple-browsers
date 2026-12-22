@@ -27,6 +27,7 @@ import UIKit
 
 /// Delegate for handling unified toggle input events at the coordinator/business-logic level.
 /// The view controller translates raw view events into these higher-level callbacks.
+@MainActor
 protocol UnifiedToggleInputViewControllerDelegate: AnyObject {
     func unifiedToggleInputVCDidTapWhileCollapsed(_ vc: UnifiedToggleInputViewController)
     func unifiedToggleInputVCDidRequestSubmitCurrentInput(_ vc: UnifiedToggleInputViewController)
@@ -192,7 +193,7 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     var placeholderState: AIChatPlaceholderState {
         AIChatPlaceholderState(hasSubmittedPrompt: handler.hasSubmittedPrompt,
-                               isImageGenerationSelected: handler.isImageGenerationSelected)
+                               imageMode: handler.imagePromptMode)
     }
 
     func crossfadePlaceholder(to state: AIChatPlaceholderState) {

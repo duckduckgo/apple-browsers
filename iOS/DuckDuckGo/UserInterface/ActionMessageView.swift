@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import DuckUI
 import UIKit
-import Core
+import BrowserUtilities
 import DesignResourcesKit
 import MetricBuilder
 

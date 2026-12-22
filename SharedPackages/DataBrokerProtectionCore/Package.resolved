@@ -1,13 +1,13 @@
 {
-  "originHash" : "0b0e4e0aa3394149920bc6582951835f2ccb47f28f2245819c69b1e2e9d725f8",
+  "originHash" : "0a860e63d50fdbb22a9f7ad921ea09e9afe35ce142413bb4d386e5dbf001cd09",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "6e56a4bf9495bfd6e51f5de74460744600a2d3c3",
-        "version" : "25.1.0"
+        "revision" : "2a2b1a500f49473f6af252d097581687bea41828",
+        "version" : "26.3.0"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "064b1f4075d3655e526e2a68de664f41feb72a3a",
-        "version" : "19.3.0"
+        "revision" : "88c67549b4d4bcaa41d395f0db5beaf90b2666cc",
+        "version" : "19.4.0"
       }
     },
     {
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gumob/PunycodeSwift.git",
       "state" : {
-        "revision" : "01d1465a1ab47d7ba43ae573ba277a13538f852f",
-        "version" : "4.0.4"
+        "revision" : "810da54dfd481f2d1e3e63767430df53badd2039",
+        "version" : "5.0.0"
       }
     },
     {

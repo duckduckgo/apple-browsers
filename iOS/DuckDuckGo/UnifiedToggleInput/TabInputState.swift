@@ -123,8 +123,14 @@ private extension TabInputState {
 
 /// What a Duck.ai chat's state contributes to the input's placeholder.
 struct AIChatPlaceholderState: Equatable {
-    let hasSubmittedPrompt: Bool
-    let isImageGenerationSelected: Bool
+    enum ImageMode {
+        case none
+        case create
+        case edit
+    }
 
-    static let newChat = AIChatPlaceholderState(hasSubmittedPrompt: false, isImageGenerationSelected: false)
+    let hasSubmittedPrompt: Bool
+    let imageMode: ImageMode
+
+    static let newChat = AIChatPlaceholderState(hasSubmittedPrompt: false, imageMode: .none)
 }

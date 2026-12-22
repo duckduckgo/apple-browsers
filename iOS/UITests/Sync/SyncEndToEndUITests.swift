@@ -187,7 +187,10 @@ final class SyncEndToEndUITests: UITestCase {
         let errorDialog = app.alerts.firstMatch
         XCTAssertTrue(errorDialog.staticTexts["Sync failed."].waitForExistence(timeout: UITestTimeouts.navigation))
         XCTAssertTrue(errorDialog.staticTexts["Please try again."].exists)
-        errorDialog.buttons["Got It"].tapWhenHittable(in: app)
+        let acknowledge = errorDialog.buttons["Sync.Error.Acknowledge"].firstMatch
+        XCTAssertTrue(acknowledge.waitForExistence(timeout: UITestTimeouts.navigation))
+        XCTAssertEqual(acknowledge.label, "Got It")
+        acknowledge.tapWhenHittable(in: app)
     }
 
     private func createAccountForThisDeviceOnly(file: StaticString = #filePath, line: UInt = #line) {
@@ -367,7 +370,8 @@ final class SyncEndToEndUITests: UITestCase {
 
         let alert = app.alerts.firstMatch
         alert.textFields["Debug.Sync.RecoveryCode"].enterText(code, file: file, line: line)
-        alert.buttons["Debug.Sync.ConfirmCopy"].tapWhenHittable(in: app, file: file, line: line)
+        // UIAlertController exposes its identified action as both a parent and nested button.
+        alert.buttons["Debug.Sync.ConfirmCopy"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
         let back = app.navigationBars.buttons["BackButton"].firstMatch
         back.tapWhenHittable(in: app, file: file, line: line)
         XCTAssertTrue(debug.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
@@ -615,6 +619,7 @@ final class SyncEndToEndUITests: UITestCase {
             XCTFail("Refusing password cleanup without its expected confirmation sheet.", file: file, line: line)
             return false
         }
+        // SwiftUI ActionSheet.Button exposes only the title within this confirmation sheet.
         let deletePassword = confirmation.buttons.matching(NSPredicate(format: "label == %@", "Delete Password"))
         guard deletePassword.count == 1 else {
             XCTFail("Refusing password cleanup without one exact confirmation action.", file: file, line: line)
@@ -704,6 +709,7 @@ final class SyncEndToEndUITests: UITestCase {
             XCTFail("Refusing card cleanup without its expected confirmation sheet.", file: file, line: line)
             return false
         }
+        // SwiftUI ActionSheet.Button exposes only the title within this confirmation sheet.
         let deleteCard = confirmation.buttons.matching(NSPredicate(format: "label == %@", "Delete Card"))
         guard deleteCard.count == 1 else {
             XCTFail("Refusing card cleanup without one exact confirmation action.", file: file, line: line)

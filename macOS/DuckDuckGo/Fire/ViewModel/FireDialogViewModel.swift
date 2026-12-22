@@ -557,7 +557,7 @@ final class FireDialogViewModel: ObservableObject {
                     assertionFailure("No tab selected")
                     return Set<String>()
                 }
-                return tab.localHistoryDomains
+                return currentTabDomains(for: tab)
             case .currentWindow:
                 guard let tabCollectionViewModel = tabCollectionViewModel else {
                     return []
@@ -597,6 +597,15 @@ final class FireDialogViewModel: ObservableObject {
         case .currentWindow:
             self.historyVisits = tabCollectionViewModel?.localHistory ?? []
         }
+    }
+
+    private func currentTabDomains(for tab: Tab) -> Set<String> {
+        var domains = tab.localHistoryDomains
+        // A website can have no history item, e.g. while still loading, or after its tab was burned and kept open.
+        if let url = tab.content.urlForWebView, url.isHypertextURL, let host = url.host {
+            domains.insert(host)
+        }
+        return domains
     }
 
     // MARK: - Counts for subtitles

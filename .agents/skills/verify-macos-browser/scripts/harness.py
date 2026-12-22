@@ -306,20 +306,26 @@ class Mac:
         self._fixture = None
         self.undo = []           # (what, verify.sh args) per condition set: run last first after the proof, always
         self._shielded = False
+        self._child = None
         if automation:
             rec.hosts = set()
 
     def _sh(self, command, *args):
         """Run `verify.sh <command> <topic> args`; return (exit code, output). Logged to transcript.jsonl."""
         t0 = time.time()
-        p = subprocess.run([VERIFY_SH, command, self.topic, *map(str, args)], cwd=self.checkout, text=True,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=self._shielded,
-                           env={**os.environ, "VERIFY_WORKTREE": self.checkout, "VERIFY_RUN_DIR": self.evidence,
-                                "VERIFY_OWNER_PID": str(os.getpid())})
+        p = subprocess.Popen([VERIFY_SH, command, self.topic, *map(str, args)], cwd=self.checkout, text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=self._shielded,
+                             env={**os.environ, "VERIFY_WORKTREE": self.checkout, "VERIFY_RUN_DIR": self.evidence,
+                                  "VERIFY_OWNER_PID": str(os.getpid())})
+        self._child = p
+        try:
+            out = p.communicate()[0]
+        finally:
+            self._child = None
         with open(os.path.join(self.evidence, "transcript.jsonl"), "a") as f:
             f.write(json.dumps(dict(t=time.strftime("%Y-%m-%dT%H:%M:%S%z"), cmd=[command, *map(str, args)],
-                                    exit=p.returncode, secs=round(time.time() - t0, 1), out=p.stdout[-2000:])) + "\n")
-        return p.returncode, p.stdout.strip()
+                                    exit=p.returncode, secs=round(time.time() - t0, 1), out=out[-2000:])) + "\n")
+        return p.returncode, out.strip()
 
     def _error(self, msg):
         """A failed action or read: recorded first, so a proof that catches it still can't pass."""
@@ -383,7 +389,13 @@ class Mac:
         if self.rec.video is None or "error" in self.rec.video or "ended" in self.rec.video:
             return
         pending = []
-        old = {s: signal.signal(s, lambda signum, _frame: pending.append(signum)) for s in (signal.SIGINT, signal.SIGTERM)}
+
+        def defer(signum, _frame):
+            pending.append(signum)
+            if len(pending) > 1 and self._child:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(self._child.pid, signal.SIGKILL)
+        old = {s: signal.signal(s, defer) for s in (signal.SIGINT, signal.SIGTERM)}
         self._shielded = True
         try:
             _record(self, self.rec, "stop")

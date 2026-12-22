@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
+import time
 import types
 import unittest
 import uuid
@@ -627,6 +629,22 @@ class RecordingTests(unittest.TestCase):
         self.assertNotIn(f"sid={os.getsid(0)}\n", stop)
         self.assertIn(f"sid={os.getsid(0)}", other)
         self.assertEqual(rec.video["ended"], "why")
+
+    def test_a_second_signal_ends_a_stalled_recording_stop(self):
+        fake = os.path.join(tempfile.mkdtemp(), "verify.sh")
+        with open(fake, "w") as f:
+            f.write("#!/bin/bash\nsleep 60\n")
+        os.chmod(fake, 0o755)
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        for delay in (0.5, 1.0):
+            threading.Timer(delay, os.kill, (os.getpid(), signal.SIGTERM)).start()
+        started = time.time()
+        with mock.patch.object(harness, "VERIFY_SH", fake), self.assertRaises(harness._Stop):
+            mac.end_recording("why")
+        self.assertLess(time.time() - started, 10)
+        self.assertIn("screen recording failed", rec.video["error"])
 
     def test_ending_a_recording_that_is_off_or_failed_does_nothing(self):
         for video in (None, {"error": "screen recording not started: x"}):

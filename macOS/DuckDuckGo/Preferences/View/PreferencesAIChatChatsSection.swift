@@ -29,6 +29,24 @@ struct AIChatChatsSection: View {
     var body: some View {
         if settings.isAvailable {
             PreferencePaneSection(UserText.aiChatChatsSectionTitle, spacing: 6) {
+                if settings.voiceModeConsent != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ToggleMenuItem(UserText.aiChatVoiceMode,
+                                       isOn: Binding(get: { settings.voiceModeConsent == true },
+                                                     set: { settings.setVoiceModeOn($0) }))
+                        .accessibilityIdentifier("Preferences.AIChat.voiceModeToggle")
+                        if settings.voiceModeConsent == true {
+                            HStack {
+                                Text(UserText.aiChatVoice)
+                                AIChatVoicePopUpButton(selection: settings.voice, onSelect: settings.setVoice)
+                                    .fixedSize()
+                                    .accessibilityIdentifier("Preferences.AIChat.voicePopUp")
+                            }
+                            .padding(.leading, 20)
+                        }
+                    }
+                }
+
                 VStack(alignment: .leading, spacing: 0) {
                     ToggleMenuItem(UserText.aiChatFollowUpSuggestions,
                                    isOn: Binding(get: { settings.isFollowUpSuggestionsOn },

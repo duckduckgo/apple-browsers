@@ -20,6 +20,7 @@ import AIChat
 import AppKit
 import Combine
 import os.log
+import Persistence
 
 /// A Duck.ai setting kept in Duck.ai native storage, and the value Duck.ai shows while it is absent.
 struct DuckAiSetting<Value: Codable> {
@@ -40,6 +41,35 @@ enum DuckAiChatHistoryState: String, Codable {
 
 extension DuckAiSetting<DuckAiChatHistoryState> {
     static var chatHistory: Self { .init(key: "isRecentChatsOn", defaultValue: .on) }
+}
+
+extension DuckAiSetting<Bool?> {
+    static var voiceModeConsent: Self { .init(key: "hasVoiceModeConsent", defaultValue: nil) }
+}
+
+/// Duck.ai's voice ids.
+enum DuckAiVoice: String, Codable, CaseIterable {
+    case voice1 = "voice-1"
+    case voice2 = "voice-2"
+    case voice3 = "voice-3"
+    case voice4 = "voice-4"
+
+    var title: String {
+        switch self {
+        case .voice1: UserText.aiChatVoice1
+        case .voice2: UserText.aiChatVoice2
+        case .voice3: UserText.aiChatVoice3
+        case .voice4: UserText.aiChatVoice4
+        }
+    }
+
+    var previewURL: URL? {
+        Bundle.main.url(forResource: "duckai-\(rawValue)-preview", withExtension: "mp3")
+    }
+}
+
+extension DuckAiSetting<DuckAiVoice> {
+    static var voice: Self { .init(key: "duckaiVoicePreference", defaultValue: .voice1) }
 }
 
 /// Reads and writes Duck.ai settings in Duck.ai native storage. Its entries mirror Duck.ai's
@@ -77,6 +107,16 @@ struct DuckAiSettingsStore {
             return false
         }
     }
+
+    /// Returns the entry to absent. Nothing is deleted while storage is unavailable.
+    func remove<Value>(_ setting: DuckAiSetting<Value>) {
+        do {
+            guard isAvailable, let storage else { return }
+            try storage.deleteEntry(key: setting.key)
+        } catch {
+            Logger.aiChat.error("Failed to delete Duck.ai setting \(setting.key, privacy: .public): \(error.localizedDescription)")
+        }
+    }
 }
 
 /// The Duck.ai settings rows in Settings > AI Features.
@@ -86,16 +126,25 @@ final class DuckAiSettingsModel: ObservableObject {
     @Published private(set) var isFollowUpSuggestionsOn = DuckAiSetting.followUpSuggestions.defaultValue
     @Published private(set) var isChatHistoryOn = DuckAiSetting.chatHistory.defaultValue == .on
     @Published private(set) var isApproximateLocationOn = DuckAiSetting.approximateLocation.defaultValue
+    /// nil until the user has answered voice consent in Duck.ai, which hides the voice rows.
+    @Published private(set) var voiceModeConsent = DuckAiSetting.voiceModeConsent.defaultValue
+    @Published private(set) var voice = DuckAiSetting.voice.defaultValue
+
+    /// An absent consent means either "never answered" or "turned back on here", so native remembers the former.
+    private static let hadVoiceConsentKey = "aichat.duckai-settings.had-voice-consent"
 
     private let store: DuckAiSettingsStore
+    private let keyValueStore: ThrowingKeyValueStoring
     private let deleteAllChats: @MainActor () async -> Void
     private let confirmDisableChatHistory: @MainActor () async -> Bool
 
     init(store: DuckAiSettingsStore,
          deleteAllChats: @escaping @MainActor () async -> Void,
+         keyValueStore: ThrowingKeyValueStoring = UserDefaults.standard,
          confirmDisableChatHistory: @escaping @MainActor () async -> Bool = DuckAiSettingsModel.presentDisableChatHistoryAlert) {
         self.store = store
         self.deleteAllChats = deleteAllChats
+        self.keyValueStore = keyValueStore
         self.confirmDisableChatHistory = confirmDisableChatHistory
     }
 
@@ -108,6 +157,8 @@ final class DuckAiSettingsModel: ObservableObject {
         isFollowUpSuggestionsOn = store.value(of: .followUpSuggestions)
         isChatHistoryOn = store.value(of: .chatHistory) == .on
         isApproximateLocationOn = store.value(of: .approximateLocation)
+        voiceModeConsent = readVoiceModeConsent()
+        voice = store.value(of: .voice)
     }
 
     func setFollowUpSuggestionsOn(_ isOn: Bool) {
@@ -117,6 +168,30 @@ final class DuckAiSettingsModel: ObservableObject {
 
     func setApproximateLocationOn(_ isOn: Bool) {
         store.set(isOn, for: .approximateLocation)
+        reload()
+    }
+
+    private func readVoiceModeConsent() -> Bool? {
+        if let consent = store.value(of: .voiceModeConsent) {
+            try? keyValueStore.set(true, forKey: Self.hadVoiceConsentKey)
+            return consent
+        }
+        return (try? keyValueStore.object(forKey: Self.hadVoiceConsentKey)) as? Bool == true ? true : nil
+    }
+
+    /// Native never writes true: turning voice on deletes the entry, and Duck.ai asks for consent again
+    /// when the user next starts a voice chat.
+    func setVoiceModeOn(_ isOn: Bool) {
+        if isOn {
+            store.remove(.voiceModeConsent)
+        } else {
+            store.set(false, for: .voiceModeConsent)
+        }
+        reload()
+    }
+
+    func setVoice(_ voice: DuckAiVoice) {
+        store.set(voice, for: .voice)
         reload()
     }
 

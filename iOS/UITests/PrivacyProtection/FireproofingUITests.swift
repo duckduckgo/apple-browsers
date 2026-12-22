@@ -86,6 +86,7 @@ final class FireproofingUITests: UITestCase {
         XCTAssertFalse(
             burnedPage.allElementsBoundByIndex.contains(where: \.isHittable),
             "The burned URL should be absent from the browser before leaving address editing.", file: file, line: line)
+        app.waitForFireOverlayToDisappear(file: file, line: line)
         app.dismissAddressBarEditing(file: file, line: line)
         XCTAssertFalse(
             (app.searchEntry.value as? String)?.contains("privacy-test-pages.site") == true,

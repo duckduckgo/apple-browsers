@@ -72,7 +72,9 @@ extension Preferences {
                 HideAIImagesRow(model: model)
 
                 Group {
-                    AIChatChatsSection(settings: model.duckAiSettings)
+                    AIChatChatsSection(settings: model.duckAiSettings,
+                                       openDuckAiSettings: model.openDuckAiSettings,
+                                       openSharedChatsLearnMore: model.openSharedChatsLearnMore)
                     AIChatModelsSection(model: model, settings: model.duckAiSettings, cloudModel: cloudModel)
                     if let usage = usageModel.usage {
                         AIChatUsageSection(usage: usage)

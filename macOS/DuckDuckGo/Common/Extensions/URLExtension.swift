@@ -657,6 +657,10 @@ extension URL {
         return URL(string: "\(base)/duckduckgo-help-pages/duckai")!
     }
 
+    static var aiChatSharingChatsHelp: URL {
+        return URL(string: "\(base)/duckduckgo-help-pages/duckai/sharing-chats-in-duckai")!
+    }
+
     static var aiChatApproximateLocationLearnMore: URL {
         return URL(string: "\(base)/duckduckgo-help-pages/duckai/what-information-does-duckai-share-with-model-providers")!
     }

@@ -133,6 +133,42 @@
         }
       }
     },
+    "duckai.settings.chats.import" : {
+      "comment" : "Title of the row in Settings > AI Features that opens Duck.ai to import chats from other AI assistants",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import Chats"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.import.button" : {
+      "comment" : "Button in the Import Chats row in Settings > AI Features that opens Duck.ai",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import…"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.import.caption" : {
+      "comment" : "Caption under the Import Chats row in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bring your chats from ChatGPT, Gemini, and others."
+          }
+        }
+      }
+    },
     "duckai.settings.chats.section.title" : {
       "comment" : "Title of the Chats section in Settings > AI Features",
       "extractionState" : "extracted_with_value",
@@ -141,6 +177,42 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Chats"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.shared-links" : {
+      "comment" : "Title of the row in Settings > AI Features that opens Duck.ai to manage shared chat links",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shared Chat Links"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.shared-links.button" : {
+      "comment" : "Button in the Shared Chat Links row in Settings > AI Features that opens Duck.ai",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Manage…"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.shared-links.learn-more" : {
+      "comment" : "Link under the Shared Chat Links row in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Learn how shared chats work"
           }
         }
       }

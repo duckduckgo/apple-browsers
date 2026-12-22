@@ -509,6 +509,13 @@ final class MainMenu: NSMenu {
             NSMenuItem.separator()
 
             toggleFullscreenMenuItem
+#if DEBUG
+            if !NSApp.isSandboxed {
+                NSMenuItem(title: "Toggle Picture in Picture", action: #selector(MainViewController.debugTogglePictureInPicture(_:)),
+                           keyEquivalent: [.control, .command, .shift, .option, "p"])
+                    .withAccessibilityIdentifier("MainMenu.togglePiP")
+            }
+#endif
             NSMenuItem.separator()
 
             zoomInMenuItem

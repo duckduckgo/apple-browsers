@@ -65,6 +65,9 @@ final class WebView: WKWebView {
     /// Whether the web view shares its user content controller, and so its user scripts, with other web
     /// views, such as the web extension controller's, which every extension page uses.
     private let sharesUserScripts: Bool
+#if DEBUG
+    fileprivate var pipFrame: WKFrameInfo?
+#endif
 
     private var isLoadingObserver: Any?
     /// used in tests
@@ -90,6 +93,11 @@ final class WebView: WKWebView {
         _=Self.swizzleImmediateActionAnimationControllerOnce
 
         super.init(frame: frame, configuration: configuration)
+#if DEBUG
+        if !sharesUserScripts && !NSApp.isSandboxed {
+            PiPProbe.install(in: configuration.userContentController)
+        }
+#endif
     }
 
     required init?(coder: NSCoder) {
@@ -531,6 +539,53 @@ final class WebView: WKWebView {
     }
 
 }
+#if DEBUG
+// MARK: - Picture in Picture probe
+
+@MainActor
+private final class PiPProbe: NSObject, WKScriptMessageHandler {
+    static let world = WKContentWorld.world(name: "PiPProbe")
+
+    static func install(in controller: WKUserContentController) {
+        let script = """
+        document.addEventListener('playing', event => {
+            if (event.isTrusted && event.target instanceof HTMLVideoElement) {
+                window.webkit.messageHandlers.pipProbe.postMessage('playing');
+            }
+        }, true);
+        """
+        guard !controller.userScripts.contains(where: { $0.source == script }) else { return }
+        controller.removeScriptMessageHandler(forName: "pipProbe", contentWorld: world)
+        controller.add(PiPProbe(), contentWorld: world, name: "pipProbe")
+        controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world))
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let view = message.webView as? WebView, message.body as? String == "playing" else { return }
+        view.pipFrame = message.frameInfo.isMainFrame ? nil : message.frameInfo
+    }
+}
+
+extension WebView {
+    func probePictureInPicture() {
+        let script = """
+        (() => {
+            if (document.pictureInPictureElement) {
+                document.exitPictureInPicture().catch(console.warn);
+                return;
+            }
+            const videos = Array.from(document.querySelectorAll('video'));
+            const area = v => v.clientWidth * v.clientHeight;
+            const playing = videos.filter(v => !v.paused && !v.ended && v.readyState >= 2 && v.videoWidth && area(v));
+            const video = playing.sort((a, b) => area(b) - area(a))[0];
+            video?.requestPictureInPicture().catch(console.warn);
+        })()
+        """
+        evaluateJavaScript(script, in: pipFrame, in: PiPProbe.world, completionHandler: nil)
+    }
+}
+#endif
+
 // MARK: - Find In Page
 extension WebView /* _WKFindDelegate */ {
 

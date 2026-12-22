@@ -43,14 +43,14 @@
     "m_settings_autoplay_open": {
         "description": "Fires when the user opens the Autoplay settings screen",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_settings_autoplay_changed": {
         "description": "Fires when the user changes the autoplay blocking mode setting",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",

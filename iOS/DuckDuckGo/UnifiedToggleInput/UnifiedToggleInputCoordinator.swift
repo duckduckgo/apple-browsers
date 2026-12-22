@@ -334,7 +334,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         return currentTabUID.map(LongPressImageInput.tab)
     }
 
-    private var isLoadingLongPressImage: Bool {
+    var isLoadingLongPressImage: Bool {
         guard let input = currentLongPressImageInput else { return false }
         return longPressImagePreparations[input] != nil
     }

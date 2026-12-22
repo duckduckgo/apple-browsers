@@ -253,6 +253,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.singleImageAttachmentID
     }
 
+    var hasImageDraft: Bool {
+        coordinator.isLoadingLongPressImage || coordinator.viewController.currentAttachments.contains(where: \.isImage)
+    }
+
     var canEditAttachedImage: Bool {
         coordinator.canEditAttachedImage
     }

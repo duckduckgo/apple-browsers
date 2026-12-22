@@ -120,6 +120,7 @@ final class AIChatContextualChatSessionState {
     var inputSingleImageAttachmentID: () -> UUID? = { nil }
     var inputCanEditAttachedImage: () -> Bool = { false }
     var inputHasAttachedTabs: () -> Bool = { false }
+    var inputHasImageDraft: () -> Bool = { false }
 
     // MARK: - Core State (private(set) - mutations happen via methods)
 
@@ -189,15 +190,20 @@ final class AIChatContextualChatSessionState {
     private(set) var suggestedContext: AIChatPageContext?
     private var suggestedContextReason: AIChatContextualPageContextOfferReason = .navigation
     private var promptsInChat = 0
-    private enum AutoAttachSuppression {
+    private enum AutoAttachSuppression: Equatable {
         case untilNavigation
-        case imageDraft
+        case imageDraft(documentURL: URL?)
     }
 
     private var autoAttachSuppression: AutoAttachSuppression?
 
     var isAutoAttachSuppressedForImageDraft: Bool {
-        autoAttachSuppression == .imageDraft
+        if case .imageDraft = autoAttachSuppression { return true }
+        return false
+    }
+
+    private var retainsImageDraftSuppression: Bool {
+        isAutoAttachSuppressedForImageDraft && inputHasImageDraft()
     }
 
     private(set) var suggestionsLoadState: SuggestionsLoadState = .loaded
@@ -273,10 +279,14 @@ final class AIChatContextualChatSessionState {
         aiChatSettings.isAutomaticContextAttachmentEnabled
     }
 
+    var canAutomaticallyAttachPage: Bool {
+        shouldAutoCollectContext && !isAutoAttachSuppressedForImageDraft
+    }
+
     /// A pinned context remains tied to its original page while auto-attach is disabled, so page
     /// suggestions must remain tied to that same context until the chip is removed.
     var shouldSuspendSuggestionsRefresh: Bool {
-        !shouldAutoCollectContext && intendedAttachedContext != nil
+        !canAutomaticallyAttachPage && intendedAttachedContext != nil
     }
 
     private var hasUserOptedOutOfContext: Bool {
@@ -537,8 +547,22 @@ final class AIChatContextualChatSessionState {
     func notifyPageChanged(pageURL: URL? = nil) {
         Logger.aiChat.debug("[SessionState] Page navigation detected")
         isProcessingNavigation = true
-        if autoAttachSuppression == .untilNavigation {
+        switch autoAttachSuppression {
+        case .imageDraft(let documentURL):
+            if inputHasImageDraft() {
+                autoAttachSuppression = .imageDraft(documentURL: pageURL ?? documentURL)
+                break
+            }
+            // A late finish for the document under the draft is not a new page to attach.
+            if let documentURL, let pageURL, documentURL.equals(pageURL, by: .sameDocument) {
+                break
+            }
+            pendingSignalsOnlyCollection = false
             autoAttachSuppression = nil
+        case .untilNavigation:
+            autoAttachSuppression = nil
+        default:
+            break
         }
         // A real navigation means any subsequent context update is fresh, even if it later
         // resolves to a URL that was already submitted (e.g. the user navigated away and back).
@@ -601,7 +625,7 @@ final class AIChatContextualChatSessionState {
     }
 
     func shouldTriggerAutoCollect(for pageURL: URL? = nil) -> Bool {
-        shouldAutoCollectContext && !isAutoAttachSuppressedForImageDraft && shouldCollectPage(for: pageURL)
+        canAutomaticallyAttachPage && shouldCollectPage(for: pageURL)
     }
 
     func shouldOfferPageContext(for pageURL: URL? = nil) -> Bool {
@@ -648,9 +672,9 @@ final class AIChatContextualChatSessionState {
     }
 
     /// Returns whether an unsent automatic attachment was cleared and page suggestions need a signals-only read.
-    func beginLongPressImageDraft() -> Bool {
+    func beginLongPressImageDraft(sourceURL: URL?) -> Bool {
         // The source page may still be loading when its image menu is used.
-        autoAttachSuppression = .imageDraft
+        autoAttachSuppression = .imageDraft(documentURL: sourceURL)
         cancelAutomaticAttach()
         guard isAttachedContextAutomatic,
               let context = intendedAttachedContext,
@@ -664,7 +688,7 @@ final class AIChatContextualChatSessionState {
     }
 
     func allowAutoAttachForRegularEntry() {
-        guard !isAutoAttachSuppressedForImageDraft || inputAttachmentCount() == 0 else { return }
+        guard !retainsImageDraftSuppression else { return }
         autoAttachSuppression = nil
     }
 
@@ -775,7 +799,7 @@ final class AIChatContextualChatSessionState {
     /// navigation that still yields context — but an empty collect on navigation clears it (mirroring
     /// auto-attach on), and it should not leak into another page's sheet session.
     func clearManualContextIfStale(for currentPageURL: URL?) -> Bool {
-        guard !shouldAutoCollectContext,
+        guard !canAutomaticallyAttachPage,
               case .attached(let context) = chipState,
               let currentPageURL,
               let attachedURL = URL(string: context.contextData.url),

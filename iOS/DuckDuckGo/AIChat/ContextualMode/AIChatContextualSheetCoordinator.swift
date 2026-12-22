@@ -351,6 +351,7 @@ final class AIChatContextualSheetCoordinator {
         self.sessionState.inputSingleImageAttachmentID = { [weak self] in self?.persistentUTIHost?.singleImageAttachmentID }
         self.sessionState.inputCanEditAttachedImage = { [weak self] in self?.persistentUTIHost?.canEditAttachedImage ?? false }
         self.sessionState.inputHasAttachedTabs = { [weak self] in self?.persistentUTIHost?.hasAttachedTabs ?? false }
+        self.sessionState.inputHasImageDraft = { [weak self] in self?.persistentUTIHost?.hasImageDraft ?? false }
         self.sessionEffectCancellable = self.sessionState.effects
             .sink { [weak self] effect in
                 guard case .deliverPageContext(let context, let targets) = effect else { return }
@@ -411,7 +412,9 @@ final class AIChatContextualSheetCoordinator {
 
         presentPreparedSheet(from: presentingViewController, skippingAutoAttach: true, promotingFloatingInput: true)
         guard isSheetPresented, let persistentUTIHost else { return false }
-        if sessionState.beginLongPressImageDraft() {
+        let removedAutomaticAttachment = sessionState.beginLongPressImageDraft(sourceURL: currentPageURL)
+        let removedStaleAttachment = clearStaleManualContextIfNeeded()
+        if removedAutomaticAttachment || removedStaleAttachment {
             collectContextForNewSession(skippingAutoAttach: true)
         }
         persistentUTIHost.prepareLongPressImage(load: load)
@@ -1065,7 +1068,7 @@ final class AIChatContextualSheetCoordinator {
     /// Called by TabViewController when the page navigates to a new URL.
     func notifyPageChanged() async {
         guard hasActiveSheet else { return }
-        sessionState.notifyPageChanged()
+        sessionState.notifyPageChanged(pageURL: currentPageURL)
         // A sheet covers the page until it closes, but the page beside a sidebar can move on from what's attached.
         if isSheetInSidebar {
             clearStaleManualContextIfNeeded()
@@ -1101,7 +1104,7 @@ final class AIChatContextualSheetCoordinator {
 
     private func shouldCollectSignalsOnly(forColdRestore: Bool = false) -> Bool {
         (forColdRestore || !sessionState.hasActiveChat)
-            && (!sessionState.shouldAutoCollectContext || sessionState.isAutoAttachSuppressedForImageDraft)
+            && !sessionState.canAutomaticallyAttachPage
             && !sessionState.isManualAttachInProgress
             && !sessionState.shouldSuspendSuggestionsRefresh
     }
@@ -1413,10 +1416,12 @@ private extension AIChatContextualSheetCoordinator {
         }
     }
 
-    func clearStaleManualContextIfNeeded() {
-        guard sessionState.clearManualContextIfStale(for: currentPageURL) else { return }
+    @discardableResult
+    func clearStaleManualContextIfNeeded() -> Bool {
+        guard sessionState.clearManualContextIfStale(for: currentPageURL) else { return false }
         pageContextHandler.clearAttachedContext()
         persistentUTIHost?.clearAttachedContext()
+        return true
     }
 
     func deliverPageContext(_ context: AIChatPageContextData?, targets: PageContextDeliveryTargets) {

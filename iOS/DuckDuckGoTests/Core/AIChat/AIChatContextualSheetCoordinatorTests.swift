@@ -510,7 +510,13 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         let context = makeTestContext()
         originatingTabURLSubject.send(try XCTUnwrap(URL(string: context.contextData.url)))
 
-        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
+        let (download, finishDownload) = AsyncStream<Void>.makeStream()
+        defer { finishDownload.finish() }
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in
+            var pendingDownload = download.makeAsyncIterator()
+            _ = await pendingDownload.next()
+            return nil
+        }
         XCTAssertTrue(didPresent)
         XCTAssertTrue(mockPresentingVC.presentedVC is AIChatContextualSheetViewController)
         XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
@@ -574,6 +580,28 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testLongPressImageDoesNotCarryAManuallyAttachedPageFromAnotherDocument() async throws {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
+        let source = makeTestContext(url: "https://example.com/first")
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: source.contextData.url)))
+        await sut.presentSheet(from: mockPresentingVC)
+        let sheet = try XCTUnwrap(sut.sheetViewController)
+        let host = try XCTUnwrap(sut.persistentUTIHost)
+        sut.sessionState.attachContextFromSuggestionTap(source)
+        XCTAssertEqual(host.chipViewModel.pendingAttachedContextData?.url, source.contextData.url)
+        sut.aiChatContextualSheetViewControllerDidDismiss(sheet)
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: "https://example.com/second")))
+
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
+
+        XCTAssertTrue(didPresent)
+        XCTAssertNil(host.chipViewModel.pendingAttachedContextData)
+        XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+    }
+
+    @MainActor
     func testReopeningRetainedImageDraftDoesNotAutoAttachPage() async throws {
         mockSettings.isAutomaticContextAttachmentEnabled = true
         mockUnifiedToggleInputFeature.isAvailable = true
@@ -584,7 +612,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
         XCTAssertTrue(didPresent)
         let sheet = try XCTUnwrap(sut.sheetViewController)
-        sut.sessionState.inputAttachmentCount = { 1 }
+        sut.sessionState.inputHasImageDraft = { true }
         sut.aiChatContextualSheetViewControllerDidDismiss(sheet)
         await sut.presentSheet(from: mockPresentingVC)
         mockPageContextHandler.sendContext(context)

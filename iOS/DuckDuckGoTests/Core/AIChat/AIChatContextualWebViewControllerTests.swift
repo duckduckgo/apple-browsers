@@ -26,7 +26,9 @@ import JavaScriptCore
 import UserScript
 import WebKit
 @_spi(Testing) import WideEvent
-@testable import Core
+@testable import AppEnvironment
+@testable import BrowserPrivacy
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 
 final class AIChatContextualWebViewControllerTests: XCTestCase {
@@ -868,7 +870,7 @@ private final class LocalTaskRecordingWebView: WKWebView {
         }
     }
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedPrompt = null;
             var navigator = { duckduckgo: { messageHandlers: {

@@ -19,6 +19,7 @@
 
 import Combine
 import Foundation
+import Onboarding
 import Persistence
 import SetDefaultBrowserCore
 import class UIKit.UIApplication
@@ -194,6 +195,16 @@ final class QuickSetupViewModel: ObservableObject {
         visibleItems.contains(.addressBarMode) ? searchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding : true
     }
 
+    /// What "Start Browsing" reports. Default browser is `on` or `off` only when a check after a tap answered.
+    var startBrowsingSelection: OnboardingSharedPixelEvent.QuickSetupEvent.Selection {
+        .init(
+            setAsDefault: defaultBrowserStatus.pixelValue,
+            addToDock: tutorialSettings.hasOpenedAddToDockFromQuickSetup ? .tapped : .notTapped,
+            addressBar: addressBarPositionStore.currentAddressBarPosition.pixelValue,
+            inputType: enablesAIChatSearchInput ? .searchAndDuckAI : .search
+        )
+    }
+
     /// iOS rate-limits the default browser check, so check once per tap on the row.
     private func checkDefaultBrowserIfPending() {
         guard store.quickSetupDefaultBrowserStatus == .checkPending else { return }
@@ -255,6 +266,13 @@ private extension AddressBarPosition {
         }
     }
 
+    var pixelValue: OnboardingSharedPixelEvent.AddressBarPositionEvent.Value {
+        switch self {
+        case .top: .top
+        case .bottom: .bottom
+        }
+    }
+
 }
 
 private extension DefaultBrowserStatus {
@@ -272,6 +290,14 @@ private extension DefaultBrowserStatus {
         case .assumedOff, .checkPending, .off: .off
         case .on: .on
         case .unknown: nil
+        }
+    }
+
+    var pixelValue: OnboardingSharedPixelEvent.QuickSetupEvent.Selection.SetAsDefault {
+        switch self {
+        case .on: .on
+        case .off: .off
+        case .assumedOff, .checkPending, .unknown: .unknown
         }
     }
 

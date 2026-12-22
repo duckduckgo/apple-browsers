@@ -20,7 +20,6 @@
 import XCTest
 import Combine
 @testable import DuckDuckGo
-@testable import Core
 
 final class OnboardingSearchExperienceSelectionHandlerTests: XCTestCase {
     private var sut: OnboardingSearchExperienceSelectionHandler!

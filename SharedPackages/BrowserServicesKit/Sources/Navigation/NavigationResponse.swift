@@ -74,7 +74,7 @@ extension NavigationResponse: CustomDebugStringConvertible {
     }
 }
 
-public enum NavigationResponsePolicy: String, Equatable {
+public enum NavigationResponsePolicy: String, Equatable, Sendable {
     case allow
     case cancel
     case download

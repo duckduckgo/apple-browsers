@@ -22,7 +22,6 @@ import DDGSync
 import Persistence
 import PrivacyConfig
 import SegmentSkipPrefixList
-import Core
 import SwiftUI
 import UIKit
 import Configuration

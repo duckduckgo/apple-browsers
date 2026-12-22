@@ -19,7 +19,7 @@
 import Foundation
 
 /// Model object that wraps the CoreData entity
-public struct RemoteMessagingConfig {
+public struct RemoteMessagingConfig: Sendable {
 
     private enum Constants {
         static let oneDayInSeconds: TimeInterval = 24 * 60 * 60

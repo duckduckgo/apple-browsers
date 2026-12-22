@@ -20,7 +20,6 @@
 import AIChat
 import BrowserServicesKit
 import Combine
-import Core
 import DuckAiDataStore
 import Foundation
 import os.log

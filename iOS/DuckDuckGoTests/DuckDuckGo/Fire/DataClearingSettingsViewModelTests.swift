@@ -19,15 +19,10 @@
 
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
 @_spi(Testing) import PixelKit
 import SwiftUI
 import AIChat
 import FeatureFlags_iOS
-
-final class MockDataClearingCapability: DataClearingCapable {
-    var isFireButtonRefinementsEnabled: Bool = false
-}
 
 @MainActor
 final class DataClearingSettingsViewModelTests: XCTestCase {

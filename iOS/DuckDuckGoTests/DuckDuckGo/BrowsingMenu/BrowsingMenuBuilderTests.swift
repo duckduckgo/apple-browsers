@@ -20,8 +20,10 @@
 import AVFoundation
 import Bookmarks
 import BrowserServicesKitTestsUtils
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
 import Combine
-import Core
 import CoreLocation
 @_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit

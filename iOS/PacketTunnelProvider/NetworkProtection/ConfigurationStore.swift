@@ -19,7 +19,9 @@
 
 import Foundation
 import os.log
-import Core
+import AppEnvironment
+import AppExtensionTelemetry
+import EmbeddedPrivacyConfiguration
 import Configuration
 import Persistence
 import PixelKit
@@ -62,7 +64,7 @@ struct ConfigurationStore: ConfigurationStoring {
                 data = try Data(contentsOf: fileUrl)
             } catch {
                 if !Configuration.isExpectedFileReadError(error) {
-                    let pixel = Pixel.Event.couldNotLoadConfiguration(configuration: configuration, target: .vpn)
+                    let pixel = LegacyNamedPixel.couldNotLoadVPNConfiguration(configuration.rawValue)
                     PixelKit.fire(pixel.withError(error), frequency: .dailyAndCount)
                 }
             }

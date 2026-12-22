@@ -26,7 +26,7 @@ import UserScript
 import WebKit
 
 protocol TabSuspensionUserScriptProvider {
-    var tabSuspensionScript: TabSuspensionUserScript { get }
+    @MainActor var tabSuspensionScript: TabSuspensionUserScript { get }
 }
 extension UserScripts: TabSuspensionUserScriptProvider {}
 

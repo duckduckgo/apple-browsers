@@ -62,20 +62,20 @@ final class AddressBarPerformanceCoordinatorTests: XCTestCase {
     private let testDeferredEmitDelay: TimeInterval = 0.02
     private let testHookStopDelay: TimeInterval = 0.05
 
-    override func setUp() {
-        super.setUp()
+    @MainActor
+    override func setUp() async throws {
         AddressBarPerformanceCoordinator.currentActive = nil
         clock = TestClock()
         capture = PixelCapture()
         coordinator = makeCoordinator()
     }
 
-    override func tearDown() {
+    @MainActor
+    override func tearDown() async throws {
         coordinator = nil
         capture = nil
         clock = nil
         AddressBarPerformanceCoordinator.currentActive = nil
-        super.tearDown()
     }
 
     private func makeCoordinator() -> AddressBarPerformanceCoordinator {

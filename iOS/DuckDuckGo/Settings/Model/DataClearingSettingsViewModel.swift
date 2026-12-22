@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import SwiftUI
-import Core
+import AppTelemetry
 import AIChat
 import PixelKit
 import PrivacyConfig

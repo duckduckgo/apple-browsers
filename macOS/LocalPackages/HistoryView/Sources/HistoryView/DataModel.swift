@@ -34,7 +34,7 @@ public enum DataModel {
         case delete, domainSearch = "domain-search", noAction = "none"
     }
 
-    public enum HistoryRange: String, Codable {
+    public enum HistoryRange: String, Codable, Sendable {
         case all
         case today
         case yesterday

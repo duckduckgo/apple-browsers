@@ -18,15 +18,20 @@
 //
 
 import AIChat
+import BrowserPrivacy
 import BrowserServicesKit
 import Configuration
 import DDGSync
+import EmbeddedPrivacyConfiguration
 import Foundation
 import Testing
 import LaunchProfile
 @_spi(Testing) import Persistence
 import PrivacyConfig
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import BrowserUtilities
+import InstallStatistics
 @testable import DuckDuckGo
 @testable import FeatureFlags_iOS
 

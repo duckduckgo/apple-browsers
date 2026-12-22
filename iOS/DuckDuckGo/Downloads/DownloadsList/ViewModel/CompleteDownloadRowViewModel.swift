@@ -19,7 +19,7 @@
 
 import BrowserServicesKit
 import Contacts
-import Core
+import BrowserUtilities
 import EventKit
 import Foundation
 import PrivacyConfig

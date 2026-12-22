@@ -20,7 +20,8 @@
 import Foundation
 import PixelKit
 import class Common.EventMapping
-import Core
+import AppTelemetry
+import BrowserUtilities
 
 enum DefaultBrowserPromptKeyValueFilesStorePixelHandlers {
 

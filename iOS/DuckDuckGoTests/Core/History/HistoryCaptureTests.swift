@@ -22,7 +22,7 @@ import XCTest
 import BrowserServicesKit
 import Persistence
 import History
-@testable import Core
+@testable import AppStatistics
 @testable import DuckDuckGo
 
 final class HistoryCaptureTests: XCTestCase {

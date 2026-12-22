@@ -32,7 +32,7 @@ public protocol AssistedOptOutPresenting: AnyObject {
 /// Decides which opt-outs need the user, lists them for the dashboard, and runs the one the user starts.
 /// Only one assisted attempt runs at a time.
 public final class AssistedOptOutQueue {
-    public static let defaultAttemptTimeout: TimeInterval = .minutes(10)
+    public nonisolated static let defaultAttemptTimeout: TimeInterval = .minutes(10)
 
     private struct Candidate: Sendable {
         let data: BrokerProfileQueryData

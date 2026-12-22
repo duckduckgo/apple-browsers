@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import BrowserDataMigration
 import History
 import os.log
 

@@ -19,7 +19,7 @@
 
 import Foundation
 import BrokenSitePrompt
-import Core
+import AppEnvironment
 
 final class BrokenSitePromptLimiterStore: BrokenSitePromptLimiterStoring {
 

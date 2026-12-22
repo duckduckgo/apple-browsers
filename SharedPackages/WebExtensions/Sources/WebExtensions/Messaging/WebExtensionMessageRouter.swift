@@ -59,14 +59,10 @@ public final class WebExtensionMessageRouter: WebExtensionMessageRouting {
     }
 
     public func routeMessage(_ message: WebExtensionMessage) async -> WebExtensionMessageResult {
-        let handler: WebExtensionMessageHandler?
-
-        lock.lock()
         let extensionIdentifier = message.extensionIdentifier
-        handler = handlers[extensionIdentifier]?[message.featureName]
-        lock.unlock()
+        let handler = lock.withLock { handlers[extensionIdentifier]?[message.featureName] }
 
-        guard let handler = handler else {
+        guard let handler else {
             Logger.webExtensions.warning("⚠️ No handler for extension '\(extensionIdentifier)' feature '\(message.featureName)'")
             return .noHandler
         }

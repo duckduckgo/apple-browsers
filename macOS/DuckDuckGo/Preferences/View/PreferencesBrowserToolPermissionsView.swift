@@ -137,20 +137,89 @@ struct PreferencesBrowserToolPermissionsView: View {
                     TextMenuItemCaption(UserText.browserToolSettingsCaption)
                 }
 
-                PreferencesWebsitePermissionListContainer {
-                    VStack(spacing: 0) {
-                        ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
-                            if index > 0 {
-                                WebsitePermissionListSeparator()
-                            }
-                            BrowserToolPermissionRow(row: row, model: model)
-                        }
-                    }
-                }
+                BrowserToolPermissionList(model: model)
             }
             .id(PreferencesScrollAnchor.browserToolPermissions)
             .onAppear(perform: model.reload)
         }
+    }
+}
+
+struct BrowserAccessSection: View {
+
+    @EnvironmentObject var sidebar: PreferencesSidebarModel
+    @StateObject private var model = BrowserToolPermissionsPreferences()
+
+    var body: some View {
+        if !model.rows.isEmpty {
+            PreferencePaneSection(spacing: 6) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextMenuItemHeader(UserText.browserToolSettingsTitle)
+                        TextMenuItemCaption(UserText.browserToolSettingsRowCaption)
+                    }
+                    Spacer()
+                    Button(UserText.browserToolSettingsManage) {
+                        sidebar.isBrowserAccessWindowPresented = true
+                    }
+                    .accessibilityIdentifier("Preferences.AIChat.browserAccess.manage")
+                }
+            }
+            .onAppear(perform: model.reload)
+            .sheet(isPresented: $sidebar.isBrowserAccessWindowPresented) {
+                BrowserAccessWindowView(model: model) { sidebar.isBrowserAccessWindowPresented = false }
+            }
+        }
+    }
+}
+
+struct BrowserToolPermissionList: View {
+
+    @ObservedObject var model: BrowserToolPermissionsPreferences
+
+    var body: some View {
+        PreferencesWebsitePermissionListContainer {
+            VStack(spacing: 0) {
+                ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 {
+                        WebsitePermissionListSeparator()
+                    }
+                    BrowserToolPermissionRow(row: row, model: model)
+                }
+            }
+        }
+    }
+}
+
+struct BrowserAccessWindowView: View {
+
+    @ObservedObject var model: BrowserToolPermissionsPreferences
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(UserText.browserToolSettingsTitle)
+                .font(.system(size: 15, weight: .semibold))
+            HStack(alignment: .top, spacing: 12) {
+                TextMenuItemCaption(UserText.browserToolSettingsCaption)
+                Button(UserText.browserToolSettingsResetAll, action: model.resetAll)
+                    .disabled(!model.canResetAll)
+                    .accessibilityIdentifier("Preferences.AIChat.browserAccess.resetAll")
+            }
+            ScrollView {
+                BrowserToolPermissionList(model: model)
+            }
+            .frame(maxHeight: 600)
+            HStack {
+                Spacer()
+                Button(UserText.doneDialog, action: close)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("Preferences.AIChat.browserAccess.done")
+            }
+        }
+        .padding(24)
+        .onExitCommand(perform: close)
+        .frame(width: 520)
     }
 }
 

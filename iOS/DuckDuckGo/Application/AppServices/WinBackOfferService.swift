@@ -20,7 +20,6 @@
 import UIKit
 import BrowserServicesKit
 import Subscription
-import Core
 
 /// Service to handle Win-back offer
 /// 

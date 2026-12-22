@@ -19,7 +19,6 @@
 
 import AppIntents
 import Foundation
-import Core
 
 @available(iOS 17.0, *)
 struct AppShortcuts: AppShortcutsProvider {

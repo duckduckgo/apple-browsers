@@ -18,7 +18,10 @@
 //
 
 import SwiftUI
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserUtilities
+import InstallStatistics
 import Onboarding
 import Persistence
 

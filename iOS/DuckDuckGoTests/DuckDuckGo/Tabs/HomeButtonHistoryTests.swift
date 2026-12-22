@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppStatistics
 import Foundation
 import Testing
 @testable import DuckDuckGo

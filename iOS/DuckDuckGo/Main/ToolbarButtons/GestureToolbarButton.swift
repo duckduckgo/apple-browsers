@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 
 protocol GestureToolbarButtonDelegate: NSObjectProtocol {
     

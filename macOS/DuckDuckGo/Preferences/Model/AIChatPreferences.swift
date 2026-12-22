@@ -41,6 +41,14 @@ final class AIChatPreferences: ObservableObject {
     private var localModelAvailabilityCancellable: AnyCancellable?
     // Lazy: built on first use, not during early/transient inits when the store isn't ready yet.
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
+    lazy var duckAiSettings = DuckAiSettingsModel(
+        store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler,
+                                   isNativeStorageEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatNativeStorage) }),
+        deleteAllChats: { [windowControllersManager] in
+            await AIChatMenu.Actions.deleteAllChats(historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner,
+                                                    windowControllersManager: windowControllersManager,
+                                                    aiChatSyncCleaner: NSApp.delegateTyped.aiChatSyncCleaner)
+        })
 
     init(storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,
@@ -173,6 +181,11 @@ final class AIChatPreferences: ObservableObject {
         aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
     }
 
+    // Read on each render so a flag change shows the next time the pane appears.
+    var isNativeSettingsLayout: Bool {
+        featureFlagger.isFeatureOn(.aiChatNativeSettings)
+    }
+
     var shouldShowSelectionToolsToggles: Bool {
         featureFlagger.isFeatureOn(.aiChatSelectionTools) && shouldShowAIFeatures
     }
@@ -260,10 +273,6 @@ final class AIChatPreferences: ObservableObject {
     /// The separate "Show sidebar button" option only applies to the two-part split control.
     var shouldShowSidebarButtonVisibilityOption: Bool {
         shouldShowTabBarButtonVisibilityOptions && !isMenuButtonLayout
-    }
-
-    var tabBarButtonVisibilityLabel: String {
-        isMenuButtonLayout ? UserText.aiChatShowAskDuckAIButtonInTabBarLabel : UserText.aiChatShowDuckAIButtonInTabBarLabel
     }
 
     var automaticallySendPageContentLabel: String {
@@ -445,6 +454,10 @@ final class AIChatPreferences: ObservableObject {
     /// The Duck.ai help pages until a Local Models page exists.
     @MainActor func openLocalModelLearnMore() {
         windowControllersManager.show(url: URL.aiChatHelpPages, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor func openApproximateLocationLearnMore() {
+        windowControllersManager.show(url: URL.aiChatApproximateLocationLearnMore, source: .ui, newTab: true, selected: true)
     }
 
     @MainActor func openHideAIGeneratedImagesLearnMore() {

@@ -123,8 +123,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gumob/PunycodeSwift.git",
       "state" : {
-        "revision" : "01d1465a1ab47d7ba43ae573ba277a13538f852f",
-        "version" : "4.0.4"
+        "revision" : "810da54dfd481f2d1e3e63767430df53badd2039",
+        "version" : "5.0.0"
       }
     },
     {
@@ -195,8 +195,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-http-structured-headers.git",
       "state" : {
-        "revision" : "933538faa42c432d385f02e07df0ace7c5ecfc47",
-        "version" : "1.7.0"
+        "revision" : "cfb78247f663f968bdc51d33cdcce9507a7c35a2",
+        "version" : "1.7.1"
       }
     },
     {
@@ -276,8 +276,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/translate-kit",
       "state" : {
-        "revision" : "1dffcddee2e6e0915ca57c4ee4e153d713f79207",
-        "version" : "0.5.0"
+        "revision" : "afa99dbb8e60c0788121c8ea8f068274edf3bb7b",
+        "version" : "0.5.1"
       }
     },
     {

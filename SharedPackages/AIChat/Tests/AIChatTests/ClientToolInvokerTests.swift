@@ -308,7 +308,8 @@ struct ClientToolInvokerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)), arguments: BrowserToolFailure.allCases)
+    @Test(.timeLimit(.minutes(1)), arguments: [BrowserToolFailure.invalidArguments, .notFound, .unavailable, .unavailableBecause(.duckAITab),
+                                                .denied, .cancelled])
     func mapsEveryInternalToolError(error: BrowserToolFailure) async throws {
         let harness = ClientToolTestHarness()
         harness.tool.permissionMode = .auto
@@ -318,7 +319,7 @@ struct ClientToolInvokerTests {
         let expected: ClientToolError
         switch error {
         case .invalidArguments: expected = .invalidArguments
-        case .unavailable: expected = .unavailable
+        case .unavailable, .unavailableBecause: expected = .unavailable
         case .notFound: expected = .notFound
         case .denied: expected = .denied
         case .cancelled: expected = .cancelled
@@ -525,10 +526,42 @@ extension ClientToolInvokerTests {
                                                                      context: harness.context, permissionPrompter: harness.source)
 
         #expect(invalid.trace == BrowserToolCallTrace(permissionPath: .beforePermission))
-        #expect(unavailable.trace == BrowserToolCallTrace(permissionPath: .beforePermission))
+        #expect(unavailable.trace == BrowserToolCallTrace(permissionPath: .beforePermission, unavailableReason: .featureOff))
         #expect(fire.response == .failure(callId: "call", error: .unavailable))
         #expect(fire.trace == nil)
         #expect(access.trace == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [(BrowserToolFailure.unavailableBecause(.pageUnreadable), BrowserToolUnavailableReason?.some(.pageUnreadable)),
+                                                (.unavailable, .other), (.notFound, nil)])
+    func traceKeepsTheUnavailableReasonThatDuckAINeverSees(failure: BrowserToolFailure, reason: BrowserToolUnavailableReason?) async throws {
+        let harness = ClientToolTestHarness()
+        harness.tool.permissionMode = .auto
+        harness.tool.result = .failure(failure)
+
+        let (response, trace) = await harness.invoker.invokeClientToolWithTrace(try harness.request(), context: harness.context,
+                                                                                permissionPrompter: harness.source)
+
+        #expect(response == .failure(callId: "call", error: failure == .notFound ? .notFound : .unavailable))
+        #expect(trace?.unavailableReason == reason)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aToolTurnedOffWhileAskingTracesFeatureOff(answerAllows: Bool) async throws {
+        let harness = ClientToolTestHarness()
+        let request = try harness.request()
+        let call = Task { await harness.invoker.invokeClientToolWithTrace(request, context: harness.context, permissionPrompter: harness.source) }
+        await harness.source.waitForPrompts(1)
+        harness.configuration.disabled.insert(harness.tool.name)
+        harness.answer(harness.source.prompts[0], decision: answerAllows ? .allowOnce : .dontAllow)
+
+        let (response, trace) = await call.value
+
+        #expect(response == .failure(callId: "call", error: .unavailable))
+        #expect(trace?.unavailableReason == .featureOff)
+        #expect(harness.tool.calls.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)

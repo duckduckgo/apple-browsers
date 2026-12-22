@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import AIChat
 import AVFoundation
 import Bookmarks
@@ -26,7 +27,14 @@ import Combine
 import Common
 import FoundationExtensions
 import Configuration
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserPrivacy
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import CoreData
 import DataBrokerProtection_iOS
 import DDGSync
@@ -1111,7 +1119,6 @@ class MainViewController: UIViewController {
     }()
 
     /// Creates the voice-session tracker on launch so it catches sessions before the switcher opens.
-    /// Always created — the rich-card flag gates rendering (in the resolver), not tracking.
     private func setUpDuckAIVoiceSessionTracker() {
         duckAIVoiceSessionTracker = DuckAIVoiceSessionTracker(tabForWebView: { [weak self] webView in
             self?.tabManager.controller(forWebView: webView)?.tabModel
@@ -9526,6 +9533,12 @@ extension MainViewController: TabDelegate {
             let canPresent: @MainActor () -> Bool = { [weak self, weak tab] in
                 guard let self, let tab else { return false }
                 return tab === self.currentTab && !self.clearInProgress && isCurrentDocument()
+            }
+            guard canPresent() else { return }
+            await withCheckedContinuation { continuation in
+                toolbarRevealTipPresenter.dismissMenuButtonTip {
+                    continuation.resume()
+                }
             }
             guard canPresent() else { return }
             if await tab.presentContextualAIChat(withLongPressImage: load, from: self, canPresent: canPresent) {

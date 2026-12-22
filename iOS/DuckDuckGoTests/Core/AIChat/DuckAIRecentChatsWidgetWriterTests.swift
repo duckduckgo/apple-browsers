@@ -18,8 +18,8 @@
 //
 
 import AIChat
+import AppEnvironment
 import Combine
-import Core
 import DuckAiDataStore
 import FeatureFlags_iOS
 import UIKit

@@ -18,7 +18,7 @@
 //
 
 import XCTest
-import Core
+import BrowserPrivacy
 
 class DomainsProtectionUserDefaultsStoreTests: XCTestCase {
 

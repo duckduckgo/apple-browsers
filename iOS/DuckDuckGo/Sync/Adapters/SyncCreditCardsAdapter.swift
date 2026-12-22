@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import BrowserServicesKit
 import Combine
 import Common
@@ -28,7 +29,9 @@ import PrivacyConfig
 import SecureStorage
 import SyncDataProviders
 import os.log
-import Core
+import AppEnvironment
+import AppTelemetry
+import EmbeddedPrivacyConfiguration
 import PixelKit
 
 public final class SyncCreditCardsAdapter {

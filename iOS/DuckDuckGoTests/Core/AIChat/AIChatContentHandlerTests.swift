@@ -29,7 +29,7 @@ import XCTest
 import WebKit
 @_spi(Testing) import Subscription
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppStatistics
 
 @MainActor
 final class AIChatContentHandlerTests: XCTestCase {

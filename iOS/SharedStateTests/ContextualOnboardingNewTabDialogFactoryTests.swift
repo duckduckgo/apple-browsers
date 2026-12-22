@@ -19,7 +19,7 @@
 
 import XCTest
 import SwiftUI
-import Core
+import AppTelemetry
 import Onboarding
 @testable import DuckDuckGo
 

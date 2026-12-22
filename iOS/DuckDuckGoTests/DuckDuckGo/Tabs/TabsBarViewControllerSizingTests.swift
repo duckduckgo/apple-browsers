@@ -19,7 +19,8 @@
 
 import XCTest
 import UIKit
-import Core
+import AppEnvironment
+import BrowserUtilities
 
 @testable import DuckDuckGo
 

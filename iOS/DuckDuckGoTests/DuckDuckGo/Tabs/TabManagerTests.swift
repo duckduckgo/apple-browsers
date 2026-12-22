@@ -1389,7 +1389,7 @@ final class TabManagerTests: XCTestCase {
         let result = await tool.execute(arguments: ["url": "https://kyoto.example"], context: context)
 
         XCTAssertTrue(currentScope.isValid)
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.openFailed)))
         XCTAssertEqual(model.tabs.map(\.uid), [owner.uid])
         XCTAssertTrue(manager.currentTabsModel.currentTab === owner)
     }
@@ -1409,7 +1409,7 @@ final class TabManagerTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["url": "https://kyoto.example"], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.openFailed)))
         XCTAssertEqual(normalModel.tabs.map(\.uid), [owner.uid])
         XCTAssertEqual(fireModel.tabs.map(\.uid), [fireTab.uid])
         XCTAssertEqual(manager.currentBrowsingMode, .fire)

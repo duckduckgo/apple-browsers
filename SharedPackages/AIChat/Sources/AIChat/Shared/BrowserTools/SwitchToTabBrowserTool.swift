@@ -59,7 +59,7 @@ public final class SwitchToTabBrowserTool: BrowserTool {
     }
 
     public func clientToolResult(from value: JSONValue) -> BrowserToolResult {
-        guard let tabID = value["tabId"] else { return .failure(.unavailable) }
+        guard let tabID = value["tabId"] else { return .failure(.unavailableBecause(.invalidOutput)) }
         return .success(["tabId": tabID])
     }
 }

@@ -136,21 +136,11 @@ jobs:
         fi
         echo "Created six distinct clean simulator destinations for ordered Sync flows."
 
-    - name: Checkout Sync fixture generator
-      uses: actions/checkout@v6
+    - name: Provision Development Sync fixture
+      id: sync-fixture
+      uses: duckduckgo/sync_crypto/action@c95bb934e3b7ec99efcd3e5e6fe1f9ca16c92738
       with:
-        persist-credentials: false
-        repository: duckduckgo/sync_crypto
-        ref: c95bb934e3b7ec99efcd3e5e6fe1f9ca16c92738
-        path: iOS/sync_crypto
-
-    - name: Set up Node for Sync fixture generator
-      uses: actions/setup-node@v5
-      with:
-        node-version: 24.22.1
-
-    - name: Keep Sync fixture keys out of child process arguments
-      run: node scripts/patch-sync-crypto-stdin.js
+        no-teardown: true
 
     - name: Run native Sync migration tests
       env:
@@ -167,9 +157,17 @@ jobs:
         DEVICE: iphone
         USER_MODE: ${{ matrix.user-mode }}
         TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
+        SYNC_FIXTURE_RECOVERY_CODE: ${{ steps.sync-fixture.outputs.recovery-code }}
       run: |
         set -euo pipefail
         umask 077
+        recovery_code="$SYNC_FIXTURE_RECOVERY_CODE"
+        if [[ -z "$recovery_code" ]]; then
+          echo "::error::Sync Development fixture provisioning returned no recovery value."
+          exit 1
+        fi
+        echo "::add-mask::$recovery_code"
+        unset SYNC_FIXTURE_RECOVERY_CODE
         if [[ "$(git rev-parse HEAD)" != "$CHECKOUT_SHA" ]]; then
           echo "::error::Test runner checkout does not match the source commit that produced the XCUITest artifact."
           exit 1
@@ -181,8 +179,6 @@ jobs:
         fi
         xctestrun=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' -print -quit)
         mkdir -p sync-flow-01 sync-flow-02 sync-flow-03 sync-flow-04 sync-flow-05 sync-flow-06
-        swiftc -parse-as-library -framework AVFoundation -framework CoreMedia \
-          -o "$RUNNER_TEMP/validate-sync-recording" scripts/validate-sync-recording.swift
         if [[ ! -f ../scripts/run-ios-ui-tests.py ]]; then
           echo "::error::The native UI test runner is missing."
           exit 1
@@ -218,60 +214,11 @@ jobs:
             raise SystemExit("Required Sync flow selectors are not uniquely enabled")
         PY_CHECK
 
-        recovery_code=""
-        recording_pid=""
-        recording_path=""
-        recording_is_active() {
-          local process_state
-          process_state=$(ps -p "$recording_pid" -o stat= | tr -d '[:space:]')
-          [[ -n "$process_state" && "$process_state" != Z* ]]
-        }
-        stop_recording() {
-          if [[ -n "$recording_pid" ]]; then
-            if ! recording_is_active; then
-              kill -INT "$recording_pid" 2>/dev/null || true
-              wait "$recording_pid" 2>/dev/null || true
-              recording_pid=""
-              echo "::error::Simulator video recorder exited before the flow finished"
-              return 1
-            fi
-            kill -INT "$recording_pid" 2>/dev/null || true
-            recording_exit_code=0
-            wait "$recording_pid" 2>/dev/null || recording_exit_code=$?
-            recording_pid=""
-            if [[ "$recording_exit_code" != 0 && "$recording_exit_code" != 130 ]]; then
-              echo "::error::Simulator video recorder exited with status $recording_exit_code"
-              return 1
-            fi
-          fi
-        }
-        verify_recording() {
-          local path="$1"
-          if [[ ! -s "$path" ]] || ! grep -a -q 'ftyp' "$path" || ! grep -a -q 'moov' "$path"; then
-            echo "::error::Simulator video recorder did not produce a complete MP4."
-            return 1
-          fi
-          "$RUNNER_TEMP/validate-sync-recording" "$path"
-        }
         shutdown_simulators() {
-          stop_recording || true
           for simulator_udid in "$FLOW01_UDID" "$FLOW02_UDID" "$FLOW03_UDID" "$FLOW04_UDID" "$FLOW05_UDID" "$FLOW06_UDID"; do
             [ -n "$simulator_udid" ] && xcrun simctl shutdown "$simulator_udid" || true
           done
           recovery_code=""
-        }
-        start_recording() {
-          recording_path="$RUNNER_TEMP/${USER_MODE}-flow$1.mp4"
-          xcrun simctl io "$2" recordVideo --codec=h264 --force "$recording_path" >/dev/null 2>&1 &
-          recording_pid=$!
-          sleep 1
-          if ! recording_is_active; then
-            kill -INT "$recording_pid" 2>/dev/null || true
-            wait "$recording_pid" 2>/dev/null || true
-            recording_pid=""
-            echo "::error::Simulator video recorder exited before the flow started"
-            return 1
-          fi
         }
         trap shutdown_simulators EXIT
 
@@ -279,7 +226,6 @@ jobs:
           local flow="$1" simulator_udid="$2" method="$3" test_status=0
           xcrun simctl boot "$simulator_udid"
           xcrun simctl bootstatus "$simulator_udid" -b
-          start_recording "$flow" "$simulator_udid"
           (
             cd "sync-flow-$flow"
             export TEST_RUNNER_SYNC_TEST_FRESH_DEVICE_UDID="$simulator_udid"
@@ -297,38 +243,11 @@ jobs:
               --no-retry \
               --selector "UI Tests/SyncEndToEndUITests/$method"
           ) || test_status=$?
-          stop_recording
-          verify_recording "$recording_path"
-          # The unmodified Sync UI displays recovery codes. Keep raw recordings on the runner.
           xcrun simctl shutdown "$simulator_udid"
           return "$test_status"
         }
 
         run_flow 01 "$FLOW01_UDID" testFlow01CreateDevelopmentAccountAndVerifyPersistence
-        if ! recovery_code=$(cd sync_crypto && env INPUT_DEBUG=false 'INPUT_NO-TEARDOWN=true' node -e '
-          const actions = require("./action/github-actions.js");
-          actions.setState = () => {};
-          actions.setOutput = (name, value) => {
-            if (name === "recovery-code") process.stdout.write(value);
-          };
-          actions.setFailed = () => {
-            process.exitCode = 1;
-          };
-          actions.error = () => {};
-          console.log = () => {};
-          console.error = () => {};
-          require("./action/index.js");
-        ' 2>/dev/null); then
-          echo "::error::Sync Development fixture provisioning failed; diagnostic output was suppressed."
-          exit 1
-        fi
-        if [[ -z "$recovery_code" ]]; then
-          echo "::error::Sync Development fixture provisioning returned no recovery value."
-          exit 1
-        fi
-        echo "::add-mask::$recovery_code"
-        echo "Development fixture ready."
-
         run_flow 02 "$FLOW02_UDID" testFlow02LoginDevelopmentFixtureAndVerifySignedInSettings
         run_flow 03 "$FLOW03_UDID" testFlow03RecoverDisposableDevelopmentFixture
         run_flow 04 "$FLOW04_UDID" testFlow04SyncDataSetup

@@ -69,7 +69,8 @@ throwaway: it stays with its evidence, never in the repo.
 
 What `mac` gives you (`scripts/harness.py`):
 - **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`
-  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
+  (real pointer), `type(text)`, `key("cmd+t")`. A target is an AX
+  id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
 - **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()`.
 - **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `expect_vpn(on)`, `eventually(what, fn)`,
@@ -81,8 +82,7 @@ What `mac` gives you (`scripts/harness.py`):
   data; returns the pid. Pixels (not launch ones) and `app.log` follow it; `mark()` after. Onboarding isn't skipped.
   VM only: on `mac` the recording stops at quit.
 - **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
-  (bring the app back after another app took the front),
-  `end_recording(why)` (end the video early; on `mac`, before another app comes to the front).
+  (bring the app back to the front after another app took it, such as a page it opened in the default browser).
 
 Proof rules:
 - Act through the user's path: menus, clicks, shortcuts. `url()` reads back; `navigate` sets up; neither

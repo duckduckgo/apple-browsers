@@ -681,7 +681,7 @@ record)
             ${trim[@]+"${trim[@]}"} 2>&1) && code=0 || code=$?
         if (( code )); then
             rm -f "$RUN_DIR/recording.mp4"
-            (( code == 142 )) && { echo "UNPLAYABLE: re-encoding didn't finish within 600s"; exit 2; }
+            (( code == 142 )) && { rm -f "$mov"; echo "UNPLAYABLE: re-encoding didn't finish within 600s"; exit 2; }
             echo "UNPLAYABLE: AVFoundation can't re-encode the movie: $(tail -c 300 <<< "$err")"
             exit 2
         fi

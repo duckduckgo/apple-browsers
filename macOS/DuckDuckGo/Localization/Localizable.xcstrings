@@ -337,6 +337,78 @@
         }
       }
     },
+    "duckai.settings.usage.daily-limit" : {
+      "comment" : "Label of the meter in the Usage section of Settings > AI Features that shows how much of today's Duck.ai limit was used",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Daily limit"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.percent-used" : {
+      "comment" : "How much of a Duck.ai limit was used, in the Usage section of Settings > AI Features. %@ is a percentage, such as 6%",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ used"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.resets-in" : {
+      "comment" : "When a Duck.ai limit resets, in the Usage section of Settings > AI Features. %@ is a short duration, such as 15h or 3d",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resets in %@"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.section.caption" : {
+      "comment" : "Caption under the Usage title in Settings > AI Features. The limits are the subscriber's Duck.ai usage limits",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How much of your daily and weekly limits you've used so far."
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.section.title" : {
+      "comment" : "Title of the section in Settings > AI Features that shows how much of their Duck.ai limits a subscriber has used",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Usage"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.weekly-limit" : {
+      "comment" : "Label of the meter in the Usage section of Settings > AI Features that shows how much of this week's Duck.ai limit was used",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Weekly limit"
+          }
+        }
+      }
+    },
     "tab.context.menu.show.tabs.vertically" : {
       "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
       "extractionState" : "extracted_with_value",

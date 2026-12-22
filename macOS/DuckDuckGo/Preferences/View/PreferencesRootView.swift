@@ -277,7 +277,7 @@ enum Preferences {
                 case .about:
                     AboutView(model: model.aboutPreferences)
                 case .aiChat:
-                    AIChatView(model: model.aiChatPreferences)
+                    AIChatView(model: model.aiChatPreferences, subscriptionManager: subscriptionManager)
                         .environmentObject(model)
                 }
             }

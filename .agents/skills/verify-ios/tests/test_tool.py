@@ -460,6 +460,18 @@ class LaunchArgsTests(unittest.TestCase):
         with self.assertRaisesRegex(env.Failed, "runner down"):
             d.open_link("ddgQuickLink://x")
 
+    def test_open_link_presses_open_again_when_the_prompt_ignored_the_tap(self):
+        d = self.device()
+        still = env.Failed("ALERT_STILL_SHOWN", runner={"code": "ALERT_STILL_SHOWN"})
+        gone = env.Failed("no alert", runner={"code": "NOT_FOUND"})
+        for answers in ([still, {"ok": True}], [still, gone]):   # gone: the first press worked, only slowly
+            d.driver.alert = mock.Mock(side_effect=answers)
+            self.assertEqual(d.open_link("ddgQuickLink://x"), {"prompted": True})
+        d.driver.alert = mock.Mock(side_effect=still)
+        with self.assertRaisesRegex(env.Failed, "ALERT_STILL_SHOWN"):
+            d.open_link("ddgQuickLink://x")
+        self.assertEqual(d.driver.alert.call_count, 3)
+
     def test_only_a_fresh_install_asked_for_it_starts_with_install_statistics(self):
         d = self.device()
         del d.install

@@ -493,13 +493,19 @@ class Device:
         if p.returncode:
             raise Failed(f"simctl openurl failed: {(p.stderr or '').strip()[-200:]}")
         # iOS may ask "Open in “DuckDuckGo”?" (a SpringBoard prompt); not every link does.
-        try:
-            self.driver.alert("accept", "Open", 10)
-        except Failed as e:
-            if ((e.extra or {}).get("runner") or {}).get("code") != "NOT_FOUND":
-                raise
-            return dict(prompted=False)
-        return dict(prompted=True)
+        # SpringBoard ignores a tap while the prompt animates in, so press again when it stays up.
+        prompted = False
+        for last in (False, False, True):
+            try:
+                self.driver.alert("accept", "Open", 2 if prompted else 10)
+                return dict(prompted=True)
+            except Failed as e:
+                code = ((e.extra or {}).get("runner") or {}).get("code")
+                if code == "NOT_FOUND":
+                    return dict(prompted=prompted)
+                if code != "ALERT_STILL_SHOWN" or last:
+                    raise
+                prompted = True
 
     def doctor(self):
         checks = []

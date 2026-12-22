@@ -211,10 +211,12 @@ final class DuckAiSettingsModel: ObservableObject {
 
     @MainActor
     static func presentDisableChatHistoryAlert() async -> Bool {
-        let alert = NSAlert.disableChatHistoryConfirmation()
-        guard let window = NSApp.keyWindow else {
-            return await alert.runModal() == .OK
+        var isConfirmed = false
+        var dialog = DisableChatHistoryDialog()
+        dialog.confirmed = { isConfirmed = true }
+        await withCheckedContinuation { continuation in
+            dialog.show(in: NSApp.keyWindow) { continuation.resume() }
         }
-        return await alert.beginSheetModal(for: window) == .OK
+        return isConfirmed
     }
 }

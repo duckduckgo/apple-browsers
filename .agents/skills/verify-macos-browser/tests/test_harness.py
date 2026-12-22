@@ -608,6 +608,26 @@ class RecordingTests(unittest.TestCase):
         self.assertEqual(rec.video["ended"], "why")
         self.assertIs(signal.getsignal(signal.SIGTERM), before)
 
+    def test_the_recording_stop_runs_outside_the_terminals_process_group(self):
+        """Ctrl-C reaches every process in the terminal's foreground group: the stop runs in its own session, so the
+        encoder finishes, while other verify.sh steps stay in the group and stop with the run."""
+        fake = os.path.join(tempfile.mkdtemp(), "verify.sh")
+        with open(fake, "w") as f:
+            f.write("#!/bin/bash\n/usr/bin/python3 -I -c 'import os; print(\"sid=%d\" % os.getsid(0))'\n"
+                    "echo 'recording.mp4 seconds=1.0 bytes=1'\n")
+        os.chmod(fake, 0o755)
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        with mock.patch.object(harness, "VERIFY_SH", fake):
+            mac.end_recording("why")
+            _, other = mac._sh("ax", "front")
+        with open(os.path.join(mac.evidence, "transcript.jsonl")) as f:
+            stop = json.loads(f.readline())["out"]
+        self.assertNotIn(f"sid={os.getsid(0)}\n", stop)
+        self.assertIn(f"sid={os.getsid(0)}", other)
+        self.assertEqual(rec.video["ended"], "why")
+
     def test_ending_a_recording_that_is_off_or_failed_does_nothing(self):
         for video in (None, {"error": "screen recording not started: x"}):
             rec = harness.Record()
@@ -844,6 +864,19 @@ class MacGrantTests(unittest.TestCase):
                 self.run_on_mac("accessibility=true screen-recording=true", **proof)
                 build = next(c for c in self.ran if c[0] == "build")
                 self.assertEqual(build[build.index("--configuration") + 1], want)
+
+    def test_onboarding_is_kept_only_when_the_proof_asks(self):
+        for proof, kept in (({}, False), (dict(ONBOARDING=True), True)):
+            with self.subTest(kept=kept):
+                rec, _ = self.run_on_mac("accessibility=true screen-recording=true", **proof)
+                build = next(c for c in self.ran if c[0] == "build")
+                self.assertEqual("--keep-onboarding" in build, kept)
+                self.assertEqual("ONBOARDING: the Welcome flow is kept, not skipped" in rec.notes, kept)
+
+    def test_a_non_bool_onboarding_is_refused_by_check(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+            f.write('"""x"""\nONBOARDING = "yes"\n\n\ndef run(mac):\n    pass\n')
+        self.assertIn("ONBOARDING must be True or False", harness.load(f.name)[1])
 
 
 class DefaultsTests(unittest.TestCase):

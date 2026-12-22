@@ -37,11 +37,12 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
 
 - **Skip onboarding.** A wiped container opens the Welcome tab. In a VM, `build` brings the app to the front, presses
   `MainMenu.skipOnboarding` (Debug → Skip Onboarding) and retries up to five times until a regular tab replaced the
-  Welcome tab and the app is frontmost; otherwise it stops with `ONBOARDING NOT SKIPPED`. `--keep-onboarding` keeps
-  it. To prove onboarding itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this
-  Mac, nothing is wiped: the proof starts from whatever state the Debug app has, and `build` skips onboarding the
-  same way only when the Debug app hasn't finished it (`onboarding.finished` unset after launch) and a Welcome tab
-  shows, as on a fresh profile such as a Bitrise RDE VM.
+  Welcome tab and the app is frontmost; otherwise it stops with `ONBOARDING NOT SKIPPED`. A proof that sets
+  `ONBOARDING = True` keeps it (`--keep-onboarding`). To prove onboarding itself, press Debug → Reset Onboarding and
+  open a new window (`onboarding.md`). On this Mac, nothing is wiped: the proof starts from whatever state the Debug
+  app has, and `build` skips onboarding the same way only when the Debug app hasn't finished it
+  (`onboarding.finished` unset after launch) and the main window's selected tab is the Welcome tab, as on a fresh
+  profile such as a Bitrise RDE VM.
 - **Relaunch.** `relaunch()` quits through DuckDuckGo → Quit, not Cmd+Q: with Warn Before Quitting a pressed Cmd+Q
   only quits when held. `relaunch(force=True)` kills the app instead. Either way it opens the same build with the
   same launch settings, keeps the app's data and doesn't skip onboarding (`t15_relaunch`).

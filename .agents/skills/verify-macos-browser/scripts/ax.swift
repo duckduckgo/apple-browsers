@@ -26,7 +26,7 @@ import ApplicationServices
 // Usage: ax dump [depth] [web] | find <text> | findmain <text> | press <idOrText> [nth=<n>]
 //        | clickel <idOrText> [nth=<n>] [mods=cmd+shift] [button=right|middle] | hover <idOrText> [nth=<n>]
 //        | drag <idOrText> [nth=<n>] (--to <idOrText> [nth=<n>] | --by <dx> <dy>) | click x y [cmd]
-//        | type <text> | key <code> [cmd|shift|opt|ctrl]... | activate | frame | front | winrect | setwin x y w h
+//        | type <text> | key <code> [cmd|shift|opt|ctrl]... | activate | frame | front | maintitle | winrect | setwin x y w h
 //        | grants | appearance [light|dark]
 // Refusals exit nonzero before anything is done: APP NOT RUNNING, NOT FRONTMOST, NOT FOUND, AMBIGUOUS, DISABLED, OFF WINDOW,
 // COVERED, NOT FOCUSED. Each action's last line is changed=yes|no: whether the accessibility tree changed after it.
@@ -384,6 +384,9 @@ case "key":
 case "front":
     // Whether the target app is frontmost: screenshots are only safe then.
     print(NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier ? "yes" : "no")
+case "maintitle":
+    guard let w = attr(root, kAXMainWindowAttribute) else { print("NO MAIN WINDOW"); exit(2) }
+    print(str(w as! AXUIElement, kAXTitleAttribute))
 case "winrect":
     // The first window's frame as x,y,w,h for screencapture -R.
     guard let w = frontWindow() else { print("NO WINDOW"); exit(2) }

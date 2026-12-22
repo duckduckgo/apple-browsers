@@ -63,8 +63,8 @@ launches it, noted in the report, and deleted at cleanup. On this Mac that is th
 had set for the key is gone after the run.
 
 `prove` reserves the VM, pins `FLAGS`, builds (incremental; uncommitted edits included), launches as an internal user
-(en-US by default), skips onboarding (on this Mac only when its Debug app hasn't finished it, as on a fresh profile),
-runs `doctor`, runs the proof, takes `final.png`, writes the logs and `report.md`, and always cleans up: on pass, fail
+(en-US by default), skips onboarding (on this Mac only when its Debug app hasn't finished it, as on a fresh profile;
+`ONBOARDING = True` keeps it), runs `doctor`, runs the proof, takes `final.png`, writes the logs and `report.md`, and always cleans up: on pass, fail
 and Ctrl-C. A proof is throwaway: it stays with its evidence, never in the repo (only `examples/` are kept).
 
 What `mac` gives you (`scripts/harness.py`):
@@ -197,7 +197,8 @@ then each `examples/*.py` must PASS (t12: `selftest --vpn`).
 - `vm` reserves a free VM (a lock per VM in `~/.ddg-verify-macos/.vm-locks/`), resets the app, its data,
   Downloads, pasteboard (keychain and VPN groups kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
 - `build` compiles here (one build at a time), copies the app with `tar` to `/Applications`, checks its
-  hashes, launches it in the VM and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding).
+  hashes, launches it in the VM and presses Debug → Skip Onboarding (a proof's `ONBOARDING = True` passes
+  `--keep-onboarding` to test onboarding).
   Pixels stream back over ssh.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
 - `NOT LAUNCHED` in a VM is usually AMFI: a signature the VM refuses (see Signing).

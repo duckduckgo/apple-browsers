@@ -24,11 +24,18 @@ import SwiftUIExtensions
 import PixelKit
 import DesignResourcesKitIcons
 import SERPSettings
+import Subscription
 
 extension Preferences {
 
     struct AIChatView: View {
         @ObservedObject var model: AIChatPreferences
+        @StateObject private var usageModel: AIChatUsageModel
+
+        init(model: AIChatPreferences, subscriptionManager: any SubscriptionManager) {
+            self.model = model
+            _usageModel = StateObject(wrappedValue: AIChatUsageModel(subscriptionManager: subscriptionManager))
+        }
 
         private var isLocalModelAccessShown: Bool {
             model.shouldShowAIFeatures && model.shouldShowLocalModelAccess
@@ -64,16 +71,22 @@ extension Preferences {
                 Group {
                     AIChatChatsSection(settings: model.duckAiSettings)
                     AIChatModelsSection(model: model, settings: model.duckAiSettings)
-                    AIChatUsageSection()
+                    if let usage = usageModel.usage {
+                        AIChatUsageSection(usage: usage)
+                    }
                     PreferencePaneSection(UserText.aiChatShortcutsSectionShortTitle, spacing: 6) {
                         TextMenuItemCaption(UserText.aiChatShortcutsSectionCaption)
                         AIChatShortcutToggles(model: model, labels: .short)
                     }
-                    PreferencesBrowserToolPermissionsView()
+                    BrowserAccessSection()
                 }
                 .visibility(model.shouldShowAIFeatures ? .visible : .gone)
 
                 DisableAllAISection(model: model)
+            }
+            .task(id: model.shouldShowAIFeatures) {
+                guard model.shouldShowAIFeatures else { return }
+                await usageModel.refresh()
             }
         }
 

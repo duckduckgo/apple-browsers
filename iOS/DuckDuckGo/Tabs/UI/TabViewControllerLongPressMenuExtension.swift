@@ -86,6 +86,7 @@ extension TabViewController {
         ]
         if let askDuckAIAction {
             utilityActions.insert(askDuckAIAction, at: 1)
+            imageLongPressMenu?.reportLinkedImageMenuShown(for: askDuckAIAction)
         }
         sections.append(UIMenu(title: "", options: .displayInline, children: utilityActions))
 

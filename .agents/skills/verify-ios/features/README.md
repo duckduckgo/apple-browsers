@@ -96,4 +96,5 @@ reads history and storage before and after. t13 backs up and manages Sync on the
 a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
-t20 answers the default browser launch prompt and resets the gap between launch prompts ([launch promos](launch-promos.md)).
+t20 answers the default browser launch prompt with Don't Ask Again and shows it stays away when it would next be due
+ ([launch promos](launch-promos.md)).

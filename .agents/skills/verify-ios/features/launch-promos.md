@@ -79,11 +79,12 @@ Preconditions:
 
 ### Steps
 
-- **Default browser.** `examples/t20_launch_promos.py`: aged install, the prompt, Don't Ask Again, the cooldown reset,
-  no prompt. Close is the sheet's only button without a label (`role=button label=""`). After close, Debug > Default
-  Browser Prompt reads "Next Modal Will Show After 4 Active Days …": press Increment Number of Active Days four times,
-  reset the cooldown and relaunch for the second prompt (`numberOfModalsShown` 2). Reset Prompts and Today's Date
-  brings back the first. Set As Default Browser opens the Settings app: relaunch to come back.
+- **Default browser.** `examples/t20_launch_promos.py`: aged install, the prompt, Don't Ask Again, four more active
+  days, the cooldown reset, no prompt. Without those days no prompt shows after Close either, so it proves nothing.
+  Close is the sheet's only button without a label (`role=button label=""`). After close, Debug > Default Browser Prompt
+  reads "Next Modal Will Show After 4 Active Days …": press Increment Number of Active Days four times, reset the
+  cooldown and relaunch for the second prompt (`numberOfModalsShown` 2). Reset Prompts and Today's Date brings back the
+  first. Set As Default Browser opens the Settings app: relaunch to come back.
 - **Inactive user.** `promo_flags()` (no argument: the prompt has no flag), age 30, `promo_start`. Debug > Default
   Browser Prompt: Reset Prompts and Today's Date, then the date button (`"Dec 17, 2026"` style) and a day ten days on
   (`contains="Sunday, December 27"`; Next Month when it crosses a month). The calendar stays open as a popover on

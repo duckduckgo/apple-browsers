@@ -718,7 +718,10 @@ def open_debug_screen(ios, title):
     ios.wait("id=Debug.List", "exists", 10)
     ios.tap('label="Filter"')
     ios.type("-", title)
-    ios.tap(f'role=button label="{title}" nth=0')
+    row = f'role=button label="{title}" nth=0'
+    ios.tap(row)
+    if not ios.exists("id=BackButton", 3) and ios.exists(row, 1):   # the tap can miss while the filtered list settles
+        ios.tap(row)
     ios.wait("id=BackButton", "visible", 10)
 
 

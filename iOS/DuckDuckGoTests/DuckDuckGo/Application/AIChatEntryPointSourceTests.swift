@@ -144,8 +144,8 @@ struct AIChatEntryPointSourceTests {
         #expect(AIChatEntryPointSource.swipeUpNewChat.rawValue == "swipe_up_new_chat")
         #expect(AIChatEntryPointSource.imageLongPress.rawValue == "image_long_press")
         #expect(AIChatEntryPointSource.linkLongPress.rawValue == "link_long_press")
-        #expect(AIChatEntryPointSource.tabLongPress.rawValue == "tab_long_press")
-        #expect(AIChatEntryPointSource.tabMultiSelect.rawValue == "tab_multi_select")
+        #expect(AIChatEntryPointSource.tabSwitcherLongPress.rawValue == "tab_switcher_long_press")
+        #expect(AIChatEntryPointSource.tabSwitcherSelectMode.rawValue == "tab_switcher_select_mode")
     }
 
     // MARK: - In-page navigations

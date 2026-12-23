@@ -20,6 +20,8 @@ import AIChat
 import DuckAiDataStore
 import Foundation
 @_spi(Testing) import Persistence
+@_spi(Testing) import SharedTestUtilities
+@_spi(Testing) @testable import Subscription
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -221,6 +223,34 @@ final class DuckAiSettingsTests {
         #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""1""#)
     }
 
+    enum ConsentRow: CaseIterable {
+        case voice
+        case dictation
+
+        var key: String {
+            switch self {
+            case .voice: "hasVoiceModeConsent"
+            case .dictation: "hasDictationConsent"
+            }
+        }
+
+        @MainActor
+        func consent(in model: DuckAiSettingsModel) -> Bool? {
+            switch self {
+            case .voice: model.voiceModeConsent
+            case .dictation: model.dictationConsent
+            }
+        }
+
+        @MainActor
+        func setOn(_ isOn: Bool, in model: DuckAiSettingsModel) {
+            switch self {
+            case .voice: model.setVoiceModeOn(isOn)
+            case .dictation: model.setDictationOn(isOn)
+            }
+        }
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("Import Chats shows while Chat History is on and hides when it is off", .timeLimit(.minutes(1)))
     func importChatsFollowsChatHistory() async throws {
@@ -236,67 +266,67 @@ final class DuckAiSettingsTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Voice consent is nil when absent or null, and the stored Bool otherwise",
+    @Test("Consent is nil when absent or null, and the stored Bool otherwise",
           .timeLimit(.minutes(1)),
-          arguments: [(String?.none, Bool?.none), ("null", nil), ("false", false), ("true", true)])
-    func voiceModeConsentIsRead(stored: String?, expected: Bool?) throws {
-        if let stored {
-            try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+          arguments: ConsentRow.allCases, [(String?.none, Bool?.none), ("null", nil), ("false", false), ("true", true)])
+    func consentIsRead(row: ConsentRow, value: (stored: String?, expected: Bool?)) throws {
+        if let stored = value.stored {
+            try storage.putEntry(key: row.key, value: stored)
         }
 
         let model = makeModel(storage: storage)
 
-        #expect(model.voiceModeConsent == expected)
+        #expect(row.consent(in: model) == value.expected)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Unchecking voice writes false", .timeLimit(.minutes(1)))
-    func uncheckingVoiceWritesFalse() throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: "true")
+    @Test("Unchecking a consent row writes false", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func uncheckingConsentWritesFalse(row: ConsentRow) throws {
+        try storage.putEntry(key: row.key, value: "true")
         let model = makeModel(storage: storage)
 
-        model.setVoiceModeOn(false)
+        row.setOn(false, in: model)
 
-        #expect(model.voiceModeConsent == false)
-        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+        #expect(row.consent(in: model) == false)
+        #expect(try storage.getEntry(key: row.key) as? String == "false")
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Once a consent value was read, an absent one shows voice checked, also after a relaunch",
+    @Test("Once a consent value was read, an absent one shows the row checked, also after a relaunch",
           .timeLimit(.minutes(1)),
-          arguments: ["true", "false"])
-    func absentConsentAfterAnAnswerShowsChecked(stored: String) throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+          arguments: ConsentRow.allCases, ["true", "false"])
+    func absentConsentAfterAnAnswerShowsChecked(row: ConsentRow, stored: String) throws {
+        try storage.putEntry(key: row.key, value: stored)
         _ = makeModel(storage: storage)
-        try storage.deleteEntry(key: "hasVoiceModeConsent")
+        try storage.deleteEntry(key: row.key)
 
         let model = makeModel(storage: storage)
 
-        #expect(model.voiceModeConsent == true)
+        #expect(row.consent(in: model) == true)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Checking voice again deletes the entry and leaves the row checked", .timeLimit(.minutes(1)))
-    func checkingVoiceDeletesConsentEntry() throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+    @Test("Checking a consent row again deletes the entry and leaves it checked", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func checkingConsentDeletesEntry(row: ConsentRow) throws {
+        try storage.putEntry(key: row.key, value: "false")
         let model = makeModel(storage: storage)
 
-        model.setVoiceModeOn(true)
+        row.setOn(true, in: model)
 
-        #expect(model.voiceModeConsent == true)
-        #expect(try storage.getEntry(key: "hasVoiceModeConsent") == nil)
+        #expect(row.consent(in: model) == true)
+        #expect(try storage.getEntry(key: row.key) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("If native storage turns off while the page is open, checking voice deletes nothing", .timeLimit(.minutes(1)))
-    func checkingVoiceWithStorageOffDeletesNothing() throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+    @Test("If native storage turns off while the page is open, checking a consent row deletes nothing", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func checkingConsentWithStorageOffDeletesNothing(row: ConsentRow) throws {
+        try storage.putEntry(key: row.key, value: "false")
         let model = makeModel(storage: storage)
         isNativeStorageEnabled = false
 
-        model.setVoiceModeOn(true)
+        row.setOn(true, in: model)
 
-        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+        #expect(try storage.getEntry(key: row.key) as? String == "false")
     }
 
     @available(iOS 16, macOS 13, *)
@@ -369,4 +399,191 @@ private final class WriteFailingStorage: DuckAiNativeStorageHandling {
     func isMigrationDone() throws -> Bool { try backing.isMigrationDone() }
     func isMigrationDone(key: String) throws -> Bool { try backing.isMigrationDone(key: key) }
     func markMigrationDone(key: String) throws { try backing.markMigrationDone(key: key) }
+}
+
+@MainActor
+@Suite("Default Cloud Model in AI Features")
+final class DuckAiDefaultCloudModelTests {
+
+    private let storage: DuckAiNativeStorageHandling = try! DuckAiNativeStorageHandler(.memory())
+    private let modelsService = StubModelsService()
+
+    init() throws {
+        try storage.markMigrationDone(key: DuckAiMigrationKey.entries)
+    }
+
+    private static let models: [AIChatRemoteModel] = [
+        model("gpt-6.1-terra", "GPT-6.1 Terra", tiers: ["plus", "pro"]),
+        model("gpt-6-luna", "GPT-6 Luna", tiers: ["free", "plus", "pro"], label: .everydayUse),
+        model("gpt-6.2-sol", "GPT-6.2 Sol", tiers: ["pro"]),
+        model("claude-haiku-5-5", "Claude Haiku 5.5", tiers: ["free", "plus", "pro"], label: .usesLimitsFaster),
+        model("mistral-small-2603", "Mistral Small 4", tiers: ["free", "plus", "pro"]),
+        model("internal-only", "Internal", tiers: ["internal"])
+    ]
+
+    private static func model(_ id: String, _ name: String, tiers: [String], label: AIChatModelLabel? = nil) -> AIChatRemoteModel {
+        AIChatRemoteModel(id: id, name: name, provider: "openai", entityHasAccess: true, supportsImageUpload: false,
+                          supportedTools: [], accessTier: tiers, label: label)
+    }
+
+    /// The response Duck.ai sends for `responseTier`: it grants only the models of that plan.
+    private func makeModel(tier: AIChatUserTier, planDefault: String, responseTier: AIChatUserTier? = nil) async -> DuckAiDefaultCloudModel {
+        let responseTier = responseTier ?? tier
+        let models = Self.models.map {
+            AIChatRemoteModel(id: $0.id, name: $0.name, provider: $0.provider, entityHasAccess: $0.accessTier.contains(responseTier.rawValue),
+                              supportsImageUpload: false, supportedTools: [], accessTier: $0.accessTier, label: $0.label)
+        }
+        modelsService.response = AIChatModelsResponse(models: models, newChatDefault: .model(id: planDefault, reasoningEffort: nil))
+        let model = DuckAiDefaultCloudModel(store: DuckAiSettingsStore(storage: storage, isNativeStorageEnabled: { true }), modelsProvider: modelsService, userTier: { tier })
+        await model.refresh()
+        return model
+    }
+
+    private func groups(_ model: DuckAiDefaultCloudModel) -> [[String]] {
+        model.menu?.groups.map { $0.map { $0.isEnabled ? $0.id : "(\($0.id))" } } ?? []
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Free plan: labelled models, then the other free ones, then Plus and Pro models disabled", .timeLimit(.minutes(1)))
+    func freePlan() async throws {
+        let model = await makeModel(tier: .free, planDefault: "gpt-6-luna")
+
+        #expect(groups(model) == [["gpt-6-luna", "claude-haiku-5-5"], ["mistral-small-2603"], ["(gpt-6.1-terra)", "(gpt-6.2-sol)"]])
+        #expect(model.selectedModelId == "gpt-6-luna")
+        #expect(try storage.getAllEntries().isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Plus plan: Plus models enabled, Pro models disabled, Plus default shown", .timeLimit(.minutes(1)))
+    func plusPlan() async {
+        let model = await makeModel(tier: .plus, planDefault: "gpt-6.1-terra")
+
+        #expect(groups(model) == [["gpt-6-luna", "claude-haiku-5-5"], ["gpt-6.1-terra", "mistral-small-2603"], ["(gpt-6.2-sol)"]])
+        #expect(model.selectedModelId == "gpt-6.1-terra")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Pro plan: every public model enabled", .timeLimit(.minutes(1)))
+    func proPlan() async {
+        let model = await makeModel(tier: .pro, planDefault: "gpt-6.1-terra")
+
+        #expect(groups(model) == [["gpt-6-luna", "claude-haiku-5-5"], ["gpt-6.1-terra", "gpt-6.2-sol", "mistral-small-2603"]])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The stored pick is shown, unless the plan can't use it", .timeLimit(.minutes(1)))
+    func storedPick() async throws {
+        try storage.putEntry(key: "defaultDuckaiModel", value: #""gpt-6.2-sol""#)
+
+        #expect(await makeModel(tier: .pro, planDefault: "gpt-6.1-terra").selectedModelId == "gpt-6.2-sol")
+        #expect(await makeModel(tier: .free, planDefault: "gpt-6-luna").selectedModelId == "gpt-6-luna")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Picking a model stores it JSON-encoded; picking the plan default removes the pick", .timeLimit(.minutes(1)))
+    func picking() async throws {
+        let model = await makeModel(tier: .free, planDefault: "gpt-6-luna")
+
+        model.select("mistral-small-2603")
+        #expect(model.selectedModelId == "mistral-small-2603")
+        #expect(try storage.getEntry(key: "defaultDuckaiModel") as? String == #""mistral-small-2603""#)
+
+        model.select("gpt-6-luna")
+        #expect(model.selectedModelId == "gpt-6-luna")
+        #expect(try storage.getEntry(key: "defaultDuckaiModel") == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A model above the plan can't be picked", .timeLimit(.minutes(1)))
+    func pickingAboveThePlan() async throws {
+        let model = await makeModel(tier: .free, planDefault: "gpt-6-luna")
+
+        model.select("gpt-6.2-sol")
+
+        #expect(model.selectedModelId == "gpt-6-luna")
+        #expect(try storage.getAllEntries().isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A pick made in Duck.ai shows the next time the page appears", .timeLimit(.minutes(1)))
+    func refreshPicksUpDuckAiPick() async throws {
+        let model = await makeModel(tier: .free, planDefault: "gpt-6-luna")
+        try storage.putEntry(key: "defaultDuckaiModel", value: #""claude-haiku-5-5""#)
+
+        await model.refresh()
+
+        #expect(model.selectedModelId == "claude-haiku-5-5")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The row is hidden while the models endpoint fails, and comes back when it answers", .timeLimit(.minutes(1)))
+    func modelsEndpointFailing() async throws {
+        let model = await makeModel(tier: .free, planDefault: "gpt-6-luna")
+        modelsService.error = URLError(.notConnectedToInternet)
+
+        await model.refresh()
+        #expect(model.menu == nil)
+        #expect(model.selectedModelId == nil)
+        model.select("mistral-small-2603")
+        #expect(try storage.getAllEntries().isEmpty)
+
+        modelsService.error = nil
+        await model.refresh()
+        #expect(model.selectedModelId == "gpt-6-luna")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A subscriber's row stays hidden while the models response is anonymous, keeping their pick", .timeLimit(.minutes(1)))
+    func subscriberWithAnonymousResponse() async throws {
+        try storage.putEntry(key: "defaultDuckaiModel", value: #""gpt-6-luna""#)
+
+        let model = await makeModel(tier: .plus, planDefault: "gpt-6-luna", responseTier: .free)
+
+        #expect(model.menu == nil)
+        model.select("gpt-6-luna")
+        #expect(try storage.getEntry(key: "defaultDuckaiModel") as? String == #""gpt-6-luna""#)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The row stays hidden while a subscriber's lookup fails but the models response is theirs, keeping their pick", .timeLimit(.minutes(1)))
+    func failedSubscriptionLookupWithPaidResponse() async throws {
+        try storage.putEntry(key: "defaultDuckaiModel", value: #""mistral-small-2603""#)
+
+        let model = await makeModel(tier: .free, planDefault: "gpt-6.1-terra", responseTier: .plus)
+
+        #expect(model.menu == nil)
+        model.select("gpt-6-luna")
+        #expect(try storage.getEntry(key: "defaultDuckaiModel") as? String == #""mistral-small-2603""#)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Only an active subscription with a Duck.ai plan counts as a subscriber", .timeLimit(.minutes(1)))
+    func userTierFromSubscription() async {
+        let subscriptionManager = SubscriptionManagerMock()
+        func tier(_ tier: TierName?, status: DuckDuckGoSubscription.Status) async -> AIChatUserTier {
+            subscriptionManager.resultSubscription = .success(DuckDuckGoSubscription(
+                productId: "test", name: "test", billingPeriod: .yearly, startedAt: Date(),
+                expiresOrRenewsAt: Date().addingTimeInterval(86400), platform: .stripe, status: status,
+                activeOffers: [], tier: tier, availableChanges: nil, pendingPlans: nil, planCountry: nil))
+            return await DuckAiDefaultCloudModel.userTier(subscriptionManager)
+        }
+
+        #expect(await tier(.plus, status: .autoRenewable) == .plus)
+        #expect(await tier(.pro, status: .autoRenewable) == .pro)
+        #expect(await tier(.pro, status: .expired) == .free)
+        #expect(await tier(nil, status: .autoRenewable) == .free)
+        subscriptionManager.resultSubscription = .failure(URLError(.notConnectedToInternet))
+        #expect(await DuckAiDefaultCloudModel.userTier(subscriptionManager) == .free)
+    }
+}
+
+@MainActor
+private final class StubModelsService: AIChatModelsProviding {
+    var response = AIChatModelsResponse(models: [])
+    var error: Error?
+
+    func fetchModels() async throws -> AIChatModelsResponse {
+        if let error { throw error }
+        return response
+    }
 }

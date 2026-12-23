@@ -61,774 +61,6 @@
         }
       }
     },
-    "duckai.settings.chats.chat-history" : {
-      "comment" : "Checkbox in the Chats section of Settings > AI Features that keeps Duck.ai chats saved on this device",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Chat History"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.dictation" : {
-      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai dictation on or off",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Dictation"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.disable-chat-history.button" : {
-      "comment" : "Destructive button in the Disable chat history alert: turns Chat History off and deletes all Duck.ai chats",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Disable Chat History"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.disable-chat-history.message" : {
-      "comment" : "Message of the alert shown when the user unchecks Chat History in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Are you sure you want to disable history? This will delete all chats, including pinned chats."
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.disable-chat-history.title" : {
-      "comment" : "Title of the alert shown when the user unchecks Chat History in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Disable chat history?"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.follow-up-suggestions" : {
-      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai's suggested follow-up prompts on or off",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Follow-Up Suggestions"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.follow-up-suggestions.caption" : {
-      "comment" : "Caption under the Follow-Up Suggestions checkbox in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Get suggestions to help guide your chats. Not supported by some models."
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.import" : {
-      "comment" : "Title of the row in Settings > AI Features that opens Duck.ai to import chats from other AI assistants",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Import Chats"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.import.button" : {
-      "comment" : "Button in the Import Chats row in Settings > AI Features that opens Duck.ai",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Import…"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.import.caption" : {
-      "comment" : "Caption under the Import Chats row in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bring your chats from ChatGPT, Gemini, and others."
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.section.title" : {
-      "comment" : "Title of the Chats section in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Chats"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.shared-links" : {
-      "comment" : "Title of the row in Settings > AI Features that opens Duck.ai to manage shared chat links",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Shared Chat Links"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.shared-links.button" : {
-      "comment" : "Button in the Shared Chat Links row in Settings > AI Features that opens Duck.ai",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Manage…"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.shared-links.learn-more" : {
-      "comment" : "Link under the Shared Chat Links row in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Learn how shared chats work"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.voice" : {
-      "comment" : "Label of the pop-up in Settings > AI Features that picks the voice Duck.ai speaks with in voice chat",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "AI Voice"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.voice-mode" : {
-      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai voice chat on or off",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Speak with Duck.ai using your voice"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.voice.voice-1" : {
-      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Open and upbeat"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.voice.voice-2" : {
-      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Animated and earnest"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.voice.voice-3" : {
-      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Confident and optimistic"
-          }
-        }
-      }
-    },
-    "duckai.settings.chats.voice.voice-4" : {
-      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Cheerful and candid"
-          }
-        }
-      }
-    },
-    "duckai.settings.local-model.system-ai.caption" : {
-      "comment" : "Caption under System AI in the Models section of Settings > AI Features, followed by a Learn More link. 'Duck.ai plan usage' is the user's Duck.ai usage allowance",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Uses Apple Intelligence to analyze page content privately on your Mac and reduce Duck.ai plan usage."
-          }
-        }
-      }
-    },
-    "duckai.settings.models.approximate-location" : {
-      "comment" : "Checkbox in the Models section of Settings > AI Features that lets Duck.ai share a city-level location with AI models",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Use Approximate Location"
-          }
-        }
-      }
-    },
-    "duckai.settings.models.approximate-location.caption" : {
-      "comment" : "Caption under the Use Approximate Location checkbox in Settings > AI Features, followed by a Learn more link",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Share a city-level location with AI models to improve relevancy."
-          }
-        }
-      }
-    },
-    "duckai.settings.models.default-cloud-model" : {
-      "comment" : "Title of the row in the Models section of Settings > AI Features with a pop-up to choose the Duck.ai model new chats start with",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Default Cloud Model"
-          }
-        }
-      }
-    },
-    "duckai.settings.models.default-cloud-model.caption" : {
-      "comment" : "Caption under the Default Cloud Model title in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Used when you start a new chat."
-          }
-        }
-      }
-    },
-    "duckai.settings.models.section.title" : {
-      "comment" : "Title of the Models section in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Models"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.address-bar-shortcut" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai shortcut in the address bar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Duck.ai shortcut in the address bar"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.address-bar-toggle" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Search and Duck.ai toggle when the address bar is focused",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Address Bar Toggle"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.ask-duckai-button-in-tab-bar" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Ask Duck.ai menu button in the tab bar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Ask Duck.ai shortcut in the tab bar"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.duckai-button-in-tab-bar" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai shortcut in the tab bar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Duck.ai shortcut in the tab bar"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.floating-window-keyboard-shortcut" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that enables the system-wide keyboard shortcut for the Duck.ai floating window",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Keyboard shortcut to open a floating window"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.menu-bar" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai icon in the macOS menu bar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Menu bar"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.new-tab-page-search-box" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai option in the New Tab Page search box",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "New Tab Page search box"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.section.caption" : {
-      "comment" : "Caption under the Shortcuts title in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Choose where Duck.ai shows up in the browser and how to open it."
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.section.title" : {
-      "comment" : "Title of the section in Settings > AI Features that controls where Duck.ai shortcuts appear in the browser",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Shortcuts"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.selection-tools" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features for the Duck.ai toolbar that appears next to text the user selects on a web page",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Text selection tools"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.selection-tools-expanded" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features, nested under Text selection tools: when on, the Duck.ai toolbar on selected text opens with all its actions",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Expanded text selection tools"
-          }
-        }
-      }
-    },
-    "duckai.settings.shortcuts.sidebar-button-in-tab-bar" : {
-      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai sidebar button in the tab bar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Sidebar button in the tab bar"
-          }
-        }
-      }
-    },
-    "duckai.settings.usage.daily-limit" : {
-      "comment" : "Label of the meter in the Usage section of Settings > AI Features that shows how much of today's Duck.ai limit was used",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Daily limit"
-          }
-        }
-      }
-    },
-    "duckai.settings.usage.percent-used" : {
-      "comment" : "How much of a Duck.ai limit was used, in the Usage section of Settings > AI Features. %@ is a percentage, such as 6%",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%@ used"
-          }
-        }
-      }
-    },
-    "duckai.settings.usage.resets-in" : {
-      "comment" : "When a Duck.ai limit resets, in the Usage section of Settings > AI Features. %@ is a short duration, such as 15h or 3d",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Resets in %@"
-          }
-        }
-      }
-    },
-    "duckai.settings.usage.section.caption" : {
-      "comment" : "Caption under the Usage title in Settings > AI Features. The limits are the subscriber's Duck.ai usage limits",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "How much of your daily and weekly limits you've used so far."
-          }
-        }
-      }
-    },
-    "duckai.settings.usage.section.title" : {
-      "comment" : "Title of the section in Settings > AI Features that shows how much of their Duck.ai limits a subscriber has used",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Usage"
-          }
-        }
-      }
-    },
-    "duckai.settings.usage.weekly-limit" : {
-      "comment" : "Label of the meter in the Usage section of Settings > AI Features that shows how much of this week's Duck.ai limit was used",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Weekly limit"
-          }
-        }
-      }
-    },
-    "tab.context.menu.show.tabs.vertically" : {
-      "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabs vertikal anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Show Tabs Vertically"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar pestañas en vertical"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher les onglets verticalement"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra schede verticalmente"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabbladen verticaal weergeven"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyświetlaj karty pionowo"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar Separadores Verticalmente"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывать вкладки вертикально"
-          }
-        }
-      }
-    },
-    "tab.sidebar.expand.while.hovering" : {
-      "comment" : "Menu item that, when checked, opens the collapsed vertical tab sidebar over the page while the pointer rests on it",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beim Darüberfahren ausklappen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Expand While Hovering"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expandir al pasar el cursor"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Développer au survol"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espandi al passaggio del mouse"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uitklappen bij aanwijzen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rozwijaj po najechaniu kursorem"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expandir ao passar o cursor"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Разворачивать при наведении"
-          }
-        }
-      }
-    },
-    "tab.sidebar.options" : {
-      "comment" : "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seitenleistenoptionen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Sidebar Options"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opciones de la barra lateral"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Options de la barre latérale"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opzioni della barra laterale"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zijbalkopties"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opcje paska bocznego"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opções da barra lateral"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Параметры боковой панели"
-          }
-        }
-      }
-    },
-    "tab.sidebar.show.tabs.horizontally" : {
-      "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabs horizontal anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Show Tabs Horizontally"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar pestañas en horizontal"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher les onglets horizontalement"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra schede in orizzontale"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabbladen horizontaal weergeven"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyświetlaj karty poziomo"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar Separadores Horizontalmente"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывать вкладки горизонтально"
-          }
-        }
-      }
-    },
     "⚠️ Notes are deprecated." : {
       "localizations" : {
         "de" : {
@@ -30648,6 +29880,18 @@
         }
       }
     },
+    "browser-tool.settings.manage" : {
+      "comment" : "Button in Settings > AI Features that opens the Browser Access window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Manage…"
+          }
+        }
+      }
+    },
     "browser-tool.settings.open-tab.detail" : {
       "comment" : "What a browser tool lets Duck.ai do, in settings",
       "extractionState" : "extracted_with_value",
@@ -31184,6 +30428,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сбросить %@ до настроек по умолчанию"
+          }
+        }
+      }
+    },
+    "browser-tool.settings.row-caption" : {
+      "comment" : "Caption of the Browser Access row in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose what actions Duck.ai can take in the browser."
           }
         }
       }
@@ -31728,32 +30984,9 @@
         }
       }
     },
-    "browser-tool.settings.manage" : {
-      "comment" : "Button in Settings > AI Features that opens the Browser Access window",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Manage…"
-          }
-        }
-      }
-    },
-    "browser-tool.settings.row-caption" : {
-      "comment" : "Caption of the Browser Access row in Settings > AI Features",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Choose what actions Duck.ai can take in the browser."
-          }
-        }
-      }
-    },
     "burn.fireproofing.explanation.message" : {
       "comment" : "Explanation of what Fireproofing site cookies and data means.",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31763,7 +30996,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Fireproof site cookies and data won’t be deleted."
           }
         },
@@ -44903,6 +44136,7 @@
     },
     "duckai.menu.open-duck-ai" : {
       "comment" : "Duck.ai menu item to open Duck.ai",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44912,7 +44146,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open Duck.ai"
           }
         },
@@ -46280,6 +45514,246 @@
         }
       }
     },
+    "duckai.settings.chats.chat-history" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that keeps Duck.ai chats saved on this device",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Chat History"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.dictation" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai dictation on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dictation"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.button" : {
+      "comment" : "Destructive button in the Disable chat history alert: turns Chat History off and deletes all Duck.ai chats",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable Chat History"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.message" : {
+      "comment" : "Message of the alert shown when the user unchecks Chat History in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Are you sure you want to disable history? This will delete all chats, including pinned chats."
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.disable-chat-history.title" : {
+      "comment" : "Title of the alert shown when the user unchecks Chat History in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable chat history?"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.follow-up-suggestions" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai's suggested follow-up prompts on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Follow-Up Suggestions"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.follow-up-suggestions.caption" : {
+      "comment" : "Caption under the Follow-Up Suggestions checkbox in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Get suggestions to help guide your chats. Not supported by some models."
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.import" : {
+      "comment" : "Title of the row in Settings > AI Features that opens Duck.ai to import chats from other AI assistants",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import Chats"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.import.button" : {
+      "comment" : "Button in the Import Chats row in Settings > AI Features that opens Duck.ai",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import…"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.import.caption" : {
+      "comment" : "Caption under the Import Chats row in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bring your chats from ChatGPT, Gemini, and others."
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.section.title" : {
+      "comment" : "Title of the Chats section in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Chats"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.shared-links" : {
+      "comment" : "Title of the row in Settings > AI Features that opens Duck.ai to manage shared chat links",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shared Chat Links"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.shared-links.button" : {
+      "comment" : "Button in the Shared Chat Links row in Settings > AI Features that opens Duck.ai",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Manage…"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.shared-links.learn-more" : {
+      "comment" : "Link under the Shared Chat Links row in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Learn how shared chats work"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice" : {
+      "comment" : "Label of the pop-up in Settings > AI Features that picks the voice Duck.ai speaks with in voice chat",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "AI Voice"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice-mode" : {
+      "comment" : "Checkbox in the Chats section of Settings > AI Features that turns Duck.ai voice chat on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Speak with Duck.ai using your voice"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-1" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open and upbeat"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-2" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Animated and earnest"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-3" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Confident and optimistic"
+          }
+        }
+      }
+    },
+    "duckai.settings.chats.voice.voice-4" : {
+      "comment" : "Name of a Duck.ai voice, describing how it sounds, in the AI Voice pop-up in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cheerful and candid"
+          }
+        }
+      }
+    },
     "duckai.settings.local-model-access.connect-confirmation.title" : {
       "comment" : "Title of the alert shown when the user connects Apple Intelligence to Duck.ai in Settings",
       "extractionState" : "extracted_with_value",
@@ -47120,6 +46594,18 @@
         }
       }
     },
+    "duckai.settings.local-model.system-ai.caption" : {
+      "comment" : "Caption under System AI in the Models section of Settings > AI Features, followed by a Learn More link. 'Duck.ai plan usage' is the user's Duck.ai usage allowance",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Uses Apple Intelligence to analyze page content privately on your Mac and reduce Duck.ai plan usage."
+          }
+        }
+      }
+    },
     "duckai.settings.local-model.system-ai.title" : {
       "comment" : "Name of the row for Apple Intelligence in the On-Device AIs section of Settings > AI Features",
       "extractionState" : "extracted_with_value",
@@ -47296,6 +46782,282 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить"
+          }
+        }
+      }
+    },
+    "duckai.settings.models.approximate-location" : {
+      "comment" : "Checkbox in the Models section of Settings > AI Features that lets Duck.ai share a city-level location with AI models",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Use Approximate Location"
+          }
+        }
+      }
+    },
+    "duckai.settings.models.approximate-location.caption" : {
+      "comment" : "Caption under the Use Approximate Location checkbox in Settings > AI Features, followed by a Learn more link",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Share a city-level location with AI models to improve relevancy."
+          }
+        }
+      }
+    },
+    "duckai.settings.models.default-cloud-model" : {
+      "comment" : "Title of the row in the Models section of Settings > AI Features with a pop-up to choose the Duck.ai model new chats start with",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Default Cloud Model"
+          }
+        }
+      }
+    },
+    "duckai.settings.models.default-cloud-model.caption" : {
+      "comment" : "Caption under the Default Cloud Model title in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Used when you start a new chat."
+          }
+        }
+      }
+    },
+    "duckai.settings.models.section.title" : {
+      "comment" : "Title of the Models section in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Models"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.address-bar-shortcut" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai shortcut in the address bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai shortcut in the address bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.address-bar-toggle" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Search and Duck.ai toggle when the address bar is focused",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Address Bar Toggle"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.ask-duckai-button-in-tab-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Ask Duck.ai menu button in the tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ask Duck.ai shortcut in the tab bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.duckai-button-in-tab-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai shortcut in the tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai shortcut in the tab bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.floating-window-keyboard-shortcut" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that enables the system-wide keyboard shortcut for the Duck.ai floating window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keyboard shortcut to open a floating window"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.menu-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai icon in the macOS menu bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Menu bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.new-tab-page-search-box" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai option in the New Tab Page search box",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Tab Page search box"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.section.caption" : {
+      "comment" : "Caption under the Shortcuts title in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose where Duck.ai shows up in the browser and how to open it."
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.section.title" : {
+      "comment" : "Title of the section in Settings > AI Features that controls where Duck.ai shortcuts appear in the browser",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shortcuts"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.selection-tools" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features for the Duck.ai toolbar that appears next to text the user selects on a web page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Text selection tools"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.selection-tools-expanded" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features, nested under Text selection tools: when on, the Duck.ai toolbar on selected text opens with all its actions",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expanded text selection tools"
+          }
+        }
+      }
+    },
+    "duckai.settings.shortcuts.sidebar-button-in-tab-bar" : {
+      "comment" : "Checkbox in the Shortcuts section of Settings > AI Features that shows the Duck.ai sidebar button in the tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sidebar button in the tab bar"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.daily-limit" : {
+      "comment" : "Label of the meter in the Usage section of Settings > AI Features that shows how much of today's Duck.ai limit was used",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Daily limit"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.percent-used" : {
+      "comment" : "How much of a Duck.ai limit was used, in the Usage section of Settings > AI Features. %@ is a percentage, such as 6%",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ used"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.resets-in" : {
+      "comment" : "When a Duck.ai limit resets, in the Usage section of Settings > AI Features. %@ is a short duration, such as 15h or 3d",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resets in %@"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.section.caption" : {
+      "comment" : "Caption under the Usage title in Settings > AI Features. The limits are the subscriber's Duck.ai usage limits",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How much of your daily and weekly limits you've used so far."
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.section.title" : {
+      "comment" : "Title of the section in Settings > AI Features that shows how much of their Duck.ai limits a subscriber has used",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Usage"
+          }
+        }
+      }
+    },
+    "duckai.settings.usage.weekly-limit" : {
+      "comment" : "Label of the meter in the Usage section of Settings > AI Features that shows how much of this week's Duck.ai limit was used",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Weekly limit"
           }
         }
       }
@@ -60058,6 +59820,7 @@
     },
     "fire.dialog.history.title" : {
       "comment" : "Section title. Toggle that controls whether browsing history entries are deleted.",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60067,7 +59830,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "History"
           }
         },
@@ -60177,6 +59940,7 @@
     },
     "fire.dialog.manage" : {
       "comment" : "Button title to manage Fireproof Sites or related settings",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60186,7 +59950,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Manage"
           }
         },
@@ -60656,6 +60420,7 @@
     },
     "fire.dialog.segment.tab" : {
       "comment" : "Segment label for Tab scope",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60665,7 +60430,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Tab"
           }
         },
@@ -60715,6 +60480,7 @@
     },
     "fire.dialog.segment.window" : {
       "comment" : "Segment label for Window scope",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60724,7 +60490,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Window"
           }
         },
@@ -60774,6 +60540,7 @@
     },
     "fire.dialog.single.title.all" : {
       "comment" : "Title asking user to confirm deleting browsing data (all time)",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60783,7 +60550,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data?"
           }
         },
@@ -60833,6 +60600,7 @@
     },
     "fire.dialog.single.title.date" : {
       "comment" : "Title asking user to confirm deleting browsing data from a specific date label (e.g., Monday, April 1)",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60842,7 +60610,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from %@?"
           }
         },
@@ -60892,6 +60660,7 @@
     },
     "fire.dialog.single.title.site" : {
       "comment" : "Title asking user to confirm deleting browsing data from a specific site/domain",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60901,7 +60670,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from %@?"
           }
         },
@@ -60951,6 +60720,7 @@
     },
     "fire.dialog.single.title.today" : {
       "comment" : "Title asking user to confirm deleting browsing data from today",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60960,7 +60730,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from today?"
           }
         },
@@ -61010,6 +60780,7 @@
     },
     "fire.dialog.single.title.yesterday" : {
       "comment" : "Title asking user to confirm deleting browsing data from yesterday",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61019,7 +60790,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from yesterday?"
           }
         },
@@ -61069,6 +60840,7 @@
     },
     "fire.dialog.sites.overlay.subtitle" : {
       "comment" : "Subtitle above the list of domains in in-dialog overlay",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61078,7 +60850,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "These sites will be deleted."
           }
         },
@@ -61128,6 +60900,7 @@
     },
     "fire.dialog.sites.overlay.title" : {
       "comment" : "Header of in-dialog overlay listing domains affected by deletion",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61137,7 +60910,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Site Details"
           }
         },
@@ -61708,6 +61481,7 @@
     },
     "fire.dialog.title" : {
       "comment" : "Title of the Fire dialog",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61717,7 +61491,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete Browsing Data"
           }
         },
@@ -81479,6 +81253,7 @@
     },
     "newTab.privacy.stats.section.title" : {
       "comment" : "Title of the Privacy Stats section in the home page",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81488,7 +81263,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Protection Stats"
           }
         },
@@ -100573,6 +100348,7 @@
     },
     "pm.save-credentials.security.info" : {
       "comment" : "Info message for the save credentials dialog",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -100582,7 +100358,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Passwords are encrypted. Nobody but you can see them, not even us. [Learn More](https://duckduckgo.com/duckduckgo-help-pages/sync-and-backup/password-manager-security/)"
           }
         },
@@ -125068,6 +124844,66 @@
         }
       }
     },
+    "tab.context.menu.show.tabs.vertically" : {
+      "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs vertikal anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Vertically"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar pestañas en vertical"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les onglets verticalement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra schede verticalmente"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabbladen verticaal weergeven"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlaj karty pionowo"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar Separadores Verticalmente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать вкладки вертикально"
+          }
+        }
+      }
+    },
     "tab.crash.popover.message" : {
       "comment" : "The message in an info popover informing the user about a tab crash",
       "extractionState" : "extracted_with_value",
@@ -125848,6 +125684,66 @@
         }
       }
     },
+    "tab.sidebar.expand.while.hovering" : {
+      "comment" : "Menu item that, when checked, opens the collapsed vertical tab sidebar over the page while the pointer rests on it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Darüberfahren ausklappen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand While Hovering"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expandir al pasar el cursor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Développer au survol"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espandi al passaggio del mouse"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitklappen bij aanwijzen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozwijaj po najechaniu kursorem"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expandir ao passar o cursor"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разворачивать при наведении"
+          }
+        }
+      }
+    },
     "tab.sidebar.move.tab.down" : {
       "comment" : "VoiceOver action that moves a tab one place down in the vertical tab sidebar",
       "extractionState" : "extracted_with_value",
@@ -126028,6 +125924,66 @@
         }
       }
     },
+    "tab.sidebar.options" : {
+      "comment" : "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleistenoptionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sidebar Options"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de la barra lateral"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options de la barre latérale"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opzioni della barra laterale"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijbalkopties"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcje paska bocznego"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opções da barra lateral"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Параметры боковой панели"
+          }
+        }
+      }
+    },
     "tab.sidebar.pinned.tabs" : {
       "comment" : "Accessibility label read by VoiceOver for the grid of pinned tabs at the top of the vertical tab sidebar",
       "extractionState" : "extracted_with_value",
@@ -126084,6 +126040,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закреплённые вкладки"
+          }
+        }
+      }
+    },
+    "tab.sidebar.show.tabs.horizontally" : {
+      "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs horizontal anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Horizontally"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar pestañas en horizontal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les onglets horizontalement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra schede in orizzontale"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabbladen horizontaal weergeven"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlaj karty poziomo"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar Separadores Horizontalmente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать вкладки горизонтально"
           }
         }
       }

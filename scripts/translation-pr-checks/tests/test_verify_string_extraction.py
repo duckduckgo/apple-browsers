@@ -20,6 +20,10 @@ TUNNEL_CATALOG = 'iOS/PacketTunnelProvider/Localizable.xcstrings'
 SYNC_SOURCE = 'iOS/LocalPackages/SyncUI-iOS/Sources/SyncUI-iOS/UserText.swift'
 SYNC_PACKAGE = 'iOS/LocalPackages/SyncUI-iOS/Package.swift'
 SYNC_MANIFEST = 'let package = Package(name: "SyncUI-iOS", products: [.library(name: "SyncUI-iOS", targets: ["SyncUI-iOS"])])\n'
+AI_CHAT_SOURCE = 'SharedPackages/AIChat/Sources/AIChat/UserText.swift'
+AI_CHAT_CATALOG = 'SharedPackages/AIChat/Sources/AIChat/Resources/Localizable.xcstrings'
+AI_CHAT_PACKAGE = 'SharedPackages/AIChat/Package.swift'
+AI_CHAT_MANIFEST = 'let package = Package(name: "AIChat", products: [.library(name: "AIChat", targets: ["AIChat"])])\n'
 PROJECT = 'iOS/DuckDuckGo-iOS.xcodeproj/project.pbxproj'
 APP, WIDGETS, TUNNEL = 'A' * 24, 'B' * 24, 'C' * 24
 
@@ -64,9 +68,9 @@ def localized(key, value=None, bundle=None, comment='A comment (with parentheses
     return f'NSLocalizedString("{key}"{bundle_argument}{value_argument}, comment: "{comment}")'
 
 
-def catalog(values):
+def catalog(values, state='new', **entry):
     return json.dumps({'sourceLanguage': 'en', 'version': '1.0', 'strings': {
-        key: {'localizations': {'en': {'stringUnit': {'state': 'translated', 'value': value}}}}
+        key: {**entry, 'localizations': {'en': {'stringUnit': {'state': state, 'value': value}}}}
         for key, value in values.items()}})
 
 
@@ -131,6 +135,63 @@ class VerifyStringExtractionTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def testWhenANewKeysCatalogEnglishIsNotLeftToXcodeThenTheCheckFails(self):
+        self.commit_base({PROJECT: project(), SOURCE: swift(), CATALOG: catalog({})})
+        self.write(SOURCE, swift(localized('title', 'Settings')))
+        for state in ('translated', 'needs_review'):
+            with self.subTest(state=state):
+                self.write(CATALOG, catalog({'title': 'Settings'}, state=state))
+
+                result = self.check()
+
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("Strings whose English Xcode can't update from the code", result.stdout)
+                self.assertIn('Key: title', result.stdout)
+
+    def testWhenEnglishMarkedTranslatedIsEditedByHandToMatchTheCodeThenTheCheckFails(self):
+        self.commit_base({PROJECT: project(), SOURCE: swift(localized('title', 'Settings')),
+                          CATALOG: catalog({'title': 'Settings'}, state='translated')})
+        self.write(SOURCE, swift(localized('title', 'Preferences')))
+        self.write(CATALOG, catalog({'title': 'Preferences'}, state='translated'))
+
+        result = self.check()
+
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Strings whose English Xcode can't update from the code", result.stdout)
+
+    def testWhenAStringReadFromTheAIChatBundleHasItsEnglishMarkedTranslatedThenTheCheckFails(self):
+        for bundle in ('.aiChat', 'Bundle.aiChat'):
+            with self.subTest(bundle=bundle):
+                self.commit_base({PROJECT: project(), AI_CHAT_PACKAGE: AI_CHAT_MANIFEST,
+                                  AI_CHAT_SOURCE: swift(localized('skill', 'Explain', bundle=bundle)),
+                                  AI_CHAT_CATALOG: catalog({'skill': 'Explain'}, state='translated')})
+                self.write(AI_CHAT_SOURCE, swift(localized('skill', 'Explain This', bundle=bundle)))
+                self.write(AI_CHAT_CATALOG, catalog({'skill': 'Explain This'}, state='translated'))
+
+                result = self.check()
+
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("Strings whose English Xcode can't update from the code", result.stdout)
+
+    def testWhenAManualEntrysEnglishIsMarkedTranslatedThenTheCheckPasses(self):
+        self.commit_base({PROJECT: project(), SOURCE: swift(), CATALOG: catalog({})})
+        self.write(SOURCE, swift(localized('title', 'Settings')))
+        self.write(CATALOG, catalog({'title': 'Settings'}, state='translated', extractionState='manual'))
+
+        result = self.check()
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def testWhenAnotherTargetsCatalogMarksTheSameKeysEnglishTranslatedThenTheCheckPasses(self):
+        self.commit_base({PROJECT: project(), SOURCE: swift(), CATALOG: catalog({}),
+                          WIDGET_CATALOG: catalog({'title': 'Widget'}, state='translated')})
+        self.write(SOURCE, swift(localized('title', 'Settings')))
+        self.write(CATALOG, catalog({'title': 'Settings'}))
+
+        result = self.check()
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def testWhenANewKeyIsInTheCatalogWithOtherEnglishThenTheCheckFails(self):
         self.commit_base({SOURCE: swift(localized('a', 'A')), CATALOG: catalog({'a': 'A'})})
         self.write(SOURCE, swift(localized('a', 'A'), localized('b', 'New B')))
@@ -175,7 +236,7 @@ class VerifyStringExtractionTests(unittest.TestCase):
         self.assertIn('Key: b', result.stdout)
 
     def testWhenAPluralCatalogEntryReadsTheCodesArgumentsThenTheCheckPasses(self):
-        self.commit_base({SOURCE: swift(localized('a', 'A')), CATALOG: catalog({'a': 'A'})})
+        self.commit_base({PROJECT: project(), SOURCE: swift(localized('a', 'A')), CATALOG: catalog({'a': 'A'})})
         self.write(SOURCE, swift(localized('a', 'A'), localized('popups', 'Blocked %d pop-ups')))
         self.write(CATALOG, plural_catalog({'a': 'A'}, 'popups', 'Blocked %#@popups@', 'd'))
 
@@ -379,10 +440,7 @@ class VerifyStringExtractionTests(unittest.TestCase):
     def testWhenOnlyAMultilineTranslatorCommentChangesAndTheCatalogKeepsTheOldOneThenTheCheckFails(self):
         def call(comment):
             return f'let s0 = NSLocalizedString("tabs", value: "Tabs", comment: """\n    {comment}\n    """)\n'
-        self.commit_base({SOURCE: call('Tab switcher title'), CATALOG: json.dumps({
-            'sourceLanguage': 'en', 'version': '1.0', 'strings': {'tabs': {
-                'comment': 'Tab switcher title',
-                'localizations': {'en': {'stringUnit': {'state': 'translated', 'value': 'Tabs'}}}}}})})
+        self.commit_base({SOURCE: call('Tab switcher title'), CATALOG: catalog({'tabs': 'Tabs'}, comment='Tab switcher title')})
         self.write(SOURCE, call('Title of the tab switcher, a noun'))
 
         result = self.check()

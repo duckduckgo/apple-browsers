@@ -48,6 +48,10 @@ class UITestCase: XCTestCase {
         true
     }
 
+    var attachesFailureDiagnostics: Bool {
+        true
+    }
+
     override func setUpWithError() throws {
         try super.setUpWithError()
         continueAfterFailure = false
@@ -60,7 +64,7 @@ class UITestCase: XCTestCase {
 
     override func tearDownWithError() throws {
         defer { website = nil }
-        if (testRun?.totalFailureCount ?? 0) > 0 {
+        if attachesFailureDiagnostics, (testRun?.totalFailureCount ?? 0) > 0 {
             attachFailureDiagnostics()
         }
         app.terminate()

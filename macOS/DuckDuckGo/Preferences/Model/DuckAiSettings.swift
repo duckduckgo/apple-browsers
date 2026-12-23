@@ -21,6 +21,7 @@ import AppKit
 import Combine
 import os.log
 import Persistence
+import Subscription
 
 /// A Duck.ai setting kept in Duck.ai native storage, and the value Duck.ai shows while it is absent.
 struct DuckAiSetting<Value: Codable> {
@@ -41,6 +42,11 @@ enum DuckAiChatHistoryState: String, Codable {
 
 extension DuckAiSetting<DuckAiChatHistoryState> {
     static var chatHistory: Self { .init(key: "isRecentChatsOn", defaultValue: .on) }
+}
+
+extension DuckAiSetting<String?> {
+    /// The model id new chats start on. Absent while the user keeps their plan's default.
+    static var defaultCloudModel: Self { .init(key: DuckAiNativeStorageReservedEntryKeys.defaultDuckaiModel.rawValue, defaultValue: nil) }
 }
 
 extension DuckAiSetting<Bool?> {
@@ -218,5 +224,113 @@ final class DuckAiSettingsModel: ObservableObject {
             dialog.show(in: NSApp.keyWindow) { continuation.resume() }
         }
         return isConfirmed
+    }
+}
+
+/// The Default Cloud Model pop-up for one plan, grouped like Duck.ai's model picker.
+struct DuckAiCloudModelMenu: Hashable {
+
+    struct Item: Hashable {
+        let id: String
+        let name: String
+        let isEnabled: Bool
+    }
+
+    /// Labelled models, then the plan's other models, then the models above the plan, disabled. No group is empty.
+    let groups: [[Item]]
+    /// What new chats start on while the user has no pick.
+    let planDefaultId: String
+
+    /// `nil` when the plan can use none of the models, or the response was made for another plan.
+    init?(response: AIChatModelsResponse, userTier: AIChatUserTier) {
+        // A failed subscription or token lookup can pair a plan with another plan's response, and so with its default.
+        let responseIsPaid = response.models.contains { $0.entityHasAccess && !$0.accessTier.contains(AIChatUserTier.free.rawValue) }
+        guard responseIsPaid == (userTier != .free) else { return nil }
+        let models = response.models.map { AIChatModel(remoteModel: $0, userTier: userTier) }
+        guard let planDefault = AIChatNewChatDefaultResolver.resolve([.init(response.newChatDefault, origin: .server)],
+                                                                     models: models,
+                                                                     userTier: userTier) else { return nil }
+        let (accessible, aboveThePlan) = AIChatModelSectionBuilder.groupByAccess(models: models)
+        let (labelled, other) = AIChatModelSectionBuilder.groupByRecommendationLabel(models: accessible)
+        let item = { (model: AIChatModel, isEnabled: Bool) in Item(id: model.id, name: model.name, isEnabled: isEnabled) }
+        groups = [labelled.map { item($0, true) }, other.map { item($0, true) }, aboveThePlan.map { item($0.model, false) }]
+            .filter { !$0.isEmpty }
+        planDefaultId = planDefault.modelId
+    }
+
+    func isEnabled(_ modelId: String) -> Bool {
+        groups.joined().contains { $0.id == modelId && $0.isEnabled }
+    }
+}
+
+/// The Default Cloud Model row in Settings > AI Features.
+@MainActor
+final class DuckAiDefaultCloudModel: ObservableObject {
+
+    /// `nil` until the models load, and when they fail to: the row is hidden then.
+    @Published private(set) var menu: DuckAiCloudModelMenu?
+    /// The user's pick, or the plan default when there is none or the plan can't use it.
+    @Published private(set) var selectedModelId: String?
+
+    private let store: DuckAiSettingsStore
+    private let modelsProvider: AIChatModelsProviding
+    private let userTier: () async -> AIChatUserTier
+
+    init(store: DuckAiSettingsStore, modelsProvider: AIChatModelsProviding, userTier: @escaping () async -> AIChatUserTier) {
+        self.store = store
+        self.modelsProvider = modelsProvider
+        self.userTier = userTier
+    }
+
+    convenience init(store: DuckAiSettingsStore, subscriptionManager: any SubscriptionManager) {
+        self.init(store: store,
+                  modelsProvider: AIChatModelsService(baseURL: AIChatModelsService.baseURL(forChatURL: AIChatRemoteSettings().aiChatURL),
+                                                      accessTokenProvider: subscriptionManager),
+                  userTier: { await Self.userTier(subscriptionManager) })
+    }
+
+    /// Called each time the page appears, since the plan, the models and the pick in Duck.ai may have changed.
+    func refresh() async {
+        let userTier = await userTier()
+        let menu: DuckAiCloudModelMenu?
+        do {
+            menu = DuckAiCloudModelMenu(response: try await modelsProvider.fetchModels(), userTier: userTier)
+        } catch {
+            Logger.aiChat.error("Failed to fetch Duck.ai models for Settings: \(error.localizedDescription)")
+            menu = nil
+        }
+        guard !Task.isCancelled else { return }
+        self.menu = menu
+        reloadSelection()
+    }
+
+    /// Duck.ai web keeps no pick while it equals the plan default, so neither does native.
+    func select(_ modelId: String) {
+        guard let menu, menu.isEnabled(modelId) else { return }
+        if modelId == menu.planDefaultId {
+            store.remove(.defaultCloudModel)
+        } else {
+            store.set(modelId, for: .defaultCloudModel)
+        }
+        reloadSelection()
+    }
+
+    private func reloadSelection() {
+        guard let menu else {
+            selectedModelId = nil
+            return
+        }
+        let pick = store.value(of: .defaultCloudModel)
+        selectedModelId = pick.flatMap { menu.isEnabled($0) ? $0 : nil } ?? menu.planDefaultId
+    }
+
+    /// A subscriber has an active subscription with a Duck.ai plan; anyone else gets the free plan.
+    static func userTier(_ subscriptionManager: any SubscriptionManager) async -> AIChatUserTier {
+        guard let subscription = try? await subscriptionManager.getSubscription(), subscription.isActive else { return .free }
+        switch subscription.tier {
+        case .plus: return .plus
+        case .pro: return .pro
+        case .none: return .free
+        }
     }
 }

@@ -325,6 +325,30 @@
         }
       }
     },
+    "duckai.settings.models.default-cloud-model" : {
+      "comment" : "Title of the row in the Models section of Settings > AI Features with a pop-up to choose the Duck.ai model new chats start with",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Default Cloud Model"
+          }
+        }
+      }
+    },
+    "duckai.settings.models.default-cloud-model.caption" : {
+      "comment" : "Caption under the Default Cloud Model title in Settings > AI Features",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Used when you start a new chat."
+          }
+        }
+      }
+    },
     "duckai.settings.models.section.title" : {
       "comment" : "Title of the Models section in Settings > AI Features",
       "extractionState" : "extracted_with_value",

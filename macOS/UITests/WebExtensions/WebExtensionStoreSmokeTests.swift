@@ -122,8 +122,7 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         }
         install(storeExtension)
 
-        let toolbarButton = app.buttons["\(Constants.toolbarButtonIdentifierPrefix).\(storeExtension.storeID)"]
-        toolbarButton.clickAfterExistenceTestSucceeds()
+        toolbarButton(of: storeExtension).click()
 
         let popup = app.popovers.webViews.firstMatch
         XCTAssertTrue(popup.waitForExistence(timeout: UITests.Timeouts.elementExistence), "\(storeExtension.name) opened no popup")
@@ -158,7 +157,7 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         attachment.name = "API compatibility log"
         attachment.lifetime = .keepAlways
         add(attachment)
-        // Each entry reads `<extension name> v<version>: <kind> <api>`.
+        // Each entry reads `<time> <extension name> v<version>: <kind> <api>`.
         return entries.map { entry in
             entry.range(of: Constants.compatibilityLogEntrySeparator, options: .backwards).map { String(entry[$0.upperBound...]) } ?? entry
         }
@@ -181,7 +180,12 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         let confirmButton = app.buttons[Constants.confirmInstallationButtonTitle].firstMatch
         XCTAssertTrue(confirmButton.waitForExistence(timeout: Constants.downloadTimeout), "\(storeExtension.name) wasn't downloaded")
         confirmButton.click()
+        XCTAssertTrue(toolbarButton(of: storeExtension).waitForExistence(timeout: UITests.Timeouts.navigation), "\(storeExtension.name) wasn't added")
         dismissAddedPopover()
+    }
+
+    private func toolbarButton(of storeExtension: StoreExtension) -> XCUIElement {
+        app.buttons["\(Constants.toolbarButtonIdentifierPrefix).\(storeExtension.storeID)"]
     }
 
     /// Google sends visitors from some regions, such as the EU, to a cookie consent page before the store.
@@ -200,12 +204,11 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         return nil
     }
 
-    /// The "added" popover sits on the new toolbar button, so it goes before the test clicks that button.
+    /// The "added" popover sits on the new toolbar button, so it goes before the test clicks that button. It also
+    /// closes by itself after a few seconds, so a slow run may not see it at all.
     private func dismissAddedPopover() {
         let addedPopover = app.popovers.firstMatch
-        guard addedPopover.waitForExistence(timeout: UITests.Timeouts.navigation) else {
-            return XCTFail("The extension wasn't added")
-        }
+        guard addedPopover.waitForExistence(timeout: UITests.Timeouts.elementExistence) else { return }
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(addedPopover.waitForNonExistence(timeout: UITests.Timeouts.elementExistence), "The added popover stayed open")
     }

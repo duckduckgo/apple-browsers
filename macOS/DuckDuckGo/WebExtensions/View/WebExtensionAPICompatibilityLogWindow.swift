@@ -154,10 +154,10 @@ struct WebExtensionAPICompatibilityLogView: View {
                         Text(row.entry.api).textSelection(.enabled)
                         Spacer()
                     }
-                    // UI tests read each entry as `<extension label>: <kind> <api>`.
+                    // UI tests read each entry as `<time> <extension label>: <kind> <api>`.
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("WebExtensionAPICompatibilityLog.entry")
-                    .accessibilityLabel("\(row.extensionLabel): \(row.entry.kind.rawValue) \(row.entry.api)")
+                    .accessibilityLabel("\(row.date.formatted(date: .omitted, time: .standard)) \(row.extensionLabel): \(row.entry.kind.rawValue) \(row.entry.api)")
                 }
             }
         }

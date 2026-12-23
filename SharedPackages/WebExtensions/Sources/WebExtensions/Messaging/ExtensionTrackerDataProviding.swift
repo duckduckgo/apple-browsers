@@ -19,9 +19,8 @@
 import BrowserServicesKit
 import Foundation
 
-/// The part of the tracker data set (TDS) that native hands to the embedded extension to enforce with
-/// declarativeNetRequest rules, instead of the native content blocker. It is taken from the TDS the content
-/// blocker rules were compiled from, so both enforce the same TDS version.
+/// Trackers from the tracker data set (TDS) that native hands to the embedded extension, which builds
+/// declarativeNetRequest rules from them. Which of their rules the extension enforces is decided extension-side.
 public struct ExtensionTrackerData {
     /// Etag of the TDS.
     public let version: String
@@ -41,7 +40,6 @@ public protocol ExtensionTrackerDataProviding {
 
 /// Reads the extension's tracker data from the current compiled content blocker rules,
 /// so the extension uses the same TDS version as the native content blocker.
-/// Today that is the trackers with surrogate scripts, which the extension redirects.
 public struct CompiledRulesExtensionTrackerDataProvider: ExtensionTrackerDataProviding {
 
     private let rulesSource: CompiledRuleListsSource
@@ -51,7 +49,8 @@ public struct CompiledRulesExtensionTrackerDataProvider: ExtensionTrackerDataPro
     }
 
     public var extensionTrackerData: ExtensionTrackerData? {
-        // `encodedTrackerData` is already the surrogate-only subset (see `ContentBlockerRulesManager.extractSurrogates`).
+        // Borrows `encodedTrackerData`, the surrogate subset also injected into C-S-S
+        // (see `ContentBlockerRulesManager.extractSurrogates`). Handing over other trackers needs its own extraction.
         guard let rules = rulesSource.currentMainRules else { return nil }
         return ExtensionTrackerData(version: rules.etag, json: rules.encodedTrackerData)
     }

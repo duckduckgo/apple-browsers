@@ -266,7 +266,7 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
         case "config":
             return privacyConfigIfNewerThan(lastVersion: requestedVersion)
         case "tds":
-            return trackerDataIfNewerThan(lastVersion: requestedVersion)
+            return extensionTrackerDataIfNewerThan(lastVersion: requestedVersion)
         default:
             Logger.webExtensions.error("❌ Unsupported resource type: \(requestedResource)")
             return .failure(WebExtensionMessageHandlerError.unsupportedResourceType(requestedResource))
@@ -274,7 +274,7 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
 
     }
 
-    private func trackerDataIfNewerThan(lastVersion: String) -> WebExtensionMessageResult {
+    private func extensionTrackerDataIfNewerThan(lastVersion: String) -> WebExtensionMessageResult {
         guard let trackerData = extensionTrackerDataProvider?.extensionTrackerData else {
             Logger.webExtensions.error("❌ Extension tracker data is not available")
             return .failure(WebExtensionMessageHandlerError.configurationError("Extension tracker data is not available"))

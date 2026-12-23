@@ -2386,9 +2386,11 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore?) -> UTIFooterController {
+    private func makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore?,
+                         attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource? = nil) -> UTIFooterController {
         UTIFooterController(viewModel: nil,
                             termsOfServiceStore: termsOfServiceStore,
+                            attachmentPrivacyNotice: attachmentPrivacyNotice,
                             createImagePixelFiring: MockCreateImagePixelFiring(),
                             animator: { $0() },
                             scheduleVoiceUnavailableHide: { [unowned self] in scheduledHides.append(($0, $1)) })
@@ -2456,6 +2458,52 @@ final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
         scheduledHides[0].work.perform()
 
         XCTAssertEqual(shownIDs, [.termsConsent])
+    }
+
+    func testFailureDoesNotShowWhenTermsAndPrivacyFillTheFooter() {
+        var privacyKind: UTIAttachmentPrivacyKind? = .image
+        let privacyDisplayStore = PrivacyDisplayStore()
+        sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults),
+                      attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource(attachmentKind: { privacyKind },
+                                                                                      isEnabled: { true },
+                                                                                      displayStore: privacyDisplayStore))
+        sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy])
+
+        showFailure()
+
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy], "Required notices keep both rows")
+        XCTAssertTrue(scheduledHides.isEmpty)
+
+        privacyKind = nil
+        sut.refresh()
+
+        XCTAssertEqual(shownIDs, [.termsConsent], "The failure must not wait and show up later")
+    }
+
+    func testPrivacyNoticeThatArrivesUnderAShownFailureIsNotPushedOut() {
+        var privacyKind: UTIAttachmentPrivacyKind?
+        let privacyDisplayStore = PrivacyDisplayStore()
+        sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults),
+                      attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource(attachmentKind: { privacyKind },
+                                                                                      isEnabled: { true },
+                                                                                      displayStore: privacyDisplayStore))
+        sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
+        showFailure()
+        XCTAssertEqual(shownIDs, [.termsConsent, .longPressAttachmentFailure])
+
+        privacyKind = .file
+        sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
+
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy])
+        XCTAssertTrue(privacyDisplayStore.hasShown)
+
+        scheduledHides[0].work.perform()
+
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy], "The privacy notice shows only once, so it must stay")
     }
 
     func testTimeStartsOnlyOnceTheErrorIsOnScreen() {

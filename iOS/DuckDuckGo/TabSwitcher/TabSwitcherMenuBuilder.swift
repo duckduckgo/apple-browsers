@@ -31,6 +31,7 @@ struct TabSwitcherMultiSelectMenuState {
     let allContainsWebPages: Bool
     var shouldShowSelectionToggleActions = true
     var shouldShowCloseSelectedAction = true
+    var browsingMode: BrowsingMode = .normal
 
     var canShowDeselectAll: Bool { shouldShowSelectionToggleActions && selectedCount > 0 && selectedCount == totalCount }
     var canShowSelectAll: Bool { shouldShowSelectionToggleActions && selectedCount < totalCount }
@@ -52,6 +53,7 @@ struct TabSwitcherLongPressMenuState {
     let pressedContainsWebPages: Bool
     let isEditing: Bool
     let title: String
+    var browsingMode: BrowsingMode = .normal
 
     var canShare: Bool { pressedContainsWebPages }
     var canAddBookmarks: Bool { pressedContainsWebPages }
@@ -181,7 +183,7 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
             ].compactMap { $0 }),
         ]
         if let onAskDuckAI = actions.makeAskDuckAIAction() {
-            let item = askDuckAIAction(surface: .more, handler: onAskDuckAI)
+            let item = askDuckAIAction(surface: .more, browsingMode: state.browsingMode, handler: onAskDuckAI)
             items.insert(UIMenu(title: "", options: .displayInline, children: [item]), at: 0)
         }
         return items
@@ -208,7 +210,7 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
         let onAskDuckAI = state.isEditing ? actions.makeMultiSelectionAskDuckAIAction() : nil
         return [
             UIMenu(title: "", options: .displayInline, children: [
-                onAskDuckAI.map { askDuckAIAction(surface: .contextMenu, handler: $0) },
+                onAskDuckAI.map { askDuckAIAction(surface: .selectModeLongPress, browsingMode: state.browsingMode, handler: $0) },
                 state.canShare ? action(UserText.shareLinks(withCount: state.pressedCount),
                                         DesignSystemImages.Glyphs.Size16.shareApple,
                                         actions.onShare) : nil,
@@ -219,7 +221,7 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
                                          DesignSystemImages.Glyphs.Size16.checkCircle,
                                          actions.onSelect,
                                          accessibilityIdentifier: "TabSwitcher.Menu.SelectTab") : nil,
-                actions.onAskDuckAI.map { askDuckAIAction(surface: .tabLongPress, handler: $0) },
+                actions.onAskDuckAI.map { askDuckAIAction(surface: .tabLongPress, browsingMode: state.browsingMode, handler: $0) },
             ].compactMap { $0 }),
 
             UIMenu(title: "", options: .displayInline, children: [
@@ -237,10 +239,12 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
         ].compactMap { $0 }
     }
 
-    private func askDuckAIAction(surface: TabSwitcherAskDuckAIPixel.Surface, handler: @escaping () -> Void) -> UIAction {
-        pixelFiring?.fire(TabSwitcherAskDuckAIPixel.shown(surface: surface))
+    private func askDuckAIAction(surface: TabSwitcherAskDuckAIPixel.Surface,
+                                 browsingMode: BrowsingMode,
+                                 handler: @escaping () -> Void) -> UIAction {
+        pixelFiring?.fire(TabSwitcherAskDuckAIPixel.shown(surface: surface, browsingMode: browsingMode), frequency: .dailyAndCount)
         return action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, { [pixelFiring] in
-            pixelFiring?.fire(TabSwitcherAskDuckAIPixel.clicked(surface: surface))
+            pixelFiring?.fire(TabSwitcherAskDuckAIPixel.clicked(surface: surface, browsingMode: browsingMode), frequency: .dailyAndCount)
             handler()
         }, accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
     }

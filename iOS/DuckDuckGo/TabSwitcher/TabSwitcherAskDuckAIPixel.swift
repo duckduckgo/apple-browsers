@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import PixelKit
 
 enum TabSwitcherAskDuckAIPixel: PixelKit.Event {
@@ -24,11 +25,11 @@ enum TabSwitcherAskDuckAIPixel: PixelKit.Event {
     enum Surface: String {
         case tabLongPress = "tab_long_press"
         case more
-        case contextMenu = "context_menu"
+        case selectModeLongPress = "select_mode_long_press"
     }
 
-    case shown(surface: Surface)
-    case clicked(surface: Surface)
+    case shown(surface: Surface, browsingMode: BrowsingMode)
+    case clicked(surface: Surface, browsingMode: BrowsingMode)
 
     var name: String {
         switch self {
@@ -39,8 +40,8 @@ enum TabSwitcherAskDuckAIPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .shown(let surface), .clicked(let surface):
-            return ["surface": surface.rawValue]
+        case .shown(let surface, let browsingMode), .clicked(let surface, let browsingMode):
+            return ["surface": surface.rawValue, PixelParameters.browsingMode: browsingMode.pixelParamValue]
         }
     }
 

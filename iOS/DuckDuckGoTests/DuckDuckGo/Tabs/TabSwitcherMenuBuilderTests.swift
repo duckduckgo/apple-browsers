@@ -373,7 +373,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_whenSelectionDraftIsAvailable_showsAskDuckAIFirstAndCallsItsAction() throws {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: true, title: "example.com"
+            pressedContainsWebPages: true, isEditing: true, title: "example.com", browsingMode: .fire
         )
         var askCount = 0
         var actions = noopLongPressActions!
@@ -392,7 +392,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         let askAction = try XCTUnwrap(items.first(withTitle: UserText.actionAskAIChat))
         askAction.performWithSender(nil, target: nil)
         XCTAssertEqual(askCount, 1)
-        assertAskDuckAIPixels(["shown", "clicked"], surface: "context_menu")
+        assertAskDuckAIPixels(["shown", "clicked"], surface: "select_mode_long_press", browsingMode: "fire")
     }
 
     func testLongPressMenu_whenSelectionDraftIsUnavailable_preservesExistingActions() {
@@ -504,12 +504,12 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func assertAskDuckAIPixels(_ events: [String], surface: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertAskDuckAIPixels(_ events: [String], surface: String, browsingMode: String = "normal", file: StaticString = #filePath, line: UInt = #line) {
         let calls = pixels.actualFireCalls
         XCTAssertEqual(calls.map { $0.pixel.name }, events.map { "tab_switcher_ask_duck_ai_\($0)" }, file: file, line: line)
         for call in calls {
-            XCTAssertEqual(call.pixel.parameters, ["surface": surface], file: file, line: line)
-            XCTAssertEqual(call.frequency, .standard, file: file, line: line)
+            XCTAssertEqual(call.pixel.parameters, ["surface": surface, "browsing_mode": browsingMode], file: file, line: line)
+            XCTAssertEqual(call.frequency, .dailyAndCount, file: file, line: line)
             XCTAssertTrue(call.includeAppVersionParameter, file: file, line: line)
         }
     }

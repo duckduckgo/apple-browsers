@@ -160,16 +160,18 @@ class VerifyStringExtractionTests(unittest.TestCase):
         self.assertIn("Strings whose English Xcode can't update from the code", result.stdout)
 
     def testWhenAStringReadFromTheAIChatBundleHasItsEnglishMarkedTranslatedThenTheCheckFails(self):
-        self.commit_base({PROJECT: project(), AI_CHAT_PACKAGE: AI_CHAT_MANIFEST,
-                          AI_CHAT_SOURCE: swift(localized('skill', 'Explain', bundle='Bundle.aiChat')),
-                          AI_CHAT_CATALOG: catalog({'skill': 'Explain'}, state='translated')})
-        self.write(AI_CHAT_SOURCE, swift(localized('skill', 'Explain This', bundle='Bundle.aiChat')))
-        self.write(AI_CHAT_CATALOG, catalog({'skill': 'Explain This'}, state='translated'))
+        for bundle in ('.aiChat', 'Bundle.aiChat'):
+            with self.subTest(bundle=bundle):
+                self.commit_base({PROJECT: project(), AI_CHAT_PACKAGE: AI_CHAT_MANIFEST,
+                                  AI_CHAT_SOURCE: swift(localized('skill', 'Explain', bundle=bundle)),
+                                  AI_CHAT_CATALOG: catalog({'skill': 'Explain'}, state='translated')})
+                self.write(AI_CHAT_SOURCE, swift(localized('skill', 'Explain This', bundle=bundle)))
+                self.write(AI_CHAT_CATALOG, catalog({'skill': 'Explain This'}, state='translated'))
 
-        result = self.check()
+                result = self.check()
 
-        self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("Strings whose English Xcode can't update from the code", result.stdout)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("Strings whose English Xcode can't update from the code", result.stdout)
 
     def testWhenAManualEntrysEnglishIsMarkedTranslatedThenTheCheckPasses(self):
         self.commit_base({PROJECT: project(), SOURCE: swift(), CATALOG: catalog({})})

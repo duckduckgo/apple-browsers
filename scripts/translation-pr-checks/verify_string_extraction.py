@@ -438,7 +438,7 @@ def file_targets(file_path: str) -> Optional[Set[str]]:
     return None
 
 
-MODULE_BUNDLES = {'.module', 'Bundle.module', '#bundle', 'Bundle.aiChat'}
+MODULE_BUNDLES = {'.module', 'Bundle.module', '#bundle', '.aiChat', 'Bundle.aiChat'}
 MAIN_BUNDLES = {'.main', 'Bundle.main'}
 
 

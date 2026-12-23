@@ -18,7 +18,6 @@
 //
 
 import BrowserServicesKit
-import Core
 import FeatureFlags_iOS
 import Foundation
 @_spi(Testing) import Persistence

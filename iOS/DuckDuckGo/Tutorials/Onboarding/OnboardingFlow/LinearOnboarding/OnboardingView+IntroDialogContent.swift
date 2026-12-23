@@ -143,6 +143,7 @@ extension OnboardingView {
         }
 
         private func skipTapped() {
+            skipAction()
             switch routing() {
             case .legacy: showSkipOnboardingDialog()
             case .quickSetup: showQuickSetupAction()
@@ -153,7 +154,6 @@ extension OnboardingView {
         /// before we reset `skipTypingAnimation` and mount the new view.
         private func showSkipOnboardingDialog() {
             isVisible = false
-            skipAction()
 
             // Reduce Motion: jump to final state.
             guard !reduceMotion else {

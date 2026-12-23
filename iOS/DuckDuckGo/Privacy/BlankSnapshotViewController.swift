@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppTelemetry
 import Suggestions
 import PrivacyConfig
 import DesignResourcesKitIcons

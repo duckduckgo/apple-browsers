@@ -22,7 +22,7 @@ import Combine
 import BrowserServicesKit
 import PrivacyConfig
 import WebKit
-import Core
+import AppStatistics
 import WKAbstractions
 import Persistence
 

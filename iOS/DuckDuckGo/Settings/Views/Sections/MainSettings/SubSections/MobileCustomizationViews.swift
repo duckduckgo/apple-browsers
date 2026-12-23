@@ -18,7 +18,6 @@
 //
 
 import SwiftUI
-import Core
 import DesignResourcesKitIcons
 
 protocol MobileCustomizationView {
@@ -36,34 +35,7 @@ extension MobileCustomizationView {
     }
 
     func descriptionForOption(_ button: MobileCustomization.Button, isAIChatEnabled: Bool) -> String {
-        switch button {
-        case .share:
-            UserText.actionShare
-        case .addEditBookmark:
-            UserText.keyCommandAddBookmark
-        case .addEditFavorite:
-            UserText.keyCommandAddFavorite
-        case .zoom:
-            UserText.textZoomMenuItem
-        case .none:
-            UserText.mobileCustomizationNoneOptionLong
-        case .home:
-            UserText.homeTabTitle
-        case .newTab:
-            UserText.keyCommandNewTab
-        case .bookmarks:
-            UserText.actionOpenBookmarks
-        case .fire:
-            UserText.settingsDeleteTabsAndData
-        case .vpn:
-            UserText.actionVPN
-        case .passwords:
-            UserText.actionOpenPasswords
-        case .downloads:
-            UserText.downloadsScreenTitle
-        case .duckAIVoice:
-            UserText.actionDuckAIVoice
-        }
+        button.title
     }
 
 }

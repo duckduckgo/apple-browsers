@@ -61,6 +61,7 @@ struct SettingsMainSettingsView: View {
                 SettingsCellView(label: UserText.general,
                                  image: Image(uiImage: DesignSystemImages.Color.Size24.settings))
             }
+            .accessibilityIdentifier("Settings.Main.General")
 
             // The rest of settings comes from this array which is sorted by localised label
             ForEach(settingsArrangement, id: \.label) { entry in
@@ -77,7 +78,7 @@ struct SettingsMainSettingsView: View {
             AnyView(NavigationLink(destination: SettingsAIFeaturesView().environmentObject(viewModel)) {
                 SettingsCellView(label: UserText.settingsAiFeatures,
                                  image: Image(uiImage: DesignSystemImages.Color.Size24.aiGeneral))
-            })
+            }.accessibilityIdentifier("Settings.ListItem.AIFeatures"))
         }
 
         @ViewBuilder func buildAppearence(viewModel: SettingsViewModel) -> AnyView {
@@ -98,7 +99,7 @@ struct SettingsMainSettingsView: View {
             AnyView(NavigationLink(destination: SettingsDataClearingView(viewModel: viewModel.dataClearingViewModel).environmentObject(viewModel)) {
                 SettingsCellView(label: UserText.dataClearing,
                                  image: Image(uiImage: DesignSystemImages.Color.Size24.fire))
-            })
+            }.accessibilityIdentifier("Settings.Main.DataClearing"))
         }
 
         @ViewBuilder func buildDuckPlayer(viewModel: SettingsViewModel) -> AnyView? {
@@ -106,7 +107,7 @@ struct SettingsMainSettingsView: View {
                 AnyView(NavigationLink(destination: SettingsDuckPlayerView().environmentObject(viewModel)) {
                     SettingsCellView(label: UserText.duckPlayerFeatureName,
                                      image: Image(uiImage: DesignSystemImages.Color.Size24.videoPlayer))
-                })
+                }.accessibilityIdentifier("Settings.DuckPlayer"))
             }
         }
 
@@ -152,7 +153,8 @@ struct SettingsMainSettingsView: View {
                              image: Image(uiImage: DesignSystemImages.Color.Size24.key),
                              action: { viewModel.presentLegacyView(.autofill) },
                              disclosureIndicator: true,
-                             isButton: true))
+                             isButton: true)
+                .accessibilityIdentifier("Settings.Main.Passwords"))
         }
 
     }

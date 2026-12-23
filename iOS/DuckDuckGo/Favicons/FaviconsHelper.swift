@@ -17,8 +17,11 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import UIKit
-import Core
+import AppStatistics
+import BrowserData
+import BrowserPrivacy
 import FaviconCache
 import Kingfisher
 import Common

@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import Combine
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserDataMigration
 import FoundationExtensions
 import DesignResourcesKit
 import DesignResourcesKitIcons
@@ -232,6 +235,7 @@ class TabsBarViewController: UIViewController {
         collectionView.clipsToBounds = true
         collectionView.delegate = self
         collectionView.dataSource = self
+        collectionView.accessibilityIdentifier = "Browser.TabsBar.Collection"
         (collectionView.collectionViewLayout as? TabsBarCollectionViewLayout)?.currentIndex = { [weak self] in self?.currentIndex }
         collectionView.dragDelegate = self
         collectionView.dropDelegate = self

@@ -16,7 +16,8 @@ let package = Package(
             name: "FaviconCache",
             dependencies: [
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions")
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         )
     ]
 )

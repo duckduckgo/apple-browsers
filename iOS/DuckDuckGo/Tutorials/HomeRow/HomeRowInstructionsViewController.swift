@@ -18,8 +18,8 @@
 //
 
 import UIKit
-import AVKit
-import Core
+import SwiftUI
+import AppTelemetry
 import PixelKit
 
 class HomeRowInstructionsViewController: UIViewController {
@@ -31,10 +31,6 @@ class HomeRowInstructionsViewController: UIViewController {
     @IBOutlet weak var containerView: UIView!
     @IBOutlet weak var videoContainerView: UIView!
     @IBOutlet weak var button: UIButton!
-    @IBOutlet weak var playButton: UIImageView!
-
-    var layer: AVPlayerLayer?
-    var player: AVPlayer?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -44,18 +40,6 @@ class HomeRowInstructionsViewController: UIViewController {
 
         applyCorners()
         addVideo()
-    }
-
-    @IBAction func playVideo() {
-        guard let player = player else { return }
-
-        player.seek(to: CMTime(seconds: 0.0, preferredTimescale: player.currentTime().timescale))
-        startVideo()
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        startVideo()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -76,33 +60,18 @@ class HomeRowInstructionsViewController: UIViewController {
     }
 
     private func addVideo() {
-        let movieURL: URL
-
-        movieURL = Bundle.main.url(forResource: "ios13-home-row", withExtension: "mp4")!
-
-        player = AVPlayer(url: movieURL)
-        _ = try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: .mixWithOthers)
-
-        layer = AVPlayerLayer(player: player)
-        videoContainerView.layer.addSublayer(layer!)
-        layer?.frame = videoContainerView.bounds
-        
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(playerDidFinishPlaying(note:)),
-                                               name: NSNotification.Name.AVPlayerItemDidPlayToEndTime, object: player!.currentItem)
-        
-    }
-
-    private func startVideo() {
-        playButton.isHidden = true
-        player?.play()
-    }
-
-    @objc func playerDidFinishPlaying(note: NSNotification) {
-        playButton.isHidden = false
-    }
-    
-    deinit {
-        NotificationCenter.default.removeObserver(self)
+        let horizontalPadding: CGFloat = 16
+        let videoController = UIHostingController(rootView: OnboardingView.AddToDockTutorialVideo())
+        videoController.view.backgroundColor = .clear
+        videoController.view.translatesAutoresizingMaskIntoConstraints = false
+        addChild(videoController)
+        videoContainerView.addSubview(videoController.view)
+        NSLayoutConstraint.activate([
+            videoController.view.leadingAnchor.constraint(equalTo: videoContainerView.leadingAnchor, constant: horizontalPadding),
+            videoController.view.trailingAnchor.constraint(equalTo: videoContainerView.trailingAnchor, constant: -horizontalPadding),
+            videoController.view.topAnchor.constraint(equalTo: videoContainerView.topAnchor),
+            videoController.view.bottomAnchor.constraint(equalTo: videoContainerView.bottomAnchor)
+        ])
+        videoController.didMove(toParent: self)
     }
 }

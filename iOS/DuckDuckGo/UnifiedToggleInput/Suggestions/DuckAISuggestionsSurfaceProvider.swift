@@ -19,7 +19,8 @@
 
 import Foundation
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
 import PrivacyConfig
 import History
 import Suggestions

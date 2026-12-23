@@ -18,7 +18,8 @@
 //
 
 import UIKit
-import Core
+import AppTelemetry
+import BrowserDataMigration
 import CoreData
 import Bookmarks
 import Persistence

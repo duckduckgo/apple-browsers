@@ -18,11 +18,12 @@
 //
 
 
+import AppExtensionTelemetry
 import Combine
 import Common
 import FoundationExtensions
 import FeatureFlags_iOS
-import Core
+import AppTelemetry
 import JavaScriptCore
 import DDGSync
 import XCTest
@@ -773,7 +774,33 @@ class AIChatUserScriptHandlerTests: XCTestCase {
     }
 
     @MainActor
-    func testTabSwitcherDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
+    func testIPadFullTabAdvertisesMultipleContextsOnlyWithNativeInputAndBothTabAttachmentFlags() throws {
+        MockDevicePlatform.isIphone = false
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        let message = MockUserScriptMessage(name: "test", body: [:])
+
+        func supportsMultipleContexts() throws -> Bool {
+            try XCTUnwrap(aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [:], message: message) as? AIChatNativeConfigValues)
+                .supportsMultipleContexts
+        }
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualAttachMoreTabs, .aiChatTabSwitcherMenus]
+        mockUnifiedToggleInputFeature.isFullTabChatInputAvailable = false
+        XCTAssertFalse(try supportsMultipleContexts())
+
+        mockUnifiedToggleInputFeature.isFullTabChatInputAvailable = true
+        XCTAssertTrue(try supportsMultipleContexts())
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualAttachMoreTabs]
+        XCTAssertFalse(try supportsMultipleContexts())
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        XCTAssertFalse(try supportsMultipleContexts())
+    }
+
+    @MainActor
+    func testBrowserMenuDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: true)
         aiChatUserScriptHandler = makeAIChatUserScriptHandler()
@@ -787,7 +814,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
 
         XCTAssertFalse(try config().supportsPageContext)
 
-        aiChatUserScriptHandler.isTabSwitcherAttachmentChat = { true }
+        aiChatUserScriptHandler.isBrowserMenuAttachmentChat = { true }
         XCTAssertTrue(try config().supportsPageContext)
         XCTAssertTrue(try config().supportsMultipleContexts)
 
@@ -2121,7 +2148,7 @@ private final class NativeInputFocusedRecordingWebView: WKWebView {
     var onFocused: ((Bool) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedFocused = null;
             var navigator = { duckduckgo: { messageHandlers: {

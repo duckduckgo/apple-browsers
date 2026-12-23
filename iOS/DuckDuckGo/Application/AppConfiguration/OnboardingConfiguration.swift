@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppStatistics
 
 final class OnboardingConfiguration {
 

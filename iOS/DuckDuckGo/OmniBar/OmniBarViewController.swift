@@ -17,11 +17,15 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import PrivacyDashboard
 import AIChat
 import Common
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import Kingfisher
 import DesignResourcesKitIcons
 import FeatureFlags_iOS
@@ -86,10 +90,6 @@ class OmniBarViewController: UIViewController, OmniBar {
     var selectedTextEntryMode: TextEntryMode = .search
 
     // MARK: - Animation
-
-    var isUsingUnifiedPredictor: Bool {
-        dependencies.featureFlagger.isFeatureOn(.unifiedURLPredictor)
-    }
 
     var dismissButtonAnimator: UIViewPropertyAnimator?
     private var notificationAnimator = OmniBarNotificationAnimator()
@@ -820,6 +820,7 @@ class OmniBarViewController: UIViewController, OmniBar {
         let state = dependencies.mobileCustomization.state
         guard state.isEnabled else {
             barView.customizableButton.setImage(DesignSystemImages.Glyphs.Size24.shareApple, for: .normal)
+            barView.customizableButton.accessibilityLabel = UserText.actionShare
             barView.customizableButton.isEnabled = self.state.isBrowsing
             barView.isCustomizableButtonHidden = !self.state.showCustomizableButton
             return
@@ -827,6 +828,7 @@ class OmniBarViewController: UIViewController, OmniBar {
 
         let largeIcon = dependencies.mobileCustomization.largeIconForButton(state.currentAddressBarButton)
         barView.customizableButton.setImage(largeIcon, for: .normal)
+        barView.customizableButton.accessibilityLabel = dependencies.mobileCustomization.accessibilityLabelForButton(state.currentAddressBarButton)
         barView.customizableButton.isEnabled = !state.currentAddressBarButton.requiresWebPage || self.state.isBrowsing
 
         if self.state.showCustomizableButton {
@@ -855,7 +857,7 @@ class OmniBarViewController: UIViewController, OmniBar {
                 return
             }
 
-            if let url = URL(trimmedAddressBarString: query, useUnifiedLogic: isUsingUnifiedPredictor), url.isValid(usingUnifiedLogic: isUsingUnifiedPredictor) {
+            if let url = URL.addressBarURL(from: query) {
                 omniDelegate?.onOmniQuerySubmitted(url.absoluteString)
             } else {
                 omniDelegate?.onOmniQuerySubmitted(query)
@@ -881,7 +883,8 @@ class OmniBarViewController: UIViewController, OmniBar {
 
     /// Text submitted from the search field while in Duck.ai mode, e.g. Paste & Go.
     func submitAIChatQuery(_ query: String) {
-        omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: consumeAIChatControlValues(), termsAccepted: false)
+        omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: consumeAIChatControlValues(), termsAccepted: false,
+                                        tabAttachmentRequest: nil)
     }
 
     @objc private func pasteURLAndGo(sender: UIMenuItem) {
@@ -1162,7 +1165,7 @@ extension OmniBarViewController: UITextFieldDelegate {
 extension OmniBarViewController {
 
     private func decorate() {
-        if let url = textField.text.flatMap({ URL(trimmedAddressBarString: $0.trimmingWhitespace(), useUnifiedLogic: isUsingUnifiedPredictor) }) {
+        if let url = textField.text.flatMap({ URL.addressBarURL(from: $0.trimmingWhitespace()) }) {
             textField.attributedText = AddressDisplayHelper.addressForDisplay(url: url, showsFullURL: textField.isEditing)
         }
     }

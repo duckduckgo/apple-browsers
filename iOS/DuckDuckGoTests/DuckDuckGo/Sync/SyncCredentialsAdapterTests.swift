@@ -22,7 +22,6 @@ import BrowserServicesKit
 import Combine
 import DDGSync
 import SecureStorage
-import Core
 import Common
 import FoundationExtensions
 @testable import DuckDuckGo

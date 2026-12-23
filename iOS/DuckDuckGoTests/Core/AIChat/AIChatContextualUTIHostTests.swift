@@ -19,7 +19,7 @@
 
 import AIChat
 import Combine
-import Core
+import AppStatistics
 import UIKit
 import XCTest
 @testable import DuckDuckGo
@@ -65,7 +65,8 @@ final class AIChatContextualUTIHostTests: XCTestCase {
             start: start,
             floatingUIManager: floatingUIManager,
             tabAttachmentSource: tabAttachmentSource,
-            isCurrentPageAttachInProgress: isCurrentPageAttachInProgress
+            isCurrentPageAttachInProgress: isCurrentPageAttachInProgress,
+            featureFlagger: AppDependencyProvider.shared.featureFlagger
         )
     }
 

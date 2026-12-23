@@ -19,7 +19,7 @@
 
 import AIChat
 import Bookmarks
-import Core
+import AppStatistics
 import CoreData
 import FeatureFlags_iOS
 import Persistence
@@ -125,7 +125,7 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: [:], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.storeUnavailable)))
     }
 
     func testCatalogUsesIndependentSearchBookmarksFlag() throws {

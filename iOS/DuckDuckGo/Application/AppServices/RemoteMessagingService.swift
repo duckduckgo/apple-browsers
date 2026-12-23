@@ -17,13 +17,13 @@
 //  limitations under the License.
 //
 
+import UIKit
 import AIChat
 import Foundation
 import BrowserServicesKit
 import Common
 import Configuration
 import RemoteMessaging
-import Core
 import PixelKit
 import Persistence
 import PrivacyConfig

@@ -20,6 +20,9 @@
         <key>com.duckduckgo.mobile.ios.OpenAction2</key>
         <string>match AdHoc com.duckduckgo.mobile.ios.OpenAction2</string>
 
+        <key>com.duckduckgo.mobile.ios.AskDuckAiShareExtension</key>
+        <string>match AdHoc com.duckduckgo.mobile.ios.AskDuckAiShareExtension</string>
+
         <key>com.duckduckgo.mobile.ios.Widgets</key>
         <string>match AdHoc com.duckduckgo.mobile.ios.Widgets</string>
 
@@ -31,7 +34,7 @@
     </dict>
     
     <key>thinning</key>
-    <string>&lt;thin-for-all-variants&gt;</string>
+    <string>&lt;none&gt;</string>
 
 </dict>
 </plist>

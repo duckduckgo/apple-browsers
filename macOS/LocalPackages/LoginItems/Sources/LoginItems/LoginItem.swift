@@ -45,7 +45,7 @@ public struct LoginItem: Equatable, Hashable {
         NSRunningApplication.runningApplications(withBundleIdentifier: agentBundleID).first
     }
 
-    public enum Status {
+    public enum Status: Sendable {
         case notRegistered
         case enabled
         case requiresApproval

@@ -210,6 +210,105 @@ class CheckTests(unittest.TestCase):
 
                 self.assertEqual([(f.needs_fix, f.problem) for f in findings], problems * 2)
 
+    def testWhenAPluralVariantReadsItsArgumentAsAnotherTypeThanTheSubstitutionDeclaresThenItNeedsAFix(self):
+        def localization(one, other):
+            plural = {category: {'stringUnit': {'state': 'translated', 'value': value}}
+                      for category, value in (('one', one), ('other', other))}
+            return {'stringUnit': {'state': 'translated', 'value': '%#@tabs@'},
+                    'substitutions': {'tabs': {'argNum': 1, 'formatSpecifier': 'd', 'variations': {'plural': plural}}}}
+
+        for variant, problems in [('Alle %d Tabs schließen?', []), ('Alle Tabs schließen?', []),
+                                  ('Alle %1$@ Tabs schließen?', [(True, 'Argument 1 is object, English has integer')])]:
+            with self.subTest(variant=variant):
+                content = json.dumps({'sourceLanguage': 'en', 'strings': {'close.tabs': {'localizations': {
+                    'en': localization('Close this tab?', 'Close all tabs?'),
+                    'de': localization('Diesen Tab schließen?', variant)}}}})
+
+                findings = check({XCSTRINGS: content})
+
+                self.assertEqual([(f.needs_fix, f.problem) for f in findings], problems)
+
+    def testWhenAnXcstringsSubstitutionReadsAnotherArgumentOrTypeThanEnglishThenItNeedsAFix(self):
+        def localization(argument, specifier):
+            plural = {category: {'stringUnit': {'state': 'translated', 'value': '%lld new'}} for category in ('one', 'other')}
+            return {'stringUnit': {'state': 'translated', 'value': '%1$@, %2$#@count@'},
+                    'substitutions': {'count': {'argNum': argument, 'formatSpecifier': specifier,
+                                                'variations': {'plural': plural}}}}
+
+        for argument, specifier, problems in [
+                (2, 'd', []),
+                (1, 'lld', [(True, 'Plural variable count is argument 1, English has 2')]),
+                (2, '@', [(True, 'Plural variable count is object, English has integer')])]:
+            with self.subTest(argument=argument, specifier=specifier):
+                content = json.dumps({'sourceLanguage': 'en', 'strings': {'new.count': {'localizations': {
+                    'en': localization(2, 'lld'), 'de': localization(argument, specifier)}}}})
+
+                findings = check({XCSTRINGS: content})
+
+                self.assertEqual([(f.needs_fix, f.problem) for f in findings], problems)
+
+    def testWhenATranslationMovesItsPluralArgumentAndKeepsItsVariantsThenTheVariantsAreChecked(self):
+        def localization(argument, variant):
+            value = '%1$@, %2$#@items@' if argument == 2 else '%2$@, %1$#@items@'
+            return {'stringUnit': {'state': 'translated', 'value': value}, 'substitutions': {'items': {
+                'argNum': argument, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: {'stringUnit': {'state': 'translated', 'value': variant}} for form in ('one', 'other')}}}}}
+
+        def content(german_argument):
+            return json.dumps({'sourceLanguage': 'en', 'strings': {'new.count': {'localizations': {
+                'en': localization(1, '%d new'), 'de': localization(german_argument, '%2$d neu')}}}})
+
+        findings = check({XCSTRINGS: content(1)}, {XCSTRINGS: content(2)})
+
+        self.assertTrue(any(f.needs_fix for f in findings), findings)
+
+    def testWhenATranslationMarkedForReviewIsApprovedWithItsOldPluralArgumentThenItNeedsAFix(self):
+        def localization(argument, variant, state):
+            value = '%1$@, %2$#@items@' if argument == 2 else '%2$@, %1$#@items@'
+            return {'stringUnit': {'state': state, 'value': value}, 'substitutions': {'items': {
+                'argNum': argument, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: {'stringUnit': {'state': state, 'value': variant}} for form in ('one', 'other')}}}}}
+
+        def content(state):
+            return json.dumps({'sourceLanguage': 'en', 'strings': {'new.count': {'localizations': {
+                'en': localization(1, '%d new', 'translated'), 'de': localization(2, '%2$d neu', state)}}}})
+
+        findings = check({XCSTRINGS: content('translated')}, {XCSTRINGS: content('needs_review')})
+
+        self.assertTrue(any(f.needs_fix for f in findings), findings)
+
+    def testWhenATranslationIsApprovedWithAnotherPluralTypeThanEnglishThenItNeedsAFix(self):
+        def localization(specifier, state):
+            return {'stringUnit': {'state': state, 'value': 'Close %#@tabs@?'}, 'substitutions': {'tabs': {
+                'argNum': 1, 'formatSpecifier': specifier, 'variations': {'plural': {
+                    form: {'stringUnit': {'state': state, 'value': 'these tabs'}} for form in ('one', 'other')}}}}}
+
+        def content(state):
+            return json.dumps({'sourceLanguage': 'en', 'strings': {'close.tabs': {'localizations': {
+                'en': localization('d', 'translated'), 'de': localization('f', state)}}}})
+
+        findings = check({XCSTRINGS: content('translated')}, {XCSTRINGS: content('needs_review')})
+
+        self.assertTrue(any(f.needs_fix for f in findings), findings)
+
+    def testWhenHyphenatedPluralVariablesAreReorderedThenTheyAreBoundAndAnObjectInPlaceOfOneNeedsAFix(self):
+        def localization(value):
+            def variable(argument, noun):
+                return {'argNum': argument, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: {'stringUnit': {'state': 'translated', 'value': f'%d {noun}'}} for form in ('one', 'other')}}}
+            return {'stringUnit': {'state': 'translated', 'value': value},
+                    'substitutions': {'count': variable(1, 'tabs'), 'file-count': variable(2, 'files')}}
+
+        def content(german):
+            return json.dumps({'sourceLanguage': 'en', 'strings': {'downloads': {'localizations': {
+                'en': localization('%#@count@ then %#@file-count@'), 'de': localization(german)}}}})
+
+        for german, needs_fix in [('%2$#@file-count@ dann %1$#@count@', False), ('%1$#@count@ dann %1$@', True)]:
+            with self.subTest(german=german):
+                findings = check({XCSTRINGS: content(german)}, {XCSTRINGS: content('%1$#@count@ dann %2$#@file-count@')})
+
+                self.assertEqual(any(f.needs_fix for f in findings), needs_fix, findings)
+
     def testWhenATranslationBindsAPluralVariableToAnotherArgumentThenItNeedsAFix(self):
         findings = check({
             ENGLISH_STRINGSDICT: stringsdict('%1$@, %2$#@count@', {'one': '%d new', 'other': '%d new'}),

@@ -37,6 +37,7 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
     private var syncLauncher: MockSyncLauncher!
     private var pixelFiring: PixelKitMock!
     private var videoPresenter: CapturingAddToDockVideoPresenter!
+    private var windowControllersManager: WindowControllersManagerMock!
 
     @MainActor override func setUp() {
         capturingDefaultBrowserProvider = CapturingDefaultBrowserProvider()
@@ -51,6 +52,7 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
         syncLauncher = MockSyncLauncher()
         pixelFiring = PixelKitMock()
         videoPresenter = CapturingAddToDockVideoPresenter()
+        windowControllersManager = WindowControllersManagerMock()
 
         actionHandler = makeActionHandler()
     }
@@ -68,7 +70,8 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
             syncLauncher: syncLauncher,
             pixelFiring: pixelFiring,
             featureFlagger: featureFlagger,
-            videoPresenter: videoPresenter
+            videoPresenter: videoPresenter,
+            windowControllersManager: windowControllersManager
         )
     }
 
@@ -84,6 +87,7 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
         syncLauncher = nil
         pixelFiring = nil
         videoPresenter = nil
+        windowControllersManager = nil
     }
 
     @MainActor func testWhenAskedToPerformActionForDefaultBrowserCardThenItPresentsTheDefaultBrowserPrompt() {
@@ -122,6 +126,20 @@ final class NewTabPageNextStepsCardsActionHandlerTests: XCTestCase {
 
         XCTAssertEqual(tabOpener.openedTabs.count, 1)
         XCTAssertEqual(tabOpener.openedTabs.first?.url, EmailUrls().emailProtectionLink)
+    }
+
+    @MainActor func testWhenAskedToPerformActionForPasswordManagerDiscoverThenItOpensExtensionsSettings() {
+        actionHandler.performAction(for: .passwordManagerDiscover, refreshCardsAction: nil)
+
+        XCTAssertEqual(windowControllersManager.showTabCalls, [.settings(pane: .extensions)])
+        XCTAssertNil(windowControllersManager.showCalled)
+    }
+
+    @MainActor func testWhenAskedToPerformActionForPasswordManagerInstallThenItOpensExtensionsSettings() {
+        actionHandler.performAction(for: .passwordManagerInstall, refreshCardsAction: nil)
+
+        XCTAssertEqual(windowControllersManager.showTabCalls, [.settings(pane: .extensions)])
+        XCTAssertNil(windowControllersManager.showCalled)
     }
 
     @MainActor func testWhenAskedToPerformActionForDuckPlayerThenItOpensYoutubeVideo() {

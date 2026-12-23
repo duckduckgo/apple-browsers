@@ -23,7 +23,7 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import Combine
-import Core
+import AppExtensionTelemetry
 import UniformTypeIdentifiers
 import PixelKit
 
@@ -70,7 +70,7 @@ final class CredentialProviderListDetailsViewModel: ObservableObject {
     }
 
     var websiteIsValidUrl: Bool {
-        account?.domain?.toTrimmedURL != nil
+        account?.domain.flatMap { URL(trimmedAddressBarString: $0) } != nil
     }
 
     var userVisiblePassword: String {
@@ -118,12 +118,12 @@ final class CredentialProviderListDetailsViewModel: ObservableObject {
         case .username:
             message = UserText.credentialProviderDetailsCopyToastUsernameCopied
             UIPasteboard.general.string = username
-            PixelKit.fire(Pixel.Event.autofillManagementCopyUsername)
+            PixelKit.fire(LegacyNamedPixel.autofillManagementCopyUsername)
         case .password:
             message = UserText.credentialProviderDetailsCopyToastPasswordCopied
             UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: password]],
                                          options: [.expirationDate: Date().addingTimeInterval(clipboardExpirationInterval)])
-            PixelKit.fire(Pixel.Event.autofillManagementCopyPassword)
+            PixelKit.fire(LegacyNamedPixel.autofillManagementCopyPassword)
         case .address:
             message = UserText.credentialProviderDetailsCopyToastAddressCopied
             UIPasteboard.general.string = address
@@ -160,12 +160,12 @@ final class CredentialProviderListDetailsViewModel: ObservableObject {
                 }
             }
         } catch {
-            PixelKit.fire(Pixel.Event.secureVaultError.withError(error))
+            PixelKit.fire(LegacyNamedPixel.secureVaultError.withError(error))
         }
     }
 
     private func handleSecureVaultError(_ error: Error) {
-        PixelKit.fire(Pixel.Event.secureVaultError.withError(error))
+        PixelKit.fire(LegacyNamedPixel.secureVaultError.withError(error))
     }
 }
 

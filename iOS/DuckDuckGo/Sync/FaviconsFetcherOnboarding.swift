@@ -18,7 +18,7 @@
 //
 
 import Combine
-import Core
+import AppEnvironment
 import DDGSync
 import Foundation
 import SwiftUI

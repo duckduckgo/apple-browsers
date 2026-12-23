@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import FaviconCache
 import XCTest
 import Combine
@@ -24,7 +25,8 @@ import Bookmarks
 import CoreData
 import Common
 @_spi(Testing) import Persistence
-@testable import Core
+@testable import AppTelemetry
+@testable import BrowserData
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 import Testing

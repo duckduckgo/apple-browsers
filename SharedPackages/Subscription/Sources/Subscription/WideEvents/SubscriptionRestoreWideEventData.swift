@@ -98,7 +98,7 @@ extension SubscriptionRestoreWideEventData {
         case purchaseBackgroundTask = "purchase_background_task"
     }
 
-    public enum EmailAddressRestoreURL: String, Codable, CaseIterable {
+    public enum EmailAddressRestoreURL: String, Codable, CaseIterable, Sendable {
         case activationFlow = "activation_flow"
         case activationFlowEmail = "activation_flow_email"
         case activationFlowActivateEmail = "activation_flow_activate_email"

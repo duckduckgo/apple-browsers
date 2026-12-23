@@ -31,6 +31,7 @@ on:
       - 'SharedPackages/SnapshotTestingSupport/**'
       - 'SharedPackages/UITestingSupport/**'
       - 'SharedPackages/Subscription/**'
+      - 'SharedPackages/SyncDataProviders/**'
       - 'SharedPackages/URLPredictor/**'
       - 'SharedPackages/UserScript/**'
       - 'SharedPackages/WideEvent/**'
@@ -85,6 +86,7 @@ jobs:
         SharedPackages/SnapshotTestingSupport/**
         SharedPackages/UITestingSupport/**
         SharedPackages/Subscription/**
+        SharedPackages/SyncDataProviders/**
         SharedPackages/URLPredictor/**
         SharedPackages/UserScript/**
         SharedPackages/WideEvent/**
@@ -393,6 +395,16 @@ jobs:
           report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests-ios.outcome }}
 
+      - name: Process test results (SyncDataProviders)
+        if: always()
+        uses: ./.github/actions/process-test-results
+        with:
+          working-directory: SharedPackages/SyncDataProviders
+          junit-path: ios-unittests.xml
+          log-path: ios-build-log.txt
+          title: SyncDataProviders (iOS)
+          test-outcome: ${{ steps.run-shared-tests-ios.outcome }}
+
       - name: Upload JUnit XML as artifact
         uses: actions/upload-artifact@v6
         if: always()
@@ -401,6 +413,7 @@ jobs:
           path: |
             SharedPackages/BrowserServicesKit/bsk-ios-unittests.xml
             SharedPackages/BrowserServicesKit/bsk-ios-unittests-crash-details.json
+            SharedPackages/SyncDataProviders/ios-unittests-crash-details.json
             SharedPackages/AttributedMetric/ios-unittests.xml
             SharedPackages/AutomationServer/ios-unittests.xml
             SharedPackages/DDGError/ios-unittests.xml
@@ -418,6 +431,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/ios-unittests.xml
             SharedPackages/Subscription/ios-unittests.xml
             SharedPackages/URLPredictor/ios-unittests.xml
+            SharedPackages/SyncDataProviders/ios-unittests.xml
             SharedPackages/UserScript/ios-unittests.xml
           retention-days: 7
 
@@ -445,6 +459,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/ios-unittests.xml
             SharedPackages/Subscription/ios-unittests.xml
             SharedPackages/URLPredictor/ios-unittests.xml
+            SharedPackages/SyncDataProviders/ios-unittests.xml
             SharedPackages/UserScript/ios-unittests.xml
           require_tests: true
           check_retries: ${{ needs.should-run-checks.outputs.strict_mode != 'true' }}
@@ -489,6 +504,7 @@ jobs:
             SharedPackages/UITestingSupport/ios-build-log.txt
             SharedPackages/Subscription/ios-build-log.txt
             SharedPackages/URLPredictor/ios-build-log.txt
+            SharedPackages/SyncDataProviders/ios-build-log.txt
             SharedPackages/UserScript/ios-build-log.txt
 
       - name: Upload xcresult bundle
@@ -515,6 +531,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/DerivedData/Logs/Test/*.xcresult
             SharedPackages/Subscription/DerivedData/Logs/Test/*.xcresult
             SharedPackages/URLPredictor/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/SyncDataProviders/DerivedData/Logs/Test/*.xcresult
             SharedPackages/UserScript/DerivedData/Logs/Test/*.xcresult
           retention-days: 7
           if-no-files-found: ignore
@@ -786,6 +803,17 @@ jobs:
           report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
+      - name: Process test results (SyncDataProviders)
+        if: always()
+        uses: ./.github/actions/process-test-results
+        with:
+          working-directory: SharedPackages/SyncDataProviders
+          junit-path: package-tests.xml
+          log-path: build-log.txt
+          title: SyncDataProviders (macOS)
+          report-retries: 'true'
+          test-outcome: ${{ steps.run-unit-tests.outcome }}
+
       - name: Process test results (URLPredictor)
         if: always()
         uses: ./.github/actions/process-test-results
@@ -845,6 +873,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/package-tests.xml
             SharedPackages/Subscription/package-tests.xml
             SharedPackages/URLPredictor/package-tests.xml
+            SharedPackages/SyncDataProviders/package-tests.xml
             SharedPackages/UserScript/package-tests.xml
             SharedPackages/WideEvent/package-tests.xml
             SharedPackages/AttributedMetric/package-tests-crash-details.json
@@ -867,6 +896,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/package-tests-crash-details.json
             SharedPackages/Subscription/package-tests-crash-details.json
             SharedPackages/URLPredictor/package-tests-crash-details.json
+            SharedPackages/SyncDataProviders/package-tests-crash-details.json
             SharedPackages/UserScript/package-tests-crash-details.json
             SharedPackages/WideEvent/package-tests-crash-details.json
           retention-days: 7
@@ -897,6 +927,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/package-tests.xml
             SharedPackages/Subscription/package-tests.xml
             SharedPackages/URLPredictor/package-tests.xml
+            SharedPackages/SyncDataProviders/package-tests.xml
             SharedPackages/UserScript/package-tests.xml
             SharedPackages/WideEvent/package-tests.xml
           require_tests: true
@@ -949,6 +980,7 @@ jobs:
             SharedPackages/UITestingSupport/build-log.txt
             SharedPackages/Subscription/build-log.txt
             SharedPackages/URLPredictor/build-log.txt
+            SharedPackages/SyncDataProviders/build-log.txt
             SharedPackages/UserScript/build-log.txt
             SharedPackages/WideEvent/build-log.txt
           retention-days: 7
@@ -980,6 +1012,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/DerivedData/Logs/Test/*.xcresult
             SharedPackages/Subscription/DerivedData/Logs/Test/*.xcresult
             SharedPackages/URLPredictor/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/SyncDataProviders/DerivedData/Logs/Test/*.xcresult
             SharedPackages/UserScript/DerivedData/Logs/Test/*.xcresult
             SharedPackages/WideEvent/DerivedData/Logs/Test/*.xcresult
           retention-days: 7

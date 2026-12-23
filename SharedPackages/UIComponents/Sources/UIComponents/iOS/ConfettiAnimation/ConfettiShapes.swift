@@ -21,7 +21,7 @@
 import SwiftUI
 
 /// Confetti particle artwork with three variants per shape. Paths are normalized to a unit box for any-size scaling.
-public enum ConfettiShape: CaseIterable {
+public enum ConfettiShape: CaseIterable, Sendable {
     case star
     case blob
     case rect

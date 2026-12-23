@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import AppStatistics
 import Foundation
 import Suggestions
 

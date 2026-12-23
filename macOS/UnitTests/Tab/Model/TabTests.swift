@@ -1146,6 +1146,7 @@ private final class StubWebExtensionManager: WebExtensionManaging {
     func installedEmbeddedExtension(for type: DuckDuckGoWebExtensionType) -> InstalledWebExtension? { nil }
     func installedExtensionPath(for type: DuckDuckGoWebExtensionType) -> URL? { nil }
     func unloadAllExtensions() {}
+    func unloadEmbeddedExtensions() {}
     func reloadExtension(identifier: String) async throws {}
     func disableExtension(identifier: String) async throws {}
     func enableExtension(identifier: String) async throws {}

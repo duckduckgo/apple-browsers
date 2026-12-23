@@ -28,6 +28,7 @@ final class NewTabPageNextStepsCardsPixelHandlerTests: XCTestCase {
     private var firedPixels: [(event: PixelKit.Event, frequency: PixelKit.Frequency, includesAppVersionParameter: Bool)] = []
     private var persistor: MockNewTabPageNextStepsCardsPersistor!
     private var appearancePrefsPersistor: MockAppearancePreferencesPersistor!
+    private var passwordManagerOffer: PasswordManagerPromoOffer?
 
     // Test values
     private let expectedDaysSinceInstall = 0
@@ -50,6 +51,7 @@ final class NewTabPageNextStepsCardsPixelHandlerTests: XCTestCase {
         pixelHandler = NewTabPageNextStepsCardsPixelHandler(persistor: persistor,
                                                             appearancePreferences: appearancePreferences,
                                                             installDateProvider: { installDate },
+                                                            passwordManagerOfferProvider: { self.passwordManagerOffer },
                                                             pixelHandler: { event, frequency, includesAppVersionParameter in
             self.firedPixels.append((event, frequency, includesAppVersionParameter))
         })
@@ -60,6 +62,7 @@ final class NewTabPageNextStepsCardsPixelHandlerTests: XCTestCase {
         firedPixels = []
         persistor = nil
         appearancePrefsPersistor = nil
+        passwordManagerOffer = nil
     }
 
     // MARK: - Shown pixels
@@ -406,6 +409,29 @@ final class NewTabPageNextStepsCardsPixelHandlerTests: XCTestCase {
 }
 
 private extension NewTabPageNextStepsCardsPixelHandlerTests {
+    // MARK: - Password manager promo pixels
+
+    func testWhenPasswordManagerCardIsShownClickedAndDismissed_ThenPromoPixelsReportTheNewTabPage() {
+        passwordManagerOffer = .discover
+
+        pixelHandler.fireNextStepsCardShownPixels([.passwordManagerDiscover])
+        pixelHandler.fireNextStepsCardClickedPixel(.passwordManagerDiscover)
+        pixelHandler.fireNextStepsCardDismissedPixel(.passwordManagerDiscover)
+
+        let promoPixels = firedPixels.filter { $0.event.name.hasPrefix("web_extension_promo_") }
+        XCTAssertEqual(promoPixels.map(\.event.name), ["web_extension_promo_shown_macos", "web_extension_promo_clicked_macos", "web_extension_promo_dismissed_macos"])
+        XCTAssertEqual(promoPixels.map(\.event.parameters), Array(repeating: ["source": "new_tab_page", "offer": "discover"], count: 3))
+        XCTAssertEqual(promoPixels.map(\.frequency), [.dailyAndCount, .dailyAndCount, .dailyAndCount])
+    }
+
+    func testWhenOtherCardIsShown_ThenNoPromoPixelIsFired() {
+        passwordManagerOffer = .discover
+
+        pixelHandler.fireNextStepsCardShownPixels([.defaultApp])
+
+        XCTAssertEqual(firedPixels.map(\.event.name), [NewTabPagePixel.nextStepsCardShown(NewTabPageDataModel.CardID.defaultApp.rawValue).name])
+    }
+
     func setUpExpectedClickedEvent(for card: NewTabPageDataModel.CardID) -> PixelKit.Event {
         persistor.setTimesShown(expectedCardImpressions, for: card)
         return NewTabPagePixel.nextStepsCardClicked(card.rawValue,

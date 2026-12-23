@@ -30,10 +30,8 @@ public struct LinkProtection {
 
     public init(privacyManager: PrivacyConfigurationManaging,
                 contentBlockingManager: CompiledRuleListsSource,
-                errorReporting: EventMapping<AMPProtectionDebugEvents>,
-                isFastTrackingParameterFilterEnabled: @escaping () -> Bool = { false }) {
-        linkCleaner = LinkCleaner(privacyManager: privacyManager,
-                                  isFastTrackingParameterFilterEnabled: isFastTrackingParameterFilterEnabled)
+                errorReporting: EventMapping<AMPProtectionDebugEvents>) {
+        linkCleaner = LinkCleaner(privacyManager: privacyManager)
         ampExtractor = AMPCanonicalExtractor(linkCleaner: linkCleaner,
                                              privacyManager: privacyManager,
                                              contentBlockingManager: contentBlockingManager,

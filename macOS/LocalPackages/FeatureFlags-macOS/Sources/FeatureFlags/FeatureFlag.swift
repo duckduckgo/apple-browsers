@@ -704,10 +704,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221422775645423
     case aiChatImport
 
-    /// Removes tracking parameters without `URLComponents`, which is slow and memory-hungry on very large URLs.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220580902953934
-    case fastTrackingParameterFilter
-
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
@@ -1164,8 +1160,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarSkills), category: .duckAI)
         case .aiChatImport:
             Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
-        case .fastTrackingParameterFilter:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         case .verticalTabs:

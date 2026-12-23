@@ -580,7 +580,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
     }
 
     @MainActor
-    func testLongPressImageDoesNotCarryAManuallyAttachedPageFromAnotherDocument() async throws {
+    func testLongPressImageRefreshesSuggestionsAfterClearingAPageFromAnotherDocument() async throws {
         mockSettings.isAutomaticContextAttachmentEnabled = true
         mockUnifiedToggleInputFeature.isAvailable = true
         mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
@@ -592,13 +592,26 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         sut.sessionState.attachContextFromSuggestionTap(source)
         XCTAssertEqual(host.chipViewModel.pendingAttachedContextData?.url, source.contextData.url)
         sut.aiChatContextualSheetViewControllerDidDismiss(sheet)
-        originatingTabURLSubject.send(try XCTUnwrap(URL(string: "https://example.com/second")))
+        let destination = makeTestContext(
+            title: "Test Recipe",
+            url: "https://example.com/second",
+            pageTypeSignals: .init(jsonLdType: ["Recipe"], ogType: nil, lang: "")
+        )
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: destination.contextData.url)))
 
         let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
 
         XCTAssertTrue(didPresent)
         XCTAssertNil(host.chipViewModel.pendingAttachedContextData)
         XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+
+        // Let any queued clear finish before the page extraction returns.
+        await yieldUntil({ self.sut.sessionState.suggestionsLoadState == .loaded }, timeout: 0.5)
+        mockPageContextHandler.sendContext(destination)
+        await yieldUntil { self.sut.sessionState.viewState.suggestions.contains { $0.id == "shopping-list" } }
+
+        XCTAssertTrue(sut.sessionState.viewState.suggestions.contains { $0.id == "shopping-list" })
+        XCTAssertNil(host.chipViewModel.pendingAttachedContextData)
     }
 
     @MainActor
@@ -3082,14 +3095,17 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertEqual(restored, savedChatURL)
     }
 
-    private func makeTestContext(title: String = "Test Page", url: String = "https://example.com") -> AIChatPageContext {
+    private func makeTestContext(title: String = "Test Page",
+                                 url: String = "https://example.com",
+                                 pageTypeSignals: AIChatPageTypeSignals? = nil) -> AIChatPageContext {
         let contextData = AIChatPageContextData(
             title: title,
             favicon: [],
             url: url,
             content: "Test content",
             truncated: false,
-            fullContentLength: 12
+            fullContentLength: 12,
+            pageTypeSignals: pageTypeSignals
         )
         return AIChatPageContext(contextData: contextData, favicon: nil)
     }

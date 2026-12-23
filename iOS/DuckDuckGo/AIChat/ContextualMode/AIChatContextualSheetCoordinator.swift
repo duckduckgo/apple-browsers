@@ -125,6 +125,7 @@ final class AIChatContextualSheetCoordinator {
     let pageContextHandler: AIChatPageContextHandling
     private let tabURLPublishers: AIChatTabURLPublishers
     private var contextUpdateCancellable: AnyCancellable?
+    private var isClearingStaleContext = false
     private var userReadFailureCancellable: AnyCancellable?
     /// A user-requested page attach whose result hasn't arrived yet; automatic collection never sets it.
     private var pendingUserPageRead: (isAwaiting: Bool, failure: PageContextExtractionOutcome?) = (false, nil)
@@ -1356,6 +1357,8 @@ private extension AIChatContextualSheetCoordinator {
 
         contextUpdateCancellable = pageContextHandler.contextPublisher
             .dropFirst()
+            // Clearing a stale attachment emits nil synchronously, without completing a page read.
+            .filter { [weak self] context in context != nil || self?.isClearingStaleContext != true }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] contextData in
                 self?.handleContextDataUpdate(contextData)
@@ -1419,7 +1422,10 @@ private extension AIChatContextualSheetCoordinator {
     @discardableResult
     func clearStaleManualContextIfNeeded() -> Bool {
         guard sessionState.clearManualContextIfStale(for: currentPageURL) else { return false }
+
+        isClearingStaleContext = true
         pageContextHandler.clearAttachedContext()
+        isClearingStaleContext = false
         persistentUTIHost?.clearAttachedContext()
         return true
     }

@@ -56,13 +56,18 @@ public class ContentBlockerRulesList {
     }()
 
     public let name: String
+    /// Leave requests matching tracker rules with a surrogate unblocked, because something else
+    /// (the embedded web extension) serves the surrogates.
+    public let unblockSurrogateRules: Bool
 
     public init(name: String,
                 trackerData: @escaping @autoclosure () -> TrackerDataManager.DataSet?,
-                fallbackTrackerData: @escaping @autoclosure () -> TrackerDataManager.DataSet) {
+                fallbackTrackerData: @escaping @autoclosure () -> TrackerDataManager.DataSet,
+                unblockSurrogateRules: Bool = false) {
         self.name = name
         self.getTrackerData = trackerData
         self.getFallbackTrackerData = fallbackTrackerData
+        self.unblockSurrogateRules = unblockSurrogateRules
     }
 }
 
@@ -73,15 +78,35 @@ open class DefaultContentBlockerRulesListsSource: ContentBlockerRulesListsSource
     }
 
     private let trackerDataManager: TrackerDataManager
+    private let unblockSurrogateRulesLock = NSLock()
+    private var _unblockSurrogateRules = false
 
     public init(trackerDataManager: TrackerDataManager) {
         self.trackerDataManager = trackerDataManager
     }
 
+    /// Whether the tracker data set rules leave surrogate rules unblocked, because the embedded web extension serves
+    /// the surrogates. Read on the compilation queue.
+    public var unblockSurrogateRules: Bool {
+        unblockSurrogateRulesLock.withLock { _unblockSurrogateRules }
+    }
+
+    /// Sets `unblockSurrogateRules`. Returns whether it changed, in which case a compilation must be scheduled for it to
+    /// take effect.
+    @discardableResult
+    public func updateUnblockSurrogateRules(_ unblock: Bool) -> Bool {
+        unblockSurrogateRulesLock.withLock {
+            guard _unblockSurrogateRules != unblock else { return false }
+            _unblockSurrogateRules = unblock
+            return true
+        }
+    }
+
     open var contentBlockerRulesLists: [ContentBlockerRulesList] {
         return [ContentBlockerRulesList(name: Constants.trackerDataSetRulesListName,
                                         trackerData: self.trackerDataManager.fetchedData,
-                                        fallbackTrackerData: self.trackerDataManager.embeddedData)]
+                                        fallbackTrackerData: self.trackerDataManager.embeddedData,
+                                        unblockSurrogateRules: unblockSurrogateRules)]
     }
 }
 

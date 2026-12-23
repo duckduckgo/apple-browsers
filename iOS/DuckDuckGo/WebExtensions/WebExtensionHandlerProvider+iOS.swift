@@ -32,11 +32,13 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
     private let autoconsentDelegate: IOSAutoconsentMessageHandlerDelegate
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
+    private let extensionTrackerDataProvider: ExtensionTrackerDataProviding
 
     init(
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring,
+        extensionTrackerDataProvider: ExtensionTrackerDataProviding,
         darkReaderExcludedDomainsProvider: DarkReaderExcludedDomainsProviding? = nil,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool
@@ -44,6 +46,7 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.autoconsentPreferences = autoconsentPreferences
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor
+        self.extensionTrackerDataProvider = extensionTrackerDataProvider
         self.darkReaderExcludedDomainsProvider = darkReaderExcludedDomainsProvider
         self.autoconsentDelegate = IOSAutoconsentMessageHandlerDelegate(eventHub: eventHub)
         self.isAppleSurrogateRedirectionEnabled = isAppleSurrogateRedirectionEnabled
@@ -57,6 +60,7 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
                     privacyConfigurationManager: privacyConfigurationManager,
                     autoconsentPreferences: autoconsentPreferences,
                     cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
+                    extensionTrackerDataProvider: extensionTrackerDataProvider,
                     delegate: autoconsentDelegate,
                     isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled
                 ),

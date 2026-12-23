@@ -30,17 +30,20 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
     private let autoconsentMessageHandler: MacOSAutoconsentMessageHandlerDelegate
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
+    private let extensionTrackerDataProvider: ExtensionTrackerDataProviding
 
     init(
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring,
+        extensionTrackerDataProvider: ExtensionTrackerDataProviding,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.autoconsentPreferences = autoconsentPreferences
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor
+        self.extensionTrackerDataProvider = extensionTrackerDataProvider
         self.autoconsentMessageHandler = MacOSAutoconsentMessageHandlerDelegate(eventHub: eventHub)
         self.isAppleSurrogateRedirectionEnabled = isAppleSurrogateRedirectionEnabled
     }
@@ -53,6 +56,7 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
                     privacyConfigurationManager: privacyConfigurationManager,
                     autoconsentPreferences: autoconsentPreferences,
                     cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
+                    extensionTrackerDataProvider: extensionTrackerDataProvider,
                     delegate: autoconsentMessageHandler,
                     isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled
                 ),

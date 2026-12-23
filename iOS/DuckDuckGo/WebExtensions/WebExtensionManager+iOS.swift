@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import BrowserPrivacy
 import Combine
 import DuckPlayer
 import EventHub
@@ -90,6 +91,9 @@ public enum WebExtensionManagerFactory {
                 privacyConfigurationManager: privacyConfigurationManager,
                 autoconsentPreferences: preferencesAdapter,
                 cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
+                extensionTrackerDataProvider: CompiledRulesExtensionTrackerDataProvider(
+                    rulesSource: ContentBlocking.shared.contentBlockingManager
+                ),
                 darkReaderExcludedDomainsProvider: darkReaderExcludedDomainsProvider,
                 eventHub: eventHub,
                 isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled

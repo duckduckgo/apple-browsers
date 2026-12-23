@@ -195,6 +195,14 @@ public final class ContentBlocking {
 
     }
 
+    /// Leaves surrogate rules unblocked when the embedded web extension serves surrogates, and blocks them again when it
+    /// stops.
+    public func setUnblockSurrogateRules(_ unblock: Bool) {
+        if contentBlockerRulesSource.updateUnblockSurrogateRules(unblock) {
+            contentBlockingManager.scheduleCompilation()
+        }
+    }
+
     public func makeAdClickAttributionDetection(tld: TLD) -> AdClickAttributionDetection {
         AdClickAttributionDetection(feature: adClickAttribution,
                                     tld: tld,

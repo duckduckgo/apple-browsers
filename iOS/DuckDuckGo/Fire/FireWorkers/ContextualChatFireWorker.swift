@@ -64,6 +64,7 @@ struct ContextualChatFireWorker: FireExecutorWorker {
         switch result {
         case .success:
             tabManager.controller(for: tabViewModel.tab)?.aiChatContextualSheetCoordinator.clearActiveChat()
+            AIChatsDeletedByUser.post(.ids([contextualChatID]), isFireMode: tabViewModel.tab.fireTab)
         case .failure:
             Logger.aiChat.debug("Failed to delete contextual ai chat")
         }

@@ -24,19 +24,32 @@ import WebKit
 import PixelKit
 
 extension Notification.Name {
-    /// Posted on the main actor after the user deletes specific Duck.ai chats, so other tabs still showing them can close.
+    /// Posted on the main actor after the user deletes Duck.ai chats, so other tabs still showing them can close.
     static let aiChatsDeletedByUser = Notification.Name("com.duckduckgo.aichat.chatsDeletedByUser")
 }
 
+/// The chats a user delete removed: every chat in the browsing mode, or specific ones.
+enum DeletedAIChats: Equatable {
+    case all
+    case ids(Set<String>)
+
+    func contains(_ chatID: String) -> Bool {
+        switch self {
+        case .all: return true
+        case .ids(let ids): return ids.contains(chatID)
+        }
+    }
+}
+
 enum AIChatsDeletedByUser {
-    static let chatIDsKey = "chatIDs"
+    static let chatsKey = "chats"
     static let isFireModeKey = "isFireMode"
 
     @MainActor
-    static func post(chatIDs: Set<String>, isFireMode: Bool) {
+    static func post(_ chats: DeletedAIChats, isFireMode: Bool) {
         NotificationCenter.default.post(name: .aiChatsDeletedByUser,
                                         object: nil,
-                                        userInfo: [chatIDsKey: chatIDs, isFireModeKey: isFireMode])
+                                        userInfo: [chatsKey: chats, isFireModeKey: isFireMode])
     }
 }
 

@@ -229,10 +229,50 @@ public final class SuggestionsReader: SuggestionsReading {
 
     // MARK: - WebView Setup
 
-    @MainActor
-    private func setupWebView(generation: Int) async throws {
-        let suggestionsScript = AIChatSuggestionsUserScript()
+    /// Identifies the inputs the shared script source was built from.
+    struct ContentScopeSourceKey: Equatable {
+        let privacyConfigManager: ObjectIdentifier
+        let privacyConfigIdentifier: String
+        let isInternalUser: Bool
+    }
 
+    /// The script source shared by every reader, rebuilt when the privacy configuration changes.
+    private static var sharedContentScopeSource: (key: ContentScopeSourceKey, task: Task<ContentScopeScriptSource, Error>)?
+
+    /// The script source for the reader's web view, shared by every reader built from the same configuration.
+    ///
+    /// The source embeds the whole privacy configuration. Each new source means another copy of it, and the first
+    /// `WKUserScript` made from it copies it again on the main thread. Sharing one source shares its `WKUserScript` too,
+    /// so readers set up again after `tearDown()`, or set up by other surfaces, add neither copy.
+    static func contentScopeSource(privacyConfig: PrivacyConfigurationManaging,
+                                   isInternalUser: Bool) async throws -> ContentScopeScriptSource {
+        let key = ContentScopeSourceKey(privacyConfigManager: ObjectIdentifier(privacyConfig),
+                                        privacyConfigIdentifier: privacyConfig.privacyConfig.identifier,
+                                        isInternalUser: isInternalUser)
+        if let shared = sharedContentScopeSource, shared.key == key {
+            return try await shared.task.value
+        }
+
+        let task = Task {
+            try await ContentScopeScriptSource.make(
+                privacyConfigurationManager: privacyConfig,
+                properties: makeContentScopeProperties(isInternalUser: isInternalUser),
+                scriptContext: .aiChatHistory,
+                privacyConfigurationJSONGenerator: nil
+            )
+        }
+        sharedContentScopeSource = (key, task)
+        do {
+            return try await task.value
+        } catch {
+            if sharedContentScopeSource?.task == task {
+                sharedContentScopeSource = nil
+            }
+            throw error
+        }
+    }
+
+    private static func makeContentScopeProperties(isInternalUser: Bool) -> ContentScopeProperties {
         let features = ContentScopeFeatureToggles(
             emailProtection: false,
             emailProtectionIncontextSignup: false,
@@ -250,21 +290,21 @@ public final class SuggestionsReader: SuggestionsReading {
             autocompleteAttributeSupport: false
         )
 
-        let contentScopeProperties = ContentScopeProperties(
+        return ContentScopeProperties(
             gpcEnabled: false,
             sessionKey: UUID().uuidString,
             messageSecret: UUID().uuidString,
-            isInternalUser: featureFlagger.internalUserDecider.isInternalUser,
+            isInternalUser: isInternalUser,
             featureToggles: features
         )
+    }
 
-        // The script embeds the whole privacy configuration, so generate it off the main thread
-        let contentScopeSource = try await ContentScopeScriptSource.make(
-            privacyConfigurationManager: privacyConfig,
-            properties: contentScopeProperties,
-            scriptContext: .aiChatHistory,
-            privacyConfigurationJSONGenerator: nil
-        )
+    @MainActor
+    private func setupWebView(generation: Int) async throws {
+        let suggestionsScript = AIChatSuggestionsUserScript()
+
+        let contentScopeSource = try await Self.contentScopeSource(privacyConfig: privacyConfig,
+                                                                   isInternalUser: featureFlagger.internalUserDecider.isInternalUser)
         guard generation == setupGeneration else {
             // Torn down while the source was being generated
             throw ReaderError.operationSuperseded

@@ -1783,15 +1783,41 @@ class FloatingUIXCUITestCase: XCTestCase {
     }
 
     func verifyNewTabPageFavoritesClearFloatingChromeInBothBarPositions() {
+        app.terminate()
+        launchApp(additionalArguments: ["-disableAnimations", "true"])
         addFavorites(count: Page.favoriteCount)
-        openNewTab()
+        for position in [FloatingUIBarPosition.top, .bottom] {
+            if position == .bottom {
+                moveAddressBar(to: position)
+            }
+            openNewTab()
+            let firstTile = app.buttons.matching(identifier: "\(Page.favoriteHeading(1)). Favorite")
+            let first = firstTile.firstMatch
+            XCTAssertTrue(first.waitForHittable(timeout: timeout))
+            let restingFrame = first.frame.integral
+            searchField.tap()
+            let dismiss = element(withIdentifier: AccessibilityID.utiDismiss)
+            XCTAssertTrue(dismiss.waitForHittable(timeout: timeout))
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+            if position == .bottom {
+                // Both the page and the focused tray expose the same favorite to accessibility.
+                let focused = firstTile.allElementsBoundByIndex.first(where: { $0.isHittable })
+                XCTAssertEqual(focused?.frame.integral, restingFrame)
+            }
+            dismiss.tap()
+            XCTAssertTrue(dismiss.waitForNotHittable(timeout: timeout))
+            XCTAssertTrue(first.waitForHittable(timeout: timeout))
+            XCTAssertEqual(first.frame.integral, restingFrame)
 
-        scrollNewTabPageToBottom()
-        assertBottomFavoriteClearsFloatingChrome()
-
-        moveAddressBar(to: .bottom)
-        scrollNewTabPageToBottom()
-        assertBottomFavoriteClearsFloatingChrome()
+            scrollNewTabPageToBottom()
+            // Bookmarks persist across launches, so an earlier run can have the same titles.
+            guard let last = app.buttons.matching(identifier: "Favorites.Item").allElementsBoundByIndex.last else {
+                return XCTFail("No favorites found on the new tab page.")
+            }
+            XCTAssertEqual(last.label, "\(Page.favoriteHeading(Page.favoriteCount)). Favorite")
+            XCTAssertTrue(last.waitForHittable(timeout: timeout))
+            assertClearsBottomChrome(last)
+        }
     }
 
     func verifyBrowsingScenarios() {
@@ -2003,18 +2029,6 @@ class FloatingUIXCUITestCase: XCTestCase {
         for _ in 0..<4 {
             scrollView.swipeUp(velocity: .fast)
         }
-    }
-
-    private func assertBottomFavoriteClearsFloatingChrome(file: StaticString = #filePath, line: UInt = #line) {
-        let favoritePredicate = NSPredicate(format: "label ENDSWITH %@", ". Favorite")
-        let favorites = app.buttons.matching(favoritePredicate).allElementsBoundByIndex
-        let visibleFavorites = favorites.filter { $0.frame.intersects(app.frame) }
-        guard let bottomFavorite = visibleFavorites.max(by: { $0.frame.maxY < $1.frame.maxY }) else {
-            XCTFail("Could not find favorites on the new tab page.", file: file, line: line)
-            return
-        }
-        XCTAssertTrue(bottomFavorite.isHittable, app.debugDescription, file: file, line: line)
-        assertClearsBottomChrome(bottomFavorite, file: file, line: line)
     }
 
     private func openNewTab(file: StaticString = #filePath, line: UInt = #line) {

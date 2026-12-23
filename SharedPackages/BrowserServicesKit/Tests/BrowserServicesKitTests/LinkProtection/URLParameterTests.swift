@@ -107,6 +107,7 @@ final class URLParameterTests: XCTestCase {
             ("https://www.example.com/?a=1&utm_source=1&b=%7C", "https://www.example.com/?a=1&b=%7C"),
             // Empty items and items without a name are kept.
             ("https://www.example.com/?&utm_source=1&", "https://www.example.com/?&"),
+            ("https://www.example.com/?a=1&&utm_source=1", "https://www.example.com/?a=1&"),
             ("https://www.example.com/?=x&utm_source=1", "https://www.example.com/?=x"),
             // The fragment is never cleaned.
             ("https://www.example.com/?utm_source=1#", "https://www.example.com/#"),
@@ -116,7 +117,8 @@ final class URLParameterTests: XCTestCase {
             ("https://www.example.com:8080/a/b;c?utm_source=1&a=1", "https://www.example.com:8080/a/b;c?a=1"),
             ("https://www.example.com:443/x?utm_source=1", "https://www.example.com:443/x"),
             ("https://user:pass@www.example.com/?utm_source=1", "https://user:pass@www.example.com/"),
-            ("https://[::1]/p?utm_source=1", "https://[::1]/p")
+            ("https://[::1]/p?utm_source=1", "https://[::1]/p"),
+            ("https://bücher.example/ü?utm_source=x&ü=1", "https://b%C3%BCcher.example/%C3%BC?%C3%BC=1")
         ]
 
         for (string, expected) in cases {

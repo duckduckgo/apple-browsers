@@ -110,7 +110,7 @@ struct AboutViewVersion: View {
         let commitSuffix = build.isEmpty ? "" : "-(\(build))"
         let copyable = "\(version)\(commitSuffix)"
 
-        Section(header: Text("DuckDuckGo for iOS"), footer: Text(UserText.settingsSendCrashReportsDescription)) {
+        Section(header: Text(UserText.settingsAboutAppHeader), footer: Text(UserText.settingsSendCrashReportsDescription)) {
             Group {
                 SettingsCellView(label: UserText.settingsVersion, accessory: .rightDetail(version))
 

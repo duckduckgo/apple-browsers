@@ -29,7 +29,7 @@ struct SettingsPrivacyProtectionsView: View {
     @EnvironmentObject var viewModel: SettingsViewModel
 
     var body: some View {
-        Section(header: Text("Privacy Protections")) {
+        Section(header: Text(UserText.settingsPrivacyProtectionsHeader)) {
             if !viewModel.shouldShowSetAsDefaultBrowser {
                 // Default Browser
                 SettingsCellView(label: UserText.defaultBrowser,

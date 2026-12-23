@@ -28,8 +28,6 @@ protocol ControlWidgetConfigurable: ControlWidget {
     associatedtype IntentType: AppIntent
 
     var kind: ControlWidgetKind { get }
-    var displayName: LocalizedStringResource { get }
-    var labelText: String { get }
     var imageName: String { get }
     var intent: IntentType { get }
 }
@@ -39,24 +37,28 @@ extension ControlWidgetConfigurable {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: kind.rawValue) {
             ControlWidgetButton(action: intent) {
-                Label(labelText, image: imageName)
+                Label(String(localized: IntentType.title), image: imageName)
             }
         }
-        .displayName(displayName)
+        .displayName(IntentType.title)
     }
 }
 
 @available(iOS 18, *)
 struct AIChatControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .aiChat
-    let displayName: LocalizedStringResource = "Duck.ai"
-    let labelText: String = "Duck.ai"
     let imageName: String = "AI-Chat-Symbol"
     let intent = OpenAIChatIntent()
 
     struct OpenAIChatIntent: AppIntent {
-        static var title: LocalizedStringResource = "Duck.ai"
-        static var description: LocalizedStringResource = "Launches Duck.ai from the Control Center."
+        static var title = LocalizedStringResource(
+            "control.widget.duck-ai.title",
+            defaultValue: "Duck.ai",
+            comment: "Name of the control that opens Duck.ai. Duck.ai is a product name. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.duck-ai.description",
+            defaultValue: "Launches Duck.ai from the Control Center.",
+            comment: "Description of the action behind the Duck.ai control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
@@ -70,14 +72,18 @@ struct AIChatControlWidget: ControlWidgetConfigurable {
 @available(iOS 18, *)
 struct FireButtonControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .fireButton
-    let displayName: LocalizedStringResource = "Fire Button"
-    let labelText: String = "Fire Button"
     let imageName: String = "FireButton-Symbol"
     let intent = FireButtonIntent()
 
     struct FireButtonIntent: AppIntent {
-        static var title: LocalizedStringResource = "Fire Button"
-        static var description: LocalizedStringResource = "Instantly delete your browsing history and start a new private search in DuckDuckGo."
+        static var title = LocalizedStringResource(
+            "control.widget.fire-button.title",
+            defaultValue: "Fire Button",
+            comment: "Name of the control that clears browsing data. Fire Button is a feature name that stays in English. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.fire-button.description",
+            defaultValue: "Instantly delete your browsing history and start a new private search in DuckDuckGo.",
+            comment: "Description of the action behind the Fire Button control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
@@ -91,14 +97,18 @@ struct FireButtonControlWidget: ControlWidgetConfigurable {
 @available(iOS 18, *)
 struct SearchControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .search
-    let displayName: LocalizedStringResource = "Search"
-    let labelText: String = "Search"
     let imageName: String = "Search-Symbol"
     let intent = OpenSearchIntent()
 
     struct OpenSearchIntent: AppIntent {
-        static var title: LocalizedStringResource = "Search"
-        static var description: LocalizedStringResource = "Start a new search from the Control Center."
+        static var title = LocalizedStringResource(
+            "control.widget.search.title",
+            defaultValue: "Search",
+            comment: "Name of the control that starts a new search. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.search.description",
+            defaultValue: "Start a new search from the Control Center.",
+            comment: "Description of the action behind the Search control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
@@ -112,14 +122,18 @@ struct SearchControlWidget: ControlWidgetConfigurable {
 @available(iOS 18, *)
 struct PasswordsControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .passwords
-    let displayName: LocalizedStringResource = "Passwords"
-    let labelText: String = "Passwords"
     let imageName: String = "Key-Symbol"
     let intent = OpenPasswordsIntent()
 
     struct OpenPasswordsIntent: AppIntent {
-        static var title: LocalizedStringResource = "Passwords"
-        static var description: LocalizedStringResource = "Open your passwords from the Control Center."
+        static var title = LocalizedStringResource(
+            "control.widget.passwords.title",
+            defaultValue: "Passwords",
+            comment: "Name of the control that opens saved passwords. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.passwords.description",
+            defaultValue: "Open your passwords from the Control Center.",
+            comment: "Description of the action behind the Passwords control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
@@ -133,14 +147,18 @@ struct PasswordsControlWidget: ControlWidgetConfigurable {
 @available(iOS 18, *)
 struct FavoritesControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .favorites
-    let displayName: LocalizedStringResource = "Favorites"
-    let labelText: String = "Favorites"
     let imageName: String = "Favorite-Symbol"
     let intent = OpenFavoritesIntent()
 
     struct OpenFavoritesIntent: AppIntent {
-        static var title: LocalizedStringResource = "Favorites"
-        static var description: LocalizedStringResource = "Open your favorites from the Control Center."
+        static var title = LocalizedStringResource(
+            "control.widget.favorites.title",
+            defaultValue: "Favorites",
+            comment: "Name of the control that opens favorites. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.favorites.description",
+            defaultValue: "Open your favorites from the Control Center.",
+            comment: "Description of the action behind the Favorites control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
@@ -154,14 +172,18 @@ struct FavoritesControlWidget: ControlWidgetConfigurable {
 @available(iOS 18, *)
 struct VoiceSearchControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .voiceSearch
-    let displayName: LocalizedStringResource = "Voice Search"
-    let labelText: String = "Voice Search"
     let imageName: String = "VoiceSearch-Symbol"
     let intent = OpenVoiceSearchIntent()
 
     struct OpenVoiceSearchIntent: AppIntent {
-        static var title: LocalizedStringResource = "Voice Search"
-        static var description: LocalizedStringResource = "Start a new voice search from the Control Center."
+        static var title = LocalizedStringResource(
+            "control.widget.voice-search.title",
+            defaultValue: "Voice Search",
+            comment: "Name of the control that starts a voice search. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.voice-search.description",
+            defaultValue: "Start a new voice search from the Control Center.",
+            comment: "Description of the action behind the Voice Search control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
@@ -175,14 +197,18 @@ struct VoiceSearchControlWidget: ControlWidgetConfigurable {
 @available(iOS 18, *)
 struct EmailProtectionControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .email
-    let displayName: LocalizedStringResource = "Duck Address"
-    let labelText: String = "Duck Address"
     let imageName: String = "Email-New-Symbol"
     let intent = EmailProtectionIntent()
 
     struct EmailProtectionIntent: AppIntent {
-        static var title: LocalizedStringResource = "Duck Address"
-        static var description: LocalizedStringResource = "Instantly generate a new private Duck Address from the Control Center."
+        static var title = LocalizedStringResource(
+            "control.widget.duck-address.title",
+            defaultValue: "Duck Address",
+            comment: "Name of the control that generates a private Duck Address (email protection). Duck Address is a feature name. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.duck-address.description",
+            defaultValue: "Instantly generate a new private Duck Address from the Control Center.",
+            comment: "Description of the action behind the Duck Address control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {
@@ -196,14 +222,18 @@ struct EmailProtectionControlWidget: ControlWidgetConfigurable {
 @available(iOS 18, *)
 struct DuckAIVoiceChatControlWidget: ControlWidgetConfigurable {
     let kind: ControlWidgetKind = .voiceChat
-    let displayName: LocalizedStringResource = "Duck.ai Voice"
-    let labelText: String = "Duck.ai Voice"
     let imageName: String = "AIVoiceChat-Symbol"
     let intent = OpenVoiceChatIntent()
 
     struct OpenVoiceChatIntent: AppIntent {
-        static var title: LocalizedStringResource = "Duck.ai Voice"
-        static var description: LocalizedStringResource = "Start a voice chat in Duck.ai from the Control Center."
+        static var title = LocalizedStringResource(
+            "control.widget.duck-ai-voice.title",
+            defaultValue: "Duck.ai Voice",
+            comment: "Name of the control that starts a Duck.ai voice chat. Shown in Control Center, its controls gallery and the Shortcuts app")
+        static var description = IntentDescription(LocalizedStringResource(
+            "control.widget.duck-ai-voice.description",
+            defaultValue: "Start a voice chat in Duck.ai from the Control Center.",
+            comment: "Description of the action behind the Duck.ai Voice control. Shown in the Shortcuts app"))
         static var openAppWhenRun: Bool = true
 
         func perform() async throws -> some IntentResult & OpensIntent {

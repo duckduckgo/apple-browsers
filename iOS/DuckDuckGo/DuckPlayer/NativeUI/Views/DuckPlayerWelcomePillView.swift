@@ -43,8 +43,6 @@ private struct Constants {
     static let closeButtonFont: CGFloat = 18
     static let closeButtonSize: CGFloat = 24
     static let closeButtonPadding: CGFloat = 8
-    static let playButtonFontSize: CGFloat = 22
-    static let playButtonCornerRadius: CGFloat = 16
     static let buttonIconSpacing: CGFloat = 8
     static let buttonTopPadding: CGFloat = 10
     static let mainVStackSpacing: CGFloat = 15
@@ -60,15 +58,6 @@ struct DuckPlayerWelcomePillView: View {
 
     // MARK: - Subviews
 
-    private var playButton: some View {
-        Image(uiImage: DesignSystemImages.Glyphs.Size20.videoPlaySolid)
-            .foregroundColor(.white)
-            .font(.system(size: Constants.playButtonFontSize, weight: .bold))
-            .cornerRadius(Constants.playButtonCornerRadius)
-            .accessibilityLabel("Play")
-            .accessibilityHint("Plays the video in DuckPlayer")
-    }
-
     private var mainActionButton: some View {
         Button(action: { viewModel.openInDuckPlayer() }) {
             HStack(spacing: Constants.buttonIconSpacing) {
@@ -78,8 +67,8 @@ struct DuckPlayerWelcomePillView: View {
         }
         .buttonStyle(PrimaryButtonStyle())
         .padding(.top, Constants.buttonTopPadding)
-        .accessibilityLabel("Watch in DuckPlayer")
-        .accessibilityHint("Opens the video in DuckPlayer for privacy protection")
+        .accessibilityLabel(UserText.duckPlayerOptInWelcomeMessageWatchLabel)
+        .accessibilityHint(UserText.duckPlayerOptInWelcomeMessageWatchHint)
         .accessibilityIdentifier("duckPlayerWelcomeButton")
     }
     
@@ -95,8 +84,8 @@ struct DuckPlayerWelcomePillView: View {
                 .clipShape(Circle())
         }
         .buttonStyle(PlainButtonStyle())
-        .accessibilityLabel("Close")
-        .accessibilityHint("Dismisses the DuckPlayer welcome message")
+        .accessibilityLabel(UserText.duckPlayerOptInWelcomeMessageCloseLabel)
+        .accessibilityHint(UserText.duckPlayerOptInWelcomeMessageCloseHint)
         .accessibilityIdentifier("duckPlayerWelcomeCloseButton")
     }
 

@@ -20,6 +20,10 @@ TUNNEL_CATALOG = 'iOS/PacketTunnelProvider/Localizable.xcstrings'
 SYNC_SOURCE = 'iOS/LocalPackages/SyncUI-iOS/Sources/SyncUI-iOS/UserText.swift'
 SYNC_PACKAGE = 'iOS/LocalPackages/SyncUI-iOS/Package.swift'
 SYNC_MANIFEST = 'let package = Package(name: "SyncUI-iOS", products: [.library(name: "SyncUI-iOS", targets: ["SyncUI-iOS"])])\n'
+AI_CHAT_SOURCE = 'SharedPackages/AIChat/Sources/AIChat/UserText.swift'
+AI_CHAT_CATALOG = 'SharedPackages/AIChat/Sources/AIChat/Resources/Localizable.xcstrings'
+AI_CHAT_PACKAGE = 'SharedPackages/AIChat/Package.swift'
+AI_CHAT_MANIFEST = 'let package = Package(name: "AIChat", products: [.library(name: "AIChat", targets: ["AIChat"])])\n'
 PROJECT = 'iOS/DuckDuckGo-iOS.xcodeproj/project.pbxproj'
 APP, WIDGETS, TUNNEL = 'A' * 24, 'B' * 24, 'C' * 24
 
@@ -149,6 +153,18 @@ class VerifyStringExtractionTests(unittest.TestCase):
                           CATALOG: catalog({'title': 'Settings'}, state='translated')})
         self.write(SOURCE, swift(localized('title', 'Preferences')))
         self.write(CATALOG, catalog({'title': 'Preferences'}, state='translated'))
+
+        result = self.check()
+
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Strings whose English Xcode can't update from the code", result.stdout)
+
+    def testWhenAStringReadFromTheAIChatBundleHasItsEnglishMarkedTranslatedThenTheCheckFails(self):
+        self.commit_base({PROJECT: project(), AI_CHAT_PACKAGE: AI_CHAT_MANIFEST,
+                          AI_CHAT_SOURCE: swift(localized('skill', 'Explain', bundle='Bundle.aiChat')),
+                          AI_CHAT_CATALOG: catalog({'skill': 'Explain'}, state='translated')})
+        self.write(AI_CHAT_SOURCE, swift(localized('skill', 'Explain This', bundle='Bundle.aiChat')))
+        self.write(AI_CHAT_CATALOG, catalog({'skill': 'Explain This'}, state='translated'))
 
         result = self.check()
 

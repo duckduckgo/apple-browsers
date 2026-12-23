@@ -78183,6 +78183,18 @@
         }
       }
     },
+    "main-menu.view.toggle-picture-in-picture" : {
+      "comment" : "View menu item to move a playing video into or out of a floating window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggle Picture in Picture"
+          }
+        }
+      }
+    },
     "main.menu.close.downloads" : {
       "comment" : "Hide Downloads Popover",
       "extractionState" : "extracted_with_value",

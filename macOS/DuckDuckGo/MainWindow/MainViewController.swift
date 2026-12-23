@@ -1212,6 +1212,10 @@ extension MainViewController {
         }.store(in: &viewEventsCancellables)
     }
 
+    @objc func togglePictureInPicture(_ sender: Any?) {
+        tabCollectionViewModel.selectedTabViewModel?.tab.webView.togglePictureInPicture()
+    }
+
     func customKeyDown(with event: NSEvent) -> Bool {
         guard let locWindow = self.view.window,
               NSApplication.shared.keyWindow === locWindow else { return false }

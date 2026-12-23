@@ -409,6 +409,9 @@ struct UserText {
     static let mainMenuViewShowBookmarksShortcut = NSLocalizedString("Show Bookmarks Shortcut", comment: "Main Menu View item")
     static let mainMenuViewShowDownloadsShortcut = NSLocalizedString("Show Downloads Shortcut", comment: "Main Menu View item")
     static let mainMenuViewEnterFullScreen = NSLocalizedString("Enter Full Screen", comment: "Main Menu View item")
+    static let mainMenuViewTogglePictureInPicture = NSLocalizedString("main-menu.view.toggle-picture-in-picture",
+                                                                     value: "Toggle Picture in Picture",
+                                                                     comment: "View menu item to move a playing video into or out of a floating window")
     static let mainMenuViewActualSize = NSLocalizedString("Actual Size", comment: "Main Menu View item")
     static let mainMenuViewZoomIn = NSLocalizedString("Zoom In", comment: "Main Menu View item")
     static let mainMenuViewZoomOut = NSLocalizedString("Zoom Out", comment: "Main Menu View item")

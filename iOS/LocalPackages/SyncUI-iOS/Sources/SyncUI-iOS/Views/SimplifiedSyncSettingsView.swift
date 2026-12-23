@@ -63,7 +63,7 @@ public struct SimplifiedSyncSettingsView: View {
         .animation(.easeInOut(duration: 0.3), value: model.isSyncEnabled)
         .animation(.easeInOut(duration: 0.3), value: model.devices.isEmpty)
         .applyListStyle()
-        .accessibilityIdentifier("SyncSettings.List.Main")
+        .accessibilityIdentifier("Sync.Settings.List")
         .background(deviceActivityNavigationLink)
         .environmentObject(model)
         .onChange(of: model.isSyncEnabled) { isEnabled in
@@ -214,7 +214,7 @@ extension SimplifiedSyncSettingsView {
                     .background(Color(designSystemColor: .statusRed))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             })
-            .accessibilityIdentifier("SyncDevEnvironmentIndicator")
+            .accessibilityIdentifier("Sync.Environment.Development")
             .alert(isPresented: $isEnvironmentSwitcherInstructionsVisible) {
                 Alert(
                     title: Text("You're using Sync Development environment"),
@@ -275,7 +275,7 @@ extension SimplifiedSyncSettingsView {
             }
         }
         .disabled(!(model.isSyncEnabled || model.isAccountCreationAvailable))
-        .accessibilityIdentifier("SyncWithAnotherDeviceButton")
+        .accessibilityIdentifier("Sync.Account.ConnectAnotherDevice")
     }
 
     @ViewBuilder
@@ -293,7 +293,7 @@ extension SimplifiedSyncSettingsView {
                     disclosureChevron
                 }
             }
-            .accessibilityIdentifier("SyncRecoverSyncedDataButton")
+            .accessibilityIdentifier("Sync.Recovery.Start")
             .sheet(isPresented: $model.isRecoverSyncedDataSheetVisible, onDismiss: {
                 model.recoverSyncedDataSheetDidDismiss()
             }) {
@@ -480,7 +480,7 @@ extension SimplifiedSyncSettingsView {
                 }
             }
             .transition(.opacity)
-            .accessibilityIdentifier(device.isThisDevice ? "SyncDeviceRow.ThisDevice" : "device")
+            .accessibilityIdentifier(device.isThisDevice ? "Sync.Device.ThisDevice" : "device")
             .background(
                 NavigationLink(isActive: manageDeviceBinding(for: device)) {
                     ManageDeviceView(model: model, device: device)
@@ -620,7 +620,7 @@ extension SimplifiedSyncSettingsView {
             } label: {
                 Text(UserText.simplifiedTurnOffSyncButton)
             }
-            .accessibilityIdentifier("SyncTurnOffButton")
+            .accessibilityIdentifier("Sync.Settings.TurnOff")
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
     }

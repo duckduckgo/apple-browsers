@@ -228,7 +228,7 @@ struct TurnOffSyncSheetView: View {
                 Button(UserText.simplifiedDeleteServerDataConfirmAction, role: .destructive) {
                     model.turnOffSyncSheetDeleteServerDataConfirmed()
                 }
-                .accessibilityIdentifier("SyncDeleteServerDataConfirmButton")
+                .accessibilityIdentifier("Sync.Account.DeleteServerData.Confirm")
             } message: {
                 Text(UserText.simplifiedTurnOffSyncSheetDeleteMessage)
             }

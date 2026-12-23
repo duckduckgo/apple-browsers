@@ -38,7 +38,7 @@ public struct FaviconsFetcherOnboardingView: View {
                 Text(UserText.fetchFaviconsOnboardingTitle)
                     .daxTitle1()
                     .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("SyncFavicons.Title")
+                    .accessibilityIdentifier("Sync.Favicons.Title")
 
                 Text(UserText.fetchFaviconsOnboardingMessage)
                     .multilineTextAlignment(.center)
@@ -69,7 +69,7 @@ public struct FaviconsFetcherOnboardingView: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .frame(maxWidth: 360)
-                .accessibilityIdentifier("SyncFavicons.NotNow")
+                .accessibilityIdentifier("Sync.Favicons.NotNow")
             }
             .padding(.init(top: 24, leading: 24, bottom: 0, trailing: 24))
         }

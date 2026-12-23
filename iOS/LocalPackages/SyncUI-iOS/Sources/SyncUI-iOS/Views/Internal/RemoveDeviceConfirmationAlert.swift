@@ -29,7 +29,7 @@ struct RemoveDeviceConfirmationAlert: ViewModifier {
         content.alert(UserText.simplifiedRemoveDeviceConfirmTitle(deviceName), isPresented: $isPresented) {
             Button(UserText.cancelButton, role: .cancel) {}
             Button(UserText.simplifiedRemoveDeviceConfirmAction, role: .destructive, action: onConfirm)
-                .accessibilityIdentifier("SyncRemoveDeviceConfirmButton")
+                .accessibilityIdentifier("Sync.Device.Remove.Confirm")
         } message: {
             Text(UserText.simplifiedRemoveDeviceConfirmMessage(deviceName))
         }

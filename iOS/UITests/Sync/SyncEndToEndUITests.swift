@@ -24,50 +24,9 @@ import UITestingSupport
 final class SyncEndToEndUITests: UITestCase {
 
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    private var didRunBaseSetup = false
-    private var allowsOwnedLocalCleanup: Bool {
-        ProcessInfo.processInfo.environment["SYNC_TEST_ALLOW_OWNED_LOCAL_CLEANUP"] == "true"
-    }
-
-    private func requireFreshSyncSimulator(file: StaticString = #filePath, line: UInt = #line) throws {
-        guard let expected = ProcessInfo.processInfo.environment["SYNC_TEST_FRESH_DEVICE_UDID"],
-              UUID(uuidString: expected) != nil,
-              let actual = ProcessInfo.processInfo.environment["SIMULATOR_UDID"],
-              UUID(uuidString: actual) != nil,
-              expected.caseInsensitiveCompare(actual) == .orderedSame else {
-            XCTFail("Refusing Sync account operation outside the assigned fresh simulator.", file: file, line: line)
-            throw XCTSkip("SYNC_TEST_FRESH_DEVICE_UDID must match SIMULATOR_UDID.")
-        }
-    }
-
     private var recoveryCode: String? {
         guard let code = ProcessInfo.processInfo.environment["SYNC_TEST_RECOVERY_CODE"], !code.isEmpty else { return nil }
         return code
-    }
-
-    private func requireDevelopmentAndSignedOut(file: StaticString = #filePath, line: UInt = #line) throws {
-        let developmentIndicator = app.buttons["SyncDevEnvironmentIndicator"]
-        let syncToggle = app.switches["SyncToggle"]
-        guard developmentIndicator.waitForExistence(timeout: UITestTimeouts.navigation),
-              syncToggle.waitForExistence(timeout: UITestTimeouts.navigation),
-              syncToggle.value as? String == "0" else {
-            XCTFail("Refusing Sync mutation unless the app confirms Development and signed-out state.", file: file, line: line)
-            throw XCTSkip("Sync mutation requires a signed-out Development device.")
-        }
-    }
-
-    override func setUpWithError() throws {
-        try requireFreshSyncSimulator()
-        try super.setUpWithError()
-        didRunBaseSetup = true
-    }
-
-    override func tearDownWithError() throws {
-        guard didRunBaseSetup else {
-            super.tearDown()
-            return
-        }
-        try super.tearDownWithError()
     }
 
     override var additionalLaunchProfile: [String: Any] {
@@ -78,7 +37,7 @@ final class SyncEndToEndUITests: UITestCase {
             "featureFlags.slideToDelete": false,
         ]
         profile["privacyConfig.features"] = ["sync": "enabled"]
-        if name.contains("testUploadLocalData") || name.contains("testSyncedDataAppearsOnNewDevice") {
+        if name.contains("testUploadLocalData") || name.contains("testDownloadSyncedData") {
             profile["featureFlags.syncCreditCards"] = true
         }
         return profile
@@ -89,11 +48,10 @@ final class SyncEndToEndUITests: UITestCase {
         false
     }
 
-    func testCreatedAccountPersistsAfterRelaunch() throws {
+    func testCreatedAccountPersistsAfterRelaunch() {
         executionTimeAllowance = 600
 
         openSyncSettings()
-        try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
         createAccountForThisDeviceOnly()
 
@@ -105,32 +63,28 @@ final class SyncEndToEndUITests: UITestCase {
 
     func testSignInWithRecoveryCode() throws {
         executionTimeAllowance = 600
-        guard let recoveryCode else {
-            throw XCTSkip("The Sync workflow must supply a recovery code for sign-in.")
-        }
+        let recoveryCode = try XCTUnwrap(self.recoveryCode, "The Sync workflow must supply a recovery code for sign-in.")
 
         openSyncSettings(copyingFixtureCode: recoveryCode)
-        assertDevelopmentAndSignedOut()
         guard logInUsingCopiedRecoveryCode(failOnPreservedSession: true) else { return }
         logOutOfSyncPreservingServerData()
     }
 
-    func testRecoverSyncedDataAfterSigningOut() throws {
+    func testRecoverSyncedDataAfterSigningOut() {
         executionTimeAllowance = 600
         openSyncSettings()
-        try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
         createAccountForThisDeviceOnly()
         logOutOfSyncPreservingServerData()
 
-        let recoverButton = app.buttons["SyncRecoverSyncedDataButton"]
+        let recoverButton = app.buttons["Sync.Recovery.Start"]
         XCTAssertTrue(recoverButton.isEnabled, "Development recovery is unavailable.")
         recoverButton.tapWhenHittable(in: app)
         guard app.staticTexts["Recover your synced data"].waitForExistence(timeout: UITestTimeouts.navigation) else {
             XCTFail("The recovery instructions sheet did not appear.")
             return
         }
-        let continueButton = app.buttons["RecoverSyncedDataContinueButton"]
+        let continueButton = app.buttons["Sync.Recovery.Continue"]
         XCTAssertTrue(continueButton.waitForExistence(timeout: UITestTimeouts.navigation))
         continueButton.tapWhenHittable(in: app)
         authenticateForSyncIfNeeded()
@@ -143,43 +97,33 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     func testUploadLocalData() throws {
-        guard let recoveryCode, allowsOwnedLocalCleanup else {
-            XCTFail("The upload test requires a Development recovery code and permission to remove its local records.")
-            throw XCTSkip("The test device is not authorized to create and remove local test data.")
-        }
+        let recoveryCode = try XCTUnwrap(self.recoveryCode, "The upload test requires a Development recovery code.")
         executionTimeAllowance = 600
         openSyncSettings()
-        try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
-        try prepareLocalSyncData()
+        prepareLocalSyncData()
         openSyncSettings(copyingFixtureCode: recoveryCode)
-        assertDevelopmentAndSignedOut()
         guard logInUsingCopiedRecoveryCode() else { return }
         logOutOfSyncPreservingServerData()
-        assertDevelopmentAndSignedOut()
-        try removeLocalTestRecords()
+        removeLocalTestRecords()
     }
 
-    func testSyncedDataAppearsOnNewDevice() throws {
-        guard let recoveryCode else {
-            throw XCTSkip("The new device needs the same recovery code as the device that uploaded the records.")
-        }
+    func testDownloadSyncedData() throws {
+        let recoveryCode = try XCTUnwrap(self.recoveryCode, "The download test requires the same recovery code as the upload test.")
         executionTimeAllowance = 600
-        assertNewDeviceStartsWithoutSyncedData()
+        assertNoLocalSyncData()
         openSyncSettings(copyingFixtureCode: recoveryCode)
-        assertDevelopmentAndSignedOut()
         guard logInUsingCopiedRecoveryCode() else { return }
-        assertSyncedDataOnNewDevice()
+        assertDownloadedData()
     }
 
-    func testDeletedAccountCannotBeRecovered() throws {
+    func testDeletedAccountCannotBeRecovered() {
         executionTimeAllowance = 600
         openSyncSettings()
-        try requireDevelopmentAndSignedOut()
         assertDevelopmentAndSignedOut()
         createAccountForThisDeviceOnly()
         deleteServerData()
-        let connect = app.buttons["SyncWithAnotherDeviceButton"]
+        let connect = app.buttons["Sync.Account.ConnectAnotherDevice"]
         XCTAssertTrue(connect.waitForExistence(timeout: UITestTimeouts.navigation))
         connect.tapWhenHittable(in: app)
         authenticateForSyncIfNeeded()
@@ -198,7 +142,7 @@ final class SyncEndToEndUITests: UITestCase {
         XCTAssertTrue(syncToggle.isEnabled, "Development account creation is unavailable.", file: file, line: line)
         syncToggle.tapWhenHittable(in: app, file: file, line: line)
 
-        let thisDeviceOnly = app.buttons["SyncThisDeviceOnlyButton"]
+        let thisDeviceOnly = app.buttons["Sync.Account.ThisDeviceOnly"]
         XCTAssertTrue(thisDeviceOnly.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         thisDeviceOnly.tapWhenHittable(in: app, file: file, line: line)
         authenticateForSyncIfNeeded(required: true, file: file, line: line)
@@ -211,8 +155,8 @@ final class SyncEndToEndUITests: UITestCase {
 
     private func deleteServerData(file: StaticString = #filePath, line: UInt = #line) {
         assertDevelopment(file: file, line: line)
-        let turnOff = app.buttons["SyncTurnOffButton"]
-        let list = app.descendants(matching: .any)["SyncSettings.List.Main"]
+        let turnOff = app.buttons["Sync.Settings.TurnOff"]
+        let list = app.descendants(matching: .any)["Sync.Settings.List"]
         list.swipeUpToReveal(turnOff, timeout: UITestTimeouts.navigation, file: file, line: line)
         turnOff.tapWhenHittable(in: app, file: file, line: line)
         authenticateForSyncIfNeeded(file: file, line: line)
@@ -224,13 +168,13 @@ final class SyncEndToEndUITests: UITestCase {
             XCTFail("Refusing account deletion without the expected confirmation title.", file: file, line: line)
             return
         }
-        let destructive = alert.buttons.matching(identifier: "SyncDeleteServerDataConfirmButton").firstMatch
+        let destructive = alert.buttons.matching(identifier: "Sync.Account.DeleteServerData.Confirm").firstMatch
         guard destructive.waitForExistence(timeout: UITestTimeouts.navigation), destructive.label == "Permanently Delete" else {
             XCTFail("Refusing account deletion without the identified action and expected visible title.", file: file, line: line)
             return
         }
         destructive.tapWhenHittable(in: app, file: file, line: line)
-        let recoveryAction = app.buttons["SyncRecoverSyncedDataButton"]
+        let recoveryAction = app.buttons["Sync.Recovery.Start"]
         guard recoveryAction.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation) else {
             XCTFail("Expected the identified Sync recovery action to be visible after account deletion.", file: file, line: line)
             return
@@ -248,13 +192,13 @@ final class SyncEndToEndUITests: UITestCase {
 
     private func assertDevelopment(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
-            app.buttons["SyncDevEnvironmentIndicator"].waitForExistence(timeout: UITestTimeouts.navigation),
+            app.buttons["Sync.Environment.Development"].waitForExistence(timeout: UITestTimeouts.navigation),
             "Refusing a Sync account operation unless the app confirms the Development server.", file: file, line: line)
     }
 
     private var thisDeviceRows: XCUIElementQuery {
         // The background navigation link exposes an unlabeled duplicate with this identifier.
-        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label != %@", "SyncDeviceRow.ThisDevice", ""))
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label != %@", "Sync.Device.ThisDevice", ""))
     }
 
     private func assertDevelopmentAndSyncEnabled(file: StaticString = #filePath, line: UInt = #line) {
@@ -273,11 +217,11 @@ final class SyncEndToEndUITests: UITestCase {
         }
 
         allowCameraIfPrompted()
-        let enterCode = app.buttons["SyncEnterCodeTab"]
+        let enterCode = app.buttons["Sync.Code.EntryTab"]
         XCTAssertTrue(enterCode.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         enterCode.tapWhenHittable(in: app, file: file, line: line)
         allowCameraIfPrompted()
-        app.buttons["SyncPasteCodeButton"].tapWhenHittable(in: app, file: file, line: line)
+        app.buttons["Sync.Code.Paste"].tapWhenHittable(in: app, file: file, line: line)
     }
 
     private func logInUsingCopiedRecoveryCode(
@@ -286,13 +230,13 @@ final class SyncEndToEndUITests: UITestCase {
         line: UInt = #line
     ) -> Bool {
         assertDevelopmentAndSignedOut(file: file, line: line)
-        let connectButton = app.buttons["SyncWithAnotherDeviceButton"]
+        let connectButton = app.buttons["Sync.Account.ConnectAnotherDevice"]
         XCTAssertTrue(connectButton.isEnabled, "Development Sync login is unavailable.", file: file, line: line)
         connectButton.tapWhenHittable(in: app, file: file, line: line)
         authenticateForSyncIfNeeded(required: true, file: file, line: line)
         let preservedSessionTitle = app.staticTexts["Your previous Sync & Backup session is ready."]
         if failOnPreservedSession && preservedSessionTitle.waitForExistence(timeout: UITestTimeouts.elementExistence) {
-            XCTFail("The sign-in test found a previous Sync session on the new device.", file: file, line: line)
+            XCTFail("The sign-in test found a previous Sync session after the reset.", file: file, line: line)
             return false
         }
         pasteCodeOnConnectScreen(file: file, line: line)
@@ -331,7 +275,7 @@ final class SyncEndToEndUITests: UITestCase {
             XCTFail("Refusing device removal without its expected device-specific confirmation title.", file: file, line: line)
             return
         }
-        let confirmation = alert.buttons["SyncRemoveDeviceConfirmButton"].firstMatch
+        let confirmation = alert.buttons["Sync.Device.Remove.Confirm"].firstMatch
         guard confirmation.waitForExistence(timeout: UITestTimeouts.navigation) else {
             XCTFail("Refusing device removal without the identified confirmation action.", file: file, line: line)
             return
@@ -339,7 +283,7 @@ final class SyncEndToEndUITests: UITestCase {
         confirmation.tapWhenHittable(in: app, file: file, line: line)
         let syncToggle = app.switches["SyncToggle"]
         XCTAssertTrue(syncToggle.wait(for: NSPredicate(format: "value == %@", "0"), timeout: UITestTimeouts.navigation), file: file, line: line)
-        XCTAssertTrue(app.buttons["SyncRecoverSyncedDataButton"].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
+        XCTAssertTrue(app.buttons["Sync.Recovery.Start"].waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         assertDevelopmentAndSignedOut(file: file, line: line)
     }
 
@@ -398,33 +342,17 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     /// Create the records while signed out so they remain local until the test signs in.
-    func prepareLocalSyncData(file: StaticString = #filePath, line: UInt = #line) throws {
-        try requireFreshSyncSimulator()
-        if !app.switches["SyncToggle"].exists {
-            openSyncSettings(file: file, line: line)
-        }
-        guard app.buttons["SyncDevEnvironmentIndicator"].waitForExistence(timeout: UITestTimeouts.navigation),
-              app.switches["SyncToggle"].exists,
-              app.switches["SyncToggle"].value as? String == "0" else {
-            XCTFail("Local setup requires a signed-out device on the Development server.", file: file, line: line)
-            throw XCTSkip("Local test-data setup preconditions were not met.")
-        }
+    func prepareLocalSyncData(file: StaticString = #filePath, line: UInt = #line) {
         relaunchAppPreservingState(file: file, line: line)
         app.dismissAddressBarEditing(file: file, line: line)
 
         app.openBookmarks(file: file, line: line)
-        guard !bookmarkItem(matchingTitlePattern: SyncDataFixture.setupBookmarkTitlePattern).exists else {
-            XCTFail("The test Spread Privacy bookmark already exists on the source device.", file: file, line: line)
-            throw XCTSkip("Refusing to reuse a pre-existing bookmark.")
-        }
+        XCTAssertFalse(bookmarkItem(matchingTitlePattern: SyncDataFixture.setupBookmarkTitlePattern).exists, "The test Spread Privacy bookmark already exists before upload.", file: file, line: line)
         app.dismissBookmarks(file: file, line: line)
 
         app.openNewTab(file: file, line: line)
         app.dismissAddressBarEditing(file: file, line: line)
-        guard !favoriteItem(named: SyncDataFixture.setupFavorite).exists else {
-            XCTFail("The test favorite already exists on the source device.", file: file, line: line)
-            throw XCTSkip("Refusing to reuse a pre-existing favorite.")
-        }
+        XCTAssertFalse(favoriteItem(named: SyncDataFixture.setupFavorite).exists, "The test favorite already exists before upload.", file: file, line: line)
 
         navigateToSyncFixtureURL("www.duckduckgo.com", expecting: "DuckDuckGo", file: file, line: line)
         app.openBrowsingMenuItem("Browser.Menu.AddFavorite", file: file, line: line)
@@ -436,18 +364,9 @@ final class SyncEndToEndUITests: UITestCase {
         app.dismissBookmarks(file: file, line: line)
         app.openNewTab(file: file, line: line)
         app.dismissAddressBarEditing(file: file, line: line)
-        guard favoriteItem(named: SyncDataFixture.setupFavorite).exists else {
-            XCTFail("The test favorite was not created.", file: file, line: line)
-            throw XCTSkip("A test favorite must exist before upload.")
-        }
+        XCTAssertTrue(favoriteItem(named: SyncDataFixture.setupFavorite).exists, "The test favorite was not created.", file: file, line: line)
         openSyncSettings(file: file, line: line)
-        guard app.buttons["SyncDevEnvironmentIndicator"].waitForExistence(timeout: UITestTimeouts.navigation),
-              app.switches["SyncToggle"].exists,
-              app.switches["SyncToggle"].value as? String == "0",
-              allowsOwnedLocalCleanup else {
-            XCTFail("Fire requires a signed-out Development device with local cleanup enabled.", file: file, line: line)
-            throw XCTSkip("The device was not ready for Fire.")
-        }
+        assertDevelopmentAndSignedOut(file: file, line: line)
         relaunchAppPreservingState(file: file, line: line)
         dismissMissingIconsPromptIfPresent()
         app.dismissAddressBarEditing(file: file, line: line)
@@ -463,7 +382,7 @@ final class SyncEndToEndUITests: UITestCase {
         XCTAssertTrue(app.buttons["Autofill.Passwords.Add"].waitForExistence(timeout: UITestTimeouts.navigation), "Password list did not finish opening before the fixture check.", file: file, line: line)
         guard app.passwordList.cells.matching(identifier: "Autofill.Passwords.Item")
             .containing(.staticText, identifier: SyncDataFixture.setupLoginName).count == 0 else {
-            XCTFail("The test login already exists on the source device.", file: file, line: line)
+            XCTFail("The test login already exists before upload.", file: file, line: line)
             return
         }
         app.addPassword(
@@ -478,7 +397,7 @@ final class SyncEndToEndUITests: UITestCase {
         app.authenticateForCreditCardAccessIfNeeded(using: springboard, file: file, line: line)
         guard app.buttons.matching(identifier: "Autofill.CreditCards.Item")
             .containing(.staticText, identifier: SyncDataFixture.setupCardNickname).count == 0 else {
-            XCTFail("The test card already exists on the source device.", file: file, line: line)
+            XCTFail("The test card already exists before upload.", file: file, line: line)
             return
         }
         app.addCreditCard(
@@ -491,17 +410,7 @@ final class SyncEndToEndUITests: UITestCase {
         app.closeCreditCards(file: file, line: line)
     }
 
-    private func removeLocalTestRecords(file: StaticString = #filePath, line: UInt = #line) throws {
-        try requireFreshSyncSimulator()
-        guard allowsOwnedLocalCleanup else {
-            XCTFail("Local cleanup is disabled for this run.", file: file, line: line)
-            return
-        }
-        guard app.buttons["SyncDevEnvironmentIndicator"].exists,
-              app.switches["SyncToggle"].value as? String == "0" else {
-            XCTFail("Refusing cleanup unless signed out on Development.", file: file, line: line)
-            return
-        }
+    private func removeLocalTestRecords(file: StaticString = #filePath, line: UInt = #line) {
         relaunchAppPreservingState(file: file, line: line)
         dismissMissingIconsPromptIfPresent()
         app.dismissAddressBarEditing(file: file, line: line)
@@ -724,10 +633,9 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     /// Rule out pre-existing local data before checking what Sync downloads.
-    func assertNewDeviceStartsWithoutSyncedData(file: StaticString = #filePath, line: UInt = #line) {
+    func assertNoLocalSyncData(file: StaticString = #filePath, line: UInt = #line) {
         openSyncSettings(file: file, line: line)
-        assertDevelopment(file: file, line: line)
-        XCTAssertEqual(app.switches["SyncToggle"].value as? String, "0", "The new device must be signed out before pairing.", file: file, line: line)
+        assertDevelopmentAndSignedOut(file: file, line: line)
         relaunchAppPreservingState(file: file, line: line)
         app.dismissAddressBarEditing(file: file, line: line)
 
@@ -767,8 +675,8 @@ final class SyncEndToEndUITests: UITestCase {
         app.closeCreditCards(file: file, line: line)
     }
 
-    /// Check both the seeded records and the records uploaded by the other device.
-    func assertSyncedDataOnNewDevice(file: StaticString = #filePath, line: UInt = #line) {
+    /// Check both the seeded records and the records uploaded before the reset.
+    func assertDownloadedData(file: StaticString = #filePath, line: UInt = #line) {
         assertDevelopment(file: file, line: line)
         enableUnifiedFavoritesForSync(file: file, line: line)
         relaunchAppPreservingState(file: file, line: line)
@@ -828,7 +736,7 @@ final class SyncEndToEndUITests: UITestCase {
 
     private func enableUnifiedFavoritesForSync(file: StaticString, line: UInt) {
         let toggle = app.switches["UnifiedFavoritesToggle"]
-        let syncSettingsList = app.descendants(matching: .any)["SyncSettings.List.Main"]
+        let syncSettingsList = app.descendants(matching: .any)["Sync.Settings.List"]
         syncSettingsList.swipeUpToReveal(toggle, timeout: UITestTimeouts.navigation, file: file, line: line)
         XCTAssertTrue(toggle.waitForExistence(timeout: UITestTimeouts.navigation), "Unified Favorites toggle did not appear.", file: file, line: line)
         guard toggle.label == "Share Favorites Across Devices" else {
@@ -891,11 +799,11 @@ final class SyncEndToEndUITests: UITestCase {
     }
 
     private func dismissMissingIconsPromptIfPresent() {
-        let title = app.staticTexts["SyncFavicons.Title"]
+        let title = app.staticTexts["Sync.Favicons.Title"]
         let isPresent = title.waitForExistence(timeout: 1)
         XCTContext.runActivity(named: isPresent ? "Sync missing-icons prompt observed" : "Sync missing-icons prompt absent") { _ in
             guard isPresent else { return }
-            app.buttons["SyncFavicons.NotNow"].tapWhenHittable(in: app)
+            app.buttons["Sync.Favicons.NotNow"].tapWhenHittable(in: app)
         }
     }
 

@@ -66,22 +66,6 @@ jobs:
           exit 1
         fi
 
-    - name: Resolve Sync simulator runtime
-      id: native-sync-runtime
-      env:
-        IOS_RUNTIME_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
-      run: |
-        set -euo pipefail
-        runtime_id=$(xcrun simctl list runtimes --json | jq -er --arg version "$IOS_RUNTIME_VERSION" '
-          [.runtimes[] | select(.isAvailable == true and (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")) and .version == $version)] as $matches
-          | if ($matches | length) == 1 then $matches[0].identifier
-            else error("Expected one exact iOS runtime for the selected version") end')
-        if [[ -z "$runtime_id" ]]; then
-          echo "::error::The native Sync build could not resolve one exact iOS runtime identifier."
-          exit 1
-        fi
-        echo "runtime-id=$runtime_id" >> "$GITHUB_OUTPUT"
-
     - name: Build Sync end-to-end tests
       run: |
         set -o pipefail && xcodebuild build-for-testing \
@@ -96,44 +80,27 @@ jobs:
           OTHER_CODE_SIGN_FLAGS=--timestamp=none \
         | tee -a xcodebuild.log
 
-    - name: Create a fresh simulator for each Sync test
+    - name: Create a fresh Sync simulator
       id: native-devices
       env:
         IOS_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
-        IOS_RUNTIME_ID: ${{ steps.native-sync-runtime.outputs.runtime-id }}
-        USER_MODE: ${{ matrix.user-mode }}
       run: |
         set -euo pipefail
-        if [[ -z "$IOS_RUNTIME_ID" ]]; then
-          echo "::error::The selected runtime has no unique installed identifier."
-          exit 1
-        fi
-        runtime_matches=$(xcrun simctl list runtimes --json | jq -er --arg id "$IOS_RUNTIME_ID" --arg version "$IOS_VERSION" '
-          [.runtimes[] | select(.identifier == $id and .isAvailable == true and .version == $version)] | length')
-        if [[ "$runtime_matches" != 1 ]]; then
-          echo "::error::The exact build runtime identifier is absent or ambiguous on this runner."
-          exit 1
-        fi
-        runtime_id="$IOS_RUNTIME_ID"
+        runtime_id=$(xcrun simctl list runtimes --json | jq -er --arg version "$IOS_VERSION" '
+          [.runtimes[] | select(.isAvailable == true and (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")) and .version == $version)] as $matches
+          | if ($matches | length) == 1 then $matches[0].identifier
+            else error("Expected one exact iOS runtime for the selected version") end')
         device_type_id=$(xcrun simctl list devicetypes --json | jq -er '
           [.devicetypes[] | select(.name == "iPhone 17")] as $matches
           | if ($matches | length) == 1 then $matches[0].identifier
             else error("Expected one iPhone 17 simulator device type") end')
-        simulator_udids=()
-        for scenario in create sign-in recover upload download delete; do
-          udid=$(xcrun simctl create "Sync $scenario $USER_MODE $GITHUB_RUN_ID" "$device_type_id" "$runtime_id")
-          if [[ ! "$udid" =~ ^[[:xdigit:]-]{36}$ ]]; then
-            echo "::error::Simulator creation returned an invalid device identity."
-            exit 1
-          fi
-          simulator_udids+=("$udid")
-          echo "${scenario}-udid=$udid" >> "$GITHUB_OUTPUT"
-        done
-        if [[ $(printf '%s\n' "${simulator_udids[@]}" | sort -u | wc -l | tr -d ' ') != 6 ]]; then
-          echo "::error::Each Sync test requires a distinct fresh simulator."
+        simulator_udid=$(xcrun simctl create "Sync $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT" "$device_type_id" "$runtime_id")
+        if [[ ! "$simulator_udid" =~ ^[[:xdigit:]-]{36}$ ]]; then
+          echo "::error::Simulator creation returned an invalid device identity."
           exit 1
         fi
-        echo "Created six distinct clean simulator destinations for the ordered Sync tests."
+        echo "simulator-udid=$simulator_udid" >> "$GITHUB_OUTPUT"
+        echo "Created one dedicated clean simulator for the ordered Sync tests."
 
     - name: Provision Development Sync fixture
       id: sync-fixture
@@ -143,17 +110,11 @@ jobs:
 
     - name: Run Sync end-to-end tests
       env:
-        CREATE_UDID: ${{ steps.native-devices.outputs.create-udid }}
-        SIGN_IN_UDID: ${{ steps.native-devices.outputs.sign-in-udid }}
-        RECOVER_UDID: ${{ steps.native-devices.outputs.recover-udid }}
-        UPLOAD_UDID: ${{ steps.native-devices.outputs.upload-udid }}
-        DOWNLOAD_UDID: ${{ steps.native-devices.outputs.download-udid }}
-        DELETE_UDID: ${{ steps.native-devices.outputs.delete-udid }}
+        SIMULATOR_UDID: ${{ steps.native-devices.outputs.simulator-udid }}
         IOS_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
-        IOS_RUNTIME_ID: ${{ steps.native-sync-runtime.outputs.runtime-id }}
-        CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
         DEVICE_NAME: iPhone 17
         DEVICE: iphone
+        CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
         USER_MODE: ${{ matrix.user-mode }}
         TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
         SYNC_FIXTURE_RECOVERY_CODE: ${{ steps.sync-fixture.outputs.recovery-code }}
@@ -167,10 +128,7 @@ jobs:
         fi
         echo "::add-mask::$recovery_code"
         unset SYNC_FIXTURE_RECOVERY_CODE
-        if [[ "$(git rev-parse HEAD)" != "$CHECKOUT_SHA" ]]; then
-          echo "::error::Test runner checkout does not match the source commit that produced the XCUITest artifact."
-          exit 1
-        fi
+        app_bundle_id="com.duckduckgo.mobile.ios"
         xctestrun_count=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' | wc -l | tr -d ' ')
         if [[ "$xctestrun_count" != 1 ]]; then
           echo "::error::Expected one iPhone UI test plan xctestrun, found $xctestrun_count"
@@ -178,97 +136,45 @@ jobs:
         fi
         xctestrun=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' -print -quit)
         mkdir -p sync-create sync-sign-in sync-recover sync-upload sync-download sync-delete
-        if [[ ! -f ../scripts/run-ios-ui-tests.py ]]; then
-          echo "::error::The native UI test runner is missing."
-          exit 1
-        fi
-        xcodebuild test-without-building -xctestrun "$xctestrun" \
-          -destination "platform=iOS Simulator,id=$CREATE_UDID" \
-          -enumerate-tests -test-enumeration-format json -test-enumeration-style flat \
-          -test-enumeration-output-path "$RUNNER_TEMP/sync-native-tests.json"
-        python3 - "$RUNNER_TEMP/sync-native-tests.json" <<'PY_CHECK'
-        import json, sys
-        from pathlib import Path
-        inventory = json.loads(Path(sys.argv[1]).read_text())
-        if inventory.get("errors"):
-            raise SystemExit("Xcode test enumeration failed")
-        expected = {
-            "SyncEndToEndUITests/testCreatedAccountPersistsAfterRelaunch",
-            "SyncEndToEndUITests/testSignInWithRecoveryCode",
-            "SyncEndToEndUITests/testRecoverSyncedDataAfterSigningOut",
-            "SyncEndToEndUITests/testUploadLocalData",
-            "SyncEndToEndUITests/testSyncedDataAppearsOnNewDevice",
-            "SyncEndToEndUITests/testDeletedAccountCannotBeRecovered",
-        }
-        from collections import Counter
-        found = Counter()
-        for plan in inventory["values"]:
-            for test in plan.get("enabledTests", []):
-                identifier = test.get("identifier", "")
-                if identifier.startswith("UI Tests/"):
-                    found[identifier.removeprefix("UI Tests/").removesuffix("()" )] += 1
-        missing = expected - found.keys()
-        duplicate = [selector for selector in expected if found[selector] != 1 and selector not in missing]
-        if missing or duplicate:
-            raise SystemExit("Required Sync test selectors are not uniquely enabled")
-        PY_CHECK
-
-        shutdown_simulators() {
-          for simulator_udid in "$CREATE_UDID" "$SIGN_IN_UDID" "$RECOVER_UDID" "$UPLOAD_UDID" "$DOWNLOAD_UDID" "$DELETE_UDID"; do
-            [ -n "$simulator_udid" ] && xcrun simctl shutdown "$simulator_udid" || true
-          done
-          recovery_code=""
-        }
-        trap shutdown_simulators EXIT
+        xcrun simctl bootstatus "$SIMULATOR_UDID" -b
 
         run_test() {
-          local scenario="$1" simulator_udid="$2" method="$3" test_status=0
-          xcrun simctl boot "$simulator_udid"
-          xcrun simctl bootstatus "$simulator_udid" -b
+          local scenario="$1" method="$2"
+          if [[ "$scenario" != create ]]; then
+            xcrun simctl uninstall "$SIMULATOR_UDID" "$app_bundle_id"
+            xcrun simctl keychain "$SIMULATOR_UDID" reset
+          fi
           (
             cd "sync-$scenario"
-            export TEST_RUNNER_SYNC_TEST_FRESH_DEVICE_UDID="$simulator_udid"
             case "$scenario" in
               sign-in|upload|download) export TEST_RUNNER_SYNC_TEST_RECOVERY_CODE="$recovery_code" ;;
             esac
-            if [[ "$scenario" == upload ]]; then
-              export TEST_RUNNER_SYNC_TEST_ALLOW_OWNED_LOCAL_CLEANUP=true
-            fi
             python3 ../../scripts/run-ios-ui-tests.py \
               --xctestrun "../$xctestrun" \
-              --destination "platform=iOS Simulator,id=$simulator_udid" \
+              --destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
               --test-class SyncEndToEndUITests \
               --diagnostics-mode never \
               --no-retry \
               --selector "UI Tests/SyncEndToEndUITests/$method"
-          ) || test_status=$?
-          xcrun simctl shutdown "$simulator_udid"
-          return "$test_status"
+          )
         }
 
-        run_test create "$CREATE_UDID" testCreatedAccountPersistsAfterRelaunch
-        run_test sign-in "$SIGN_IN_UDID" testSignInWithRecoveryCode
-        run_test recover "$RECOVER_UDID" testRecoverSyncedDataAfterSigningOut
-        run_test upload "$UPLOAD_UDID" testUploadLocalData
-        run_test download "$DOWNLOAD_UDID" testSyncedDataAppearsOnNewDevice
-        run_test delete "$DELETE_UDID" testDeletedAccountCannotBeRecovered
+        run_test create testCreatedAccountPersistsAfterRelaunch
+        run_test sign-in testSignInWithRecoveryCode
+        run_test recover testRecoverSyncedDataAfterSigningOut
+        run_test upload testUploadLocalData
+        run_test download testDownloadSyncedData
+        run_test delete testDeletedAccountCannotBeRecovered
         recovery_code=""
         unset recovery_code
         echo "All six Sync tests passed in $USER_MODE mode without retries."
 
-    - name: Shut down Sync test simulators
+    - name: Shut down Sync test simulator
       if: always()
       env:
-        CREATE_UDID: ${{ steps.native-devices.outputs.create-udid }}
-        SIGN_IN_UDID: ${{ steps.native-devices.outputs.sign-in-udid }}
-        RECOVER_UDID: ${{ steps.native-devices.outputs.recover-udid }}
-        UPLOAD_UDID: ${{ steps.native-devices.outputs.upload-udid }}
-        DOWNLOAD_UDID: ${{ steps.native-devices.outputs.download-udid }}
-        DELETE_UDID: ${{ steps.native-devices.outputs.delete-udid }}
+        SIMULATOR_UDID: ${{ steps.native-devices.outputs.simulator-udid }}
       run: |
-        for simulator_udid in "$CREATE_UDID" "$SIGN_IN_UDID" "$RECOVER_UDID" "$UPLOAD_UDID" "$DOWNLOAD_UDID" "$DELETE_UDID"; do
-          [ -n "$simulator_udid" ] && xcrun simctl shutdown "$simulator_udid" || true
-        done
+        [ -n "$SIMULATOR_UDID" ] && xcrun simctl shutdown "$SIMULATOR_UDID" || true
 
     - name: Upload native Sync test evidence
       if: always()

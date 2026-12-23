@@ -134,7 +134,7 @@ struct EnterCodeTabView: View {
             }
         }
         .buttonStyle(PrimaryButtonStyle(compact: true, fullWidth: false))
-        .accessibilityIdentifier("SyncPasteCodeButton")
+        .accessibilityIdentifier("Sync.Code.Paste")
     }
 
     private enum Constants {

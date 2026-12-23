@@ -57,6 +57,11 @@ on:
         type: string
         required: false
         default: production
+      failure-task-name:
+        description: "What the Asana tasks for failed scheduled runs call the tests (e.g. 'Web Extension Smoke Tests')"
+        type: string
+        required: false
+        default: UI Tests
   schedule:
     - cron: '0 3 * * 1-5' # 3AM UTC offsetted to legacy to avoid action-junit-report@v4 bug
   push:
@@ -304,6 +309,8 @@ jobs:
           build_type="${{ needs.should-run-checks.outputs.build-type }}"
           # App Store only test case; its test plan is the default one of the App Store UI Tests schemes
           appstore_test_class="AppStoreSandboxUITests"
+          # Runs only on its own schedule, in macos_web_extension_smoke_tests.yml, or when asked for by name or label
+          web_extension_smoke_test_class="WebExtensionStoreSmokeTests"
           test_plan=""
 
           if [[ -n "$single_test_class" ]]; then
@@ -336,7 +343,7 @@ jobs:
             # change both together (for example, to find Swift Testing suites).
             test_names=$(grep -rh "class.*:.*UITestCase" UITests --include="*.swift" \
               | sed -E 's/^[^c]*class[[:space:]]+([A-Za-z0-9_]+)[[:space:]]*:.*/\1/' \
-              | grep -vx "$appstore_test_class" \
+              | grep -vx -e "$appstore_test_class" -e "$web_extension_smoke_test_class" \
               | sort -u \
               | tr '\n' ' ')
 
@@ -510,11 +517,11 @@ jobs:
       matrix:
         include:
           - leg: production
-            task-name: GH Workflow Failure - UI Tests
-            task-description: The UI Tests workflow has failed in production user mode.
+            task-name: GH Workflow Failure - ${{ inputs.failure-task-name || 'UI Tests' }}
+            task-description: The ${{ inputs.failure-task-name || 'UI Tests' }} workflow has failed in production user mode.
           - leg: internal
-            task-name: GH Workflow Failure - UI Tests (internal mode, advance warning)
-            task-description: The internal-mode UI Tests leg has failed. Advance warning for a feature still gated to internal users.
+            task-name: GH Workflow Failure - ${{ inputs.failure-task-name || 'UI Tests' }} (internal mode, advance warning)
+            task-description: The internal-mode ${{ inputs.failure-task-name || 'UI Tests' }} leg has failed. Advance warning for a feature still gated to internal users.
           - leg: appstore
             task-name: GH Workflow Failure - App Store UI Tests
             task-description: The App Store (sandboxed) UI Tests leg has failed.

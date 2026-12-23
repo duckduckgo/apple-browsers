@@ -1,0 +1,22 @@
+name: macOS - Web Extension Smoke Tests
+
+# Every night, installs the catalog's extensions from the Chrome Web Store, opens their popups and checks
+# the API compatibility log (WebExtensionStoreSmokeTests). It runs on its own, not with the other UI tests:
+# it depends on the Chrome Web Store and on extension updates we don't control, so a failure here should
+# not read as a regression in the app.
+# Both user modes run, because some catalog extensions are offered only to internal users.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 4 * * *' # 4:30 AM UTC, every day
+
+jobs:
+  smoke-tests:
+    name: Web Extension Smoke Tests
+    uses: ./.github/workflows/macos_ui_tests.yml
+    with:
+      single_test_class: WebExtensionStoreSmokeTests
+      user_modes: both
+      failure-task-name: Web Extension Smoke Tests
+    secrets: inherit

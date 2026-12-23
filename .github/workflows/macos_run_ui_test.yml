@@ -335,6 +335,11 @@ jobs:
     - name: Run UI Tests
       id: run-ui-tests
       working-directory: macOS
+      env:
+        # xcodebuild passes TEST_RUNNER_-prefixed variables to the test runner, without the prefix, only
+        # from its own environment. Given as a command-line argument, it is a build setting and the tests
+        # never see INTERNAL_USER_MODE.
+        TEST_RUNNER_INTERNAL_USER_MODE: ${{ inputs.user-mode == 'internal' && 'true' || 'false' }}
       run: |
         defaults write ${{ env.app-bundle-id }} moveToApplicationsFolderAlertSuppress 1
         test_plan_args=()
@@ -353,7 +358,6 @@ jobs:
           -test-repetition-relaunch-enabled YES \
           '-only-testing:UI Tests/${{ inputs.test }}' \
           ${{ env.extra-xcargs }} \
-          "TEST_RUNNER_INTERNAL_USER_MODE=${{ inputs.user-mode == 'internal' && 'true' || 'false' }}" \
         | tee -a xcodebuild.log \
         | tee ui-tests.log
 

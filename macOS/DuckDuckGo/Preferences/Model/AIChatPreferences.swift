@@ -481,6 +481,11 @@ final class AIChatPreferences: ObservableObject {
         NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .openSettings, behavior: .newTab(selected: true))
     }
 
+    @MainActor func openDuckAiSharedLinks() {
+        NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
+        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .sharedLinksSettings, behavior: .newTab(selected: true))
+    }
+
     private func subscribeToDuckAIChromeButtonsVisibilityChanges() {
         NotificationCenter.default.publisher(for: .duckAIChromeButtonsVisibilityChanged)
             .receive(on: DispatchQueue.main)

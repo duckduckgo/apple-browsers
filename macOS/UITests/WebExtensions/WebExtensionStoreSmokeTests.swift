@@ -69,7 +69,8 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         storeID: "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
         isInternalOnly: false,
         // Until the welcome tab it opens on install is completed, the toolbar button does nothing, as in Chrome.
-        hasPopupBeforeOnboarding: false
+        hasPopupBeforeOnboarding: false,
+        knownAPIGaps: ["missing permission:management"]
     )
     private static let lastPass = StoreExtension(name: "LastPass", storeID: "hdokiejnpimakedhajhdlcegeplioahd", isInternalOnly: false)
     private static let iCloudPasswords = StoreExtension(

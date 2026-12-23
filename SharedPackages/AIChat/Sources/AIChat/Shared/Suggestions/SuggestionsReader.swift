@@ -263,7 +263,12 @@ public final class SuggestionsReader: SuggestionsReading {
         }
         sharedContentScopeSource = (key, task)
         do {
-            return try await task.value
+            let source = try await task.value
+            // Generation returns an empty source when encoding fails; don't keep it, so the next setup tries again
+            if source.source.isEmpty, sharedContentScopeSource?.task == task {
+                sharedContentScopeSource = nil
+            }
+            return source
         } catch {
             if sharedContentScopeSource?.task == task {
                 sharedContentScopeSource = nil

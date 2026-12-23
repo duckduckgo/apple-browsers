@@ -11,6 +11,10 @@ from .env import APP, APP_DD, BUNDLE, HOME, KEY, ROOT, RUNNER_DD, SKILL, Failed,
 from .vt import vtrace
 from .web import SUMMARY_JS, Web
 
+# An existing install's ATB (install statistics), for install(install_statistics=True).
+STATISTICS_GROUP = "group.com.duckduckgo.statistics"
+STATISTICS_ATB_KEY, STATISTICS_ATB = "com.duckduckgo.statistics.atb.key", "v500-1"
+
 
 def parse_locator(s):
     """id=x | label="x" | role=button label="x" | text="x" | contains="x" | web:css=sel | web:text="x"; optional nth=<n>."""
@@ -302,11 +306,13 @@ class Device:
         return None if p.returncode else env.sha256(os.path.join(p.stdout.strip(), "DuckDuckGo"))
 
     @vtrace.traced("device", "install", attrs=lambda self, fresh, **_: dict(stage="install", fresh=fresh))
-    def install(self, fresh, onboarding=False):
+    def install(self, fresh, onboarding=False, install_statistics=False):
         """Install this worktree's build. Every install skips onboarding (isOnboardingCompleted=true) unless
         `onboarding`. Then a fresh install deletes the key, so the app decides from its own state as it does for users,
         and a relaunch leaves it alone. `simctl spawn defaults` writes outside the app's container, so an uninstall
-        keeps it."""
+        keeps it. `install_statistics` (fresh only) writes an ATB into the statistics app group before the first launch,
+        so the app starts as an install that already has install statistics (an existing user); an uninstall removes the
+        group, so a plain fresh install never has one."""
         if not os.path.exists(APP):
             raise Failed(f"no app build at {APP}: run `build --app-only`")
         run(["xcrun", "simctl", "terminate", self.udid, BUNDLE])
@@ -323,6 +329,13 @@ class Device:
             writes.append(("isOnboardingCompleted", "-string", "true"))
         for k, t, v in writes:
             run(["xcrun", "simctl", "spawn", self.udid, "defaults", "write", BUNDLE, k, t, v], check=True)
+        if fresh and install_statistics:
+            p = run(["xcrun", "simctl", "get_app_container", self.udid, BUNDLE, STATISTICS_GROUP])
+            if p.returncode:
+                raise Failed("no statistics app group to write install statistics to", stderr=p.stderr.strip())
+            prefs = os.path.join(p.stdout.strip(), "Library/Preferences", STATISTICS_GROUP)
+            run(["xcrun", "simctl", "spawn", self.udid, "defaults", "write", prefs, STATISTICS_ATB_KEY, "-string",
+                 STATISTICS_ATB], check=True)
         if fresh and onboarding:   # fails harmlessly when the key isn't there
             run(["xcrun", "simctl", "spawn", self.udid, "defaults", "delete", BUNDLE, "isOnboardingCompleted"])
 
@@ -334,7 +347,8 @@ class Device:
             return dict(ok=False, reason=(p.stdout[-200:] + p.stderr[-200:]).strip())
 
     @vtrace.traced("device", "launch", attrs=lambda self, fresh=False, **_: dict(stage="launch", fresh=fresh))
-    def launch(self, fresh=False, flags=None, language=None, profile=None, onboarding=False):
+    def launch(self, fresh=False, flags=None, language=None, profile=None, onboarding=False, install_statistics=False,
+               locked=False):
         """Install this worktree's build if it changed, start the runner, launch, and wait for a real ready signal.
 
         `flags` pins remote feature flags for this launch ({"newTabPageRedesign": True}) on top of env.PINNED_FLAGS, so
@@ -342,6 +356,8 @@ class Device:
         "locale": "fr_FR"}) replaces env.LANGUAGE, the en-US the text locators assume. `profile` is a proof's PROFILE:
         more launch profile keys (settings, tabs, Duck.ai options), for a fresh install. `onboarding`: the proof starts on
         onboarding, so a fresh install doesn't skip it and the launch doesn't wait for the address bar.
+        `install_statistics`: a fresh install starts with an ATB, as an existing user's does (see install).
+        `locked`: App Lock covers the browser until the proof unlocks it, so the launch doesn't wait for the address bar.
         """
         t0 = time.time()
         flags = {**env.PINNED_FLAGS, **(flags or {})}
@@ -352,9 +368,11 @@ class Device:
         for sim in self._all():
             if sim["state"] == "Booted" and sim["udid"] != self.udid:
                 run(["xcrun", "simctl", "terminate", sim["udid"], BUNDLE])
+        # Our own app suspended in the background (after `home`) keeps the port but doesn't answer: stop it first.
+        run(["xcrun", "simctl", "terminate", self.udid, BUNDLE])
         if env.port_listening(self.web_port, "::1") and not self.web.ready_now():
             raise Failed(f"port {self.web_port} is taken by an app outside this simulator; refusing to drive it")
-        self.install(fresh=fresh, onboarding=onboarding)
+        self.install(fresh=fresh, onboarding=onboarding, install_statistics=install_statistics)
         started = self.driver.start()
         if started:
             env.update_state(lambda st: st.setdefault("devices", {}).setdefault(self.device, {}).setdefault("started", []).append(
@@ -390,7 +408,7 @@ class Device:
                          "profiles", profile=launch_args)
         config_url = flat_profile(profile).get("privacyConfigURL")
         override = self.config_override(since, config_url) if config_url else None
-        if not onboarding:   # onboarding covers the browser; the proof waits for its own first screen
+        if not (onboarding or locked):   # either covers the browser; the proof waits for its own first screen
             self.driver.wait({"id": "searchEntry"}, "exists", 20)
         ident = self.identity()
         if not ident.get("ok"):
@@ -454,14 +472,40 @@ class Device:
         from .driver import APP_FOREGROUND
         return self.driver.state() == APP_FOREGROUND
 
-    def reset(self, flags=None, language=None, profile=None, onboarding=False):
+    def reset(self, flags=None, language=None, profile=None, onboarding=False, install_statistics=False):
         """Known state: reinstall (clears app data, per-site permissions and pixel frequency state), launch, one blank tab,
         or the proof's PROFILE; onboarding showing instead when `onboarding`."""
-        return self.launch(fresh=True, flags=flags, language=language, profile=profile, onboarding=onboarding)
+        return self.launch(fresh=True, flags=flags, language=language, profile=profile, onboarding=onboarding,
+                           install_statistics=install_statistics)
 
     def terminate(self):
         self.driver.terminate()
         return {}
+
+    def home(self):
+        return self.driver.home()
+
+    def activate(self):
+        return self.driver.activate()
+
+    def open_link(self, url):
+        p = run(["xcrun", "simctl", "openurl", self.udid, url])
+        if p.returncode:
+            raise Failed(f"simctl openurl failed: {(p.stderr or '').strip()[-200:]}")
+        # iOS may ask "Open in “DuckDuckGo”?" (a SpringBoard prompt); not every link does.
+        # SpringBoard ignores a tap while the prompt animates in, so press again when it stays up.
+        prompted = False
+        for last in (False, False, True):
+            try:
+                self.driver.alert("accept", "Open", 2 if prompted else 10)
+                return dict(prompted=True)
+            except Failed as e:
+                code = ((e.extra or {}).get("runner") or {}).get("code")
+                if code == "NOT_FOUND":
+                    return dict(prompted=prompted)
+                if code != "ALERT_STILL_SHOWN" or last:
+                    raise
+                prompted = True
 
     def doctor(self):
         checks = []

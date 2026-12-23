@@ -60,11 +60,10 @@ final class TabDragAndDropManager {
         return false
     }
 
-    func gatherGroupedTabsIfNeeded() {
+    func gatherGroupedTabs() {
         guard let sourceUnit,
               !sourceUnit.groupedTabIDs.isEmpty,
-              let tabCollectionViewModel = sourceUnit.tabCollectionViewModel,
-              destinationUnit?.tabCollectionViewModel === tabCollectionViewModel else { return }
+              let tabCollectionViewModel = sourceUnit.tabCollectionViewModel else { return }
 
         tabCollectionViewModel.gatherTabs(withIDs: sourceUnit.groupedTabIDs, around: sourceUnit.index.item)
     }

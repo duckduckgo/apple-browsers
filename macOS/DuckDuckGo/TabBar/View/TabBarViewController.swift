@@ -180,6 +180,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private var multiSelectionCancellable: AnyCancellable?
     private var groupDragImage: GroupDragImage?
     private var dragStartPoint: NSPoint = .zero
+    private var dragStartIndex: TabIndex?
     private var mouseDownCancellable: AnyCancellable?
     private var touchDragHandlers = [TabBarTouchDragHandler]()
     private var cancellables = Set<AnyCancellable>()
@@ -2473,9 +2474,38 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
     }
 
-    private func moveToNewWindow(groupedTabIDs ids: [TabIdentifier], draggedIndex: Int, droppingPoint: NSPoint) {
+    private func isWholeWindow(_ ids: [TabIdentifier]) -> Bool {
         let hasPinnedTabs = tabCollectionViewModel.pinnedTabsCollection?.tabs.isEmpty == false
-        guard hasPinnedTabs || ids.count < tabCollectionViewModel.tabCollection.tabs.count else {
+        return !hasPinnedTabs && ids.count >= tabCollectionViewModel.tabCollection.tabs.count
+    }
+
+    private func opensNewWindow(droppedAt screenPoint: NSPoint) -> Bool {
+        guard let frame = view.window?.convertToScreen(view.convert(view.bounds, to: nil)) else { return false }
+        return TabDrop.opensNewWindow(droppedAt: screenPoint, outside: frame, pastEdges: [.maxY])
+    }
+
+    private func gatherGroupIfItStaysInWindow(droppedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        guard let sourceUnit = tabDragAndDropManager.sourceUnit,
+              sourceUnit.tabCollectionViewModel === tabCollectionViewModel,
+              !sourceUnit.groupedTabIDs.isEmpty else { return }
+
+        let isDroppedInBar = operation == .private && tabDragAndDropManager.destinationUnit?.tabCollectionViewModel === tabCollectionViewModel
+        let leavesWindow: Bool
+        if tabCollectionViewModel.isBurner {
+            leavesWindow = false
+        } else if operation == .private {
+            leavesWindow = !isDroppedInBar
+        } else {
+            leavesWindow = opensNewWindow(droppedAt: screenPoint) && !isWholeWindow(sourceUnit.groupedTabIDs)
+        }
+        guard !leavesWindow, isDroppedInBar || sourceUnit.index != dragStartIndex else { return }
+
+        collectionView.visibleItems().forEach { ($0 as? TabBarViewItem)?.endHover() }
+        tabDragAndDropManager.gatherGroupedTabs()
+    }
+
+    private func moveToNewWindow(groupedTabIDs ids: [TabIdentifier], draggedIndex: Int, droppingPoint: NSPoint) {
+        guard !isWholeWindow(ids) else {
             if let window = view.window, !window.styleMask.contains(.fullScreen) {
                 window.setFrameOrigin(NSPoint(x: window.frame.minX + droppingPoint.x - dragStartPoint.x,
                                               y: window.frame.minY + droppingPoint.y - dragStartPoint.y))
@@ -3384,6 +3414,7 @@ extension TabBarViewController: NSCollectionViewDelegate {
 
         collapsesMultiSelectionOnMouseUp = false
         dragStartPoint = screenPoint
+        dragStartIndex = tabIndex
         let groupedTabIDs = groupedTabIDs(forDraggingTabAt: tabIndex)
         tabDragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: tabIndex, groupedTabIDs: groupedTabIDs)
         if !groupedTabIDs.isEmpty {
@@ -3462,12 +3493,7 @@ extension TabBarViewController: NSCollectionViewDelegate {
         groupDragImage = nil
         multiSelectedTabIDs = []
 
-        if case .private = operation {
-            if tabDragAndDropManager.sourceUnit?.groupedTabIDs.isEmpty == false {
-                self.collectionView.visibleItems().forEach { ($0 as? TabBarViewItem)?.endHover() }
-            }
-            tabDragAndDropManager.gatherGroupedTabsIfNeeded()
-        }
+        gatherGroupIfItStaysInWindow(droppedAt: screenPoint, operation: operation)
 
         // Don't allow drag and drop from Burner Window
         guard !tabCollectionViewModel.burnerMode.isBurner else { return }

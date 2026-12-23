@@ -93,7 +93,7 @@ final class TabDragAndDropManagerTests: XCTestCase {
         let manager = TabDragAndDropManager()
         manager.setSource(tabCollectionViewModel: viewModel, index: .unpinned(4), groupedTabIDs: [ids[0], ids[2], ids[3]])
         manager.setDestination(tabCollectionViewModel: viewModel, index: .unpinned(5))
-        manager.gatherGroupedTabsIfNeeded()
+        manager.gatherGroupedTabs()
 
         XCTAssertEqual(viewModel.tabCollection.tabs.map(\.uuid), [ids[1], ids[4], ids[0], ids[2], ids[3]])
         XCTAssertEqual(viewModel.selectionIndex, .unpinned(3))

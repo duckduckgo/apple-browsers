@@ -50,9 +50,9 @@ struct UTIFooterItem: Equatable, Identifiable {
     enum ID: Int, CaseIterable {
         case termsConsent
         case attachmentError
-        case longPressAttachmentFailure
         case outOfUsage
         case attachmentPrivacy
+        case longPressAttachmentFailure
         case promptTooLong
         case voiceUnavailable
         case sharedFilesNotAttached

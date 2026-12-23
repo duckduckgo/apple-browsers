@@ -305,9 +305,13 @@ final class UTIFooterController {
     }
 
     /// A temporary error: nothing was attached, so it ends on its own and the newest failure restarts the time.
-    /// It never replaces a required notice: it stacks under it instead, like the attachment error slot.
+    /// It never replaces a required notice: it stacks under one, and it does not show when two fill the footer.
     /// The time starts once the error is on screen, so it does not run out while hidden.
     func showLongPressAttachmentFailure(_ message: String) {
+        guard requiredNoticeCount() < 2 else {
+            clearLongPressAttachmentFailure()
+            return
+        }
         longPressAttachmentFailureHide?.cancel()
         longPressAttachmentFailureHide = nil
         if longPressAttachmentFailure != message {
@@ -573,7 +577,16 @@ final class UTIFooterController {
         return appendingAttachmentError(to: stackingLongPressAttachmentFailure(in: items))
     }
 
+    /// The footer shows at most two required notices.
+    private func requiredNoticeCount() -> Int {
+        applicableMessages().filter { item in
+            guard item.id != .longPressAttachmentFailure, case .required = item.type else { return false }
+            return true
+        }.count
+    }
+
     /// The long-press failure stacks under a required notice instead of being hidden by it.
+    /// It sorts after every required notice, so it is the one that drops when the footer is full.
     private func stackingLongPressAttachmentFailure(in items: [UTIFooterItem]) -> [UTIFooterItem] {
         guard items.contains(where: { if case .required = $0.type { true } else { false } }) else { return items }
         return items.map { item in

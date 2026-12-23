@@ -544,6 +544,24 @@ def has_outdated_english(swift_file: str, key: str, string_files: Dict[str, List
     return False
 
 
+def has_pinned_english(swift_file: str, key: str, string_files: Dict[str, List[str]]) -> bool:
+    """Whether a String Catalog a call's string belongs in marks the English of a call that gives its own as
+    "translated" or "needs_review". Xcode then never updates that English from the code. Manual entries and plurals
+    are meant to keep the catalog's English. False when the catalogs the string belongs in can't be read."""
+    current_content, _ = get_file_contents(swift_file)
+    targets = file_targets(swift_file)
+    for call in key_calls(current_content, key):
+        if call_value(call) is None or not targets:
+            continue
+        for path in call_catalogs(call, targets, string_files) or []:
+            entry = current_catalog(path).get('strings', {}).get(key) or {}
+            english = entry.get('localizations', {}).get('en', {})
+            if entry.get('extractionState') != 'manual' and 'substitutions' not in english and \
+                    english.get('stringUnit', {}).get('state') in ('translated', 'needs_review'):
+                return True
+    return False
+
+
 def has_live_entry(key: str, path: str) -> bool:
     """Whether a String Catalog has the key in an entry that isn't stale, so it's exported for translation."""
     entry = current_catalog(path).get('strings', {}).get(key)
@@ -632,20 +650,21 @@ def has_any_nslocalized_string_changes(platform: str) -> bool:
 
     return False
 
-def verify_string_changes(platform: str) -> Tuple[List[str], List[str], List[str]]:
+def verify_string_changes(platform: str) -> Tuple[List[str], List[str], List[str], List[str]]:
     """
     Verify that NSLocalizedString calls have been extracted to string files.
 
     Returns:
-        Tuple of (missing_new_keys, missing_modified_keys, app_bundle_keys)
+        Tuple of (missing_new_keys, missing_modified_keys, app_bundle_keys, pinned_keys)
         Each is a list of strings in format "file_path::key". app_bundle_keys are the changed keys a package reads
         from the app's bundle, which only a warning reports, since which apps' catalogs need them isn't checked.
+        pinned_keys are the changed keys whose English Xcode can't update from the code.
     """
     paths = get_search_paths(platform)
     changed_swift_files = get_changed_files(['.swift'], paths)
 
     if not changed_swift_files:
-        return [], [], []
+        return [], [], [], []
 
     has_changes = False
     files_with_changes = []
@@ -655,7 +674,7 @@ def verify_string_changes(platform: str) -> Tuple[List[str], List[str], List[str
             files_with_changes.append(swift_file)
 
     if not has_changes:
-        return [], [], []
+        return [], [], [], []
 
     print(f"   Found {len(files_with_changes)} file(s) with NSLocalizedString changes:")
     for swift_file in files_with_changes:
@@ -666,6 +685,7 @@ def verify_string_changes(platform: str) -> Tuple[List[str], List[str], List[str
     missing_new_keys = []
     missing_modified_keys = []
     app_bundle_keys = []
+    pinned_keys = []
 
     changed_string_files_cache: Dict[str, bool] = {}
     for swift_file in files_with_changes:
@@ -673,6 +693,8 @@ def verify_string_changes(platform: str) -> Tuple[List[str], List[str], List[str
         new_keys, modified_keys = get_changed_nslocalized_string_keys(swift_file)
         app_bundle_keys += [f"{swift_file}::{key}" for key in sorted(new_keys | modified_keys)
                             if reads_app_bundle(swift_file, key)]
+        pinned_keys += [f"{swift_file}::{key}" for key in sorted(new_keys | modified_keys)
+                        if has_pinned_english(swift_file, key, string_files)]
 
         for key in new_keys:
             string_file = find_key_in_string_files(key, string_files)
@@ -701,7 +723,7 @@ def verify_string_changes(platform: str) -> Tuple[List[str], List[str], List[str
                 else:
                     missing_modified_keys.append(f"{swift_file}::{key}")
 
-    return missing_new_keys, missing_modified_keys, app_bundle_keys
+    return missing_new_keys, missing_modified_keys, app_bundle_keys, pinned_keys
 
 
 def keys_by_file_lines(items: List[str]) -> List[str]:
@@ -739,7 +761,7 @@ def main():
 
     print()
 
-    missing_new_keys, missing_modified_keys, app_bundle_keys = verify_string_changes(args.platform)
+    missing_new_keys, missing_modified_keys, app_bundle_keys, pinned_keys = verify_string_changes(args.platform)
 
     if app_bundle_keys:
         print("\n⚠️  Package strings read from the app's bundle:")
@@ -747,7 +769,7 @@ def main():
         print("   Each app or extension that runs this code reads these from its own catalog, which this check "
               "doesn't verify. Add them to those catalogs, or read them from the package with bundle: .module.")
 
-    if not missing_new_keys and not missing_modified_keys:
+    if not missing_new_keys and not missing_modified_keys and not pinned_keys:
         print("\n✅ All NSLocalizedString calls have been extracted to string files")
         sys.exit(0)
 
@@ -761,6 +783,11 @@ def main():
     if missing_modified_keys:
         lines.append("\n❌ Modified strings not updated in string files:")
         lines.extend(keys_by_file_lines(missing_modified_keys))
+
+    if pinned_keys:
+        lines.append("\n❌ Strings whose English Xcode can't update from the code:")
+        lines.extend(keys_by_file_lines(pinned_keys))
+        lines.append("   Their String Catalog entries mark English as \"translated\" or \"needs_review\". Change that state to \"new\".")
 
     lines.append("\n💡 Please build the app and commit the corresponding string files.")
 

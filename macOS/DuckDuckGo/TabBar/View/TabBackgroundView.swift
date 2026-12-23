@@ -75,7 +75,7 @@ final class TabBackgroundView: NSView {
     var multiSelectionColor: NSColor? {
         didSet {
             multiSelectionView.backgroundColor = multiSelectionColor
-            multiSelectionView.isHidden = multiSelectionColor == nil
+            refreshMultiSelectionVisibility()
         }
     }
 
@@ -181,6 +181,11 @@ extension TabBackgroundView {
         applyStateChange(state, entering: false, animated: animateExit)
         applyStateChange(newState, entering: true, animated: animated)
         state = newState
+        refreshMultiSelectionVisibility()
+    }
+
+    private func refreshMultiSelectionVisibility() {
+        multiSelectionView.isHidden = multiSelectionColor == nil || state == .selected
     }
 
     private func shouldSkipExitAnimation(from oldState: TabBackgroundState, to newState: TabBackgroundState) -> Bool {

@@ -555,7 +555,7 @@ final class TabBarItemCellView: NSView {
     var isMultiSelected = false
 
     func refreshMultiSelectionColor(theme: ThemeStyleProviding) {
-        backgroundView.multiSelectionColor = isMultiSelected ? theme.palette.accentPrimary.withAlphaComponent(0.3) : nil
+        backgroundView.multiSelectionColor = isMultiSelected ? theme.palette.accentAltPrimary : nil
     }
 
     func refreshStateIfNeeded(isSelected: Bool, isDragged: Bool, isMouseOver: Bool) {

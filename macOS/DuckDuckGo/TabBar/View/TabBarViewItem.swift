@@ -1040,29 +1040,27 @@ final class TabBarViewItem: NSCollectionViewItem {
         }
     }
 
-    /// Dims the tab while another tab of its group is dragged.
-    func beginDraggingInGroup() {
-        isDragged = true
-        cell.refreshStateIfNeeded(isSelected: isSelected, isDragged: isDragged, isMouseOver: isMouseOver)
-        view.wantsLayer = true
-        // The collection view resets `alphaValue` when it moves an item, so the tab is dimmed with a mask.
-        let mask = CALayer()
-        mask.backgroundColor = NSColor.black.withAlphaComponent(0.4).cgColor
-        mask.frame = view.bounds.insetBy(dx: -20, dy: -20)
-        view.layer?.mask = mask
+    var isDraggedAlong = false {
+        didSet {
+            guard isDraggedAlong != oldValue else { return }
+            isDragged = isDraggedAlong
+            cell.refreshStateIfNeeded(isSelected: isSelected, isDragged: isDragged, isMouseOver: isMouseOver)
+            view.wantsLayer = true
+            view.layer?.mask = isDraggedAlong ? Self.makeDimmingMask() : nil
+        }
     }
 
-    func endDraggingInGroup() {
-        view.layer?.mask = nil
-        isDragged = false
-        cell.refreshStateIfNeeded(isSelected: isSelected, isDragged: isDragged, isMouseOver: isMouseOver)
+    private static func makeDimmingMask() -> CALayer {
+        let mask = CALayer()
+        mask.backgroundColor = NSColor.black.withAlphaComponent(0.4).cgColor
+        mask.frame = NSRect(x: -100, y: -100, width: 2000, height: 300)
+        return mask
     }
 
     func endHover() {
         cell.mouseOverView.isMouseOver = false
     }
 
-    /// Part of a multiple selection. `isSelected` is only true for the active tab.
     var isMultiSelected = false {
         didSet {
             guard isMultiSelected != oldValue else { return }

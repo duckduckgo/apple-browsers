@@ -739,7 +739,7 @@ final class TabCollectionViewModel: NSObject {
         moveTab(at: .unpinned(fromIndex), to: otherViewModel, at: .unpinned(toIndex))
     }
 
-    func moveTab(at fromIndex: TabIndex, to otherViewModel: TabCollectionViewModel, at toIndex: TabIndex) {
+    func moveTab(at fromIndex: TabIndex, to otherViewModel: TabCollectionViewModel, at toIndex: TabIndex, selected: Bool = true) {
         assert(self !== otherViewModel)
         guard changesEnabled else { return }
 
@@ -762,29 +762,46 @@ final class TabCollectionViewModel: NSObject {
         didRemoveTab(movedTab, at: fromIndex, withParent: parentTab)
 
         // Notify the delegate before updating selection — see `insert(_:at:selected:)`.
-        otherViewModel.delegate?.tabCollectionViewModelDidInsert(otherViewModel, at: toIndex, selected: true)
-        otherViewModel.selectWithoutResettingState(at: toIndex)
+        otherViewModel.delegate?.tabCollectionViewModelDidInsert(otherViewModel, at: toIndex, selected: selected)
+        if selected {
+            otherViewModel.selectWithoutResettingState(at: toIndex)
+        } else if let selectionIndex = otherViewModel.selectionIndex, selectionIndex.isInSameSection(as: toIndex), selectionIndex >= toIndex {
+            otherViewModel.selectWithoutResettingState(at: selectionIndex.isPinnedTab ? .pinned(selectionIndex.item + 1) : .unpinned(selectionIndex.item + 1))
+        }
 
         if case .loaded(let tab) = movedTab, let oldWebExtensionIndex {
             notifyWebExtensionTabMoved(tab, from: oldWebExtensionIndex)
         }
     }
 
-    /// Moves unpinned tabs to another window, keeping the order of `ids`, and leaves the selected one of them selected there.
     func moveTabs(withIDs ids: [TabIdentifier], to otherViewModel: TabCollectionViewModel, at toIndex: Int) {
-        let selectedID = selectedTabViewModel?.uuid
-        var insertionIndex = toIndex
-        for id in ids {
-            guard let index = tabCollection.tabs.firstIndex(where: { $0.uuid == id }) else { continue }
-            moveTab(at: index, to: otherViewModel, at: insertionIndex)
-            insertionIndex += 1
+        guard changesEnabled else { return }
+
+        func move(_ id: TabIdentifier, to index: Int, selected: Bool) {
+            guard let oldIndex = tabCollection.tabs.firstIndex(where: { $0.uuid == id }) else { return }
+            moveTab(at: .unpinned(oldIndex), to: otherViewModel, at: .unpinned(index), selected: selected)
         }
-        if let selectedID, let index = otherViewModel.tabCollection.tabs.firstIndex(where: { $0.uuid == selectedID }) {
-            otherViewModel.select(at: .unpinned(index))
+
+        let ids = ids.filter { id in tabCollection.tabs.contains { $0.uuid == id } }
+        let selectedID = selectedTabViewModel?.uuid
+        for (offset, id) in ids.filter({ $0 != selectedID }).enumerated() {
+            move(id, to: toIndex + offset, selected: false)
+        }
+        if let selectedID, let offset = ids.firstIndex(of: selectedID) {
+            move(selectedID, to: toIndex + offset, selected: true)
         }
     }
 
-    /// Makes the unpinned tabs in `ids` contiguous, in that order, around the one at `anchorIndex`.
+    func selectNearestTab(notIn ids: [TabIdentifier]) {
+        guard case .unpinned(let selected) = selectionIndex else { return }
+        let candidates = tabCollection.tabs.indices.filter { !ids.contains(tabCollection.tabs[$0].uuid) }
+        if let index = candidates.first(where: { $0 > selected }) ?? candidates.last {
+            select(at: .unpinned(index))
+        } else if let pinnedTabs = pinnedTabsCollection?.tabs, !pinnedTabs.isEmpty {
+            select(at: .pinned(pinnedTabs.count - 1))
+        }
+    }
+
     func gatherTabs(withIDs ids: [TabIdentifier], around anchorIndex: Int) {
         let tabs = tabCollection.tabs
         guard changesEnabled, let anchor = tabs[safe: anchorIndex], ids.contains(anchor.uuid) else { return }

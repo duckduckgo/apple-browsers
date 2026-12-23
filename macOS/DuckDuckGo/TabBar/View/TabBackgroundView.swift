@@ -72,7 +72,6 @@ final class TabBackgroundView: NSView {
         }
     }
 
-    /// Marks the tab as part of a multiple selection, over the active tab's shape too. `nil` hides the mark.
     var multiSelectionColor: NSColor? {
         didSet {
             multiSelectionView.backgroundColor = multiSelectionColor

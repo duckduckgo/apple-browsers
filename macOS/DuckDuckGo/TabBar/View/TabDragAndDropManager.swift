@@ -25,7 +25,6 @@ final class TabDragAndDropManager {
     struct Unit {
         weak var tabCollectionViewModel: TabCollectionViewModel?
         var index: TabIndex
-        /// Every tab dragged together, in tab order and including the one at `index`. Empty when dragging a single tab.
         var groupedTabIDs: [TabIdentifier] = []
     }
 
@@ -61,7 +60,6 @@ final class TabDragAndDropManager {
         return false
     }
 
-    /// Only the grabbed tab follows the pointer within a window; the rest of its group joins it on drop.
     func gatherGroupedTabsIfNeeded() {
         guard let sourceUnit,
               !sourceUnit.groupedTabIDs.isEmpty,

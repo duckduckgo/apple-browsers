@@ -58,11 +58,8 @@ open class TabBarCollectionView: NSCollectionView {
     /// We account for extra room in `TabBarItemView`, as the leading + trailing Ramp(s) are rendered beyond its bounds
     var horizontalScrollInset: CGFloat = 0
 
-    /// Whether a mouse down changes the multiple selection instead of selecting the item.
     var shouldChangeMultiSelection: ((IndexPath, NSEvent) -> Bool)?
-    /// Called on mouse up, or when the mouse down turns into a drag of the clicked item.
     var changeMultiSelection: ((IndexPath, NSEvent, _ isDragging: Bool) -> Void)?
-    /// Called when a click on an item ends without a drag.
     var didClickItem: (() -> Void)?
     var didMoveDrag: ((NSDraggingSession, NSPoint) -> Void)?
 
@@ -79,13 +76,11 @@ open class TabBarCollectionView: NSCollectionView {
         if shouldChangeMultiSelection?(indexPath, event) == true {
             let isDragging = waitForDrag(from: event)
             changeMultiSelection?(indexPath, event, isDragging)
-            // Without the modifiers, NSCollectionView starts the drag as it does for a plain mouse down.
             guard isDragging, let plainEvent = event.withoutModifierFlags() else { return }
             event = plainEvent
         }
 
         super.mouseDown(with: event)
-        // NSCollectionView may track the mouse itself until the button is released, and then `mouseUp` isn't called.
         if NSEvent.pressedMouseButtons & 1 == 0 {
             didClickItem?()
         }
@@ -101,12 +96,10 @@ open class TabBarCollectionView: NSCollectionView {
         didMoveDrag?(session, screenPoint)
     }
 
-    /// Held modifiers would otherwise narrow the drag's operations, and tab bars only accept `.private`.
     open override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool {
         true
     }
 
-    /// Tracks the mouse until it's released (false) or moves far enough to be a drag (true).
     private func waitForDrag(from mouseDown: NSEvent) -> Bool {
         let start = mouseDown.locationInWindow
         while let event = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {

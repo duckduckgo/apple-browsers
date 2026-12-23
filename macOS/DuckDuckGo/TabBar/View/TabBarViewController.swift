@@ -177,7 +177,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private var selectionIndexCancellable: AnyCancellable?
     private var collapsesMultiSelectionOnMouseUp = false
-    private var tabsLiftedWithDraggedTab: [TabBarViewItem] = []
+    private var multiSelectionCancellable: AnyCancellable?
     private var groupDragImage: GroupDragImage?
     private var dragStartPoint: NSPoint = .zero
     private var mouseDownCancellable: AnyCancellable?
@@ -788,7 +788,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             if self?.isHiddenForTabSidebar == false {
                 self?.reloadSelection()
                 self?.adjustStandardTabPosition()
-                self?.clearMultiSelectionIfActiveTabLeftIt()
             }
             self?.updateDuckAIChromeSegmentedControlState()
         }
@@ -2218,10 +2217,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         windowDraggingViewLeadingConstraint.constant = leadingSpace
     }
 
-    // MARK: - Multiple Selection
-
-    /// The active tab and the tabs added to it with Cmd-click or Shift-click. Empty when only the active tab is selected.
-    /// Kept apart from `NSCollectionView.selectionIndexPaths`, which holds only the active tab.
     private var multiSelectedTabIDs: Set<TabIdentifier> = [] {
         didSet {
             for item in collectionView.visibleItems() {
@@ -2231,12 +2226,24 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
     }
 
+    private var tabIDsDraggedAlong: Set<TabIdentifier> = [] {
+        didSet {
+            for item in collectionView.visibleItems() {
+                guard let item = item as? TabBarViewItem else { continue }
+                item.isDraggedAlong = isDraggedAlong(item)
+            }
+        }
+    }
+
+    private func isDraggedAlong(_ item: TabBarViewItem) -> Bool {
+        item.tabViewModel.map { tabIDsDraggedAlong.contains($0.uuid) } ?? false
+    }
+
     private func isMultiSelected(_ item: TabBarViewItem) -> Bool {
         item.tabViewModel.map { multiSelectedTabIDs.contains($0.uuid) } ?? false
     }
 
     private func setupMultiSelection() {
-        // shortcut: horizontal unpinned tabs only, add the pinned tabs and the tab sidebar when this ships
         guard let collectionView = collectionView else { return }
         collectionView.shouldChangeMultiSelection = { [weak self] indexPath, event in
             self?.shouldChangeMultiSelection(forMouseDownAt: indexPath.item, modifierFlags: event.modifierFlags) ?? false
@@ -2245,13 +2252,37 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             self?.changeMultiSelection(withClickAt: indexPath.item, isRange: event.modifierFlags.contains(.shift), isDragging: isDragging)
         }
         collectionView.didClickItem = { [weak self] in
-            // A click inside the selection only collapses it on mouse up, because it may start a drag instead.
             guard let self, collapsesMultiSelectionOnMouseUp else { return }
             multiSelectedTabIDs = []
         }
         collectionView.didMoveDrag = { [weak self] session, screenPoint in
             self?.updateGroupDragImage(in: session, at: screenPoint)
         }
+
+        multiSelectionCancellable = Publishers.Merge3(tabCollectionViewModel.$selectionIndex.map { _ in },
+                                                      tabCollectionViewModel.tabCollection.$tabs.map { _ in },
+                                                      featureFlagger.updatesPublisher)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                self?.reconcileMultiSelection()
+            }
+    }
+
+    private func reconcileMultiSelection() {
+        guard !multiSelectedTabIDs.isEmpty else { return }
+        let reconciled = Self.reconciledMultiSelection(multiSelectedTabIDs,
+                                                       tabIDs: tabCollectionViewModel.tabCollection.tabs.map(\.uuid),
+                                                       activeTabID: tabCollectionViewModel.selectedTabViewModel?.uuid,
+                                                       isFeatureOn: featureFlagger.isFeatureOn(.tabMultiSelection))
+        if reconciled != multiSelectedTabIDs {
+            multiSelectedTabIDs = reconciled
+        }
+    }
+
+    static func reconciledMultiSelection(_ selection: Set<TabIdentifier>, tabIDs: [TabIdentifier], activeTabID: TabIdentifier?, isFeatureOn: Bool) -> Set<TabIdentifier> {
+        let remaining = selection.intersection(tabIDs)
+        guard isFeatureOn, remaining.count > 1, let activeTabID, remaining.contains(activeTabID) else { return [] }
+        return remaining
     }
 
     private func shouldChangeMultiSelection(forMouseDownAt index: Int, modifierFlags: NSEvent.ModifierFlags) -> Bool {
@@ -2280,7 +2311,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
         var selection = multiSelectedTabIDs
         if isDragging, selection.contains(clickedID) {
-            // Dragging a selected tab takes the selection along instead of removing the tab from it.
             return
         } else if isRange {
             selection = Set(tabs[min(activeIndex, index)...max(activeIndex, index)].map(\.uuid))
@@ -2291,17 +2321,10 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         multiSelectedTabIDs = selection.count > 1 ? selection : []
     }
 
-    private func clearMultiSelectionIfActiveTabLeftIt() {
-        guard !multiSelectedTabIDs.isEmpty,
-              let activeID = tabCollectionViewModel.selectedTabViewModel?.uuid,
-              !multiSelectedTabIDs.contains(activeID) else { return }
-        multiSelectedTabIDs = []
-    }
-
-    /// The tabs to drag with the one at `index`, in tab order. Empty when it's dragged alone.
     private func groupedTabIDs(forDraggingTabAt index: TabIndex) -> [TabIdentifier] {
         let tabs = tabCollectionViewModel.tabCollection.tabs
-        guard case .unpinned(let item) = index,
+        guard featureFlagger.isFeatureOn(.tabMultiSelection),
+              case .unpinned(let item) = index,
               let draggedID = tabs[safe: item]?.uuid,
               multiSelectedTabIDs.contains(draggedID) else { return [] }
         let ids = tabs.map(\.uuid).filter(multiSelectedTabIDs.contains)
@@ -2315,29 +2338,23 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     }
 
     private enum GroupDragMetrics {
-        // macOS scales down drag images wider than about 200 pt once they leave the bar.
         static let cardWidth: CGFloat = 176
         static let maxCardHeight: CGFloat = 120
         static let cornerRadius: CGFloat = 8
         static let badgeHeight: CGFloat = 22
         static let badgePadding: CGFloat = 7
-        /// How far the badge sticks out of the image's top right corner.
         static let badgeOverhang: CGFloat = 8
         static let faviconSize: CGFloat = 16
         static let padding: CGFloat = 12
         static let pointerInset: CGFloat = 16
     }
 
-    /// Shows the number of tabs on the dragged tab, which turns into its preview outside tab bars, and dims the group's other tabs in the bar.
     private func showGroup(_ ids: [TabIdentifier], in session: NSDraggingSession, draggedFrom indexPath: IndexPath, at screenPoint: NSPoint) {
         guard let draggedItem = collectionView.item(at: indexPath),
               let window = view.window,
               let draggedTab = tabCollectionViewModel.tabBarViewModel(at: .unpinned(indexPath.item)) else { return }
 
-        tabsLiftedWithDraggedTab = collectionView.visibleItems()
-            .compactMap { $0 as? TabBarViewItem }
-            .filter { $0 !== draggedItem && isMultiSelected($0) }
-        tabsLiftedWithDraggedTab.forEach { $0.beginDraggingInGroup() }
+        tabIDsDraggedAlong = Set(ids).subtracting([draggedTab.uuid])
 
         let badge = groupDragBadge(tabCount: ids.count)
         let card = groupDragPreview(for: draggedTab)
@@ -2433,7 +2450,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
                 backgroundColor.setFill()
                 card.fill()
                 if let snapshot {
-                    // A page taller than the card shows its top.
                     let visibleHeight = card.height / snapshotScale
                     snapshot.draw(in: card,
                                   from: NSRect(x: 0, y: snapshot.size.height - visibleHeight, width: snapshot.size.width, height: visibleHeight),
@@ -2460,15 +2476,15 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private func moveToNewWindow(groupedTabIDs ids: [TabIdentifier], draggedIndex: Int, droppingPoint: NSPoint) {
         let hasPinnedTabs = tabCollectionViewModel.pinnedTabsCollection?.tabs.isEmpty == false
         guard hasPinnedTabs || ids.count < tabCollectionViewModel.tabCollection.tabs.count else {
-            // A new window would hold the same tabs as this one, so move this one instead.
             if let window = view.window, !window.styleMask.contains(.fullScreen) {
                 window.setFrameOrigin(NSPoint(x: window.frame.minX + droppingPoint.x - dragStartPoint.x,
                                               y: window.frame.minY + droppingPoint.y - dragStartPoint.y))
             }
             return
         }
-        guard let draggedID = tabCollectionViewModel.tabCollection.tabs[safe: draggedIndex]?.uuid,
-              let newWindow = moveToNewWindow(unpinnedIndex: draggedIndex, droppingPoint: droppingPoint, burner: tabCollectionViewModel.isBurner),
+        guard let draggedID = tabCollectionViewModel.tabCollection.tabs[safe: draggedIndex]?.uuid else { return }
+        tabCollectionViewModel.selectNearestTab(notIn: ids)
+        guard let newWindow = moveToNewWindow(unpinnedIndex: draggedIndex, droppingPoint: droppingPoint, burner: tabCollectionViewModel.isBurner),
               let newViewModel = (newWindow.windowController as? MainWindowController)?.mainViewController.tabCollectionViewModel,
               let position = ids.firstIndex(of: draggedID) else { return }
 
@@ -3304,6 +3320,7 @@ extension TabBarViewController: NSCollectionViewDataSource {
         tabBarViewItem.isBurner = tabCollectionViewModel.isBurner
         tabBarViewItem.subscribe(to: viewModel)
         tabBarViewItem.isMultiSelected = tabIndex.isUnpinnedTab && isMultiSelected(tabBarViewItem)
+        tabBarViewItem.isDraggedAlong = tabIndex.isUnpinnedTab && isDraggedAlong(tabBarViewItem)
 
         if let pinnedTabsCollectionView, pinnedTabsCollectionView == collectionView {
             tabBarViewItem.isLeftToSelected = pinnedTabsCollectionView.isLastItemInSection(indexPath: indexPath) && shouldHideLastPinnedSeparator
@@ -3441,14 +3458,12 @@ extension TabBarViewController: NSCollectionViewDelegate {
         // dropping a tab, dropping of url handled in collectionView:acceptDrop:
         guard TabDrop.carriesTab(session.draggingPasteboard) else { return }
 
-        tabsLiftedWithDraggedTab.forEach { $0.endDraggingInGroup() }
-        tabsLiftedWithDraggedTab = []
+        tabIDsDraggedAlong = []
         groupDragImage = nil
         multiSelectedTabIDs = []
 
         if case .private = operation {
             if tabDragAndDropManager.sourceUnit?.groupedTabIDs.isEmpty == false {
-                // Gathering reloads the bar, which may reuse a hovered item for another tab.
                 self.collectionView.visibleItems().forEach { ($0 as? TabBarViewItem)?.endHover() }
             }
             tabDragAndDropManager.gatherGroupedTabsIfNeeded()

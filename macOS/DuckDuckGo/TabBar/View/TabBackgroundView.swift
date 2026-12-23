@@ -46,6 +46,7 @@ final class TabBackgroundView: NSView {
 
     private let backgroundShapeView = TabBackgroundShapeView()
     private let overlayView = ColorView(frame: .zero)
+    private let multiSelectionView = ColorView(frame: .zero)
 
     // MARK: - State
 
@@ -71,6 +72,14 @@ final class TabBackgroundView: NSView {
         }
     }
 
+    /// Marks the tab as part of a multiple selection, over the active tab's shape too. `nil` hides the mark.
+    var multiSelectionColor: NSColor? {
+        didSet {
+            multiSelectionView.backgroundColor = multiSelectionColor
+            multiSelectionView.isHidden = multiSelectionColor == nil
+        }
+    }
+
     /// False draws a plain rounded rect, for the vertical tab sidebar.
     var displaysRamps: Bool {
         get {
@@ -91,6 +100,7 @@ final class TabBackgroundView: NSView {
 
         addSubview(overlayView)
         addSubview(backgroundShapeView)
+        addSubview(multiSelectionView)
         setupView()
     }
 
@@ -120,6 +130,8 @@ private extension TabBackgroundView {
         backgroundShapeView.tabCornerRadius = Metrics.tabCornerRadius
 
         overlayView.cornerRadius = Metrics.overlayCornerRadius
+        multiSelectionView.cornerRadius = Metrics.overlayCornerRadius
+        multiSelectionView.isHidden = true
 
         // By default, both Background + Overlay will not be visible
         backgroundShapeView.alphaValue = .zero
@@ -152,6 +164,7 @@ private extension TabBackgroundView {
         if overlayView.frame != overlayFrame {
             overlayView.frame = overlayFrame
         }
+        multiSelectionView.frame = overlayFrame
     }
 }
 

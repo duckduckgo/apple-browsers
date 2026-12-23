@@ -770,6 +770,45 @@ final class TabCollectionViewModel: NSObject {
         }
     }
 
+    /// Moves unpinned tabs to another window, keeping the order of `ids`, and leaves the selected one of them selected there.
+    func moveTabs(withIDs ids: [TabIdentifier], to otherViewModel: TabCollectionViewModel, at toIndex: Int) {
+        let selectedID = selectedTabViewModel?.uuid
+        var insertionIndex = toIndex
+        for id in ids {
+            guard let index = tabCollection.tabs.firstIndex(where: { $0.uuid == id }) else { continue }
+            moveTab(at: index, to: otherViewModel, at: insertionIndex)
+            insertionIndex += 1
+        }
+        if let selectedID, let index = otherViewModel.tabCollection.tabs.firstIndex(where: { $0.uuid == selectedID }) {
+            otherViewModel.select(at: .unpinned(index))
+        }
+    }
+
+    /// Makes the unpinned tabs in `ids` contiguous, in that order, around the one at `anchorIndex`.
+    func gatherTabs(withIDs ids: [TabIdentifier], around anchorIndex: Int) {
+        let tabs = tabCollection.tabs
+        guard changesEnabled, let anchor = tabs[safe: anchorIndex], ids.contains(anchor.uuid) else { return }
+
+        let group = ids.compactMap { id in tabs.first { $0.uuid == id } }
+        let newOrder = tabs[..<anchorIndex].filter { !ids.contains($0.uuid) } + group + tabs[anchorIndex...].filter { !ids.contains($0.uuid) }
+        guard newOrder != tabs else { return }
+
+        let selectedID = selectedTabViewModel?.uuid
+        let oldWebExtensionIndexes = group.map { tab in
+            tabs.firstIndex(of: tab).flatMap { webExtensionIndex(for: .unpinned($0)) }
+        }
+
+        tabCollection.reorderTabs(newOrder)
+        if let index = newOrder.firstIndex(where: { $0.uuid == selectedID }) {
+            selectWithoutResettingState(at: .unpinned(index))
+        }
+        delegate?.tabCollectionViewModelDidMultipleChanges(self)
+
+        for case (.loaded(let tab), let oldIndex?) in zip(group, oldWebExtensionIndexes) where webExtensionIndex(of: tab) != oldIndex {
+            notifyWebExtensionTabMoved(tab, from: oldIndex)
+        }
+    }
+
     func removeAllTabs(except exceptionIndex: Int? = nil, forceChange: Bool = false) {
         guard changesEnabled || forceChange else { return }
 

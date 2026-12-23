@@ -552,6 +552,12 @@ final class TabBarItemCellView: NSView {
         faviconView.startSpinnerIfNeeded(isLoading: isLoading, url: url, error: error)
     }
 
+    var isMultiSelected = false
+
+    func refreshMultiSelectionColor(theme: ThemeStyleProviding) {
+        backgroundView.multiSelectionColor = isMultiSelected ? theme.palette.accentPrimary.withAlphaComponent(0.3) : nil
+    }
+
     func refreshStateIfNeeded(isSelected: Bool, isDragged: Bool, isMouseOver: Bool) {
         // Don't animate when switching Tabs via Keyboard Shortcuts
         let animated = NSApp.currentEvent?.isMouse ?? true
@@ -567,6 +573,7 @@ extension TabBarItemCellView: ThemeUpdateListening {
 
         backgroundView.backgroundColor = colorsProvider.navigationBackgroundColor
         backgroundView.overlayColor = tabStyleProvider.hoverTabColor
+        refreshMultiSelectionColor(theme: theme)
         rightSeparatorView.backgroundColor = tabStyleProvider.separatorColor
     }
 }
@@ -1030,6 +1037,37 @@ final class TabBarViewItem: NSCollectionViewItem {
     private var isDragged = false {
         didSet {
             updateSubviews()
+        }
+    }
+
+    /// Dims the tab while another tab of its group is dragged.
+    func beginDraggingInGroup() {
+        isDragged = true
+        cell.refreshStateIfNeeded(isSelected: isSelected, isDragged: isDragged, isMouseOver: isMouseOver)
+        view.wantsLayer = true
+        // The collection view resets `alphaValue` when it moves an item, so the tab is dimmed with a mask.
+        let mask = CALayer()
+        mask.backgroundColor = NSColor.black.withAlphaComponent(0.4).cgColor
+        mask.frame = view.bounds.insetBy(dx: -20, dy: -20)
+        view.layer?.mask = mask
+    }
+
+    func endDraggingInGroup() {
+        view.layer?.mask = nil
+        isDragged = false
+        cell.refreshStateIfNeeded(isSelected: isSelected, isDragged: isDragged, isMouseOver: isMouseOver)
+    }
+
+    func endHover() {
+        cell.mouseOverView.isMouseOver = false
+    }
+
+    /// Part of a multiple selection. `isSelected` is only true for the active tab.
+    var isMultiSelected = false {
+        didSet {
+            guard isMultiSelected != oldValue else { return }
+            cell.isMultiSelected = isMultiSelected
+            cell.refreshMultiSelectionColor(theme: theme)
         }
     }
 

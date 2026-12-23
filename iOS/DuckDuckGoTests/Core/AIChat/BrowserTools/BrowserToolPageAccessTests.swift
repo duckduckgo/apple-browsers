@@ -28,7 +28,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
     func testSuccessfulReadReleasesReservationAndSubscriptions() async {
         let fixture = BrowserToolPageFixture()
         let result = await fixture.read()
-        XCTAssertEqual(result?.content, "body")
+        XCTAssertEqual(try? result.get().content, "body")
         XCTAssertEqual(fixture.acquisitions, 1)
         XCTAssertEqual(fixture.releases, 1)
         XCTAssertEqual(fixture.subscriptions, 0)
@@ -40,7 +40,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
             fixture.hasPage = missingState
             fixture.hasState = false
             let result = await fixture.read()
-            XCTAssertNil(result)
+            XCTAssertEqual(result, .failure(.unavailableBecause(.suspended)))
             XCTAssertEqual(fixture.releases, 1)
             XCTAssertEqual(fixture.collections, 0)
         }
@@ -50,7 +50,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
         let fixture = BrowserToolPageFixture()
         fixture.canAcquire = false
         let result = await fixture.read()
-        XCTAssertNil(result)
+        XCTAssertEqual(result, .failure(.unavailable))
         XCTAssertEqual(fixture.collections, 0)
         XCTAssertEqual(fixture.releases, 0)
     }
@@ -61,7 +61,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
         fixture.loading = true
         fixture.isInitialRequestPending = true
         let result = await fixture.read(timeout: 0.01)
-        XCTAssertNil(result)
+        XCTAssertEqual(result, .failure(.unavailableBecause(.pageTimeout)))
         XCTAssertEqual(fixture.collections, 0)
         XCTAssertEqual(fixture.releases, 1)
         XCTAssertEqual(fixture.subscriptions, 0)
@@ -88,8 +88,8 @@ final class BrowserToolPageAccessTests: XCTestCase {
                 fixture.changes.send(())
             }
             let result = await fixture.read()
-            XCTAssertEqual(result?.content, "redirected")
-            XCTAssertEqual(result?.url, finalURL.absoluteString)
+            XCTAssertEqual(try? result.get().content, "redirected")
+            XCTAssertEqual(try? result.get().url, finalURL.absoluteString)
             XCTAssertEqual(fixture.acquisitions, 1)
             XCTAssertEqual(fixture.collections, 1)
             XCTAssertEqual(fixture.releases, 1)
@@ -117,7 +117,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
         fixture.loaded = true
         fixture.changes.send(())
         let result = await task.value
-        XCTAssertEqual(result?.content, "body")
+        XCTAssertEqual(try? result.get().content, "body")
         XCTAssertEqual(fixture.collections, 1)
         XCTAssertEqual(fixture.releases, 1)
         XCTAssertEqual(fixture.subscriptions, 0)
@@ -134,7 +134,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
             await fulfillment(of: [loading], timeout: 1)
             fixture.invalidate(change)
             let result = await task.value
-            XCTAssertNil(result, "\(change)")
+            XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)), "\(change)")
             XCTAssertEqual(fixture.collections, 0, "\(change)")
             XCTAssertEqual(fixture.releases, 1, "\(change)")
             XCTAssertEqual(fixture.subscriptions, 0, "\(change)")
@@ -152,7 +152,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
         await fulfillment(of: [loading], timeout: 1)
         task.cancel()
         let result = await task.value
-        XCTAssertNil(result)
+        XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)))
         XCTAssertEqual(fixture.collections, 0)
         XCTAssertEqual(fixture.releases, 1)
         XCTAssertEqual(fixture.subscriptions, 0)
@@ -164,7 +164,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
         let task = Task { await fixture.read(timeout: 0.05) }
         await fulfillment(of: [fixture.started], timeout: 1)
         let result = await task.value
-        XCTAssertNil(result)
+        XCTAssertEqual(result, .failure(.unavailableBecause(.pageTimeout)))
         XCTAssertEqual(fixture.releases, 1)
         XCTAssertEqual(fixture.subscriptions, 0)
         fixture.continuation?.resume(returning: .collected(fixture.context))
@@ -180,7 +180,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
             await fulfillment(of: [fixture.started], timeout: 1)
             fixture.invalidate(change)
             let result = await task.value
-            XCTAssertNil(result, "\(change)")
+            XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)), "\(change)")
             await fulfillment(of: [fixture.cancelled], timeout: 1)
             XCTAssertEqual(fixture.releases, 1, "\(change)")
             XCTAssertEqual(fixture.subscriptions, 0, "\(change)")
@@ -196,7 +196,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
         await fulfillment(of: [fixture.started], timeout: 1)
         task.cancel()
         let result = await task.value
-        XCTAssertNil(result)
+        XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)))
         await fulfillment(of: [fixture.cancelled], timeout: 1)
         XCTAssertEqual(fixture.releases, 1)
         XCTAssertEqual(fixture.subscriptions, 0)
@@ -209,7 +209,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
         await fulfillment(of: [fixture.started], timeout: 1)
         fixture.scope.revoke()
         let result = await task.value
-        XCTAssertNil(result)
+        XCTAssertEqual(result, .failure(.unavailableBecause(.pageUnreadable)))
         XCTAssertEqual(fixture.releases, 1)
         XCTAssertEqual(fixture.subscriptions, 0)
         fixture.continuation?.resume(returning: .collected(fixture.context))
@@ -222,30 +222,55 @@ final class BrowserToolPageAccessTests: XCTestCase {
         let fixture = BrowserToolPageFixture()
         fixture.terminated = true
         let result = await fixture.read()
-        XCTAssertNil(result)
+        XCTAssertEqual(result, .failure(.unavailableBecause(.suspended)))
         XCTAssertEqual(fixture.collections, 0)
         XCTAssertEqual(fixture.releases, 1)
     }
 
     func testWrongURLMetadataOnlyAndUnattachableResultsAreRejected() async {
-        for context in [
-            AIChatPageContextData(title: "t", favicon: [], url: "https://other.example", content: "body", truncated: false, fullContentLength: 4),
-            AIChatPageContextData(title: "t", favicon: [], url: "https://target.example", content: "", truncated: false, fullContentLength: 0),
-            AIChatPageContextData(title: "t", favicon: [], url: "https://target.example", content: "body", truncated: false, fullContentLength: 4, attachable: false)
+        for (context, reason) in [
+            (AIChatPageContextData(title: "t", favicon: [], url: "https://other.example", content: "body", truncated: false, fullContentLength: 4),
+             BrowserToolUnavailableReason.pageUnreadable),
+            (AIChatPageContextData(title: "t", favicon: [], url: "https://target.example", content: "", truncated: false, fullContentLength: 0),
+             .pageUnreadable),
+            (AIChatPageContextData(title: "t", favicon: [], url: "https://target.example", content: "body", truncated: false, fullContentLength: 4,
+                                   attachable: false), .excludedPage)
         ] {
             let fixture = BrowserToolPageFixture()
             fixture.context = context
             let result = await fixture.read()
-            XCTAssertNil(result)
+            XCTAssertEqual(result, .failure(.unavailableBecause(reason)))
             XCTAssertEqual(fixture.releases, 1)
         }
     }
 
+    func testUnattachablePageAndFailedOrTimedOutCollectionReportTheirReason() async {
+        let unattachable = BrowserToolPageFixture()
+        unattachable.attachable = false
+        let unattachableResult = await unattachable.read()
+        XCTAssertEqual(unattachableResult, .failure(.unavailableBecause(.excludedPage)))
+        XCTAssertEqual(unattachable.collections, 0)
+
+        let cases: [(MultiTabAttachmentCollectionResult, BrowserToolUnavailableReason)] = [
+            (.failed, .scriptError), (.timedOut, .pageTimeout), (.empty, .pageUnreadable), (.tooLarge, .pageUnreadable)
+        ]
+        for (collected, reason) in cases {
+            let fixture = BrowserToolPageFixture()
+            fixture.collectResult = collected
+            let result = await fixture.read()
+            XCTAssertEqual(result, .failure(.unavailableBecause(reason)), "\(collected)")
+        }
+    }
+
     func testDuckAIAndUnattachableOwnerNeverFallBackToSelectedTab() async {
-        for url in ["https://duck.ai/chat", "about:blank", "data:text/html,Kyoto"] {
+        let cases: [(String, BrowserToolUnavailableReason)] = [
+            ("https://duck.ai/chat", .duckAITab), ("https://duckduckgo.com/", .excludedPage),
+            ("about:blank", .nonWebTab), ("data:text/html,Kyoto", .nonWebTab)
+        ]
+        for (url, reason) in cases {
             let fixture = BrowserToolPageFixture(ownerURL: url)
             let result = await fixture.reader().pageContext(for: fixture.owner, in: fixture.scope)
-            XCTAssertNil(result)
+            XCTAssertEqual(result, .failure(.unavailableBecause(reason)), url)
             XCTAssertEqual(fixture.acquisitions, 0)
         }
     }
@@ -260,7 +285,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
             XCTAssertTrue(tab === fixture.owner)
         }
         let foreign = BrowserToolCallContext(ownerTabID: fixture.owner.uid, ownerWindowToken: "foreign", isBurner: false)
-        if case .failure(.unavailable) = BrowserToolTargetTab.resolve(tabIDArgument: nil, context: foreign, scope: fixture.scope) {} else {
+        if case .failure(.unavailableBecause(.noWindow)) = BrowserToolTargetTab.resolve(tabIDArgument: nil, context: foreign, scope: fixture.scope) {} else {
             XCTFail("Foreign window accepted")
         }
         if case .failure(.invalidArguments) = BrowserToolTargetTab.resolve(tabIDArgument: true, context: context, scope: fixture.scope) {} else {
@@ -291,6 +316,7 @@ private final class BrowserToolPageFixture {
     var canAcquire = true
     var deferred = false
     var uncooperative = false
+    var collectResult: MultiTabAttachmentCollectionResult?
     var continuation: CheckedContinuation<MultiTabAttachmentCollectionResult, Never>?
     let lateFinished = XCTestExpectation(description: "Late collector finished")
     var onLoad: (() -> Void)?
@@ -346,6 +372,7 @@ private final class BrowserToolPageFixture {
                 lateFinished.fulfill()
                 return result
             }
+            if let collectResult { return collectResult }
             guard deferred else { return .collected(context) }
             let outcome = await MultiTabAttachmentWaiter.firstValue(from: completion.eraseToAnyPublisher(), timeout: 30) {
                 self.started.fulfill()
@@ -360,7 +387,7 @@ private final class BrowserToolPageFixture {
         BrowserToolPageContentReader(timeout: timeout)
     }
 
-    func read(timeout: TimeInterval = 1) async -> AIChatPageContextData? {
+    func read(timeout: TimeInterval = 1) async -> Result<AIChatPageContextData, BrowserToolFailure> {
         await reader(timeout: timeout).pageContext(for: target, in: scope)
     }
 

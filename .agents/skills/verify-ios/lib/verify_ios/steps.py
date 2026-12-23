@@ -94,13 +94,16 @@ def onboarding_intro(ios, start):
     return "role=button label=" + shlex.quote(app_string(ONBOARDING_INTRO[start], ios.language["language"]))
 
 
-def fresh_start(ios, onboarding=None):
+def fresh_start(ios, onboarding=None, install_statistics=False):
     """Known state: reinstalled app, onboarding skipped, pinned flags, default capture conditions (light, default text
     size, portrait, live status bar), one blank tab (or the proof's PROFILE), address bar not focused.
     (A fresh tab sometimes opens with the bar focused and sometimes not; this always leaves it unfocused.)
 
     `onboarding` ("newUser", "returningUser", "returningUserRestore") starts on the onboarding intro instead, as that
-    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md."""
+    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md.
+
+    `install_statistics=True` starts the install with an ATB, as an existing user's has: features that split new from
+    existing users by install statistics then see an existing user. Without it every fresh start is a new install."""
     if onboarding is not None and onboarding not in ONBOARDING:
         raise ValueError(f"fresh_start: onboarding must be one of {sorted(ONBOARDING)} or None, not {onboarding!r}")
     for key in ONBOARDING_KEYS:   # an earlier fresh_start's choice; check rejects them in PROFILE
@@ -114,7 +117,7 @@ def fresh_start(ios, onboarding=None):
             raise ValueError("the Duck.ai onboarding flow never shows the restore prompt: use onboarding="
                              "\"returningUser\" with debug.onboarding.flowType duckAI")
     ios.profile.update(ONBOARDING.get(onboarding, {}))
-    ios.reset(onboarding=bool(onboarding))
+    ios.reset(onboarding=bool(onboarding), install_statistics=install_statistics)
     ios.default_capture_conditions()
     if onboarding:
         ios.wait(onboarding_intro(ios, onboarding), "visible", 30)
@@ -290,6 +293,27 @@ def deliver_location(ios, lat, lon, done, timeout=15):
         _simctl(ios, "location", ios.d.udid, "set", f"{lat + (step % 2) * 0.00001},{lon}")
         time.sleep(1)
     return done()
+
+
+# ---------------------------------------------------------------- leaving and returning
+def leave_and_return(ios, away, cold=False, link=None):
+    """Leave the app with Home, stay away `away` seconds, then come back: from the background (warm), with a new
+    launch (cold), or through `link`, a URL opened from outside the app (warm). Home first either way: the app records
+    when it was left only on its background transition, so a relaunch alone measures nothing. Ends with the browser's
+    address bar present."""
+    assert not (cold and link), "a link that launches the app would skip the proof's launch arguments"
+    ios.home()
+    if cold:
+        time.sleep(away)
+        ios.launch()
+    elif link:
+        ios.open_link(link, after=away)
+        # Until iOS hands the link over, the app is still in the background and every read is refused.
+        ios.eventually("the link brought the app back", lambda: ios.exists("id=searchEntry"), 20)
+        return
+    else:
+        ios.activate(after=away)
+    ios.wait("id=searchEntry", "exists", 20)
 
 
 # ---------------------------------------------------------------- fire button

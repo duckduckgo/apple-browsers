@@ -62,6 +62,7 @@ public class StatisticsLoader {
          fireSearchExperimentPixels: @escaping () -> Void = {
             PixelKit.fireSearchExperimentPixels()
             OnboardingVPNDownloadReasonExperimentMetrics.live.fireSearchMetrics()
+            OnboardingQuickSetupExperimentMetrics.live.fireSearchMetrics()
          },
          fireNewAIPromptExperimentPixels: @escaping () -> Void = {
             PixelKit.fireNewAIPromptExperimentPixels()

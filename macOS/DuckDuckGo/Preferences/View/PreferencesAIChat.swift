@@ -24,11 +24,21 @@ import SwiftUIExtensions
 import PixelKit
 import DesignResourcesKitIcons
 import SERPSettings
+import Subscription
 
 extension Preferences {
 
     struct AIChatView: View {
         @ObservedObject var model: AIChatPreferences
+        @StateObject private var usageModel: AIChatUsageModel
+        @StateObject private var cloudModel: DuckAiDefaultCloudModel
+
+        init(model: AIChatPreferences, subscriptionManager: any SubscriptionManager) {
+            self.model = model
+            _usageModel = StateObject(wrappedValue: AIChatUsageModel(subscriptionManager: subscriptionManager))
+            _cloudModel = StateObject(wrappedValue: DuckAiDefaultCloudModel(store: model.duckAiSettingsStore,
+                                                                            subscriptionManager: subscriptionManager))
+        }
 
         private var isLocalModelAccessShown: Bool {
             model.shouldShowAIFeatures && model.shouldShowLocalModelAccess
@@ -44,6 +54,9 @@ extension Preferences {
             }
             .onAppear {
                 model.observeLocalModelAvailability()
+                if model.isNativeSettingsLayout {
+                    model.duckAiSettings.reload()
+                }
             }
         }
 
@@ -59,18 +72,27 @@ extension Preferences {
                 HideAIImagesRow(model: model)
 
                 Group {
-                    AIChatChatsSection()
-                    AIChatModelsSection(model: model)
-                    AIChatUsageSection()
+                    AIChatChatsSection(settings: model.duckAiSettings,
+                                       openDuckAiSettings: model.openDuckAiSettings,
+                                       openDuckAiSharedLinks: model.openDuckAiSharedLinks,
+                                       openSharedChatsLearnMore: model.openSharedChatsLearnMore)
+                    AIChatModelsSection(model: model, settings: model.duckAiSettings, cloudModel: cloudModel)
+                    if let usage = usageModel.usage {
+                        AIChatUsageSection(usage: usage)
+                    }
                     PreferencePaneSection(UserText.aiChatShortcutsSectionShortTitle, spacing: 6) {
                         TextMenuItemCaption(UserText.aiChatShortcutsSectionCaption)
                         AIChatShortcutToggles(model: model, labels: .short)
                     }
-                    PreferencesBrowserToolPermissionsView()
+                    BrowserAccessSection()
                 }
                 .visibility(model.shouldShowAIFeatures ? .visible : .gone)
 
                 DisableAllAISection(model: model)
+            }
+            .task(id: model.shouldShowAIFeatures) {
+                guard model.shouldShowAIFeatures else { return }
+                await usageModel.refresh()
             }
         }
 

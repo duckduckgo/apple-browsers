@@ -18,7 +18,49 @@
 //
 
 import Foundation
-import os.signpost
+import os
+
+#if DEBUG || ALPHA
+/// Only the intervals requested by the local UI performance suite emit signposts.
+@MainActor
+final class BrowserPerformanceInterval {
+    static let launch = BrowserPerformanceInterval("LaunchToSearchFocus")
+    static let restore = BrowserPerformanceInterval("LaunchToRestoredPage")
+    static let resume = BrowserPerformanceInterval("ResumeToAppReady")
+    static let navigation = BrowserPerformanceInterval("SubmitToCoverRemoved")
+    static let newTab = BrowserPerformanceInterval("NewTabToKeyboard")
+    static let switchTab = BrowserPerformanceInterval("SelectTabToDismissal")
+    static let back = BrowserPerformanceInterval("BackToPage")
+    static let forward = BrowserPerformanceInterval("ForwardToPage")
+
+    static func pageLoad(to url: URL) -> BrowserPerformanceInterval? {
+        [restore, back, forward].compactMap { $0 }.first { $0.state != nil && $0.destination == url.absoluteString }
+    }
+
+    private let name: StaticString
+    private let destination: String?
+    private let signposter = OSSignposter(subsystem: "com.duckduckgo.instrumentation", category: "BrowserPerformance")
+    private var state: OSSignpostIntervalState?
+
+    private init?(_ name: StaticString) {
+        let environment = ProcessInfo.processInfo.environment
+        let requested = environment["DDG_PERFORMANCE_METRIC"]
+        guard requested?.components(separatedBy: ",").contains(name.description) == true else { return nil }
+        self.name = name
+        destination = environment["DDG_PERFORMANCE_URL_\(name)"]
+    }
+
+    func begin() {
+        state = signposter.beginInterval(name, id: signposter.makeSignpostID())
+    }
+
+    func end() {
+        guard let state else { return }
+        signposter.endInterval(name, state)
+        self.state = nil
+    }
+}
+#endif
 
 public class Instruments {
 

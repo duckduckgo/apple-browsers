@@ -109,6 +109,9 @@ extension Background {
     /// Use this method to resume **UI related tasks** that need to be completed promptly, preventing UI glitches when the user first sees the app.
     /// This ensures that the app remains smooth as it enters the foreground.
     func willLeave(actionToHandle: AppAction?) -> any BackgroundHandling {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.resume?.begin()
+#endif
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
         
         ThemeManager.shared.updateUserInterfaceStyle()

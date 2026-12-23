@@ -4005,6 +4005,14 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === self.webView {
+#if DEBUG || ALPHA
+            if let url = webView.url, let interval = BrowserPerformanceInterval.pageLoad(to: url), isTabCurrentlyPresented() {
+                Self.waitForNextFrame(in: webView) { [weak self] didDraw in
+                    guard didDraw, let self, self.webView === webView, webView.url == url, self.isTabCurrentlyPresented() else { return }
+                    interval.end()
+                }
+            }
+#endif
             firstPaintCover.didFinish(navigation)
             showReducedProtectionsToastIfNeeded()
         }

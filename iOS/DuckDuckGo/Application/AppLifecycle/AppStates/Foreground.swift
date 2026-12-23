@@ -174,6 +174,9 @@ struct Foreground: ForegroundHandling {
 
                 // Present the age request, or failing that any eligible modal prompt
                 appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded(in: foreground)
+#if DEBUG || ALPHA
+                BrowserPerformanceInterval.resume?.end()
+#endif
             }
         )
 

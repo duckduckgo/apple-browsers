@@ -350,6 +350,9 @@ final class FirstPaintCover {
         view.removeFromSuperview()
         view.alpha = 1
         Self.signposter.emitEvent("Cover removed")
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.navigation?.end()
+#endif
     }
 
     private func restartTimeout(after delay: TimeInterval) {

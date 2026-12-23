@@ -607,6 +607,9 @@ class TabSwitcherViewController: UIViewController {
 
     func addNewTab() {
         guard !isProcessingUpdates else { return }
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.newTab?.begin()
+#endif
         // Will be dismissed, so no need to process incoming updates
         canUpdateCollection = false
 
@@ -745,6 +748,9 @@ class TabSwitcherViewController: UIViewController {
         }
 
         super.dismiss(animated: animated) {
+#if DEBUG || ALPHA
+            BrowserPerformanceInterval.switchTab?.end()
+#endif
             completion?()
             self.delegate?.tabSwitcherDidDismiss(self)
         }

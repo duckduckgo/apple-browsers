@@ -1824,6 +1824,11 @@ class MainViewController: UIViewController {
 
     @objc
     private func keyboardDidShow() {
+#if DEBUG || ALPHA
+        if newTabPageViewController != nil && isInputFocused {
+            BrowserPerformanceInterval.newTab?.end()
+        }
+#endif
         keyboardShowing = true
         isKeyboardHiding = false
         productSurfaceTelemetry.keyboardActive()
@@ -3320,6 +3325,9 @@ class MainViewController: UIViewController {
     }
 
     @IBAction func onBackPressed() {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.back?.begin()
+#endif
         PixelKit.fire(Pixel.Event.tabBarBackPressed)
         performCancel()
         hideSuggestionTray()
@@ -3328,6 +3336,9 @@ class MainViewController: UIViewController {
     }
 
     @IBAction func onForwardPressed() {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.forward?.begin()
+#endif
         PixelKit.fire(Pixel.Event.tabBarForwardPressed)
         performCancel()
         hideSuggestionTray()
@@ -3664,6 +3675,11 @@ class MainViewController: UIViewController {
             }
             recomputeNavigationBarContainerHeightIfNeeded()
             reportNewTabPageArrivalFocusIfNeeded(for: onNewTabPage ? newTabPageViewController : nil)
+#if DEBUG || ALPHA
+            if onNewTabPage {
+                BrowserPerformanceInterval.launch?.end()
+            }
+#endif
             completion(true)
         }
         if onNewTabPage, let defaultOmniBar = viewCoordinator.omniBar as? DefaultOmniBarViewController {

@@ -74,6 +74,7 @@ extension Preferences {
                 Group {
                     AIChatChatsSection(settings: model.duckAiSettings,
                                        openDuckAiSettings: model.openDuckAiSettings,
+                                       openDuckAiSharedLinks: model.openDuckAiSharedLinks,
                                        openSharedChatsLearnMore: model.openSharedChatsLearnMore)
                     AIChatModelsSection(model: model, settings: model.duckAiSettings, cloudModel: cloudModel)
                     if let usage = usageModel.usage {

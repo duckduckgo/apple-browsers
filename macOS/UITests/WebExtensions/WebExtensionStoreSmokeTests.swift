@@ -28,6 +28,8 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         let isInternalOnly: Bool
         /// The catalog leaves the extension out on older macOS versions.
         var minimumMacOSMajorVersion = 15
+        /// The catalog leaves the extension out of the sandboxed App Store build.
+        var isHiddenInAppStoreBuild = false
         /// Compatibility log entries, as `<kind> <api>`, that the current version is known to produce. Any other
         /// entry, except calls to our stubs, fails the test.
         var knownAPIGaps: Set<String> = []
@@ -66,7 +68,8 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         name: "iCloud Passwords",
         storeID: "pejdijmoenmkgeppbflobdenhhabjlaj",
         isInternalOnly: false,
-        minimumMacOSMajorVersion: 26
+        minimumMacOSMajorVersion: 26,
+        isHiddenInAppStoreBuild: true
     )
     private static let protonPass = StoreExtension(name: "Proton Pass", storeID: "ghmbeldphafepmbegfdlkpapadhbakde", isInternalOnly: true)
     private static let dashlane = StoreExtension(name: "Dashlane", storeID: "fdjamakpfbbddfjaooikfcpapjohcfmg", isInternalOnly: true)
@@ -83,6 +86,10 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         app = XCUIApplication.setUp(featureFlags: ["webExtensions": true])
         app.enforceSingleWindow()
         uninstallAllExtensions()
+        // The compatibility log covers only the running process, and an extension left over from an earlier test
+        // logs entries when it loads. A relaunch without extensions starts the log empty.
+        app.restart(forceTerminate: true)
+        app.enforceSingleWindow()
     }
 
     override func tearDownWithError() throws {
@@ -110,6 +117,9 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         guard ProcessInfo.processInfo.isOperatingSystemAtLeast(minimumVersion) else {
             throw XCTSkip("\(storeExtension.name) is in the catalog only on macOS \(storeExtension.minimumMacOSMajorVersion) and later")
         }
+        if storeExtension.isHiddenInAppStoreBuild && app.isSandboxed {
+            throw XCTSkip("\(storeExtension.name) isn't in the App Store build's catalog")
+        }
         install(storeExtension)
 
         let toolbarButton = app.buttons["\(Constants.toolbarButtonIdentifierPrefix).\(storeExtension.storeID)"]
@@ -119,14 +129,13 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         XCTAssertTrue(popup.waitForExistence(timeout: UITests.Timeouts.elementExistence), "\(storeExtension.name) opened no popup")
         XCTAssertTrue(waitForContent(in: popup), "\(storeExtension.name)'s popup stayed empty")
 
-        let newGaps = apiGaps(of: storeExtension).filter { !$0.hasPrefix(Constants.stubbedEntryPrefix) && !storeExtension.knownAPIGaps.contains($0) }
+        let newGaps = apiGaps().filter { !$0.hasPrefix(Constants.stubbedEntryPrefix) && !storeExtension.knownAPIGaps.contains($0) }
         XCTAssertTrue(newGaps.isEmpty, "\(storeExtension.name) uses APIs the browser doesn't support: \(newGaps.sorted())")
     }
 
-    /// Reads the Debug menu's compatibility log, which lists every unsupported API extensions touched since launch, and
-    /// returns the extension's entries as `<kind> <api>`. Another extension left over from an earlier test can log
-    /// entries at launch too.
-    private func apiGaps(of storeExtension: StoreExtension) -> [String] {
+    /// Reads the Debug menu's compatibility log, which lists every unsupported API the extension touched since launch,
+    /// as `<kind> <api>`.
+    private func apiGaps() -> [String] {
         Thread.sleep(forTimeInterval: Constants.apiCallsSettleDelay)
         app.typeKey(.escape, modifierFlags: [])
         let webExtensionsMenu = app.debugMenu.menuItems["Web Extensions"].firstMatch
@@ -150,10 +159,8 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         // Each entry reads `<extension name> v<version>: <kind> <api>`.
-        return entries.compactMap { entry in
-            guard entry.hasPrefix(storeExtension.name),
-                  let separator = entry.range(of: Constants.compatibilityLogEntrySeparator, options: .backwards) else { return nil }
-            return String(entry[separator.upperBound...])
+        return entries.map { entry in
+            entry.range(of: Constants.compatibilityLogEntrySeparator, options: .backwards).map { String(entry[$0.upperBound...]) } ?? entry
         }
     }
 

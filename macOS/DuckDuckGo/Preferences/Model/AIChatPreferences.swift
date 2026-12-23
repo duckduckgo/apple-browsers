@@ -41,9 +41,13 @@ final class AIChatPreferences: ObservableObject {
     private var localModelAvailabilityCancellable: AnyCancellable?
     // Lazy: built on first use, not during early/transient inits when the store isn't ready yet.
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
+    /// A provider, since the app delegate creates the handler after these preferences.
+    private let duckAiNativeStorageHandler: () -> DuckAiNativeStorageHandling?
+    lazy var duckAiSettingsStore = DuckAiSettingsStore(
+        storage: duckAiNativeStorageHandler(),
+        isNativeStorageEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatNativeStorage) })
     lazy var duckAiSettings = DuckAiSettingsModel(
-        store: DuckAiSettingsStore(storage: NSApp.delegateTyped.duckAiNativeStorageHandler,
-                                   isNativeStorageEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatNativeStorage) }),
+        store: duckAiSettingsStore,
         deleteAllChats: { [windowControllersManager] in
             await AIChatMenu.Actions.deleteAllChats(historyCleaner: NSApp.delegateTyped.aiChatHistoryCleaner,
                                                     windowControllersManager: windowControllersManager,
@@ -58,7 +62,8 @@ final class AIChatPreferences: ObservableObject {
          promptBarPreferences: PromptBarPreferences = Application.appDelegate.promptBarPreferences,
          localModelService: AIChatLocalModelService? = nil,
          confirmLocalModelTurnOn: @escaping @MainActor () async -> Bool = { NSAlert.turnOnLocalModelConfirmation().runModal() == .OK },
-         selectionToolsPixels: SelectionToolsInstrumentation = SelectionToolsPixels()) {
+         selectionToolsPixels: SelectionToolsInstrumentation = SelectionToolsPixels(),
+         duckAiNativeStorageHandler: @escaping () -> DuckAiNativeStorageHandling? = { Application.appDelegate.duckAiNativeStorageHandler }) {
         self.storage = storage
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.windowControllersManager = windowControllersManager
@@ -68,6 +73,7 @@ final class AIChatPreferences: ObservableObject {
         self.localModelService = localModelService
         self.confirmLocalModelTurnOn = confirmLocalModelTurnOn
         self.selectionToolsPixels = selectionToolsPixels
+        self.duckAiNativeStorageHandler = duckAiNativeStorageHandler
         pageSummariesModel = storage.pageSummariesModel
 
         isAIFeaturesEnabled = storage.isAIFeaturesEnabled
@@ -460,6 +466,10 @@ final class AIChatPreferences: ObservableObject {
         windowControllersManager.show(url: URL.aiChatApproximateLocationLearnMore, source: .ui, newTab: true, selected: true)
     }
 
+    @MainActor func openSharedChatsLearnMore() {
+        windowControllersManager.show(url: URL.aiChatSharingChatsHelp, source: .ui, newTab: true, selected: true)
+    }
+
     @MainActor func openHideAIGeneratedImagesLearnMore() {
         windowControllersManager.show(url: URL.hideAIGeneratedImagesLearnMore, source: .ui, newTab: true, selected: true)
     }
@@ -469,6 +479,11 @@ final class AIChatPreferences: ObservableObject {
     @MainActor func openDuckAiSettings() {
         NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
         NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .openSettings, behavior: .newTab(selected: true))
+    }
+
+    @MainActor func openDuckAiSharedLinks() {
+        NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
+        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .sharedLinksSettings, behavior: .newTab(selected: true))
     }
 
     private func subscribeToDuckAIChromeButtonsVisibilityChanges() {

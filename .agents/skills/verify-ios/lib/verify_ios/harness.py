@@ -125,18 +125,21 @@ class Ios:
                 f.write(json.dumps(entry, default=str) + "\n")
 
     # session ---------------------------------------------------------------------
-    def reset(self, onboarding=False):
+    def reset(self, onboarding=False, install_statistics=False):
         """Reinstall and launch: no app data, one blank tab, per-site permissions and daily pixel state cleared.
-        `onboarding`: leave onboarding showing instead of skipping it; later launch() calls then don't skip it either."""
+        `onboarding`: leave onboarding showing instead of skipping it; later launch() calls then don't skip it either.
+        `install_statistics`: the install starts with an ATB, as an existing user's does (Device.install)."""
         self.onboarding = onboarding
         out = self._session("reset", lambda: self.d.reset(flags=self.flags, language=self.language, profile=self.profile,
-                                                           onboarding=onboarding))
+                                                           onboarding=onboarding, install_statistics=install_statistics))
         self.profile_applied = True
         return out
 
-    def launch(self):
+    def launch(self, locked=False):
+        """Launch with the proof's flags, language and profile. `locked=True` when App Lock is on: the launch then
+        doesn't wait for the address bar, and the proof answers the passcode sheet (steps.unlock_device)."""
         return self._session("launch", lambda: self.d.launch(flags=self.flags, language=self.language, profile=self.profile,
-                                                             onboarding=self.onboarding))
+                                                             onboarding=self.onboarding, locked=locked))
 
     def _session(self, action, fn):
         """A launch that fails is setup trouble (build identity, readiness, runner), not the behavior under proof."""
@@ -145,6 +148,23 @@ class Ios:
         except Failed as e:
             raise SetupFailed(f"{action}: {e}", **e.extra) from e
         return self.launched
+
+    def home(self):
+        """Leave the app with the Home button, so it runs its background transition (a relaunch skips it). Until
+        activate() or launch(), every read and action is refused with APP_NOT_RUNNING."""
+        return self._log("home", [], self.d.home)
+
+    def activate(self, after=0):
+        """Wait `after` seconds, then bring the app back without relaunching it: a warm return. After home(), launch()
+        gives a cold launch instead."""
+        time.sleep(after)
+        return self._log("activate", [after], self.d.activate)
+
+    def open_link(self, url, after=0):
+        """Wait `after` seconds, then open `url` from outside the app, as a tapped link does (`simctl openurl`). The
+        app must already be launched: a link that launches it would skip the proof's launch arguments."""
+        time.sleep(after)
+        return self._log("open_link", [url, after], lambda: self.d.open_link(url))
 
     def doctor(self):
         return self._log("doctor", [], self.d.doctor)

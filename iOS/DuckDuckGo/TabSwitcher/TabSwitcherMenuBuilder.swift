@@ -31,7 +31,7 @@ struct TabSwitcherMultiSelectMenuState {
     let allContainsWebPages: Bool
     var shouldShowSelectionToggleActions = true
     var shouldShowCloseSelectedAction = true
-    var browsingMode: BrowsingMode = .normal
+    let browsingMode: BrowsingMode
 
     var canShowDeselectAll: Bool { shouldShowSelectionToggleActions && selectedCount > 0 && selectedCount == totalCount }
     var canShowSelectAll: Bool { shouldShowSelectionToggleActions && selectedCount < totalCount }
@@ -53,7 +53,7 @@ struct TabSwitcherLongPressMenuState {
     let pressedContainsWebPages: Bool
     let isEditing: Bool
     let title: String
-    var browsingMode: BrowsingMode = .normal
+    let browsingMode: BrowsingMode
 
     var canShare: Bool { pressedContainsWebPages }
     var canAddBookmarks: Bool { pressedContainsWebPages }

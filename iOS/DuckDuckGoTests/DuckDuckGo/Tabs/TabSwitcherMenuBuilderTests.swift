@@ -57,7 +57,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_whenNothingSelected_showsOnlySelectAll() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 0, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: false
+            selectedContainsWebPages: false, allContainsWebPages: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -71,7 +71,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 0, totalCount: 3,
             selectedContainsWebPages: false, allContainsWebPages: false,
-            shouldShowSelectionToggleActions: false
+            shouldShowSelectionToggleActions: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -83,7 +83,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 3, totalCount: 3,
             selectedContainsWebPages: false, allContainsWebPages: false,
-            shouldShowSelectionToggleActions: false
+            shouldShowSelectionToggleActions: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -141,7 +141,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 2, totalCount: 3, selectedContainsWebPages: true, allContainsWebPages: true,
-            shouldShowSelectionToggleActions: false, shouldShowCloseSelectedAction: false
+            shouldShowSelectionToggleActions: false, shouldShowCloseSelectedAction: false, browsingMode: .normal
         )
         var askCount = 0
         var actions = noopMultiSelectActions!
@@ -204,7 +204,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_whenAllSelected_showsDeselectAllAndClose() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 3, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: false
+            selectedContainsWebPages: false, allContainsWebPages: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -217,7 +217,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_whenSelectedTabsHaveWebPages_showsShareAndBookmark() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 2, totalCount: 3,
-            selectedContainsWebPages: true, allContainsWebPages: true
+            selectedContainsWebPages: true, allContainsWebPages: true, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -229,7 +229,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_whenNoWebPages_hidesShareAndBookmark() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 2, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: false
+            selectedContainsWebPages: false, allContainsWebPages: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -241,7 +241,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_whenSomeSelectedWithOthersRemaining_showsCloseOther() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 1, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: false
+            selectedContainsWebPages: false, allContainsWebPages: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -252,7 +252,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_whenAllSelected_hidesCloseOther() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 3, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: false
+            selectedContainsWebPages: false, allContainsWebPages: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -263,7 +263,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_whenNoneSelectedAndAllHaveWebPages_showsBookmarkAll() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 0, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: true
+            selectedContainsWebPages: false, allContainsWebPages: true, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let actions = flatActions(items)
@@ -274,7 +274,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testMultiSelectMenu_closeUsesCorrectDestructiveAttribute() {
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 2, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: false
+            selectedContainsWebPages: false, allContainsWebPages: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions)
         let closeAction = flatActions(items).first(withTitle: UserText.closeTabs(withCount: 2))
@@ -306,7 +306,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_singleWebPageTab_showsAllItems() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: false, title: "example.com"
+            pressedContainsWebPages: true, isEditing: false, title: "example.com", browsingMode: .normal
         )
         let items = builder.longPressMenuItems(state: state, actions: noopLongPressActions)
         let actions = flatActions(items)
@@ -322,7 +322,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_whenAskDuckAIIsAvailable_insertsItAfterSelectAndCallsItsAction() throws {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: false, title: "example.com"
+            pressedContainsWebPages: true, isEditing: false, title: "example.com", browsingMode: .normal
         )
         let offActions = flatActions(builder.longPressMenuItems(state: state, actions: noopLongPressActions))
         XCTAssertEqual(offActions.map(\.title), [
@@ -357,7 +357,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_homePageTab_hidesShareAndBookmarkButShowsSelect() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: false, isEditing: false, title: ""
+            pressedContainsWebPages: false, isEditing: false, title: "", browsingMode: .normal
         )
         let items = builder.longPressMenuItems(state: state, actions: noopLongPressActions)
         let actions = flatActions(items)
@@ -398,7 +398,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_whenSelectionDraftIsUnavailable_preservesExistingActions() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: true, title: "example.com"
+            pressedContainsWebPages: true, isEditing: true, title: "example.com", browsingMode: .normal
         )
         let menu = builder.longPressMenu(state: state, actions: noopLongPressActions)
         XCTAssertTrue(pixels.actualFireCalls.isEmpty)
@@ -414,7 +414,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_outsideSelectionMode_preservesExistingActions() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: false, title: "example.com"
+            pressedContainsWebPages: true, isEditing: false, title: "example.com", browsingMode: .normal
         )
         var actions = noopLongPressActions!
         actions.makeMultiSelectionAskDuckAIAction = { {} }
@@ -434,7 +434,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_multipleTabsPressed_hidesSelectOption() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 2, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: false, title: "2 tabs"
+            pressedContainsWebPages: true, isEditing: false, title: "2 tabs", browsingMode: .normal
         )
         let items = builder.longPressMenuItems(state: state, actions: noopLongPressActions)
         let actions = flatActions(items)
@@ -445,7 +445,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_whenAllTabsPressed_hidesCloseOther() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 3, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: false, title: "3 tabs"
+            pressedContainsWebPages: true, isEditing: false, title: "3 tabs", browsingMode: .normal
         )
         let items = builder.longPressMenuItems(state: state, actions: noopLongPressActions)
         let actions = flatActions(items)
@@ -456,7 +456,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
     func testLongPressMenu_closeIsDestructive() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: false, isEditing: false, title: ""
+            pressedContainsWebPages: false, isEditing: false, title: "", browsingMode: .normal
         )
         let items = builder.longPressMenuItems(state: state, actions: noopLongPressActions)
         let closeAction = flatActions(items).first(withTitle: UserText.closeTabs(withCount: 1))
@@ -476,7 +476,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         )
         let state = TabSwitcherMultiSelectMenuState(
             selectedCount: 3, totalCount: 3,
-            selectedContainsWebPages: false, allContainsWebPages: false
+            selectedContainsWebPages: false, allContainsWebPages: false, browsingMode: .normal
         )
         let items = builder.multiSelectionMenuItems(state: state, actions: actions)
         let deselectAction = flatActions(items).first(withTitle: UserText.deselectAllTabs)!
@@ -493,7 +493,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         )
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
-            pressedContainsWebPages: true, isEditing: false, title: ""
+            pressedContainsWebPages: true, isEditing: false, title: "", browsingMode: .normal
         )
         let items = builder.longPressMenuItems(state: state, actions: actions)
         let shareAction = flatActions(items).first(withTitle: UserText.shareLinks(withCount: 1))!
@@ -524,7 +524,7 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
             selectedContainsWebPages: selectedContainsWebPages,
             allContainsWebPages: allContainsWebPages,
             shouldShowSelectionToggleActions: false,
-            shouldShowCloseSelectedAction: false)
+            shouldShowCloseSelectedAction: false, browsingMode: .normal)
         return flatActions(builder.multiSelectionMenuItems(state: state, actions: noopMultiSelectActions))
     }
 
@@ -685,7 +685,7 @@ class TabSwitcherMultiSelectMenuStateTests: XCTestCase {
             selectedCount: selectedCount,
             totalCount: totalCount,
             selectedContainsWebPages: selectedContainsWebPages,
-            allContainsWebPages: allContainsWebPages
+            allContainsWebPages: allContainsWebPages, browsingMode: .normal
         )
     }
 
@@ -760,7 +760,7 @@ class TabSwitcherLongPressMenuStateTests: XCTestCase {
             totalCount: totalCount,
             pressedContainsWebPages: pressedContainsWebPages,
             isEditing: isEditing,
-            title: ""
+            title: "", browsingMode: .normal
         )
     }
 

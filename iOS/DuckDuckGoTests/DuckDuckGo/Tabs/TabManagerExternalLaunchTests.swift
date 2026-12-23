@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Testing
 import Combine
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppStatistics
 @_spi(Testing) import Persistence
 import BrowserServicesKitTestsUtils
 

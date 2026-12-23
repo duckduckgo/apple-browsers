@@ -24,7 +24,6 @@ import SwiftUI
 import DesignResourcesKit
 import Common
 import FoundationExtensions
-import Core
 import PrivacyConfig
 
 ///

@@ -18,8 +18,8 @@
 //
 
 import UIKit
-import Core
 import AIChat
+import BrowserPrivacy
 
 final class AIChatService: NSObject {
 

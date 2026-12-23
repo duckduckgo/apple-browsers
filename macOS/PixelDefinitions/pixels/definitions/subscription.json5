@@ -227,12 +227,12 @@
             {
                 "key": "d",
                 "type": "string",
-                "description": "Error Type: com.duckduckgo.subscription.StripePurchaseFlowError"
+                "description": "Error Type: com.duckduckgo.subscription.StoreError"
             },
             {
                 "key": "e",
                 "type": "string",
-                "description": "Error Code: 12700, 12701, 12702, 12703, 12704, 12705, 12706"
+                "description": "Error Code: 12201, 12202, 12203, 12204, 12205"
             },
             {
                 "keyPattern": "^ud[0-9]?$",
@@ -454,7 +454,7 @@
     "m_mac_wide_subscription_purchase": {
         "description": "Wide pixel sent at the end of a subscription purchase flow",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -657,7 +657,7 @@
     "m_mac_wide_auth_v2_token_refresh": {
         "description": "Wide pixel sent after an AuthV2 token refresh",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -853,14 +853,15 @@
                 "type": "string",
                 "description": "The funnel that led to the plan change flow",
                 "pattern": "^funnel_"
-            }
+            },
+            "channel"
         ]
     },
     // Defined in https://app.asana.com/1/137249556945/project/72649045549333/task/1211468169482228?focus=true
     "m_mac_wide_auth_v2_token_adoption": {
         "description": "Wide pixel sent after an AuthV2 token adoption event",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",

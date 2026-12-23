@@ -8,7 +8,7 @@ rm -f "$TEMP_ETAG_FILENAME"
 
 # Get the directory where the script is stored
 script_dir=$(dirname "$(readlink -f "$0")")
-base_dir="${script_dir}/.."
+sources_dir="${script_dir}/../LocalPackages/BrowserPrivacy/Sources"
 
 performUpdate() {
 	if [ "$#" -ne 3 ]; then
@@ -60,6 +60,6 @@ performUpdate() {
 	rm -f "$TEMP_ETAG_FILENAME"
 }
 
-# The following URLs shall match the ones in AppURLs.swift. Danger checks that the URLs match on every PR. If the code changes, the regex that Danger uses may need an update.
-performUpdate 'https://staticcdn.duckduckgo.com/trackerblocking/v5/current/ios-tds.json' "${base_dir}/Core/ContentBlocker/AppTrackerDataSetProvider.swift" "${base_dir}/Core/ContentBlocker/Domain/trackerData.json"
-performUpdate 'https://staticcdn.duckduckgo.com/trackerblocking/config/v6/ios-config.json' "${base_dir}/Core/ContentBlocker/AppPrivacyConfigurationDataProvider.swift" "${base_dir}/Core/ContentBlocker/PrivacyConfiguration/ios-config.json"
+# Keep these URLs in sync with URL.trackerDataSet and URL.privacyConfig.
+performUpdate 'https://staticcdn.duckduckgo.com/trackerblocking/v5/current/ios-tds.json' "${sources_dir}/BrowserPrivacy/ContentBlocker/AppTrackerDataSetProvider.swift" "${sources_dir}/BrowserPrivacy/ContentBlocker/Domain/trackerData.json"
+performUpdate 'https://staticcdn.duckduckgo.com/trackerblocking/config/v6/ios-config.json' "${sources_dir}/EmbeddedPrivacyConfiguration/AppPrivacyConfigurationDataProvider.swift" "${sources_dir}/EmbeddedPrivacyConfiguration/ios-config.json"

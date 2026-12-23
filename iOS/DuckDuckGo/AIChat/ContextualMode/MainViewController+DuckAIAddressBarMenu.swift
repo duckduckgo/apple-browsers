@@ -18,7 +18,6 @@
 //
 
 import AIChat
-import Core
 import UIKit
 
 enum DuckAIAddressBarMenuType: Equatable {

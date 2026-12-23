@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 import Bookmarks
 import WidgetKit
 

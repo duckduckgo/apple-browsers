@@ -19,6 +19,7 @@
 
 import SwiftUI
 import AppIntents
+import Common
 import DesignResourcesKitIcons
 
 @available(iOS 17.0, *)

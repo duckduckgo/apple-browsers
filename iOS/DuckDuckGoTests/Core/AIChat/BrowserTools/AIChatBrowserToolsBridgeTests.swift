@@ -20,7 +20,10 @@
 import AIChat
 import AIChatTestingUtilities
 import BrowserServicesKitTestsUtils
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
 import FeatureFlags_iOS
 import JavaScriptCore
 import Persistence

@@ -3,7 +3,7 @@
     "m_mac_aichat_sync_internal_scoped-sync-token-error": {
         "description": "Fired when AI Chat sync fails to obtain a scoped sync token",
         "owners": ["amddg44", "bwaresiak"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",
@@ -20,7 +20,7 @@
     "m_mac_aichat_sync_internal_encryption-error": {
         "description": "Fired when AI Chat sync encounters an encryption error",
         "owners": ["amddg44", "bwaresiak"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",
@@ -36,7 +36,7 @@
     "m_mac_aichat_sync_internal_decryption-error": {
         "description": "Fired when AI Chat sync encounters a decryption error",
         "owners": ["amddg44", "bwaresiak"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",
@@ -51,7 +51,7 @@
     "m_mac_aichat_sync_internal_history_enabled-error": {
         "description": "Fired when AI Chat sync fails to check if history is enabled",
         "owners": ["amddg44", "bwaresiak"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",
@@ -67,7 +67,7 @@
     "m_mac_sync_ai_chat_active_daily": {
         "description": "Fired daily when AI Chat Sync is active",
         "owners": ["amddg44", "bwaresiak"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },

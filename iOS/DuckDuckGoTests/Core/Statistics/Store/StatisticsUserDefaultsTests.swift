@@ -20,7 +20,9 @@
 import BrowserServicesKit
 import Foundation
 import XCTest
-@testable import Core
+@testable import AppStatistics
+@testable import AppTelemetry
+import InstallStatistics
 
 final class StatisticsUserDefaultsTests: XCTestCase {
 

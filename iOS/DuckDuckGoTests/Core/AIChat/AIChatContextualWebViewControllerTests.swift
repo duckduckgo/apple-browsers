@@ -26,7 +26,9 @@ import JavaScriptCore
 import UserScript
 import WebKit
 @_spi(Testing) import WideEvent
-@testable import Core
+@testable import AppEnvironment
+@testable import BrowserPrivacy
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 
 final class AIChatContextualWebViewControllerTests: XCTestCase {

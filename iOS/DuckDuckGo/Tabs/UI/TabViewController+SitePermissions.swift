@@ -22,7 +22,7 @@ import AVFoundation
 import BrowserServicesKit
 import Combine
 import Common
-import Core
+import AppStatistics
 import Foundation
 import MetricBuilder
 import PrivacyConfig

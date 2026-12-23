@@ -17,8 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import SwiftUI
-import Core
+import AppAuthentication
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import Combine
 import SyncUI_iOS
 import DDGSync

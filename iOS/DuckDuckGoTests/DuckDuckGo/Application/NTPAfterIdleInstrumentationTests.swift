@@ -19,7 +19,7 @@
 
 import Foundation
 import Testing
-import Core
+import AppTelemetry
 @testable import DuckDuckGo
 
 @Suite("NTP After Idle Instrumentation")

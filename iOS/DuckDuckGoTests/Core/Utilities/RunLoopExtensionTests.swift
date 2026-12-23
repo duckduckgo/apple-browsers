@@ -19,7 +19,6 @@
 
 import Foundation
 import XCTest
-@testable import Core
 
 class RunLoopExtensionTests: XCTestCase {
 

@@ -2003,7 +2003,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@%..."
+            "value" : "%1$@..."
           }
         },
         "fr" : {

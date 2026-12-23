@@ -21,7 +21,6 @@ import Foundation
 import Testing
 import AIChatTestingUtilities
 @testable import DuckDuckGo
-@testable import Core
 
 final class MockAutoClear: AutoClearing {
 

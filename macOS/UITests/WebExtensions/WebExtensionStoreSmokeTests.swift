@@ -26,6 +26,8 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         let storeID: String
         /// The catalog offers the extension only to internal users.
         let isInternalOnly: Bool
+        /// The catalog leaves the extension out on older macOS versions.
+        var minimumMacOSMajorVersion = 15
         /// Compatibility log entries, as `<kind> <api>`, that the current version is known to produce. Any other
         /// entry, except calls to our stubs, fails the test.
         var knownAPIGaps: Set<String> = []
@@ -39,9 +41,12 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         static let consentRejectButtonTitle = "Reject all"
         static let toolbarButtonIdentifierPrefix = "NavigationBar.webExtensionButton"
         static let popupContentTimeout: TimeInterval = 15
+        /// The browser downloads and unpacks the extension before it asks for confirmation.
+        static let downloadTimeout: TimeInterval = 60
         static let compatibilityLogWindowTitle = "Extension Compatibility Log"
         static let compatibilityLogEntryIdentifier = "WebExtensionAPICompatibilityLog.entry"
         static let compatibilityLogEntryCountIdentifier = "WebExtensionAPICompatibilityLog.entryCount"
+        static let compatibilityLogEntrySeparator = ": "
         static let stubbedEntryPrefix = "stubbed "
         /// Extensions keep calling APIs for a moment after their popup appears.
         static let apiCallsSettleDelay: TimeInterval = 3
@@ -57,7 +62,12 @@ final class WebExtensionStoreSmokeTests: UITestCase {
     )
     private static let onePassword = StoreExtension(name: "1Password", storeID: "aeblfdkhhhdcdjpifhhbdiojplfjncoa", isInternalOnly: false)
     private static let lastPass = StoreExtension(name: "LastPass", storeID: "hdokiejnpimakedhajhdlcegeplioahd", isInternalOnly: false)
-    private static let iCloudPasswords = StoreExtension(name: "iCloud Passwords", storeID: "pejdijmoenmkgeppbflobdenhhabjlaj", isInternalOnly: false)
+    private static let iCloudPasswords = StoreExtension(
+        name: "iCloud Passwords",
+        storeID: "pejdijmoenmkgeppbflobdenhhabjlaj",
+        isInternalOnly: false,
+        minimumMacOSMajorVersion: 26
+    )
     private static let protonPass = StoreExtension(name: "Proton Pass", storeID: "ghmbeldphafepmbegfdlkpapadhbakde", isInternalOnly: true)
     private static let dashlane = StoreExtension(name: "Dashlane", storeID: "fdjamakpfbbddfjaooikfcpapjohcfmg", isInternalOnly: true)
     private static let nordPass = StoreExtension(name: "NordPass", storeID: "eiaeiblijfjekdanodkjadfinkhbfgcd", isInternalOnly: true)
@@ -96,6 +106,10 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         if storeExtension.isInternalOnly && ProcessInfo.processInfo.environment["INTERNAL_USER_MODE"] != "true" {
             throw XCTSkip("\(storeExtension.name) is in the catalog only for internal users")
         }
+        let minimumVersion = OperatingSystemVersion(majorVersion: storeExtension.minimumMacOSMajorVersion, minorVersion: 0, patchVersion: 0)
+        guard ProcessInfo.processInfo.isOperatingSystemAtLeast(minimumVersion) else {
+            throw XCTSkip("\(storeExtension.name) is in the catalog only on macOS \(storeExtension.minimumMacOSMajorVersion) and later")
+        }
         install(storeExtension)
 
         let toolbarButton = app.buttons["\(Constants.toolbarButtonIdentifierPrefix).\(storeExtension.storeID)"]
@@ -105,12 +119,14 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         XCTAssertTrue(popup.waitForExistence(timeout: UITests.Timeouts.elementExistence), "\(storeExtension.name) opened no popup")
         XCTAssertTrue(waitForContent(in: popup), "\(storeExtension.name)'s popup stayed empty")
 
-        let newGaps = apiGaps().filter { !$0.hasPrefix(Constants.stubbedEntryPrefix) && !storeExtension.knownAPIGaps.contains($0) }
+        let newGaps = apiGaps(of: storeExtension).filter { !$0.hasPrefix(Constants.stubbedEntryPrefix) && !storeExtension.knownAPIGaps.contains($0) }
         XCTAssertTrue(newGaps.isEmpty, "\(storeExtension.name) uses APIs the browser doesn't support: \(newGaps.sorted())")
     }
 
-    /// Reads the Debug menu's compatibility log, which lists every unsupported API the extension touched since launch.
-    private func apiGaps() -> [String] {
+    /// Reads the Debug menu's compatibility log, which lists every unsupported API extensions touched since launch, and
+    /// returns the extension's entries as `<kind> <api>`. Another extension left over from an earlier test can log
+    /// entries at launch too.
+    private func apiGaps(of storeExtension: StoreExtension) -> [String] {
         Thread.sleep(forTimeInterval: Constants.apiCallsSettleDelay)
         app.typeKey(.escape, modifierFlags: [])
         let webExtensionsMenu = app.debugMenu.menuItems["Web Extensions"].firstMatch
@@ -133,7 +149,12 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         attachment.name = "API compatibility log"
         attachment.lifetime = .keepAlways
         add(attachment)
-        return entries
+        // Each entry reads `<extension name> v<version>: <kind> <api>`.
+        return entries.compactMap { entry in
+            guard entry.hasPrefix(storeExtension.name),
+                  let separator = entry.range(of: Constants.compatibilityLogEntrySeparator, options: .backwards) else { return nil }
+            return String(entry[separator.upperBound...])
+        }
     }
 
     private func install(_ storeExtension: StoreExtension) {
@@ -150,7 +171,9 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         )
         addButton.click()
 
-        app.buttons[Constants.confirmInstallationButtonTitle].firstMatch.clickAfterExistenceTestSucceeds()
+        let confirmButton = app.buttons[Constants.confirmInstallationButtonTitle].firstMatch
+        XCTAssertTrue(confirmButton.waitForExistence(timeout: Constants.downloadTimeout), "\(storeExtension.name) wasn't downloaded")
+        confirmButton.click()
         dismissAddedPopover()
     }
 

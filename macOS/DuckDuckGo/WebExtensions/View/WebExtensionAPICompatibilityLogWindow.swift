@@ -150,14 +150,14 @@ struct WebExtensionAPICompatibilityLogView: View {
                     HStack(alignment: .top) {
                         Text(row.date.formatted(date: .omitted, time: .standard)).frame(width: 90, alignment: .leading)
                         Text(row.extensionLabel).frame(width: 200, alignment: .leading)
-                        Text(row.entry.kind.rawValue).frame(width: 90, alignment: .leading)
-                        Text(row.entry.api).textSelection(.enabled)
+                        Text(row.entry.kind.rawValue)
+                            .frame(width: 90, alignment: .leading)
+                            .accessibilityIdentifier("WebExtensionAPICompatibilityLog.entryKind")
+                        Text(row.entry.api)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("WebExtensionAPICompatibilityLog.entryAPI")
                         Spacer()
                     }
-                    // UI tests read each entry as `<time> <extension label>: <kind> <api>`.
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("WebExtensionAPICompatibilityLog.entry")
-                    .accessibilityLabel("\(row.date.formatted(date: .omitted, time: .standard)) \(row.extensionLabel): \(row.entry.kind.rawValue) \(row.entry.api)")
                 }
             }
         }

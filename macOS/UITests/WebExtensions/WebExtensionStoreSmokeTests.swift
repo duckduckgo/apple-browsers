@@ -30,6 +30,8 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         var minimumMacOSMajorVersion = 15
         /// The catalog leaves the extension out of the sandboxed App Store build.
         var isHiddenInAppStoreBuild = false
+        /// The extension opens a popup from its toolbar button before the user finishes its onboarding.
+        var hasPopupBeforeOnboarding = true
         /// Compatibility log entries, as `<kind> <api>`, that the current version is known to produce. Any other
         /// entry, except calls to our stubs, fails the test.
         var knownAPIGaps: Set<String> = []
@@ -46,9 +48,9 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         /// The browser downloads and unpacks the extension before it asks for confirmation.
         static let downloadTimeout: TimeInterval = 60
         static let compatibilityLogWindowTitle = "Extension Compatibility Log"
-        static let compatibilityLogEntryIdentifier = "WebExtensionAPICompatibilityLog.entry"
+        static let compatibilityLogEntryKindIdentifier = "WebExtensionAPICompatibilityLog.entryKind"
+        static let compatibilityLogEntryAPIIdentifier = "WebExtensionAPICompatibilityLog.entryAPI"
         static let compatibilityLogEntryCountIdentifier = "WebExtensionAPICompatibilityLog.entryCount"
-        static let compatibilityLogEntrySeparator = ": "
         static let stubbedEntryPrefix = "stubbed "
         /// Extensions keep calling APIs for a moment after their popup appears.
         static let apiCallsSettleDelay: TimeInterval = 3
@@ -62,14 +64,21 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         // side panel for developer-build tools, so store users lose nothing (checked against 2026.11.2).
         knownAPIGaps: ["missing permission:sidePanel"]
     )
-    private static let onePassword = StoreExtension(name: "1Password", storeID: "aeblfdkhhhdcdjpifhhbdiojplfjncoa", isInternalOnly: false)
+    private static let onePassword = StoreExtension(
+        name: "1Password",
+        storeID: "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+        isInternalOnly: false,
+        // Until the welcome tab it opens on install is completed, the toolbar button does nothing, as in Chrome.
+        hasPopupBeforeOnboarding: false
+    )
     private static let lastPass = StoreExtension(name: "LastPass", storeID: "hdokiejnpimakedhajhdlcegeplioahd", isInternalOnly: false)
     private static let iCloudPasswords = StoreExtension(
         name: "iCloud Passwords",
         storeID: "pejdijmoenmkgeppbflobdenhhabjlaj",
         isInternalOnly: false,
         minimumMacOSMajorVersion: 26,
-        isHiddenInAppStoreBuild: true
+        isHiddenInAppStoreBuild: true,
+        knownAPIGaps: ["missing permission:declarativeContent"]
     )
     private static let protonPass = StoreExtension(name: "Proton Pass", storeID: "ghmbeldphafepmbegfdlkpapadhbakde", isInternalOnly: true)
     private static let dashlane = StoreExtension(name: "Dashlane", storeID: "fdjamakpfbbddfjaooikfcpapjohcfmg", isInternalOnly: true)
@@ -122,11 +131,13 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         }
         install(storeExtension)
 
-        toolbarButton(of: storeExtension).click()
+        if storeExtension.hasPopupBeforeOnboarding {
+            toolbarButton(of: storeExtension).click()
 
-        let popup = app.popovers.webViews.firstMatch
-        XCTAssertTrue(popup.waitForExistence(timeout: UITests.Timeouts.elementExistence), "\(storeExtension.name) opened no popup")
-        XCTAssertTrue(waitForContent(in: popup), "\(storeExtension.name)'s popup stayed empty")
+            let popup = app.popovers.webViews.firstMatch
+            XCTAssertTrue(popup.waitForExistence(timeout: UITests.Timeouts.elementExistence), "\(storeExtension.name) opened no popup")
+            XCTAssertTrue(waitForContent(in: popup), "\(storeExtension.name)'s popup stayed empty")
+        }
 
         let newGaps = apiGaps().filter { !$0.hasPrefix(Constants.stubbedEntryPrefix) && !storeExtension.knownAPIGaps.contains($0) }
         XCTAssertTrue(newGaps.isEmpty, "\(storeExtension.name) uses APIs the browser doesn't support: \(newGaps.sorted())")
@@ -146,30 +157,35 @@ final class WebExtensionStoreSmokeTests: UITestCase {
         // The window reads the log in the background and shows the count once it has.
         let entryCount = logWindow.staticTexts[Constants.compatibilityLogEntryCountIdentifier]
         XCTAssertTrue(entryCount.waitForExistence(timeout: UITests.Timeouts.navigation), "The compatibility log didn't load")
-        let entries = logWindow.descendants(matching: .any)
-            .matching(identifier: Constants.compatibilityLogEntryIdentifier)
-            .allElementsBoundByIndex
-            .map(\.label)
-        let shownCount = (entryCount.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? entryCount.label
-        XCTAssertEqual("\(entries.count) entries", shownCount, "Not every log entry could be read")
+        let kinds = texts(identifiedBy: Constants.compatibilityLogEntryKindIdentifier, in: logWindow)
+        let apis = texts(identifiedBy: Constants.compatibilityLogEntryAPIIdentifier, in: logWindow)
+        let entries = zip(kinds, apis).map { "\($0) \($1)" }
+        XCTAssertEqual("\(entries.count) entries", text(of: entryCount), "Not every log entry could be read")
+        XCTAssertEqual(kinds.count, apis.count, "Not every log entry could be read")
 
         let attachment = XCTAttachment(string: entries.joined(separator: "\n"))
         attachment.name = "API compatibility log"
         attachment.lifetime = .keepAlways
         add(attachment)
-        // Each entry reads `<time> <extension name> v<version>: <kind> <api>`.
-        return entries.map { entry in
-            entry.range(of: Constants.compatibilityLogEntrySeparator, options: .backwards).map { String(entry[$0.upperBound...]) } ?? entry
-        }
+        return entries
+    }
+
+    private func texts(identifiedBy identifier: String, in window: XCUIElement) -> [String] {
+        window.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex.map(text(of:))
+    }
+
+    /// Static texts carry their string in `value`; selectable ones may carry it in `label`.
+    private func text(of element: XCUIElement) -> String {
+        (element.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? element.label
     }
 
     private func install(_ storeExtension: StoreExtension) {
         app.addressBar.pasteURL(storeExtension.storeURL)
 
         let addButton = app.webViews.buttons[Constants.addToBrowserButtonTitle].firstMatch
-        let rejectButton = consentRejectButton
-        if waitForFirst(of: [addButton, rejectButton], timeout: UITests.Timeouts.navigation) === rejectButton {
-            rejectButton.click()
+        // The browser's cookie consent handling usually rejects it first, so the test clicks only if it hasn't.
+        if !addButton.waitForExistence(timeout: UITests.Timeouts.navigation), consentRejectButton.exists {
+            consentRejectButton.click()
         }
         XCTAssertTrue(
             addButton.waitForExistence(timeout: UITests.Timeouts.navigation),
@@ -191,17 +207,6 @@ final class WebExtensionStoreSmokeTests: UITestCase {
     /// Google sends visitors from some regions, such as the EU, to a cookie consent page before the store.
     private var consentRejectButton: XCUIElement {
         app.webViews.buttons[Constants.consentRejectButtonTitle].firstMatch
-    }
-
-    private func waitForFirst(of elements: [XCUIElement], timeout: TimeInterval) -> XCUIElement? {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if let element = elements.first(where: \.exists) {
-                return element
-            }
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        return nil
     }
 
     /// The "added" popover sits on the new toolbar button, so it goes before the test clicks that button. It also

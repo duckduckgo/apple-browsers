@@ -31718,6 +31718,7 @@
     },
     "burn.fireproofing.explanation.message" : {
       "comment" : "Explanation of what Fireproofing site cookies and data means.",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31727,7 +31728,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Fireproof site cookies and data won’t be deleted."
           }
         },
@@ -44867,6 +44868,7 @@
     },
     "duckai.menu.open-duck-ai" : {
       "comment" : "Duck.ai menu item to open Duck.ai",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44876,7 +44878,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open Duck.ai"
           }
         },
@@ -60022,6 +60024,7 @@
     },
     "fire.dialog.history.title" : {
       "comment" : "Section title. Toggle that controls whether browsing history entries are deleted.",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60031,7 +60034,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "History"
           }
         },
@@ -60141,6 +60144,7 @@
     },
     "fire.dialog.manage" : {
       "comment" : "Button title to manage Fireproof Sites or related settings",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60150,7 +60154,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Manage"
           }
         },
@@ -60620,6 +60624,7 @@
     },
     "fire.dialog.segment.tab" : {
       "comment" : "Segment label for Tab scope",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60629,7 +60634,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Tab"
           }
         },
@@ -60679,6 +60684,7 @@
     },
     "fire.dialog.segment.window" : {
       "comment" : "Segment label for Window scope",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60688,7 +60694,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Window"
           }
         },
@@ -60738,6 +60744,7 @@
     },
     "fire.dialog.single.title.all" : {
       "comment" : "Title asking user to confirm deleting browsing data (all time)",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60747,7 +60754,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data?"
           }
         },
@@ -60797,6 +60804,7 @@
     },
     "fire.dialog.single.title.date" : {
       "comment" : "Title asking user to confirm deleting browsing data from a specific date label (e.g., Monday, April 1)",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60806,7 +60814,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from %@?"
           }
         },
@@ -60856,6 +60864,7 @@
     },
     "fire.dialog.single.title.site" : {
       "comment" : "Title asking user to confirm deleting browsing data from a specific site/domain",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60865,7 +60874,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from %@?"
           }
         },
@@ -60915,6 +60924,7 @@
     },
     "fire.dialog.single.title.today" : {
       "comment" : "Title asking user to confirm deleting browsing data from today",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60924,7 +60934,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from today?"
           }
         },
@@ -60974,6 +60984,7 @@
     },
     "fire.dialog.single.title.yesterday" : {
       "comment" : "Title asking user to confirm deleting browsing data from yesterday",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60983,7 +60994,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete browsing data from yesterday?"
           }
         },
@@ -61033,6 +61044,7 @@
     },
     "fire.dialog.sites.overlay.subtitle" : {
       "comment" : "Subtitle above the list of domains in in-dialog overlay",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61042,7 +61054,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "These sites will be deleted."
           }
         },
@@ -61092,6 +61104,7 @@
     },
     "fire.dialog.sites.overlay.title" : {
       "comment" : "Header of in-dialog overlay listing domains affected by deletion",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61101,7 +61114,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Site Details"
           }
         },
@@ -61672,6 +61685,7 @@
     },
     "fire.dialog.title" : {
       "comment" : "Title of the Fire dialog",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61681,7 +61695,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Delete Browsing Data"
           }
         },
@@ -81443,6 +81457,7 @@
     },
     "newTab.privacy.stats.section.title" : {
       "comment" : "Title of the Privacy Stats section in the home page",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -81452,7 +81467,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Protection Stats"
           }
         },
@@ -100537,6 +100552,7 @@
     },
     "pm.save-credentials.security.info" : {
       "comment" : "Info message for the save credentials dialog",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -100546,7 +100562,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Passwords are encrypted. Nobody but you can see them, not even us. [Learn More](https://duckduckgo.com/duckduckgo-help-pages/sync-and-backup/password-manager-security/)"
           }
         },

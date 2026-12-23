@@ -191,7 +191,7 @@ enum WebExtensionManagerFactory {
                 privacyConfigurationManager: privacyConfigurationManager,
                 autoconsentPreferences: autoconsentPreferences,
                 cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
-                surrogateTrackerDataProvider: CompiledRulesSurrogateTrackerDataProvider(
+                extensionTrackerDataProvider: CompiledRulesExtensionTrackerDataProvider(
                     rulesSource: Application.appDelegate.privacyFeatures.contentBlocking.contentBlockingManager
                 ),
                 eventHub: eventHub,

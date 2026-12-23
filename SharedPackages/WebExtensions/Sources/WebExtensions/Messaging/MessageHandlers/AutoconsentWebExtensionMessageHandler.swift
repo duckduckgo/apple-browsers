@@ -46,7 +46,7 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let autoconsentPreferences: AutoconsentPreferencesProviding
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring?
-    private let surrogateTrackerDataProvider: SurrogateTrackerDataProviding?
+    private let extensionTrackerDataProvider: ExtensionTrackerDataProviding?
     private weak var delegate: AutoconsentMessageHandlerDelegate?
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
 
@@ -57,14 +57,14 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring? = nil,
-        surrogateTrackerDataProvider: SurrogateTrackerDataProviding? = nil,
+        extensionTrackerDataProvider: ExtensionTrackerDataProviding? = nil,
         delegate: AutoconsentMessageHandlerDelegate? = nil,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool = { false }
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.autoconsentPreferences = autoconsentPreferences
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor
-        self.surrogateTrackerDataProvider = surrogateTrackerDataProvider
+        self.extensionTrackerDataProvider = extensionTrackerDataProvider
         self.delegate = delegate
         self.isAppleSurrogateRedirectionEnabled = isAppleSurrogateRedirectionEnabled
     }
@@ -265,8 +265,8 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
         switch requestedResource {
         case "config":
             return privacyConfigIfNewerThan(lastVersion: requestedVersion)
-        case "surrogateTds":
-            return surrogateTrackerDataIfNewerThan(lastVersion: requestedVersion)
+        case "tds":
+            return trackerDataIfNewerThan(lastVersion: requestedVersion)
         default:
             Logger.webExtensions.error("❌ Unsupported resource type: \(requestedResource)")
             return .failure(WebExtensionMessageHandlerError.unsupportedResourceType(requestedResource))
@@ -274,10 +274,10 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
 
     }
 
-    private func surrogateTrackerDataIfNewerThan(lastVersion: String) -> WebExtensionMessageResult {
-        guard let trackerData = surrogateTrackerDataProvider?.surrogateTrackerData else {
-            Logger.webExtensions.error("❌ Surrogate tracker data is not available")
-            return .failure(WebExtensionMessageHandlerError.configurationError("Surrogate tracker data is not available"))
+    private func trackerDataIfNewerThan(lastVersion: String) -> WebExtensionMessageResult {
+        guard let trackerData = extensionTrackerDataProvider?.extensionTrackerData else {
+            Logger.webExtensions.error("❌ Extension tracker data is not available")
+            return .failure(WebExtensionMessageHandlerError.configurationError("Extension tracker data is not available"))
         }
 
         if trackerData.version == lastVersion {
@@ -288,8 +288,8 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
 
         guard let data = trackerData.json.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            Logger.webExtensions.error("❌ Failed to parse surrogate tracker data")
-            return .failure(WebExtensionMessageHandlerError.configurationError("Failed to parse surrogate tracker data"))
+            Logger.webExtensions.error("❌ Failed to parse extension tracker data")
+            return .failure(WebExtensionMessageHandlerError.configurationError("Failed to parse extension tracker data"))
         }
 
         return .success([

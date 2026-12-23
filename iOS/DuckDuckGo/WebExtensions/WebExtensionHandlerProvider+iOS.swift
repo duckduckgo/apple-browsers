@@ -32,13 +32,13 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
     private let autoconsentDelegate: IOSAutoconsentMessageHandlerDelegate
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
-    private let surrogateTrackerDataProvider: SurrogateTrackerDataProviding
+    private let extensionTrackerDataProvider: ExtensionTrackerDataProviding
 
     init(
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring,
-        surrogateTrackerDataProvider: SurrogateTrackerDataProviding,
+        extensionTrackerDataProvider: ExtensionTrackerDataProviding,
         darkReaderExcludedDomainsProvider: DarkReaderExcludedDomainsProviding? = nil,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool
@@ -46,7 +46,7 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.autoconsentPreferences = autoconsentPreferences
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor
-        self.surrogateTrackerDataProvider = surrogateTrackerDataProvider
+        self.extensionTrackerDataProvider = extensionTrackerDataProvider
         self.darkReaderExcludedDomainsProvider = darkReaderExcludedDomainsProvider
         self.autoconsentDelegate = IOSAutoconsentMessageHandlerDelegate(eventHub: eventHub)
         self.isAppleSurrogateRedirectionEnabled = isAppleSurrogateRedirectionEnabled
@@ -60,7 +60,7 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
                     privacyConfigurationManager: privacyConfigurationManager,
                     autoconsentPreferences: autoconsentPreferences,
                     cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
-                    surrogateTrackerDataProvider: surrogateTrackerDataProvider,
+                    extensionTrackerDataProvider: extensionTrackerDataProvider,
                     delegate: autoconsentDelegate,
                     isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled
                 ),

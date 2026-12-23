@@ -30,20 +30,20 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
     private let autoconsentMessageHandler: MacOSAutoconsentMessageHandlerDelegate
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
-    private let surrogateTrackerDataProvider: SurrogateTrackerDataProviding
+    private let extensionTrackerDataProvider: ExtensionTrackerDataProviding
 
     init(
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring,
-        surrogateTrackerDataProvider: SurrogateTrackerDataProviding,
+        extensionTrackerDataProvider: ExtensionTrackerDataProviding,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.autoconsentPreferences = autoconsentPreferences
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor
-        self.surrogateTrackerDataProvider = surrogateTrackerDataProvider
+        self.extensionTrackerDataProvider = extensionTrackerDataProvider
         self.autoconsentMessageHandler = MacOSAutoconsentMessageHandlerDelegate(eventHub: eventHub)
         self.isAppleSurrogateRedirectionEnabled = isAppleSurrogateRedirectionEnabled
     }
@@ -56,7 +56,7 @@ final class WebExtensionHandlerProvider: WebExtensionHandlerProviding {
                     privacyConfigurationManager: privacyConfigurationManager,
                     autoconsentPreferences: autoconsentPreferences,
                     cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
-                    surrogateTrackerDataProvider: surrogateTrackerDataProvider,
+                    extensionTrackerDataProvider: extensionTrackerDataProvider,
                     delegate: autoconsentMessageHandler,
                     isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled
                 ),

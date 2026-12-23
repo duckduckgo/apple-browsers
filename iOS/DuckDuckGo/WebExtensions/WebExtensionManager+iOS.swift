@@ -91,7 +91,7 @@ public enum WebExtensionManagerFactory {
                 privacyConfigurationManager: privacyConfigurationManager,
                 autoconsentPreferences: preferencesAdapter,
                 cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
-                surrogateTrackerDataProvider: CompiledRulesSurrogateTrackerDataProvider(
+                extensionTrackerDataProvider: CompiledRulesExtensionTrackerDataProvider(
                     rulesSource: ContentBlocking.shared.contentBlockingManager
                 ),
                 darkReaderExcludedDomainsProvider: darkReaderExcludedDomainsProvider,

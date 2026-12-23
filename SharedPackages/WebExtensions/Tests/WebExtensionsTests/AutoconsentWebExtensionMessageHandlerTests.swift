@@ -636,22 +636,22 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
         }
     }
 
-    // MARK: - getResourceIfNew: surrogateTds
+    // MARK: - getResourceIfNew: tds
 
-    private func makeHandler(surrogateTrackerData: SurrogateTrackerData?) -> AutoconsentWebExtensionMessageHandler {
+    private func makeHandler(extensionTrackerData: ExtensionTrackerData?) -> AutoconsentWebExtensionMessageHandler {
         AutoconsentWebExtensionMessageHandler(
             privacyConfigurationManager: mockPrivacyConfigurationManager,
             autoconsentPreferences: mockAutoconsentPreferences,
-            surrogateTrackerDataProvider: MockSurrogateTrackerDataProvider(surrogateTrackerData: surrogateTrackerData)
+            extensionTrackerDataProvider: MockExtensionTrackerDataProvider(extensionTrackerData: extensionTrackerData)
         )
     }
 
-    func testWhenGetSurrogateTdsWithNewVersionThenReturnsUpdatedTrackerData() async {
+    func testWhenGetTdsWithNewVersionThenReturnsUpdatedTrackerData() async {
         let json = #"{"trackers":{"tracker.com":{"default":"block"}},"entities":{},"domains":{},"cnames":{}}"#
-        let handler = makeHandler(surrogateTrackerData: SurrogateTrackerData(version: "etag-2", json: json))
+        let handler = makeHandler(extensionTrackerData: ExtensionTrackerData(version: "etag-2", json: json))
 
         let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
-                                                               params: ["name": "surrogateTds", "version": "etag-1"]))
+                                                               params: ["name": "tds", "version": "etag-1"]))
 
         guard case .success(let response) = result, let dict = response as? [String: Any] else {
             return XCTFail("Expected success result")
@@ -662,12 +662,12 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
         XCTAssertNotNil(trackers?["tracker.com"])
     }
 
-    func testWhenGetSurrogateTdsWithSameVersionThenReturnsNotUpdated() async {
+    func testWhenGetTdsWithSameVersionThenReturnsNotUpdated() async {
         // Invalid JSON: an unchanged version must not need parsing.
-        let handler = makeHandler(surrogateTrackerData: SurrogateTrackerData(version: "etag-1", json: "invalid json"))
+        let handler = makeHandler(extensionTrackerData: ExtensionTrackerData(version: "etag-1", json: "invalid json"))
 
         let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
-                                                               params: ["name": "surrogateTds", "version": "etag-1"]))
+                                                               params: ["name": "tds", "version": "etag-1"]))
 
         guard case .success(let response) = result, let dict = response as? [String: Any] else {
             return XCTFail("Expected success result")
@@ -676,11 +676,11 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
         XCTAssertNil(dict["data"])
     }
 
-    func testWhenGetSurrogateTdsWithoutTrackerDataThenReturnsConfigurationError() async {
-        let handler = makeHandler(surrogateTrackerData: nil)
+    func testWhenGetTdsWithoutTrackerDataThenReturnsConfigurationError() async {
+        let handler = makeHandler(extensionTrackerData: nil)
 
         let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
-                                                               params: ["name": "surrogateTds", "version": "unknown"]))
+                                                               params: ["name": "tds", "version": "unknown"]))
 
         guard case .failure(let error) = result,
               case .configurationError = error as? WebExtensionMessageHandlerError else {
@@ -1018,6 +1018,6 @@ final class MockAutoconsentPreferences: AutoconsentPreferencesProviding {
     var cookiePopupPreference: CookiePopupPreference = .off
 }
 
-struct MockSurrogateTrackerDataProvider: SurrogateTrackerDataProviding {
-    var surrogateTrackerData: SurrogateTrackerData?
+struct MockExtensionTrackerDataProvider: ExtensionTrackerDataProviding {
+    var extensionTrackerData: ExtensionTrackerData?
 }

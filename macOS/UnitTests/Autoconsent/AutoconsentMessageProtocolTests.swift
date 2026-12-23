@@ -173,11 +173,13 @@ class AutoconsentMessageProtocolTests: XCTestCase {
     func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemAsDefaultsWithoutCompactRuleList() {
         config.featureSettings = ["heuristicPopupSearchTimeout": 250, "someFutureKey": true, "compactRuleList": ["v": 1]]
 
-        let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-        let remoteDefaults = initConfig?["remoteDefaults"] as? [String: Any]
-        XCTAssertEqual(remoteDefaults?["heuristicPopupSearchTimeout"] as? Int, 250)
-        XCTAssertEqual(remoteDefaults?["someFutureKey"] as? Bool, true)
-        XCTAssertNil(remoteDefaults?["compactRuleList"])
+        let initResponse = sendInit(url: "https://example.com")
+        let initConfig = initResponse?["config"] as? [String: Any]
+        let defaults = initResponse?["defaults"] as? [String: Any]
+        XCTAssertEqual(defaults?["heuristicPopupSearchTimeout"] as? Int, 250)
+        XCTAssertEqual(defaults?["someFutureKey"] as? Bool, true)
+        XCTAssertNil(defaults?["compactRuleList"])
+        XCTAssertNotNil(initConfig)
         XCTAssertNil(initConfig?["heuristicPopupSearchTimeout"], "an explicit value would override the remote one")
     }
 

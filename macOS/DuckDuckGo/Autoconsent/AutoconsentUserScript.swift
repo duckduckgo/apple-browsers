@@ -399,10 +399,10 @@ extension AutoconsentUserScript {
                 "isMainWorld": false,
                 "heuristicMode": consentHeuristicMode ?? "off",
                 "enableHeuristicHitTest": featureFlagger.isFeatureOn(.heuristicHitTest),
-                "enablePopupMutationObserver": featureFlagger.isFeatureOn(.popupMutationObserver),
-                // Used for the config keys that are not set above. compactRuleList is already sent as rules.compact.
-                "remoteDefaults": remoteConfig.filter { $0.key != "compactRuleList" }
-            ] as [String: Any?]
+                "enablePopupMutationObserver": featureFlagger.isFeatureOn(.popupMutationObserver)
+            ] as [String: Any?],
+            // Used for the keys that are not set in config. compactRuleList is already sent as rules.compact.
+            "defaults": remoteConfig.filter { $0.key != "compactRuleList" }
         ] as [String: Any?]
 
         replyHandler(autoconsentConfig, nil)

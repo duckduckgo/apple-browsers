@@ -51,6 +51,7 @@ extension DuckAiSetting<String?> {
 
 extension DuckAiSetting<Bool?> {
     static var voiceModeConsent: Self { .init(key: "hasVoiceModeConsent", defaultValue: nil) }
+    static var dictationConsent: Self { .init(key: "hasDictationConsent", defaultValue: nil) }
 }
 
 /// Duck.ai's voice ids.
@@ -135,9 +136,12 @@ final class DuckAiSettingsModel: ObservableObject {
     /// nil until the user has answered voice consent in Duck.ai, which hides the voice rows.
     @Published private(set) var voiceModeConsent = DuckAiSetting.voiceModeConsent.defaultValue
     @Published private(set) var voice = DuckAiSetting.voice.defaultValue
+    /// nil until the user has answered dictation consent in Duck.ai, which hides the dictation row.
+    @Published private(set) var dictationConsent = DuckAiSetting.dictationConsent.defaultValue
 
     /// An absent consent means either "never answered" or "turned back on here", so native remembers the former.
     private static let hadVoiceConsentKey = "aichat.duckai-settings.had-voice-consent"
+    private static let hadDictationConsentKey = "aichat.duckai-settings.had-dictation-consent"
 
     private let store: DuckAiSettingsStore
     private let keyValueStore: ThrowingKeyValueStoring
@@ -163,7 +167,8 @@ final class DuckAiSettingsModel: ObservableObject {
         isFollowUpSuggestionsOn = store.value(of: .followUpSuggestions)
         isChatHistoryOn = store.value(of: .chatHistory) == .on
         isApproximateLocationOn = store.value(of: .approximateLocation)
-        voiceModeConsent = readVoiceModeConsent()
+        voiceModeConsent = readConsent(.voiceModeConsent, hadKey: Self.hadVoiceConsentKey)
+        dictationConsent = readConsent(.dictationConsent, hadKey: Self.hadDictationConsentKey)
         voice = store.value(of: .voice)
     }
 
@@ -177,12 +182,12 @@ final class DuckAiSettingsModel: ObservableObject {
         reload()
     }
 
-    private func readVoiceModeConsent() -> Bool? {
-        if let consent = store.value(of: .voiceModeConsent) {
-            try? keyValueStore.set(true, forKey: Self.hadVoiceConsentKey)
+    private func readConsent(_ setting: DuckAiSetting<Bool?>, hadKey: String) -> Bool? {
+        if let consent = store.value(of: setting) {
+            try? keyValueStore.set(true, forKey: hadKey)
             return consent
         }
-        return (try? keyValueStore.object(forKey: Self.hadVoiceConsentKey)) as? Bool == true ? true : nil
+        return (try? keyValueStore.object(forKey: hadKey)) as? Bool == true ? true : nil
     }
 
     /// Native never writes true: turning voice on deletes the entry, and Duck.ai asks for consent again
@@ -192,6 +197,16 @@ final class DuckAiSettingsModel: ObservableObject {
             store.remove(.voiceModeConsent)
         } else {
             store.set(false, for: .voiceModeConsent)
+        }
+        reload()
+    }
+
+    /// Same as voice: native never writes true, and Duck.ai asks for consent again.
+    func setDictationOn(_ isOn: Bool) {
+        if isOn {
+            store.remove(.dictationConsent)
+        } else {
+            store.set(false, for: .dictationConsent)
         }
         reload()
     }

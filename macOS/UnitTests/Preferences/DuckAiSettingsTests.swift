@@ -223,6 +223,34 @@ final class DuckAiSettingsTests {
         #expect(try storage.getEntry(key: "isRecentChatsOn") as? String == #""1""#)
     }
 
+    enum ConsentRow: CaseIterable {
+        case voice
+        case dictation
+
+        var key: String {
+            switch self {
+            case .voice: "hasVoiceModeConsent"
+            case .dictation: "hasDictationConsent"
+            }
+        }
+
+        @MainActor
+        func consent(in model: DuckAiSettingsModel) -> Bool? {
+            switch self {
+            case .voice: model.voiceModeConsent
+            case .dictation: model.dictationConsent
+            }
+        }
+
+        @MainActor
+        func setOn(_ isOn: Bool, in model: DuckAiSettingsModel) {
+            switch self {
+            case .voice: model.setVoiceModeOn(isOn)
+            case .dictation: model.setDictationOn(isOn)
+            }
+        }
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("Import Chats shows while Chat History is on and hides when it is off", .timeLimit(.minutes(1)))
     func importChatsFollowsChatHistory() async throws {
@@ -238,67 +266,67 @@ final class DuckAiSettingsTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Voice consent is nil when absent or null, and the stored Bool otherwise",
+    @Test("Consent is nil when absent or null, and the stored Bool otherwise",
           .timeLimit(.minutes(1)),
-          arguments: [(String?.none, Bool?.none), ("null", nil), ("false", false), ("true", true)])
-    func voiceModeConsentIsRead(stored: String?, expected: Bool?) throws {
-        if let stored {
-            try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+          arguments: ConsentRow.allCases, [(String?.none, Bool?.none), ("null", nil), ("false", false), ("true", true)])
+    func consentIsRead(row: ConsentRow, value: (stored: String?, expected: Bool?)) throws {
+        if let stored = value.stored {
+            try storage.putEntry(key: row.key, value: stored)
         }
 
         let model = makeModel(storage: storage)
 
-        #expect(model.voiceModeConsent == expected)
+        #expect(row.consent(in: model) == value.expected)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Unchecking voice writes false", .timeLimit(.minutes(1)))
-    func uncheckingVoiceWritesFalse() throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: "true")
+    @Test("Unchecking a consent row writes false", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func uncheckingConsentWritesFalse(row: ConsentRow) throws {
+        try storage.putEntry(key: row.key, value: "true")
         let model = makeModel(storage: storage)
 
-        model.setVoiceModeOn(false)
+        row.setOn(false, in: model)
 
-        #expect(model.voiceModeConsent == false)
-        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+        #expect(row.consent(in: model) == false)
+        #expect(try storage.getEntry(key: row.key) as? String == "false")
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Once a consent value was read, an absent one shows voice checked, also after a relaunch",
+    @Test("Once a consent value was read, an absent one shows the row checked, also after a relaunch",
           .timeLimit(.minutes(1)),
-          arguments: ["true", "false"])
-    func absentConsentAfterAnAnswerShowsChecked(stored: String) throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: stored)
+          arguments: ConsentRow.allCases, ["true", "false"])
+    func absentConsentAfterAnAnswerShowsChecked(row: ConsentRow, stored: String) throws {
+        try storage.putEntry(key: row.key, value: stored)
         _ = makeModel(storage: storage)
-        try storage.deleteEntry(key: "hasVoiceModeConsent")
+        try storage.deleteEntry(key: row.key)
 
         let model = makeModel(storage: storage)
 
-        #expect(model.voiceModeConsent == true)
+        #expect(row.consent(in: model) == true)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Checking voice again deletes the entry and leaves the row checked", .timeLimit(.minutes(1)))
-    func checkingVoiceDeletesConsentEntry() throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+    @Test("Checking a consent row again deletes the entry and leaves it checked", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func checkingConsentDeletesEntry(row: ConsentRow) throws {
+        try storage.putEntry(key: row.key, value: "false")
         let model = makeModel(storage: storage)
 
-        model.setVoiceModeOn(true)
+        row.setOn(true, in: model)
 
-        #expect(model.voiceModeConsent == true)
-        #expect(try storage.getEntry(key: "hasVoiceModeConsent") == nil)
+        #expect(row.consent(in: model) == true)
+        #expect(try storage.getEntry(key: row.key) == nil)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("If native storage turns off while the page is open, checking voice deletes nothing", .timeLimit(.minutes(1)))
-    func checkingVoiceWithStorageOffDeletesNothing() throws {
-        try storage.putEntry(key: "hasVoiceModeConsent", value: "false")
+    @Test("If native storage turns off while the page is open, checking a consent row deletes nothing", .timeLimit(.minutes(1)), arguments: ConsentRow.allCases)
+    func checkingConsentWithStorageOffDeletesNothing(row: ConsentRow) throws {
+        try storage.putEntry(key: row.key, value: "false")
         let model = makeModel(storage: storage)
         isNativeStorageEnabled = false
 
-        model.setVoiceModeOn(true)
+        row.setOn(true, in: model)
 
-        #expect(try storage.getEntry(key: "hasVoiceModeConsent") as? String == "false")
+        #expect(try storage.getEntry(key: row.key) as? String == "false")
     }
 
     @available(iOS 16, macOS 13, *)

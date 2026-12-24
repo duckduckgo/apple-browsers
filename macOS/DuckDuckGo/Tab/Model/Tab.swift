@@ -1527,11 +1527,12 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
         if navigationAction.isForMainFrame {
             let userAgent = UserAgent.for(navigationAction.url)
             if case .redirect(.server) = navigationAction.navigationType,
+               featureFlagger.isFeatureOn(.userAgentRedirectReissue),
                // reissuing a back or forward navigation would drop the forward history
                navigationAction.redirectHistory?.first?.navigationType.isBackForward != true,
                let mainFrame = navigationAction.mainFrameTarget,
                let request = UserAgentRedirectPolicy.requestToReissue(for: navigationAction.request,
-                                                                      currentUserAgent: preferences.userAgent,
+                                                                      currentUserAgent: webView.customUserAgent,
                                                                       newUserAgent: userAgent,
                                                                       previousReissues: navigationAction.developerRedirectCount) {
                 return .redirect(mainFrame) { $0.load(request) }

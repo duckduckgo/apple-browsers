@@ -101186,6 +101186,18 @@
         }
       }
     },
+    "pointer.lock.hint" : {
+      "comment" : "Shown while a web page has locked the mouse pointer. Esc is the Escape key.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Press Esc to show your cursor"
+          }
+        }
+      }
+    },
     "ppro.feedback-form.button.cancel" : {
       "comment" : "Title for the Cancel button of the PPro feedback form",
       "extractionState" : "extracted_with_value",

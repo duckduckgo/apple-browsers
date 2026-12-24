@@ -41,6 +41,21 @@ def evidence(cases):
     return summary, {"testNodes": cases}, "\n".join(lines), 65 if summary["failedTests"] else 0
 
 
+SLOW = "UI Tests/ExampleUITests/testSlow"
+ALLOWANCE = "exceeded execution time allowance of 5 minutes"
+RESTART = "Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches."
+NAMED = "Test Case '-[UI_Tests.ExampleUITests testSlow]' "
+RETRY_TIMEOUTS = ("--retry-test-timeouts",)
+
+
+def timeout_evidence(*peers, message="Test " + ALLOWANCE):
+    slow = case(SLOW, "Failed")
+    slow["children"][0]["name"] = message
+    summary, tree, log, status = evidence([*peers, slow])
+    log = log.replace(NAMED + "failed (1.000 seconds).", f"{NAMED}{ALLOWANCE}.\n\n{RESTART}")
+    return summary, tree, log, status
+
+
 class FailedOnlyRetryTests(unittest.TestCase):
     def render_summary(self, root):
         summary = root / "summary.md"
@@ -51,7 +66,7 @@ class FailedOnlyRetryTests(unittest.TestCase):
                        cwd=root, env=env, check=True)
         return summary.read_text()
 
-    def run_workflow(self, initial, retry=None, mutation=None, selected=(PASS, FAIL), report_error=False):
+    def run_workflow(self, initial, retry=None, mutation=None, selected=(PASS, FAIL), report_error=False, flags=()):
         commands = []
         original_writer = RUN.write_report
 
@@ -77,7 +92,7 @@ class FailedOnlyRetryTests(unittest.TestCase):
                        "USER_MODE": "production", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_ID": "42",
                        "CHECKOUT_SHA": "tested-commit", "GITHUB_SHA": "workflow-commit"}
                 argv = ["run", "--xctestrun", "matching.xctestrun", "--destination",
-                        "platform=iOS Simulator,id=owned", "--test-class", "ExampleUITests"]
+                        "platform=iOS Simulator,id=owned", "--test-class", "ExampleUITests", *flags]
                 for selector in selected:
                     argv.extend(["--selector", selector])
                 with (patch.dict(os.environ, env), patch.object(sys, "argv", argv),
@@ -171,6 +186,85 @@ class FailedOnlyRetryTests(unittest.TestCase):
                 code, commands, meta, _, invalid = self.run_workflow(item)
                 self.assertEqual((code, len(commands), invalid), (1, 1, True))
                 self.assertFalse(meta["complete"])
+
+    def test_timeout_and_assertion_failures_are_retried_together_without_passed_peers(self):
+        initial = timeout_evidence(case(PASS, "Passed"), case(FAIL, "Failed"))
+        retry = evidence([case(FAIL, "Passed"), case(SLOW, "Passed")])
+        code, commands, meta, xml, invalid = self.run_workflow(
+            initial, retry, selected=(PASS, FAIL, SLOW), flags=RETRY_TIMEOUTS)
+        self.assertEqual((code, len(commands), meta["complete"], invalid), (0, 2, True, False))
+        self.assertEqual([item for item in commands[1] if item.startswith("-only-testing:")],
+                         ["-only-testing:" + FAIL, "-only-testing:" + SLOW])
+        self.assertEqual([item.get("name") for item in xml.iter("testcase")],
+                         ["testPassed", "testFailed", "testSlow", "testFailed", "testSlow"])
+        self.assertEqual([item.get("message").removeprefix(": ") for item in xml.iter("failure")],
+                         ["Expected page missing", "Test " + ALLOWANCE])
+
+    def test_repeated_timeout_fails_after_one_retry(self):
+        code, commands, meta, xml, invalid = self.run_workflow(
+            timeout_evidence(case(PASS, "Passed")), timeout_evidence(),
+            selected=(PASS, SLOW), flags=RETRY_TIMEOUTS)
+        self.assertEqual((code, len(commands), meta["complete"], invalid), (1, 2, True, False))
+        self.assertEqual(meta["final_failed_selectors"], [SLOW])
+        self.assertEqual(len(list(xml.iter("failure"))), 2)
+
+    def test_timeout_is_not_retried_by_default_or_with_no_retry(self):
+        for flags in ((), ("--no-retry",), (*RETRY_TIMEOUTS, "--no-retry")):
+            with self.subTest(flags=flags):
+                code, commands, meta, xml, invalid = self.run_workflow(
+                    timeout_evidence(case(PASS, "Passed")), selected=(PASS, SLOW), flags=flags)
+                self.assertEqual((code, len(commands), meta["complete"], invalid), (1, 1, False, True))
+                self.assertEqual(len(list(xml.iter("failure"))), 1)
+
+    def test_timeout_message_with_other_minute_counts_is_retried(self):
+        for message in ("Test exceeded execution time allowance of 1 minute",
+                        "Test exceeded execution time allowance of 10 minutes"):
+            with self.subTest(message=message):
+                code, commands, _, _, invalid = self.run_workflow(
+                    timeout_evidence(message=message), evidence([case(SLOW, "Passed")]),
+                    selected=(SLOW,), flags=RETRY_TIMEOUTS)
+                self.assertEqual((code, len(commands), invalid), (0, 2, False))
+
+    def test_timeout_with_hard_fault_or_untrustworthy_evidence_is_not_retried(self):
+        summary, tree, log, status = timeout_evidence(case(PASS, "Passed"), case(FAIL, "Failed"))
+        block = f"{NAMED}{ALLOWANCE}.\n\n{RESTART}"
+        logs = {
+            "second restart": log + "\n" + RESTART,
+            "repeated timeout block": log + "\n" + block,
+            "terminal line after restart": log + "\n" + NAMED + "failed (1.000 seconds).",
+            "no restart": log.replace(RESTART, ""),
+            "other restart text": log.replace(RESTART, "Restarting after unexpected exit; summary will include totals."),
+            "no allowance line": log.replace(NAMED + ALLOWANCE + ".", ""),
+            "no start line": log.replace(NAMED + "started.", ""),
+            "names another method": log.replace(NAMED + ALLOWANCE, NAMED.replace("testSlow", "testPassed") + ALLOWANCE),
+            "method starts before restart": log.replace(RESTART, "Test Case '-[UI_Tests.ExampleUITests testX]' started.\n"
+                                                        + RESTART),
+        }
+        for fault in ("Early unexpected exit", "Test runner crashed", "Lost connection to the test runner",
+                      "Testing canceled"):
+            logs[fault] = log + "\n" + fault
+            logs[fault + " before restart"] = log.replace(RESTART, fault + "\n" + RESTART)
+        variations = {name: (summary, tree, text, status) for name, text in logs.items()}
+        variations["missing case"] = (summary, {"testNodes": tree["testNodes"][1:]}, log, status)
+        for message in ("Expected page missing", "testSlow() " + ALLOWANCE, NAMED + ALLOWANCE,
+                        "XCTAssertTrue failed - Test " + ALLOWANCE, "Test " + ALLOWANCE + " while loading"):
+            variations["unrelated message: " + message] = timeout_evidence(
+                case(PASS, "Passed"), case(FAIL, "Failed"), message=message)
+        crashed = copy.deepcopy(tree)
+        crashed["testNodes"][-1]["children"].append({"nodeType": "Failure Message", "name": "Test runner crashed"})
+        variations["native crash beside timeout message"] = (summary, crashed, log, status)
+        variations["unknown peer"] = timeout_evidence(case(PASS, "Unknown"), case(FAIL, "Failed"))
+        for name, initial in variations.items():
+            with self.subTest(name=name):
+                code, commands, meta, _, invalid = self.run_workflow(
+                    initial, selected=(PASS, FAIL, SLOW), flags=RETRY_TIMEOUTS)
+                self.assertEqual((code, len(commands), meta["complete"], invalid), (1, 1, False, True))
+
+    def test_skipping_a_timed_out_method_on_retry_is_invalid(self):
+        code, commands, meta, xml, invalid = self.run_workflow(
+            timeout_evidence(), evidence([case(SLOW, "Skipped")]), selected=(SLOW,), flags=RETRY_TIMEOUTS)
+        self.assertEqual((code, len(commands), meta["complete"], invalid), (1, 2, False, True))
+        self.assertEqual(len(list(xml.iter("failure"))), 1)
 
     def test_report_write_failure_retains_invalid_marker(self):
         code, commands, meta, _, invalid = self.run_workflow(

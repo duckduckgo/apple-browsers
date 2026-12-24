@@ -275,7 +275,8 @@ extension TabViewController {
         let errorContentHeightConstraint = errorScrollView.contentLayoutGuide.heightAnchor.constraint(
             equalTo: errorScrollView.frameLayoutGuide.heightAnchor)
         // Below the texts' and buttons' compression resistance: a page taller than the screen, as in landscape, scrolls
-        // instead of squeezing them.
+        // instead of squeezing them, and the hidden error page never squeezes views stacked above it, such as
+        // contextual onboarding dialogs after a rotation.
         errorContentHeightConstraint.priority = .defaultLow
         errorTopConstraint = error.topAnchor.constraint(equalTo: safeArea.topAnchor)
         errorBottomConstraint = error.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor)

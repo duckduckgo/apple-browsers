@@ -461,11 +461,7 @@ extension DataImport.Source {
         case .safari, .safariTechnologyPreview:
             guard #available(macOS 15.2, *) else { return [.bookmarks, .passwords] }
             // History comes from the "Export Browsing Data" archive, which needs macOS 15.2.
-            var dataTypes: Set<DataImport.DataType> = [.bookmarks, .passwords, .history]
-            if Application.appDelegate.featureFlagger.isFeatureOn(.dataImportNewSafariFilePicker) {
-                dataTypes.insert(.creditCards)
-            }
-            return dataTypes
+            return [.bookmarks, .passwords, .history, .creditCards]
         case .tor:
             return [.bookmarks]
         case .onePassword8, .onePassword7, .bitwarden, .lastPass, .csv:

@@ -49,6 +49,12 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
     private weak var delegate: AutoconsentMessageHandlerDelegate?
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
 
+    // The raw config is large and messages arrive concurrently from many frames, so its response
+    // payload is built once per config and shared. The lock is held while building it so concurrent
+    // requests wait for that one parse instead of each running their own.
+    private let parsedConfigLock = NSLock()
+    private var parsedConfig: (rawData: Data, version: String, json: [String: Any])?
+
     public var handledFeatureName: String { "autoconsent" }
 
     /// - Parameter isAppleSurrogateRedirectionEnabled: The app's answer for `trackerProtection.appleSurrogateRedirection`.
@@ -277,23 +283,40 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
             ])
         }
 
-        guard let privacyConfigData = try? PrivacyConfigurationData(data: privacyConfigurationManager.currentConfig),
-              let currentVersion = privacyConfigData.version else {
+        guard let currentConfig = parsedCurrentConfig() else {
             Logger.webExtensions.error("❌ Failed to read privacy config data or version is missing")
             return .failure(WebExtensionMessageHandlerError.configurationError("Failed to read privacy config data or version is missing"))
         }
 
-        if currentVersion == lastVersion {
+        if currentConfig.version == lastVersion {
             return .success([
                 "updated": false
             ])
         } else {
             return .success([
                 "updated": true,
-                "data": privacyConfigData.toJSONDictionary(),
-                "version": currentVersion
+                "data": currentConfig.json,
+                "version": currentConfig.version
             ])
         }
+    }
+
+    private func parsedCurrentConfig() -> (version: String, json: [String: Any])? {
+        let rawData = privacyConfigurationManager.currentConfig
+
+        parsedConfigLock.lock()
+        defer { parsedConfigLock.unlock() }
+
+        if let parsedConfig, parsedConfig.rawData == rawData {
+            return (parsedConfig.version, parsedConfig.json)
+        }
+        guard let data = try? PrivacyConfigurationData(data: rawData),
+              let version = data.version else {
+            return nil
+        }
+        let json = data.toJSONDictionary()
+        parsedConfig = (rawData, version, json)
+        return (version, json)
     }
 
     private func handleIsAutoconsentSettingEnabled(_ params: [String: Any]?) -> WebExtensionMessageResult {

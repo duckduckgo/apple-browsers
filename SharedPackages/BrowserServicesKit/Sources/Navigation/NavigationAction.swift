@@ -194,6 +194,11 @@ public extension NavigationAction {
         targetFrame?.isMainFrame == true
     }
 
+    /// how many times the navigation was cancelled and loaded again by the app before this action
+    var developerRedirectCount: Int {
+        (redirectHistory ?? []).filter { $0.navigationType == .redirect(.developer) }.count
+    }
+
     /// if another WebView initiated the navigation
     var isTargetingNewWindow: Bool {
         assert(sourceFrame.webView != nil || targetFrame?.webView != nil)

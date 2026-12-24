@@ -718,6 +718,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
 
+    /// Kill switch for loading a server redirect again when the URL it leads to needs another user agent.
+    /// https://app.asana.com/1/137249556945/project/1206777341262243/task/1215640407654489
+    case userAgentRedirectReissue
+
     /// Exposes the tab hover state and the tab preview window to accessibility. Both are hidden otherwise, UI tests that observe them pass this flag.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213733523353564
     case tabHoverAccessibilityForUITests
@@ -1172,6 +1176,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.verticalTabs))
         case .offlineGames:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
+        case .userAgentRedirectReissue:
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.userAgentRedirectReissue))
         case .tabHoverAccessibilityForUITests:
             Config(source: .disabled)
         }

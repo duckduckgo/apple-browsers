@@ -784,6 +784,10 @@ public enum FeatureFlag: String, Sendable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721465
     case offlineGames
 
+    /// Kill switch for loading a server redirect again when the URL it leads to needs another user agent.
+    /// https://app.asana.com/1/137249556945/project/1206777341262243/task/1215640407654489
+    case userAgentRedirectReissue
+
     /// Killswitch for the tighter spacing of the bottom floating address bar.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221098910334200
     case compactBottomAddressBarSpacing
@@ -1371,6 +1375,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.hardwareKeyboardMonitoring))
         case .offlineGames:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.offlineGames))
+        case .userAgentRedirectReissue:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.userAgentRedirectReissue))
         case .compactBottomAddressBarSpacing:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.compactBottomAddressBarSpacing))
         case .downloadsCountBadge:

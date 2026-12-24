@@ -270,6 +270,9 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
+
+    /// https://app.asana.com/1/137249556945/project/1206777341262243/task/1215640407654489
+    case userAgentRedirectReissue
 }
 
 public enum TabManagerSubfeature: String, PrivacySubfeature {

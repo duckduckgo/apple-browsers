@@ -267,9 +267,7 @@ struct SettingsSubscriptionView: View {
             // Subscribe with Win-back offer
             let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.expired,
                                                           viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                          settingsViewModel: settingsViewModel).onFirstAppear {
-                PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
-            }
+                                                          settingsViewModel: settingsViewModel)
                 .environmentObject(subscriptionNavigationCoordinator)
             NavigationLink(destination: settingsView) {
                 SettingsCellView(

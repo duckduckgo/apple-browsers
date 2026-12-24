@@ -45,6 +45,12 @@ enum SubscriptionSettingsViewConfiguration {
             self = .subscribed
         }
     }
+
+    static func current(openedWith initial: Self, subscription: DuckDuckGoSubscription?) -> Self {
+        guard let subscription else { return initial }
+        let isStillActivating = initial == .activating && subscription.isActive
+        return isStillActivating ? .activating : Self(subscription: subscription)
+    }
 }
 
 struct SubscriptionSettingsViewV2: View {
@@ -129,9 +135,7 @@ struct SubscriptionSettingsViewV2: View {
     }
 
     private var currentConfiguration: SubscriptionSettingsViewConfiguration {
-        guard let subscription = viewModel.state.subscriptionInfo else { return configuration }
-        let isStillActivating = configuration == .activating && subscription.isActive
-        return isStillActivating ? .activating : SubscriptionSettingsViewConfiguration(subscription: subscription)
+        .current(openedWith: configuration, subscription: viewModel.state.subscriptionInfo)
     }
 
     private var configurationHeader: SubscriptionSettingsHeaderView {
@@ -251,6 +255,9 @@ struct SubscriptionSettingsViewV2: View {
                                 .foregroundColor(Color.init(designSystemColor: .accentPrimary))
                         } else if isEligibleForWinBackCampaign {
                             resubscribeWithWinBackOfferView
+                                .onFirstAppear {
+                                    PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
+                                }
                         } else if settingsViewModel.isBlackFridayCampaignEnabled {
                             Text(UserText.blackFridayCampaignViewPlansCTA(discountPercent: settingsViewModel.blackFridayDiscountPercent))
                                 .daxBodyRegular()

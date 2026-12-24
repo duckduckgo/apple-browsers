@@ -68,6 +68,34 @@ struct SubscriptionSettingsHeaderStateTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The screen keeps what it opened with until a subscription loads", .timeLimit(.minutes(1)), arguments: [
+        SubscriptionSettingsViewConfiguration.subscribed, .trial, .expired, .activating
+    ])
+    func missingSubscriptionKeepsInitialConfiguration(initial: SubscriptionSettingsViewConfiguration) {
+        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: initial, subscription: nil) == initial)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A loaded subscription replaces what the screen opened with", .timeLimit(.minutes(1)))
+    func loadedSubscriptionReplacesInitialConfiguration() {
+        let active = SubscriptionMockFactory.subscription(status: .autoRenewable)
+        let expired = SubscriptionMockFactory.subscription(status: .expired)
+
+        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .subscribed, subscription: expired) == .expired)
+        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .expired, subscription: active) == .subscribed)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A screen opened as activating only changes when the subscription is inactive", .timeLimit(.minutes(1)))
+    func activatingOnlyChangesWhenInactive() {
+        let active = SubscriptionMockFactory.subscription(status: .autoRenewable)
+        let expired = SubscriptionMockFactory.subscription(status: .expired)
+
+        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .activating, subscription: active) == .activating)
+        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .activating, subscription: expired) == .expired)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Viewing plans opens the default subscription page", .timeLimit(.minutes(1)))
     func showSubscriptionPlansOpensDefaultPage() {
         let coordinator = SubscriptionNavigationCoordinator()

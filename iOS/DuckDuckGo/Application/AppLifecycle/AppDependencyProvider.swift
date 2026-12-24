@@ -192,6 +192,9 @@ final class AppDependencyProvider: DependencyProvider {
                                                                 actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
         )
         let experimentManager = ExperimentCohortsManager(store: ExperimentsDataStore(), fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:))
+#if DEBUG
+        featureFlaggerOverrides.experimentCohortsDebugger = experimentManager
+#endif
 
         let launchOptionsHandler = LaunchOptionsHandler()
         let isUITesting = launchOptionsHandler.isUITesting

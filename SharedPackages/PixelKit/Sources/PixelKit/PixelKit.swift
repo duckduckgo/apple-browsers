@@ -1274,6 +1274,18 @@ public final class PixelKit {
         }
     }
 
+    /// Clears the fired-once history of `experiment_` pixels so they can fire again, only those of `subfeatureID` when given.
+    public func clearFrequencyHistoryForExperimentPixels(subfeatureID: String? = nil) {
+        guard let defaults = self.defaults as? DictionaryRepresentable else {
+            return
+        }
+        let names = subfeatureID.map { ["experiment_enroll_\($0)_", "experiment_metrics_\($0)_"] } ?? ["experiment_"]
+        let prefixes = names.map { Self.storageKeyPrefix + $0 }
+        for (key, _) in defaults.dictionaryRepresentation() where prefixes.contains(where: key.hasPrefix) {
+            try? self.defaults.removeObject(forKey: key)
+        }
+    }
+
     static let storageKeyPrefixLegacy = "com.duckduckgo.network-protection.pixel."
     static let storageKeyPrefix = "com.duckduckgo.network-protection.pixel."
 

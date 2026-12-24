@@ -1410,6 +1410,87 @@ final class PixelKitTests: XCTestCase {
         XCTAssertEqual(recorder.calls[1].options, .default)
     }
 
+    // MARK: - Experiment pixel history
+
+    private struct NamedEvent: PixelKit.Event {
+        let name: String
+        let parameters: [String: String]? = ["p": "1"]
+        let standardParameters: [PixelKitStandardParameter]? = nil
+    }
+
+    /// Dry run dedupes too, under its own keys, so the reset must cover both modes.
+    func testClearFrequencyHistoryForExperimentPixelsLetsOnlyExperimentPixelsFireAgain() {
+        for dryRun in [false, true] {
+            let pixelKit = PixelKit(dryRun: dryRun,
+                                    appVersion: "1.0.0",
+                                    source: nil,
+                                    session: nil,
+                                    channel: nil,
+                                    defaultHeaders: [:],
+                                    pixelCalendar: nil,
+                                    dateGenerator: Date.init,
+                                    defaults: userDefaults(),
+                                    retryQueueStore: MockPixelRetryQueueStore()) { _, _, _, _, _, completion in completion(true, nil) }
+            let experimentEvent = NamedEvent(name: "experiment_enroll_test_treatment")
+            let otherEvent = NamedEvent(name: "m_other_event")
+
+            func fire(_ event: NamedEvent) -> Bool {
+                let fired = expectation(description: "fired")
+                var result = false
+                pixelKit.fire(event: event, frequency: .uniqueByNameAndParameters, options: .default) { success, _ in
+                    result = success
+                    fired.fulfill()
+                }
+                wait(for: [fired], timeout: 1.0)
+                return result
+            }
+
+            XCTAssertTrue(fire(experimentEvent), "dryRun: \(dryRun)")
+            XCTAssertTrue(fire(otherEvent), "dryRun: \(dryRun)")
+            XCTAssertFalse(fire(experimentEvent), "dryRun: \(dryRun)")
+
+            pixelKit.clearFrequencyHistoryForExperimentPixels()
+
+            XCTAssertTrue(fire(experimentEvent), "dryRun: \(dryRun)")
+            XCTAssertFalse(fire(otherEvent), "dryRun: \(dryRun)")
+        }
+    }
+
+    func testClearFrequencyHistoryForOneExperimentLetsOnlyItsPixelsFireAgain() {
+        let pixelKit = PixelKit(dryRun: true,
+                                appVersion: "1.0.0",
+                                source: nil,
+                                session: nil,
+                                channel: nil,
+                                defaultHeaders: [:],
+                                pixelCalendar: nil,
+                                dateGenerator: Date.init,
+                                defaults: userDefaults(),
+                                retryQueueStore: MockPixelRetryQueueStore()) { _, _, _, _, _, completion in completion(true, nil) }
+        let enrollment = NamedEvent(name: "experiment_enroll_testExperiment_treatment")
+        let metric = NamedEvent(name: "experiment_metrics_testExperiment_treatment")
+        let otherExperiment = NamedEvent(name: "experiment_enroll_otherExperiment_treatment")
+
+        func fire(_ event: NamedEvent) -> Bool {
+            let fired = expectation(description: "fired")
+            var result = false
+            pixelKit.fire(event: event, frequency: .uniqueByNameAndParameters, options: .default) { success, _ in
+                result = success
+                fired.fulfill()
+            }
+            wait(for: [fired], timeout: 1.0)
+            return result
+        }
+
+        [enrollment, metric, otherExperiment].forEach { XCTAssertTrue(fire($0), $0.name) }
+
+        pixelKit.clearFrequencyHistoryForExperimentPixels(subfeatureID: "testExperiment")
+
+        XCTAssertTrue(fire(enrollment))
+        XCTAssertTrue(fire(metric))
+        XCTAssertFalse(fire(otherExperiment))
+    }
+
     // MARK: - Retry opt-in
 
     /// `PixelKit` instance whose retry queue is backed by an in-memory store, so the opt-in wiring can be

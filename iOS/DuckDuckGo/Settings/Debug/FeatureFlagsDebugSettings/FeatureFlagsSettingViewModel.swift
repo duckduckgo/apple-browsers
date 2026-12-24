@@ -22,6 +22,7 @@ import Combine
 import PrivacyConfig
 import ContentScopeScripts
 import FeatureFlags_iOS
+import PixelKit
 
 class FeatureFlagsSettingViewModel: ObservableObject {
 
@@ -87,6 +88,36 @@ class FeatureFlagsSettingViewModel: ObservableObject {
     func getCurrentCohort(for experiment: any FeatureFlagDescribing) -> String? {
         return featureFlagger.localOverrides?.experimentOverride(for: experiment) ?? defaultExperimentCohort(for: experiment)
     }
+
+#if DEBUG
+    private var debugOverrides: FeatureFlagLocalOverrides? {
+        featureFlagger.localOverrides as? FeatureFlagLocalOverrides
+    }
+
+    func debugActions(for experiment: any FeatureFlagDescribing) -> [[ExperimentDebugAction]] {
+        debugOverrides?.experimentDebugActions(for: experiment) ?? []
+    }
+
+    func perform(_ action: ExperimentDebugAction, for experiment: any FeatureFlagDescribing) {
+        debugOverrides?.performExperimentDebugAction(action, for: experiment)
+        if action.startsNewEnrollment, case .remoteReleasable(let subfeature) = experiment.source {
+            PixelKit.shared?.clearFrequencyHistoryForExperimentPixels(subfeatureID: subfeature.rawValue)
+        }
+        objectWillChange.send()
+    }
+
+    func forcedCohort(for experiment: any FeatureFlagDescribing) -> CohortID? {
+        featureFlagger.localOverrides?.experimentOverride(for: experiment)
+    }
+
+    func enrolledCohort(for experiment: any FeatureFlagDescribing) -> CohortID? {
+        debugOverrides?.enrolledExperimentCohort(for: experiment)
+    }
+
+    func resetExperimentPixelHistory() {
+        PixelKit.shared?.clearFrequencyHistoryForExperimentPixels()
+    }
+#endif
 
     func resetOverride(for flag: any FeatureFlagDescribing) {
         featureFlagger.localOverrides?.clearOverride(for: flag)

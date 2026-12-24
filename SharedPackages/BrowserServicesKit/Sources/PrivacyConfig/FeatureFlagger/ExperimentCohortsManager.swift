@@ -75,10 +75,10 @@ public protocol ExperimentCohortsManaging {
 
 public class ExperimentCohortsManager: ExperimentCohortsManaging {
 
-    private var store: ExperimentsDataStoring
+    var store: ExperimentsDataStoring
     private let randomizer: (Range<Double>) -> Double
-    private let queue = DispatchQueue(label: "com.ExperimentCohortsManager.queue")
-    private let fireCohortAssigned: (_ subfeatureID: SubfeatureID, _ experiment: ExperimentData) -> Void
+    let queue = DispatchQueue(label: "com.ExperimentCohortsManager.queue")
+    let fireCohortAssigned: (_ subfeatureID: SubfeatureID, _ experiment: ExperimentData) -> Void
 
     public var experiments: Experiments? {
         get {

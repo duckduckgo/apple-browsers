@@ -22,6 +22,10 @@ import UITestingSupport
 
 final class IPadDuckPlayerClassicUITests: UITestCase {
 
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
+    }
+
     private let videoTitle = "DuckDuckGo vs Google: 5 Reasons You Should Switch"
     private let duckPlayerURL = "duck://player/3ml7yeKBUhc"
     private let youtubeVideoURL = "https://www.youtube.com/watch?v=3ml7yeKBUhc"

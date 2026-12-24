@@ -176,7 +176,7 @@
     "m_mac_aichat_ntp_reasoning_effort_selected": {
         "description": "Fired when user selects a reasoning effort from the New Tab Page omnibar picker",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -221,14 +221,14 @@
     "m_mac_aichat_ntp_view_all_chats_clicked": {
         "description": "Fired when user taps 'View all chats' from the New Tab Page omnibar",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_new_voice_chat_omnibar_ntp": {
         "description": "Fired when user opens a new Duck.ai voice chat from the New Tab Page omnibar",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -280,7 +280,7 @@
     "m_mac_aichat_ntp_customize_responses_opened": {
         "description": "Fired when the user opens Customize Responses from the New Tab Page omnibar Tools menu",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },

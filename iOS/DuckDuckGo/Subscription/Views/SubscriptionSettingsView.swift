@@ -36,11 +36,14 @@ enum SubscriptionSettingsViewConfiguration {
     case activating
     case trial
 
-    func updated(with subscription: DuckDuckGoSubscription?) -> Self {
-        guard let subscription else { return self }
-        guard subscription.isActive else { return .expired }
-        guard self != .activating else { return .activating }
-        return subscription.hasActiveTrialOffer ? .trial : .subscribed
+    init(subscription: DuckDuckGoSubscription) {
+        if !subscription.isActive {
+            self = .expired
+        } else if subscription.hasActiveTrialOffer {
+            self = .trial
+        } else {
+            self = .subscribed
+        }
     }
 }
 
@@ -126,7 +129,9 @@ struct SubscriptionSettingsViewV2: View {
     }
 
     private var currentConfiguration: SubscriptionSettingsViewConfiguration {
-        configuration.updated(with: viewModel.state.subscriptionInfo)
+        guard let subscription = viewModel.state.subscriptionInfo else { return configuration }
+        let isStillActivating = configuration == .activating && subscription.isActive
+        return isStillActivating ? .activating : SubscriptionSettingsViewConfiguration(subscription: subscription)
     }
 
     private var configurationHeader: SubscriptionSettingsHeaderView {

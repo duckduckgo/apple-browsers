@@ -149,6 +149,10 @@ extension UserScript {
         return box
     }
 
+    /// Wraps the source and makes a new `WKUserScript` on the main thread.
+    ///
+    /// Both steps copy the whole source, which takes noticeable time and memory for large scripts.
+    /// Prefer `makeWKUserScript()` and don't call this repeatedly or on hot paths.
     @MainActor
     public func makeWKUserScriptSync() -> WKUserScript {
         let wkUserScript = Self.makeWKUserScript(from: Self.prepareScriptSource(from: source),

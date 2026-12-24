@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import XCTest
@@ -38,5 +39,36 @@ final class SuggestionsReaderTests: XCTestCase {
         guard case .operationSuperseded = error as? SuggestionsReader.ReaderError else {
             return XCTFail("Expected the setup to be superseded, got \(error)")
         }
+    }
+
+    func testWhenReadersShareAConfigurationThenTheyShareOneUserScript() async throws {
+        let privacyConfig = MockPrivacyConfigurationManager()
+
+        let first = try await SuggestionsReader.contentScopeSource(privacyConfig: privacyConfig, isInternalUser: false)
+        let second = try await SuggestionsReader.contentScopeSource(privacyConfig: privacyConfig, isInternalUser: false)
+
+        XCTAssertTrue(first === second)
+        XCTAssertTrue(ContentScopeUserScript(source: first).makeWKUserScriptSync()
+                      === ContentScopeUserScript(source: second).makeWKUserScriptSync())
+    }
+
+    func testWhenThePrivacyConfigurationChangesThenTheSourceIsRebuilt() async throws {
+        let config = MockPrivacyConfiguration()
+        let privacyConfig = MockPrivacyConfigurationManager(privacyConfig: config)
+
+        let first = try await SuggestionsReader.contentScopeSource(privacyConfig: privacyConfig, isInternalUser: false)
+        config.identifier = "updated"
+        let second = try await SuggestionsReader.contentScopeSource(privacyConfig: privacyConfig, isInternalUser: false)
+
+        XCTAssertFalse(first === second)
+    }
+
+    func testWhenTheInternalUserStateChangesThenTheSourceIsRebuilt() async throws {
+        let privacyConfig = MockPrivacyConfigurationManager()
+
+        let first = try await SuggestionsReader.contentScopeSource(privacyConfig: privacyConfig, isInternalUser: false)
+        let second = try await SuggestionsReader.contentScopeSource(privacyConfig: privacyConfig, isInternalUser: true)
+
+        XCTAssertFalse(first === second)
     }
 }

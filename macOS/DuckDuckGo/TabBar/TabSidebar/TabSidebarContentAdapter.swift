@@ -37,6 +37,10 @@ final class TabSidebarContentAdapter {
     /// Shows or hides a tab's crash explanation, as the tab bar does from `TabCrashIndicatorModel.isShowingPopover`.
     var onCrashInfoChange: (TabIdentifier, _ isShown: Bool) -> Void = { _, _ in }
     var isBurner: Bool { tabCollectionViewModel.isBurner }
+    /// PROTOTYPE: lists only the window's sidebar tabs (`sidebarTabIDs`); the tab bar shows the rest.
+    var showsOnlySidebarTabs = false {
+        didSet { rebuild() }
+    }
 
     private let tabCollectionViewModel: TabCollectionViewModel
     private let closeTab: (TabIndex) -> Void
@@ -90,7 +94,12 @@ final class TabSidebarContentAdapter {
         case .close(let id):
             guard let index = tabIndex(of: id) else { return }
             closeTab(index)
-        case .move(let id, let toIndex):
+        case .move(let id, var toIndex):
+            // PROTOTYPE: `toIndex` counts the sidebar's rows; the window's collection also holds the tab bar's tabs.
+            if showsOnlySidebarTabs, let rows = [content.pinned, content.tabs].first(where: { $0.contains { $0.id == id } }),
+               rows.indices.contains(toIndex), let target = tabIndex(of: rows[toIndex].id) {
+                toIndex = target.item
+            }
             // A press already selected a dragged tab; a VoiceOver move of another tab keeps the selection.
             let selectedID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
             defer {
@@ -112,7 +121,14 @@ final class TabSidebarContentAdapter {
                 return
             }
         case .newTab:
-            tabCollectionViewModel.insertOrAppendNewTab()
+            if showsOnlySidebarTabs {
+                // PROTOTYPE: New Tab opens where it was asked for, at the end of the sidebar's tabs.
+                let tab = Tab(content: .newtab, burnerMode: tabCollectionViewModel.burnerMode)
+                tabCollectionViewModel.sidebarTabIDs.insert(tab.uuid)
+                tabCollectionViewModel.insert(tab, at: .unpinned(tabCollectionViewModel.tabCollection.tabs.count), selected: true)
+            } else {
+                tabCollectionViewModel.insertOrAppendNewTab()
+            }
         case .toggleMute(let id):
             guard let index = tabIndex(of: id) else { return }
             tabCollectionViewModel.tabViewModel(at: index)?.tab.muteUnmuteTab()
@@ -132,6 +148,11 @@ final class TabSidebarContentAdapter {
             guard let index = tabIndex(of: id) else { return }
             dragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: index)
         case .receiveTab(let toIndex):
+            if showsOnlySidebarTabs, dragAndDropManager.sourceUnit?.tabCollectionViewModel === tabCollectionViewModel {
+                // PROTOTYPE: lands before the sidebar row at the gap, or after the last; pinned tabs among pinned ones.
+                let rows = dragAndDropManager.sourceUnit?.index.isPinnedTab == true ? content.pinned : content.tabs
+                dragAndDropManager.sidebarDrop = toIndex < rows.count ? (rows[toIndex].id, nil) : (nil, rows.last?.id)
+            }
             dragAndDropManager.setDestination(tabCollectionViewModel: tabCollectionViewModel, index: .unpinned(toIndex))
         case .endDrag(let id, let isAccepted, let point):
             defer { dragAndDropManager.clear() }
@@ -179,6 +200,13 @@ final class TabSidebarContentAdapter {
 
         tabCollectionViewModel.$selectionIndex
             .dropFirst()
+            .sink { [weak self] _ in
+                self?.setNeedsRebuild()
+            }
+            .store(in: &collectionCancellables)
+
+        tabCollectionViewModel.$sidebarTabIDs
+            .dropFirst()
             .sink { [weak self] _ in self?.setNeedsRebuild() }
             .store(in: &collectionCancellables)
     }
@@ -221,8 +249,13 @@ final class TabSidebarContentAdapter {
     }
 
     private func rebuild() {
-        let pinned = pinnedViewModels()
-        let unpinned = unpinnedViewModels()
+        var pinned = pinnedViewModels()
+        var unpinned = unpinnedViewModels()
+        if showsOnlySidebarTabs {
+            let ids = tabCollectionViewModel.sidebarTabIDs
+            pinned = pinned.filter { ids.contains($0.uuid) }
+            unpinned = unpinned.filter { ids.contains($0.uuid) }
+        }
         resubscribe(to: pinned + unpinned)
 
         let content = TabSidebarContent(pinned: pinned.map(item),

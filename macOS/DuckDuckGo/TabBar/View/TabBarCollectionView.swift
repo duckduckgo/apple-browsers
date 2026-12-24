@@ -273,3 +273,23 @@ extension NSCollectionView {
         return (0..<numberOfSections).contains(indexPath.section) && (0..<numberOfItems(inSection: indexPath.section)).contains(indexPath.item)
     }
 }
+
+/// PROTOTYPE: a tab the sidebar shows keeps a zero-width slot in the tab bar, so indices still match the tab collection.
+/// The collection view shows or hides each item's view from its layout attributes, so the slot is hidden here.
+final class TabBarFlowLayout: NSCollectionViewFlowLayout {
+
+    override func layoutAttributesForElements(in rect: NSRect) -> [NSCollectionViewLayoutAttributes] {
+        super.layoutAttributesForElements(in: rect).map(hidingEmptySlot)
+    }
+
+    override func layoutAttributesForItem(at indexPath: IndexPath) -> NSCollectionViewLayoutAttributes? {
+        super.layoutAttributesForItem(at: indexPath).map(hidingEmptySlot)
+    }
+
+    private func hidingEmptySlot(_ attributes: NSCollectionViewLayoutAttributes) -> NSCollectionViewLayoutAttributes {
+        guard attributes.representedElementCategory == .item, attributes.size.width == 0,
+              let hidden = attributes.copy() as? NSCollectionViewLayoutAttributes else { return attributes }
+        hidden.isHidden = true
+        return hidden
+    }
+}

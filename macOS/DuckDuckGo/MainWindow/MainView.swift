@@ -77,6 +77,8 @@ final class MainView: NSView {
     private var tabSidebarLeadingConstraint: NSLayoutConstraint!
     private var tabSidebarWidthConstraint: NSLayoutConstraint!
     private var isTabBarRequested = true
+    /// PROTOTYPE: the constraints each split layout swaps in.
+    private var splitLayoutConstraints: [TabSidebarSplitLayout?: [NSLayoutConstraint]] = [:]
 
     @Published var isMouseAboveWebView: Bool = false
 
@@ -132,18 +134,32 @@ final class MainView: NSView {
         tabSidebarLeadingConstraint = tabSidebarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor)
         tabSidebarWidthConstraint = tabSidebarContainerView.widthAnchor.constraint(equalToConstant: 0)
 
+        let toolbarRows: [NSView] = [divider, bookmarksBarContainerView, navigationBarContainerView, bannerContainerView]
+        let sidebarColumn: [NSView] = [tabSidebarContainerView, tabSidebarBackdropView, pageCardView]
+        // Default: the sidebar runs full height and the toolbar rows lead the content column; the tab bar spans the window.
+        splitLayoutConstraints[nil] = toolbarRows.map { $0.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor) }
+            + sidebarColumn.map { $0.topAnchor.constraint(equalTo: topAnchor) }
+            + [tabBarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor)]
+        // Sidebar first: as the default, but the tab bar joins the content column too.
+        splitLayoutConstraints[.sidebarFirst] = toolbarRows.map { $0.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor) }
+            + sidebarColumn.map { $0.topAnchor.constraint(equalTo: topAnchor) }
+            + [tabBarContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor)]
+        // Toolbar first: every toolbar row spans the window; the sidebar starts where the page does.
+        splitLayoutConstraints[.toolbarFirst] = toolbarRows.map { $0.leadingAnchor.constraint(equalTo: leadingAnchor) }
+            + sidebarColumn.map { $0.topAnchor.constraint(equalTo: webContainerView.topAnchor) }
+            + [tabBarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor)]
+        NSLayoutConstraint.activate(splitLayoutConstraints[nil]!)
+
         NSLayoutConstraint.activate([
             contentColumnLeadingConstraint,
             contentColumnGuide.trailingAnchor.constraint(equalTo: trailingAnchor),
             contentColumnGuide.topAnchor.constraint(equalTo: topAnchor),
             contentColumnGuide.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            tabSidebarContainerView.topAnchor.constraint(equalTo: topAnchor),
             tabSidebarContainerView.bottomAnchor.constraint(equalTo: bottomAnchor),
             tabSidebarLeadingConstraint,
             tabSidebarWidthConstraint,
 
-            tabSidebarBackdropView.topAnchor.constraint(equalTo: topAnchor),
             tabSidebarBackdropView.bottomAnchor.constraint(equalTo: bottomAnchor),
             tabSidebarBackdropView.leadingAnchor.constraint(equalTo: tabSidebarContainerView.leadingAnchor),
             tabSidebarBackdropView.trailingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor, constant: TabSidebarPageCardView.cornerRadius),
@@ -153,32 +169,26 @@ final class MainView: NSView {
             tabSidebarPeekCardView.leadingAnchor.constraint(equalTo: tabSidebarContainerView.leadingAnchor),
             tabSidebarPeekCardView.trailingAnchor.constraint(equalTo: tabSidebarContainerView.trailingAnchor),
 
-            pageCardView.topAnchor.constraint(equalTo: topAnchor),
             pageCardView.bottomAnchor.constraint(equalTo: bottomAnchor),
             pageCardView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             pageCardView.trailingAnchor.constraint(equalTo: trailingAnchor),
 
             tabBarContainerView.topAnchor.constraint(equalTo: topAnchor),
-            tabBarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor),
             tabBarContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
             tabBarHeightConstraint,
 
             divider.topAnchor.constraint(equalTo: navigationBarContainerView.bottomAnchor),
-            divider.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             divider.trailingAnchor.constraint(equalTo: trailingAnchor),
             divider.heightAnchor.constraint(equalToConstant: 1),
 
             bookmarksBarContainerView.topAnchor.constraint(equalTo: navigationBarContainerView.bottomAnchor),
-            bookmarksBarContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             bookmarksBarContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
             bookmarksBarHeightConstraint,
 
             navigationBarTopConstraint,
-            navigationBarContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             navigationBarContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
 
             bannerHeightConstraint,
-            bannerContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             bannerContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
 
             bannerTopConstraint,
@@ -335,18 +345,31 @@ final class MainView: NSView {
     }
 
     private func updateTabBarRow(animated: Bool) {
-        let isShown = isTabBarRequested && !isTabSidebarLayout
+        let isShown = isTabBarRequested && (!isTabSidebarLayout || tabSidebarSplitLayout != nil)
         var tabBarHeightConstraint = tabBarHeightConstraint
         var navigationBarTopConstraint = navigationBarTopConstraint
         if animated {
             tabBarHeightConstraint = tabBarHeightConstraint?.animator()
             navigationBarTopConstraint = navigationBarTopConstraint?.animator()
         }
-        tabBarHeightConstraint?.constant = isShown ? Constants.tabBarHeight : 0
+        // PROTOTYPE: in the content column the row reaches the navigation bar, so no gap shows the clear window under the tabs.
+        let rowHeight = tabSidebarSplitLayout == .sidebarFirst ? navigationBarTopPadding : Constants.tabBarHeight
+        tabBarHeightConstraint?.constant = isShown ? rowHeight : 0
         navigationBarTopConstraint?.constant = isShown ? navigationBarTopPadding : 0
     }
 
     // MARK: - Tab Sidebar
+
+    /// PROTOTYPE: the sidebar holds pinned tabs only, so the tab bar row stays; the layout says who owns the top-leading corner.
+    var tabSidebarSplitLayout: TabSidebarSplitLayout? {
+        didSet {
+            guard tabSidebarSplitLayout != oldValue else { return }
+            NSLayoutConstraint.deactivate(splitLayoutConstraints[oldValue] ?? [])
+            NSLayoutConstraint.activate(splitLayoutConstraints[tabSidebarSplitLayout] ?? [])
+            updateTabBarRow(animated: false)
+            needsLayout = true
+        }
+    }
 
     /// With the tab sidebar on, the tab bar row goes away and the navigation bar becomes the content column's top row.
     var isTabSidebarLayout = false {
@@ -366,7 +389,9 @@ final class MainView: NSView {
     override func layout() {
         super.layout()
         let radius = isTabSidebarLayout ? TabSidebarPageCardView.cornerRadius : 0
-        navigationBarContainerView.roundLeadingCorner(.top, radius: radius)
+        // The content column's first row takes the rounded corner.
+        tabBarContainerView.roundLeadingCorner(.top, radius: tabSidebarSplitLayout == .sidebarFirst ? radius : 0)
+        navigationBarContainerView.roundLeadingCorner(.top, radius: tabSidebarSplitLayout == nil ? radius : 0)
         webContainerView.roundLeadingCorner(.bottom, radius: radius)
     }
 

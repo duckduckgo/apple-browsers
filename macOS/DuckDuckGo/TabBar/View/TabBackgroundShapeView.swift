@@ -45,6 +45,14 @@ final class TabBackgroundShapeView: NSView {
         }
     }
 
+    /// PROTOTYPE: false drops the leading ramp, for a first tab that runs flush to the tab row's start.
+    var displaysLeadingRamp = true {
+        didSet {
+            guard oldValue != displaysLeadingRamp else { return }
+            refreshShapePath()
+        }
+    }
+
     var tabRampSize: NSSize? {
         didSet {
             guard oldValue != tabRampSize else { return }
@@ -137,7 +145,7 @@ private extension TabBackgroundShapeView {
         }
 
         if shouldDisplayRamps, let tabRampSize {
-            return .tabBackground(in: bounds, cornerRadius: tabCornerRadius, rampSize: tabRampSize)
+            return .tabBackground(in: bounds, cornerRadius: tabCornerRadius, rampSize: tabRampSize, leadingRamp: displaysLeadingRamp)
         }
 
         return displaysTopRoundedCorners ?
@@ -150,13 +158,15 @@ private extension TabBackgroundShapeView {
 
 private extension CGPath {
 
-    static func tabBackground(in rect: CGRect, cornerRadius: CGFloat, rampSize: NSSize? = nil) -> CGPath {
+    static func tabBackground(in rect: CGRect, cornerRadius: CGFloat, rampSize: NSSize? = nil, leadingRamp: Bool = true) -> CGPath {
         let cornerRadius = max(0, min(cornerRadius, rect.width * 0.5, rect.height * 0.5))
 
         let path = CGMutablePath()
 
         // Bottom Edge
         if let rampSize {
+            // PROTOTYPE: without a leading ramp the fill runs a ramp's width further left, square-cornered, to the row's start,
+            // where the row's rounded mask clips it.
             path.move(to: CGPoint(x: rect.minX - rampSize.width, y: rect.minY))
             path.addLine(to: CGPoint(x: rect.maxX + rampSize.width, y: rect.minY))
 
@@ -180,18 +190,22 @@ private extension CGPath {
         path.addLine(to: CGPoint(x: rect.minX + cornerRadius, y: rect.maxY))
 
         // Top-Left Corner
-        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY),
-                     tangent2End: CGPoint(x: rect.minX, y: rect.maxY - cornerRadius),
-                     radius: cornerRadius)
+        if let rampSize, !leadingRamp {
+            path.addLine(to: CGPoint(x: rect.minX - rampSize.width, y: rect.maxY))
+        } else {
+            path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY),
+                         tangent2End: CGPoint(x: rect.minX, y: rect.maxY - cornerRadius),
+                         radius: cornerRadius)
+        }
 
         // Left Edge
-        if let rampSize {
+        if let rampSize, leadingRamp {
             path.addLine(to: CGPoint(x: rect.minX, y: rampSize.height))
 
             // Leading Ramp
             let leadingRampCenter = CGPoint(x: rect.minX - rampSize.width, y: rampSize.height)
             path.addArc(center: leadingRampCenter, radius: rampSize.width, startAngle: 0, endAngle: .pi * 1.5, clockwise: true)
-        } else {
+        } else if rampSize == nil {
             path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
         }
 

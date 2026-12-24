@@ -54,6 +54,7 @@ protocol AppearancePreferencesPersistor {
     var isTabSidebarCompact: Bool { get set }
     var tabSidebarWidth: Double? { get set }
     var tabSidebarExpandsOnHover: Bool { get set }
+    var tabSidebarSplitsPinnedTabs: Bool { get set }
 }
 
 struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersistor {
@@ -66,6 +67,7 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
         case isTabSidebarCompact = "tabs.sidebar.is-compact"
         case tabSidebarWidth = "tabs.sidebar.width"
         case tabSidebarExpandsOnHover = "tabs.sidebar.expands-on-hover"
+        case tabSidebarSplitsPinnedTabs = "tabs.sidebar.splits-pinned-tabs"
     }
 
     var showTabsInSidebar: Bool {
@@ -86,6 +88,11 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
     var tabSidebarExpandsOnHover: Bool {
         get { (try? keyValueStore.object(forKey: Key.tabSidebarExpandsOnHover.rawValue) as? Bool) ?? false }
         set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarExpandsOnHover.rawValue) }
+    }
+
+    var tabSidebarSplitsPinnedTabs: Bool {
+        get { (try? keyValueStore.object(forKey: Key.tabSidebarSplitsPinnedTabs.rawValue) as? Bool) ?? false }
+        set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarSplitsPinnedTabs.rawValue) }
     }
 
     var didChangeAnyNewTabPageCustomizationSetting: Bool {
@@ -460,6 +467,13 @@ final class AppearancePreferences: ObservableObject {
         }
     }
 
+    /// PROTOTYPE: the sidebar keeps only pinned tabs; other tabs stay in the top tab bar.
+    @Published var tabSidebarSplitsPinnedTabs: Bool {
+        didSet {
+            persistor.tabSidebarSplitsPinnedTabs = tabSidebarSplitsPinnedTabs
+        }
+    }
+
     /// Changes Show Tabs Vertically for the user and reports where; app-driven changes set `showTabsInSidebar` directly.
     func setShowTabsInSidebar(_ isOn: Bool,
                               source: TabSidebarPixel.ToggleSource,
@@ -580,6 +594,7 @@ final class AppearancePreferences: ObservableObject {
         showTabsAndBookmarksBarOnFullScreen = persistor.showTabsAndBookmarksBarOnFullScreen
         didChangeAnyNewTabPageCustomizationSetting = persistor.didChangeAnyNewTabPageCustomizationSetting
         showTabsInSidebar = persistor.showTabsInSidebar
+        tabSidebarSplitsPinnedTabs = persistor.tabSidebarSplitsPinnedTabs
 
         isContinueSetUpCardsViewOutdated = shouldHideNextStepsCards
         subscribeToOmnibarFeatureFlagChanges()
@@ -609,6 +624,7 @@ final class AppearancePreferences: ObservableObject {
         showTabsAndBookmarksBarOnFullScreen = persistor.showTabsAndBookmarksBarOnFullScreen
         didChangeAnyNewTabPageCustomizationSetting = persistor.didChangeAnyNewTabPageCustomizationSetting
         showTabsInSidebar = persistor.showTabsInSidebar
+        tabSidebarSplitsPinnedTabs = persistor.tabSidebarSplitsPinnedTabs
     }
 
     private var persistor: AppearancePreferencesPersistor

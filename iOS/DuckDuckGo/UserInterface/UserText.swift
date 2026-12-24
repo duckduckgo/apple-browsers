@@ -2179,7 +2179,7 @@ public struct UserText {
         let localized = NSLocalizedString("subscription.subscription.expired.caption",
                                           value: "Your subscription expired on %@",
                                           comment: "Subscription Expired Data. This reads as 'Your subscription expired on (date)'")
-        return String(format: localized, expiration)
+        return String(format: localized, "\n" + expiration).replacingOccurrences(of: " \n", with: "\n")
     }
 
     static func expiringSubscriptionHeaderInfo(expiryDate: String) -> String {

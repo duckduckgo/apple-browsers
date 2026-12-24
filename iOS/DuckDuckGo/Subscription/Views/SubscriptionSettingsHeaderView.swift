@@ -103,6 +103,7 @@ struct SubscriptionSettingsHeaderView: View {
                 Text(details)
                     .daxBodyRegular()
                     .foregroundColor(Color(designSystemColor: .textSecondary))
+                    .multilineTextAlignment(.center)
             case .activating:
                 HStack(spacing: 4) {
                     Circle()
@@ -158,7 +159,7 @@ struct SubscriptionSettingsHeaderView: View {
         SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on\nOctober 22, 2026."), tierBadge: .plus)
         SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on\nOctober 22, 2026."), tierBadge: .plus, keepSubscription: {})
         SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on\nOctober 22, 2026."), tierBadge: .plus, keepSubscription: {}, isKeepingSubscription: true)
-        SubscriptionSettingsHeaderView(state: .expired("Your subscription expired on April 20, 2027"))
+        SubscriptionSettingsHeaderView(state: .expired("Your subscription expired on\nApril 20, 2027"))
         SubscriptionSettingsHeaderView(state: .activating)
     }
 }

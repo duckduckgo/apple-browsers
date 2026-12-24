@@ -348,6 +348,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                                                       isPIRAvailable: isPIRAvailable,
                                                       entitlement: entitlement,
                                                       duckAIChatStatus: duckAIChatStatus)
+        // A cancelled refresh is outdated, so it must not bring the card back after the subscription expires.
         guard !Task.isCancelled else { return }
         onboardingSetupState = progress.checklist.isEmpty ? .hidden : .setup(progress)
     }

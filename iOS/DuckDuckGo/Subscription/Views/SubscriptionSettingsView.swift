@@ -30,8 +30,23 @@ import BrowserServicesKit
 import PixelKit
 import DataBrokerProtection_iOS
 
+enum SubscriptionSettingsViewConfiguration {
+    case subscribed
+    case expired
+    case activating
+    case trial
+
+    func updated(with subscription: DuckDuckGoSubscription?) -> Self {
+        guard let subscription else { return self }
+        guard subscription.isActive else { return .expired }
+        guard self != .activating else { return .activating }
+        return subscription.hasActiveTrialOffer ? .trial : .subscribed
+    }
+}
+
 struct SubscriptionSettingsViewV2: View {
 
+    @State var configuration: SubscriptionSettingsViewConfiguration
     @Environment(\.dismiss) var dismiss
 
     @StateObject var viewModel: SubscriptionSettingsViewModel
@@ -72,8 +87,8 @@ struct SubscriptionSettingsViewV2: View {
             .onFirstAppear {
                 PixelKit.fire(Pixel.Event.ddgSubscriptionSettings, frequency: .debounce(seconds: 1))
             }
-            .task(id: viewModel.state.onboardingRefreshContext) {
-                await viewModel.refreshOnboardingState(isPIRAvailable: isPIRAvailable)
+            .task(id: hasActiveSubscription) {
+                await viewModel.refreshOnboardingState(hasActiveSubscription: hasActiveSubscription, isPIRAvailable: isPIRAvailable)
             }
             .onDisappear {
                 guard viewModel.withdrawal.confirmation != nil else { return }
@@ -110,13 +125,22 @@ struct SubscriptionSettingsViewV2: View {
         .padding(.vertical, -10)
     }
 
-    private var subscriptionHeader: SubscriptionSettingsHeaderView {
-        let state = viewModel.state.presentationState.headerState(subscriptionDetails: viewModel.state.subscriptionDetails,
-                                                                  expiringDetails: viewModel.state.expiringHeaderDetails)
-        return SubscriptionSettingsHeaderView(state: state,
-                                              tierBadge: viewModel.tierBadgeToDisplay,
-                                              keepSubscription: keepSubscriptionAction,
-                                              isKeepingSubscription: viewModel.state.isKeepingSubscription)
+    private var currentConfiguration: SubscriptionSettingsViewConfiguration {
+        configuration.updated(with: viewModel.state.subscriptionInfo)
+    }
+
+    private var configurationHeader: SubscriptionSettingsHeaderView {
+        switch currentConfiguration {
+        case .subscribed, .trial:
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: currentConfiguration == .trial, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
+                                                  tierBadge: viewModel.tierBadgeToDisplay,
+                                                  keepSubscription: keepSubscriptionAction,
+                                                  isKeepingSubscription: viewModel.state.isKeepingSubscription)
+        case .expired:
+            return SubscriptionSettingsHeaderView(state: .expired(viewModel.state.subscriptionDetails))
+        case .activating:
+            return SubscriptionSettingsHeaderView(state: .activating)
+        }
     }
 
     private var keepSubscriptionAction: (() -> Void)? {
@@ -126,8 +150,7 @@ struct SubscriptionSettingsViewV2: View {
 
     @ViewBuilder
     private var subscribedSections: some View {
-        if viewModel.state.presentationState.hasActiveSubscription,
-           viewModel.state.cancelPendingDowngradeDetails != nil {
+        if viewModel.state.cancelPendingDowngradeDetails != nil {
             downgradeBanner
                 .listRowBackground(Color(designSystemColor: .surfaceTertiary))
         }
@@ -137,7 +160,7 @@ struct SubscriptionSettingsViewV2: View {
         if viewModel.shouldShowUpgrade {
             upgradeSection
         }
-        if viewModel.state.presentationState.showsDevices {
+        if currentConfiguration != .activating {
             devicesSection
         }
         manageSection
@@ -209,42 +232,45 @@ struct SubscriptionSettingsViewV2: View {
         Section(header: Text(UserText.subscriptionManageTitle),
                 footer: manageSectionFooter) {
 
-            if viewModel.isResolvingSubscriptionManagement {
-                SettingsCustomCell {
-                    SwiftUI.ProgressView()
-                }
-                removeFromDeviceView
-            } else if viewModel.state.presentationState.showsSubscriptionManagement {
+            switch currentConfiguration {
+            case .subscribed, .expired, .trial:
                 viewAllPlansView
 
                 let active = viewModel.state.subscriptionInfo?.isActive ?? false
                 let isEligibleForWinBackCampaign = settingsViewModel.state.subscription.isWinBackEligible
                 SettingsCustomCell(content: {
-                    if active {
-                        Text(viewModel.subscriptionManageButtonText)
-                            .daxBodyRegular()
-                            .foregroundColor(Color.init(designSystemColor: .accentPrimary))
-                    } else if isEligibleForWinBackCampaign {
-                        resubscribeWithWinBackOfferView
-                    } else if settingsViewModel.isBlackFridayCampaignEnabled {
-                        Text(UserText.blackFridayCampaignViewPlansCTA(discountPercent: settingsViewModel.blackFridayDiscountPercent))
-                            .daxBodyRegular()
-                            .foregroundColor(Color.init(designSystemColor: .accentPrimary))
+                    if !viewModel.state.isLoadingSubscriptionInfo {
+                        if active {
+                            Text(viewModel.subscriptionManageButtonText)
+                                .daxBodyRegular()
+                                .foregroundColor(Color.init(designSystemColor: .accentPrimary))
+                        } else if isEligibleForWinBackCampaign {
+                            resubscribeWithWinBackOfferView
+                        } else if settingsViewModel.isBlackFridayCampaignEnabled {
+                            Text(UserText.blackFridayCampaignViewPlansCTA(discountPercent: settingsViewModel.blackFridayDiscountPercent))
+                                .daxBodyRegular()
+                                .foregroundColor(Color.init(designSystemColor: .accentPrimary))
+                        } else {
+                            Text(UserText.subscriptionRestoreNotFoundPlans)
+                                .daxBodyRegular()
+                                .foregroundColor(Color.init(designSystemColor: .accentPrimary))
+                        }
                     } else {
-                        Text(UserText.subscriptionRestoreNotFoundPlans)
-                            .daxBodyRegular()
-                            .foregroundColor(Color.init(designSystemColor: .accentPrimary))
+                        SwiftUI.ProgressView()
                     }
                 },
                                    action: {
-                    Task {
-                        if active {
-                            viewModel.manageSubscription()
-                            PixelKit.fire(Pixel.Event.ddgSubscriptionManagementPlanBilling, frequency: .debounce(seconds: 1))
-                        } else if isEligibleForWinBackCampaign {
-                            openWinBackOffer()
-                        } else {
-                            openSubscriptionPlans()
+                    if !viewModel.state.isLoadingSubscriptionInfo {
+                        Task {
+                            if active {
+                                viewModel.manageSubscription()
+                                PixelKit.fire(Pixel.Event.ddgSubscriptionManagementPlanBilling, frequency: .debounce(seconds: 1))
+                            } else if isEligibleForWinBackCampaign {
+                                PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsCTAClicked)
+                                subscriptionNavigationCoordinator.showWinBackOffer()
+                            } else {
+                                subscriptionNavigationCoordinator.showSubscriptionPlans()
+                            }
                         }
                     }
                 },
@@ -271,7 +297,7 @@ struct SubscriptionSettingsViewV2: View {
                 SubscriptionWithdrawalRowView(withdrawal: viewModel.withdrawal,
                                               subscription: viewModel.state.subscriptionInfo)
 
-            } else {
+            case .activating:
                 restorePurchaseView
                 removeFromDeviceView
             }
@@ -346,11 +372,12 @@ struct SubscriptionSettingsViewV2: View {
     }
 
     private var manageSectionFooter: some View {
+        let isExpired = !(viewModel.state.subscriptionInfo?.isActive ?? false)
         return  Group {
-            if viewModel.state.presentationState.hasActiveSubscription {
-                Text(viewModel.state.subscriptionDetails)
-            } else {
+            if isExpired {
                 EmptyView()
+            } else {
+                Text(viewModel.state.subscriptionDetails)
             }
         }
     }
@@ -490,7 +517,7 @@ struct SubscriptionSettingsViewV2: View {
                 headerSection(SubscriptionSettingsHeaderView(state: .withdrawn))
                 SubscriptionWithdrawnSection(confirmation: withdrawalConfirmation)
             } else {
-                headerSection(subscriptionHeader)
+                headerSection(configurationHeader)
                 subscribedSections
             }
         }
@@ -498,10 +525,10 @@ struct SubscriptionSettingsViewV2: View {
         .navigationTitle(UserText.settingsPProManageSubscription)
         .applyInsetGroupedListStyle()
         .subscriptionOnboardingCover(item: $onboardingFlow, viewCoordinator: onboardingViewCoordinator, onDismiss: {
-            Task { await viewModel.refreshOnboardingState(isPIRAvailable: isPIRAvailable) }
-        }, content: { flow in
+            Task { await viewModel.refreshOnboardingState(hasActiveSubscription: hasActiveSubscription, isPIRAvailable: isPIRAvailable) }
+        }) { flow in
             SubscriptionOnboardingLauncher.launch(flow: flow)
-        })
+        }
         .onChange(of: isShowingCancellationFlow) { isShowing in
             guard !isShowing, shouldOpenStoreCancellation else { return }
             shouldOpenStoreCancellation = false
@@ -747,17 +774,13 @@ extension SubscriptionSettingsViewV2 {
         isShowingCancellationFlow = true
     }
 
+    /// An expired or still-activating subscription has nothing left to set up.
+    private var hasActiveSubscription: Bool {
+        currentConfiguration == .subscribed || currentConfiguration == .trial
+    }
+
     /// Unavailable customers get a four-item checklist instead of a row they could never tick.
     private var isPIRAvailable: Bool { settingsViewModel.isPIRAvailable }
-
-    private func openSubscriptionPlans() {
-        subscriptionNavigationCoordinator.showSubscriptionPlans()
-    }
-
-    private func openWinBackOffer() {
-        PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsCTAClicked)
-        subscriptionNavigationCoordinator.showWinBackOffer()
-    }
 
     /// Same destination Settings' own PIR row pushes.
     @ViewBuilder
@@ -771,20 +794,12 @@ extension SubscriptionSettingsViewV2 {
     }
 }
 
-extension SubscriptionSettingsPresentationState {
+extension SubscriptionSettingsHeaderView.HeaderState {
 
-    func headerState(subscriptionDetails: String, expiringDetails: String?) -> SubscriptionSettingsHeaderView.HeaderState {
-        switch self {
-        case .subscribed:
-            return .subscribed
-        case .expired:
-            return .expired(subscriptionDetails)
-        case .activating:
-            return .activating
-        case .trial:
-            return .trial
-        case .expiring:
+    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?, expiringDetails: String?) -> Self {
+        if status == .notAutoRenewable {
             return .expiring(expiringDetails)
         }
+        return isTrial ? .trial : .subscribed
     }
 }

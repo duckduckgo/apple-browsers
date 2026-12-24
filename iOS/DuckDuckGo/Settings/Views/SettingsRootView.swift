@@ -190,8 +190,8 @@ struct SettingsRootView: View {
                                                   navigationCoordinator: subscriptionNavigationCoordinator)
     }
 
-    /// Determines the initial subscription settings presentation before its view model refreshes.
-    private func initialSubscriptionSettingsConfiguration() -> SubscriptionSettingsViewConfiguration? {
+    /// Determines the subscription settings view configuration based on current subscription state
+    private func subscriptionSettingsConfiguration() -> SubscriptionSettingsViewConfiguration? {
         let isSignedIn = viewModel.state.subscription.isSignedIn
         let hasSubscription = viewModel.state.subscription.hasSubscription
         let hasActiveSubscription = viewModel.state.subscription.hasActiveSubscription
@@ -217,7 +217,7 @@ struct SettingsRootView: View {
 
     /// Checks if navigation to subscription settings is valid
     private func canNavigateToSubscriptionSettings() -> Bool {
-        viewModel.state.subscription.isSignedIn
+        return subscriptionSettingsConfiguration() != nil
     }
 
     /// Navigation Views for DeepLink and programmatic navigation
@@ -276,11 +276,9 @@ struct SettingsRootView: View {
         case .about:
             AboutView().environmentObject(viewModel)
         case .subscriptionSettings:
-            if let initialConfiguration = initialSubscriptionSettingsConfiguration() {
-                let model = SubscriptionSettingsViewModel(initialConfiguration: initialConfiguration,
-                                                          onboardingKeyValueStore: viewModel.keyValueStore,
-                                                          userScriptsDependencies: viewModel.userScriptsDependencies)
-                SubscriptionSettingsViewV2(viewModel: model, settingsViewModel: viewModel)
+            if let configuration = subscriptionSettingsConfiguration() {
+                let model = SubscriptionSettingsViewModel(onboardingKeyValueStore: viewModel.keyValueStore, userScriptsDependencies: viewModel.userScriptsDependencies)
+                SubscriptionSettingsViewV2(configuration: configuration, viewModel: model, settingsViewModel: viewModel)
                     .environmentObject(subscriptionNavigationCoordinator)
             }
         }

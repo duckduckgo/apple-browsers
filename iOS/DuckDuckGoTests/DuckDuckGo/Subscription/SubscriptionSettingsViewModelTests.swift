@@ -41,7 +41,6 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         mockSubscriptionManager = SubscriptionManagerMock()
         mockSubscriptionManager.resultURL = URL(string: "https://example.com")!
         mockSubscriptionManager.resultStorePurchaseManager = StorePurchaseManagerMock()
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
         appStorePurchaseFlow = AppStorePurchaseFlowMock()
         mockFeatureFlagger = MockFeatureFlagger()
         onboardingKeyValueStore = InMemoryThrowingStore()
@@ -54,237 +53,6 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         appStorePurchaseFlow = nil
         cancellables.removeAll()
         super.tearDown()
-    }
-
-    // MARK: - Presentation State
-
-    func testPresentationState_UsesInitialConfigurationBeforeRefresh() {
-        sut = makeSUT(initialConfiguration: .expired)
-
-        XCTAssertEqual(sut.state.presentationState, .expired)
-    }
-
-    func testSubscriptionManagement_WhenActiveDefaultHasNotResolved_IsLoading() {
-        sut = makeSUT(initialConfiguration: .subscribed)
-        XCTAssertTrue(sut.isResolvingSubscriptionManagement)
-
-        sut = makeSUT(initialConfiguration: .expired)
-        XCTAssertTrue(sut.isResolvingSubscriptionManagement)
-    }
-
-    func testSubscriptionManagement_WhenInitialLookupsFail_StopsLoadingAndAllowsActivationRecovery() async {
-        mockSubscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noLocalSubscription)
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        sut = makeSUT(initialConfiguration: .subscribed)
-        let lookupFinished = expectation(description: "Both initial subscription lookups finished")
-        sut.$state
-            .filter { [mockSubscriptionManager] state in
-                mockSubscriptionManager?.getSubscriptionCallCount == 2 &&
-                    state.hasCompletedSubscriptionLookup &&
-                    !state.isLoadingSubscriptionInfo
-            }
-            .first()
-            .sink { _ in lookupFinished.fulfill() }
-            .store(in: &cancellables)
-
-        sut.onFirstAppear()
-        await fulfillment(of: [lookupFinished], timeout: 15.0)
-
-        XCTAssertEqual(sut.state.presentationState, .activating)
-        XCTAssertFalse(sut.isResolvingSubscriptionManagement)
-        XCTAssertFalse(sut.state.presentationState.showsSubscriptionManagement)
-    }
-
-    func testPresentationState_WhenActiveSubscriptionLoads_ReplacesActivatingDefault() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
-        sut = makeSUT(initialConfiguration: .activating)
-
-        await waitForPresentationState(.subscribed)
-
-        XCTAssertEqual(sut.state.presentationState, .subscribed)
-        XCTAssertFalse(sut.isResolvingSubscriptionManagement)
-    }
-
-    func testPresentationState_WhenExpiredSubscriptionLoads_ReplacesSubscribedDefault() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .expired))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        sut = makeSUT(initialConfiguration: .subscribed)
-
-        await waitForPresentationState(.expired)
-
-        XCTAssertEqual(sut.state.presentationState, .expired)
-    }
-
-    func testPresentationState_WhenRefreshFindsNoSubscription_BecomesActivating() async {
-        mockSubscriptionManager.resultSubscription = nil
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        sut = makeSUT(initialConfiguration: .expired)
-
-        await waitForPresentationState(.activating)
-
-        XCTAssertEqual(sut.state.presentationState, .activating)
-    }
-
-    func testPresentationState_WhenSubscriptionChangesWhileViewIsOpen_UsesRefreshedState() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
-        sut = makeSUT(initialConfiguration: .activating)
-        await waitForPresentationState(.subscribed)
-
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .expired))
-        let expired = expectationForPresentationState(.expired)
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
-        await fulfillment(of: [expired], timeout: 5.0)
-
-        XCTAssertEqual(sut.state.presentationState, .expired)
-        XCTAssertEqual(sut.state.subscriptionInfo?.status, .expired)
-    }
-
-    func testPresentationState_WhenExpiredSubscriptionRenewsWhileViewIsOpen_UsesRefreshedState() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .expired))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        sut = makeSUT(initialConfiguration: .subscribed)
-        await waitForPresentationState(.expired)
-
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
-        let subscribed = expectationForPresentationState(.subscribed)
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
-        await fulfillment(of: [subscribed], timeout: 5.0)
-
-        XCTAssertEqual(sut.state.presentationState, .subscribed)
-        XCTAssertEqual(sut.state.subscriptionInfo?.status, .autoRenewable)
-    }
-
-    func testPresentationState_WhenActiveSubscriptionHasNoEntitlements_RemainsActivating() async {
-        let availableChanges = DuckDuckGoSubscription.AvailableChanges(
-            upgrade: [DuckDuckGoSubscription.TierChange(tier: "pro", productIds: [], order: 1)],
-            downgrade: []
-        )
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable,
-                                                                                                    tier: .plus,
-                                                                                                    availableChanges: availableChanges))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.resultFeatures = []
-        sut = makeSUT(initialConfiguration: .activating)
-
-        await waitForSubscriptionUpdate()
-
-        XCTAssertEqual(sut.state.presentationState, .activating)
-        XCTAssertFalse(sut.shouldShowViewAllPlans)
-        XCTAssertFalse(sut.shouldShowUpgrade)
-        XCTAssertNil(sut.tierBadgeToDisplay)
-    }
-
-    func testPresentationState_WhenActiveSubscriptionEntitlementsAreLoading_KeepsManagementLoading() async {
-        let activeSubscription = SubscriptionMockFactory.subscription(status: .autoRenewable, tier: .plus)
-        let entitlementStatus = EntitlementStatus(enabledEntitlements: [.networkProtection])
-        let responseGate = EntitlementResponseGate(response: entitlementStatus)
-        mockSubscriptionManager.resultSubscription = .success(activeSubscription)
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.getAllEntitlementStatusHandler = {
-            await responseGate.nextResponse()
-        }
-        sut = makeSUT(initialConfiguration: .subscribed)
-
-        sut.onFirstAppear()
-        await responseGate.waitUntilFirstRequestIsSuspended()
-
-        XCTAssertEqual(sut.state.presentationState, .activating)
-        XCTAssertTrue(sut.isResolvingSubscriptionManagement)
-        XCTAssertFalse(sut.shouldShowViewAllPlans)
-        XCTAssertFalse(sut.shouldShowUpgrade)
-        XCTAssertNil(sut.tierBadgeToDisplay)
-
-        let subscribed = expectationForPresentationState(.subscribed)
-        await responseGate.resumeFirstRequest()
-        await fulfillment(of: [subscribed], timeout: 15.0)
-
-        XCTAssertFalse(sut.isResolvingSubscriptionManagement)
-    }
-
-    func testPresentationState_WhenEntitlementsActivateWhileViewIsOpen_BecomesSubscribed() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.resultFeatures = []
-        sut = makeSUT(initialConfiguration: .activating)
-        await waitForSubscriptionUpdate()
-
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
-        let subscribed = expectationForPresentationState(.subscribed)
-        postEntitlementsDidChange(mockSubscriptionManager.resultFeatures)
-        await fulfillment(of: [subscribed], timeout: 5.0)
-
-        XCTAssertEqual(sut.state.presentationState, .subscribed)
-    }
-
-    func testPresentationState_WhenEntitlementsDisappearWhileViewIsOpen_BecomesActivating() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
-        sut = makeSUT(initialConfiguration: .subscribed)
-        await waitForSubscriptionUpdate()
-        XCTAssertEqual(sut.state.presentationState, .subscribed)
-
-        mockSubscriptionManager.resultFeatures = []
-        let activating = expectationForPresentationState(.activating)
-        postEntitlementsDidChange(mockSubscriptionManager.resultFeatures)
-        await fulfillment(of: [activating], timeout: 5.0)
-
-        XCTAssertEqual(sut.state.presentationState, .activating)
-    }
-
-    func testOnboardingRefreshContext_WhenEntitlementsChangeWithinSubscribedState_UsesNewSnapshot() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
-        sut = makeSUT(initialConfiguration: .activating)
-        await waitForPresentationState(.subscribed)
-        let previousContext = sut.state.onboardingRefreshContext
-
-        mockSubscriptionManager.resultFeatures = [.networkProtection, .dataBrokerProtection]
-        let contextUpdated = expectation(description: "Onboarding refresh context uses new entitlements")
-        sut.$state
-            .map(\.onboardingRefreshContext)
-            .filter { $0 != previousContext && $0.presentationState == .subscribed }
-            .first()
-            .sink { _ in contextUpdated.fulfill() }
-            .store(in: &cancellables)
-        postEntitlementsDidChange(mockSubscriptionManager.resultFeatures)
-        await fulfillment(of: [contextUpdated], timeout: 5.0)
-
-        XCTAssertEqual(sut.state.onboardingRefreshContext.entitlementStatus,
-                       EntitlementStatus(enabledEntitlements: mockSubscriptionManager.resultFeatures))
-    }
-
-    func testPresentationState_WhenOlderRefreshCompletesLast_DoesNotOverwriteNewerState() async {
-        let activeSubscription = SubscriptionMockFactory.subscription(status: .autoRenewable)
-        let expiredSubscription = SubscriptionMockFactory.subscription(status: .expired)
-        let responseGate = SubscriptionResponseGate(secondResponse: expiredSubscription)
-        mockSubscriptionManager.getSubscriptionHandler = { _ in
-            await responseGate.nextResponse()
-        }
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        mockSubscriptionManager.resultFeatures = [.networkProtection]
-        sut = makeSUT(initialConfiguration: .subscribed)
-
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
-        await responseGate.waitUntilFirstRequestIsSuspended()
-
-        let expired = expectationForPresentationState(.expired)
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
-        await fulfillment(of: [expired], timeout: 5.0)
-
-        let staleActive = expectationForPresentationState(.subscribed)
-        staleActive.isInverted = true
-        await responseGate.resumeFirstRequest(with: activeSubscription)
-        await fulfillment(of: [staleActive], timeout: 0.5)
-
-        XCTAssertEqual(sut.state.presentationState, .expired)
-        XCTAssertEqual(sut.state.subscriptionInfo?.status, .expired)
     }
 
     // MARK: - Tier Badge Display Tests
@@ -956,7 +724,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertNil(sut.state.cancelDowngradeTransactionStatus)
     }
 
-    func testSetCancelDowngradeError_SetsCancelDowngradeErrorInState() async {
+    func testSetCancelDowngradeError_SetsCancelDowngradeErrorInState() async  {
         sut = makeSUT()
         let error = AppStorePurchaseFlowError.purchaseFailed(NSError(domain: "Test", code: -1))
 
@@ -991,7 +759,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         var persistor = SubscriptionOnboardingProgressPersistor(keyValueStore: onboardingKeyValueStore)
         persistor.recordPostCheckoutFlowStartedIfNeeded(now: Date())
 
-        await sut.refreshOnboardingState(isPIRAvailable: true)
+        await sut.refreshOnboardingState(hasActiveSubscription: true, isPIRAvailable: true)
 
         guard case .hidden = sut.onboardingSetupState else {
             return XCTFail("Expected .hidden, got \(sut.onboardingSetupState)")
@@ -1482,35 +1250,6 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
     }
 
-    func testKeepSubscription_WhenNewerRefreshIsStillLoading_DoesNotRetryRenewedSubscription() async {
-        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellationRetry]
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
-        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
-        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
-        await loadSubscriptionWithoutRefresh()
-        let renewedSubscription = SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple)
-        var requestCount = 0
-        var isNewerRefreshReleased = false
-        mockSubscriptionManager.getSubscriptionHandler = { @MainActor _ in
-            requestCount += 1
-            if requestCount == 1 {
-                NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
-                while requestCount < 2 { try await Task.sleep(nanoseconds: 1_000_000) }
-            } else if requestCount == 2 {
-                while !isNewerRefreshReleased { try await Task.sleep(nanoseconds: 1_000_000) }
-            }
-            return renewedSubscription
-        }
-
-        await sut.keepSubscription()
-        isNewerRefreshReleased = true
-
-        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, 1)
-        XCTAssertEqual(instrumentation.inAppRefreshedSubscriptions.map(\.status), [.autoRenewable])
-    }
-
     func testKeepSubscription_WhenRepurchaseSucceeds_ReportsTheRefreshedSubscription() async {
         mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
@@ -1644,13 +1383,11 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         return (pixelKit, wideEvent)
     }
 
-    private func makeSUT(initialConfiguration: SubscriptionSettingsViewConfiguration = .subscribed,
-                         subscriptionFlowsExecuter: SubscriptionFlowsExecuting? = nil,
+    private func makeSUT(subscriptionFlowsExecuter: SubscriptionFlowsExecuting? = nil,
                          locale: Locale = Locale(identifier: "en_US"),
                          cancellationInstrumentation: SubscriptionCancellationInstrumenting = SubscriptionCancellationInstrumentationSpy(),
                          undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting = SubscriptionUndoCancellationInstrumentationSpy()) -> SubscriptionSettingsViewModel {
         SubscriptionSettingsViewModel(
-            initialConfiguration: initialConfiguration,
             subscriptionManager: mockSubscriptionManager,
             featureFlagger: mockFeatureFlagger,
             keyValueStorage: MockKeyValueStorage(),
@@ -1681,32 +1418,6 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         await fulfillment(of: [expectation], timeout: 15.0)
     }
 
-    private func waitForPresentationState(_ presentationState: SubscriptionSettingsPresentationState) async {
-        let expectation = expectationForPresentationState(presentationState)
-
-        sut.onFirstAppear()
-
-        await fulfillment(of: [expectation], timeout: 15.0)
-    }
-
-    private func expectationForPresentationState(_ presentationState: SubscriptionSettingsPresentationState) -> XCTestExpectation {
-        let expectation = expectation(description: "Presentation state updated to \(presentationState)")
-        sut.$state
-            .map(\.presentationState)
-            .filter { $0 == presentationState }
-            .first()
-            .sink { _ in expectation.fulfill() }
-            .store(in: &cancellables)
-        return expectation
-    }
-
-    private func postEntitlementsDidChange(_ entitlements: [SubscriptionEntitlement]) {
-        let payload = EntitlementsDidChangePayload(entitlements: entitlements)
-        NotificationCenter.default.post(name: .entitlementsDidChange,
-                                        object: mockSubscriptionManager,
-                                        userInfo: payload.notificationUserInfo)
-    }
-
     private func loadSubscriptionWithoutRefresh() async {
         let loaded = expectation(forSubscriptionStatus: nil)
         NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
@@ -1722,66 +1433,6 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
             .sink { _ in expectation.fulfill() }
             .store(in: &cancellables)
         return expectation
-    }
-}
-
-private actor SubscriptionResponseGate {
-
-    private let secondResponse: DuckDuckGoSubscription
-    private var requestCount = 0
-    private var firstRequestContinuation: CheckedContinuation<DuckDuckGoSubscription?, Never>?
-
-    init(secondResponse: DuckDuckGoSubscription) {
-        self.secondResponse = secondResponse
-    }
-
-    func nextResponse() async -> DuckDuckGoSubscription? {
-        requestCount += 1
-        guard requestCount == 1 else { return secondResponse }
-        return await withCheckedContinuation { continuation in
-            firstRequestContinuation = continuation
-        }
-    }
-
-    func waitUntilFirstRequestIsSuspended() async {
-        while firstRequestContinuation == nil {
-            await Task.yield()
-        }
-    }
-
-    func resumeFirstRequest(with subscription: DuckDuckGoSubscription) {
-        firstRequestContinuation?.resume(returning: subscription)
-        firstRequestContinuation = nil
-    }
-}
-
-private actor EntitlementResponseGate {
-
-    private let response: EntitlementStatus
-    private var requestCount = 0
-    private var firstRequestContinuation: CheckedContinuation<EntitlementStatus, Never>?
-
-    init(response: EntitlementStatus) {
-        self.response = response
-    }
-
-    func nextResponse() async -> EntitlementStatus {
-        requestCount += 1
-        guard requestCount == 1 else { return response }
-        return await withCheckedContinuation { continuation in
-            firstRequestContinuation = continuation
-        }
-    }
-
-    func waitUntilFirstRequestIsSuspended() async {
-        while firstRequestContinuation == nil {
-            await Task.yield()
-        }
-    }
-
-    func resumeFirstRequest() {
-        firstRequestContinuation?.resume(returning: response)
-        firstRequestContinuation = nil
     }
 }
 

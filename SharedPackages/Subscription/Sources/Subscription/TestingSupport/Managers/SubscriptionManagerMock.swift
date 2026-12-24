@@ -202,13 +202,8 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         }
     }
 
-    public private(set) var getSubscriptionCallCount = 0
     public func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription? {
         onGetSubscription?()
-        getSubscriptionCallCount += 1
-        if let getSubscriptionHandler {
-            return try await getSubscriptionHandler(forceRefresh)
-        }
         switch resultSubscription {
         case .success(let success):
             return success
@@ -218,8 +213,6 @@ public final class SubscriptionManagerMock: SubscriptionManager {
             return nil
         }
     }
-
-    public var getSubscriptionHandler: ((Bool) async throws -> DuckDuckGoSubscription?)?
 
     public var tierProductsResponse: Result<GetTierProductsResponse, Error>?
     public func getTierProducts(location: TierProductsLocation, platform: String?) async throws -> GetTierProductsResponse {
@@ -263,12 +256,8 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         return resultFeatures.contains(feature)
     }
 
-    public var getAllEntitlementStatusHandler: (() async -> EntitlementStatus)?
     public func getAllEntitlementStatus() async -> EntitlementStatus {
-        if let getAllEntitlementStatusHandler {
-            return await getAllEntitlementStatusHandler()
-        }
-        return EntitlementStatus(enabledEntitlements: resultFeatures)
+        EntitlementStatus(enabledEntitlements: resultFeatures)
     }
 
     // MARK: - Subscription Token Provider

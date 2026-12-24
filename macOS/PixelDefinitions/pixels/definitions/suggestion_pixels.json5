@@ -3,7 +3,7 @@
     "m_mac_autocomplete_click_phrase": {
         "description": "Fires when the user selects a phrase suggestion from the autocomplete results.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             {
@@ -20,7 +20,7 @@
     "m_mac_autocomplete_click_website": {
         "description": "Fires when the user selects a website suggestion from the autocomplete results.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             {
@@ -37,7 +37,7 @@
     "m_mac_autocomplete_click_history": {
         "description": "Fires when the user selects a history entry from the autocomplete results.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             {
@@ -54,7 +54,7 @@
     "m_mac_autocomplete_click_bookmark": {
         "description": "Fires when the user selects a bookmark from the autocomplete results.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             {
@@ -71,7 +71,7 @@
     "m_mac_autocomplete_click_favorite": {
         "description": "Fires when the user selects a favorite from the autocomplete results.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             {
@@ -88,7 +88,7 @@
     "m_mac_autocomplete_click_opentab": {
         "description": "Fires when the user selects an open tab from the autocomplete results.",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": [
             {

@@ -3,7 +3,7 @@
     "m_mac_permission_authorization": {
         "description": "Fired when user selects an option (Allow/Deny) in the permission authorization dialog",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": [
             {
                 "description": "Permission type being requested",
@@ -39,7 +39,7 @@
     "m_mac_permission_center_changed": {
         "description": "Fired when user changes a permission decision in the Permission Center dropdown",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": [
             {
                 "description": "Permission type being changed",
@@ -69,7 +69,7 @@
     "m_mac_permission_center_reset": {
         "description": "Fired when user clicks the remove (X) button to reset a permission in the Permission Center",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": [
             {
                 "description": "Permission type being reset",
@@ -81,7 +81,7 @@
     "m_mac_permission_system_preferences": {
         "description": "Fired when user clicks the link to open System Preferences/Settings for a permission",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": [
             {
                 "description": "Permission type for which System Preferences is opened",

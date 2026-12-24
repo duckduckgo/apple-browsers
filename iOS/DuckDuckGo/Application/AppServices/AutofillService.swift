@@ -39,13 +39,19 @@ final class AutofillService {
     private var autofillPixelReporter: AutofillPixelReporter?
     private let keyValueStore: ThrowingKeyValueStoring
     private let featureFlagger: FeatureFlagger
+    private let migrationQueue: DispatchQueue
+    private let migrateKeychainAccessibility: () -> Bool
 
     var syncService: SyncService?
 
     init(keyValueStore: ThrowingKeyValueStoring,
-         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger) {
+         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
+         migrationQueue: DispatchQueue = .global(qos: .utility),
+         migrateKeychainAccessibility: @escaping () -> Bool = { AutofillKeyStoreProvider().migrateKeychainAccessibility() }) {
         self.keyValueStore = keyValueStore
         self.featureFlagger = featureFlagger
+        self.migrationQueue = migrationQueue
+        self.migrateKeychainAccessibility = migrateKeychainAccessibility
 
         if AppDependencyProvider.shared.appSettings.autofillIsNewInstallForOnByDefault == nil {
             AppDependencyProvider.shared.appSettings.setAutofillIsNewInstallForOnByDefault()
@@ -135,11 +141,13 @@ final class AutofillService {
             return
         }
 
-        let keyStoreProvider = AutofillKeyStoreProvider()
-        let completed = keyStoreProvider.migrateKeychainAccessibility()
-
-        if completed {
-            try? keyValueStore.set(true, forKey: Keys.vaultAccessibilityMigration)
+        // Keychain calls wait on securityd with no time limit, so keep them off the launch path.
+        let keyValueStore = keyValueStore
+        let migrateKeychainAccessibility = migrateKeychainAccessibility
+        migrationQueue.async {
+            if migrateKeychainAccessibility() {
+                try? keyValueStore.set(true, forKey: Keys.vaultAccessibilityMigration)
+            }
         }
     }
 }

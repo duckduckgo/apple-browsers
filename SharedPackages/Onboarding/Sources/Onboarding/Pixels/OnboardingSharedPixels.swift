@@ -242,7 +242,7 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
     case subscriptionPromo(EngagementEvent)
     case timeLimit(TimeLimitReason) // iOS only
 
-    // Segmented onboarding (download-reason) events — iOS only
+    // Segmented onboarding (download-reason) events
     case downloadChoice(DownloadChoiceEvent)
     case preferencesAIModel(AIModelEvent)
     case preferencesAIToggleMode(AIToggleModeEvent)

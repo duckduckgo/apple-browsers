@@ -196,6 +196,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
+    private let segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics
     private let themeVariantExperiment: ThemeVariantExperimentInstrumentation
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
@@ -266,7 +267,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let cohort = resolveSegmentedCohort()
+        let cohort = featureFlagger.resolveOnboardingSegmentedCohort()
         let flow = stepsAndPaths(for: cohort)
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
@@ -311,12 +312,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             rows: [OnboardingRow.theme, .bookmarks, .sessionRestore, .homeShortcut].map(\.rawValue),
             themeVariant: appearancePreferences.themeName.rawValue
         )
-    }
-
-    /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
-    private func resolveSegmentedCohort() -> FeatureFlag.OnboardingSegmentedCohort? {
-        guard #available(macOS 13, *) else { return nil }
-        return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
     }
 
     /// The steps and paths the page gets for the segmented onboarding cohort.
@@ -438,7 +433,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                     reinstallUserDetection.isReinstallingUser ? .reinstall : .newInstall
                 },
                 installDateProvider: installDateProvider
-             )),
+             ), isSegmentedTreatment: { featureFlagger.isOnboardingSegmentedTreatment }),
             chromeExtensionInstaller: chromeExtensionInstaller,
             aiModelsPrefetcher: { aiModelsPrefetcher },
             makePersonalizationManager: {
@@ -468,6 +463,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         topSitesPickerExperiment: TopSitesPickerExperimentProtocol,
         themeVariantExperiment: ThemeVariantExperimentInstrumentation? = nil,
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics = .live,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
@@ -494,6 +490,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             keyValueStore: Application.appDelegate.keyValueStore
         )
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
+        self.segmentedExperimentMetrics = segmentedExperimentMetrics
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
         self.chromeExtensionInstaller = chromeExtensionInstaller
@@ -566,6 +563,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func addToDock() {
         dockCustomization.addToDock()
         onboardingSharedPixelHandler.fire(.addToDock(.clicked(.engage)))
+        segmentedExperimentMetrics.fire(.addToDock)
     }
 
     @MainActor
@@ -623,6 +621,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func setAsDefault() {
         try? defaultBrowserProvider.presentDefaultBrowserPrompt()
         onboardingSharedPixelHandler.fire(.setDefault(.clicked(.engage)))
+        segmentedExperimentMetrics.fire(.setAsDefault)
         didRequestDefaultBrowser = true
     }
 
@@ -662,7 +661,12 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             personalizationManager.setDuckAIEnabled(enabled)
             // As on iOS, keeping Duck.ai or not also turns the address bar Search | Duck.ai toggle on or off.
             setDuckAiInAddressBar(enabled: enabled)
-        case .newTabOpensDuckAI: personalizationManager.setNewTabOpensWithAIChat(enabled)
+            // The page sends this only from the keep Duck.ai step's buttons.
+            onboardingSharedPixelHandler.fire(.preferencesDuckAI(.clicked(enabled ? .on : .off)))
+        case .newTabOpensDuckAI:
+            personalizationManager.setNewTabOpensWithAIChat(enabled)
+            // The page sends this only from the new tab mode step's buttons.
+            onboardingSharedPixelHandler.fire(.preferencesAIToggleMode(.clicked(openNewTabsWithAIChat: enabled)))
         case .youTubeAdBlocking: personalizationManager.setYouTubeAdBlocking(enabled)
         case .cookiePopUpProtection: personalizationManager.setCookiePopUpProtection(enabled)
         case .acceptSomeCookies: personalizationManager.setPopUpsWithoutOptOuts(enabled)
@@ -671,6 +675,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @MainActor
     func setDownloadReason(_ reason: OnboardingDownloadReason) {
+        onboardingSharedPixelHandler.fire(.downloadChoice(.clicked(.init(reason))))
+        segmentedExperimentMetrics.fireReasonSelected(reason)
         resumeStorage.downloadReason = reason.rawValue
         clearResumeStep()
         personalizationManager.applyDefaults(for: reason)
@@ -690,11 +696,13 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @MainActor
     func setAIModel(_ id: String) {
         let provider = OnboardingAIProvider.allCases.first { OnboardingUserScript.AIModel($0).id == id }
-        if let option = aiModelsPrefetcher().resolvedModel.models.first(where: { $0.provider == provider }) {
+        let option = aiModelsPrefetcher().resolvedModel.models.first { $0.provider == provider }
+        if let option {
             personalizationManager.setAIChatModel(OnboardingAIModel(option))
         } else {
             personalizationManager.clearAIChatModel()
         }
+        onboardingSharedPixelHandler.fire(.preferencesAIModel(.clicked(model: option?.provider.rawValue ?? "unknown")))
     }
 
     @MainActor
@@ -821,9 +829,12 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
             pixel = nil
-        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
-            // Added with the segmented onboarding pixels.
+        case .downloadReason, .aiModel, .keepDuckAI, .newTabMode:
+            // Measured when the page sends the step's choice, before it completes the step.
             pixel = nil
+        case .aiSearchSettings, .adBlocking:
+            // Each toggle is saved as it changes, so the saved settings are the user's final choice.
+            pixel = settingsClickedPixel(for: step)
         }
         if let pixel {
             onboardingSharedPixelHandler.fire(pixel)
@@ -855,13 +866,42 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .topSitesPicker(.shown)
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)
-        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
-            // Added with the segmented onboarding pixels.
-            pixel = nil
+        case .downloadReason:
+            pixel = .downloadChoice(.shown)
+        case .aiModel:
+            pixel = .preferencesAIModel(.shown)
+        case .aiSearchSettings:
+            pixel = .preferencesAISearch(.shown)
+        case .adBlocking:
+            pixel = .preferencesAdBlocking(.shown)
+        case .keepDuckAI:
+            pixel = .preferencesDuckAI(.shown)
+        case .newTabMode:
+            pixel = .preferencesAIToggleMode(.shown)
         }
         if let pixel {
             onboardingSharedPixelHandler.fire(pixel)
         }
+    }
+
+    private func settingsClickedPixel(for step: OnboardingSteps) -> OnboardingSharedPixelEvent? {
+        var pixel: OnboardingSharedPixelEvent?
+        onMainThreadIfNeeded { [self] in
+            MainActor.assumeMainThread {
+                switch step {
+                case .aiSearchSettings:
+                    pixel = .preferencesAISearch(.clicked(searchAssistEnabled: personalizationManager.isSearchAssistEnabled,
+                                                          aiGeneratedImagesEnabled: !personalizationManager.areAIGeneratedImagesHidden))
+                case .adBlocking:
+                    pixel = .preferencesAdBlocking(.clicked(youTubeAdBlockingEnabled: personalizationManager.isYouTubeAdBlockingEnabled,
+                                                            cookiePopUpProtectionEnabled: personalizationManager.isCookiePopUpProtectionEnabled,
+                                                            popUpsWithoutOptOutsEnabled: personalizationManager.isPopUpsWithoutOptOutsEnabled))
+                default:
+                    pixel = nil
+                }
+            }
+        }
+        return pixel
     }
 
     func reportException(with param: [String: String]) {
@@ -875,6 +915,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         switch event {
         case .dockInstructionsShown:
             onboardingSharedPixelHandler.fire(.addToDock(.clicked(.engage)))
+            segmentedExperimentMetrics.fire(.addToDock)
         case .duckPlayerToggled:
             onboardingSharedPixelHandler.fire(.duckPlayer(.clicked(.engage)))
         case .rowShown(let row):
@@ -945,6 +986,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
         topSitesPickerExperiment.fireOnboardingCompletedMetric()
+        segmentedExperimentMetrics.fire(.onboardingCompleted)
         themeVariantExperiment.record(.onboardingCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
@@ -997,5 +1039,31 @@ private extension OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value
         case (.search, .typed): self = .customSearch
         case (.search, .suggestion): self = .suggestedSearch
         }
+    }
+}
+
+extension OnboardingSharedPixelEvent.DownloadChoiceEvent.Value {
+    init(_ reason: OnboardingDownloadReason) {
+        switch reason {
+        case .browserPrivately: self = .search
+        case .privateAIChat: self = .aiChat
+        case .noAI: self = .noAI
+        case .blockAds: self = .adBlocking
+        case .vpn: self = .vpn
+        }
+    }
+}
+
+extension FeatureFlagger {
+    /// Enrols in the segmented onboarding experiment: call only when the page asks for `init`, before the first screen.
+    /// On resume it returns the same cohort. None before macOS 13, which the segmented page doesn't support.
+    func resolveOnboardingSegmentedCohort() -> FeatureFlag.OnboardingSegmentedCohort? {
+        guard #available(macOS 13, *) else { return nil }
+        return resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
+    }
+
+    /// Whether this device is already in treatment. Never enrols, so pixels can read it.
+    var isOnboardingSegmentedTreatment: Bool {
+        assignedCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort == .treatment
     }
 }

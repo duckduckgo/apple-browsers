@@ -52,6 +52,7 @@ class OnboardingManagerTests: XCTestCase {
     private var resumeStore: MockKeyValueStore!
     private var aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher!
     private var nativePrompts: [AIChatNativePrompt] = []
+    private var segmentedExperimentMetricsFired: [String] = []
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -84,6 +85,7 @@ class OnboardingManagerTests: XCTestCase {
         resumeStore = MockKeyValueStore()
         aiModelsPrefetcher = MockOnboardingAIModelsPrefetcher()
         nativePrompts = []
+        segmentedExperimentMetricsFired = []
         manager = makeManager(featureFlagger: featureFlagger)
     }
 
@@ -94,6 +96,7 @@ class OnboardingManagerTests: XCTestCase {
         resumeStore = nil
         aiModelsPrefetcher = nil
         nativePrompts = []
+        segmentedExperimentMetricsFired = []
         navigationDelegate = nil
         pathStarter = nil
         dockCustomization = nil
@@ -901,6 +904,51 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.addToDock(.clicked(.engage))])
     }
 
+    // MARK: - Segmented experiment metrics
+
+    func testSetAsDefault_FiresSegmentedExperimentSetDefaultMetric() {
+        manager.setAsDefault()
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["set_default"])
+    }
+
+    func testAddToDock_FiresSegmentedExperimentAddToDockMetric() {
+        manager.addToDock()
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["add_to_dock"])
+    }
+
+    @MainActor
+    func testDockInstructionsShown_FiresSegmentedExperimentAddToDockMetric() {
+        manager.reportTelemetryEvent(.dockInstructionsShown)
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["add_to_dock"])
+    }
+
+    @MainActor
+    func testDockRowShownOrSkipped_DoesNotFireSegmentedExperimentMetric() {
+        manager.reportTelemetryEvent(.rowShown(.dock))
+        manager.reportTelemetryEvent(.rowSkipped(.dock))
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, [])
+    }
+
+    @MainActor
+    func testFinishingOnboarding_FiresSegmentedExperimentOnboardingCompletedMetricOnce() {
+        manager.goToAddressBar()
+        manager.goToAddressBar()
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["onboarding_completed"])
+    }
+
+    @MainActor
+    func testSetDownloadReason_FiresSegmentedExperimentSelectedMetricForThePickedReason() {
+        manager.setDownloadReason(.noAI)
+        manager.setDownloadReason(.blockAds)
+
+        XCTAssertEqual(segmentedExperimentMetricsFired, ["download_reason_selected_no-ai", "download_reason_selected_ad-blocking"])
+    }
+
     func testChromeExtensionInstallEngagePixelFiredAndExtensionInstallCalled_WhenChromeExtensionInstalled() async {
         // When
         manager.installChromeExtension()
@@ -1351,6 +1399,91 @@ class OnboardingManagerTests: XCTestCase {
         }
     }
 
+    // MARK: - Segmented onboarding pixels
+
+    func testStepShown_SegmentedSteps_FireTheirShownPixels() {
+        for step: OnboardingSteps in [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode] {
+            manager.stepShown(step: step)
+        }
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [
+            .downloadChoice(.shown),
+            .preferencesAIModel(.shown),
+            .preferencesAISearch(.shown),
+            .preferencesAdBlocking(.shown),
+            .preferencesDuckAI(.shown),
+            .preferencesAIToggleMode(.shown)
+        ])
+    }
+
+    @MainActor
+    func testSetDownloadReason_FiresTheReasonClick() {
+        let expected: [OnboardingDownloadReason: OnboardingSharedPixelEvent.DownloadChoiceEvent.Value] = [
+            .browserPrivately: .search, .privateAIChat: .aiChat, .noAI: .noAI, .blockAds: .adBlocking
+        ]
+        for (reason, value) in expected {
+            onboardingSharedPixelHandler.reset()
+
+            manager.setDownloadReason(reason)
+
+            XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.downloadChoice(.clicked(value))], "\(reason)")
+        }
+    }
+
+    @MainActor
+    func testSetAIModel_FiresTheSavedModelsProvider_OrUnknown() {
+        aiModelsPrefetcher.resolvedModel = OnboardingAIModelResponse(models: [Self.resolvedModels.models[0]], defaultModelId: nil)
+
+        for (pick, provider) in [("claude", "anthropic"), ("gemma", "unknown"), ("somethingNew", "unknown")] {
+            onboardingSharedPixelHandler.reset()
+
+            manager.setAIModel(pick)
+
+            XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.preferencesAIModel(.clicked(model: provider))], pick)
+        }
+    }
+
+    @MainActor
+    func testKeepDuckAIAndNewTabModeChoices_FireTheirClicks() {
+        manager.setPersonalization(.duckAI, enabled: false)
+        manager.setPersonalization(.duckAI, enabled: true)
+        manager.setPersonalization(.newTabOpensDuckAI, enabled: true)
+        manager.setPersonalization(.newTabOpensDuckAI, enabled: false)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [
+            .preferencesDuckAI(.clicked(.off)),
+            .preferencesDuckAI(.clicked(.on)),
+            .preferencesAIToggleMode(.clicked(openNewTabsWithAIChat: true)),
+            .preferencesAIToggleMode(.clicked(openNewTabsWithAIChat: false))
+        ])
+    }
+
+    @MainActor
+    func testSettingsToggles_FireNothing_CompletingTheStepFiresTheFinalValues() {
+        manager.setPersonalization(.searchAssist, enabled: false)
+        manager.setPersonalization(.hideAIImages, enabled: true)
+        manager.setPersonalization(.youTubeAdBlocking, enabled: true)
+        manager.setPersonalization(.cookiePopUpProtection, enabled: false)
+        manager.setPersonalization(.acceptSomeCookies, enabled: true)
+        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
+
+        manager.stepCompleted(step: .aiSearchSettings)
+        manager.stepCompleted(step: .adBlocking)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [
+            .preferencesAISearch(.clicked(searchAssistEnabled: false, aiGeneratedImagesEnabled: false)),
+            .preferencesAdBlocking(.clicked(youTubeAdBlockingEnabled: true, cookiePopUpProtectionEnabled: false, popUpsWithoutOptOutsEnabled: true))
+        ])
+    }
+
+    func testCompletingChoiceSteps_FiresNoSecondClick() {
+        for step: OnboardingSteps in [.downloadReason, .aiModel, .keepDuckAI, .newTabMode] {
+            manager.stepCompleted(step: step)
+        }
+
+        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
+    }
+
     @MainActor
     func testSetDownloadReason_FetchesTheModelsOnlyForPrivateAIChat() {
         for reason in OnboardingDownloadReason.allCases where reason != .privateAIChat {
@@ -1641,6 +1774,11 @@ private extension OnboardingManagerTests {
                 featureFlagger: featureFlagger, keyValueStore: MockKeyValueStore(), fireExperimentPixel: { _, _, _, _ in }
             ),
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            segmentedExperimentMetrics: OnboardingSegmentedExperimentMetrics(
+                downloadReason: { nil },
+                fireExperimentPixel: { [unowned self] _, metric, _, _ in self.segmentedExperimentMetricsFired.append(metric) },
+                fireExperimentPixelIfThresholdReached: { _, _, _, _ in }
+            ),
             regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,

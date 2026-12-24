@@ -52,7 +52,9 @@ def timeout_evidence(*peers, message="Test " + ALLOWANCE):
     slow = case(SLOW, "Failed")
     slow["children"][0]["name"] = message
     summary, tree, log, status = evidence([*peers, slow])
-    log = log.replace(NAMED + "failed (1.000 seconds).", f"{NAMED}{ALLOWANCE}.\n\n{RESTART}")
+    summary["testFailures"] = [{"failureText": text} for node in tree["testNodes"]
+                               for text in RUN.messages(node, include_location=False)]
+    log =log.replace(NAMED + "failed (1.000 seconds).", f"{NAMED}{ALLOWANCE}.\n\n{RESTART}")
     return summary, tree, log, status
 
 
@@ -216,6 +218,15 @@ class FailedOnlyRetryTests(unittest.TestCase):
                 self.assertEqual((code, len(commands), meta["complete"], invalid), (1, 1, False, True))
                 self.assertEqual(len(list(xml.iter("failure"))), 1)
 
+    def test_explanatory_text_after_the_timeout_line_is_kept_and_retried(self):
+        prose = " The test may be hung. Xcode will terminate it and collect diagnostics."
+        summary, tree, log, status = timeout_evidence()
+        log = log.replace(ALLOWANCE + ".", f"{ALLOWANCE}.{prose}")
+        code, commands, _, _, invalid = self.run_workflow(
+            (summary, tree, log, status), evidence([case(SLOW, "Passed")]), selected=(SLOW,), flags=RETRY_TIMEOUTS)
+        self.assertEqual((code, len(commands), invalid), (0, 2, False))
+        self.assertIn(prose, RUN.fold_timeouts(log, {SLOW}))
+
     def test_timeout_message_with_other_minute_counts_is_retried(self):
         for message in ("Test exceeded execution time allowance of 1 minute",
                         "Test exceeded execution time allowance of 10 minutes"):
@@ -254,6 +265,22 @@ class FailedOnlyRetryTests(unittest.TestCase):
         crashed["testNodes"][-1]["children"].append({"nodeType": "Failure Message", "name": "Test runner crashed"})
         variations["native crash beside timeout message"] = (summary, crashed, log, status)
         variations["unknown peer"] = timeout_evidence(case(PASS, "Unknown"), case(FAIL, "Failed"))
+        for text in ("Test crashed with signal abrt.", "Crash: SIGABRT", "Test runner crashed"):
+            peer = copy.deepcopy(tree)
+            peer["testNodes"][1]["children"][0]["name"] = text
+            variations["peer message: " + text] = (summary, peer, log, status)
+            failures = [*summary["testFailures"], {"failureText": text}]
+            variations["summary failure: " + text] = ({**summary, "testFailures": failures}, tree, log, status)
+        for suffix in ("Test Case '-[UI_Tests.ExampleUITests testPassed]' passed (1.000 seconds).",
+                       "Test Case '-[UI_Tests.ExampleUITests testUnselected]' started.", "Test Suite 'All tests' passed",
+                       RESTART, "Early unexpected exit", "Test runner crashed", "Lost connection to the test runner",
+                       "Testing canceled", "Test crashed with signal abrt.", "Crash: SIGABRT", "Fatal error: oops",
+                       ALLOWANCE):
+            text = log.replace(ALLOWANCE + ".", f"{ALLOWANCE}. See the report. {suffix}")
+            variations["on the timeout line: " + suffix] = (summary, tree, text, status)
+        variations["text without a period"] = (
+            summary, tree, log.replace(ALLOWANCE + ".", ALLOWANCE + " while loading"), status)
+        variations["restart inside another line"] = (summary, tree, log + "\nOutput: " + RESTART, status)
         for name, initial in variations.items():
             with self.subTest(name=name):
                 code, commands, meta, _, invalid = self.run_workflow(

@@ -22,9 +22,17 @@ RUNNER_FAULT = re.compile(
     r"Testing cancell?ed\.?[ \t]*\r?$|Test Case '-\[.*\]' exceeded (?:execution )?time allowance)",
     re.IGNORECASE | re.MULTILINE)
 TIMEOUT_MESSAGE = re.compile(r"Test exceeded execution time allowance of [0-9]+ minutes?")
+# The crash signatures of inject-xcresult-crashes-into-junit.py.
+CRASH_MESSAGE = re.compile(r"Test crashed\b|Crash:\s")
+# Text may follow the period on the timeout line. A second event or fault may not.
+SUFFIX_FAULT = re.compile(
+    r"Test (?:Case|Suite) '|Restarting after|unexpected exit|Test runner(?: process)? (?:crashed|exited|failed)|"
+    r"Lost connection|Failed to establish communication|Testing cancell?ed|exceeded (?:execution )?time allowance|"
+    r"Fatal error:|" + CRASH_MESSAGE.pattern, re.IGNORECASE)
 # A timed-out method has no "failed" line. XCTest names it, then restarts the runner.
 TIMEOUT_RESTART = re.compile(
-    rf"^[ \t]*Test Case '-\[(?:UI_Tests\.)?({IDENTIFIER}) ({IDENTIFIER})\]' exceeded execution time allowance.*\n"
+    rf"^[ \t]*Test Case '-\[(?:UI_Tests\.)?({IDENTIFIER}) ({IDENTIFIER})\]' "
+    r"exceeded execution time allowance of [0-9]+ minutes?(?:\.( .*)?)?\n"
     r"((?:(?!.*Test Case ').*\n)*?)"
     r"Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches\.$",
     re.MULTILINE)
@@ -80,9 +88,10 @@ def messages(node, include_location=True):
 def fold_timeouts(log, timed_out):
     """Replace each natively confirmed timeout and its restart with the missing terminal line."""
     def fold(match):
-        if f"UI Tests/{match[1]}/{match[2]}" not in timed_out:
+        suffix = match[3] or ""
+        if f"UI Tests/{match[1]}/{match[2]}" not in timed_out or SUFFIX_FAULT.search(suffix):
             return match[0]
-        return f"Test Case '-[UI_Tests.{match[1]} {match[2]}]' failed.\n{match[3]}"
+        return f"Test Case '-[UI_Tests.{match[1]} {match[2]}]' failed.{suffix}\n{match[4]}"
     return TIMEOUT_RESTART.sub(fold, log)
 
 
@@ -112,6 +121,13 @@ def validate_attempt(summary, tree, log, expected, exit_code, retry_test_timeout
         RUNNER_FAULT.search(text) for case in cases for text in messages(case, include_location=False)
     ):
         raise ValueError("Runner fault/timeout observed; no retry is permitted")
+    if timed_out:
+        native = [text for node in tree["testNodes"] for text in messages(node, include_location=False)]
+        native += [failure["failureText"] for failure in summary.get("testFailures", [])]
+        if "Restarting after unexpected exit" in log or any(
+            CRASH_MESSAGE.search(text) or RUNNER_FAULT.search(text) for text in native
+        ):
+            raise ValueError("Crash, fault or extra restart beside a timeout; no retry is permitted")
     events = {}
     for match in CASE.finditer(log):
         key = f"UI Tests/{match[1]}/{match[2]}"

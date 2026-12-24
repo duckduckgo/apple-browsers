@@ -544,6 +544,16 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertFalse(details.contains(" \n"))
     }
 
+    func testSubscriptionDetails_WhenExpired_PutsDateOnItsOwnLine() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .expired))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT()
+
+        await waitForSubscriptionUpdate()
+
+        XCTAssertTrue(sut.state.subscriptionDetails.hasPrefix("Your subscription expired on\n"))
+    }
+
     func testSubscriptionDetails_WhenNoPendingPlan_ShowsRenewalCopy() async {
         // Given - Subscription without pending plan
         mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(

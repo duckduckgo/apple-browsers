@@ -84,13 +84,6 @@ struct SettingsSubscriptionView: View {
         settingsViewModel.canShowFreemiumPIRSettingsEntryPoint
     }
     
-    private var winBackURLComponents: URLComponents? {
-        SubscriptionURL.purchaseURLComponentsWithOriginAndFeaturePage(
-            origin: SubscriptionFunnelOrigin.winBackSettings.rawValue,
-            featurePage: SubscriptionURL.FeaturePage.winback
-        )
-    }
-    
     @ViewBuilder
     private var resubscribeWithWinbackOfferView: some View {
         Group {
@@ -110,8 +103,7 @@ struct SettingsSubscriptionView: View {
                     .padding(.leading, 32.0)
             }, action: {
                 PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSettingsLoggedOutOfferCTAClicked)
-                subscriptionNavigationCoordinator.redirectURLComponents = winBackURLComponents
-                subscriptionNavigationCoordinator.shouldPushSubscriptionWebView = true
+                subscriptionNavigationCoordinator.showWinBackOffer()
             }, isButton: true, shouldShowWinBackOffer: true)
 
             // Restore subscription
@@ -256,10 +248,7 @@ struct SettingsSubscriptionView: View {
         // Renew Subscription (Expired)
         let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.expired,
                                                       viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                      settingsViewModel: settingsViewModel,
-                                                      viewPlans: {
-            subscriptionNavigationCoordinator.shouldPushSubscriptionWebView = true
-        })
+                                                      settingsViewModel: settingsViewModel)
             .environmentObject(subscriptionNavigationCoordinator)
         NavigationLink(destination: settingsView) {
             SettingsCellView(
@@ -278,14 +267,7 @@ struct SettingsSubscriptionView: View {
             // Subscribe with Win-back offer
             let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.expired,
                                                           viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                          settingsViewModel: settingsViewModel,
-                                                          takeWinBackOffer: {
-                PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsCTAClicked)
-                subscriptionNavigationCoordinator.redirectURLComponents = winBackURLComponents
-                subscriptionNavigationCoordinator.shouldPushSubscriptionWebView = true
-            }).onFirstAppear {
-                PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
-            }
+                                                          settingsViewModel: settingsViewModel)
                 .environmentObject(subscriptionNavigationCoordinator)
             NavigationLink(destination: settingsView) {
                 SettingsCellView(
@@ -308,10 +290,7 @@ struct SettingsSubscriptionView: View {
         // Renew Subscription (Expired)
         let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.activating,
                                                       viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                      settingsViewModel: settingsViewModel,
-                                                      viewPlans: {
-            subscriptionNavigationCoordinator.shouldPushSubscriptionWebView = true
-        })
+                                                      settingsViewModel: settingsViewModel)
             .environmentObject(subscriptionNavigationCoordinator)
         NavigationLink(destination: settingsView) {
             SettingsCellView(

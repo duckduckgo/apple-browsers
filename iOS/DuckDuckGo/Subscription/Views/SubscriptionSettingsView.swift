@@ -35,6 +35,22 @@ enum SubscriptionSettingsViewConfiguration {
     case expired
     case activating
     case trial
+
+    init(subscription: DuckDuckGoSubscription) {
+        if !subscription.isActive {
+            self = .expired
+        } else if subscription.hasActiveTrialOffer {
+            self = .trial
+        } else {
+            self = .subscribed
+        }
+    }
+
+    static func current(openedWith initial: Self, subscription: DuckDuckGoSubscription?) -> Self {
+        guard let subscription else { return initial }
+        let isStillActivating = initial == .activating && subscription.isActive
+        return isStillActivating ? .activating : Self(subscription: subscription)
+    }
 }
 
 struct SubscriptionSettingsViewV2: View {
@@ -45,8 +61,6 @@ struct SubscriptionSettingsViewV2: View {
     @StateObject var viewModel: SubscriptionSettingsViewModel
     @StateObject var settingsViewModel: SettingsViewModel
     @EnvironmentObject var subscriptionNavigationCoordinator: SubscriptionNavigationCoordinator
-    var viewPlans: (() -> Void)?
-    var takeWinBackOffer: (() -> Void)?
 
     @State var isShowingStripeView = false
     @State var isShowingGoogleView = false
@@ -82,7 +96,7 @@ struct SubscriptionSettingsViewV2: View {
             .onFirstAppear {
                 PixelKit.fire(Pixel.Event.ddgSubscriptionSettings, frequency: .debounce(seconds: 1))
             }
-            .task {
+            .task(id: hasActiveSubscription) {
                 await viewModel.refreshOnboardingState(hasActiveSubscription: hasActiveSubscription, isPIRAvailable: isPIRAvailable)
             }
             .onDisappear {
@@ -120,10 +134,14 @@ struct SubscriptionSettingsViewV2: View {
         .padding(.vertical, -10)
     }
 
+    private var currentConfiguration: SubscriptionSettingsViewConfiguration {
+        .current(openedWith: configuration, subscription: viewModel.state.subscriptionInfo)
+    }
+
     private var configurationHeader: SubscriptionSettingsHeaderView {
-        switch configuration {
+        switch currentConfiguration {
         case .subscribed, .trial:
-            return SubscriptionSettingsHeaderView(state: .active(isTrial: configuration == .trial, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: currentConfiguration == .trial, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
                                                   tierBadge: viewModel.tierBadgeToDisplay,
                                                   keepSubscription: keepSubscriptionAction,
                                                   isKeepingSubscription: viewModel.state.isKeepingSubscription)
@@ -151,7 +169,7 @@ struct SubscriptionSettingsViewV2: View {
         if viewModel.shouldShowUpgrade {
             upgradeSection
         }
-        if configuration == .subscribed || configuration == .expired || configuration == .trial {
+        if currentConfiguration != .activating {
             devicesSection
         }
         manageSection
@@ -223,7 +241,7 @@ struct SubscriptionSettingsViewV2: View {
         Section(header: Text(UserText.subscriptionManageTitle),
                 footer: manageSectionFooter) {
 
-            switch configuration {
+            switch currentConfiguration {
             case .subscribed, .expired, .trial:
                 viewAllPlansView
 
@@ -237,6 +255,9 @@ struct SubscriptionSettingsViewV2: View {
                                 .foregroundColor(Color.init(designSystemColor: .accentPrimary))
                         } else if isEligibleForWinBackCampaign {
                             resubscribeWithWinBackOfferView
+                                .onFirstAppear {
+                                    PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
+                                }
                         } else if settingsViewModel.isBlackFridayCampaignEnabled {
                             Text(UserText.blackFridayCampaignViewPlansCTA(discountPercent: settingsViewModel.blackFridayDiscountPercent))
                                 .daxBodyRegular()
@@ -257,9 +278,10 @@ struct SubscriptionSettingsViewV2: View {
                                 viewModel.manageSubscription()
                                 PixelKit.fire(Pixel.Event.ddgSubscriptionManagementPlanBilling, frequency: .debounce(seconds: 1))
                             } else if isEligibleForWinBackCampaign {
-                                takeWinBackOffer?()
+                                PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsCTAClicked)
+                                subscriptionNavigationCoordinator.showWinBackOffer()
                             } else {
-                                viewPlans?()
+                                subscriptionNavigationCoordinator.showSubscriptionPlans()
                             }
                         }
                     }
@@ -766,7 +788,7 @@ extension SubscriptionSettingsViewV2 {
 
     /// An expired or still-activating subscription has nothing left to set up.
     private var hasActiveSubscription: Bool {
-        configuration == .subscribed || configuration == .trial
+        currentConfiguration == .subscribed || currentConfiguration == .trial
     }
 
     /// Unavailable customers get a four-item checklist instead of a row they could never tick.

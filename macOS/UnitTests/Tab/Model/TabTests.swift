@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppKitExtensions
 import Combine
 import FeatureFlags_macOS
 import DDGNavigation
@@ -708,6 +709,43 @@ final class TabTests: XCTestCase {
 
         let tab = Tab(content: .newtab, featureFlagger: featureFlagger)
         XCTAssertTrue(tab.canKillWebContentProcess)
+    }
+
+    // MARK: - User agent after a server redirect
+
+    @MainActor func testWhenServerRedirectKeepsUserAgentThenItIsNotLoadedAgain() async {
+        let isReissued = await isServerRedirectReissued(currentUserAgent: UserAgent.default, isFeatureOn: true)
+        XCTAssertFalse(isReissued)
+    }
+
+    @MainActor func testWhenServerRedirectNeedsAnotherUserAgentThenItIsLoadedAgain() async {
+        let isReissued = await isServerRedirectReissued(currentUserAgent: UserAgent.safari, isFeatureOn: true)
+        XCTAssertTrue(isReissued)
+    }
+
+    @MainActor func testWhenUserAgentRedirectReissueIsOffThenServerRedirectIsNotLoadedAgain() async {
+        let isReissued = await isServerRedirectReissued(currentUserAgent: UserAgent.safari, isFeatureOn: false)
+        XCTAssertFalse(isReissued)
+    }
+
+    @MainActor private func isServerRedirectReissued(currentUserAgent: String, isFeatureOn: Bool) async -> Bool {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.userAgentRedirectReissue.rawValue: isFeatureOn])
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration(), featureFlagger: featureFlagger)
+        tab.webView.customUserAgent = currentUserAgent
+        let frame = FrameInfo.mainFrame(for: tab.webView)
+        let action = NavigationAction(request: URLRequest(url: urls.url),
+                                      navigationType: .redirect(.server),
+                                      currentHistoryItemIdentity: nil,
+                                      redirectHistory: nil,
+                                      isUserInitiated: false,
+                                      sourceFrame: frame,
+                                      targetFrame: frame,
+                                      shouldDownload: false,
+                                      mainFrameNavigation: nil)
+        var preferences = NavigationPreferences.default
+
+        if case .redirect = await tab.decidePolicy(for: action, preferences: &preferences) { return true }
+        return false
     }
 
     // MARK: - Dialogs

@@ -5332,6 +5332,7 @@ extension TabViewController: WKNavigationDelegate {
         // A load that asked for the Safari-only user agent keeps it when the server redirects
         // Reissuing a back or forward navigation would drop the forward history
         guard provisionalMainFrameNavigation != nil,
+              featureFlagger.isFeatureOn(.userAgentRedirectReissue),
               navigationAction.navigationType != .backForward,
               webView.customUserAgent != userAgentManager.safariOnlyUserAgent(isDesktop: tabModel.isDesktop) else { return nil }
 

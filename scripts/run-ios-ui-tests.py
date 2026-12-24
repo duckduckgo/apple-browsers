@@ -21,6 +21,21 @@ RUNNER_FAULT = re.compile(
     r"(?:Lost connection to|Failed to establish communication with) (?:the )?test ?(?:runner|manager)|"
     r"Testing cancell?ed\.?[ \t]*\r?$|Test Case '-\[.*\]' exceeded (?:execution )?time allowance)",
     re.IGNORECASE | re.MULTILINE)
+TIMEOUT_MESSAGE = re.compile(r"Test exceeded execution time allowance of [0-9]+ minutes?")
+# The crash signatures of inject-xcresult-crashes-into-junit.py.
+CRASH_MESSAGE = re.compile(r"Test crashed\b|Crash:\s")
+# Text may follow the period on the timeout line. A second event or fault may not.
+SUFFIX_FAULT = re.compile(
+    r"Test (?:Case|Suite) '|Restarting after|unexpected exit|Test runner(?: process)? (?:crashed|exited|failed)|"
+    r"Lost connection|Failed to establish communication|Testing cancell?ed|exceeded (?:execution )?time allowance|"
+    r"Fatal error:|" + CRASH_MESSAGE.pattern, re.IGNORECASE)
+# A timed-out method has no "failed" line. XCTest names it, then restarts the runner.
+TIMEOUT_RESTART = re.compile(
+    rf"^[ \t]*Test Case '-\[(?:UI_Tests\.)?({IDENTIFIER}) ({IDENTIFIER})\]' "
+    r"exceeded execution time allowance of [0-9]+ minutes?(?:\.( .*)?)?\n"
+    r"((?:(?!.*Test Case ').*\n)*?)"
+    r"Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches\.$",
+    re.MULTILINE)
 INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
@@ -70,7 +85,17 @@ def messages(node, include_location=True):
     return result
 
 
-def validate_attempt(summary, tree, log, expected, exit_code):
+def fold_timeouts(log, timed_out):
+    """Replace each natively confirmed timeout and its restart with the missing terminal line."""
+    def fold(match):
+        suffix = match[3] or ""
+        if f"UI Tests/{match[1]}/{match[2]}" not in timed_out or SUFFIX_FAULT.search(suffix):
+            return match[0]
+        return f"Test Case '-[UI_Tests.{match[1]} {match[2]}]' failed.{suffix}\n{match[4]}"
+    return TIMEOUT_RESTART.sub(fold, log)
+
+
+def validate_attempt(summary, tree, log, expected, exit_code, retry_test_timeouts=False):
     """Reject partial/crashed runs before any retry can be selected."""
     cases = cases_from_tree(tree)
     actual = ["UI Tests/" + item["nodeIdentifier"].removesuffix("()") for item in cases]
@@ -88,10 +113,21 @@ def validate_attempt(summary, tree, log, expected, exit_code):
     failed = [identifier for identifier, case in zip(actual, cases) if case["result"] == "Failed"]
     if exit_code != (65 if failed else 0) or summary.get("result") != ("Failed" if failed else "Passed"):
         raise ValueError("xcodebuild exit/native outcome disagree or indicate a runner fault")
+    timed_out = {identifier for identifier, case in zip(actual, cases)
+                 if retry_test_timeouts and case["result"] == "Failed"
+                 and any(TIMEOUT_MESSAGE.fullmatch(text) for text in messages(case, include_location=False))}
+    log = fold_timeouts(log, timed_out)
     if RUNNER_FAULT.search(log) or any(
         RUNNER_FAULT.search(text) for case in cases for text in messages(case, include_location=False)
     ):
         raise ValueError("Runner fault/timeout observed; no retry is permitted")
+    if timed_out:
+        native = [text for node in tree["testNodes"] for text in messages(node, include_location=False)]
+        native += [failure["failureText"] for failure in summary.get("testFailures", [])]
+        if "Restarting after unexpected exit" in log or any(
+            CRASH_MESSAGE.search(text) or RUNNER_FAULT.search(text) for text in native
+        ):
+            raise ValueError("Crash, fault or extra restart beside a timeout; no retry is permitted")
     events = {}
     for match in CASE.finditer(log):
         key = f"UI Tests/{match[1]}/{match[2]}"
@@ -175,6 +211,8 @@ def main():
     parser.add_argument("--selector", action="append", default=[], metavar="UI Tests/Class/testMethod")
     parser.add_argument("--diagnostics-mode", choices=("default", "never"), default="never")
     parser.add_argument("--no-retry", action="store_true", help="Run only the initial attempt for stateful test methods")
+    parser.add_argument("--retry-test-timeouts", action="store_true",
+                        help="Also retry methods that exceeded their time allowance; --no-retry wins")
     args = parser.parse_args()
     if not re.fullmatch(IDENTIFIER, args.test_class):
         parser.error("Invalid test class")
@@ -213,7 +251,8 @@ def main():
             record.update(exit_code=code, seconds=time.monotonic() - started)
             summary, tree = native("summary", path), native("tests", path)
             record["cases"] = cases_from_tree(tree)  # Preserve partial evidence even if validation rejects it.
-            _, failed = validate_attempt(summary, tree, (path / "ui-tests.log").read_text(), selected, code)
+            _, failed = validate_attempt(summary, tree, (path / "ui-tests.log").read_text(), selected, code,
+                                         args.retry_test_timeouts and not args.no_retry)
             if name == "retry" and any(case["result"] == "Skipped" for case in record["cases"]):
                 raise ValueError("A selected failed method was skipped on retry")
             record["validated"] = True
